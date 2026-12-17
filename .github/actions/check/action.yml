@@ -208,12 +208,17 @@ runs:
       working-directory: ${{ inputs.workspace }}
       run: |
         packages/cli/dist/projections check -p workspace-dependencies -p cargo-dependencies --no-render --trust
-        # kit-routing draws the renderers' scenarios in Chromium. Its rule tests run on the one extraction enforce
-        # judges too (check --from), not on a second, slower run.
+        # kit-routing draws the renderers' scenarios in Chromium, which takes minutes: extracted once, its rule tests and
+        # rules run on that extraction (check --from), and enforce judges every other projection with rules.
         tools/scripts/install-browsers.sh chromium
         packages/cli/dist/projections show -p kit-routing --trust --output "$RUNNER_TEMP/kit-routing.json"
         packages/cli/dist/projections check -p kit-routing --no-render --trust --from "$RUNNER_TEMP/kit-routing.json"
-        packages/cli/dist/projections enforce --trust
+        others=()
+        for rules in .github/projections/*/rules.yaml; do
+          id=$(basename "$(dirname "$rules")")
+          [ "$id" = kit-routing ] || others+=(-p "$id")
+        done
+        packages/cli/dist/projections enforce --trust "${others[@]}"
     - if: inputs.reference-docs == 'true'
       shell: bash
       working-directory: ${{ inputs.workspace }}

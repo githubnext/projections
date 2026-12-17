@@ -34,8 +34,9 @@ rules:
       field: data.label.hidden
       none-of: [drawn, before, after, diff, animated]
       message: >-
-        'The edge label ' + prose.code(item.data.label.text) + ' of ' + prose.code(item.data.signature) + ' in '
-        + prose.code(item.data.scenario) + ' is left out in ' + violation.value + ' (labels-kept).'
+        (has(item.data.label.text) ? 'The edge label ' + prose.code(item.data.label.text) : 'The edge label') + ' of '
+        + prose.code(item.data.signature) + ' in ' + prose.code(item.data.scenario) + ' is left out in '
+        + violation.value + ' (labels-kept).'
     exceptions:
       - entity: graph/aspire-branches/references:src%2FAppHost%3Aweb:src%2FAppHost%3AAppDb%20%5Belse%5D
         field: data.label.hidden

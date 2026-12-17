@@ -4,7 +4,8 @@
 //   <renderer dir>/<scenario>/<key>    one per routed relationship, by its drawn key: in each view that draws it
 //                                      (`drawn` for one extraction; `before`, `after` and `diff` for a comparison),
 //                                      its turns, course length, crossings and the arrows its two cards are joined by;
-//                                      its edge label, if it carries one, and the views that place it or leave it out;
+//                                      its edge label, if it carries one: its text (as a placed pill reads it) and the
+//                                      views that place it or leave it out;
 //                                      and, drawn at both ends of an animated comparison, its least opacity in between,
 //                                      with the reason the known fades list it (`knownFade`), when they do.
 //
@@ -14,7 +15,8 @@
 import {crossings, courseLength, turns} from './geometry.mjs'
 import {animationSteps, opacityDecimals} from './constants.mjs'
 
-const round = (value, decimals) => Math.round(value * 10 ** decimals) / 10 ** decimals
+// Rounded down, so a value under a threshold never rounds up to meet it.
+const roundDown = (value, decimals) => Math.floor(value * 10 ** decimals) / 10 ** decimals
 
 /** A relationship's row while its views are read, made the first time any view draws or labels it. */
 function rowOf(rows, key) {
@@ -96,13 +98,6 @@ function leastOpacities(steps) {
   return least
 }
 
-/** The text of a label no view placed: the kinds of the relationships between its two cards, as the label names them. */
-function hiddenText(row, rows, relationships) {
-  const between = [...rows.values()].filter(other => other.from === row.from && other.to === row.to)
-  const names = between.flatMap(other => relationships.get(other.relationship ?? other.key)?.kind ?? [])
-  return [...new Set(names)].toSorted().join(' · ')
-}
-
 /** One scenario's rows: the scenario's, then each relationship's. `fades` are its known fades' reasons, by edge key. */
 function scenarioRows(scenario, source, fades) {
   const rows = new Map()
@@ -134,8 +129,9 @@ function scenarioRows(scenario, source, fades) {
   for (const row of [...rows.values()].toSorted((a, b) => (a.key < b.key ? -1 : 1))) {
     const id = `${scenario.key}/${row.key}`
     const kind = source.relationships.get(row.relationship ?? row.key)?.kind
+    // A label no view places has no text drawn anywhere to read: it is known by its relationship.
     const label = row.label && {
-      text: row.label.text ?? hiddenText(row, rows, source.relationships),
+      ...(row.label.text === undefined ? {} : {text: row.label.text}),
       placed: row.label.placed,
       hidden: row.label.hidden,
     }
@@ -148,7 +144,7 @@ function scenarioRows(scenario, source, fades) {
         scenario: scenario.key,
         ...row.views,
         ...(label ? {label} : {}),
-        ...(least.has(row.key) ? {leastOpacity: round(least.get(row.key), opacityDecimals)} : {}),
+        ...(least.has(row.key) ? {leastOpacity: roundDown(least.get(row.key), opacityDecimals)} : {}),
         ...(fades.has(row.key) ? {knownFade: fades.get(row.key)} : {}),
       },
     })

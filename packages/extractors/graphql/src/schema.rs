@@ -156,18 +156,27 @@ impl Schema {
         }
     }
 
-    /// Its root operation types, by operation, in SDL's order: those the schema definition names, else the types named
-    /// `Query`, `Mutation` and `Subscription` that it has.
+    /// Its root operation types, by operation, in SDL's order: those the schema definition names; else the types named
+    /// `Query`, `Mutation` and `Subscription` that it has, with any that `extend schema` names in their place.
     pub fn roots(&self) -> Vec<(String, String)> {
-        if let Some(definition) = self.definition.as_ref().filter(|definition| !definition.roots.is_empty()) {
+        let order = |(operation, _): &(String, String)| OPERATIONS.iter().position(|known| known == operation);
+        let defined = self.definition.as_ref().filter(|definition| !definition.extend);
+        if let Some(definition) = defined.filter(|definition| !definition.roots.is_empty()) {
             let mut roots = definition.roots.clone();
-            roots.sort_by_key(|(operation, _)| OPERATIONS.iter().position(|known| known == operation));
+            roots.sort_by_key(order);
             return roots;
         }
-        DEFAULT_ROOTS
+        let mut roots: Vec<(String, String)> = DEFAULT_ROOTS
             .iter()
             .filter(|(_, name)| self.types.contains_key(*name))
             .map(|(operation, name)| ((*operation).to_owned(), (*name).to_owned()))
-            .collect()
+            .collect();
+        let extended = self.definition.iter().filter(|definition| definition.extend);
+        for (operation, name) in extended.flat_map(|definition| &definition.roots) {
+            roots.retain(|(existing, _)| existing != operation);
+            roots.push((operation.clone(), name.clone()));
+        }
+        roots.sort_by_key(order);
+        roots
     }
 }

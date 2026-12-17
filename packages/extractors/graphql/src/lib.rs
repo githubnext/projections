@@ -37,6 +37,7 @@
 //! ```
 
 mod api;
+mod constants;
 mod declarations;
 mod lexer;
 mod parser;
@@ -46,6 +47,7 @@ mod syntax;
 mod values;
 
 pub use api::{Api, Declaration, PASS_DIRECTIVES, PASS_SCHEMA, PASS_TYPES, Pass, Passes, defaults};
+pub use constants::MAX_NESTING;
 pub use declarations::{
     DEFAULT_DEPRECATION, SCHEMA_ID, deprecation, directive_attributes, directive_id, directive_signature, enum_value, evidence, field,
     input_field, member_id, type_id, type_signature,

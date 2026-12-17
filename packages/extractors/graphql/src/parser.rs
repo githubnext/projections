@@ -2,6 +2,7 @@
 //! directive definitions and their extensions. Operations and fragments, which a schema file may hold beside them, are
 //! skipped and counted.
 
+use crate::constants::MAX_NESTING;
 use crate::lexer::{Lexed, Token, lex};
 use crate::syntax::{
     Definition, DirectiveDefinition, Document, EnumValue, Field, InputValue, Location, SchemaDefinition, TypeDefinition, TypeKind, TypeRef,
@@ -11,7 +12,12 @@ use anyhow::{Result, bail};
 /// The definitions of the GraphQL document `source`, read from `file`. A syntax error names the file and line.
 pub fn parse(file: &str, source: &str) -> Result<Document> {
     let tokens = lex(source).map_err(|error| anyhow::anyhow!("{file}: {error}"))?;
-    let mut parser = Parser { file, tokens, at: 0 };
+    let mut parser = Parser {
+        file,
+        tokens,
+        at: 0,
+        depth: 0,
+    };
     let mut definitions = vec![];
     while parser.peek().is_some() {
         definitions.push(parser.definition().map_err(|error| anyhow::anyhow!("{file}: {error}"))?);
@@ -26,6 +32,8 @@ pub(crate) struct Parser<'a> {
     file: &'a str,
     tokens: Vec<Lexed>,
     pub(crate) at: usize,
+    /// How deeply the list type or constant value being read nests.
+    depth: usize,
 }
 
 impl Parser<'_> {
@@ -302,9 +310,25 @@ impl Parser<'_> {
         })
     }
 
+    /// Enters one more level of a list type or a constant list or object, failing past [`MAX_NESTING`].
+    pub(crate) fn nest(&mut self) -> Result<()> {
+        self.depth += 1;
+        if self.depth > MAX_NESTING {
+            bail!("line {}: nested more than {MAX_NESTING} levels deep", self.line());
+        }
+        Ok(())
+    }
+
+    /// Leaves the level [`Parser::nest`] entered.
+    pub(crate) fn unnest(&mut self) {
+        self.depth -= 1;
+    }
+
     fn type_ref(&mut self) -> Result<TypeRef> {
         let ty = if self.eat('[') {
+            self.nest()?;
             let inner = self.type_ref()?;
+            self.unnest();
             self.expect(']')?;
             TypeRef::List(Box::new(inner))
         } else {

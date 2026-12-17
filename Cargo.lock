@@ -2011,7 +2011,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-graphql"
-version = "0.8.0-rc.1"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2020,7 +2020,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-graphql-schema"
-version = "0.8.0-rc.1"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",

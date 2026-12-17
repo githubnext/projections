@@ -231,3 +231,70 @@ fn the_extraction_declares_its_files_and_ecosystem() {
         projections_extractor_sdk::relationship("contains", "type:Query", "type:Query.ok")
     );
 }
+
+#[test]
+fn nesting_past_the_limit_is_a_parse_error_not_a_crash() {
+    let deep = |open: &str, close: &str| format!("{}{}", open.repeat(MAX_NESTING + 1), close.repeat(MAX_NESTING + 1));
+    let list_type = format!("type A {{ b: {}Int{} }}", "[".repeat(MAX_NESTING + 1), "]".repeat(MAX_NESTING + 1));
+    let list_value = format!("type A {{ b(c: Int = {}): Int }}", deep("[", "]"));
+    let object_value = format!(
+        "type A {{ b(c: In = {}1{}): Int }}",
+        "{d: ".repeat(MAX_NESTING + 1),
+        "}".repeat(MAX_NESTING + 1)
+    );
+    for source in [list_type, list_value, object_value] {
+        let error = parse("deep.graphql", &source).unwrap_err().to_string();
+        assert!(error.contains("nested more than 64 levels deep"), "{error}");
+        assert!(!declares_schema("deep.graphql", &source));
+    }
+    let nested = format!("type A {{ b: {}Int{} }}", "[".repeat(MAX_NESTING), "]".repeat(MAX_NESTING));
+    assert!(declares_schema("ok.graphql", &nested));
+}
+
+#[test]
+fn a_repeated_directive_is_one_attribute_holding_every_application() {
+    let (entities, _) = entities(&[source(
+        "schema.graphql",
+        "type Product @key(fields: \"id\") @shareable @key(fields: \"sku\") { id: ID! sku: String! }",
+    )]);
+    assert_eq!(
+        entities["type:Product"]["data"]["attributes"],
+        json!([
+            {"name": "@key", "value": "(fields: \"id\") (fields: \"sku\")"},
+            {"name": "@shareable", "value": ""},
+        ])
+    );
+}
+
+#[test]
+fn argument_descriptions_are_kept_beside_the_signature() {
+    let sdl = "type Query { search(\"What to look for.\" text: String!, limit: Int): String }\n\
+               directive @cost(\"Its weight.\" weight: Int!) on FIELD_DEFINITION";
+    let (entities, _) = entities(&[source("schema.graphql", sdl)]);
+    assert_eq!(
+        entities["type:Query.search"]["data"]["arguments"],
+        json!({"text": {"description": "What to look for."}})
+    );
+    assert_eq!(
+        entities["directive:cost"]["data"]["arguments"],
+        json!({"weight": {"description": "Its weight."}})
+    );
+}
+
+#[test]
+fn extend_schema_adds_to_the_implicit_roots() {
+    let (entities, _) = entities(&[
+        source(
+            "schema.graphql",
+            "type Query { ok: Boolean }\ntype Mutation { a: Int }\ntype Changes { b: Int }",
+        ),
+        source(
+            "more.graphql",
+            "extend schema { mutation: Changes }\nextend schema @link(url: \"x\")",
+        ),
+    ]);
+    assert_eq!(
+        entities["schema"]["data"]["signature"],
+        "schema { query: Query, mutation: Changes }"
+    );
+}

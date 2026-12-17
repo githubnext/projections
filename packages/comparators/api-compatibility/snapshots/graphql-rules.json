@@ -26,6 +26,19 @@
     },
     {
       "after": [
+        "directive:rate"
+      ],
+      "before": [
+        "directive:rate"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "directive:rate",
+      "status": "modified",
+      "summary": "Breaking: Argument `per` lost its default `60`, so it is now required; requests that leave it out fail."
+    },
+    {
+      "after": [
         "schema"
       ],
       "before": [
@@ -91,6 +104,42 @@
       "id": "type:Changes.publish",
       "status": "added",
       "summary": "Additive: `publish` was added."
+    },
+    {
+      "after": [
+        "type:Image"
+      ],
+      "before": [
+        "type:Image"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "type:Image",
+      "status": "modified",
+      "summary": "Unknown: Its directives changed from `@tag(name: \"media\") (name: \"public\")` to `@tag(name: \"media\") (name: \"partner\")`; the rules don't know what they mean."
+    },
+    {
+      "after": [
+        "type:Image.url"
+      ],
+      "before": [
+        "type:Image.url"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AImage:type%3AImage.url",
+          "type:Image"
+        ],
+        "before": [
+          "contains:type%3AImage:type%3AImage.url",
+          "type:Image"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Image.url",
+      "status": "modified",
+      "summary": "Compatible: Only its arguments' descriptions changed."
     },
     {
       "after": [],
@@ -202,6 +251,52 @@
       "id": "type:PostInput.body",
       "status": "modified",
       "summary": "Compatible: Its type widened from `String!` to `String`."
+    },
+    {
+      "after": [
+        "type:PostInput.pinned"
+      ],
+      "before": [
+        "type:PostInput.pinned"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3APostInput:type%3APostInput.pinned",
+          "type:PostInput"
+        ],
+        "before": [
+          "contains:type%3APostInput:type%3APostInput.pinned",
+          "type:PostInput"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:PostInput.pinned",
+      "status": "modified",
+      "summary": "Unknown: Its default changed from `false` to none; requests that leave it out get the new one."
+    },
+    {
+      "after": [
+        "type:PostInput.priority"
+      ],
+      "before": [
+        "type:PostInput.priority"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3APostInput:type%3APostInput.priority",
+          "type:PostInput"
+        ],
+        "before": [
+          "contains:type%3APostInput:type%3APostInput.priority",
+          "type:PostInput"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:PostInput.priority",
+      "status": "modified",
+      "summary": "Breaking: It lost its default `0`, so it is now required; requests that leave it out fail."
     },
     {
       "after": [
@@ -319,6 +414,52 @@
       "summary": "Unknown: Its directives changed from `@cost(weight: 1)` to `@cost(weight: 2)`; the rules don't know what they mean."
     },
     {
+      "after": [
+        "type:Query.recent"
+      ],
+      "before": [
+        "type:Query.recent"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.recent",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.recent",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.recent",
+      "status": "modified",
+      "summary": "Unknown: Argument `limit`'s default changed from `5` to none; requests that leave it out get the new one."
+    },
+    {
+      "after": [
+        "type:Query.top"
+      ],
+      "before": [
+        "type:Query.top"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.top",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.top",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.top",
+      "status": "modified",
+      "summary": "Breaking: Argument `limit` lost its default `10`, so it is now required; requests that leave it out fail."
+    },
+    {
       "after": [],
       "before": [
         "type:Visibility.INTERNAL"
@@ -423,6 +564,22 @@
           "level": "breaking",
           "reason": "`@legacy` was removed"
         },
+        "directive:rate": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Argument `per` lost its default `60`, so it is now required; requests that leave it out fail",
+              "rule": "default-removed"
+            },
+            {
+              "level": "unknown",
+              "reason": "Argument `burst`'s default changed from `10` to none; requests that leave it out get the new one",
+              "rule": "ARG_DEFAULT_VALUE_CHANGE"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Argument `per` lost its default `60`, so it is now required; requests that leave it out fail"
+        },
         "schema": {
           "findings": [
             {
@@ -477,6 +634,28 @@
           ],
           "level": "additive",
           "reason": "`publish` was added"
+        },
+        "type:Image": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Its directives changed from `@tag(name: \"media\") (name: \"public\")` to `@tag(name: \"media\") (name: \"partner\")`; the rules don't know what they mean",
+              "rule": "directives"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Its directives changed from `@tag(name: \"media\") (name: \"public\")` to `@tag(name: \"media\") (name: \"partner\")`; the rules don't know what they mean"
+        },
+        "type:Image.url": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Only its arguments' descriptions changed",
+              "rule": "description"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Only its arguments' descriptions changed"
         },
         "type:Mutation": {
           "findings": [
@@ -543,6 +722,28 @@
           ],
           "level": "compatible",
           "reason": "Its type widened from `String!` to `String`"
+        },
+        "type:PostInput.pinned": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Its default changed from `false` to none; requests that leave it out get the new one",
+              "rule": "input-field-default-changed"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Its default changed from `false` to none; requests that leave it out get the new one"
+        },
+        "type:PostInput.priority": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "It lost its default `0`, so it is now required; requests that leave it out fail",
+              "rule": "default-removed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "It lost its default `0`, so it is now required; requests that leave it out fail"
         },
         "type:PostInput.tags": {
           "findings": [
@@ -619,6 +820,28 @@
           "level": "unknown",
           "reason": "Its directives changed from `@cost(weight: 1)` to `@cost(weight: 2)`; the rules don't know what they mean"
         },
+        "type:Query.recent": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Argument `limit`'s default changed from `5` to none; requests that leave it out get the new one",
+              "rule": "ARG_DEFAULT_VALUE_CHANGE"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Argument `limit`'s default changed from `5` to none; requests that leave it out get the new one"
+        },
+        "type:Query.top": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Argument `limit` lost its default `10`, so it is now required; requests that leave it out fail",
+              "rule": "default-removed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Argument `limit` lost its default `10`, so it is now required; requests that leave it out fail"
+        },
         "type:Visibility.INTERNAL": {
           "findings": [
             {
@@ -633,9 +856,9 @@
       },
       "counts": {
         "additive": 2,
-        "breaking": 11,
-        "compatible": 3,
-        "unknown": 3
+        "breaking": 14,
+        "compatible": 4,
+        "unknown": 6
       },
       "ecosystem": "graphql",
       "notices": [],
@@ -667,18 +890,25 @@
     {
       "changes": [
         "directive:cost",
+        "directive:rate",
         "schema",
         "type:Attachment",
         "type:Author",
+        "type:Image",
+        "type:Image.url",
         "type:Post",
         "type:Post.author",
         "type:Post.title",
         "type:PostInput.body",
+        "type:PostInput.pinned",
+        "type:PostInput.priority",
         "type:PostInput.tags",
         "type:PostInput.visibility",
         "type:Query.feed",
         "type:Query.oldest",
-        "type:Query.post"
+        "type:Query.post",
+        "type:Query.recent",
+        "type:Query.top"
       ],
       "kind": "restructure"
     },

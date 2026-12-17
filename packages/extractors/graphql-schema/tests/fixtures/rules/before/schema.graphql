@@ -2,6 +2,7 @@ schema { query: Query mutation: Mutation }
 
 directive @cost(weight: Int!) repeatable on FIELD_DEFINITION | OBJECT
 directive @legacy on FIELD_DEFINITION
+directive @rate(per: Int! = 60, burst: Int = 10) on FIELD_DEFINITION
 
 interface Node { id: ID! }
 interface Timestamped { createdAt: String! }
@@ -10,6 +11,8 @@ type Query {
   feed(first: Int!, tag: String, sort: String): [Post]
   post(id: ID!): Post @cost(weight: 1)
   oldest: Post @legacy
+  top(limit: Int! = 10): [Post]
+  recent(limit: Int = 5): [Post]
 }
 
 type Mutation { publish(input: PostInput!): Post }
@@ -25,7 +28,9 @@ type Post implements Node & Timestamped {
 type Author { id: ID! name: String }
 
 union Attachment = Image | Video
-type Image { url: String! }
+type Image @tag(name: "media") @tag(name: "public") {
+  url("Its width, in pixels." width: Int): String!
+}
 type Video { url: String! }
 
 enum Visibility { PUBLIC PRIVATE INTERNAL }
@@ -35,4 +40,6 @@ input PostInput {
   body: String!
   visibility: Visibility = PUBLIC
   tags: [String!]
+  priority: Int! = 0
+  pinned: Boolean = false
 }

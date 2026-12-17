@@ -52,7 +52,8 @@ committed for a code change to show up.
 - **The schema.** A `schema` row lists the root operation types, as a schema
   definition names them or else the types named `Query`, `Mutation` and
   `Subscription`.
-- **Descriptions.** A changed description shows on its row, under the signature.
+- **Descriptions.** A changed description, a declaration's or one of its
+  arguments', shows on its row, under the signature.
 
 A file that doesn't parse fails the extraction, naming the file and line. A type
 defined twice is read from its first definition, and the extraction's
@@ -100,8 +101,9 @@ comparator, whose GraphQL rules are graphql-js's `findBreakingChanges` and
 `findDangerousChanges`, reproduced. Each change is classified:
 
 - **Breaking**: a type, field, enum value, argument or directive removed; a
-  required argument or required input field added; a field's type changed in a
-  way a client can't read (`String!` to `String`, `Int` to `Float`); an
+  required argument or required input field added; a non-null argument or input
+  field that lost its default, so it is now required; a field's type changed in
+  a way a client can't read (`String!` to `String`, `Int` to `Float`); an
   argument's or input field's type changed in a way a request can't give; a type
   that changed kind; an interface no longer implemented or a union member
   removed; a directive no longer repeatable or usable where it was; a root
@@ -111,8 +113,9 @@ comparator, whose GraphQL rules are graphql-js's `findBreakingChanges` and
   may not handle).
 - **Compatible**: a field made non-null, an argument made nullable, a
   declaration deprecated, a description changed.
-- **Unknown**: a changed default, which changes what requests that leave it out
-  get, and changed applied directives, which are the server's to interpret.
+- **Unknown**: any other changed default, which changes what requests that leave
+  it out get, and changed applied directives, which are the server's to
+  interpret.
 
 The summary bar counts each level, and a **Breaking only** filter lists those
 changes alone.

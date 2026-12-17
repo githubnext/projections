@@ -41,20 +41,24 @@ impl Parser<'_> {
             }
             Some(Token::Punctuator('[')) => {
                 self.at += 1;
+                self.nest()?;
                 let mut items = vec![];
                 while !self.eat(']') {
                     items.push(self.value()?);
                 }
+                self.unnest();
                 return Ok(ConstValue::List(items));
             }
             Some(Token::Punctuator('{')) => {
                 self.at += 1;
+                self.nest()?;
                 let mut fields = vec![];
                 while !self.eat('}') {
                     let name = self.name()?;
                     self.expect(':')?;
                     fields.push((name, self.value()?));
                 }
+                self.unnest();
                 return Ok(ConstValue::Object(fields));
             }
             _ => return self.unexpected("a value"),

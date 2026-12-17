@@ -512,9 +512,10 @@ shows once, and the rules read them there.
 | `DIRECTIVE_ARG_REMOVED`, `REQUIRED_DIRECTIVE_ARG_ADDED`, `DIRECTIVE_REPEATABLE_REMOVED`, `DIRECTIVE_LOCATION_REMOVED` | A directive loses an argument, repeatability or a location, or gains a required argument | `breaking` |
 | `root-removed`, `root-changed` | A root operation type is removed or changed | `breaking` |
 | `VALUE_ADDED_TO_ENUM`, `TYPE_ADDED_TO_UNION`, `OPTIONAL_ARG_ADDED`, `OPTIONAL_INPUT_FIELD_ADDED`, `IMPLEMENTED_INTERFACE_ADDED` | graphql-js's dangerous additions | `additive` |
-| `ARG_DEFAULT_VALUE_CHANGE`, `input-field-default-changed` | An argument's or input field's default changes | `unknown` |
+| `default-removed` | A non-null argument (a field's or a directive's) or input field loses its default, so requests that leave it out fail | `breaking` |
+| `ARG_DEFAULT_VALUE_CHANGE`, `input-field-default-changed` | Any other change to an argument's or input field's default | `unknown` |
 | `directives` | The directives applied to a declaration change | `unknown`: they are the server's to interpret |
-| `deprecated`, `description` | A declaration is deprecated or no longer is, or only its description changes | `compatible` |
+| `deprecated`, `description` | A declaration or an argument is deprecated or no longer is, or only its description or its arguments' change | `compatible` |
 | `added` | Anything else is added | `additive` |
 
 The type rules are graphql-js's: a field's type is safe to change when it keeps

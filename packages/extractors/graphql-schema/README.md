@@ -49,13 +49,17 @@ file. A file that doesn't parse fails the extraction, naming the file and line.
   (`@auth(requires: Role = ADMIN) repeatable on OBJECT | FIELD_DEFINITION`). The
   directives applied to a declaration are its attributes: `@deprecated` as
   `deprecated` with its reason, every other one by its name with its arguments
-  (`@key` `fields: "id"`). An argument's directives are attributes of the field
-  that declares it (`first deprecated`).
+  (`@key` `fields: "id"`). A directive applied more than once is one attribute
+  holding each application's arguments (`(fields: "id") (fields: "sku")`). An
+  argument's directives are attributes of the field that declares it
+  (`first deprecated`).
 - **The schema.** The `schema` declaration lists the root operation types
   (`schema { query: Query, mutation: Mutation }`), those a schema definition
-  names or else the types named `Query`, `Mutation` and `Subscription`.
-- **Descriptions** are each declaration's `data.description`, so a change to one
-  shows on its declaration without crowding its signature.
+  names or else the types named `Query`, `Mutation` and `Subscription`, with any
+  an `extend schema` names in their place.
+- **Descriptions** are each declaration's `data.description`, and its arguments'
+  are `data.arguments.<name>.description`, so a change to one shows on its
+  declaration without crowding its signature.
 - **IDs** are `type:<Name>` for a type of any kind, so a type that changes kind
   is one modified declaration, `type:<Name>.<member>` for its members,
   `directive:<name>` and `schema`.

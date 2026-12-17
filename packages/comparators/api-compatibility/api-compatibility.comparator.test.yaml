@@ -111,7 +111,7 @@ cases:
     expect:
       metadata:
         compatibility:
-          counts: {breaking: 11, additive: 2, compatible: 3, unknown: 3}
+          counts: {breaking: 14, additive: 2, compatible: 4, unknown: 6}
       changes:
         - id: schema
           summary: 'Breaking: Its mutation root type changed from `Mutation` to `Changes`.'
@@ -135,6 +135,24 @@ cases:
             know what they mean.
         - id: type:Visibility.INTERNAL
           summary: 'Breaking: `INTERNAL` was removed from `Visibility`.'
+        - id: type:Query.top
+          summary: >-
+            Breaking: Argument `limit` lost its default `10`, so it is now required; requests that leave it
+            out fail.
+        - id: type:Query.recent
+          summary: >-
+            Unknown: Argument `limit`'s default changed from `5` to none; requests that leave it out get the
+            new one.
+        - id: type:PostInput.priority
+          summary: 'Breaking: It lost its default `0`, so it is now required; requests that leave it out fail.'
+        - id: directive:rate
+          summary: >-
+            Breaking: Argument `per` lost its default `60`, so it is now required; requests that leave it out
+            fail.
+        - id: type:Image
+          summary: 'Unknown: Its directives changed from `@tag(name: "media") (name: "public")` to `@tag(name: "media") (name: "partner")`; the rules don''t know what they mean.'
+        - id: type:Image.url
+          summary: "Compatible: Only its arguments' descriptions changed."
     snapshot: snapshots/graphql-rules.json
 
   - name: without an ecosystem, only the shared rules apply

@@ -1334,34 +1334,50 @@ functions:
       + variables.olds.filter(p, p.name in variables.newNames)
         .map(p, graphqlArgument(p, variables.news.filter(n, n.name == p.name)[0])).flatten()
   graphqlArgument:
-    description: 'An argument both revisions have: its type may only widen, and a changed default changes what requests that leave it out get.'
+    description: >-
+      An argument both revisions have, a field's or a directive's: its type may only widen; a
+      non-null argument that lost its default is now required, so requests that leave it out fail;
+      any other changed default changes what requests that leave it out get.
     params: ['old', 'new']
     variables:
       - name: fields
         expression: |-
           {'name': prose.code(old.name), 'old': codeOr(old.type.text), 'new': codeOr(new.type.text),
-           'was': codeOr(old.?default.orValue(null)), 'now': codeOr(new.?default.orValue(null))}
+           'was': shown(old.?default.orValue(null)), 'now': shown(new.?default.orValue(null))}
       - name: changed
         expression: old.type.text != new.type.text
       - name: safe
         expression: graphqlSafe(old.type.text, new.type.text, false)
+      - name: required
+        expression: '!variables.changed && old.optional && !new.optional'
     body: |-
       collect({
         variables.changed && variables.safe:
           compatible('ARG_CHANGED_KIND', fill("Argument {name}'s type widened from {old} to {new}", variables.fields)),
         variables.changed && !variables.safe:
           breaking('ARG_CHANGED_KIND', fill("Argument {name}'s type changed from {old} to {new}", variables.fields)),
-        old.?default.orValue(null) != new.?default.orValue(null): unknown('ARG_DEFAULT_VALUE_CHANGE',
+        variables.required: breaking('default-removed', fill(
+          'Argument {name} lost its default {was}, so it is now required; requests that leave it out fail', variables.fields)),
+        !variables.required && old.?default.orValue(null) != new.?default.orValue(null): unknown('ARG_DEFAULT_VALUE_CHANGE',
           fill("Argument {name}'s default changed from {was} to {now}; requests that leave it out get the new one", variables.fields)),
       })
   graphqlInputDefault:
-    description: "An input field's default changed: what requests that leave it out get."
+    description: >-
+      An input field's default changed: a non-null one that lost it is now required, so requests
+      that leave it out fail; otherwise, what requests that leave it out get changed.
     params: ['before', 'after']
+    variables:
+      - name: required
+        expression: |-
+          typeText(before) == typeText(after) && is(before, 'optional') && !is(after, 'optional')
     body: |-
       collect({
-        nativeText(before, 'default') != nativeText(after, 'default'): unknown('input-field-default-changed',
+        variables.required: breaking('default-removed', fill(
+          'It lost its default {was}, so it is now required; requests that leave it out fail',
+          {'was': shown(nativeText(before, 'default'))})),
+        !variables.required && nativeText(before, 'default') != nativeText(after, 'default'): unknown('input-field-default-changed',
           fill('Its default changed from {was} to {now}; requests that leave it out get the new one',
-            {'was': codeOr(nativeText(before, 'default')), 'now': codeOr(nativeText(after, 'default'))})),
+            {'was': shown(nativeText(before, 'default')), 'now': shown(nativeText(after, 'default'))})),
       })
   graphqlMembers:
     description: "A union's member types."
@@ -1430,11 +1446,19 @@ functions:
       graphqlAttributes(d).filter(a, a.name.endsWith(' deprecated'))
         .map(a, a.name.substring(0, size(a.name) - size(' deprecated')))
   graphqlDirectives:
-    description: 'The directives applied to a declaration or its arguments other than `@deprecated`, as SDL writes them.'
+    description: >-
+      The directives applied to a declaration or its arguments other than `@deprecated`, as SDL
+      writes them; one applied more than once reads as its name then each application's arguments.
     params: ['d']
     body: |-
       graphqlAttributes(d).filter(a, a.name != 'deprecated' && !a.name.endsWith(' deprecated'))
-        .map(a, a.value == '' ? a.name : a.name + '(' + a.value + ')')
+        .map(a, graphqlApplied(a.name, a.value))
+  graphqlApplied:
+    description: 'A directive attribute as SDL writes it: `@key(fields: "id")`, or `@key(fields: "id") (fields: "sku")` repeated.'
+    params: [{name: name, type: string}, {name: value, type: string}]
+    returns: string
+    body: |-
+      cond({value == '': name, value.startsWith('('): name + value}, name + '(' + value + ')')
   graphqlDirectivesText:
     description: 'Applied directives as code spans, or none.'
     params: ['items']
@@ -1482,7 +1506,7 @@ functions:
   graphqlChanged:
     description: >-
       A modified declaration's findings: a change of kind, or what its kind's rules find, and its
-      annotations; when nothing else changed but its description, that.
+      annotations; when nothing else changed but its description or its arguments', that.
     params: ['before', 'after']
     variables:
       - name: found
@@ -1490,9 +1514,12 @@ functions:
           term(before) != term(after) ? kindChanged('graphql', before, after)
           : graphqlSameKind(before, after, orElse(term(after), '')) + graphqlAnnotations(before, after)
     body: |-
-      size(variables.found) == 0
-        && before.item.data.?description.orValue(null) != after.item.data.?description.orValue(null)
-        ? [compatible('description', 'Only its description changed')] : variables.found
+      size(variables.found) > 0 ? variables.found : collect({
+        before.item.data.?description.orValue(null) != after.item.data.?description.orValue(null):
+          compatible('description', 'Only its description changed'),
+        before.item.data.?arguments.orValue({}) != after.item.data.?arguments.orValue({}):
+          compatible('description', "Only its arguments' descriptions changed"),
+      })
   # Rust: the Cargo SemVer reference, reproduced.
   rustAdded:
     description: >-

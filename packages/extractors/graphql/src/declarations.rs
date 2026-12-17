@@ -47,14 +47,33 @@ pub fn deprecation(directives: &[Directive]) -> Option<String> {
     })
 }
 
-/// The attributes the directives applied to a declaration read as: `deprecated` with its reason, and every other
-/// directive by its name (`@key`) with its arguments (`fields: "id"`).
+/// The attributes the directives applied to a declaration read as, one per directive in the order it first applies
+/// it: `deprecated` with its reason, and every other directive by its name (`@key`) with its arguments
+/// (`fields: "id"`). A directive applied more than once (a repeatable `@key`) is one attribute whose value is each
+/// application's arguments in parentheses (`(fields: "id") (fields: "sku")`), so a change to any of them shows.
 pub fn directive_attributes(directives: &[Directive]) -> Vec<Value> {
-    directives
-        .iter()
-        .map(|directive| match directive.name.as_str() {
-            "deprecated" => json!({"name": "deprecated", "value": deprecation(std::slice::from_ref(directive))}),
-            name => json!({"name": format!("@{name}"), "value": arguments_text(directive)}),
+    let mut names: Vec<&str> = vec![];
+    for directive in directives {
+        if !names.contains(&directive.name.as_str()) {
+            names.push(&directive.name);
+        }
+    }
+    names
+        .into_iter()
+        .map(|name| {
+            let applied: Vec<&Directive> = directives.iter().filter(|directive| directive.name == name).collect();
+            if name == "deprecated" {
+                return json!({"name": "deprecated", "value": deprecation(directives)});
+            }
+            let value = match applied.as_slice() {
+                [once] => arguments_text(once),
+                _ => applied
+                    .iter()
+                    .map(|directive| format!("({})", arguments_text(directive)))
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            };
+            json!({"name": format!("@{name}"), "value": value})
         })
         .collect()
 }
@@ -86,6 +105,21 @@ fn data(signature: String, attributes: Vec<Value>, description: Option<&String>,
         data["description"] = json!(description);
     }
     data
+}
+
+/// Keeps the descriptions of a field's or directive's arguments in its `data.arguments`, each by its argument
+/// (`arguments.first.description`), so a change to one shows on the declaration though its signature is the same.
+fn argument_descriptions(data: &mut Value, arguments: &[InputValue]) {
+    let described: Map<String, Value> = arguments
+        .iter()
+        .filter_map(|argument| {
+            let description = argument.description.as_ref()?;
+            Some((argument.name.clone(), json!({"description": description})))
+        })
+        .collect();
+    if !described.is_empty() {
+        data["arguments"] = Value::Object(described);
+    }
 }
 
 fn declaration(entity: Value, directives: &[Directive], description: Option<&String>) -> Declaration {
@@ -226,9 +260,11 @@ pub fn field(type_name: &str, field: &Field) -> Declaration {
     }
     let mut attributes = directive_attributes(&field.directives);
     attributes.extend(argument_attributes(&field.arguments));
+    let mut data = data(signature, attributes, field.description.as_ref(), facts);
+    argument_descriptions(&mut data, &field.arguments);
     let entity = json!({
         "id": member_id(type_name, &field.name), "kind": "field", "label": field.name, "confidence": "authoritative",
-        "data": data(signature, attributes, field.description.as_ref(), facts),
+        "data": data,
         "evidence": evidence(&field.at),
     });
     declaration(entity, &field.directives, field.description.as_ref())
@@ -287,15 +323,17 @@ pub fn directives(schema: &Schema) -> Vec<Declaration> {
             }
             native(&mut facts, "repeatable", json!(directive.repeatable));
             native(&mut facts, "locations", json!(directive.locations));
+            let mut data = data(
+                directive_signature(directive),
+                argument_attributes(&directive.arguments),
+                directive.description.as_ref(),
+                facts,
+            );
+            argument_descriptions(&mut data, &directive.arguments);
             let entity = json!({
                 "id": directive_id(&directive.name), "kind": "directive", "label": format!("@{}", directive.name),
                 "confidence": "authoritative",
-                "data": data(
-                    directive_signature(directive),
-                    argument_attributes(&directive.arguments),
-                    directive.description.as_ref(),
-                    facts,
-                ),
+                "data": data,
                 "evidence": evidence(&directive.at),
             });
             Declaration::new(entity)

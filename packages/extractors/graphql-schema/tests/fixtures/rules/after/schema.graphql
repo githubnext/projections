@@ -1,6 +1,7 @@
 schema { query: Query mutation: Changes }
 
 directive @cost(weight: Int!, max: Int) on FIELD_DEFINITION
+directive @rate(per: Int!, burst: Int) on FIELD_DEFINITION
 
 interface Node { id: ID! }
 interface Timestamped { createdAt: String! }
@@ -9,6 +10,8 @@ type Query {
   feed(first: Int, tag: [String!], sort: String @deprecated(reason: "Unused.")): [Post!]
   post(id: ID!): Post @cost(weight: 2)
   oldest: Post @deprecated(reason: "Sort the feed instead.")
+  top(limit: Int!): [Post]
+  recent(limit: Int): [Post]
 }
 
 type Changes { publish(input: PostInput!): Post }
@@ -24,7 +27,9 @@ type Post implements Node {
 interface Author { id: ID! name: String }
 
 union Attachment = Image
-type Image { url: String! }
+type Image @tag(name: "media") @tag(name: "partner") {
+  url("Its width, in CSS pixels." width: Int): String!
+}
 type Video { url: String! }
 
 enum Visibility { PUBLIC PRIVATE }
@@ -34,4 +39,6 @@ input PostInput {
   body: String
   visibility: Visibility = PRIVATE
   tags: [String]
+  priority: Int!
+  pinned: Boolean
 }

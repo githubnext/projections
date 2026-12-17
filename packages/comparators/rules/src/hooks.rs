@@ -323,5 +323,7 @@ mod tests {
         assert_eq!(size([&list], u64::MAX), 1 + 100 * 10);
         // Past the limit after the first item, so it counts no further.
         assert_eq!(size([&list], 5), 11);
+        // At the limit isn't past it.
+        assert_eq!(size([&list], 11), 21);
     }
 }

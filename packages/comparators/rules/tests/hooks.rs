@@ -294,6 +294,32 @@ fn a_hook_cant_outgrow_its_bounds() {
     }
     let found = problems(&source, &Ty::Dyn);
     assert!(found.iter().any(|message| message.contains("expands to more than")), "{found:?}");
+    // A `match` without cases still expands its subject.
+    let mut nested = "model.name".to_owned();
+    for _ in 0..12 {
+        nested = format!("match({nested}, {{'a': 'x', 'b': 'y', 'c': 'z', 'd': 'w'}}, 'v')");
+    }
+    let found = problems(&format!("match({nested}, {{}}, 'v')"), &Ty::Dyn);
+    assert!(found.iter().any(|message| message.contains("expands to more than")), "{found:?}");
+    // A `template` that copies its field once grows linearly, and loads.
+    let mut once = "model.name".to_owned();
+    for _ in 0..15 {
+        once = format!("template('{{a}}', {{'a': {once}}})");
+    }
+    assert_eq!(problems(&once, &Ty::Dyn), Vec::<String>::new());
+    // Comprehensions nest only so deep: the checker reads each one's body several times.
+    let mut deep = "1".to_owned();
+    for _ in 0..20 {
+        deep = format!("[1].map(x, {deep})");
+    }
+    let found = problems(&deep, &Ty::Dyn);
+    assert!(found.iter().any(|message| message.contains("comprehensions")), "{found:?}");
+    assert_eq!(
+        problems("model.docs.map(line, line.size()).filter(n, n > 0)", &Ty::Dyn),
+        Vec::<String>::new()
+    );
+    // A map whose keys aren't literal is a map, not a record: its values must have a JSON form too.
+    assert!(problems("{model.name: bytes(model.name)}", &Ty::Dyn)[0].contains("JSON form"));
 }
 
 /// The module's hook entry point, natively: the input `tests/module.rs` holds the sandbox to.

@@ -67,6 +67,10 @@ pub struct Reading {
 pub fn expression(source: &str, path: &str, env: &Env) -> Result<Expression, Failure> {
     // A macro's expansion copies its subject per case, so nested ones grow exponentially: bound it before expanding.
     if let Ok(parsed) = env.parser().parse(source) {
+        if comprehension_depth(&parsed) > MAX_COMPREHENSION_DEPTH {
+            let message = format!("This expression nests more than {MAX_COMPREHENSION_DEPTH} `map`s, `filter`s or other comprehensions");
+            return Err(vec![projections_engine::Diagnostic::new("invalid-rules", path, &message)]);
+        }
         if too_large(expanded_size(&parsed)) {
             let message =
                 format!("This expression expands to more than {MAX_EXPANDED_NODES} nodes; simplify its nested `match`es or `template`s");
@@ -106,15 +110,15 @@ fn too_large(size: u64) -> bool {
     size > MAX_EXPANDED_NODES
 }
 
-/// How many nodes `expr` has once its macros are expanded, at most: a `match` copies its subject into a test per case,
-/// and a `template` its fields' values into each placeholder.
+/// How many nodes `expr` has once its macros are expanded, at most: a `match` copies its subject into a test per case
+/// (and expands it even with none), and a `template` copies its fields' values into its placeholders, its map of
+/// fields discarded. Each node is sized once.
 fn expanded_size(expr: &cel::common::ast::IdedExpr) -> u64 {
-    use cel::common::ast::Expr;
-    if let Expr::Call(call) = &expr.expr
-        && call.target.is_none()
-        && call.func_name == "match"
-        && call.args.len() == 3
-    {
+    use cel::common::ast::{EntryExpr, Expr, LiteralValue};
+    let Expr::Call(call) = &expr.expr else {
+        return crate::children::children(expr).fold(1, |total: u64, child| total.saturating_add(expanded_size(child)));
+    };
+    if call.target.is_none() && call.func_name == "match" && call.args.len() == 3 {
         let cases = match &call.args[1].expr {
             Expr::Map(map) => map.entries.len() as u64,
             _ => 0,
@@ -122,15 +126,14 @@ fn expanded_size(expr: &cel::common::ast::IdedExpr) -> u64 {
         let subject = expanded_size(&call.args[0]);
         let rest = expanded_size(&call.args[1]).saturating_add(expanded_size(&call.args[2]));
         return cases
+            .max(1)
             .saturating_mul(subject.saturating_add(2))
             .saturating_add(rest)
             .saturating_add(1);
     }
-    // A `template` copies a field's value for each of its placeholders.
-    if let Expr::Call(call) = &expr.expr
-        && call.target.is_none()
+    if call.target.is_none()
         && call.func_name == "template"
-        && let Some(Expr::Literal(cel::common::ast::LiteralValue::String(text))) = call.args.first().map(|arg| &arg.expr)
+        && let Some(Expr::Literal(LiteralValue::String(text))) = call.args.first().map(|arg| &arg.expr)
     {
         let placeholders = text.inner().matches('{').count() as u64;
         let largest = match call.args.get(1).map(|map| &map.expr) {
@@ -138,17 +141,26 @@ fn expanded_size(expr: &cel::common::ast::IdedExpr) -> u64 {
                 .entries
                 .iter()
                 .filter_map(|entry| match &entry.expr {
-                    cel::common::ast::EntryExpr::MapEntry(entry) => Some(expanded_size(&entry.value)),
+                    EntryExpr::MapEntry(entry) => Some(expanded_size(&entry.value)),
                     _ => None,
                 })
                 .max()
                 .unwrap_or(1),
             _ => 1,
         };
-        let rest = call.args.iter().fold(1, |total: u64, arg| total.saturating_add(expanded_size(arg)));
-        return placeholders.saturating_mul(largest).saturating_add(rest);
+        return placeholders.max(1).saturating_mul(largest).saturating_add(2);
     }
     crate::children::children(expr).fold(1, |total: u64, child| total.saturating_add(expanded_size(child)))
+}
+
+/// The most comprehensions (`map`, `filter`, `all`, `exists`…) an expression outside a rules file may nest: the checker
+/// reads each one's body several times, so its work grows with the nesting's power.
+pub const MAX_COMPREHENSION_DEPTH: usize = 6;
+
+/// How deeply `expr` nests comprehensions.
+fn comprehension_depth(expr: &cel::common::ast::IdedExpr) -> usize {
+    let own = usize::from(matches!(expr.expr, cel::common::ast::Expr::Comprehension(_)));
+    own + crate::children::children(expr).map(comprehension_depth).max().unwrap_or(0)
 }
 
 impl Rules {

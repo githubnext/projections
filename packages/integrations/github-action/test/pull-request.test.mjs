@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url'
 import {sha256, snapshotIndex} from '../src/lib.mjs'
 import {checkSnapshots, maxImageBytes} from '../src/publish-target.mjs'
 import {animateProjection} from '../src/pull-request/animations.mjs'
+import {cliFailure, runBounded} from '../src/pull-request/run-cli.mjs'
 import {unzip} from '../src/zip.mjs'
 import {checkComparators} from '../src/pull-request/comparators.mjs'
 import {
@@ -1003,25 +1004,45 @@ test(
     assert.deepEqual(await animateProjection(directory, late, show, {notes, failure: String, spent: maxAnimationSeconds}), {seconds: 0})
     assert.equal(late.animations, undefined)
     assert.deepEqual(notes, ['Not animated: the comparison spent its 15 minutes of recording on earlier projections.'])
-    // One still recording when that time runs out is stopped, as the CLI is at its timeout: neither theme is kept.
+    // One still recording when that time runs out is stopped, as the CLI is at its timeout: neither theme is kept. Its
+    // run says the timeout stopped it, which is what counts, even before the clock reaches the deadline (a timer can
+    // fire a little early): the stand-in returns at once, a minute ahead of it.
     const overrunNotes = []
     const overrun = {id: 'teams', status: 'changed', images: [{theme: 'light'}]}
     const timeouts = []
-    const stopped = (drawing, {timeout}) => {
+    const stopped = async (drawing, {timeout}) => {
       timeouts.push(timeout)
-      return new Promise(resolve => {
-        setTimeout(() => resolve({status: null, stdout: '', stderr: ''}), timeout)
-      })
+      return {status: null, signal: 'SIGTERM', timedOut: true, stdout: '', stderr: ''}
     }
-    const options = {notes: overrunNotes, failure: String, spent: maxAnimationSeconds - 0.05}
-    await animateProjection(directory, overrun, stopped, options)
+    await animateProjection(directory, overrun, stopped, {notes: overrunNotes, failure: cliFailure, spent: maxAnimationSeconds - 60})
     assert.equal(timeouts.length, 1)
-    assert.ok(timeouts[0] > 0 && timeouts[0] <= 50, `timeout ${timeouts[0]}`)
+    assert.ok(timeouts[0] > 0 && timeouts[0] <= 60_000, `timeout ${timeouts[0]}`)
     assert.equal(overrun.animations, undefined)
     assert.deepEqual(overrunNotes, ["Couldn't animate it: it was still recording at the end of the comparison's 15 minutes of recording"])
+    // One stopped by anything else says so, in words: never the run's result itself.
+    const killedNotes = []
+    const killed = {id: 'teams', status: 'changed', images: [{theme: 'light'}]}
+    const signalled = async () => ({status: null, signal: 'SIGKILL', timedOut: false, stdout: '', stderr: ''})
+    await animateProjection(directory, killed, signalled, {notes: killedNotes, failure: cliFailure, spent: maxAnimationSeconds - 60})
+    assert.equal(killed.animations, undefined)
+    assert.deepEqual(killedNotes, ["Couldn't animate it: stopped by SIGKILL"])
     rmSync(directory, {recursive: true, force: true})
   },
 )
+
+test('a CLI run stopped at its timeout says so, and one that ends otherwise says how in words', async () => {
+  // Never exits on its own: only the timeout ends it.
+  const stuck = await runBounded(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {timeout: 50})
+  assert.equal(stuck.timedOut, true)
+  assert.equal(stuck.status, null)
+  assert.equal(cliFailure(stuck), `stopped by ${stuck.signal}`)
+  // Fails at once, well inside its timeout: the CLI's own error line, and not timed out.
+  const source = "process.stderr.write('projections: note: drawing\\nprojections: the renderer did not finish painting\\n'); process.exit(3)"
+  const failed = await runBounded(process.execPath, ['-e', source], {timeout: 60_000})
+  assert.deepEqual({status: failed.status, timedOut: failed.timedOut}, {status: 3, timedOut: false})
+  assert.equal(cliFailure(failed), 'the renderer did not finish painting')
+  assert.equal(cliFailure({status: 1, signal: null, stderr: ''}), 'exit status 1')
+})
 
 test(
   "render compares a custom comparator's projection with the base commit's comparator file, and says why it can't",

@@ -27,8 +27,13 @@ async function documents(stage) {
     found.push({frame, name})
     let index = 0
     for (const child of frame.childFrames()) {
-      const title = await (await child.frameElement()).getAttribute('title')
-      await walk(child, `${name}${name ? '/' : ''}${title || `frame ${index}`}`)
+      // Named by the item that holds it (a gallery's scenario, by its `data-entity-id`), which stays the same while a
+      // scrub recreates the frames; else by its label, else by its place.
+      const element = await child.frameElement()
+      const own = await element.evaluate(
+        node => node.closest('[data-entity-id]')?.getAttribute('data-entity-id') ?? node.getAttribute('aria-label') ?? node.title,
+      )
+      await walk(child, `${name}${name ? '/' : ''}${own || `frame ${index}`}`)
       index++
     }
   }

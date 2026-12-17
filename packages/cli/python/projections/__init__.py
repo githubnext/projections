@@ -24,14 +24,14 @@ only.
 
 import json
 import os
-import re
-import subprocess
 import sys
-from collections.abc import Iterable, Mapping
 
 from ._contract import DEFAULT_SCHEMA, MAX_WARNINGS, PROTOCOL_VERSION
-from ._messages import _article, _described, _quoted, _say
+from ._extraction import extraction
+from ._files import _listed, _listed_before, _walk
+from ._messages import _quoted, _say
 from ._report import _warnings, fail, warn
+from ._subject import _anchor, _anchor_name, _glob
 from ._tokens import TOKEN_ESTIMATORS, estimate_tokens
 
 __all__ = [
@@ -48,15 +48,6 @@ __all__ = [
     "result",
     "warn",
 ]
-
-# An extraction's optional fields, besides its entities and relationships.
-_OPTIONAL = ("metadata", "missingInputs", "presence", "vocabularies", "volatile")
-_PYTHONIC = {"missing_inputs": "missingInputs"}
-_REQUIRED = {
-    "entities": (("kind", "label"), "entity"),
-    "relationships": (("kind", "from", "to"), "relationship"),
-}
-
 
 class Request(dict):
     """The extractor request: the protocol's JSON object, as a dict, with accessors.
@@ -197,116 +188,6 @@ class Request(dict):
         return estimate_tokens(text, estimator=settings["estimator"], family=family or settings.get("family"))
 
 
-def _listed_before(file):
-    """The revision's own files the runner listed in `file` (`repository.files.file`): a JSON array of paths."""
-    with open(file, encoding="utf-8") as listing:
-        names = json.load(listing)
-    if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
-        raise RuntimeError(_say("file_list_not_paths", file=file))
-    return names
-
-
-def _walk(directory, prefix=""):
-    """Files and symlinks under `directory`, `/`-separated and relative to it, without following symlinked directories."""
-    names = []
-    with os.scandir(directory) as entries:
-        for entry in entries:
-            name = prefix + entry.name
-            if entry.is_dir(follow_symlinks=False):
-                names.extend(_walk(entry.path, name + "/"))
-            elif entry.is_file(follow_symlinks=False) or entry.is_symlink():
-                names.append(name)
-    return names
-
-
-def _listed(directory):
-    """What Git lists in the checkout directory `directory`, relative to it: tracked files and untracked ones it doesn't ignore."""
-    output = subprocess.run(
-        ["git", "-c", "core.fsmonitor=false", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-        cwd=directory,
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        check=True,
-    ).stdout.decode("utf-8", "surrogateescape")
-    # A tracked file deleted from the working tree is listed too, and a nested repository as `name/`.
-    return [
-        name
-        for name in output.split("\0")
-        if name and not name.endswith("/") and os.path.lexists(os.path.join(directory, name))
-        and (os.path.islink(os.path.join(directory, name)) or os.path.isfile(os.path.join(directory, name)))
-    ]
-
-
-# What the extractor found of its subject: `subject_exists()` and `subject_matches()` record each anchor they check,
-# and `extraction()` reports it as `presence` and `missingInputs`, as the JavaScript helpers and the Rust SDK do.
-_subject = {"checked": False, "found": False, "missing": set()}
-
-
-def _anchor_name(anchor, glob=False):
-    # Without a leading `./` or a trailing `/`; "" for the project itself, which only a path anchor may name.
-    invalid = _say("anchor_invalid", anchor=_quoted(anchor))
-    if not isinstance(anchor, str) or not anchor.strip():
-        raise TypeError(invalid)
-    if anchor.startswith("/") or ".." in anchor.split("/"):
-        raise ValueError(_say("anchor_outside_project", anchor=_quoted(anchor)))
-    name = anchor
-    while name.startswith("./"):
-        name = name[2:]
-    name = name.rstrip("/")
-    if name in ("", "."):
-        if glob:
-            raise TypeError(invalid)
-        return ""
-    return name
-
-
-def _anchor(name, exists):
-    _subject["checked"] = True
-    _subject["found"] = _subject["found"] or exists
-    if not exists:
-        _subject["missing"].add(name)
-
-
-def _glob(pattern):
-    # The Rust SDK's glob grammar: `*` within a segment, `**` across them, `**/` any folders, `?` one character.
-    source, index = "^", 0
-    while index < len(pattern):
-        character = pattern[index]
-        if character == "*" and pattern[index + 1 : index + 2] == "*":
-            index += 1
-            if pattern[index + 1 : index + 2] == "/":
-                index += 1
-                source += "(?:.*/)?"
-            else:
-                source += ".*"
-        elif character == "*":
-            source += "[^/]*"
-        elif character == "?":
-            source += "[^/]"
-        else:
-            source += re.escape(character)
-        index += 1
-    return re.compile(source + r"\Z")
-
-
-def _by_bytes(name):
-    return name.encode("utf-8", "surrogateescape")
-
-
-def _with_subject(document):
-    if _subject["missing"]:
-        given = document.get("missingInputs")
-        # A missingInputs that isn't a list of strings is left as given, for Projections to report.
-        if given is None or (isinstance(given, list) and all(isinstance(item, str) for item in given)):
-            document["missingInputs"] = sorted(set(given or []) | _subject["missing"], key=_by_bytes)
-    if _subject["checked"] and "presence" not in document:
-        if not _subject["found"] and (document["entities"] or document["relationships"]):
-            missing = ", ".join(sorted(_subject["missing"], key=_by_bytes))
-            raise ValueError(_say("subject_absent_with_items", missing=missing))
-        document["presence"] = "present" if _subject["found"] else "absent"
-    return document
-
-
 def _within(directory, project):
     return os.path.join(directory, *project.split("/")) if project else directory
 
@@ -344,76 +225,6 @@ def __getattr__(name):
             _request = read_request()
         return _request
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
-
-def _sort_key(identifier):
-    # The Engine's order: UTF-16 code units, which big-endian UTF-16 bytes compare in.
-    return identifier.encode("utf-16-be", "surrogatepass")
-
-
-def _items(items, field):
-    required, singular = _REQUIRED[field]
-    listed = []
-    if isinstance(items, Mapping):
-        for key, item in items.items():
-            if not isinstance(item, Mapping):
-                raise TypeError(_say("item_not_object", field=field, key=_quoted(key), kind=_described(item)))
-            if "id" in item and item["id"] != key:
-                raise ValueError(_say("item_key_mismatch", field=field, key=_quoted(key), id=_quoted(item["id"])))
-            listed.append({"id": key, **item})
-    elif isinstance(items, (str, bytes)) or not isinstance(items, Iterable):
-        raise TypeError(_say("items_not_collection", field=field, kind=_described(items)))
-    else:
-        for index, item in enumerate(items):
-            if not isinstance(item, Mapping):
-                raise TypeError(_say("item_not_object", field=field, key=index, kind=_described(item)))
-            if "id" not in item:
-                raise ValueError(_say("item_no_id", field=field, index=index))
-            listed.append(dict(item))
-    for item in listed:
-        identifier = item["id"]
-        if not isinstance(identifier, str) or not identifier:
-            raise ValueError(_say("item_id_not_string", item=_article(singular).capitalize(), id=_quoted(identifier)))
-        for name in required:
-            if not isinstance(item.get(name), str):
-                raise ValueError(_say("item_needs_field", item=singular, id=_quoted(identifier), field=name))
-    return sorted(listed, key=lambda item: _sort_key(item["id"]))
-
-
-def extraction(entities=(), relationships=(), *, schema=None, **fields):
-    """The extraction `result()` writes, without writing it.
-
-    `entities` and `relationships` are lists of dicts with an `id`, or dicts of
-    them keyed by ID. Every entity needs `kind` and `label`; every relationship
-    `kind`, `from` and `to`. `schema` is the domain schema (default `graph/v0`).
-    `fields` adds the extraction's optional `metadata`, `volatile`,
-    `vocabularies`, `presence` and `missingInputs` (or `missing_inputs`).
-    When the extractor checked its subject (`request.subject_exists()`,
-    `request.subject_matches()`), the anchors it lacks are added to
-    `missingInputs`, and `presence` is filled in unless given: `absent` when
-    none exists, which fails if there are items, else `present`.
-    """
-    schema = DEFAULT_SCHEMA if schema is None else schema
-    if not isinstance(schema, str) or "/" not in schema:
-        raise ValueError(_say("schema_not_domain", defaultSchema=_quoted(DEFAULT_SCHEMA), schema=_quoted(schema)))
-    document = {
-        "protocolVersion": PROTOCOL_VERSION,
-        "schema": schema,
-        "entities": _items(entities, "entities"),
-        "relationships": _items(relationships, "relationships"),
-    }
-    seen = set()
-    for item in document["entities"] + document["relationships"]:
-        if item["id"] in seen:
-            raise ValueError(_say("duplicate_id", id=_quoted(item["id"])))
-        seen.add(item["id"])
-    for name, value in fields.items():
-        name = _PYTHONIC.get(name, name)
-        if name not in _OPTIONAL:
-            raise TypeError(_say("extraction_unknown_field", field=_quoted(name), fields=", ".join(_OPTIONAL)))
-        if value is not None:
-            document[name] = value
-    return _with_subject(document)
 
 
 _written = False

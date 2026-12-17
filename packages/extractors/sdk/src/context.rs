@@ -1,4 +1,4 @@
-use crate::source::{FileEntry, GitObjects, Reader, scope_path, within};
+use crate::source::{FileEntry, GitObjects, Reader, listed_files, scope_path, within};
 use crate::{DEFAULT_STDOUT, MAX_STDOUT, Output, PROTOCOL_VERSION, parse_json, strings, tool_failure};
 use anyhow::{Context as _, Result, bail, ensure};
 use serde_json::Value;
@@ -21,24 +21,6 @@ pub const TOOLCHAIN_CACHES: &str = "PROJECTIONS_TOOLCHAIN_CACHES";
 /// The variable naming a custom extractor's own cache directory for its projection, the request's
 /// `cache.directory`: kept across runs and revisions for what it builds and downloads, never its extractions.
 pub const EXTRACTOR_CACHE: &str = "PROJECTIONS_EXTRACTOR_CACHE";
-
-/// The revision's own files the runner listed in `listing`: a JSON array of
-/// repository-relative paths. Sorted by bytes, as [`Reader::list`] sorts them.
-fn listed_files(listing: &Path) -> Result<Vec<String>> {
-    let bytes = crate::paths::read_file(listing, 1024 * 1024 * 1024)
-        .with_context(|| format!("Cannot read the revision's file list {}", listing.display()))?;
-    let mut files: Vec<String> =
-        serde_json::from_slice(&bytes).with_context(|| format!("Invalid file list {}: expected an array of paths", listing.display()))?;
-    for file in &files {
-        ensure!(
-            !file.is_empty() && crate::paths::repository_path(file).is_ok_and(|normalized| &normalized == file),
-            "The revision's file list names {file}, which isn't a normalized repository-relative path"
-        );
-    }
-    files.sort();
-    files.dedup();
-    Ok(files)
-}
 
 /// One tool run: what [`Context::run`] hands to the tool runner.
 pub struct Invocation<'a> {

@@ -76,14 +76,13 @@ pull request or re-run its workflow to compare it with the current base.
 
 **Stacked pull requests.** In a stack, each pull request above the bottom one
 targets the head branch of the pull request below it. That branch gets
-`pull_request` runs, never `push` runs, so you don't need to run the workflow on
-`push` to every branch. When the base branch has no push run for the base commit
-and is the head of exactly one open pull request from this repository, compare
-uses that pull request's run of the same workflow instead, but only when the
-merge commit it projected has exactly the base commit's files: the same Git
-tree, which means the pull request below is up to date with its own base. The
-workflow file and the projection definitions are in that tree, so both runs
-follow the same definitions. Only the event differs: its ref, commit and
+`pull_request` runs, never `push` runs. When the base branch has no push run for
+the base commit and is the head of exactly one open pull request from this
+repository, compare uses that pull request's run of the same workflow instead,
+but only when the merge commit it projected has exactly the base commit's files:
+the same Git tree, which means the pull request below is up to date with its own
+base. The workflow file and the projection definitions are in that tree, so both
+runs follow the same definitions. Only the event differs: its ref, commit and
 payload, and for some runs its secrets and caches. A job's earlier steps can
 depend on those, for example through an `if:` on `github.event_name`, but an
 extractor sees none of them unless its definition grants the variable. So
@@ -93,7 +92,11 @@ that reads only the revision's files and runs no tool (determinism `pure`), with
 the base commit's tree, and no build outputs, prepare steps or granted
 variables. Any other projection is listed as not compared, because only a push
 run of the base branch can compare it. The comment names the pull request whose
-run supplied the base.
+run supplied the base. So projections that read only the repository's files no
+longer need the workflow to run on `push` to every branch. The rest are listed
+as not compared until the stack below merges, unless you keep a
+`push: branches: ['**']` trigger for them, which runs the Projections job a
+second time on every push to a pull request branch.
 
 If the trees differ, the comment keeps waiting and names the pull request below:
 rebase the stack (or update that pull request with its base), then push to this

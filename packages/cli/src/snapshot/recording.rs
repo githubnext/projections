@@ -6,8 +6,8 @@ use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 
 use super::{
-    Browser, Capture, Frame, Mode, Request, UNSETTLED, evaluate_string, fitting, hugging, navigate, open, prepare, query, raster, shoot,
-    size, wait_ready,
+    Browser, Capture, Mode, Request, UNSETTLED, evaluate_string, fitting, hugging, navigate, open, prepare, query, raster, shoot, size,
+    wait_ready,
 };
 
 /// One frame of recorded playback (`record`): its image, the progress and direction it shows, and how long.
@@ -46,7 +46,7 @@ pub async fn record(request: Request, frame_ms: f64) -> Result<Recording> {
         frame_ms.is_finite() && (1.0..=1000.0).contains(&frame_ms),
         "--fps must be between 1 and 1000"
     );
-    let hug = request.frame != Frame::Page;
+    let hug = super::size::hugs(request.frame, request.fitted);
     let mut prepared = prepare(Request {
         mode: Some(Mode::Animated),
         ..request

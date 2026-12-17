@@ -52,6 +52,12 @@ on:
           recording takes longer and the images are larger (docs/setup/pull-request-comments.md)
         type: boolean
         default: false
+      pr-artifacts:
+        description: >-
+          Also publish each projection the pull request changes as a pull request artifact, an interactive viewer in its
+          Artifacts tab that the comment links; the comment and its images stay as they are
+        type: boolean
+        default: false
       max-width:
         description: >-
           The most each image's width is, in CSS pixels; wider content is scaled down to fit. 0 hugs the content, up
@@ -104,4 +110,5 @@ jobs:
       retention-days: ${{ inputs.retention-days }}
       html: ${{ inputs.html }}
       apng: ${{ inputs.apng }}
+      pr-artifacts: ${{ inputs.pr-artifacts }}
       max-width: ${{ inputs.max-width }}

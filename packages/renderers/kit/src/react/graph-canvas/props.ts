@@ -10,7 +10,7 @@ import type {FieldLine} from '../../diff/lines.js'
 import {zoomControls} from '../../zoom.js'
 import type {CardAccent, CardBadge} from '../../graph-canvas/badges.js'
 import type {CardBand} from '../../graph-canvas/band.js'
-export {graphCanvasPace, graphEntityLimit} from '../../constants.js'
+export {graphCanvasPace, graphEntityLimit} from '../../constants/react.js'
 
 /**
  * Zoom actions the host draws for a `GraphCanvas` (the kit's `zoomControls`);

@@ -2,10 +2,11 @@
 // trusts any of it. Repository text is escaped; the body fits GitHub's limit. No dependencies.
 import {commentLimit, commitSha, htmlText, markdownCode, markdownText, projectionId} from '../lib.mjs'
 import {invalidBaseField} from './base-state.mjs'
+import {invalidPrArtifact} from './artifacts.mjs'
 import {picture} from './picture.mjs'
 import {animationName, htmlName, imageName, maxChangeText, maxNoteText, maxNotes, themes} from './lib.mjs'
 
-/** Starts the sticky comment, so a later run finds and updates it; the Action's own `comment` input uses another. */
+/** Starts the sticky comment, so a later run finds and updates it. */
 export const comparisonMarker = '<!-- projections:pull-request-comparison -->'
 /** The most projections an index lists: every projection either side's artifact (at most 60 each) has. */
 const maxIndexed = 120
@@ -68,6 +69,7 @@ export function checkIndex(index) {
     ) {
       fail(`${projection.id} lists an invalid viewer`)
     }
+    if (invalidPrArtifact(projection)) fail(`${projection.id} lists an invalid pull request artifact`)
   }
   return index
 }
@@ -135,11 +137,12 @@ const tableResult = {
  * artifact's URL (`htmlArtifactUrl`), it links the interactive viewers the index lists. Repository text is escaped;
  * everything fits GitHub's limit.
  * @param {any} index The compare command's index (checkIndex).
- * @param {{images?: Record<string, string>, artifactUrl?: string, htmlArtifactUrl?: string, runUrl?: string, server?: string, limit?: number}} [options]
+ * With the artifact command's links (`prArtifacts`, by projection ID), each projection links its pull request artifact.
+ * @param {{images?: Record<string, string>, artifactUrl?: string, htmlArtifactUrl?: string, prArtifacts?: Record<string, string>, runUrl?: string, server?: string, limit?: number}} [options]
  */
 export function comparisonComment(
   index,
-  {images, artifactUrl, htmlArtifactUrl, runUrl, server = 'https://github.com', limit = commentLimit} = {},
+  {images, artifactUrl, htmlArtifactUrl, prArtifacts, runUrl, server = 'https://github.com', limit = commentLimit} = {},
 ) {
   const commit = sha => `[${short(sha)}](${server}/${index.repository}/commit/${sha})`
   const run = id => (id ? ` ([run](${server}/${index.repository}/actions/runs/${id}))` : '')
@@ -178,6 +181,9 @@ export function comparisonComment(
       '',
       resultLines[projection.status]?.(projection) ?? '',
       ...picture(projection, published ? images : undefined),
+      ...(prArtifacts && Object.hasOwn(prArtifacts, projection.id)
+        ? ['', `[Open in the Artifacts tab](${prArtifacts[projection.id]}) to explore it interactively.`]
+        : []),
     ]
     const notes = (projection.notes ?? []).slice(0, maxNotes).map(note => `> ${markdownText(String(note).slice(0, maxNoteText))}`)
     if (notes.length) block.push('', ...notes)

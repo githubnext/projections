@@ -1,0 +1,44 @@
+# This repository's own projections (.github/projections/): projected on every push to main and every pull request,
+# with the CLI this revision builds, so each projection is read by what that revision ships. Its custom extractors run
+# the pull request's code, so the job has no write token, fork pull requests included. Comparing and publishing run in
+# projections-pull-request.yml, from main, once this finishes. Its name is its own: ci.yml is "Projections".
+name: Own projections
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions: {}
+# A newer commit on a pull request cancels the older one's run. Each commit on main keeps its run: a pull request is
+# compared with its base's exact commit, so a later commit's projection can't stand in for it.
+concurrency:
+  group: own-projections-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  project:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+      # The .NET helper the dotnet extractors embed.
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 8.0.x
+      - run: |
+          npm ci --no-audit --no-fund
+          npm run tools -- build packages/cli
+      # Never runs: it locks, for this workflow, the actions of the GitHub Action, which the next step runs as `./`.
+      - if: false
+        uses: $/.github/actions/action-dependencies
+      - uses: ./
+        with:
+          trust: true
+          cli-path: packages/cli/dist/projections

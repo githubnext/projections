@@ -1,7 +1,8 @@
 import type {ReactNode} from 'react'
 import {createRoot} from 'react-dom/client'
 import {createWorkerEngine, type WorkerEngine, type WorkerEngineOptions} from '@githubnext/projections-engine/worker'
-import {loadArtifact} from '@githubnext/projections-engine/artifacts'
+import type {ProjectionEngine} from '@githubnext/projections-schemas'
+import {loadArtifact, type ArtifactComparisons} from '@githubnext/projections-engine/artifacts'
 import {createRulesRuntime} from '@githubnext/projections-comparator-runtime/browser'
 import {
   LoadingStatus,
@@ -65,7 +66,11 @@ export {
  * (`webAssets`); a host whose document can't start Workers from its resource URLs supplies Blob URLs and bytes.
  */
 export interface InspectorAssets {
-  engine: Pick<WorkerEngineOptions, 'workerUrl' | 'wasm' | 'comparator'>
+  /**
+   * The engine's Worker and modules, or, for a page that may start neither Workers nor WebAssembly (a pull request
+   * artifact's preview), an engine created in the document (`createJsEngine`).
+   */
+  engine: Pick<WorkerEngineOptions, 'workerUrl' | 'wasm' | 'comparator'> | {inDocument: () => Promise<ProjectionEngine>}
   comparator: {workerUrl: URL | string; rulesInterpreterUrl: URL | string}
   /**
    * The built-in renderer bundles: a list, or a `RendererCatalogResult` (`rendererCatalog(...).load()`), whose
@@ -141,6 +146,13 @@ export interface MountInspectorOptions {
   banner?: InspectorAppProps['banner']
   /** The viewer's pane beside the projection (see `InspectorAppProps.aside`): its pinned projections pane. */
   aside?: InspectorAppProps['aside']
+  /**
+   * How a saved comparison is checked as it loads (`loadArtifact`'s `comparisons`): `saved`, against its extractions
+   * only, for a page whose comparison its maker verified and which holds no comparator; omitted, rerun.
+   */
+  comparisons?: ArtifactComparisons
+  /** Detail the selection in a docked panel (see `InspectorAppProps.detailsPanel`). */
+  detailsPanel?: boolean
   /** What a one-revision view shows, at its toolbar's start (see `InspectorAppProps.toolbarStart`), such as the viewer's. */
   toolbarStart?: InspectorAppProps['toolbarStart']
   /** The stage's utility area in a bare view (see `InspectorAppProps.utilityArea`), such as the viewer's. */
@@ -271,13 +283,14 @@ export function mountInspector(element: HTMLElement, options: MountInspectorOpti
     )
     try {
       workerEngine?.dispose()
-      workerEngine = await createWorkerEngine(assets.engine)
+      workerEngine =
+        'inDocument' in assets.engine ? {...(await assets.engine.inDocument()), dispose: noop} : await createWorkerEngine(assets.engine)
       if (disposed) {
         workerEngine.dispose()
         return
       }
       const engine = workerEngine
-      const decode = (json: string) => loadArtifact(json, {engine})
+      const decode = (json: string) => loadArtifact(json, {engine, ...(options.comparisons ? {comparisons: options.comparisons} : {})})
       // A failure to load is kept apart from an empty catalog, so the views can say why no renderer presents.
       const renderers = loadCatalog(assets)
       const builtins = renderers.then(catalogRenderers)
@@ -343,6 +356,7 @@ export function mountInspector(element: HTMLElement, options: MountInspectorOpti
           {...(options.chrome ? {chrome: options.chrome} : {})}
           {...(options.banner !== undefined ? {banner: options.banner} : {})}
           {...(options.aside !== undefined ? {aside: options.aside} : {})}
+          {...(options.detailsPanel ? {detailsPanel: true} : {})}
           {...(options.toolbarStart !== undefined ? {toolbarStart: options.toolbarStart} : {})}
           {...(options.utilityArea ? {utilityArea: options.utilityArea} : {})}
           {...(options.refresh ? {refresh: options.refresh} : {})}

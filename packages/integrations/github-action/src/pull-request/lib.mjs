@@ -217,6 +217,12 @@ export function notable(index) {
 
 /** A projection's interactive viewer, with html: `<id>.html`. */
 export const htmlName = id => `${id}.html`
+/** Where the compare command writes each projection's pull request artifact page, in the comparison directory. */
+export const prArtifactDirectory = 'pr-artifacts'
+/** A projection's pull request artifact page, in `prArtifactDirectory`. */
+export const prArtifactPath = id => `${prArtifactDirectory}/${id}.html`
+/** The largest artifact body GitHub accepts: 16 MiB (`422 body exceeds the size limit` above it). */
+export const maxPrArtifactBytes = 16 * 1024 * 1024
 
 /** A projection's image in the artifact and on the snapshots branch: a snapshot's own name. */
 export {snapshotName as imageName} from '../lib.mjs'

@@ -8,7 +8,6 @@ import {proseSpans} from './prose.mjs'
 import {verificationMarkdown, withVerification} from './verification.mjs'
 
 export {artifactManifest, artifactPath, artifactProblems, projectionId, readProfile, writerProfile} from './artifact.mjs'
-export const commentMarker = '<!-- projections:sticky-comment -->'
 export const commitSha = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
 /** The diagnostic the CLI reports when a definition's build outputs aren't on disk: nothing in this job produced them. */
 export const buildOutputsUnavailable = 'BUILD_OUTPUTS_UNAVAILABLE'
@@ -270,10 +269,9 @@ export function hostedLink(manifest, hostedUrl) {
 }
 
 /**
- * The run's projections in Markdown, for the job summary and the pull request comment: what was projected, a table
- * of results, then why each projection failed or wasn't produced, and how to compare them.
- * `documents` maps each projection ID to its document from the artifact. Details that don't fit `limit` bytes
- * are left out, with a note.
+ * The run's projections in Markdown, for the job summary: what was projected, a table of results, then why each
+ * projection failed or wasn't produced, and how to compare them. `documents` maps each projection ID to its document
+ * from the artifact. Details that don't fit `limit` bytes are left out, with a note.
  */
 /**
  * @param {any} manifest
@@ -352,11 +350,6 @@ export function summaryMarkdown(manifest, documents, options = {}) {
   }
   if (omitted) body.push('', `The details of ${count(omitted, 'projection', 'projections')} didn't fit here.`)
   return [...head, ...body, ...tail].join('\n')
-}
-
-/** The sticky pull request comment: the same summary, with any snapshots. */
-export function commentBody(manifest, documents, options = {}) {
-  return `${commentMarker}\n${summaryMarkdown(manifest, documents, {...options, limit: commentLimit - commentMarker.length - 1})}`
 }
 
 export const snapshotIndex = 'snapshots.json'
@@ -485,35 +478,16 @@ export function gitBlobSha(bytes) {
   return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex')
 }
 
-const attribute = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-
-/** A light snapshot that switches to its dark one with the viewer's theme. */
-function picture(light, dark, alt) {
-  return `<picture>${dark ? `<source media="(prefers-color-scheme: dark)" srcset="${attribute(dark)}">` : ''}<img src="${attribute(light)}" alt="${attribute(alt)}" width="420"></picture>`
-}
-
 /**
- * The comment's snapshot section: one thumbnail of each projection of the projected commit, where their images were
- * published, else a link to the snapshots artifact.
+ * The summary's snapshot section: which projections of the projected commit have snapshots, linking the snapshots
+ * artifact.
  */
 /**
  * @param {any} index
- * @param {{images?: any, artifactUrl?: string}} [options]
+ * @param {{artifactUrl?: string}} [options]
  */
-export function snapshotSection(index, {images, artifactUrl} = {}) {
-  const files = index?.snapshots ?? []
-  const ids = [...new Set(files.map(file => file.id))]
-  if (!ids.length) return []
-  const url = name => images?.[name]
-  const published = files.every(file => url(file.path))
-  if (!published) {
-    return artifactUrl ? ['', `Snapshots of ${ids.map(id => `\`${id}\``).join(', ')} are in the [snapshots artifact](${artifactUrl}).`] : []
-  }
-  const lines = ['', '#### Snapshots']
-  for (const id of ids) {
-    const light = files.find(file => file.id === id && file.theme === 'light')
-    const dark = files.find(file => file.id === id && file.theme === 'dark')
-    lines.push('', `**\`${id}\`**`, '', light ? picture(url(light.path), dark && url(dark.path), id) : '—')
-  }
-  return lines
+export function snapshotSection(index, {artifactUrl} = {}) {
+  const ids = [...new Set((index?.snapshots ?? []).map(file => file.id))]
+  if (!ids.length || !artifactUrl) return []
+  return ['', `Snapshots of ${ids.map(id => `\`${id}\``).join(', ')} are in the [snapshots artifact](${artifactUrl}).`]
 }

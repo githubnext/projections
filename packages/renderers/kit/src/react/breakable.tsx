@@ -3,7 +3,7 @@ import {Children, Fragment, isValidElement, type ReactNode} from 'react'
 import {joinedRuns} from '../separator-runs.js'
 import {isOpaqueHash, textBreaks, textSegments} from '../wrap.js'
 import {hashLead} from '../hash.js'
-import {longSegment} from '../constants.js'
+import {longSegment} from '../constants/react.js'
 import {useTokenFit} from './token-fit.js'
 
 /**

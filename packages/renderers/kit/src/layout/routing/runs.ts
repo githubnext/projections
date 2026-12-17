@@ -4,6 +4,7 @@ import type {RoutingContext, Segment} from './context.js'
 import {replan} from './segment.js'
 import {build} from './build.js'
 import {drawnAlikeSomewhere} from './keys.js'
+import {trial} from './trial.js'
 import {acceptance, accepts} from './objective.js'
 import {positionTolerance, runPositionTolerance} from '../../constants.js'
 
@@ -33,16 +34,18 @@ export function runAt(ctx: RoutingContext, segment: Segment): number {
 /**
  * Moves a route's run to `position` (along the axis) if it can turn there clear of cards, crossing no more routes than
  * before (with `alike`, no more routes drawn alike in either mode: crossing one drawn differently in both still leaves
- * both in sight); otherwise leaves it. Past the polish budget (`RoutingContext.polishing`) crossings aren't counted: a
+ * both in sight) and passing `keep`, when given; otherwise leaves it. Past the polish budget (`RoutingContext.polishing`) crossings aren't counted: a
  * run moves wherever it turns clear of cards, so trunks still turn together and runs still keep off each other.
  */
-export function moveRun(ctx: RoutingContext, segment: Segment, position: number, {alike = false}: {alike?: boolean} = {}): boolean {
-  const saved = segment.run
+export function moveRun(
+  ctx: RoutingContext,
+  segment: Segment,
+  position: number,
+  {alike = false, keep}: {alike?: boolean; keep?: () => boolean} = {},
+): boolean {
   const counted = alike ? (other: Segment) => drawnAlikeSomewhere(other, segment) : undefined
   const counting = ctx.state.polishing()
   const before = counting ? ctx.state.crossingsOf(segment, counted) : 0
-  replan(segment, {run: position - ctx.along(segment.start)})
-  build(ctx, segment)
   const crossesNoMore = () => {
     if (!counting) return true
     const after = () => ctx.state.crossingsOf(segment, counted)
@@ -50,16 +53,15 @@ export function moveRun(ctx: RoutingContext, segment: Segment, position: number,
       ? accepts(acceptance.moveRunAlike, {alike: before}, {alike: after})
       : accepts(acceptance.moveRun, {converging: before}, {converging: after})
   }
-  if (segment.band && Math.abs(runAt(ctx, segment) - position) < runPositionTolerance && crossesNoMore()) return true
-  replan(segment, {run: saved})
-  build(ctx, segment)
-  return false
-}
-
-/** Puts a segment's run back where it was (`run` undefined: its band's middle), and rebuilds it. */
-export function restoreRun(ctx: RoutingContext, segment: Segment, run: number | undefined): void {
-  replan(segment, {run})
-  build(ctx, segment)
+  return trial(
+    ctx,
+    [segment],
+    () => {
+      replan(segment, {run: position - ctx.along(segment.start)})
+      build(ctx, segment)
+    },
+    () => !!segment.band && Math.abs(runAt(ctx, segment) - position) < runPositionTolerance && crossesNoMore() && (!keep || keep()),
+  )
 }
 
 /** Whether a run at `position` keeps full turns in every member's band. */

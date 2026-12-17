@@ -5,7 +5,8 @@ import {compareIds} from '../model.js'
 import type {RoutingContext, Segment} from './context.js'
 import {replan} from './segment.js'
 import {build} from './build.js'
-import {restoreRun, type Run} from './runs.js'
+import type {Run} from './runs.js'
+import {trial} from './trial.js'
 import {bundleCrossings, relatedCrossings} from './bundle-crossings.js'
 import {drawnAs, samePort, trunkKey} from './keys.js'
 import {acceptance, accepts, spotless} from './objective.js'
@@ -67,39 +68,43 @@ export function separateBundles(ctx: RoutingContext, all: readonly Segment[], ru
       }
     }
   }
-  // Every count below stops (undefined) once the polish budget is spent: the bundles then keep the order they have,
-  // the rule's unless a swap already helped, and nothing goes back.
+  // Placed, and swapped, as a trial: every count below stops (undefined) once the polish budget is spent, and the
+  // bundles then keep the order they have, the rule's unless a swap already helped, and nothing goes back.
   const related = relatedCrossings(ctx, all, group)
-  const saved = new Map(group.map(segment => [segment, segment.run]))
   const relatedBefore = related()
-  place()
-  if (relatedBefore === undefined) return
-  let best = bundleCrossings(ctx, order)
-  if (best === undefined) return
-  // Neighbouring swaps until none helps; a very large bundle of runs keeps the rule's order.
-  for (let round = 0; round < Math.min(order.length, bundleSwaps.rounds) && !spotless(best) && order.length <= bundleSwaps.most; round++) {
-    let improved = false
-    for (let index = 0; index + 1 < order.length; index++) {
-      ;[order[index], order[index + 1]] = [order[index + 1]!, order[index]!]
-      place()
-      const count = bundleCrossings(ctx, order)
-      if (count !== undefined && accepts(acceptance.bundleOrder, best, count)) {
-        best = count
-        improved = true
-      } else {
+  trial(ctx, group, () => {
+    place()
+    if (relatedBefore === undefined) return true
+    let best = bundleCrossings(ctx, order)
+    if (best === undefined) return true
+    // Neighbouring swaps until none helps; a very large bundle of runs keeps the rule's order.
+    for (
+      let round = 0;
+      round < Math.min(order.length, bundleSwaps.rounds) && !spotless(best) && order.length <= bundleSwaps.most;
+      round++
+    ) {
+      let improved = false
+      for (let index = 0; index + 1 < order.length; index++) {
         ;[order[index], order[index + 1]] = [order[index + 1]!, order[index]!]
         place()
+        const count = bundleCrossings(ctx, order)
+        if (count !== undefined && accepts(acceptance.bundleOrder, best, count)) {
+          best = count
+          improved = true
+        } else {
+          ;[order[index], order[index + 1]] = [order[index + 1]!, order[index]!]
+          place()
+        }
+        if (count === undefined) return true
       }
-      if (count === undefined) return
+      if (!improved) break
     }
-    if (!improved) break
-  }
-  // Runs drawn differently (a removed route and a plain one) stay apart even across a crossing: on one another, the
-  // one painted under is hidden. Runs drawn alike go back if parting them crosses more.
-  const drawnAlike = new Set(group.map(drawnAs)).size < 2
-  const relatedAfter = drawnAlike ? related() : undefined
-  const placed = relatedAfter === undefined || accepts(acceptance.bundlePlacing, {converging: relatedBefore}, {converging: relatedAfter})
-  if (!placed) for (const [segment, run] of saved) restoreRun(ctx, segment, run)
+    // Runs drawn differently (a removed route and a plain one) stay apart even across a crossing: on one another, the
+    // one painted under is hidden. Runs drawn alike go back if parting them crosses more.
+    const drawnAlike = new Set(group.map(drawnAs)).size < 2
+    const relatedAfter = drawnAlike ? related() : undefined
+    return relatedAfter === undefined || accepts(acceptance.bundlePlacing, {converging: relatedBefore}, {converging: relatedAfter})
+  })
 }
 
 /** Where a route through a corridor from the same port as `segment` first runs across: the jog its trunk keeps. */

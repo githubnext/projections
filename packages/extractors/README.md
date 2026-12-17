@@ -9,7 +9,7 @@ Each built-in extractor is its own Rust crate, `projections-extractor-<id>`,
 with its code, README, fixtures and any ecosystem helper together. To add one,
 read
 [contribute a built-in extractor](../../docs/guides/contribute-a-built-in-extractor.md)
-first:
+first.
 
 <!-- Per-built-in entries (a built-in's library, its status) belong in .built-ins and the built-in's README, not here. -->
 <!-- prettier-ignore -->

@@ -383,7 +383,7 @@ workspace's registry setting.
 | --- | --- | --- |
 | npm | `https://packagefeedproxy.microsoft.io/npm/` | `.npmrc`; CI also sets `npm_config_registry` for installs outside the workspace |
 | PyPI | `https://packagefeedproxy.microsoft.io/pypi/simple/` | `PIP_INDEX_URL` in CI (the Django helper's requirements) |
-| NuGet | `https://packagefeedproxy.microsoft.io/nuget/v3/index.json` | `nuget.config`, and the `--source` of the native suites' own restores |
+| NuGet | `https://packagefeedproxy.microsoft.io/nuget/v3/index.json` | `nuget.config` (the .NET extractor SDK's restores too), and the `--source` of the native suites' own restores |
 | Maven | Maven Central and the Gradle Plugin Portal | The Spring fixture's `pom.xml`, `build.gradle` and `settings.gradle` (the defaults) |
 
 Because pip has no committed config file here, set `PIP_INDEX_URL` the same way

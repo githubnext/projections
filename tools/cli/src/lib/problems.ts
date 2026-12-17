@@ -65,6 +65,13 @@ export function parseProblems(output: string, root: string, cwd = ''): Problem[]
       push(problems, seen, {file: normalizePath(located.file, root, directory), line: located.line, message: located.message})
       continue
     }
+    // MSBuild, the C# compiler and dotnet format: /repo/x/A.cs(12,5): error CS0246: message [/repo/x/A.csproj]
+    match = /^\s*(\S.*?\.(?:cs|csproj|props|targets|slnx))\((\d+),\d+\): (?:error|warning) ([A-Z]\w*: .+?)(?: \[[^\]]+\])?$/u.exec(line)
+    located = fileLineMessage(match)
+    if (located) {
+      push(problems, seen, {file: normalizePath(located.file, root, directory), line: located.line, message: located.message})
+      continue
+    }
     // TypeScript (pretty) and vite/esbuild: src/a.ts:12:5 - error TS2322: message
     match = /^(.+?\.[cm]?[jt]sx?):(\d+):\d+ - error (TS\d+: .+)$/u.exec(line)
     located = fileLineMessage(match)

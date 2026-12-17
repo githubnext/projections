@@ -1,0 +1,29 @@
+name: .NET solutions
+description: >-
+  Build each .NET solution (the .NET extractor SDK) with warnings as errors and its lock files enforced, hold it to
+  dotnet format, and run its tests, on the .NET SDK its global.json pins, restoring through the package proxy
+  (nuget.config)
+inputs:
+  workspace:
+    description: Workspace path relative to the repository checkout
+    default: '.'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6.5.0
+      with:
+        node-version-file: ${{ inputs.workspace }}/.node-version
+        cache: npm
+        cache-dependency-path: ${{ inputs.workspace }}/package-lock.json
+    - uses: actions/setup-dotnet@v6.0.0
+      with:
+        global-json-file: ${{ inputs.workspace }}/packages/extractors/sdk-dotnet/global.json
+        cache: true
+        cache-dependency-path: ${{ inputs.workspace }}/packages/extractors/sdk-dotnet/**/packages.lock.json
+    # The tools CLI plans the checks and tests; it needs the workspace's npm dependencies, not a build.
+    - shell: bash
+      working-directory: ${{ inputs.workspace }}
+      run: |
+        npm ci --no-audit --no-fund
+        npm run --silent check:dotnet
+        npm run --silent test:dotnet

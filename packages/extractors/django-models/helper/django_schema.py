@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read CollectorInput JSON from stdin and emit an initialized Django model graph."""
+"""Read CollectorInput JSON from stdin and write the facts of the initialized Django model registry."""
 import contextlib
 import json
 import os
@@ -8,7 +8,7 @@ import sys
 # The sibling modules are imported before the repository joins sys.path, so its modules
 # cannot shadow them, and without writing bytecode into the verified helper directory.
 sys.dont_write_bytecode, _write_bytecode = True, sys.dont_write_bytecode
-from projections_django_graph import Graph, add_model, add_relations  # noqa: E402
+from projections_django_facts import Facts, model_facts, record_declared_meta, relations  # noqa: E402
 sys.dont_write_bytecode = _write_bytecode
 
 
@@ -39,6 +39,7 @@ def collect(request):
     BaseDatabaseWrapper.connect = no_database
     BaseDatabaseWrapper.cursor = no_database
     BaseDatabaseWrapper.chunked_cursor = no_database
+    record_declared_meta()
     django.setup()
     from django.apps import apps
     from django.db import connections
@@ -46,7 +47,6 @@ def collect(request):
     connection = connections[alias]
     registry = [model for model in apps.get_models(include_auto_created=True) if not model._meta.proxy and not model._meta.swapped]
     models = registry
-    limitations = []
     if kept is not None:
         installed = sorted(config.label for config in apps.get_app_configs())
         unknown = sorted(set(kept) - set(installed))
@@ -54,32 +54,17 @@ def collect(request):
             raise ValueError("inputs.apps names " + ", ".join(unknown) + ", which no installed app is labelled (installed: "
                              + ", ".join(installed) + ")")
         models = [model for model in registry if model._meta.app_label in kept]
-        limitations.append("Only the apps inputs.apps names (" + ", ".join(sorted(set(kept)))
-                           + "); keys to other apps' tables name their table but link to none.")
-    graph = Graph()
-    for model in models:
-        add_model(graph, model, connection)
-    for model in models:
-        add_relations(graph, model, models, registry)
+    facts = Facts()
+    found = [model_facts(facts, model, connection) for model in models]
+    for model, written in zip(models, found):
+        written["relations"] = relations(facts, model, models, registry)
     return {
-        "protocolVersion": 0, "schema": "database/v0",
-        "entities": sorted(graph.nodes, key=lambda item: item["id"]),
-        "relationships": sorted(graph.edges, key=lambda item: item["id"]),
-        "metadata": {
-            "framework": "django", "frameworkVersion": django.get_version(), "pythonVersion": sys.version.split()[0],
-            "authority": "django.setup / apps.get_models / Model._meta", "settings": settings,
-            "backend": connection.settings_dict["ENGINE"],
-            "limitations": [
-                "Desired initialized model registry, not live database state or migration history; no SQL is executed.",
-                "ORM connection/cursor access is blocked, including startup hooks. Trusted repository code can still perform arbitrary non-ORM side effects.",
-                "Abstract/proxy/swapped models have no separate table; unmanaged and auto-created many-to-many tables are included.",
-                "Database types are backend field metadata; routers, backend feature support, generated SQL names, and migration-only objects are not inferred.",
-                "onDelete describes Django ORM behavior, not a database ON DELETE action. Defaults are serialized, never evaluated.",
-                "Constraint expressions use Django deconstruction, retaining framework field references; values with no stable serialization are recorded as null, never as a memory-address repr.",
-                *limitations,
-                *sorted(graph.limitations),
-            ],
-        },
+        "protocolVersion": 0, "facts": "django-models/v0",
+        "django": django.get_version(), "python": sys.version.split()[0],
+        "settings": settings, "backend": connection.settings_dict["ENGINE"],
+        "apps": sorted(set(kept)) if kept is not None else None,
+        "models": found,
+        "limitations": facts.limitations,
     }
 
 

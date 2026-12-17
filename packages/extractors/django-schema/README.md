@@ -110,19 +110,23 @@ settings, never examples, fixtures or vendored code. A proposal whose settings
 or interpreter explore can't find, or whose environment isn't declared, needs
 them: `projections adopt` doesn't write it until they are met.
 
-The helper `helper/django_schema.py` receives one `ExtractorRequest` JSON object
-on stdin and writes one extraction JSON object on stdout. It imports its sibling
-modules (`projections_django_values.py`, stable values, and
-`projections_django_graph.py`, the graph) before the target repository root is
+The extractor is the default composition of the public
+[`django-models`](../django-models/README.md) library: its helper,
+`django-models/helper/django_schema.py`, receives one `ExtractorRequest` JSON
+object on stdin and writes the registry's facts (`django-models/v0`) on stdout,
+and the library's passes draw the `database/v0` extraction from them. The helper
+imports its sibling modules (`projections_django_values.py`, stable values, and
+`projections_django_facts.py`, the facts) before the target repository root is
 inserted into `sys.path`, so the repository's modules cannot shadow them; the
 helper need not be copied into the target project. The executable embeds the
 helper directory and unpacks it to `helpers/python` in its per-user helper cache
 on first use. The project's root, or the directory `inputs.root` names, joins
 `sys.path` after them. Model initialization output is redirected to stderr to
-preserve the protocol. Direct usage from a source checkout:
+preserve the protocol. Direct usage from a source checkout, which writes the
+facts:
 
 ```sh
-/path/to/project/.venv/bin/python /path/to/projections/extractors/django-schema/helper/django_schema.py < collector-input.json
+/path/to/project/.venv/bin/python /path/to/projections/packages/extractors/django-models/helper/django_schema.py < collector-input.json
 ```
 
 The helper calls `django.setup()` and
@@ -169,6 +173,69 @@ migrations. This is not a sandbox: trusted settings, custom backends, fields, or
 inspection settings module with safe startup behavior; network capability
 metadata alone does not sandbox Python.
 
+## Extending
+
+The built-in draws what Django knows. A team's own conventions are often where a
+change's meaning is: a custom field type that stores ciphertext
+(`EncryptedTextField`), a soft-delete mixin whose tables keep deleted rows, or a
+rule for naming tables. Django builds those models like any other, so the
+built-in draws their tables and columns, but it can't know what the field class
+or the mixin means.
+
+Encode the convention as a pass of your own. The helper records the facts
+conventions are made of: each model's class and bases (its mixins), the names of
+its plain class attributes and of the `Meta` options it declares itself (so an
+explicit `db_table` is told from a derived one), its managers, and each field's
+class, bases and the names of its options. They are structural: never a value,
+which a running project can take from its settings, environment or secrets. A
+pass reads them without running Django again. The extension is a custom
+extractor: a small Rust program that runs the library's `main` with the default
+composition and your pass. It draws every item the built-in draws, under the
+same IDs, plus what your pass adds:
+
+```rust
+use projections_extractor_django_models::{PASS_TABLES, Pass, column_id, defaults, table_id};
+use serde_json::json;
+
+fn main() -> std::process::ExitCode {
+    let conventions = Pass::new("conventions", |schema| {
+        for model in &schema.facts.models {
+            // `EncryptedTextField`: the column holds ciphertext.
+            for field in model.fields.iter().filter(|field| field.is_a("shop.fields.EncryptedTextField")) {
+                if let Some(column) = schema.graph.entity(&column_id(&model.table, &field.column)) {
+                    column["data"]["encrypted"] = json!(true);
+                }
+            }
+            // `SoftDeleteModel` rows are stamped `deleted_at`, never deleted.
+            if model.inherits("shop.models.SoftDeleteModel") {
+                if let Some(table) = schema.graph.entity(&table_id(&model.table)) {
+                    table["data"]["softDelete"] = json!({"column": "deleted_at"});
+                }
+            }
+        }
+        Ok(())
+    });
+    projections_extractor_django_models::main(defaults().after(PASS_TABLES, [conventions]))
+}
+```
+
+```json
+{
+  "id": "schema",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/schema/Cargo.toml"],
+    "sources": ["tools/schema"]
+  },
+  "renderer": "database",
+  "inputs": { "settings": "shop.settings", "python": "./.venv/bin/python" }
+}
+```
+
+The [`django-models` README](../django-models/README.md) describes the facts,
+the passes and the drawing utilities, and the complete example its extension
+conformance test runs: an encrypted field type, a soft-delete mixin and a table
+naming rule.
+
 ## Identity, provenance, and pre-exported extractions
 
 IDs use a kind prefix and percent-encoded database-semantic components:
@@ -207,16 +274,25 @@ producer's responsibility; it is not relabeled as a fresh framework inspection.
 `cargo test -p projections-cli --test extractors` reads the self-contained
 Django extraction (`tests/fixtures/django.extraction.json`), which was exported
 from the real Django fixture in `tests/fixtures/django`, not a custom
-Python-source parser. `cargo test -p projections-extractor-django-schema` checks
-that the helper is valid Python without importing Django. To additionally
-execute the helper against the real fixture:
+Python-source parser. `cargo test -p projections-extractor-django-models` checks
+that the helper is valid Python without importing Django, and composes the
+extension conformance test over the facts the helper wrote for
+`tests/fixtures/thistledown`. To additionally execute the helper against the
+real fixtures:
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install -r packages/extractors/django-schema/helper/requirements.txt
+.venv/bin/python -m pip install -r packages/extractors/django-models/helper/requirements.txt
 PROJECTIONS_DJANGO_PYTHON="$PWD/.venv/bin/python" \
   cargo test -p projections-cli --test native_tools native_django
+PROJECTIONS_DJANGO_PYTHON="$PWD/.venv/bin/python" \
+  cargo test -p projections-extractor-django-schema --test output
 ```
+
+`tests/output.rs` pins what the built-in writes for each fixture and input, byte
+for byte, in `tests/fixtures/goldens`, and the facts the conformance test reads;
+its goldens are Django 5.2's (with another Django it checks nothing, and says
+so). Set `PROJECTIONS_UPDATE_GOLDEN=1` to accept a change.
 
 Do not commit the environment. CI must explicitly provision it and set
 `PROJECTIONS_NATIVE_TESTS=1`; `PROJECTIONS_DJANGO_PYTHON` chooses the executable

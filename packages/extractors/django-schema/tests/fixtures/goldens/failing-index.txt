@@ -1,0 +1,2 @@
+Extractor tool <python-path> failed: <python-path> exited with exit status: 1: RuntimeError: schemaapp.Note: Note has no field named 'missing'
+

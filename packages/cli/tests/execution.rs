@@ -2753,7 +2753,13 @@ fn a_sweep_keeps_extractor_caches_within_their_budget_and_pruning_trims_them() {
         "{trimmed}"
     );
     let caches = fs::read_dir(root.join(".git/test-cache/extractor-caches")).unwrap();
-    assert_eq!(caches.filter_map(Result::ok).filter(|entry| entry.path().is_dir()).count(), 0);
+    // Only where a trim moves directories to remove them is left.
+    let left: Vec<_> = caches
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().is_dir())
+        .map(|entry| entry.file_name())
+        .collect();
+    assert!(left.iter().all(|name| name == ".evicting"), "{left:?}");
 }
 
 /// A sweep over `revisions` revisions of a repository whose extractor acts as `go` does with a module cache: each

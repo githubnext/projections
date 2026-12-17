@@ -460,3 +460,26 @@ fn keyed_directories_are_trimmed_whole_least_recently_used_first() {
     assert!(!cache.join("old").exists() && !cache.join("old.used").exists());
     assert!(cache.join("recent/build/output").is_file());
 }
+
+#[test]
+fn a_keyed_directory_a_stopped_trim_left_is_removed_first_never_used_half_removed() {
+    let base = tempfile::tempdir().unwrap();
+    let cache = EXTRACTOR.path(base.path());
+    entry(&cache, "kept/output", 100, 0);
+    fs::write(cache.join("kept.used"), "").unwrap();
+    // Evicted, as a trim does before removing, then stopped: out of the cache's keys, removed by the next trim.
+    entry(&cache, ".evicting/1-0/half/output", 300, 0);
+    // A marker whose directory was removed.
+    fs::write(cache.join("gone.used"), "").unwrap();
+    assert_eq!(size(&EXTRACTOR, &cache), 400);
+    let trimmed = settled(&EXTRACTOR, base.path(), 200);
+    assert_eq!((trimmed.after, trimmed.removed), (100, 1));
+    assert!(!cache.join(".evicting/1-0").exists());
+    assert!(cache.join("kept/output").is_file());
+    // A trim moves a directory out whole before removing it; the stray marker, least recently used, goes first.
+    let trimmed = settled(&EXTRACTOR, base.path(), 50);
+    assert_eq!((trimmed.after, trimmed.removed), (0, 2));
+    assert!(!cache.join("gone.used").exists());
+    assert!(!cache.join("kept").exists() && !cache.join("kept.used").exists());
+    assert_eq!(fs::read_dir(cache.join(".evicting")).unwrap().count(), 0);
+}

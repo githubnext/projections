@@ -75,3 +75,34 @@ test('the passes’ budgets, each counted for every run, come to the budget rout
   const total = pipeline.reduce((sum, step) => sum + ('pass' in step ? passPolishSamples[step.pass] : 0), 0)
   assert.equal(total, routePolishSamples)
 })
+
+test('a pass that spends its budget stops polishing, is reported, and the next pass starts with a budget of its own', async () => {
+  const {crossingWork} = await import('../dist/routes/crossing-work.js')
+  const {routingWork} = await import('../dist/layout/routing-work.js')
+  const build = passes.build
+  const seen = {}
+  // The build pass spends past its budget before it builds, as a pass around a large hub would part way through.
+  passes.build = {
+    ...build,
+    run: ctx => {
+      crossingWork.walked += build.budget
+      seen.buildPolishing = ctx.polishing()
+      return build.run(ctx)
+    },
+  }
+  const before = routingWork.exhausted.build
+  routingTrace.enabled = true
+  routingTrace.log = []
+  try {
+    runPipeline(routingContext(converging()), {after: (pass, ctx) => (seen[pass] ??= ctx.polishing())})
+    assert.equal(seen.buildPolishing, false)
+    assert.equal(routingTrace.log.find(entry => entry.pass === 'build')?.exhausted, true)
+    assert.equal(routingWork.exhausted.build - before, 1)
+    assert.equal(routingTrace.log.find(entry => entry.pass === 'separate')?.exhausted, false)
+    assert.equal(seen.separate, true)
+  } finally {
+    passes.build = build
+    routingTrace.enabled = false
+    routingTrace.log = []
+  }
+})

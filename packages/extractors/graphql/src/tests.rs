@@ -331,14 +331,15 @@ fn a_directive_definition_keeps_its_description_for_passes() {
 fn reordering_what_graphql_ignores_the_order_of_changes_only_the_signature() {
     let read = |sdl: &str| entities(&[source("schema.graphql", sdl)]).0;
     let before = read(
-        "interface A { id: ID }\ninterface B { id: ID }\ntype T implements A & B { id: ID f(x: Int, y: Int): Int }\n\
+        "interface A { id: ID }\ninterface B { id: ID }\ntype T implements A & B { id: ID f(x: Int @a, y: Int @b): Int }\n\
          union U = T | V\ntype V { id: ID }\ndirective @d(p: Int, q: Int) on FIELD_DEFINITION | OBJECT",
     );
     let after = read(
-        "interface A { id: ID }\ninterface B { id: ID }\ntype T implements B & A { id: ID f(y: Int, x: Int): Int }\n\
+        "interface A { id: ID }\ninterface B { id: ID }\ntype T implements B & A { id: ID f(y: Int @b, x: Int @a): Int }\n\
          union U = V | T\ntype V { id: ID }\ndirective @d(q: Int, p: Int) on OBJECT | FIELD_DEFINITION",
     );
     for id in ["type:T", "type:T.f", "type:U", "directive:d"] {
+        assert_eq!(before[id]["data"]["attributes"], after[id]["data"]["attributes"], "{id}");
         assert_eq!(before[id]["data"]["contract"], after[id]["data"]["contract"], "{id}");
         assert_ne!(before[id]["data"]["signature"], after[id]["data"]["signature"], "{id}");
     }
@@ -346,6 +347,14 @@ fn reordering_what_graphql_ignores_the_order_of_changes_only_the_signature() {
 
 #[test]
 fn repeated_directives_keep_their_order_and_a_null_reason_is_no_reason() {
+    let (arguments, _) = entities(&[source(
+        "schema.graphql",
+        "type Q { f(x: Int @step(n: 1) @other @step(n: 2), y: Int @foo): Int }",
+    )]);
+    assert_eq!(
+        arguments["type:Q.f"]["data"]["arguments"],
+        json!({"x": {"directives": ["@step(n: 1)", "@other", "@step(n: 2)"]}})
+    );
     let (entities, _) = entities(&[source(
         "schema.graphql",
         "type Q { a: Int @step(n: 1) @other @step(n: 2)\n b: Int @deprecated(reason: null)\n c: Int @deprecated @other }",

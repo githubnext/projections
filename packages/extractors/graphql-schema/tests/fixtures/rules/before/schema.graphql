@@ -19,6 +19,8 @@ type Query {
   oldest: Post @legacy
   top(limit: Int! = 10): [Post]
   recent(limit: Int = 5): [Post]
+  mixed(a: Int @foo, b: Int @bar): [Post]
+  steps(x: Int @step(n: 1) @other @step(n: 2)): [Post]
   stream(b: Int, a: Int): [Post] @trace(level: 1) @audit @trace(level: 2)
 }
 

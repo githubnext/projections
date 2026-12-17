@@ -111,7 +111,7 @@ cases:
     expect:
       metadata:
         compatibility:
-          counts: {breaking: 21, additive: 7, compatible: 9, unknown: 8}
+          counts: {breaking: 21, additive: 7, compatible: 10, unknown: 9}
       changes:
         - id: type:Post.title
           summary: 'Breaking: Its type changed from `String!` to `String`.'

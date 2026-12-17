@@ -659,6 +659,29 @@
     },
     {
       "after": [
+        "type:Query.mixed"
+      ],
+      "before": [
+        "type:Query.mixed"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.mixed",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.mixed",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.mixed",
+      "status": "modified",
+      "summary": "Compatible: Only the presentation of the signature changed."
+    },
+    {
+      "after": [
         "type:Query.oldest"
       ],
       "before": [
@@ -748,6 +771,29 @@
       "id": "type:Query.search",
       "status": "modified",
       "summary": "Breaking: Argument `text`'s type changed from `String` to `String!`."
+    },
+    {
+      "after": [
+        "type:Query.steps"
+      ],
+      "before": [
+        "type:Query.steps"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.steps",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.steps",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.steps",
+      "status": "modified",
+      "summary": "Unknown: Its directives are applied in another order; the rules don't know what that means."
     },
     {
       "after": [
@@ -1403,6 +1449,17 @@
           "level": "breaking",
           "reason": "`legacyFeed` was removed from `Query`, after it was deprecated"
         },
+        "type:Query.mixed": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Only the presentation of the signature changed",
+              "rule": "presentation"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Only the presentation of the signature changed"
+        },
         "type:Query.oldest": {
           "findings": [
             {
@@ -1456,6 +1513,17 @@
           ],
           "level": "breaking",
           "reason": "Argument `text`'s type changed from `String` to `String!`"
+        },
+        "type:Query.steps": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Its directives are applied in another order; the rules don't know what that means",
+              "rule": "directives"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Its directives are applied in another order; the rules don't know what that means"
         },
         "type:Query.stream": {
           "findings": [
@@ -1516,8 +1584,8 @@
       "counts": {
         "additive": 7,
         "breaking": 21,
-        "compatible": 9,
-        "unknown": 8
+        "compatible": 10,
+        "unknown": 9
       },
       "ecosystem": "graphql",
       "notices": [],
@@ -1580,10 +1648,12 @@
         "type:PostInput.visibility",
         "type:Query.byIds",
         "type:Query.feed",
+        "type:Query.mixed",
         "type:Query.oldest",
         "type:Query.post",
         "type:Query.recent",
         "type:Query.search",
+        "type:Query.steps",
         "type:Query.stream",
         "type:Query.top",
         "type:Timestamped"

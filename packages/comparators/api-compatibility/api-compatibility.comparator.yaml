@@ -1461,6 +1461,18 @@ functions:
     returns: string
     body: |-
       cond({value == '': name, value.startsWith('('): name + value}, name + '(' + value + ')')
+  graphqlOrder:
+    description: >-
+      The order a declaration and each of its arguments apply directives in, where one is applied
+      more than once (`data.directives`, `data.arguments.<name>.directives`), each list after the
+      argument's name.
+    params: ['d']
+    variables:
+      - name: arguments
+        expression: 'd.item.data.?arguments.orValue({})'
+    body: |-
+      [d.item.data.?directives.orValue([])] + ids.sort(maps.keys(variables.arguments))
+        .map(name, [name] + variables.arguments[name].?directives.orValue([]))
   graphqlDirectivesText:
     description: 'Applied directives as code spans, or none.'
     params: ['items']
@@ -1485,8 +1497,7 @@ functions:
         graphqlDirectives(before) != graphqlDirectives(after): unknown('directives', fill(
           "Its directives changed from {old} to {new}; the rules don't know what they mean",
           {'old': graphqlDirectivesText(graphqlDirectives(before)), 'new': graphqlDirectivesText(graphqlDirectives(after))})),
-        graphqlDirectives(before) == graphqlDirectives(after)
-          && before.item.data.?directives.orValue([]) != after.item.data.?directives.orValue([]): unknown('directives',
+        graphqlDirectives(before) == graphqlDirectives(after) && graphqlOrder(before) != graphqlOrder(after): unknown('directives',
           "Its directives are applied in another order; the rules don't know what that means"),
       })
       + missing(graphqlDeprecatedArguments(after), graphqlDeprecatedArguments(before)).map(name,

@@ -110,30 +110,44 @@ fn data(signature: String, attributes: Vec<Value>, description: Option<&String>,
     data
 }
 
-/// Keeps the descriptions of a field's or directive's arguments in its `data.arguments`, each by its argument
-/// (`arguments.first.description`), so a change to one shows on the declaration though its signature is the same.
-fn argument_descriptions(data: &mut Value, arguments: &[InputValue]) {
-    let described: Map<String, Value> = arguments
+/// Keeps what a field's or directive's arguments say beside their signature in its `data.arguments`, each by its
+/// argument: its description (`arguments.first.description`), and, when it applies a directive more than once, every
+/// application in order (`arguments.first.directives`), so a change to either shows on the declaration though its
+/// signature is the same.
+fn argument_details(data: &mut Value, arguments: &[InputValue]) {
+    let details: Map<String, Value> = arguments
         .iter()
         .filter_map(|argument| {
-            let description = argument.description.as_ref()?;
-            Some((argument.name.clone(), json!({"description": description})))
+            let mut details = Map::new();
+            if let Some(description) = &argument.description {
+                details.insert("description".into(), json!(description));
+            }
+            if let Some(order) = repeated_order(&argument.directives) {
+                details.insert("directives".into(), order);
+            }
+            (!details.is_empty()).then(|| (argument.name.clone(), Value::Object(details)))
         })
         .collect();
-    if !described.is_empty() {
-        data["arguments"] = Value::Object(described);
+    if !details.is_empty() {
+        data["arguments"] = Value::Object(details);
     }
+}
+
+/// The directives applied in order, as SDL writes them, when one is applied more than once: its attribute holds every
+/// application, but not how they interleave with the others, which can matter to a server.
+fn repeated_order(directives: &[Directive]) -> Option<Value> {
+    let repeats = directives
+        .iter()
+        .enumerate()
+        .any(|(index, directive)| directives[..index].iter().any(|earlier| earlier.name == directive.name));
+    repeats.then(|| json!(directives.iter().map(directive_text).collect::<Vec<_>>()))
 }
 
 /// A declaration, with the directives applied to it in order (`data.directives`) when one is applied more than once:
 /// its attribute holds every application, but not how they interleave with the others, which can matter to a server.
 fn declaration(mut entity: Value, directives: &[Directive], description: Option<&String>) -> Declaration {
-    let repeats = directives
-        .iter()
-        .enumerate()
-        .any(|(index, directive)| directives[..index].iter().any(|earlier| earlier.name == directive.name));
-    if repeats {
-        entity["data"]["directives"] = json!(directives.iter().map(directive_text).collect::<Vec<_>>());
+    if let Some(order) = repeated_order(directives) {
+        entity["data"]["directives"] = order;
     }
     Declaration {
         entity,
@@ -266,6 +280,9 @@ fn parameter(argument: &InputValue) -> Value {
 /// (`first deprecated`, `first @constraint`).
 fn argument_attributes(arguments: &[InputValue]) -> Vec<Value> {
     let mut attributes = vec![];
+    // By argument name, as their parameters are, so reordering arguments doesn't reorder their attributes.
+    let mut arguments: Vec<&InputValue> = arguments.iter().collect();
+    arguments.sort_by(|a, b| a.name.cmp(&b.name));
     for argument in arguments {
         for mut attribute in directive_attributes(&argument.directives) {
             attribute["name"] = json!(format!("{} {}", argument.name, attribute["name"].as_str().unwrap_or_default()));
@@ -288,7 +305,7 @@ pub fn field(type_name: &str, field: &Field) -> Declaration {
     let mut attributes = directive_attributes(&field.directives);
     attributes.extend(argument_attributes(&field.arguments));
     let mut data = data(signature, attributes, field.description.as_ref(), facts);
-    argument_descriptions(&mut data, &field.arguments);
+    argument_details(&mut data, &field.arguments);
     let entity = json!({
         "id": member_id(type_name, &field.name), "kind": "field", "label": field.name, "confidence": "authoritative",
         "data": data,
@@ -356,7 +373,7 @@ pub fn directives(schema: &Schema) -> Vec<Declaration> {
                 directive.description.as_ref(),
                 facts,
             );
-            argument_descriptions(&mut data, &directive.arguments);
+            argument_details(&mut data, &directive.arguments);
             let entity = json!({
                 "id": directive_id(&directive.name), "kind": "directive", "label": format!("@{}", directive.name),
                 "confidence": "authoritative",

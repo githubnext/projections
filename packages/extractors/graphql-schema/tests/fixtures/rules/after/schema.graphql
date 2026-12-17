@@ -17,6 +17,8 @@ type Query {
   oldest: Post @deprecated(reason: "Sort the feed instead.")
   top(limit: Int!): [Post]
   recent(limit: Int): [Post]
+  mixed(b: Int @bar, a: Int @foo): [Post]
+  steps(x: Int @step(n: 1) @step(n: 2) @other): [Post]
   stream(a: Int, b: Int): [Post] @trace(level: 1) @trace(level: 2) @audit
 }
 

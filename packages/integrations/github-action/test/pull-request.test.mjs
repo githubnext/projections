@@ -718,6 +718,14 @@ if (args.includes('--html') && process.env.STAND_IN_HTML === 'fail') {
   process.exit(1)
 }
 if (args.includes('--html') && process.env.STAND_IN_HTML !== 'missing') writeFileSync(args[args.indexOf('--html') + 1], '<!doctype html><title>viewer</title>')
+if (args.includes('--pr-artifact')) {
+  // STAND_IN_PR_ARTIFACT: old refuses --no-pr-artifact-art as a CLI from before it does.
+  if (args.includes('--no-pr-artifact-art') && process.env.STAND_IN_PR_ARTIFACT === 'old') {
+    process.stderr.write("error: unexpected argument '--no-pr-artifact-art' found\\n")
+    process.exit(2)
+  }
+  writeFileSync(args[args.indexOf('--pr-artifact') + 1], '<!doctype html><title>page</title>')
+}
 `,
   )
   const manifest = projections => ({format: 'projections.artifact', version: 1, projections})
@@ -1019,6 +1027,50 @@ test(
     assert.ok(timeouts[0] > 0 && timeouts[0] <= 50, `timeout ${timeouts[0]}`)
     assert.equal(overrun.animations, undefined)
     assert.deepEqual(overrunNotes, ["Couldn't animate it: it was still recording at the end of the comparison's 15 minutes of recording"])
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
+
+test(
+  'render writes each pull request artifact with the mark unless pr-artifact-art is false, on a CLI from before it too',
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
+  async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-render-'))
+    const document = JSON.stringify({projection: {title: 'Teams'}})
+    const render = async (name, extra) => {
+      const log = path.join(directory, `${name}.args`)
+      const result = await script('pull-request/render.mjs', {
+        PROJECTIONS_INPUTS: renderInputs(path.join(directory, name), [['teams', document]], 1, {base: [['teams', document]]}),
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+        INPUT_PR_ARTIFACTS: 'true',
+        STAND_IN_ARGS: log,
+        ...extra,
+      })
+      assert.equal(result.status, 0, result.stderr)
+      const pages = readFileSync(log, 'utf8')
+        .trim()
+        .split('\n')
+        .map(line => JSON.parse(line))
+        .filter(args => args.includes('--pr-artifact'))
+        .map(args => args.slice(args.indexOf('--pr-artifact') + 2))
+      const teams = JSON.parse(readFileSync(path.join(result.outputs.directory, comparisonIndex), 'utf8')).projections[0]
+      return {result, pages, page: teams.prArtifact?.path}
+    }
+    // On by default, and as 'true': the CLI's own page, mark and all.
+    for (const art of [undefined, 'true']) {
+      const on = await render(`on-${art}`, art ? {INPUT_PR_ARTIFACT_ART: art} : {})
+      assert.deepEqual(on.pages, [[]])
+      assert.equal(on.page, 'pr-artifacts/teams.html')
+    }
+    // 'false' leaves it out.
+    const off = await render('off', {INPUT_PR_ARTIFACT_ART: 'false'})
+    assert.deepEqual(off.pages, [['--no-pr-artifact-art']])
+    assert.equal(off.page, 'pr-artifacts/teams.html')
+    // A CLI from before the option has no mark to leave out: its page is written without it, and its refusal isn't shown.
+    const old = await render('old', {INPUT_PR_ARTIFACT_ART: 'false', STAND_IN_PR_ARTIFACT: 'old'})
+    assert.deepEqual(old.pages, [['--no-pr-artifact-art'], []])
+    assert.equal(old.page, 'pr-artifacts/teams.html')
+    assert.doesNotMatch(old.result.stdout + old.result.stderr, /unexpected argument|Couldn't write/u)
     rmSync(directory, {recursive: true, force: true})
   },
 )

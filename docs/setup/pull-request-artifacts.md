@@ -43,6 +43,13 @@ version of the pull request it describes. As the pull request changes, each run
 updates the artifacts. Once a projection stops changing, its artifact is
 removed.
 
+A reader who switches an artifact from **Preview** to **Code** sees the page's
+source, which opens on a comment: the Projections mark, drawn in `#` and spaces,
+then what the file is, the projection and commits it compares, and that it makes
+no network requests. To leave the mark out and keep only the words, give the
+pull request workflow (or the compare command) `pr-artifact-art: false`; on the
+command line, `--no-pr-artifact-art` does the same for `--pr-artifact`.
+
 ## Turn it on
 
 Start from the workflow in [Pull request comments](pull-request-comments.md) and

@@ -58,6 +58,12 @@ on:
           Artifacts tab that the comment links; the comment and its images stay as they are
         type: boolean
         default: false
+      pr-artifact-art:
+        description: >-
+          With pr-artifacts, open each pull request artifact's source, which GitHub's Code view shows, with the
+          Projections mark drawn in text; false leaves it out
+        type: boolean
+        default: true
       max-width:
         description: >-
           The most each image's width is, in CSS pixels; wider content is scaled down to fit. 0 hugs the content, up
@@ -111,4 +117,5 @@ jobs:
       html: ${{ inputs.html }}
       apng: ${{ inputs.apng }}
       pr-artifacts: ${{ inputs.pr-artifacts }}
+      pr-artifact-art: ${{ inputs.pr-artifact-art }}
       max-width: ${{ inputs.max-width }}

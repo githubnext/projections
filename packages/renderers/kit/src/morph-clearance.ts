@@ -1,12 +1,16 @@
 // Whether a route morphing from one drawing to another keeps clear of the cards around it in every frame of the move.
 import type {Point} from './edge-arrows.js'
-import {sampleSpline, type FaceBox, type Spline} from './splines.js'
-import {morphClearance, morphSamples, morphStep} from './constants.js'
+import {cubicPoint, type FaceBox, type Spline} from './splines.js'
+import {cubicPoints, morphClearance, morphSamples, morphStep, segmentPoints} from './constants.js'
 
 /** A card a morphing route must keep clear of. */
 export interface MorphCard {
-  /** Its box `mix` of the way through the move, or undefined while it isn't drawn (it is never in the way then). */
-  at: (mix: number) => FaceBox | undefined
+  /** Its box `mix` of the way through the move. */
+  at: (mix: number) => FaceBox
+  /** Whether it is drawn `mix` of the way through the move (one that isn't is never in the way); drawn throughout if absent. */
+  shown?: (mix: number) => boolean
+  /** The box its box sweeps over the whole move (moving and resizing steadily, the box around its two ends). */
+  swept: FaceBox
   /** How far any of its edges moves over the whole move, both axes together (`boxTravel`). */
   travel: number
   /** Whether the route runs from or to it: its ports sit on its edges, so it is checked without a margin, inset instead. */
@@ -29,6 +33,12 @@ export const lerpBox = (a: FaceBox, b: FaceBox, mix: number): FaceBox => ({
   width: a.width + (b.width - a.width) * mix,
   height: a.height + (b.height - a.height) * mix,
 })
+
+/** The box around two boxes: what a box moving and resizing steadily from one to the other sweeps. */
+export const boxAround = (a: FaceBox, b: FaceBox): FaceBox => {
+  const [x, y] = [Math.min(a.x, b.x), Math.min(a.y, b.y)]
+  return {x, y, width: Math.max(a.x + a.width, b.x + b.width) - x, height: Math.max(a.y + a.height, b.y + b.height) - y}
+}
 
 /** The box around a spline's points and handles, which holds the whole curve. */
 function hullOf(spline: Spline): FaceBox {
@@ -69,18 +79,51 @@ function grown(box: FaceBox, margin: number): FaceBox {
  * ```
  */
 export function morphStaysClear(route: (mix: number) => Spline, routeTravel: number, cards: readonly MorphCard[]): boolean {
-  const cardTravel = Math.max(0, ...cards.map(card => card.travel))
+  // Where the route goes over the move, read as closely as its own travel needs; only cards whose sweep meets it (grown
+  // by `morphStep`, which covers the route between two reads) can come near it, and only their travel sets the pace.
+  const coarse = Math.max(morphSamples, Math.ceil(routeTravel / morphStep))
+  let reach: FaceBox | undefined
+  for (let sample = 0; sample <= coarse; sample++) {
+    const hull = hullOf(route(sample / coarse))
+    reach = reach ? boxAround(reach, hull) : hull
+  }
+  if (!reach) return true
+  const around = grown(reach, morphStep)
+  const near = cards.filter(card => overlaps(grown(card.swept, morphStep), around))
+  if (!near.length) return true
+  const cardTravel = Math.max(0, ...near.map(card => card.travel))
   const samples = Math.max(morphSamples, Math.ceil((routeTravel + cardTravel) / morphStep))
   for (let sample = 1; sample < samples; sample++) {
     const mix = sample / samples
     const spline = route(mix)
     const hull = hullOf(spline)
-    const near = cards.flatMap(card => {
-      const box = card.at(mix)
-      const checked = box && grown(box, card.own ? -morphClearance : morphStep)
-      return checked && overlaps(checked, hull) ? [checked] : []
+    const met = near.flatMap(card => {
+      const checked = grown(card.at(mix), card.own ? -morphClearance : morphStep)
+      return overlaps(checked, hull) && (card.shown?.(mix) ?? true) ? [checked] : []
     })
-    if (near.length && sampleSpline(spline, morphStep).some(point => near.some(box => inside(point, box)))) return false
+    if (met.length && entersAny(spline, met)) return false
   }
   return true
+}
+
+/**
+ * Whether a spline, sampled at most `morphStep` apart, has a point inside any of `boxes`: each cubic segment is sampled
+ * only against the boxes its own hull reaches.
+ */
+function entersAny(spline: Spline, boxes: readonly FaceBox[]): boolean {
+  for (let index = 0; index + segmentPoints < spline.length; index += segmentPoints) {
+    const segment = spline.slice(index, index + cubicPoints)
+    const [p0, c1, c2, p1] = segment
+    if (!p0 || !c1 || !c2 || !p1) continue
+    const hull = hullOf(segment)
+    const reached = boxes.filter(box => overlaps(box, hull))
+    if (!reached.length) continue
+    const length = Math.hypot(c1.x - p0.x, c1.y - p0.y) + Math.hypot(c2.x - c1.x, c2.y - c1.y) + Math.hypot(p1.x - c2.x, p1.y - c2.y)
+    const count = Math.max(1, Math.ceil(length / morphStep))
+    for (let step = 0; step <= count; step++) {
+      const point = cubicPoint(p0, c1, c2, p1, step / count)
+      if (reached.some(box => inside(point, box))) return true
+    }
+  }
+  return false
 }

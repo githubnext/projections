@@ -1,6 +1,6 @@
 // What the kit's `morphStaysClear` checks for a link's morph (see `link-morph.ts`): its drawing at each mix, how far it
 // travels, and the tables it must keep clear of.
-import {boxTravel, lerpBox, lerpPoint, morphStaysClear} from '@githubnext/projections-renderer-kit'
+import {boxAround, boxTravel, lerpBox, lerpPoint, morphStaysClear} from '@githubnext/projections-renderer-kit'
 import {linkRoute} from './link-geometry.js'
 import {blendAt, drawnRoute, morphAt, type LinkMorph} from './link-morph.js'
 import type {SchemaLayout} from './schema.js'
@@ -19,7 +19,16 @@ export function linkMorphStaysClear(
   const [a, b] = layouts
   const cards = [...a.tables].flatMap(([id, box]) => {
     const other = b.tables.get(id)
-    return other ? [{at: (mix: number) => lerpBox(box, other, mix), travel: boxTravel(box, other), own: ends.includes(id)}] : []
+    return other
+      ? [
+          {
+            at: (mix: number) => lerpBox(box, other, mix),
+            swept: boxAround(box, other),
+            travel: boxTravel(box, other),
+            own: ends.includes(id),
+          },
+        ]
+      : []
   })
   const {mode, sides} = morph.from
   const portsAt = (mix: number) => [lerpPoint(morph.from.start, morph.to.start, mix), lerpPoint(morph.from.end, morph.to.end, mix)] as const

@@ -436,6 +436,8 @@ export const morphClearance = 1
 
 /** How far, layout units, a route rebuilt from its corners may stray from the route itself before it's not the same drawing. */
 export const cornerFidelity = 1
+/** The side, layout units, of the square cells a route's course is indexed in to measure how near another runs: four samples. */
+export const cornerCell = 16
 
 // graph-transition/crossing.ts
 

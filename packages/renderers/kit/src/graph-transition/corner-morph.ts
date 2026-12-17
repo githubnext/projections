@@ -9,7 +9,7 @@ import {roundedSpline} from '../layout/geometry.js'
 import {sampleSpline, type Spline} from '../splines.js'
 import {grownPoint, lerpPoint} from '../padded-morph.js'
 import {pointTravel} from '../morph-clearance.js'
-import {cornerFidelity, morphSampleSpacing, positionTolerance, routeRadius} from '../constants.js'
+import {cornerCell, cornerFidelity, morphSampleSpacing, positionTolerance, routeRadius} from '../constants.js'
 import {piecesOf, type RouteMorphing} from './route-pieces.js'
 
 /**
@@ -35,24 +35,39 @@ function cornersOf(route: Spline): Point[] | undefined {
   return corners
 }
 
-/** How far a point is from a polyline. */
-function distanceTo(point: Point, polyline: readonly Point[]): number {
-  let nearest = Infinity
-  for (const [index, p] of polyline.entries()) {
-    const q = polyline[index + 1]
-    if (!q) break
-    const [dx, dy] = [q.x - p.x, q.y - p.y]
-    const length = dx * dx + dy * dy
-    const t = length ? Math.max(0, Math.min(1, ((point.x - p.x) * dx + (point.y - p.y) * dy) / length)) : 0
-    nearest = Math.min(nearest, Math.hypot(point.x - (p.x + dx * t), point.y - (p.y + dy * t)))
-  }
-  return nearest
-}
-
 /** Whether a spline draws, to within `cornerFidelity`, every point of another: so drawing one for the other never jumps. */
 function draws(drawn: Spline, route: Spline): boolean {
   const course = sampleSpline(drawn, morphSampleSpacing)
-  return sampleSpline(route, morphSampleSpacing).every(point => distanceTo(point, course) <= cornerFidelity)
+  // Each stretch of the course by the cells its ends fall in; a point within `cornerFidelity` of it is in one of those
+  // cells or a neighbour, since stretches (at most `morphSampleSpacing`) are shorter than a cell.
+  const cells = new Map<string, [Point, Point][]>()
+  const keyOf = (x: number, y: number) => `${Math.floor(x / cornerCell)},${Math.floor(y / cornerCell)}`
+  for (const [index, p] of course.entries()) {
+    const q = course[index + 1]
+    if (!q) break
+    for (const key of new Set([keyOf(p.x, p.y), keyOf(q.x, q.y)])) cells.set(key, [...(cells.get(key) ?? []), [p, q]])
+  }
+  const near = (point: Point) => {
+    const [column, row] = [Math.floor(point.x / cornerCell), Math.floor(point.y / cornerCell)]
+    return [-1, 0, 1].flatMap(dx => [-1, 0, 1].flatMap(dy => cells.get(`${column + dx},${row + dy}`) ?? []))
+  }
+  const distance = (point: Point, [p, q]: [Point, Point]) => {
+    const [dx, dy] = [q.x - p.x, q.y - p.y]
+    const length = dx * dx + dy * dy
+    const t = length ? Math.max(0, Math.min(1, ((point.x - p.x) * dx + (point.y - p.y) * dy) / length)) : 0
+    return Math.hypot(point.x - (p.x + dx * t), point.y - (p.y + dy * t))
+  }
+  return sampleSpline(route, morphSampleSpacing).every(point => near(point).some(stretch => distance(point, stretch) <= cornerFidelity))
+}
+
+/** Each route's corners, when `roundedSpline` draws them as the route itself: worked out once per route. */
+const known = new WeakMap<Spline, Point[] | null>()
+function faithfulCorners(route: Spline): Point[] | undefined {
+  if (!known.has(route)) {
+    const corners = cornersOf(route)
+    known.set(route, corners && draws(roundedSpline(corners), route) ? corners : null)
+  }
+  return known.get(route) ?? undefined
 }
 
 /** The axis a route's first run takes, from its first two corners. */
@@ -64,8 +79,8 @@ const firstAxis = ([start, next]: readonly Point[]) => (start && next && Math.ab
  * routes are such corners, drawn as `roundedSpline` draws them.
  */
 export function cornerMorphs(a: Spline, b: Spline): RouteMorphing[] {
-  const [cornersA, cornersB] = [cornersOf(a), cornersOf(b)]
-  if (!cornersA || !cornersB || !draws(roundedSpline(cornersA), a) || !draws(roundedSpline(cornersB), b)) return []
+  const [cornersA, cornersB] = [faithfulCorners(a), faithfulCorners(b)]
+  if (!cornersA || !cornersB) return []
   const fromShorter = cornersA.length < cornersB.length
   const [short, long] = fromShorter ? [cornersA, cornersB] : [cornersB, cornersA]
   const extra = long.length - short.length

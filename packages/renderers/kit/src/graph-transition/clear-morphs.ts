@@ -2,11 +2,12 @@
 import type {Point} from '../edge-arrows.js'
 import type {GraphLayout} from '../layout.js'
 import {courseIndex} from '../routes/courses.js'
-import {boxTravel, morphStaysClear, type MorphCard} from '../morph-clearance.js'
-import type {FaceBox, Spline} from '../splines.js'
-import {scrubSamples} from '../constants.js'
+import {boxAround, boxTravel, morphStaysClear, type MorphCard} from '../morph-clearance.js'
+import {followEndpoints, type FaceBox, type Spline} from '../splines.js'
+import {scrubSamples, VISIBLE} from '../constants.js'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import type {RouteMorph} from './geometry.js'
-import {directRoute, interpolate, morphRoute, smoothJoins} from './morph.js'
+import {directRoute, interpolate, morphRoute, redrawPresence, smoothJoins} from './morph.js'
 import {morphWiggles} from './quality.js'
 import type {Ends} from './timing.js'
 import {cornerMorphs} from './corner-morph.js'
@@ -24,7 +25,7 @@ function movingCards(before: GraphLayout, after: GraphLayout, visible: (id: stri
         height = interpolate(sizeA.height, sizeB.height, mix)
       return {x: interpolate(a.x, b.x, mix) - width / 2, y: interpolate(a.y, b.y, mix) - height / 2, width, height}
     }
-    return [{id, travel: boxTravel(box(0), box(1)), at: (mix: number) => (visible(id, mix) ? box(mix) : undefined)}]
+    return [{id, travel: boxTravel(box(0), box(1)), swept: boxAround(box(0), box(1)), at: box, shown: (mix: number) => visible(id, mix)}]
   })
 }
 
@@ -34,24 +35,29 @@ function movingCards(before: GraphLayout, after: GraphLayout, visible: (id: stri
  * first of its ways to line the two routes up that never wiggles more than either end (a turn that changes hands is
  * sharp at the moment it flips, as no continuous morph can avoid, so a join's kink isn't counted) and keeps the route clear of
  * every card drawn while it moves (`visible`, by card and mix; see `morphStaysClear`). A route redrawn because its
- * morph would run along another (`hidden`) is left redrawn. Returns each such route's drawing through the move.
+ * morph would run along another (`hidden`) is left redrawn, as is one not `kept` (rewired, arriving or leaving, or between
+ * cards that do), which fades with its own step anyway. Returns each such route's drawing through the move.
  */
 export function clearMorphs(input: {
   before: GraphLayout
   after: GraphLayout
   redraw: ReadonlySet<string>
   hidden: ReadonlySet<string>
+  /** The routes worth carrying: relationships drawn between the same two cards at both ends of the transition. */
+  kept: ReadonlySet<string>
   ends: ReadonlyMap<string, Ends>
   visible: (id: string, mix: number) => boolean
+  /** Whether a route (by key) is present at a mix, as its relationship's step fades it (see `frameEdges`). */
+  present: (key: string, mix: number) => boolean
   axis: Point
-  /** How each route is drawn, by key (see `crossingMorphs`): routes drawn alike may share a course. */
-  drawn?: ReadonlyMap<string, string>
+  /** How each route looks, by key: its change and its paint. Routes that look alike may share a course. */
+  looks: ReadonlyMap<string, string>
 }): Map<string, RouteMorph> {
-  const {before, after, redraw, hidden, ends, visible, axis, drawn} = input
+  const {before, after, redraw, hidden, kept, ends, visible, present, axis, looks} = input
   const morphs = new Map<string, RouteMorph>()
   const candidates = [...redraw].flatMap(key => {
     const [a, b, edge] = [before.routes.get(key), after.routes.get(key), ends.get(key)]
-    return a && b && edge && !hidden.has(key) ? [{key, a, b, edge}] : []
+    return a && b && edge && kept.has(key) && !hidden.has(key) ? [{key, a, b, edge}] : []
   })
   if (!candidates.length) return morphs
   const cards = movingCards(before, after, visible)
@@ -59,13 +65,26 @@ export function clearMorphs(input: {
   const fine = Array.from({length: scrubSamples - 1}, (_, index) => (index + 1) / scrubSamples)
   // Every twentieth of the move, as `hiddenMorphs` reads plain morphs: two routes on one course stay on it longer.
   const coarse = fine.filter((_, index) => index % 2 === 1)
-  const hides = meetsAnother({before, after, redraw, ends, axis, drawn, morphs, visible}, coarse)
+  const hides = meetsAnother(
+    {
+      before,
+      after,
+      redraw,
+      ends,
+      axis,
+      looks,
+      morphs,
+      shown: (key, edge, mix) => present(key, mix) && visible(edge.from, mix) && visible(edge.to, mix),
+    },
+    coarse,
+  )
   for (const {key, a, b, edge} of candidates) {
     const around: MorphCard[] = cards.map(card => ({...card, own: card.id === edge.from || card.id === edge.to}))
     const morph = [...cornerMorphs(a, b), ...turnMorphs(a, b)].find(
+      // Cheapest first: most candidates that fail pass through a card.
       candidate =>
-        !morphWiggles(a, b, candidate.at, fine, {kinks: false}) &&
         morphStaysClear(candidate.at, candidate.travel, around) &&
+        !morphWiggles(a, b, candidate.at, fine, {kinks: false}) &&
         !hides(key, candidate.at),
     )
     if (morph) morphs.set(key, morph.at)
@@ -74,10 +93,11 @@ export function clearMorphs(input: {
 }
 
 /**
- * Whether a route's morph (`route`, by mix) would run, at any of `mixes`, along a route drawn differently that shares a
- * card with it, as `hiddenMorphs` keeps plain morphs from doing: each other route drawn as the move draws it, morphed
- * (one already carried in `morphs`, else its plain morph) or, while it is redrawn and so fading or one of its cards
- * isn't drawn, not at all.
+ * Whether a route's morph (`route`, by mix) would run, at any of `mixes`, along a route that looks different and shares a
+ * card with it, as `hiddenMorphs` keeps plain morphs from doing. Every other route is read as the frame draws it
+ * (`frameEdges`), while it is shown (`shown`): morphed (one already carried in `morphs`, else its plain morph), or
+ * keeping one layout's course with its cards (redrawn, fading out on the first and in on the second, or in one layout
+ * only, arriving or leaving).
  */
 function meetsAnother(
   move: {
@@ -86,44 +106,55 @@ function meetsAnother(
     redraw: ReadonlySet<string>
     ends: ReadonlyMap<string, Ends>
     axis: Point
-    drawn: ReadonlyMap<string, string> | undefined
+    looks: ReadonlyMap<string, string>
     morphs: ReadonlyMap<string, RouteMorph>
-    visible: (id: string, mix: number) => boolean
+    shown: (key: string, edge: Ends, mix: number) => boolean
   },
   mixes: readonly number[],
 ): (key: string, route: RouteMorph) => boolean {
-  const {before, after, redraw, ends, axis, drawn, morphs, visible} = move
-  if (!drawn) return () => false
+  const {before, after, redraw, ends, axis, looks, morphs, shown} = move
   const centre = (id: string, mix: number): Point | undefined => {
-    const from = before.points.get(id),
-      to = after.points.get(id)
+    const from = before.points.get(id) ?? after.points.get(id),
+      to = after.points.get(id) ?? from
     return from && to ? {x: interpolate(from.x, to.x, mix), y: interpolate(from.y, to.y, mix)} : undefined
   }
+  // One layout's route kept between its cards where they are now: the same S, or that route dragged with them.
+  const held = (key: string, layout: GraphLayout, edge: Ends, mix: number): Spline | undefined => {
+    const [route, source, target] = [layout.routes.get(key), centre(edge.from, mix), centre(edge.to, mix)]
+    const [from, to] = [layout.points.get(edge.from), layout.points.get(edge.to)]
+    if (!route || !source || !target || !from || !to) return undefined
+    const direct = directRoute(key, layout, layout, 0, source, target, axis)
+    const offset = (now: Point, then: Point) => ({x: now.x - then.x, y: now.y - then.y})
+    return direct ?? smoothJoins(followEndpoints(route, offset(source, from), offset(target, to)))
+  }
   const drawnAt = (key: string, mix: number): Spline | undefined => {
+    const edge = ends.get(key)
+    if (!edge || !shown(key, edge, mix)) return undefined
     const morph = morphs.get(key)
-    const [a, b, edge] = [before.routes.get(key), after.routes.get(key), ends.get(key)]
-    if (!edge || !visible(edge.from, mix) || !visible(edge.to, mix)) return undefined
     if (morph) return morph(mix)
-    if (!a || !b || redraw.has(key)) return undefined
+    const [a, b] = [before.routes.get(key), after.routes.get(key)]
+    if (a && b && redraw.has(key)) return redrawPresence(mix) > VISIBLE ? held(key, showsAfter(mix) ? after : before, edge, mix) : undefined
+    if (!a || !b) return held(key, a ? before : after, edge, mix)
     const [source, target] = [centre(edge.from, mix), centre(edge.to, mix)]
     const direct = source && target ? directRoute(key, before, after, mix, source, target, axis) : undefined
     return direct ?? smoothJoins(morphRoute(a, b, mix))
   }
+  const keys = [...new Set([...before.routes.keys(), ...after.routes.keys()])]
   return (key, route) => {
     const edge = ends.get(key)
     if (!edge) return false
-    const partners = [...before.routes.keys()].filter(other => {
+    const partners = keys.filter(other => {
       const its = ends.get(other)
       return (
         other !== key &&
         its !== undefined &&
-        drawn.get(other) !== drawn.get(key) &&
+        looks.get(other) !== looks.get(key) &&
         [its.from, its.to].some(id => id === edge.from || id === edge.to)
       )
     })
     if (!partners.length) return false
     return mixes.some(mix => {
-      const index = courseIndex<string>(other => drawn.get(other) ?? '')
+      const index = courseIndex<string>(other => looks.get(other) ?? '')
       for (const other of partners) {
         const course = drawnAt(other, mix)
         if (course) index.set(other, course)

@@ -304,10 +304,11 @@ accurate in both cases:
   `$PROJECTIONS_EXTRACTOR_CACHE`), which lasts across runs and revisions, rather
   than in its temporary directory, which is removed when it ends. Never keep its
   extraction there, or anything it reads to make one: the extraction must come
-  out the same with the cache empty. For a Rust harness, keep it in one place in
-  the cache with its own target directory there, and depend on the revision's
-  crates by their absolute paths (see
-  [extractor caches](../runner/caches.md#extractor-caches)).
+  out the same with the cache empty. For a Rust harness, write its manifest in
+  the temporary directory, depend on the revision's crates by their absolute
+  paths, and build with `build.build-dir` in the cache and `--target-dir` in the
+  temporary directory, so its dependencies are built once for every revision
+  (see [extractor caches](../runner/caches.md#extractor-caches)).
 - Never include the `root` path itself in your extraction.
 - Never read repository files relative to the current working directory or the
   extractor script's own path. During a comparison, those point to the

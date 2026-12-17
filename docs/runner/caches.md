@@ -229,16 +229,32 @@ with the others, to 4 GiB across every projection by default
 (`PROJECTIONS_EXTRACTOR_CACHE_BYTES`, or `toolchainCaches.extractor.budgetBytes`
 in `config.json`), and deleting it is always safe.
 
-To build a harness with Cargo there, keep it in one place, such as
-`$PROJECTIONS_EXTRACTOR_CACHE/harness`, depend on the examined revision's crates
-by their absolute paths under `request.repository.root`, and give it a target
-directory beside it (`--target-dir "$PROJECTIONS_EXTRACTOR_CACHE/target"`).
-Cargo names a crate outside the harness's workspace by its absolute path, so
-each revision's crates build apart while the harness and its registry
-dependencies are reused. Never build the examined revision's own workspace in
-that target directory: its crates are named by their path within it, which every
-revision shares, so Cargo could take one revision's build as another's.
-`CARGO_TARGET_DIR`, which the runner already sets, is the place for that.
+To build a harness with Cargo there, write its manifest in the extraction's
+temporary directory, depending on the examined revision's crates by their
+absolute paths under `request.repository.root`. Send Cargo's intermediate files
+to the cache with `build.build-dir`, and the harness's binary to a target
+directory in the temporary directory (Cargo 1.91 or later):
+
+```sh
+cargo build --manifest-path "$TMPDIR/harness/Cargo.toml" \
+  --config "build.build-dir=\"$PROJECTIONS_EXTRACTOR_CACHE/cargo-build\"" \
+  --target-dir "$TMPDIR/target"
+"$TMPDIR/target/debug/harness"
+```
+
+The registry crates and the harness's other dependencies are then built once and
+reused by every later revision: for a harness that depends on `serde` and
+`regex` through the revision's crate, the second revision of a comparison builds
+in about a second, where a private build directory builds everything again for
+each. Cargo names a crate outside the harness's workspace by its path from the
+harness, which is different in every copy, so each revision's own crates still
+build apart, and two extractions building at once wait for Cargo's lock on the
+build directory. Keep the binary out of the shared directory: Cargo releases its
+lock before a command runs it, so a concurrent build could replace it first.
+Never build the examined revision's own workspace in the cache: Cargo names its
+crates by their path within the workspace, which every revision shares, so it
+could take one revision's build as another's. Build it with the
+`CARGO_TARGET_DIR` the runner already sets.
 
 ## Generation store
 

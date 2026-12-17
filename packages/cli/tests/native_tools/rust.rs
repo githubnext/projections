@@ -471,12 +471,33 @@ fn native_rust_public_api_classifies_cargo_semver_changes() {
     }
 }
 
+/// What the harness extractor in [`native_cargo_builds_a_harness_in_the_extractor_cache_and_never_takes_one_revisions_build_for_anothers`]
+/// runs, with `LOG` where it notes, per revision, the revision's value, the harness's and the revision's own binary's
+/// answers, whether Cargo found the registry crate `dep` fresh, and the target directory the runner gave it. The
+/// harness is written in the extraction's temporary directory and its intermediate files go in the extractor cache's
+/// build directory (`build.build-dir`), shared by every revision, while its binary goes in a target directory of its
+/// own, so a concurrent extraction never replaces it before it runs.
+const HARNESS: &str = r#"set -e
+r=$(tr -d '\n' | sed -n 's/.*"root":"\([^"]*\)".*/\1/p')
+h="$TMPDIR/harness"
+mkdir -p "$h/src"
+printf '[package]\nname = "harness"\nversion = "0.1.0"\nedition = "2021"\n\n[workspace]\n\n[dependencies]\nprobe = { path = "%s" }\n' "$r" > "$h/Cargo.toml"
+echo 'fn main() { print!("{}", probe::value()); }' > "$h/src/main.rs"
+fresh=$(cargo build --offline --manifest-path "$h/Cargo.toml" --config "build.build-dir=\"$PROJECTIONS_EXTRACTOR_CACHE/cargo-build\"" --target-dir "$TMPDIR/target" --message-format=json | grep -c '#dep@1.0.0".*"fresh":true' || true)
+harness=$("$TMPDIR/target/debug/harness")
+own=$(cd "$r" && cargo run -q --offline --locked)
+expected=$(sed -n 's/.* + \([0-9]*\) }.*/\1/p' "$r/src/lib.rs")
+echo "$expected $harness $own $fresh $CARGO_TARGET_DIR" >> 'LOG'
+printf '%s' '{"protocolVersion":0,"schema":"graph/v0","entities":[],"relationships":[]}'
+"#;
+
 /// A custom extractor that compiles a harness against each revision's own crate, as one that asks the system's own
-/// code would: the harness lives in the extractor's cache with its target directory, and depends on the revision's
-/// crate by its absolute path. It also runs the revision's own binary with `cargo run` in the revision, building in
-/// the target directory the runner gives it. A sweep over three commits, the last the checkout's `HEAD` extracted in
-/// place with files older than every copy's build, gives each revision its own crate's answer both ways, and keeps
-/// the harness's build for the next revision. So does a comparison that builds a copy of its base before `HEAD`.
+/// code would, following the pattern the extractor caches guide gives: the harness depends on the revision's crate by
+/// its absolute path, which depends on a registry crate (vendored, so Cargo resolves offline), and its intermediate
+/// files go in the extractor cache. It also runs the revision's own binary with `cargo run` in the revision, building
+/// in the target directory the runner gives it. A sweep over three commits, the last the checkout's `HEAD` extracted
+/// in place with files older than every copy's build, and then a comparison that builds a copy of its base before
+/// `HEAD`, give each revision its own crate's answer both ways, and build the registry crate only for the first.
 #[test]
 fn native_cargo_builds_a_harness_in_the_extractor_cache_and_never_takes_one_revisions_build_for_anothers() {
     if !selected(&["PROJECTIONS_NATIVE_ECOSYSTEMS"]) {
@@ -497,34 +518,39 @@ fn native_cargo_builds_a_harness_in_the_extractor_cache_and_never_takes_one_revi
     git(&["config", "user.email", "test@example.com"]);
     git(&["config", "user.name", "Test"]);
     let log = root.join(".git/seen.log");
-    let script = format!(
-        "set -e; r=$(tr -d '\\n' | sed -n 's/.*\"root\":\"\\([^\"]*\\)\".*/\\1/p'); h=\"$PROJECTIONS_EXTRACTOR_CACHE/harness\"; mkdir -p \"$h/src\"; \
-         printf '[package]\\nname = \"harness\"\\nversion = \"0.1.0\"\\nedition = \"2021\"\\n\\n[workspace]\\n\\n[dependencies]\\nprobe = {{ path = \"%s\" }}\\n' \"$r\" > \"$h/Cargo.toml.next\"; \
-         cmp -s \"$h/Cargo.toml.next\" \"$h/Cargo.toml\" || mv \"$h/Cargo.toml.next\" \"$h/Cargo.toml\"; \
-         [ -f \"$h/src/main.rs\" ] || echo 'fn main() {{ print!(\"{{}}\", probe::value()); }}' > \"$h/src/main.rs\"; \
-         fresh=$(ls \"$PROJECTIONS_EXTRACTOR_CACHE/target/debug/deps\" 2>/dev/null | wc -l | tr -d ' '); \
-         harness=$(cargo run -q --offline --manifest-path \"$h/Cargo.toml\" --target-dir \"$PROJECTIONS_EXTRACTOR_CACHE/target\"); \
-         own=$(cd \"$r\" && cargo run -q --offline --locked); \
-         expected=$(sed -n 's/.*{{ \\([0-9]*\\) }}.*/\\1/p' \"$r/src/lib.rs\"); \
-         echo \"$expected $harness $own $fresh $CARGO_TARGET_DIR\" >> '{}'; \
-         printf '%s' '{{\"protocolVersion\":0,\"schema\":\"graph/v0\",\"entities\":[],\"relationships\":[]}}'",
-        log.display()
-    );
+    write(".projections/harness.sh", &HARNESS.replace("LOG", &log.to_string_lossy()));
     write(
         ".projections/harness.json",
         &serde_json::to_string(&json!({"id":"harness","renderer":"graph",
             "execution":{"environment":["HOME","RUSTUP_HOME","CARGO_HOME"],"timeoutMs":300000},
-            "extractor":{"command":["/bin/sh","-c",script]}}))
+            "extractor":{"command":["/bin/sh",".projections/harness.sh"],"sources":[".projections/harness.sh"]}}))
         .unwrap(),
+    );
+    // The registry crate, outside every revision, where the revision's configuration sends Cargo for crates.io.
+    let vendor = root.join(".git/vendor");
+    fs::create_dir_all(vendor.join("dep-1.0.0/src")).unwrap();
+    fs::write(
+        vendor.join("dep-1.0.0/Cargo.toml"),
+        "[package]\nname = \"dep\"\nversion = \"1.0.0\"\nedition = \"2021\"\n",
+    )
+    .unwrap();
+    fs::write(vendor.join("dep-1.0.0/src/lib.rs"), "pub fn zero() -> u32 { 0 }\n").unwrap();
+    fs::write(vendor.join("dep-1.0.0/.cargo-checksum.json"), r#"{"files":{}}"#).unwrap();
+    write(
+        ".cargo/config.toml",
+        &format!(
+            "[source.crates-io]\nreplace-with = \"vendored\"\n\n[source.vendored]\ndirectory = \"{}\"\n",
+            vendor.display()
+        ),
     );
     write(
         "Cargo.toml",
-        "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n",
+        "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n\n[dependencies]\ndep = \"1\"\n",
     );
     write("src/main.rs", "fn main() { print!(\"{}\", probe::value()); }\n");
     write(".gitignore", "/target/\n");
     for value in 1..=3 {
-        write("src/lib.rs", &format!("pub fn value() -> u32 {{ {value} }}\n"));
+        write("src/lib.rs", &format!("pub fn value() -> u32 {{ dep::zero() + {value} }}\n"));
         if value == 1 {
             let status = Command::new(tool("PROJECTIONS_CARGO", "cargo"))
                 .args(["generate-lockfile", "--offline"])
@@ -599,9 +625,9 @@ fn native_cargo_builds_a_harness_in_the_extractor_cache_and_never_takes_one_revi
     let mut values: Vec<&str> = seen[..3].iter().map(|cell| cell[0].as_str()).collect();
     values.sort_unstable();
     assert_eq!(values, ["1", "2", "3"]);
-    // The harness's build outlives the first revision.
-    assert_eq!(seen[0][3], "0");
-    assert!(seen[1..].iter().all(|cell| cell[3] != "0"), "{seen:?}");
+    // The registry crate is built for the first revision only: every other one, a copy or the checkout, finds it fresh.
+    let fresh: Vec<&str> = seen.iter().map(|cell| cell[3].as_str()).collect();
+    assert_eq!(fresh, ["0", "1", "1", "1", "1"], "{seen:?}");
     assert!(
         Path::new(&seen[4][4]).starts_with(cache.join("toolchains/cargo-target")),
         "{seen:?}"

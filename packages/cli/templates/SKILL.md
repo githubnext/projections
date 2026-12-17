@@ -552,10 +552,12 @@ extractor's cache directory (`request.cacheDirectory`, `cache_directory` in
 Python, `$PROJECTIONS_EXTRACTOR_CACHE`), which lasts across runs and the
 revisions of a sweep, not in its temporary directory, which goes with each run:
 otherwise every revision builds the harness and its dependencies from scratch.
-Keep the harness in one place there with its own target directory
-(`--target-dir "$PROJECTIONS_EXTRACTOR_CACHE/target"`) and depend on the
-revision's crates by their absolute paths under the revision's root, so each
-revision's crates build apart while everything else is reused. The cache holds
+Write the harness's manifest in the temporary directory, depending on the
+revision's crates by their absolute paths under the revision's root, and build
+it with `--config "build.build-dir=\"$PROJECTIONS_EXTRACTOR_CACHE/cargo-build\""`
+and `--target-dir "$TMPDIR/target"` (Cargo 1.91 or later): its dependencies are
+built once and reused by every revision, each revision's crates build apart,
+and a concurrent extraction never replaces the binary before it runs. The cache holds
 build output and downloads, never the extraction: it must come out the same
 when the cache is empty.
 

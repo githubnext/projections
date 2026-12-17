@@ -37,7 +37,7 @@ import {
   skippedSummary,
 } from './lib.mjs'
 import {missingReason} from './base-state.mjs'
-import {stackedBase} from './stacked-base.mjs'
+import {stackedBase, stackedNote} from './stacked-base.mjs'
 
 const environment = process.env
 const output = (name, value) => {
@@ -192,6 +192,7 @@ const stacked =
 if (stacked.manifest) {
   baseManifest = stacked.manifest
   baseRun = stacked.run
+  notes.push(stackedNote(stacked))
 }
 
 const missing = baseManifest ? undefined : missingReason({branch, base, movedTo, run: run.id, pending, stacked, artifactName})
@@ -306,7 +307,7 @@ const plan = {
     // Left out of plan.json when there is no pull request below.
     stacked: stacked.lower,
     ...(baseRun
-      ? {run: baseRun, cli: producerTag(baseManifest)}
+      ? {run: baseRun, cli: producerTag(baseManifest), ...(stacked.withheld?.length ? {withheld: stacked.withheld} : {})}
       : {
           missing,
           finished: [...finished, ...stacked.finished],

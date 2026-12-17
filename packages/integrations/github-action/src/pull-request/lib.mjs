@@ -169,14 +169,17 @@ export function mergeParents(commit, head) {
 /**
  * What to do with a projection given its entries in the base and head manifests (either may be missing): `compare`
  * both extractions, draw the head alone (`draw: 'head'`), or only report it. `notable` projections keep the comment.
+ * `withheld`, in a stack, says its base extraction came from the pull request below's run and a push run might not
+ * have matched it: it would be compared, but isn't.
  */
-export function projectionPlan(base, head) {
+export function projectionPlan(base, head, withheld = false) {
   if (!head) return {status: 'removed', notable: true}
   // A failure is news unless the base failed too: a projection new in this pull request that fails is shown.
   if (head.status === 'error') return {status: 'failed', notable: base?.status !== 'error'}
   if (head.status === 'not-produced') return {status: 'not-produced', notable: false}
   if (!base) return {status: 'added', notable: true, draw: 'head'}
   if (base.status !== 'extracted') return {status: 'unavailable', notable: false}
+  if (withheld) return {status: 'withheld', notable: false}
   return {status: 'compare'}
 }
 
@@ -224,7 +227,8 @@ export const redefined = message => /different projection definitions/u.test(mes
 
 /** Whether the comparison has anything to show: else the sticky comment is deleted. */
 export function notable(index) {
-  return Boolean(index.base?.missing) || index.projections.some(projection => projection.notable)
+  // A projection the pull request below's run supplied no comparable base for may have changed: the comment says so.
+  return Boolean(index.base?.missing) || index.projections.some(projection => projection.notable || projection.status === 'withheld')
 }
 
 /** A projection's interactive viewer, with html: `<id>.html`. */

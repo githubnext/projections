@@ -1,18 +1,25 @@
-// What a comparison's base adds when it wasn't compared, checked before the comment command trusts it (the index comes
-// from an artifact), and why it wasn't compared. No dependencies.
-import {commitSha} from '../lib.mjs'
+// What a comparison's base adds beyond its commit (why it wasn't compared, or, in a stack, which projections the pull
+// request below's run supplied no comparable base for), checked before the comment command trusts it (the index comes
+// from an artifact), and why a base wasn't compared. No dependencies.
+import {commitSha, projectionId, writerProfile} from '../lib.mjs'
 import {maxBaseRuns} from './lib.mjs'
 
 /** A base branch run ID: a positive integer, which the comment prints as it is. */
 const runId = value => Number.isSafeInteger(value) && value > 0
 
-/** Each optional field of a base that wasn't compared, and what it must be. */
+/** Each optional field of a base, and what it must be. */
 const baseFields = {
   pending: value => value === true,
   finished: value => Array.isArray(value) && value.length <= maxBaseRuns && value.every(runId),
   moved: (value, base) => commitSha.test(String(value)) && Boolean(base.missing),
   // The pull request below in a stack, whose head is the base branch: a number the comment prints as it is.
   stacked: runId,
+  // The projections whose base extraction, from the pull request below's run, isn't compared.
+  withheld: (value, base) =>
+    Array.isArray(value) &&
+    value.length <= writerProfile.projections &&
+    value.every(id => projectionId.test(String(id))) &&
+    Boolean(base.stacked),
 }
 
 /** The first of a base's optional fields that isn't as it should be, or undefined when each is. */

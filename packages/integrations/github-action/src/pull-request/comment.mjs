@@ -23,6 +23,7 @@ const statuses = new Set([
   'unavailable',
   'error',
   'custom-comparator',
+  'withheld',
 ])
 
 /**
@@ -120,6 +121,7 @@ const tableResult = {
   unavailable: 'not extracted at the base',
   error: "couldn't be compared",
   'custom-comparator': 'not compared: its custom comparator was unavailable',
+  withheld: 'not compared: the base came from the pull request below',
 }
 
 /**
@@ -149,6 +151,8 @@ export function comparisonComment(
     head.push(
       `This pull request affects ${plural(shown.length, 'projection', 'projections')}: ${shown.map(projection => markdownCode(projection.id)).join(', ')}.`,
     )
+  } else if (rest.some(projection => projection.status === 'withheld')) {
+    head.push('This pull request changes none of the projections it could be compared in.')
   } else head.push('This pull request changes no projection.')
   const withImages = shown.filter(projection => projection.images?.length)
   const published = withImages.every(projection => images?.[imageName(projection.id, 'light')])

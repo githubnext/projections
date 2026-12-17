@@ -79,28 +79,29 @@ targets the head branch of the pull request below it. That branch gets
 `pull_request` runs, never `push` runs, so you don't need to run the workflow on
 `push` to every branch. When the base branch has no push run for the base commit
 and is the head of exactly one open pull request from this repository, compare
-uses that pull request's run instead, but only when the merge commit it
-projected has exactly the base commit's files: the same Git tree, which means
-the pull request below is up to date with its own base. Then the two artifacts
-project the same files, and the comparison is exact. Otherwise the comment keeps
-waiting and names the pull request below: rebase the stack (or update that pull
-request with its base), then push to this pull request or re-run its workflow.
-Its run's completion also compares the pull requests stacked on it that wait on
-its artifact. A fork's run is never taken as another pull request's base, and
-neither is any run when more than one open pull request has the base branch as
-its head; a push run of the base branch, when there is one, always comes first.
-A pull request that changes a projection's definition can't be compared from
-saved extractions, so the comment shows its head alone. A projection with a
-custom comparator uses the verified file from the base branch's push artifact,
-even for a nested project (`working-directory`). The sandboxed rules interpreter
-runs it. A pull request can't rewrite its own verdict: editing the comparator
-redefines the projection, so the comment shows the head alone. For v0/v1 bases
-only, compare reads the path from the repository root at the base commit through
-GitHub's API. Custom renderers, which are code, aren't in the artifacts, so each
-projection is drawn with the built-in renderer for its schema. Because
-`workflow_run` runs the default branch's workflow with the base repository's
-token, and nothing checks out or extracts the pull request, pull requests from
-forks get the comment too.
+uses that pull request's run of the same workflow instead, but only when the
+merge commit it projected has exactly the base commit's files: the same Git
+tree, which means the pull request below is up to date with its own base. The
+workflow file and the projection definitions are in that tree, so both runs
+follow the same definitions. Only the event differs: its ref, commit and
+payload, and for some runs its secrets and caches. A job's earlier steps can
+depend on those, for example through an `if:` on `github.event_name`, but an
+extractor sees none of them unless its definition grants the variable. So
+compare uses the run's extraction of a projection only when the extraction
+records that it couldn't have differed from a push run's: a built-in extractor
+that reads only the revision's files and runs no tool (determinism `pure`), with
+the base commit's tree, and no build outputs, prepare steps or granted
+variables. Any other projection is listed as not compared, because only a push
+run of the base branch can compare it. The comment names the pull request whose
+run supplied the base.
+
+If the trees differ, the comment keeps waiting and names the pull request below:
+rebase the stack (or update that pull request with its base), then push to this
+pull request or re-run its workflow. That pull request's run, when it completes,
+also compares the pull requests stacked on it that are waiting on its artifact.
+A fork's run is never taken as another pull request's base. Neither is any run
+when more than one open pull request has the base branch as its head. A push run
+of the base branch, when there is one, always comes first.
 
 **Interactive viewers.** With `html: true` (an input of the workflow and of the
 compare command), compare also exports each projection the pull request changes

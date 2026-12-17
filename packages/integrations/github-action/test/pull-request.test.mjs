@@ -302,16 +302,21 @@ test("a base branch run's completion plans each open pull request waiting on its
 function stackedPullRequests(api, directory) {
   const own = {full_name: repository}
   const [trunk, lower, lowerMerge, upper, upperMerge] = [sha('a'), sha('1'), sha('2'), sha('4'), sha('5')]
-  const artifact = (id, subject) => {
+  const artifact = (id, subject, documents = []) => {
     const folder = path.join(directory, `artifact-${id}`)
-    mkdirSync(folder, {recursive: true})
+    mkdirSync(path.join(folder, 'projections'), {recursive: true})
+    const projections = documents.map(([projection, document]) => {
+      const bytes = Buffer.from(JSON.stringify(document))
+      writeFileSync(path.join(folder, 'projections', `${projection}.json`), bytes)
+      return {id: projection, status: 'extracted', path: `projections/${projection}.json`, sha256: sha256(bytes)}
+    })
     const manifest = {
       format: 'projections.artifact',
       version: 1,
       repository: {owner: 'octo-org', name: 'delivery'},
       run: {id},
       subject: {kind: 'pull-request', ...subject},
-      projections: [],
+      projections,
     }
     writeFileSync(path.join(folder, 'projections.artifact.json'), JSON.stringify(manifest))
     return [{id, name: 'projections', directory: folder}]
@@ -329,8 +334,8 @@ function stackedPullRequests(api, directory) {
   })
   api.state.commits.set(lowerMerge, [trunk, lower])
   api.state.commits.set(upperMerge, [lower, upper])
-  api.state.trees.set(lower, 'tree-lower')
-  api.state.trees.set(lowerMerge, 'tree-lower')
+  api.state.trees.set(lower, sha('7'))
+  api.state.trees.set(lowerMerge, sha('7'))
   const pulls = {
     3: {number: 3, head: {sha: lower, ref: 'lower', repo: own}, base: {ref: 'main', sha: trunk}, merge_commit_sha: lowerMerge},
     4: {number: 4, head: {sha: upper, ref: 'upper', repo: own}, base: {ref: 'lower', sha: lower}, merge_commit_sha: upperMerge},
@@ -374,9 +379,50 @@ test(
       // commit has the base commit's tree, so its artifact is the base's.
       assert.deepEqual(await resolve(), {revision: stack.lower, ref: 'lower', stacked: 3, run: 100})
 
+      // Only a projection a push run would have extracted the same is compared: a built-in reading just the base
+      // commit's files (determinism pure) that examined its tree, with no build outputs, prepare steps or granted
+      // variables. The rest are withheld, and a note says why.
+      const extraction = (extractor, execution = {}, definition = {}) => ({
+        provenance: {
+          definition: {extractor, ...definition},
+          execution: {source: 'local-in-place', fidelity: 'exact', determinism: 'pure', tree: sha('7'), ...execution},
+        },
+      })
+      const mixed = stack.artifact(103, {number: 3, head: stack.lower, revision: stack.lowerMerge, base: stack.trunk}, [
+        ['pure', extraction('workspace-dependencies')],
+        ['command', extraction({command: ['node', 'list.mjs']})],
+        ['toolchain', extraction('go-request-flows', {determinism: 'environmental'})],
+        ['built', extraction('workspace-dependencies', {buildOutputs: [{path: 'coverage.json', sha256: sha('c').slice(0, 64)}]})],
+        ['prepared', extraction('workspace-dependencies', {prepared: [{id: 'install', key: `sha256:${sha('d').slice(0, 64)}`}]})],
+        ['granted', extraction('workspace-dependencies', {}, {execution: {environment: ['GITHUB_REF']}})],
+        ['elsewhere', extraction('workspace-dependencies', {tree: sha('9')})],
+      ])
+      api.state.runs.push({...stack.runs.lower, id: 103, artifacts: mixed})
+      const resolvedMixed = await script('pull-request/resolve.mjs', {
+        GITHUB_API_URL: api.url,
+        GITHUB_REPOSITORY: repository,
+        GH_TOKEN: 'read-token',
+        INPUT_RUN_ID: '200',
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'resolve-')),
+        PROJECTIONS_TEST_CLI: standIn,
+      })
+      const mixedPlan = JSON.parse(readFileSync(path.join(resolvedMixed.outputs.directory, planFile), 'utf8'))
+      assert.deepEqual(mixedPlan.base, {
+        revision: stack.lower,
+        ref: 'lower',
+        stacked: 3,
+        run: 103,
+        withheld: ['built', 'command', 'elsewhere', 'granted', 'prepared', 'toolchain'],
+      })
+      assert.match(
+        mixedPlan.notes[0],
+        /^The base is pull request #3's run's extraction of the same files: its merge commit has the base commit's tree\. 6 projections aren't compared \(built, command, elsewhere, granted, prepared, toolchain\): /u,
+      )
+      api.state.runs.pop()
+
       // Pull request #3 isn't up to date with main: its merge commit's files aren't the base commit's. Nothing is
       // compared, and the comment names it and says how to compare.
-      api.state.trees.set(stack.lowerMerge, 'tree-merged')
+      api.state.trees.set(stack.lowerMerge, sha('8'))
       const outdated = await resolve()
       assert.equal(outdated.run, undefined)
       assert.equal(outdated.stacked, 3)
@@ -391,7 +437,7 @@ test(
         (await resolve()).missing,
         /^no run of the base branch \(lower\), nor of pull request #3 whose head it is, has uploaded/u,
       )
-      api.state.trees.set(stack.lowerMerge, 'tree-lower')
+      api.state.trees.set(stack.lowerMerge, sha('7'))
 
       // Its run hasn't finished: the comment says so and updates when it does.
       stack.runs.lower.status = 'in_progress'
@@ -567,6 +613,8 @@ test("the comment command takes a stacked comparison from the run below's comple
 test('each projection is compared, drawn at the head or only reported, by what both sides hold', () => {
   const extracted = {status: 'extracted'}
   assert.deepEqual(projectionPlan(extracted, extracted), {status: 'compare'})
+  assert.deepEqual(projectionPlan(extracted, extracted, true), {status: 'withheld', notable: false})
+  assert.deepEqual(projectionPlan(undefined, extracted, true), {status: 'added', notable: true, draw: 'head'})
   assert.deepEqual(projectionPlan(undefined, extracted), {status: 'added', notable: true, draw: 'head'})
   assert.deepEqual(projectionPlan(extracted, undefined), {status: 'removed', notable: true})
   assert.deepEqual(projectionPlan(extracted, {status: 'error'}), {status: 'failed', notable: true})
@@ -939,10 +987,11 @@ function collect(directory, repo, eventName, event, env) {
 /**
  * The inputs resolve.mjs hands render.mjs, with a stand-in CLI that prints `printed` bytes before it draws: a base
  * with `base` projections (none by default) and a head with `head` (each `[id, document]`), and the comparator files
- * resolve.mjs read (`comparators`: `[file, contents]`, or `[file, {problem}]`). The stand-in's compare writes a
+ * resolve.mjs read (`comparators`: `[file, contents]`, or `[file, {problem}]`), and what the plan's base adds
+ * (`planBase`). The stand-in's compare writes a
  * comparison of one added item, and STAND_IN_ARGS names a file it appends its arguments to.
  */
-function renderInputs(directory, head, printed, {base = [], comparators = []} = {}) {
+function renderInputs(directory, head, printed, {base = [], comparators = [], planBase = {}} = {}) {
   const inputs = path.join(directory, 'inputs')
   mkdirSync(path.join(inputs, 'cli'), {recursive: true})
   const standIn = path.join(inputs, 'cli', 'projections')
@@ -1014,7 +1063,7 @@ if (args.includes('--html') && process.env.STAND_IN_HTML !== 'missing') writeFil
     repository,
     number: 4,
     head: {revision: sha('c'), head: sha('b'), run: 11},
-    base: {revision: sha('a'), ref: 'main', run: 10},
+    base: {revision: sha('a'), ref: 'main', run: 10, ...planBase},
     cli: '0.5.0',
     notes: [],
     comparators: read,
@@ -1289,6 +1338,51 @@ test(
     assert.ok(timeouts[0] > 0 && timeouts[0] <= 50, `timeout ${timeouts[0]}`)
     assert.equal(overrun.animations, undefined)
     assert.deepEqual(overrunNotes, ["Couldn't animate it: it was still recording at the end of the comparison's 15 minutes of recording"])
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
+
+test(
+  'render leaves a projection withheld from a stacked base uncompared, and the comment says so',
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
+  async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-render-'))
+    const document = JSON.stringify({projection: {title: 'Teams'}})
+    const log = path.join(directory, 'args')
+    const sides = [
+      ['teams', document],
+      ['stable', document],
+    ]
+    const rendered = await script('pull-request/render.mjs', {
+      PROJECTIONS_INPUTS: renderInputs(path.join(directory, 'inputs'), sides, 1, {
+        base: sides,
+        planBase: {stacked: 3, withheld: ['teams']},
+      }),
+      RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+      STAND_IN_ARGS: log,
+    })
+    assert.equal(rendered.status, 0, rendered.stderr)
+    const index = JSON.parse(readFileSync(path.join(rendered.outputs.directory, comparisonIndex), 'utf8'))
+    const byId = Object.fromEntries(index.projections.map(projection => [projection.id, projection]))
+    assert.deepEqual({status: byId.teams.status, notable: byId.teams.notable}, {status: 'withheld', notable: false})
+    assert.equal(byId.stable.status, 'changed')
+    // Only stable's extractions were compared.
+    const compared = readFileSync(log, 'utf8')
+      .trim()
+      .split('\n')
+      .map(line => JSON.parse(line))
+      .filter(args => args[0] === 'compare')
+    assert.equal(compared.length, 1)
+    assert.match(compared[0][compared[0].indexOf('--before-extraction') + 1], /stable\.json$/u)
+    const body = comparisonComment(checkIndex(index))
+    assert.match(body, /\| \x60teams\x60 \| not compared: the base came from the pull request below \|/u)
+    // A withheld projection keeps the comment, which never says the pull request changes nothing.
+    const onlyWithheld = {...index, projections: [byId.teams]}
+    assert.equal(notable(onlyWithheld), true)
+    assert.match(comparisonComment(checkIndex(onlyWithheld)), /changes none of the projections it could be compared in/u)
+    assert.doesNotMatch(comparisonComment(checkIndex(onlyWithheld)), /changes no projection/u)
+    // Only a stacked base withholds projections.
+    assert.throws(() => checkIndex({...index, base: {...index.base, stacked: undefined}}), /base\.withheld is invalid/u)
     rmSync(directory, {recursive: true, force: true})
   },
 )

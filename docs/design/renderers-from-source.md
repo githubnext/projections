@@ -24,11 +24,11 @@ File references are to this repository at `60dce36a`.
   Nobody commits `dist/`.
 - **Building is not running.** The embedded bundler reads files and runs none of
   the repository's code: no `vite.config.ts`, no plugins, no PostCSS config, no
-  install scripts. Third-party packages come from the renderer's lockfile as
-  integrity-checked tarballs, unpacked without running anything. So a build
-  needs no trust, like a built-in extractor that only reads files. Running the
-  built renderer is still repository code and still needs trust, on every
-  surface, as today.
+  install scripts. Third-party packages are read from an installed
+  `node_modules` that matches the renderer's lockfile; Projections never
+  downloads them. So a build needs no trust, like a built-in extractor that only
+  reads files. Running the built renderer is still repository code and still
+  needs trust, on every surface, as today.
 - **Any framework, or none.** Nothing assumes React. A renderer declares its
   build as framework-neutral data (entry, JSX settings, styles) and builds from
   source whether it uses the kit's React half, the framework-free kit, Lit,
@@ -135,7 +135,8 @@ renderers are left out.
 Goals:
 
 - A repository draws its projections with its own renderer straight from source,
-  with no committed build output and no `npm install`.
+  with no committed build output, and with no install at all for a renderer that
+  imports only what its runtime supplies.
 - Any web framework, or none. The kit's React half is the default way to write a
   renderer, never a requirement.
 - Pull request comments, interactive viewers, the Artifacts tab and hosted views
@@ -283,8 +284,8 @@ With an embedded bundler that only reads files, no. It reads:
   imported as text or data URLs (`?raw`, images, fonts);
 - `package.json` (`exports`, `main`, `module`, `workspaces`) and `tsconfig.json`
   (`paths`, `jsx`) as data, to resolve imports;
-- third-party packages the renderer's lockfile pins, from a matching
-  `node_modules` or as fetched tarballs
+- third-party packages the renderer's lockfile pins, from an installed
+  `node_modules` whose versions and integrity match it
   ([below](#third-party-packages-and-workspaces)).
 
 It transforms them (type stripping, JSX, CSS bundling, minification) with
@@ -298,13 +299,13 @@ rule as any renderer.
 So a build is like a built-in extractor that only reads files, and needs no
 trust (decided):
 
-| Step                                                        | Runs                                                   | Needs trust                          |
-| ----------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------ |
-| Build a `source` renderer (embedded bundler)                | Projections' code, reading files                       | Never                                |
-| Build a `bundle` renderer (`npm run build`)                 | Repository code (npm scripts, Vite)                    | Always, as `renderer_builds` today   |
-| Fetch a renderer's third-party packages (lockfile tarballs) | Projections' code, downloading, checking and unpacking | Never; it runs no install scripts    |
-| Install packages with `npm install`                         | Install scripts                                        | Not the CLI's job; it never installs |
-| Draw any custom renderer (`source` or `bundle`)             | Repository code in a sandboxed frame                   | Always (see [The grant](#the-grant)) |
+| Step                                             | Runs                                                  | Needs trust                                                                       |
+| ------------------------------------------------ | ----------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Build a `source` renderer (embedded bundler)     | Projections' code, reading files                      | Never                                                                             |
+| Build a `bundle` renderer (`npm run build`)      | Repository code (npm scripts, Vite)                   | Always, as `renderer_builds` today                                                |
+| Read a renderer's installed third-party packages | Projections' code, checking them against the lockfile | Never                                                                             |
+| Install packages with `npm ci`                   | Install scripts                                       | The person or CI job, as for the application; the CLI never installs or downloads |
+| Draw any custom renderer (`source` or `bundle`)  | Repository code in a sandboxed frame                  | Always (see [The grant](#the-grant))                                              |
 
 What this buys: `check` reports a renderer's compile and resolution errors
 without `--trust`, and a CI producer can build and ship its renderers whether or
@@ -319,8 +320,8 @@ content:
 - **Inputs stay in the revision.** For a commit it reads from Git objects (the
   materialized tree), not the working tree; a symbolic link that resolves
   outside the checkout, or a module path that escapes it, is a build error.
-  Third-party packages are the one exception, read only from what the lockfile
-  pins.
+  Third-party packages are the one exception, read only from an installed
+  `node_modules` that matches what the lockfile pins.
 - **Bounded.** A file count, a total input size, an output size and a time limit
   (constants, with the numbers settled in the spike), each failing the build
   with what exceeded which limit.
@@ -347,36 +348,49 @@ renderer builds in well under a second cold.
 
 ### Third-party packages and workspaces
 
-Imports the declared runtime supplies resolve to it. Every other bare import is
-a third-party package bundled into the renderer's build, with its license in the
-build's notices, as `rendererBundlePlugin` does today (`bundleNotices`): a
-framework (Preact, Lit, Vue), a chart or layout library, or, under
-`runtime: "none"`, the SDK itself. The CLI obtains them without running any of
-their code and without `npm install`:
+Imports the declared runtime supplies resolve to it, and need nothing installed.
+Every other bare import is a third-party package bundled into the renderer's
+build, with its license in the build's notices, as `rendererBundlePlugin` does
+today (`bundleNotices`): a framework (Preact, Lit, Vue), a chart or layout
+library, or, under `runtime: "none"`, the SDK itself.
 
-- **Pinned by the lockfile.** The renderer's package, or the npm workspace it
-  belongs to, has a `package-lock.json` (other lockfiles can follow). Every bare
-  import must resolve to a package the lockfile pins, at the version it pins; an
-  import the lockfile doesn't pin is a build error. No lockfile, no third-party
-  packages.
-- **Fetched as tarballs, checked, never installed.** For each package the import
-  graph reaches, the CLI uses the copy under `node_modules` when its version and
-  `integrity` match the lockfile. Otherwise it downloads the tarball from the
-  entry's `resolved` URL through the registry the repository's `.npmrc`
-  configures, checks its `integrity` (SHA-512), and unpacks it into the per-user
-  cache, keyed by that digest. It never runs lifecycle scripts and never writes
-  `node_modules`. A package that needs an install script to work (a native
-  addon) couldn't run in a browser frame anyway.
-- **Only what's imported.** It fetches what the entry's import graph reaches,
-  not the whole lockfile, so development dependencies (Vite, Playwright, type
-  packages) are never fetched.
-- **Credentials.** A registry that needs credentials is the one open detail: a
-  first version can require an installed, matching `node_modules` there rather
-  than read npm's credentials.
+Projections doesn't download them (decided; see [Decided](#decided), the
+downloads rule). Putting dependencies on a machine is the person's or the CI
+job's job, as it is for the application:
 
-So a renderer on any framework draws with no install on any machine that has the
-CLI and can reach the registry, and a CI producer builds it whether or not its
-job ran `npm ci`.
+- **Installed and matching the lockfile.** The renderer's package, or the npm
+  workspace it belongs to, has a `package-lock.json` (other lockfiles can
+  follow). Every bare import must resolve to a package the lockfile pins, and
+  the copy under `node_modules` must have the version and `integrity` the
+  lockfile records (npm writes both into `node_modules/.package-lock.json`, so
+  the check reads no tarballs). The CLI reads those files and nothing else; it
+  never installs, never runs lifecycle scripts and never writes `node_modules`.
+- **Only what's imported.** It checks what the entry's import graph reaches, not
+  the whole lockfile, so a missing development dependency (Vite, Playwright,
+  type packages) never stops a build.
+- **Missing or mismatched fails clearly.** An import the lockfile doesn't pin, a
+  package that isn't installed, or one whose version or integrity differs from
+  the lockfile's fails the build with what to do, for example: "The service-map
+  renderer imports `preact`, which isn't installed. Install the renderer's
+  dependencies (`npm ci` in `.github/projections/service-map/renderer`) to draw
+  this revision with its custom renderer." The host draws with the built-in
+  renderer meanwhile, as for any [failed build](#when-a-build-fails).
+
+So a renderer that imports only what its runtime supplies (every kit renderer
+without other packages) draws with no install anywhere. One with third-party
+packages draws wherever they're installed: a developer's checkout after
+`npm ci`, and a CI job, which by design runs Projections last, after its
+installs, build and tests ([AGENTS.md](../../AGENTS.md#invariants)).
+
+The case this leaves out is a past revision whose dependencies differ from
+what's installed: comparing with an older commit locally, say, when the renderer
+has since added or upgraded a package. That revision's build fails with the
+message above and draws with the built-in renderer. For pull requests it rarely
+matters: the comment, the Artifacts tab and hosted views draw the build the
+base's own CI job made, with its own install
+([Renderers in CI artifacts](#renderers-in-ci-artifacts)), which is the path
+that matters. Revisit downloading only if real users hit "past revision, not
+installed".
 
 What that does to size, per renderer:
 
@@ -395,7 +409,7 @@ not proposed.
 A repository that shares code between renderers keeps them in an npm workspace
 ([sharing code across renderers](../guides/develop-a-renderer.md#sharing-code-across-renderers)).
 The bundler reads the root `package.json`'s `workspaces` to resolve a sibling
-workspace package from source, so in-repository sharing needs nothing fetched.
+workspace package from source, so in-repository sharing needs nothing installed.
 
 ### The cache
 
@@ -520,10 +534,14 @@ processes only its own commit, and only by reading it
 ([AGENTS.md](../../AGENTS.md#invariants)).
 
 The build needs no trust, so it happens whether or not the run has
-`trust: true`; whether anything draws it is decided by consumers. A renderer
-that imports third-party packages builds only if the job installed them, which a
-job that builds the application usually has. If not, its entry records the
-failure.
+`trust: true`; whether anything draws it is decided by consumers. This is the
+path that matters for everything a reviewer sees: comments, the Artifacts tab
+and hosted views draw the build the producer made, never one a consumer makes.
+The producer's job runs Projections last, after its installs, build and tests,
+so a renderer's third-party packages are already installed there and the build
+reads them as any local build does. If the job didn't install them, the
+renderer's entry records the failure with the same message as locally, and
+consumers draw with the built-in renderer.
 
 A `{bundle}` renderer ships its committed `index.html` as it is.
 
@@ -825,7 +843,8 @@ Dropping committed `dist/` is a breaking change, which is acceptable before 1.0.
   browser renderer checks still need `--trust`, and gain the constrained profile
   above.
 - `doctor` reports source renderers, their runtime, their last build, and
-  third-party packages the lockfile doesn't pin or the CLI can't fetch.
+  third-party packages the lockfile doesn't pin, that aren't installed, or whose
+  installed version or integrity differs from the lockfile's.
 - The VS Code extension and viewer rebuild a `source` renderer in-process on
   save instead of running `watch`; `renderer_builds` keeps serving `bundle`
   renderers.
@@ -838,8 +857,8 @@ Dropping committed `dist/` is a breaking change, which is acceptable before 1.0.
   [pull request comments](../setup/pull-request-comments.md), the pull request
   artifacts page, [security](../guides/security.md) Layers 4 to 6,
   [how it works](../guides/how-it-works.md#trust), the
-  [trust contract](../contracts.md#trust) and the skill
-  (`packages/cli/templates/SKILL.md`).
+  [trust contract](../contracts.md#trust) (security Layer 1 already states the
+  downloads rule) and the skill (`packages/cli/templates/SKILL.md`).
 
 This repository's `built-ins` self-projection can then use its own table
 renderer from source instead of the built-in `api` renderer (#996).
@@ -847,15 +866,17 @@ renderer from source instead of the built-in `api` renderer (#996).
 ### Conformance
 
 "Any framework, or none" holds only if something checks it. This repository's CI
-builds these renderers from source with the CLI, with no `npm install`, and runs
-each through the renderer harness, including the constrained Artifacts tab
-profile:
+builds these renderers from source with the CLI, with nothing installed but what
+each renderer's own lockfile pins, and runs each through the renderer harness,
+including the constrained Artifacts tab profile:
 
 - the React scaffold from `projections init --renderer custom` (`react`);
 - [`examples/renderers/minimal`](../../examples/renderers/minimal), plain DOM
   code on the SDK (`sdk`);
 - a small renderer on a framework the CLI doesn't supply, with JSX from
-  `jsx.importSource` (Preact), fetched from its committed lockfile (`sdk`);
+  `jsx.importSource` (Preact), installed from its committed lockfile (`sdk`),
+  plus the same renderer without its install, which must fail with the
+  actionable message and draw with the built-in renderer;
 - the same minimal renderer built self-contained (`none`).
 
 Each must build without `--trust`, draw with it, and pass the checks every
@@ -869,8 +890,8 @@ React, as the SDK's pack check confirms for Vite builds today
    in [The bundler](#the-bundler). Settle the limits.
 2. **Source renderers locally** (#996, the smallest useful slice):
    `renderer.json` as data, `{source}`, the embedded bundler, the `sdk` and
-   `react` runtimes in the CLI (and `none`), lockfile packages, the cache,
-   `check`, `init`, `migrate`, the VS Code rebuild, the
+   `react` runtimes in the CLI (and `none`), installed packages checked against
+   the lockfile, the cache, `check`, `init`, `migrate`, the VS Code rebuild, the
    [conformance renderers](#conformance), docs. Trust rules unchanged. Everyone
    who views a repository stops needing its build output.
 3. **Renderers in CI artifacts:** artifact version 3, the producer's builds,
@@ -923,12 +944,18 @@ The project's owner settled these on 2026-12-16, except where marked.
    renderers, unless supporting them gets messy;
    [A source renderer](#a-source-renderer) lists what messy would look like.
 
+8. **Projections doesn't download things onto a user's machine** (a standing
+   rule, 2026-12-17). Users and their CI jobs install what their projects need;
+   the only things Projections downloads are its own CI artifacts (`--ci`). Any
+   exception needs a very high bar: it's a security concern, and it breaks
+   against private package feeds and registries. For renderers, a build reads
+   third-party packages only from an installed `node_modules` that matches the
+   lockfile's versions and integrity, and fails with an actionable message
+   otherwise. Downloading is revisited only if real users hit "past revision,
+   not installed".
+
 ## Still open
 
-1. **Third-party packages, frameworks included.** Recommended: the CLI fetches
-   what the lockfile pins as integrity-checked tarballs, running no scripts.
-   Alternative: read only an installed `node_modules`, so a renderer with
-   dependencies needs `npm ci` first.
-2. **Credentials for private registries**, under the recommendation above.
-3. **The limits** for builds, runtimes and prebuilt documents, settled in the
-   spike.
+1. **The limits** for builds, runtimes and prebuilt documents, settled in the
+   spike, starting with built custom renderers in a pull request artifact page
+   against GitHub's 16 MiB limit.

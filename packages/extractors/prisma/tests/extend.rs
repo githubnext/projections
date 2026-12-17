@@ -283,3 +283,23 @@ fn without_conventions_the_extraction_is_the_built_ins() {
     assert_eq!(entities_with(defaults(), json!({"conventions": {}})), built_in);
     assert_eq!(entities_with(defaults(), json!({"conventions": {"fields": {}}})), built_in);
 }
+
+#[test]
+fn a_hook_sees_the_entity_as_the_built_in_drew_it_whatever_other_conventions_add() {
+    let hook = "size(entity.data)";
+    let declared = entities_with(
+        defaults(),
+        json!({"conventions": {"fields": {"first": {"on": ["table"], "value": hook}, "second": {"on": ["table"], "value": hook}}}}),
+    );
+    let customer = &declared["table:/Customer"]["data"];
+    assert_eq!(customer["first"], customer["second"]);
+    // Composed as separate passes, too.
+    let composed = defaults().after(
+        PASS_ENTITIES,
+        [
+            convention::hook("first", &["table"], hook).unwrap(),
+            convention::hook("second", &["table"], hook).unwrap(),
+        ],
+    );
+    assert_eq!(entities(composed)["table:/Customer"]["data"], *customer);
+}

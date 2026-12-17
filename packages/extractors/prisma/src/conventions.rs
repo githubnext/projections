@@ -321,6 +321,15 @@ fn apply(fields: &[&Field], database: &mut Database) -> Result<()> {
         .filter_map(|(index, entity)| Some((entity["id"].as_str()?.to_owned(), index)))
         .collect();
     let kinds: Vec<&str> = fields.iter().flat_map(|field| field.on.iter().map(String::as_str)).collect();
+    if database.drawn.is_none() && fields.iter().any(|field| matches!(field.source, Source::Hook(_))) {
+        database.drawn = Some(database.entities.clone());
+    }
+    let drawn: HashMap<&str, &Value> = database
+        .drawn
+        .iter()
+        .flatten()
+        .filter_map(|entity| Some((entity["id"].as_str()?, entity)))
+        .collect();
     let mut values = Values {
         schema: &database.schema,
         models: HashMap::new(),
@@ -334,7 +343,7 @@ fn apply(fields: &[&Field], database: &mut Database) -> Result<()> {
                 Source::Tag(_) => field.value(&item.tags, &[], &meter),
                 Source::Hook(_) => {
                     let bound = values.of(item.of);
-                    let entity = &database.entities[index];
+                    let entity = drawn.get(item.id.as_str()).copied().unwrap_or(&Value::Null);
                     let mut variables: Vec<(&str, &Value)> = bound.iter().map(|(name, value)| (*name, value)).collect();
                     variables.push((ENTITY, entity));
                     field.value(&item.tags, &variables, &meter)

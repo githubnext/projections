@@ -130,6 +130,9 @@ pub struct Database<'c> {
     pub metadata: Map<String, Value>,
     /// The cost budget the extraction's convention hooks share, whether the definition's or passes of the library's.
     pub budget: std::sync::Arc<conventions::Meter>,
+    /// The entities as the passes before the conventions drew them, which every hook sees as `entity`, so one
+    /// convention's data never changes another's: kept by the first convention whose hook runs.
+    pub drawn: Option<Vec<Value>>,
 }
 
 impl<'c> Database<'c> {
@@ -144,6 +147,7 @@ impl<'c> Database<'c> {
             relationships: vec![],
             metadata: Map::new(),
             budget: conventions::Meter::new(conventions::DEFAULT_BUDGET),
+            drawn: None,
         }
     }
 

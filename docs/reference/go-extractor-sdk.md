@@ -32,7 +32,15 @@ Authoritative is read from the source of truth, such as a compiler or a lockfile
 const DefaultSchema = "graph/v0"
 ```
 
-DefaultSchema is the domain schema an `Extraction` declares unless it names another: the general one.
+DefaultSchema is the domain schema an extraction declares unless it names another: the general one.
+
+### `DefaultStdout`
+
+```go
+const DefaultStdout = 67108864
+```
+
+DefaultStdout is what a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write.
 
 ### `Derived`
 
@@ -64,7 +72,47 @@ MaxBasisPartBytes is the longest value of one basis part, in UTF-8 bytes.
 const MaxBasisParts = 16
 ```
 
-MaxBasisParts is the most named parts one basis may have.
+MaxBasisParts is the most named parts one generated value's basis may have.
+
+### `MaxErrorBytes`
+
+```go
+const MaxErrorBytes = 16384
+```
+
+MaxErrorBytes is the most of an extractor's error its entry point writes to stderr, well inside the runner's 64 KiB bound.
+
+### `MaxRequestBytes`
+
+```go
+const MaxRequestBytes = 2097152
+```
+
+MaxRequestBytes is the largest request an extractor reads, apart from its upstream extractions.
+
+### `MaxStderr`
+
+```go
+const MaxStderr = 65536
+```
+
+MaxStderr is how much of a tool's stderr is kept: its end, as a build's warnings can run far longer.
+
+### `MaxStdout`
+
+```go
+const MaxStdout = 134217728
+```
+
+MaxStdout is the most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow.
+
+### `MaxUpstreamBytes`
+
+```go
+const MaxUpstreamBytes = 268435456
+```
+
+MaxUpstreamBytes is room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.
 
 ### `MaxWarnings`
 

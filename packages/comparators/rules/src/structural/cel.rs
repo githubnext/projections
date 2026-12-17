@@ -128,6 +128,15 @@ fn seen(variables: &[&str]) -> String {
     }
 }
 
+/// Whether an expression may call the library function `name`: CEL's own (`size`, `lists.range`, …), `entity`,
+/// `tokens` and `prose.*`. The file's `tables.<name>.row` are its own.
+pub fn callable(name: &str) -> bool {
+    match name.split_once('.') {
+        Some((namespace, _)) => PROSE.contains(&name) || (CEL_NAMESPACES.contains(&namespace) && known(name)),
+        None => ["entity", "tokens"].contains(&name) || known(name),
+    }
+}
+
 fn qualified_problem(name: &str, tables: &[Table]) -> Option<String> {
     if PROSE.contains(&name) {
         return None;
@@ -147,8 +156,7 @@ fn qualified_problem(name: &str, tables: &[Table]) -> Option<String> {
             if names.is_empty() { "none".into() } else { names.join(", ") }
         ));
     }
-    let namespace = name.split('.').next().unwrap_or_default();
-    if CEL_NAMESPACES.contains(&namespace) && known(name) {
+    if callable(name) {
         return None;
     }
     Some(format!("Unknown function `{name}`"))

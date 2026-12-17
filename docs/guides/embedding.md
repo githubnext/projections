@@ -28,10 +28,12 @@ These are the supported ways to present them today:
   at that machine, so it isn't a way to host a viewer for others. In VS Code,
   **Projections: Open Artifact…** opens one too.
 - **In pull requests.** The [GitHub Action](../setup/ci.md) reports each run in
-  the job summary and, with `comment: true`, a pull request comment, with PNG
-  `snapshots` if you ask for them. Its `hosted-url` input links both to your own
-  hosted view at `<hosted-url>/<owner>/<repo>/pull/<number>` (or
-  `/commit/<sha>`); Projections links to such a service but doesn't provide one.
+  the job summary, with PNG `snapshots` if you ask for them, and
+  [the pull request workflow](../setup/pull-request-comments.md) keeps a comment
+  showing what a pull request changes. The Action's `hosted-url` input links its
+  summary to your own hosted view at `<hosted-url>/<owner>/<repo>/pull/<number>`
+  (or `/commit/<sha>`); Projections links to such a service but doesn't provide
+  one.
 
 There isn't yet a supported, lightweight viewer to host once and point at many
 saved documents: the host packages below aren't published, and the page `--html`

@@ -104,6 +104,7 @@ pub fn classify(analysis: &Analysis, cel: &Cel) -> Classified {
         authors: analysis.functions().into_iter().collect(),
         locals,
         declarations,
+        namespaces: analysis.namespaces(),
     };
     let lx = &cel.lexemes;
     let mut roles = Vec::with_capacity(lx.len());

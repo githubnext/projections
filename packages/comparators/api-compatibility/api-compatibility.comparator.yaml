@@ -1397,7 +1397,7 @@ functions:
     variables:
       - name: value
         expression: nativeFact(d, 'locations')
-    body: 'type(variables.value) == list ? variables.value : []'
+    body: 'type(variables.value) == list ? variables.value.filter(l, type(l) == string) : []'
   graphqlDirective:
     description: 'A directive definition that stopped being repeatable or lost locations breaks the places that apply it so.'
     params: ['before', 'after']
@@ -1419,8 +1419,12 @@ functions:
         expression: "type(nativeFact(before, 'roots')) == map ? nativeFact(before, 'roots') : {}"
       - name: now
         expression: "type(nativeFact(after, 'roots')) == map ? nativeFact(after, 'roots') : {}"
+      - name: wasOperations
+        expression: graphqlNamedOperations(variables.was)
+      - name: nowOperations
+        expression: graphqlNamedOperations(variables.now)
     body: |-
-      ids.sort(maps.keys(variables.was)).map(operation, !(operation in variables.now)
+      variables.wasOperations.map(operation, !(operation in variables.nowOperations)
         ? [breaking('root-removed', fill('Its {operation} root type, {old}, was removed; every {operation} fails',
           {'operation': operation, 'old': prose.code(variables.was[operation])}))]
         : collect({
@@ -1428,9 +1432,13 @@ functions:
             fill('Its {operation} root type changed from {old} to {new}', {'operation': operation,
               'old': prose.code(variables.was[operation]), 'new': prose.code(variables.now[operation])})),
         })).flatten()
-      + ids.sort(maps.keys(variables.now)).filter(operation, !(operation in variables.was)).map(operation,
+      + variables.nowOperations.filter(operation, !(operation in variables.wasOperations)).map(operation,
         additive('root-added', fill('Now has a {operation} root type, {new}',
           {'operation': operation, 'new': prose.code(variables.now[operation])})))
+  graphqlNamedOperations:
+    description: 'The operations a roots fact names a type for, in order: only those whose value is a type name.'
+    params: ['roots']
+    body: 'ids.sort(maps.keys(roots).filter(operation, type(roots[operation]) == string))'
   graphqlAttributes:
     description: >-
       The directives applied to a declaration, as its attributes (`data.attributes`): `deprecated`

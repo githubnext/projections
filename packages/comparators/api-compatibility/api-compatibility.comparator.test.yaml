@@ -133,8 +133,9 @@ cases:
 
   - name: GraphQL native facts written by hand
     # `contract.native` is open JSON, so the rules read it defensively: roots that aren't a map
-    # are none, locations that aren't a list are none, and a union without its type has no
-    # members. A schema declaration removed whole is removed.
+    # are none, and so is a root that isn't a type name; locations that aren't a list are none,
+    # and so is a location that isn't a name; a union without its type has no members. A schema
+    # declaration removed whole is removed.
     before: fixtures/graphql-by-hand-before.json
     after: fixtures/graphql-by-hand-after.json
     expect:

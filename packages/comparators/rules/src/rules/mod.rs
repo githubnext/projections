@@ -22,7 +22,7 @@ use cel::Env;
 #[cfg(feature = "editing")]
 use projections_engine::Diagnostic;
 use projections_engine::Failure;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 pub const FORMAT: &str = "projections.comparator";
@@ -156,114 +156,145 @@ fn placeholders(text: &str) -> u64 {
     count
 }
 
+type Node = cel::common::ast::IdedExpr;
+
 /// What expanding `expr`'s macros builds, each node sized once: a `match` copies its subject into a test per case and
 /// a `cond` or `collect` chains its entries, each as deep as it has them; a `template` copies its fields' values into
 /// its placeholders, its map discarded.
-fn expansion(expr: &cel::common::ast::IdedExpr) -> Expansion {
-    use cel::common::ast::Expr;
-    if let Expr::Call(call) = &expr.expr
-        && call.target.is_none()
-        && call.func_name == "template"
-    {
-        return template(call);
-    }
-    let children: Vec<Expansion> = crate::children::children(expr).map(expansion).collect();
-    let deepest = children.iter().map(|child| child.depth).max().unwrap_or(0);
-    let total = children.iter().fold(0, |sum: u64, child| sum.saturating_add(child.nodes));
-    let plain = || Expansion::of(total.saturating_add(1), deepest + 1, &children);
-    let Expr::Call(call) = &expr.expr else {
-        return plain();
-    };
-    let entries = |at: usize| match call.args.get(at).map(|arg| &written(arg).expr) {
-        Some(Expr::Map(map)) => map.entries.len() as u64,
-        _ => 0,
-    };
-    match call.func_name.as_str() {
-        _ if call.target.is_some() => plain(),
-        "match" if call.args.len() == 3 => {
-            let cases = entries(1);
-            let nodes = cases
-                .max(1)
-                .saturating_mul(children[0].nodes.saturating_add(2))
-                .saturating_add(total);
-            Expansion::of(nodes, deepest.saturating_add(cases).saturating_add(2), &children)
-        }
-        // `cond({c: v, …}, d)` is `c ? v : …`, a conditional per entry around the default; `collect({c: v, …})` is
-        // `(c ? [v] : []) + …`, a conditional, a list and an empty list per entry, joined by `+`. Their map is dropped.
-        "cond" => {
-            let chained = entries(0);
-            let depth = deepest.saturating_add(chained).saturating_add(2);
-            Expansion::of(total.saturating_add(chained), depth, &children)
-        }
-        "collect" => {
-            let chained = entries(0);
-            let depth = deepest.saturating_add(chained.saturating_mul(2)).saturating_add(2);
-            Expansion::of(total.saturating_add(chained.saturating_mul(4)), depth, &children)
-        }
-        _ => plain(),
-    }
+fn expansion(expr: &Node) -> Expansion {
+    Sizer::default().size(expr)
 }
 
-/// What a macro's argument is once the macros inside it expand, which happens first: a `cond` or `match` of no cases
-/// is its default, so `cond({}, {…})` gives the macro around it a map to expand, and `cond({}, '…')` a template text.
-fn written(expr: &cel::common::ast::IdedExpr) -> &cel::common::ast::IdedExpr {
-    use cel::common::ast::Expr;
-    let Expr::Call(call) = &expr.expr else {
-        return expr;
-    };
-    let (cases, default) = match (call.func_name.as_str(), call.args.as_slice()) {
-        _ if call.target.is_some() => return expr,
-        ("cond", [cases, default]) | ("match", [_, cases, default]) => (cases, default),
-        _ => return expr,
-    };
-    match &written(cases).expr {
-        Expr::Map(map) if map.entries.is_empty() => written(default),
-        _ => expr,
-    }
+/// Sizes an expression's expansion, each node once however many macros around it look at it, so the estimate stays
+/// linear in the expression. Nodes are known by their address in the one tree it sizes.
+#[derive(Default)]
+struct Sizer<'a> {
+    sized: HashMap<*const Node, Expansion>,
+    written: HashMap<*const Node, &'a Node>,
+    #[cfg(test)]
+    measured: usize,
 }
 
-/// What expanding a `template` call builds: its arguments, each expanded (and held) once, and a copy of a field's
-/// value for each placeholder, its map of fields discarded.
-fn template(call: &cel::common::ast::CallExpr) -> Expansion {
-    use cel::common::ast::{EntryExpr, Expr, LiteralValue};
-    let mut parts = Vec::new();
-    // Without a map, a placeholder is the parameter or `variables.<name>` it names: two nodes at most.
-    let mut largest = if matches!(call.args.get(1).map(|arg| &written(arg).expr), Some(Expr::Map(_))) {
-        0
-    } else {
-        2
-    };
-    for arg in &call.args {
-        match &arg.expr {
-            Expr::Map(map) => {
+impl<'a> Sizer<'a> {
+    fn size(&mut self, expr: &'a Node) -> Expansion {
+        if let Some(found) = self.sized.get(&std::ptr::from_ref(expr)) {
+            return *found;
+        }
+        let found = self.measure(expr);
+        self.sized.insert(std::ptr::from_ref(expr), found);
+        found
+    }
+
+    fn measure(&mut self, expr: &'a Node) -> Expansion {
+        use cel::common::ast::Expr;
+        #[cfg(test)]
+        {
+            self.measured += 1;
+        }
+        if let Expr::Call(call) = &expr.expr
+            && call.target.is_none()
+            && call.func_name == "template"
+        {
+            return self.template(call);
+        }
+        let children: Vec<Expansion> = crate::children::children(expr).map(|child| self.size(child)).collect();
+        let deepest = children.iter().map(|child| child.depth).max().unwrap_or(0);
+        let total = children.iter().fold(0, |sum: u64, child| sum.saturating_add(child.nodes));
+        let plain = || Expansion::of(total.saturating_add(1), deepest + 1, &children);
+        let Expr::Call(call) = &expr.expr else {
+            return plain();
+        };
+        match call.func_name.as_str() {
+            _ if call.target.is_some() => plain(),
+            "match" if call.args.len() == 3 => {
+                let cases = self.entries(call, 1);
+                let nodes = cases
+                    .max(1)
+                    .saturating_mul(children[0].nodes.saturating_add(2))
+                    .saturating_add(total);
+                Expansion::of(nodes, deepest.saturating_add(cases).saturating_add(2), &children)
+            }
+            // `cond({c: v, …}, d)` is `c ? v : …`, a conditional per entry around the default; `collect({c: v, …})` is
+            // `(c ? [v] : []) + …`, a conditional, a list and an empty list per entry, joined by `+`. Their map is dropped.
+            "cond" => {
+                let chained = self.entries(call, 0);
+                let depth = deepest.saturating_add(chained).saturating_add(2);
+                Expansion::of(total.saturating_add(chained), depth, &children)
+            }
+            "collect" => {
+                let chained = self.entries(call, 0);
+                let depth = deepest.saturating_add(chained.saturating_mul(2)).saturating_add(2);
+                Expansion::of(total.saturating_add(chained.saturating_mul(4)), depth, &children)
+            }
+            _ => plain(),
+        }
+    }
+
+    /// How many entries the map a macro's argument `at` gives it has, or none if it gives no map.
+    fn entries(&mut self, call: &'a cel::common::ast::CallExpr, at: usize) -> u64 {
+        match call.args.get(at).map(|arg| &self.written(arg).expr) {
+            Some(cel::common::ast::Expr::Map(map)) => map.entries.len() as u64,
+            _ => 0,
+        }
+    }
+
+    /// What a macro's argument is once the macros inside it expand, which happens first: a `cond` or `match` of no
+    /// cases is its default, so `cond({}, {…})` gives the macro around it a map to expand, and `cond({}, '…')` a
+    /// template text.
+    fn written(&mut self, expr: &'a Node) -> &'a Node {
+        if let Some(found) = self.written.get(&std::ptr::from_ref(expr)) {
+            return found;
+        }
+        let found = self.unwrap(expr);
+        self.written.insert(std::ptr::from_ref(expr), found);
+        found
+    }
+
+    fn unwrap(&mut self, expr: &'a Node) -> &'a Node {
+        use cel::common::ast::Expr;
+        let Expr::Call(call) = &expr.expr else {
+            return expr;
+        };
+        let (cases, default) = match (call.func_name.as_str(), call.args.as_slice()) {
+            _ if call.target.is_some() => return expr,
+            ("cond", [cases, default]) | ("match", [_, cases, default]) => (cases, default),
+            _ => return expr,
+        };
+        match &self.written(cases).expr {
+            Expr::Map(map) if map.entries.is_empty() => self.written(default),
+            _ => expr,
+        }
+    }
+
+    /// What expanding a `template` call builds: its arguments, each expanded (and held) once, and a copy of a field's
+    /// value for each placeholder, its map of fields discarded.
+    fn template(&mut self, call: &'a cel::common::ast::CallExpr) -> Expansion {
+        use cel::common::ast::{EntryExpr, Expr, LiteralValue};
+        let mut parts = Vec::new();
+        // Without a map, a placeholder is the parameter or `variables.<name>` it names: two nodes at most.
+        let mut largest = if matches!(call.args.get(1).map(|arg| &self.written(arg).expr), Some(Expr::Map(_))) {
+            0
+        } else {
+            2
+        };
+        for arg in &call.args {
+            // A map of fields, as written or as a macro leaves it, has each value copied per placeholder.
+            if let Expr::Map(map) = &self.written(arg).expr {
                 for entry in &map.entries {
                     if let EntryExpr::MapEntry(entry) = &entry.expr {
-                        parts.push(expansion(&entry.key));
-                        let value = expansion(&entry.value);
-                        largest = largest.max(value.nodes);
-                        parts.push(value);
+                        largest = largest.max(self.size(&entry.value).nodes);
                     }
                 }
             }
-            _ => {
-                // A map a macro leaves here is expanded where it's written; each value is still copied per placeholder.
-                if let Expr::Map(map) = &written(arg).expr {
-                    for entry in &map.entries {
-                        if let EntryExpr::MapEntry(entry) = &entry.expr {
-                            largest = largest.max(expansion(&entry.value).nodes);
-                        }
-                    }
-                }
-                parts.push(expansion(arg));
-            }
+            parts.push(self.size(arg));
         }
+        let copies = match call.args.first().map(|arg| &self.written(arg).expr) {
+            Some(Expr::Literal(LiteralValue::String(text))) => placeholders(text.inner()),
+            _ => 0,
+        };
+        let deepest = parts.iter().map(|part| part.depth).max().unwrap_or(0);
+        Expansion::of(copies.saturating_mul(largest).saturating_add(3), deepest.saturating_add(3), &parts)
     }
-    let copies = match call.args.first().map(|arg| &written(arg).expr) {
-        Some(Expr::Literal(LiteralValue::String(text))) => placeholders(text.inner()),
-        _ => 0,
-    };
-    let deepest = parts.iter().map(|part| part.depth).max().unwrap_or(0);
-    Expansion::of(copies.saturating_mul(largest).saturating_add(3), deepest.saturating_add(3), &parts)
 }
 
 /// The most comprehensions (`map`, `filter`, `all`, `exists`…) an expression outside a rules file may nest: the checker
@@ -397,6 +428,22 @@ mod tests {
         assert!(!too_deep(expanded(&kept).depth), "{kept}");
         let kept = format!("template(cond({{true: 'x'}}, '{text}'), {{'a': {value}}})");
         assert!(!too_large(expanded(&kept).peak), "{kept}");
+    }
+
+    #[test]
+    fn each_node_is_measured_once_however_many_macros_look_at_it() {
+        fn nodes(expr: &super::Node) -> usize {
+            1 + crate::children::children(expr).map(nodes).sum::<usize>()
+        }
+        // Each level's field value is both a field's value and inside the map a `cond` leaves: sized twice, this
+        // nesting would be measured 2^20 times.
+        let source = (0..20).fold("'x'".to_owned(), |inner, _| {
+            format!("template('{{a}}', cond({{}}, {{'a': {inner}}}))")
+        });
+        let parsed = super::environment().parser().parse(&source).unwrap();
+        let mut sizer = super::Sizer::default();
+        sizer.size(&parsed);
+        assert_eq!(sizer.measured, nodes(&parsed));
     }
 
     #[test]

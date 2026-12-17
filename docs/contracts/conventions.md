@@ -20,9 +20,11 @@ the built-in's library also exports, and each built-in's conformance test checks
 that a convention and the pass it stands for give the same extraction. A team
 that outgrows a convention moves it into code without changing what is drawn.
 
-Built-ins adopt conventions one at a time; the table in
-[Every built-in by tier](../design/proposals/extractor-sdks.md#every-built-in-by-tier)
-says which each needs.
+Built-ins adopt conventions one at a time. These read them:
+
+| Built-in                                                   | Sections | Notes                                                                   |
+| ---------------------------------------------------------- | -------- | ----------------------------------------------------------------------- |
+| [`prisma-schema`](../builtins/extractors/prisma-schema.md) | `fields` | Documentation tags (`/// @pii`); no `naming`, since Prisma applies none |
 
 A built-in that reads no conventions rejects `inputs.conventions` when its
 definition loads.
@@ -45,7 +47,7 @@ The schema is published at
 `https://schemas.projections.githubnext.com/conventions/v0.json`
 ([reference](../reference/schemas/conventions.md)). Its root is the union of the
 sections. A built-in that adopts conventions adds its own sections as a `$defs`
-entry named for it, which the
+entry named for it (`prismaSchema`), which the
 [definition schema](../reference/schemas/definition.md) applies to a definition
 that names the built-in, so an editor completes and checks them.
 
@@ -125,6 +127,9 @@ A rule is either tier 1 or tier 2:
 ```json
 { "tables": { "name": "logical.endsWith('Audit') ? 'audit_' + name : null" } }
 ```
+
+Prisma names tables and columns only with `@@map` and `@map`, so `prisma-schema`
+doesn't read `naming`.
 
 ## CEL hooks
 

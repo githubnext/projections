@@ -29,10 +29,15 @@ model**, not the actual database, migrations, drift or generated SQL.
   Select explicitly when a repository contains independent schemas.
 - `inputs.snapshot`: a pre-exported `database/v0` extraction; see below.
 
+- `inputs.conventions`: data fields from documentation tags or CEL hooks; see
+  [Conventions](#conventions).
+
 The built-in is composable: it is the default composition of the public
 [`prisma`](../prisma/README.md) library's passes, and this crate only describes
 it. A team's conventions, written in documentation comments such as `/// @pii`,
-are passes it adds in a small custom extractor; see [Extending](#extending).
+are data in its definition ([Conventions](#conventions)) or, beyond what data
+and hooks can say, passes it adds in a small custom extractor
+([Extending](#extending)).
 
 ## How schemas are read
 
@@ -127,16 +132,95 @@ structure and column types, and labels its authority
 `pre-exported database schema`. A pre-exported file's freshness and claims are
 its producer's responsibility.
 
-## Extending
+## Conventions
 
 Prisma accepts no attributes of your own, so a team's conventions live in
 documentation comments: `/// @pii` above a field that holds personal data,
-`/// @audited` above a model whose changes are audited. The built-in draws no
-comments. The library keeps them with each model, field and enum value, so a
-pass of your own after `entities` reads them and annotates the entities they are
-drawn as. The extension is a custom extractor: a small Rust program that runs
-the library's `main` with the default composition and your pass. It draws every
-entity the built-in draws, under the same IDs, with your data beside it:
+`/// @owner payments` above a model. The built-in draws no comments, but
+`inputs.conventions` turns them into data on the entities, with no code and no
+`--trust` ([Conventions](../../../docs/contracts/conventions.md)). Use the
+lowest tier that says what you mean: data, then a CEL hook, then
+[a pass of your own](#extending).
+
+**Tier 1: a documentation tag.** `fields` names a data key, the kinds of item it
+is drawn on (`table`, `view`, `column` or `enum`), and its tag, without the `@`.
+The field is `true` for the tag alone and the tag's text when it has some:
+
+```prisma
+/// @audited
+/// @owner payments
+model Customer {
+  id    Int    @id
+  /// @pii
+  email String @unique
+  /// @retention 30
+  sessionToken String?
+}
+```
+
+```json
+{
+  "id": "database",
+  "extractor": "prisma-schema",
+  "inputs": {
+    "schema": "prisma/schema.prisma",
+    "conventions": {
+      "fields": {
+        "pii": { "on": ["column"], "tag": "pii" },
+        "audited": { "on": ["table"], "tag": "audited" },
+        "owner": { "on": ["table", "view"], "tag": "owner" }
+      }
+    }
+  }
+}
+```
+
+The `Customer` table gets `data.audited: true` and `data.owner: "payments"`, and
+its `email` column `data.pii: true`.
+
+**Tier 2: a CEL hook.** `value` is an expression that returns the field's value,
+or `null` to leave it out. Here `@retention 30` becomes a number of days:
+
+```json
+{
+  "retentionDays": {
+    "on": ["column"],
+    "value": "has(field.tags.retention) ? int(field.tags.retention) : null"
+  }
+}
+```
+
+A hook sees, by the kind it runs on:
+
+| Variable | On                     | Fields                                                                                                                                                                             |
+| -------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `model`  | tables, views, columns | `kind` (`prisma.model`), `id` (`model:<Name>`), `name`, `dbName` (the table or view), `view`, `namespace` (`@@schema`, or null), `docs`, `tags`                                    |
+| `field`  | columns                | `kind` (`prisma.field`), `id` (`field:<Model>.<field>`), `model` (its model's ID), `name`, `dbName` (the column), `type` (scalar or enum name), `optional`, `list`, `docs`, `tags` |
+| `enum`   | enums                  | `kind` (`prisma.enum`), `id` (`enum:<Name>`), `name`, `dbName`, `namespace`, `values` (database names), `docs`, `tags`                                                             |
+| `entity` | every kind             | the entity as the built-in draws it: `id`, `kind`, `label`, `data` and the rest                                                                                                    |
+
+`docs` are the documentation lines without `///`; `tags` maps each tag's name to
+its text (`""` for a tag alone), so `has(field.tags.pii)` asks whether it has
+one. A field can't replace data the built-in draws (a column's `type`, say), a
+hook is type-checked when the definition loads, and a hook that fails when it
+runs fails the extraction, naming the item and its line. Prisma names tables and
+columns only with `@@map` and `@map`, so the shared `naming` convention doesn't
+apply.
+
+Each convention is a pass the library exports, `conventions::tag` and
+`conventions::hook`, run by the default composition's `conventions` pass. A team
+that outgrows one moves it into its own extractor with the same result.
+
+## Extending
+
+For what a convention can't say (a join across models, another file, state),
+write a pass of your own. The library keeps the documentation comments with each
+model, field and enum value, so a pass of your own after `entities` reads them
+and annotates the entities they are drawn as. The extension is a custom
+extractor: a small Rust program that runs the library's `main` with the default
+composition and your pass. It draws every entity the built-in draws, under the
+same IDs, with your data beside it. This one is the `pii` convention above,
+written as code, the starting point for one that needs more:
 
 ```rust
 use projections_extractor_prisma::{PASS_ENTITIES, Pass, column_id, defaults};

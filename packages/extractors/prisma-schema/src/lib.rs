@@ -25,15 +25,21 @@ pub fn descriptor() -> Descriptor {
         trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
-        inputs: json!({"schema":"Prisma schema file or folder; otherwise discovers .prisma files","schemas":"Multiple schema files or folders","snapshot":"Pre-exported effective schema"}),
+        inputs: json!({"schema":"Prisma schema file or folder; otherwise discovers .prisma files","schemas":"Multiple schema files or folders","snapshot":"Pre-exported effective schema","conventions":"Data fields from documentation tags or CEL hooks (fields)"}),
         template_inputs: None,
         template_execution: None,
         detects: &["*.prisma", "**/*.prisma"],
     }
 }
 
+/// Conventions are data and CEL hooks, which read nothing but the schema: none needs trust.
 pub fn requires_trust(_inputs: &Value) -> bool {
     false
+}
+
+/// Checks `inputs` when the definition loads: its conventions ([`projections_extractor_prisma::conventions`]).
+pub fn check_inputs(inputs: &Value) -> Result<(), projections_extractor_prisma::conventions::Problems> {
+    projections_extractor_prisma::conventions::check(inputs)
 }
 
 /// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the

@@ -1276,6 +1276,7 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
+| `conventions` | Data fields from documentation tags or CEL hooks (fields). |
 | `schema` | Prisma schema file or folder; otherwise discovers .prisma files. |
 | `schemas` | Multiple schema files or folders. |
 | `snapshot` | Pre-exported effective schema. |

@@ -1,4 +1,4 @@
-import Type, {type Static} from 'typebox'
+import Type, {type Static, type TSchema} from 'typebox'
 import {
   builtinComparators,
   kindColors,
@@ -28,6 +28,7 @@ import {
   minDurationMs,
   type BuiltinComparatorId as BuiltinId,
 } from '../constants.js'
+import {PrismaSchemaConventionsSchema} from './conventions.js'
 import {Data} from './extraction.js'
 import {Closed, define, Dictionary, MaxTimeoutMs, NonBlank} from './support.js'
 
@@ -385,6 +386,14 @@ export const ConfigurationGlobs = define(
   ),
 )
 
+/** A built-in extractor's `inputs.conventions`, checked against its own sections where a definition names it. */
+function builtinConventions(extractor: string, conventions: TSchema) {
+  return {
+    if: {required: ['extractor'], properties: {extractor: {const: extractor}}},
+    then: {properties: {inputs: {properties: {conventions}}}},
+  }
+}
+
 /**
  * The JSON Schema of a `Definition`, the root of the published `definition/v0.json`: `id`, `extractor` and `renderer`
  * required, the rest optional, unknown fields rejected.
@@ -502,6 +511,9 @@ export const DefinitionSchema = define(
       tokens: Type.Optional(TokenSettingsSchema),
       presentation: Type.Optional(PresentationSettingsSchema),
     },
-    {description: 'A projection: an extractor, an optional comparator and a renderer, with their configuration.'},
+    {
+      description: 'A projection: an extractor, an optional comparator and a renderer, with their configuration.',
+      allOf: [builtinConventions('prisma-schema', PrismaSchemaConventionsSchema)],
+    },
   ),
 )

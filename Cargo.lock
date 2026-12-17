@@ -2271,6 +2271,7 @@ name = "projections-extractor-prisma"
 version = "0.8.0"
 dependencies = [
  "anyhow",
+ "projections-extractor-conventions",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",

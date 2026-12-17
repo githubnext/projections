@@ -13,6 +13,8 @@ pub const PASS_PARSE: &str = "parse";
 pub const PASS_RESOLVE: &str = "resolve";
 /// Draws each table and view, its columns, keys and indexes, the relations between them and the enums, as entities.
 pub const PASS_ENTITIES: &str = "entities";
+/// Draws the definition's conventions (`inputs.conventions`) on the entities: nothing without them.
+pub const PASS_CONVENTIONS: &str = "conventions";
 
 /// How a pass runs.
 type Run = dyn Fn(&mut Database) -> Result<()>;
@@ -128,5 +130,6 @@ pub fn defaults() -> Passes {
         Pass::new(PASS_PARSE, |database| database.parse()),
         Pass::new(PASS_RESOLVE, |database| database.resolve()),
         Pass::new(PASS_ENTITIES, |database| database.draw()),
+        Pass::new(PASS_CONVENTIONS, crate::conventions::run),
     ])
 }

@@ -45,6 +45,22 @@ How the ORM names the tables and columns it derives from names in code, after it
 
 No other properties are allowed.
 
+### `prismaSchemaFields`
+
+Data fields the built-in draws on its items, each by its data key, which must not be one the built-in draws itself.
+
+Type: map of object or object. At most 256 properties.
+
+### `prismaSchema`
+
+`prisma-schema`'s conventions: data fields on tables, views, columns and enums from documentation tags or CEL hooks. Prisma names tables and columns only with `@@map` and `@map`, so it reads no `naming`.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `fields` | [`prismaSchemaFields`](#prismaschemafields) |  |  |
+
+No other properties are allowed.
+
 ### `fields`
 
 Data fields the built-in draws on its items, each by its data key, which must not be one the built-in draws itself.

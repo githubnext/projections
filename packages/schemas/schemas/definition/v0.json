@@ -163,6 +163,22 @@
     "tokens": {"$ref": "#/$defs/tokens"},
     "presentation": {"$ref": "#/$defs/presentation"}
   },
+  "allOf": [
+    {
+      "if": {"required": ["extractor"], "properties": {"extractor": {"const": "prisma-schema"}}},
+      "then": {
+        "properties": {
+          "inputs": {
+            "properties": {
+              "conventions": {
+                "$ref": "https://schemas.projections.githubnext.com/conventions/v0.json#/$defs/prismaSchema"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
   "$defs": {
     "identifier": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$"},
     "path": {

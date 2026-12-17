@@ -107,3 +107,29 @@ fn a_hook_that_fails_when_it_runs_fails_the_extraction_naming_the_item() {
     assert!(error.contains("/inputs/conventions/fields/retentionDays/value"), "{error}");
     assert!(error.contains("column `Customer.phone`, schema.prisma:9"), "{error}");
 }
+
+#[test]
+fn an_extractions_hooks_share_one_budget_whether_declared_or_composed() {
+    use projections_extractor_prisma::{Database, PASS_ENTITIES, Pass, conventions::Meter};
+    let root = tempfile::tempdir().unwrap();
+    fs::write(
+        root.path().join("schema.prisma"),
+        "model Customer {\n  id Int @id\n  name String\n}\n",
+    )
+    .unwrap();
+    let cx = || {
+        let definition = json!({"id": "database", "extractor": "prisma-schema", "inputs": {}});
+        testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap())
+    };
+    // A pass before the conventions spends the budget: every hook after it fails, the exported pass's too.
+    let spend = Pass::new("spend", |database: &mut Database| {
+        database.budget = Meter::new(0);
+        Ok(())
+    });
+    let composed = defaults().after(
+        PASS_ENTITIES,
+        [spend, hook("upper", &["table"], "model.name.upperAscii()").unwrap()],
+    );
+    let error = format!("{:#}", testing::extract(&cx(), |cx| extract(cx, composed)).unwrap_err());
+    assert!(error.contains("cost budget"), "{error}");
+}

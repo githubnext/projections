@@ -63,8 +63,8 @@ belongs to that line. The built-in draws no docs; a pass reads them.
 
 A `Pass` is a named step over the `Database` passes share: the extractor's
 context (`cx`), the schema files' `sources`, their parsed `files`, the resolved
-`schema`, and the `entities`, `relationships` and more `metadata`. `defaults()`
-is, in order:
+`schema`, the `entities`, `relationships` and more `metadata`, and the `budget`
+its conventions' hooks share. `defaults()` is, in order:
 
 | Pass          | What it does                                                                                       |
 | ------------- | -------------------------------------------------------------------------------------------------- |

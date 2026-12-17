@@ -15,12 +15,11 @@ use anyhow::{Result, anyhow};
 use projections_extractor_conventions::constants::FIELDS;
 use projections_extractor_conventions::fields::{self, Field, Kind, Spec};
 use projections_extractor_conventions::tags::{self, Tags};
-use projections_extractor_conventions::{DEFAULT_BUDGET, Environment, Meter, Scope, Ty, Unread, list, map, pointer, root};
+use projections_extractor_conventions::{Environment, Scope, Ty, Unread, list, map, pointer, root};
 
-pub use projections_extractor_conventions::Problems;
+pub use projections_extractor_conventions::{DEFAULT_BUDGET, Meter, Problems};
 use serde_json::{Value, json};
 use std::collections::HashMap;
-use std::sync::Arc;
 
 /// The extractor whose conventions these are, which messages name.
 const EXTRACTOR: &str = crate::EXTRACTOR;
@@ -164,7 +163,7 @@ pub fn check(inputs: &Value) -> Result<(), Problems> {
 /// The pass the field convention `field` builds, named `conventions.fields.<key>`.
 pub fn pass(field: Field) -> Pass {
     let name = format!("{PASS_PREFIX}{}", field.key);
-    Pass::new(&name, move |database| apply(&[&field], database, &Meter::new(DEFAULT_BUDGET)))
+    Pass::new(&name, move |database| apply(&[&field], database))
 }
 
 /// The pass of a tier 1 convention: `key` is the documentation tag `tag` (without its `@`) on items of the kinds `on`:
@@ -185,7 +184,7 @@ pub(crate) fn run(database: &mut Database) -> Result<()> {
     let inputs = &database.cx.definition()["inputs"];
     let fields = read(inputs).map_err(|problems| anyhow!("{problems}"))?;
     let fields: Vec<&Field> = fields.iter().collect();
-    apply(&fields, database, &Meter::new(DEFAULT_BUDGET))
+    apply(&fields, database)
 }
 
 /// An item a convention is drawn on: its kind, ID, documentation, the values its hooks see and where it is written.
@@ -263,11 +262,12 @@ fn items(database: &Database) -> Vec<Item> {
     items
 }
 
-/// Draws `fields` on the entities they apply to, their hooks charged to `meter`.
-fn apply(fields: &[&Field], database: &mut Database, meter: &Arc<Meter>) -> Result<()> {
+/// Draws `fields` on the entities they apply to, their hooks charged to the extraction's budget.
+fn apply(fields: &[&Field], database: &mut Database) -> Result<()> {
     if fields.is_empty() {
         return Ok(());
     }
+    let meter = database.budget.clone();
     let at: HashMap<String, usize> = database
         .entities
         .iter()
@@ -282,7 +282,7 @@ fn apply(fields: &[&Field], database: &mut Database, meter: &Arc<Meter>) -> Resu
             let entity = database.entities[index].clone();
             let mut variables: Vec<(&str, &Value)> = item.variables.iter().map(|(name, value)| (*name, value)).collect();
             variables.push((ENTITY, &entity));
-            let value = field.value(&item.tags, &variables, meter).map_err(|problems| {
+            let value = field.value(&item.tags, &variables, &meter).map_err(|problems| {
                 let file = database.sources.get(item.span.file).map_or("", |(path, _)| path.as_str());
                 anyhow!("{problems} (on {} `{}`, {file}:{})", item.kind, item.label, item.span.line)
             })?;

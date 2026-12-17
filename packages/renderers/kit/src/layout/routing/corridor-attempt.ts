@@ -6,9 +6,8 @@ import type {Point} from '../../edge-arrows.js'
 import type {Spline} from '../../splines.js'
 import {straightRuns} from '../geometry.js'
 import type {RoutingContext, Segment} from './context.js'
-import {drawnAlikeSomewhere} from './drawn.js'
-import {samePoint} from '../../tolerance.js'
-import {hidingOverlap, positionTolerance, scoreLengthIndex, sharedEndRadius} from '../../constants.js'
+import {drawnAlikeSomewhere, drawnDifferently, samePort, spanBetween, spansOverlap} from './keys.js'
+import {positionTolerance, scoreLengthIndex, sharedEndRadius} from '../../constants.js'
 
 /**
  * How a corridor route scores, each criterion outweighing every later one (lowest best): crossings of routes drawn alike
@@ -52,7 +51,7 @@ export function corridorAttempt(ctx: RoutingContext, segment: Segment, own: read
   const firstFace = ctx.firstGap(segment.from)
   const runs = ctx.all().flatMap(other => {
     if (other === segment || !other.route) return []
-    const mate = samePoint(other.start, start)
+    const mate = samePort(other.start, start)
     return crossRuns(other.route).map(run => ({
       ...run,
       trunk: mate && run.along < firstFace ? Math.sign((run.low + run.high) / 2 - across(start)) : 0,
@@ -63,11 +62,11 @@ export function corridorAttempt(ctx: RoutingContext, segment: Segment, own: read
       run =>
         (run.trunk === 0 || run.trunk !== Math.sign(to - from) || from !== across(start)) &&
         Math.abs(run.along - position) < trackSpacing - positionTolerance &&
-        Math.min(run.high, Math.max(from, to)) - Math.max(run.low, Math.min(from, to)) > 2,
+        spansOverlap(run, spanBetween(from, to)),
     ).length
   // Lanes along the axis of routes drawn differently: a lane on one of them hides one line under the other.
   const lanes = ctx.all().flatMap(other =>
-    other !== segment && other.route && (other.bundle ?? '') !== (segment.bundle ?? '')
+    other !== segment && other.route && drawnDifferently(other, segment)
       ? straightRuns(other.route)
           .filter(run => Math.abs(across(run.to) - across(run.from)) < positionTolerance)
           .map(run => ({
@@ -78,21 +77,14 @@ export function corridorAttempt(ctx: RoutingContext, segment: Segment, own: read
       : [],
   )
   const hides = (value: number, from: number, to: number) =>
-    lanes.filter(
-      lane =>
-        Math.abs(lane.across - value) < trackSpacing - positionTolerance &&
-        Math.min(lane.high, to) - Math.max(lane.low, from) > hidingOverlap,
-    ).length
+    lanes.filter(lane => Math.abs(lane.across - value) < trackSpacing - positionTolerance && spansOverlap(lane, {low: from, high: to}))
+      .length
   // Runs across the layers of routes drawn differently: a jog or turn within half a track of one runs on its course.
   const differentRuns = ctx
     .all()
-    .flatMap(other => (other !== segment && other.route && (other.bundle ?? '') !== (segment.bundle ?? '') ? crossRuns(other.route) : []))
+    .flatMap(other => (other !== segment && other.route && drawnDifferently(other, segment) ? crossRuns(other.route) : []))
   const onRuns = (position: number, from: number, to: number) =>
-    differentRuns.filter(
-      run =>
-        Math.abs(run.along - position) < trackSpacing / 2 &&
-        Math.min(run.high, Math.max(from, to)) - Math.max(run.low, Math.min(from, to)) > 2,
-    ).length
+    differentRuns.filter(run => Math.abs(run.along - position) < trackSpacing / 2 && spansOverlap(run, spanBetween(from, to))).length
   // An attempt that can't score below `beat` (the best so far) is dropped as soon as that is certain: crossings only add,
   // so counting stops at the first one too many. One the polish budget runs out on (`RoutingContext.polishing`) is
   // dropped too: around a hub it would test hundreds of routes more.

@@ -8,6 +8,7 @@ import {untangleConverging} from './routing/converge.js'
 import {assign, byLeaving} from './routing/ports.js'
 import {separateRuns} from './routing/separate.js'
 import {swapCrossingTrunks} from './routing/trunk-swaps.js'
+import {spansOverlap} from './routing/keys.js'
 import {unhide} from './routing/unhide.js'
 import {routingWork} from './routing-work.js'
 
@@ -127,9 +128,5 @@ function onOtherRuns(ctx: RoutingContext, segment: Segment, route: Spline): bool
   const others = ctx.all().flatMap(other => (other.from !== segment.from && other.route ? ctx.crossRuns(other.route) : []))
   return ctx
     .crossRuns(route)
-    .some(run =>
-      others.some(
-        other => Math.abs(other.along - run.along) < trackSpacing / 2 && Math.min(other.high, run.high) - Math.max(other.low, run.low) > 2,
-      ),
-    )
+    .some(run => others.some(other => Math.abs(other.along - run.along) < trackSpacing / 2 && spansOverlap(other, run)))
 }

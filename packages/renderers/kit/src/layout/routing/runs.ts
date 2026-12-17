@@ -2,7 +2,7 @@
 import {routeRadius, sTurn, type Turn} from '../../routes/s-bend.js'
 import type {RoutingContext, Segment} from './context.js'
 import {build} from './build.js'
-import {drawnAlikeSomewhere} from './drawn.js'
+import {drawnAlikeSomewhere} from './keys.js'
 import {positionTolerance, runPositionTolerance} from '../../constants.js'
 
 /** A direct segment's run across the gap it turns in. */

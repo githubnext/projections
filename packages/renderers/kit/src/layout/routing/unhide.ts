@@ -4,6 +4,7 @@ import {trackSpacing} from '../../routes/tracks.js'
 import {courseIndex} from '../../routes/courses.js'
 import type {RoutingContext, Segment} from './context.js'
 import {build} from './build.js'
+import {drawnAs} from './keys.js'
 import {moveRun, restoreRun, runAt} from './runs.js'
 import {positionTolerance, unhideAttempts} from '../../constants.js'
 
@@ -15,7 +16,7 @@ import {positionTolerance, unhideAttempts} from '../../constants.js'
  */
 export function unhide(ctx: RoutingContext): void {
   const all = ctx.all().filter(segment => !!segment.route)
-  const index = courseIndex<Segment>(segment => segment.bundle ?? '')
+  const index = courseIndex<Segment>(drawnAs)
   for (const segment of all) index.set(segment, segment.route ?? [])
   const tried = new Set<Segment>()
   // Whether a segment, indexed again where it now runs, runs along none drawn differently.

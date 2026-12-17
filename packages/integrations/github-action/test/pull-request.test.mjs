@@ -543,9 +543,13 @@ test("a pull request run's completion also plans the pull requests stacked on it
     assert.deepEqual(JSON.parse((await planFor(stack.runs.upper)).runs), [{run: 200}])
     // A fork's run compares only itself.
     assert.deepEqual(JSON.parse((await planFor({...stack.runs.lower, head_repository: {full_name: 'fork/delivery'}})).runs), [{run: 100}])
-    // A push run of the lower branch at that commit compares the upper pull request when it completes.
-    api.state.runs.push({...stack.runs.lower, id: 102, event: 'push', status: 'in_progress', pull_requests: []})
+    // A push run of the lower branch at that commit still going compares the upper pull request when it completes.
+    const push = {...stack.runs.lower, id: 102, event: 'push', status: 'in_progress', pull_requests: []}
+    api.state.runs.push(push)
     assert.deepEqual(JSON.parse((await planFor(stack.runs.lower)).runs), [{run: 100}])
+    // One that has completed already compared it, perhaps with no artifact: the run below compares it again.
+    push.status = 'completed'
+    assert.deepEqual(JSON.parse((await planFor(stack.runs.lower)).runs), [{run: 100}, {run: 200, number: 4, base: stack.lower}])
   } finally {
     api.close()
     rmSync(directory, {recursive: true, force: true})
@@ -602,6 +606,11 @@ test("the comment command takes a stacked comparison from the run below's comple
     assert.match(waiting.stdout, /has finished since; its comparison comments/u)
     assert.equal(api.state.comments.length, 0)
     // One that had seen that run finish comments.
+    assert.equal((await post(stack.runs.upper, {missing: 'waiting', finished: [100]})).status, 0)
+    assert.equal(api.state.comments.length, 1)
+    // Another pull request's run from that branch at that commit (one closed since, say) isn't the run below's.
+    api.state.comments.splice(0)
+    api.state.runs.push({...stack.runs.lower, id: 104, pull_requests: [{number: 9}]})
     assert.equal((await post(stack.runs.upper, {missing: 'waiting', finished: [100]})).status, 0)
     assert.equal(api.state.comments.length, 1)
   } finally {

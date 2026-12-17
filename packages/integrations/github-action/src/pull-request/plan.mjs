@@ -7,7 +7,8 @@
 //   (a pull request that has moved on is left to its newer run), when its merge commit, as GitHub has it, merges into
 //   the pushed commit and GitHub doesn't record that run's base as another commit. The cap applies only to those.
 //   compare's expected-base checks again: it never compares with another ancestor.
-// - A pull request's run from this repository completed, and no push run of its head branch at that commit will: in a
+// - A pull request's run from this repository completed, and no push run of its head branch at that commit is still
+//   going, whose completion would compare them: in a
 //   stack, the pull requests into its head branch may be waiting on its artifact (compare takes it as their base only
 //   when it projected exactly that commit's files). Compare that run, and those pull requests as a push run's
 //   completion would, each with that commit as its expected base. A fork's run compares only itself.
@@ -62,7 +63,10 @@ async function mergesInto(pull, commit) {
   }
 }
 
-/** Whether a push run of this workflow projects `branch` at `commit`: its completion compares what waits on it. */
+/**
+ * Whether a push run of this workflow is still projecting the branch at this commit: its completion compares what waits
+ * on it. One that has completed already compared them, and may have uploaded no artifact, so it defers nothing.
+ */
 async function pushRun() {
   const runs = await client.list(`/actions/workflows/${triggering.workflow_id}/runs?head_sha=${base}&event=push`, {
     key: 'workflow_runs',
@@ -71,6 +75,7 @@ async function pushRun() {
   return runs.some(
     run =>
       run.event === 'push' &&
+      run.status !== 'completed' &&
       run.workflow_id === triggering.workflow_id &&
       run.head_sha === base &&
       run.head_branch === branch &&
@@ -130,7 +135,7 @@ async function waiting() {
 }
 
 if (triggering.event === 'push') plan(await waiting(), base)
-// A pull request's run: with no pull request into its head branch, or a push run of that branch at its commit, whose
-// completion compares them, it compares only itself.
+// A pull request's run: with no pull request into its head branch, or a push run of that branch at its commit still
+// going, whose completion compares them, it compares only itself.
 if (!pulls.length || (await pushRun())) plan([{run: triggering.id}])
 plan([{run: triggering.id}, ...(await waiting()).map(entry => ({...entry, base}))])

@@ -10,7 +10,7 @@ import {gitHub} from '../github.mjs'
 import {comparedRun, runPullRequest} from '../run-pull-request.mjs'
 import {prArtifactLinks} from './artifacts.mjs'
 import {checkIndex, comparisonComment, comparisonMarker, shownState} from './comment.mjs'
-import {baseRunPages, comparisonIndex, notable} from './lib.mjs'
+import {baseRunPages, comparisonIndex, notable, stackedRuns} from './lib.mjs'
 
 const environment = process.env
 const directory = environment.PROJECTIONS_COMPARISON
@@ -53,8 +53,7 @@ if (pull.head?.sha !== index.head.head) {
 /**
  * Whether the compared run's workflow has completed a push run of the base branch for the compared base commit since
  * the comparison (one it didn't see finished), as GitHub's API has it: that run's completion compares the head again.
- * In a stack (`base.stacked`), so does a pull request run of this repository from the base branch at that commit, the
- * pull request below's. Without actions: read (a comment job the pull request's run triggered needs only
+ * In a stack (`base.stacked`), so does a run of the pull request below at that commit, as resolve.mjs counts them. Without actions: read (a comment job the pull request's run triggered needs only
  * pull-requests: write), it can't tell, and the comparison comments.
  */
 async function baseRunFinishedSince() {
@@ -74,16 +73,20 @@ async function baseRunFinishedSince() {
     throw error
   }
   const seen = new Set(index.base.finished ?? [])
-  return runs.some(
+  const workflowId = run.workflow_id
+  const pushed = runs.filter(
     value =>
-      events.includes(value.event) &&
-      value.status === 'completed' &&
-      !seen.has(value.id) &&
-      value.workflow_id === run.workflow_id &&
+      value.event === 'push' &&
+      value.workflow_id === workflowId &&
       value.head_sha === index.base.revision &&
       value.head_branch === index.base.ref &&
       value.head_repository?.full_name === repository,
   )
+  // The pull request below's runs, as resolve.mjs counted them into `finished`.
+  const below = index.base.stacked
+    ? stackedRuns(runs, {revision: index.base.revision, branch: index.base.ref, repository, workflowId, number: index.base.stacked})
+    : []
+  return [...pushed, ...below].some(value => value.status === 'completed' && !seen.has(value.id))
 }
 
 /** The sticky comment an earlier run left, if any. */

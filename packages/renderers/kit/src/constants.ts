@@ -261,6 +261,14 @@ export const svgIcon = 12,
   svgIconGap = 2.5,
   svgPartGap = 10,
   svgWordAdvance = 6.5
+/** How far a status line's icon reaches below its text's baseline, so it sits on the line as its words do. */
+export const svgIconDrop = 2
+/**
+ * A status that fits its explanation (`StatusFit` `fit`): a card widens for it on one line up to `widest` units (the
+ * widest a label makes a card, `cardWidthRange.max`), then breaks it between words onto at most `lines` lines, each
+ * `line` units below the last.
+ */
+export const statusFitMetrics = {lines: 2, line: 14, widest: cardWidthRange.max} as const
 /** The most columns `tableSortControls` offers sorts by, and the longest a sort's label is before it is shortened. */
 export const tableSortLimits = {columns: 24, label: 80} as const
 /** The balanced wrap search is exhaustive, so it runs only on rows of at most `widths` items wrapped onto at most `lines` lines. */

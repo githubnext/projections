@@ -1710,6 +1710,7 @@ What `diffCardText` lays out: an entity row's two versions and the renderer's ca
 | `prose` | `prose?: boolean` | The label is human language, drawn in sans. |
 | `reserve` | `reserve?: number \| undefined` | Room kept free at the right of the kind line, for an expander (see `EntityCard`). |
 | `status` | `status?: Array<StatusPart> \| undefined` | The parts of the card's status footer (see `SvgChangeStatus`), which the card is wide enough to hold. |
+| `statusFit` | `statusFit?: StatusFit \| undefined` | How the footer holds an explanation wider than the card (`StatusFit`); cut short by default. |
 | `textScale` | `textScale?: number \| undefined` | The theme's extra-small type size over the default 12 (see `GraphCardText.textScale`). |
 | `width` | `width?: number \| undefined` | The card's width, when the graph's cards share one (at least what this card's text needs on one line, see `DiffCardText.width`); by default the card's own. |
 
@@ -1741,6 +1742,15 @@ diffCardMetrics: { bottom: 15; changedValueLines: 12; charWidth: 7.5; fieldGap: 
 
 Card geometry in card units: text runs from `textLeft` (`fileTextLeft` on a file card, after its icon) to
 `textInset` before the card's right side. Advances are at the type scale's default size (12): `textScale` scales them.
+
+### `diffCardSpacing`
+
+```ts
+diffCardSpacing: { bottom: 15; fieldLineLimit: 3; fieldsGap: 6; labelGap: 6; line: 14; valueLineLimit: 6 }
+```
+
+A diff card's spacing in card units: its line pitch, the extra space above the label and above the field changes,
+the space under its last line, and how many lines a field and a field value take before the detail panel shows them.
 
 ### `DiffCardSpan`
 
@@ -1784,8 +1794,10 @@ the card's top-left corner.
 | Member | Signature | Description |
 |---|---|---|
 | `cut` | `cut: Array<string>` | Text the card cut short with an ellipsis, whole, for its tooltip: a word longer than a line, which no line breaks inside (see `wrapText`). |
+| `footer` | `footer?: number` | The status footer's height, when its explanation takes more lines than one (`StatusFit` `fit`). |
 | `height` | `height: number` | The card's height: its kind's own height, or taller for its text, footer included. |
 | `lines` | `lines: Array<DiffCardLine>` | Every line of text, top to bottom, each at its own position: draw them as they are (see `DiffCardLines`). |
+| `statusLines` | `statusLines?: number` | The lines the status footer holds its explanation on, when it fits it (`StatusFit` `fit`). |
 | `width` | `width: number` | The card's width: what its text needs on one line, within `cardWidthRange`. |
 
 ### `DiffCounts`
@@ -2877,6 +2889,7 @@ What decides a graph card's width, besides its entity: the renderer's card text 
 | `metrics` | `metrics?: CardMetrics \| undefined` | The card's header metrics in reading order (see `GraphCanvasProps.metrics`). |
 | `prose` | `prose?: ((entity: Entity) => boolean) \| undefined` | Whether an entity's label is human language, measured in semibold sans; otherwise it is measured as code. |
 | `status` | `status?: ((row: EntityChange<Entity>) => Array<StatusPart> \| undefined) \| undefined` | In a comparison, the parts of a row's status footer (the domain's wording, else the comparison's own), which the card makes room for; leave it out for one revision, which has no status. |
+| `statusFit` | `statusFit?: StatusFit \| undefined` | How the status footer holds an explanation wider than the card (`StatusFit`): `fit` widens the card for it. |
 | `textScale` | `textScale?: number` | The theme's extra-small type size over the default 12: text, and the cards that hold it, scale with it. |
 
 ### `graphCardWidth`
@@ -5378,6 +5391,17 @@ Where `useStageZoom` opens the view; by default fitted, or at the text floor whe
 | `opening` | `opening?: { centred?: boolean; start: ScrollStart; zoom: number }` | An opening view chosen by the caller instead, for example on a focus (see `RendererFocus`): its zoom multiple of the fit (clamped to the zoom range) and where it starts. Like the default, it holds until the person zooms or pans. `centred`: the start already keeps clear of a stage cover (centring a focus in the room the cover leaves, say), so it isn't moved clear of one as a reading start is. |
 | `start` | `start?: ScrollStart` | Where content that overflows the opening view starts (default the top left; see `ScrollStart`). |
 
+### `StatusFit`
+
+```ts
+type StatusFit = "cut" | "fit"
+```
+
+How a card's status holds an explanation (`StatusPart.explainsChange`) wider than the card: `cut` short with an
+ellipsis, the card keeping its width; or `fit`, the card widening for it on one line up to `statusFitMetrics.widest`,
+then breaking it between words onto more lines where the card can grow (a diff card), and only past those ending its
+last line with an ellipsis after a whole word. A `fit` status never breaks or cuts a word.
+
 ### `statusGlyphs`
 
 ```ts
@@ -6611,7 +6635,7 @@ segment's title has it rather than the text, so hovering it says what hovering w
 ### `CardChangeMarks`
 
 ```ts
-CardChangeMarks({ change, classification, parts, emphasis, x, y, width, height, inset, footer, fill }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; classification: ChangeClassification; emphasis: number; fill?: boolean; footer?: number | undefined; height: number; inset: number; parts?: Array<StatusPart> | undefined; width: number; x: number; y: number }): Element | null
+CardChangeMarks({ change, classification, parts, emphasis, x, y, width, height, inset, footer, fill, fit, lines }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; classification: ChangeClassification; emphasis: number; fill?: boolean; fit?: StatusFit | undefined; footer?: number | undefined; height: number; inset: number; lines?: number | undefined; parts?: Array<StatusPart> | undefined; width: number; x: number; y: number }): Element | null
 ```
 
 A changed card's marks, as every kit card draws them: the card filled with its change's soft hue under a strong
@@ -7331,6 +7355,7 @@ and lays out again only when that changes.
 | `sign` | `sign: EmphasisOf` | How far a change's sign has grown in now, 0 to 1, for `Chip`'s `sign`: 0 at both endpoints and before its step, rising on the same clock as `emphasis` but whatever the host's highlighting, so turning highlighting off never resizes a chip; 1 in the diff, 0 in a held pane (see `stepSigns`). |
 | `source` | `source?: unknown` | What `model` is a view of, when a renderer derives it (for example with groups expanded or collapsed): while a new model of the same document is laid out, the current layout stays on screen, and keyboard focus with it, instead of the loading state. |
 | `sourceSubtitle` | `sourceSubtitle?: ((entity: Entity, subtitle: string) => boolean) \| undefined` | Whether the subtitle is a source location, set in monospace. |
+| `statusFit` | `statusFit?: StatusFit \| undefined` | How a card's status footer holds an explanation (`describeStatus`) wider than the card (`StatusFit`): cut short by default; `fit` widens the card for it, then breaks it between words onto two lines on a diff card. |
 | `subtitle` | `subtitle?: ((entity: Entity) => string \| undefined) \| undefined` | A few words under a card's label, such as what the entity is for: human text in sans, wrapped to the card on at most `subtitleMetrics.lines` lines and ending in an ellipsis when longer (the tooltip has it whole). The card grows a line for each line either revision needs; a changed one crossfades with the card's own step. |
 | `synthetic` | `synthetic?: ((id: string) => boolean) \| undefined` | Presentation-only cards and links that stand for no extracted entity or relationship, such as a summary of collapsed items: drawn and activated (through `onSelect`) like the others, but carrying no selection ID (`data-graph-synthetic` instead of `data-entity-id`), so hosts never see them. |
 | `syntheticAction` | `syntheticAction?: ((entity: Entity) => undefined \| { expanded?: boolean; label: string }) \| undefined` | A synthetic card's accessible name and, for one that opens or closes a group of cards, whether that group is open (`aria-expanded`). Defaults to `Show` and the card's label. |
@@ -8024,7 +8049,7 @@ presents and `controls` the value of every declared control. An entry left out k
 ### `SvgChangeStatus`
 
 ```ts
-SvgChangeStatus({ change, emphasis, x, y, anchor, room, parts: worded, band }: { anchor?: "end" | "middle" | "start"; band?: boolean; change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; emphasis: number; parts?: Array<StatusPart> | undefined; room?: number | undefined; x: number; y: number }): Element | null
+SvgChangeStatus({ change, emphasis, x, y, anchor, room, parts: worded, band, lines }: { anchor?: "end" | "middle" | "start"; band?: boolean; change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; emphasis: number; lines?: number | undefined; parts?: Array<StatusPart> | undefined; room?: number | undefined; x: number; y: number }): Element | null
 ```
 
 `StatusText` for SVG cards: one line at `x`, `y` (the text baseline) with

@@ -1,7 +1,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {svgStatusWidth} from './svg-status.js'
-import {statusParts, type StatusPart} from './emphasis.js'
+import {statusFitWidth, svgStatusWidth} from './svg-status.js'
+import {statusParts, type StatusFit, type StatusPart} from './emphasis.js'
 import {cardIconRoom, hasIcon} from './card-icons.js'
 import {metricLayout, type CardMetrics} from './card-metrics.js'
 import {wrapCut, wrapText} from './wrap.js'
@@ -230,6 +230,8 @@ export interface GraphCardText {
   status?: ((row: EntityChange<Entity>) => readonly StatusPart[] | undefined) | undefined
   /** Whether the card shows a comparison, so its width also holds the status footer; one revision has none. */
   comparing?: boolean
+  /** How the status footer holds an explanation wider than the card (`StatusFit`): `fit` widens the card for it. */
+  statusFit?: StatusFit | undefined
   /**
    * Most lines a label wraps onto (`GraphCanvasProps.labelLines`, `titleLines` by default): the card then needs only
    * its widest line's width.
@@ -274,6 +276,7 @@ export function graphCardWidth(row: EntityChange<Entity>, text: GraphCardText = 
   if (text.comparing) {
     const parts = text.status?.(row) ?? statusParts(row)
     need = Math.max(need, 2 * m.inset + svgStatusWidth(parts, row, scale))
+    if (text.statusFit === 'fit') need = Math.max(need, statusFitWidth(parts, cardWidthStep, scale))
   }
   // An icon takes room of its own: the widest card is that much wider, so its text keeps the room it had.
   return Math.min(

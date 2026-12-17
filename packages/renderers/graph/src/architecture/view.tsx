@@ -164,7 +164,8 @@ export function ArchitectureRenderer(props: RendererProps) {
   const dossier = useDossier(whole, model, props.controls, view.synthetic, noun, locale, props.kindIcons)
   const phrase = use(DefinedFieldPhrases)
   const comparison = comparisonOf(props.init)
-  const describeStatus = useMemo(() => architectureStatus(phrase, comparison), [phrase, comparison])
+  const diffing = props.diff && props.comparing
+  const describeStatus = useMemo(() => architectureStatus(phrase, comparison, diffing), [phrase, comparison, diffing])
   const extraControls = useMemo(() => {
     const controls = [...(reach ? viewControls : []), ...(view.collapsible ? componentsControls : []), ...dossier.controls]
     return controls.length ? controls : undefined
@@ -230,7 +231,7 @@ export function ArchitectureRenderer(props: RendererProps) {
     [view.cards, view.model, model, aspire, props.kindIcons],
   )
   // An Aspire resource's card says when it applies, unless the diff lists its condition's change (`aspireSubtitle`).
-  const diff = props.diff && props.comparing
+  const diff = diffing
   const source = props.controls.source === true
   const kindSubtitle = useMemo(
     () => withSource(aspire ? aspireSubtitle(model, diff) : undefined, source, view.synthetic),
@@ -274,6 +275,7 @@ export function ArchitectureRenderer(props: RendererProps) {
         kindSubtitle={kindSubtitle}
         band={dossier.band}
         describeStatus={describeStatus}
+        statusFit="fit"
         sourceSubtitle={source ? isSource : undefined}
         leadingFields={aspire ? conditionFields : undefined}
         prose={prose}

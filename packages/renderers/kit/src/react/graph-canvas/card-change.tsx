@@ -1,12 +1,13 @@
 // A card's change marks in a comparison: its tinted fill and change edge, and its status footer band.
 import {cardTextMetrics} from '../../card-text.js'
 import {SvgChangeStatus} from '../components.js'
-import type {ChangeClassification, StatusPart} from '../../emphasis.js'
+import type {ChangeClassification, StatusFit, StatusPart} from '../../emphasis.js'
 import {cardFooterHeight} from '../../layout.js'
 import {surfaceMark} from '../../surfaces.js'
 import {pathPrecision, bandMetrics} from '../../constants.js'
 import {cardCornerRadius, statusBaselineLift} from '../../constants/react.js'
 import {isDrawn} from '../../policy/emphasis.js'
+import {statusExplanation} from '../../svg-status.js'
 export {cardCornerRadius} from '../../constants/react.js'
 
 /**
@@ -43,6 +44,8 @@ export function CardChangeMarks({
   inset,
   footer = cardFooterHeight,
   fill = true,
+  fit,
+  lines,
 }: {
   /** What the status words describe. */
   change: Parameters<typeof SvgChangeStatus>[0]['change']
@@ -59,6 +62,10 @@ export function CardChangeMarks({
   inset: number
   footer?: number | undefined
   fill?: boolean
+  /** How the status holds an explanation wider than the card (`StatusFit`); cut short by default. */
+  fit?: StatusFit | undefined
+  /** The lines a fitting status's explanation may take (`DiffCardText.statusLines`): one by default. */
+  lines?: number | undefined
 }) {
   if (!isDrawn(emphasis) || footer === 0) return null
   // Named by its geometry, not by render order (`useId`), so a frame's markup is the same however it was reached. Cards
@@ -66,7 +73,9 @@ export function CardChangeMarks({
   const shape = `pk-card-shape-${[x, y, width, height].map(value => String(Math.round(value * pathPrecision) / pathPrecision).replaceAll(/[^0-9-]/gu, '_')).join('-')}`
   const bottom = y + height
   const available = width - 2 * cardTextMetrics.footerInset
-  const room = parts?.some(part => part.explainsChange) ? Math.min(available, bandMetrics.width - 2 * cardTextMetrics.inset) : available
+  const fitted = fit === 'fit' && statusExplanation(parts) !== undefined
+  const explains = !fitted && parts?.some(part => part.explainsChange) === true
+  const room = explains ? Math.min(available, bandMetrics.width - 2 * cardTextMetrics.inset) : available
   const rule = bottom - footer
   const reveal = footer < cardFooterHeight ? `${shape}-footer-${footer}` : undefined
   const edge = {x: x + inset, y: y + inset, width: width - 2 * inset, height: height - 2 * inset, rx: Math.max(0, cardCornerRadius - inset)}
@@ -117,6 +126,7 @@ export function CardChangeMarks({
           y={bottom - statusBaselineLift}
           anchor="middle"
           room={room}
+          lines={fitted ? (lines ?? 1) : undefined}
         />
       </g>
     </>

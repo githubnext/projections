@@ -154,6 +154,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     props.metrics,
     props.prose,
     props.describeStatus,
+    props.statusFit,
     props.synthetic,
     props.syntheticAction,
   ]
@@ -183,6 +184,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
         labelLines: text.props.labelLines,
         fields: fields?.get(row.id),
         status: describeStatus?.(statusNode(row)) ?? statusParts(row),
+        statusFit: text.props.statusFit,
         textScale,
         width,
         reserve: expanderRoom(text.props, row),
@@ -200,7 +202,20 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     if (cards) return new Map([...fanInWidths(model, new Map([...cards].map(([id, card]) => [id, card.width])), orientation), ...own])
     const {kindLine, kindLabel, detail, prose, describeStatus} = text.props
     const status = describeStatus && ((row: EntityChange<Entity>) => describeStatus(statusNode(row)))
-    const rowText = {kindLine, kindLabel, detail, metrics: text.props.metrics, prose, icon, status, comparing, textScale, labelLines}
+    const statusFit = text.props.statusFit
+    const rowText = {
+      kindLine,
+      kindLabel,
+      detail,
+      metrics: text.props.metrics,
+      prose,
+      icon,
+      status,
+      comparing,
+      statusFit,
+      textScale,
+      labelLines,
+    }
     const width = Math.max(
       badgeWidth,
       cardWidthRange.min,

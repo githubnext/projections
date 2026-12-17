@@ -559,3 +559,22 @@ test("in a progress mode, a kind line's count about the view leaves the rest of 
     assert.deepEqual(counted.whole, plain.whole, `width ${width}`)
   }
 })
+
+test('a fitting status widens a diff card for its explanation on one line, then breaks it onto two', () => {
+  const service = data => ({id: 'api', kind: 'service', label: 'api', data})
+  const explained = label => [{status: 'modified', glyph: '~', icon: 'modified', label, explainsChange: true}]
+  const card = label =>
+    diffCardText({before: service({}), after: service({}), kind: {text: 'Service'}, status: explained(label), statusFit: 'fit'})
+  const short = card('Code changed')
+  assert.equal(short.statusLines, 1)
+  assert.equal(short.footer, undefined)
+  // Cut short by default, the card keeps the width its text needs.
+  const cutCard = diffCardText({before: service({}), after: service({}), kind: {text: 'Service'}, status: explained('Code changed')})
+  assert.equal(cutCard.statusLines, undefined)
+  assert.ok(short.width >= cutCard.width)
+  const long = card('Modified · ported to Go, same API')
+  assert.equal(long.width, cardWidthRange.max)
+  assert.equal(long.statusLines, 2)
+  assert.equal(long.footer, cardFooterHeight + 14)
+  assert.equal(long.height - short.height, 14)
+})

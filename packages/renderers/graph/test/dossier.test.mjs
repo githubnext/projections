@@ -39,12 +39,33 @@ test('only the comparator can mark a card modified, with a specific reason befor
   const after = entity('save', 'function', {implementationDigest: 'new', parameters: ['user']})
   const row = {id: 'save', before, after, status: 'modified'}
   const status = architectureStatus(() => undefined)
-  assert.equal(status(row)[0].label, 'Implementation modified')
+  assert.equal(status(row)[0].label, 'Code changed')
   const declared = architectureStatus(() => 'query plan')
   assert.equal(declared(row)[0].label, 'Modified · query plan')
   after.data.parameters.push('account')
   assert.equal(status(row)[0].label, 'Parameters changed')
   assert.equal(status({...row, status: 'unchanged'}), undefined)
+})
+
+test("in the diff, a card's status leaves out a mechanical reason its body already lists", () => {
+  const row = (before, after) => ({
+    id: 'api',
+    before: entity('api', 'service', before),
+    after: entity('api', 'service', after),
+    status: 'modified',
+  })
+  const language = row({language: 'Python'}, {language: 'Go'})
+  const code = row({implementationDigest: 'old'}, {implementationDigest: 'new'})
+  const diff = architectureStatus(() => undefined, undefined, true)
+  // The body lists `language Python → Go`, so the status says only Modified; a changed implementation it never lists.
+  assert.equal(diff(language), undefined)
+  assert.equal(diff(code)[0].label, 'Code changed')
+  // Played or side by side, the body lists no fields, so the reason stays.
+  assert.equal(architectureStatus(() => undefined)(language)[0].label, 'Field language changed')
+  // The definition's and the comparator's own words stay in the diff too.
+  assert.equal(architectureStatus(() => 'ported', undefined, true)(language)[0].label, 'Modified · ported')
+  const changes = [{id: 'api', status: 'modified', collection: 'entities', summary: 'ported to Go'}]
+  assert.equal(architectureStatus(() => undefined, {changes}, true)(language)[0].label, 'Modified · ported to Go')
 })
 
 /**

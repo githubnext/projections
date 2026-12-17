@@ -3,7 +3,7 @@ import {cardTextMetrics} from '../card-text.js'
 import type {CardMetrics} from '../card-metrics.js'
 import {changedValueLines, diffCardSpacing} from '../constants.js'
 import type {FieldLine} from '../diff/lines.js'
-import type {StatusPart} from '../emphasis.js'
+import type {StatusFit, StatusPart} from '../emphasis.js'
 
 /**
  * A graph card's text in diff mode, laid out whole. The card is as wide as its
@@ -23,6 +23,10 @@ export interface DiffCardText {
   width: number
   /** The card's height: its kind's own height, or taller for its text, footer included. */
   height: number
+  /** The status footer's height, when its explanation takes more lines than one (`StatusFit` `fit`). */
+  footer?: number
+  /** The lines the status footer holds its explanation on, when it fits it (`StatusFit` `fit`). */
+  statusLines?: number
   /**
    * Text the card cut short with an ellipsis, whole, for its tooltip: a word longer than a line, which no line breaks
    * inside (see `wrapText`).
@@ -102,6 +106,8 @@ export interface DiffCardInput {
   fields?: readonly FieldLine[] | undefined
   /** The parts of the card's status footer (see `SvgChangeStatus`), which the card is wide enough to hold. */
   status?: readonly StatusPart[] | undefined
+  /** How the footer holds an explanation wider than the card (`StatusFit`); cut short by default. */
+  statusFit?: StatusFit | undefined
   /** The theme's extra-small type size over the default 12 (see `GraphCardText.textScale`). */
   textScale?: number | undefined
   /** Room kept free at the right of the kind line, for an expander (see `EntityCard`). */

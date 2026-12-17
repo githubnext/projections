@@ -95,6 +95,14 @@ export interface StatusPart {
   explainsChange?: boolean
 }
 
+/**
+ * How a card's status holds an explanation (`StatusPart.explainsChange`) wider than the card: `cut` short with an
+ * ellipsis, the card keeping its width; or `fit`, the card widening for it on one line up to `statusFitMetrics.widest`,
+ * then breaking it between words onto more lines where the card can grow (a diff card), and only past those ending its
+ * last line with an ellipsis after a whole word. A `fit` status never breaks or cuts a word.
+ */
+export type StatusFit = 'cut' | 'fit'
+
 /** A change's status as glyph-and-word parts: one, or two for a renamed and otherwise changed item. */
 export function statusParts(change: Classifiable): StatusPart[] {
   const part = (status: Exclude<ChangeClassification, 'unchanged'>) => ({

@@ -1,7 +1,7 @@
 // The graph canvas's props, controls, pace and entity limit.
 import type {Entity, Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import type {StatusPart} from '../../emphasis.js'
+import type {StatusFit, StatusPart} from '../../emphasis.js'
 import type {TransitionNode} from '../../graph-transition.js'
 import type {KindLineText} from '../../card-text.js'
 import type {CardMetrics} from '../../card-metrics.js'
@@ -123,6 +123,11 @@ export interface GraphCanvasProps extends RendererProps {
   holdsChanges?: ((id: string) => boolean) | undefined
   /** The domain's wording of a row's change in its status footer and accessible name (see `StatusPart`). */
   describeStatus?: ((node: TransitionNode) => StatusPart[] | undefined) | undefined
+  /**
+   * How a card's status footer holds an explanation (`describeStatus`) wider than the card (`StatusFit`): cut short by
+   * default; `fit` widens the card for it, then breaks it between words onto two lines on a diff card.
+   */
+  statusFit?: StatusFit | undefined
   /**
    * Entity rows to bring forward, for example what depends on the selection:
    * other cards and relationships recede. `label` says what is highlighted,

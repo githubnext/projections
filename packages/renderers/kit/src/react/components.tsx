@@ -26,7 +26,9 @@ import {LegendContext} from './legend-context.js'
 import {surfaceMark} from '../surfaces.js'
 import {shownStatusParts, statusLabels, statusParts, type StatusPart} from '../emphasis.js'
 import {Icon, SvgIcon} from './icons.js'
-import {svgIcon, svgIconGap, svgPartGap, svgWordAdvance, type StatusChange} from '../svg-status.js'
+import {statusIconTop, svgIcon, svgIconGap, svgPartGap, svgWordAdvance, type StatusChange} from '../svg-status.js'
+import {FittedStatus} from './fitted-status.js'
+import {fitWords} from './fit-words.js'
 import {highlightedHeadStroke, measuredWidthsLimit, textAnchorShare} from '../constants/react.js'
 import {useDrawnPart} from './drawn-report.js'
 import {nothingDrawn} from '../drawn.js'
@@ -226,35 +228,6 @@ function measuredWidth(font: string, text: string): number | undefined {
 }
 
 /**
- * The words of a status line no wider than `room`: whole when they fit, else the last cut short with an ellipsis (then
- * the one before it), and a part that can't keep a character left out. `line` is a line's width with these words.
- */
-function fitWords(words: readonly string[], room: number | undefined, line: (words: readonly string[]) => number): string[] {
-  if (room === undefined || line(words) <= room) return [...words]
-  const fitted = [...words]
-  while (fitted.length > 1 || (fitted.length === 1 && fitted[0] !== '')) {
-    const index = fitted.length - 1
-    const word = words[index]!
-    const characters = Array.from(word)
-    let low = 0
-    let high = characters.length
-    while (high - low > 1) {
-      const keep = Math.floor((low + high) / 2)
-      fitted[index] = `${characters.slice(0, keep).join('').trimEnd()}…`
-      if (line(fitted) <= room) low = keep
-      else high = keep
-    }
-    if (low) {
-      fitted[index] = `${characters.slice(0, low).join('').trimEnd()}…`
-      return fitted
-    }
-    if (fitted.length === 1) fitted[0] = ''
-    else fitted.pop()
-  }
-  return fitted
-}
-
-/**
  * One row of an SVG card's footer band, such as a change line (`Lifetime Scoped → Singleton`) above the status:
  * centred on `x` (by default 0, the middle of a card drawn about its centre) at the baseline `y`, as the status line
  * is (`SvgChangeStatus` with `anchor="middle"`), so every row of the band shares one axis. Its `children` are the
@@ -296,6 +269,7 @@ export function SvgChangeStatus({
   room,
   parts: worded,
   band = false,
+  lines,
 }: {
   change: StatusChange
   emphasis: number
@@ -308,6 +282,11 @@ export function SvgChangeStatus({
   parts?: readonly StatusPart[] | undefined
   /** The line is a footer band of its own (a boundary's bottom padding), marked so for the renderer checks (`surfaceMark`). */
   band?: boolean
+  /**
+   * Fit a lone explanation (`StatusFit` `fit`) on at most this many lines within `room`, broken only between words
+   * (`FittedStatus`); the last line is on `y`. Unset, the line is cut short as it needs.
+   */
+  lines?: number | undefined
 }) {
   const parts = isDrawn(emphasis) ? (worded ?? statusParts(change)) : []
   const word = useRef<SVGTextElement | null>(null)
@@ -325,6 +304,10 @@ export function SvgChangeStatus({
   }, [font, key])
   if (!parts.length) return null
   const width = (text: string) => measuredWidth(font, text) ?? text.length * svgWordAdvance
+  const [lone] = parts
+  if (lines !== undefined && lone?.explainsChange && parts.length === 1) {
+    return <FittedStatus part={lone} lines={lines} emphasis={emphasis} x={x} y={y} room={room} width={width} band={band} word={word} />
+  }
   const marker = variedBeyond(change)
   const markerWidth = marker ? svgIconGap * 2 + svgIcon : 0
   const line = (words: readonly string[]) =>
@@ -358,7 +341,7 @@ export function SvgChangeStatus({
         const left = lefts[index]!
         return (
           <g key={part.status} className={`pk-status-part ${part.status}`} data-change-status={part.status}>
-            <SvgIcon name={part.icon} x={left} y={y - svgIcon + 2} size={svgIcon} />
+            <SvgIcon name={part.icon} x={left} y={statusIconTop(y)} size={svgIcon} />
             <text
               ref={index === 0 ? word : undefined}
               x={left + svgIcon + svgIconGap}
@@ -374,7 +357,7 @@ export function SvgChangeStatus({
       {marker && (
         <g className="pk-varied" data-varied="beyond" role="img" aria-label={variedBeyondLabel}>
           <title>{variedBeyondLabel}</title>
-          <SvgIcon name="varied" x={start + total - svgIcon} y={y - svgIcon + 2} size={svgIcon} />
+          <SvgIcon name="varied" x={start + total - svgIcon} y={statusIconTop(y)} size={svgIcon} />
         </g>
       )}
     </g>

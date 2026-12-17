@@ -106,7 +106,9 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
             change={node}
             classification={classifyChange(node)}
             parts={drawing.statusOf(node)}
-            footer={props.sections?.get(node.id)?.footer}
+            footer={props.sections?.get(node.id)?.footer ?? card?.footer}
+            fit={props.statusFit}
+            lines={card?.statusLines}
             emphasis={emphasis}
             x={-width / 2}
             y={-height / 2}

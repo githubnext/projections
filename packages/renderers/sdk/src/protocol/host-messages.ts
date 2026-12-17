@@ -106,6 +106,7 @@ const parsers: Record<string, (message: Fields) => HostMessage | undefined> = {
       ...(message.pane === undefined ? {} : {pane: message.pane as 'before' | 'after'}),
       ...(message.sizing === undefined ? {} : {sizing: message.sizing as 'content' | 'fill'}),
       ...(typeof message.selectable === 'boolean' ? {selectable: message.selectable} : {}),
+      ...(message.medium === 'interactive' || message.medium === 'static' ? {medium: message.medium} : {}),
     }
   },
 }

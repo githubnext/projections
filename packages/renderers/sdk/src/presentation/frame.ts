@@ -1,6 +1,6 @@
 // A presentation frame: every item at one progress, timed by the comparison's steps.
 import type {Entity, Extraction, Relationship} from '@githubnext/projections-schemas'
-import {emphasisRise, scheduleSteps, stepProgress, type ScheduledStep} from '../schedule.js'
+import {emphasisRise, scheduleSteps, stepProgress, takesTime, type ScheduledStep} from '../schedule.js'
 import type {PresentedOrder} from '../steps.js'
 import {snapshotChanges, type EntityChange, type PresentedChanges} from './changes.js'
 import {diffEmphasis, phaseProgress, stepPhases, unit} from './progress.js'
@@ -132,10 +132,12 @@ export function createFrame(after: Extraction, changes?: PresentedChanges, progr
     return step ? stepProgress(step, t) : 0
   }
   const rise = (id: string) => emphasisRise(stepOf.get(id), t)
-  // How far the comparison's motion has gone: the steps' mean, or (with none) done only at the end.
+  // How far the comparison's motion has gone: the mean of the steps that take time (`takesTime`), or (with none) done
+  // only at the end. A step of 0 slots changes at one progress, so it never moves the shared clock while the host holds.
+  const timed = schedule.filter(takesTime)
   const stagedProgress = () => {
-    if (!schedule.length) return t >= 1 ? 1 : 0
-    return schedule.reduce((sum, step) => sum + phaseProgress(stepProgress(step, t), stepPhases.move), 0) / schedule.length
+    if (!timed.length) return t >= 1 ? 1 : 0
+    return timed.reduce((sum, step) => sum + phaseProgress(stepProgress(step, t), stepPhases.move), 0) / timed.length
   }
   const staged = stagedProgress()
   const emphasis = diffEmphasis(t)

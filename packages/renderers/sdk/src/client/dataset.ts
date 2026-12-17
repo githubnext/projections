@@ -20,6 +20,17 @@ export function markSelectable(view: Window, message: HostMessage): void {
 }
 
 /**
+ * Marks the document root `data-medium="static"` while the frame is drawn as a static image or recording
+ * (`RendererEnvironment.medium`), from each `init` and `environment`, so a renderer's stylesheet can drop what only
+ * acts (`:root[data-medium='static'] .expander {display: none}`) without reading the environment in script.
+ */
+export function markMedium(view: Window, message: HostMessage): void {
+  const root = (view.document as Document | undefined)?.documentElement
+  if (!root || (message.type !== 'init' && message.type !== 'environment')) return
+  setData(root, 'medium', message.medium === 'static' ? 'static' : undefined)
+}
+
+/**
  * Marks the document root `data-handled-color-mode` with the color mode of the last `init` or `environment` the
  * renderer's handlers have handled, once they have, whether or not the renderer applies the host's theme (and unlike
  * `data-color-mode`, which the bundle sets from its URL before any renderer code runs): a host that switches the theme in

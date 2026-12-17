@@ -60,7 +60,8 @@ export function useSummaryRowStarts(
   useEffect(() => {
     const element = room.current
     if (!active || !element) return undefined
-    let width = element.getBoundingClientRect().width
+    // Unknown until its first notice, which measures again: the width may have changed since the figures were measured.
+    let width: number | undefined
     const observer = new ResizeObserver(() => {
       const next = element.getBoundingClientRect().width
       if (next === width) return

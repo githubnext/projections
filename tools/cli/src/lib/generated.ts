@@ -350,7 +350,7 @@ export const generators: Generator[] = [
     description: "The api renderer's compatibility fixtures, from real projects with the real extractors",
     outputs: ['packages/renderers/api/fixtures/**'],
     inputs: ['packages/renderers/api/scripts/fixtures.mjs'],
-    generate: [node('packages/renderers/api/scripts/fixtures.mjs', 'dotnet', 'typescript', 'rust', 'go')],
+    generate: [node('packages/renderers/api/scripts/fixtures.mjs', 'dotnet', 'typescript', 'rust', 'go', 'graphql')],
     check: {mode: 'none', reason: "needs each ecosystem's toolchain"},
     needs: ['cli', 'toolchains'],
     fix: false,

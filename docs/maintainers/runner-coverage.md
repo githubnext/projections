@@ -348,6 +348,12 @@ but missing tools or broken native tests fail explicitly when enabled.
   constraints, nullability, form and body parameters, security schemes and
   requirements, webhooks, shared `operationId`s, a missing document and
   unsupported versions; explore's detection by name or top-level version.
+- `graphql-schema`: Golden extractions of a storefront's schema split across
+  files at two revisions, beside a file of queries: every kind of type
+  definition, `extend type` across files, arguments with defaults, applied
+  directives and `@deprecated`, descriptions, repeated definitions, skipped
+  operations and syntax errors; a change of every kind the GraphQL compatibility
+  rules classify; explore's detection of schema files.
 - `django-migrations`: Static replay of a synthetic three-app project's
   migrations: dependency order across apps, `apps.py` labels, a squashed
   migration, renamed models and fields, a swappable user model (configured and

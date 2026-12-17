@@ -62,6 +62,7 @@ fn cases() -> Vec<(&'static str, Value, &'static str)> {
         ("renderer-scenarios", json!({}), "present"),
         ("scip-file-references", json!({"index": "index.scip"}), "absent"),
         ("openapi-spec", json!({"document": "openapi.yaml"}), "absent"),
+        ("graphql-schema", json!({}), "absent"),
         (
             "command-output",
             json!({"commands": [{"id": "version", "label": "Version", "command": ["tool", "--version"]}]}),

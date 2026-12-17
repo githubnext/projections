@@ -94,4 +94,16 @@ mod tests {
         let identities: Vec<String> = read(&document).unwrap().into_iter().map(|pin| pin.identity).collect();
         assert_eq!(identities, ["one.example.test:8443", "two.example.test:8443"]);
     }
+
+    #[test]
+    fn a_url_s_query_and_fragment_are_no_part_of_its_identity() {
+        for location in [
+            "https://canary-swift@host.example.test#main",
+            "https://canary-swift@host.example.test/?ref=main",
+            "https://canary-swift@host.example.test",
+        ] {
+            assert_eq!(crate::identity(location), "host.example.test", "{location}");
+        }
+        assert_eq!(crate::identity("https://git.example.test/o/Kit.git?ref=main#x"), "kit");
+    }
 }

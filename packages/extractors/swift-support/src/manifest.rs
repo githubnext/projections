@@ -113,11 +113,18 @@ pub fn identity_alias(location: &str) -> Option<String> {
 }
 
 /// The last component of `location`, a URL or path, without `.git`, lowercased; for a URL with no path, its whole
-/// authority (`host:8443`), so packages on different hosts never share an identity by their port.
+/// authority (`host:8443`), so packages on different hosts never share an identity by their port. A URL's query and
+/// fragment (`?…`, `#main`) are no part of it.
 fn as_written(location: &str) -> String {
+    let (location, authority) = match location.split_once("://") {
+        Some((scheme, rest)) => {
+            let rest = rest.split(['?', '#']).next().unwrap_or(rest);
+            (&location[..scheme.len() + "://".len() + rest.len()], Some(rest))
+        }
+        None => (location, None),
+    };
     let trimmed = location.trim_end_matches('/');
-    let authority = trimmed.split_once("://").map(|(_, rest)| rest);
-    let last = match authority {
+    let last = match authority.map(|authority| authority.trim_end_matches('/')) {
         Some(authority) if !authority.contains(['/', '\\']) => authority,
         _ => trimmed.rsplit(['/', '\\', ':']).next().unwrap_or(trimmed),
     };

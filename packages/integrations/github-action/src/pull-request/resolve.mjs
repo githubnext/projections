@@ -307,7 +307,12 @@ const plan = {
     // Left out of plan.json when there is no pull request below.
     stacked: stacked.lower,
     ...(baseRun
-      ? {run: baseRun, cli: producerTag(baseManifest), ...(stacked.withheld?.length ? {withheld: stacked.withheld} : {})}
+      ? {
+          run: baseRun,
+          cli: producerTag(baseManifest),
+          // Partial: the runs it saw finish, so the comment command defers to one that finishes after (post.mjs).
+          ...(stacked.withheld?.length ? {withheld: stacked.withheld, finished: [...finished, ...stacked.finished]} : {}),
+        }
       : {
           missing,
           finished: [...finished, ...stacked.finished],

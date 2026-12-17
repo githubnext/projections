@@ -1,7 +1,7 @@
 // The comment command's sticky comment, and the checks it makes of the index the compare command wrote before it
 // trusts any of it. Repository text is escaped; the body fits GitHub's limit. No dependencies.
 import {commentLimit, commitSha, htmlText, markdownCode, markdownText, projectionId} from '../lib.mjs'
-import {invalidBaseField} from './base-state.mjs'
+import {baseState, invalidBaseField} from './base-state.mjs'
 import {invalidPrArtifact} from './artifacts.mjs'
 import {picture} from './picture.mjs'
 import {animationName, htmlName, imageName, listsImages, maxChangeText, maxNoteText, maxNotes} from './lib.mjs'
@@ -68,16 +68,17 @@ export function checkIndex(index) {
 
 /**
  * The comment's record of what it shows, on the line after its marker: the pull request head it compared, and the base
- * commit it compared with, or `missing` while it waited for one.
+ * commit it compared with, `missing` while it waited for one, or `partial` when, in a stack, the base from the pull
+ * request below's run left some projections uncompared (`base.withheld`).
  */
 export function comparisonState(index) {
-  return `<!-- projections:compared head=${index.head.head} base=${index.base.missing ? 'missing' : index.base.revision} -->`
+  return `<!-- projections:compared head=${index.head.head} base=${baseState(index.base)} -->`
 }
 
 /** What an earlier comment recorded it shows (comparisonState): `{head, base}`, or undefined when it recorded none. */
 export function shownState(body) {
   const [, head, base] =
-    /^<!-- projections:compared head=([0-9a-f]{40,64}) base=([0-9a-f]{40,64}|missing) -->$/mu.exec(String(body ?? '')) ?? []
+    /^<!-- projections:compared head=([0-9a-f]{40,64}) base=([0-9a-f]{40,64}|missing|partial) -->$/mu.exec(String(body ?? '')) ?? []
   return head ? {head, base} : undefined
 }
 

@@ -413,6 +413,8 @@ test(
         stacked: 3,
         run: 103,
         withheld: ['built', 'command', 'elsewhere', 'granted', 'prepared', 'toolchain'],
+        // Partial, so it records the runs it saw finish, for the comment command.
+        finished: [103, 100],
       })
       assert.match(
         mixedPlan.notes[0],
@@ -613,6 +615,23 @@ test("the comment command takes a stacked comparison from the run below's comple
     api.state.runs.push({...stack.runs.lower, id: 104, pull_requests: [{number: 9}]})
     assert.equal((await post(stack.runs.upper, {missing: 'waiting', finished: [100]})).status, 0)
     assert.equal(api.state.comments.length, 1)
+    // A comparison that left projections uncompared (in a stack, withheld) never replaces one that compared them all,
+    // whichever posts last.
+    assert.equal((await post(stack.runs.lower, {run: 100})).status, 0)
+    const partialBase = {run: 100, withheld: ['stable'], finished: [100]}
+    const late = await post(stack.runs.lower, partialBase)
+    assert.equal(late.status, 0, late.stderr)
+    assert.match(late.stdout, /already compares all of [0-9a-f]{7}; left as it is/u)
+    assert.match(api.state.comments[0].body, new RegExp(`base=${stack.lower} -->`, 'u'))
+    // Nor recreates the comment that comparison deleted: a push run of the base branch it didn't see finish compares.
+    api.state.comments.splice(0)
+    api.state.runs.push({...stack.runs.lower, id: 105, event: 'push', pull_requests: []})
+    const deleted = await post(stack.runs.lower, partialBase)
+    assert.match(deleted.stdout, /has finished since; its comparison comments/u)
+    assert.equal(api.state.comments.length, 0)
+    // One that saw every run finish comments, and records that it is partial.
+    assert.equal((await post(stack.runs.lower, {...partialBase, finished: [100, 105]})).status, 0)
+    assert.match(api.state.comments[0].body, /base=partial -->/u)
   } finally {
     api.close()
     rmSync(directory, {recursive: true, force: true})

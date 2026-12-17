@@ -53,8 +53,9 @@ if (pull.head?.sha !== index.head.head) {
 /**
  * Whether the compared run's workflow has completed a push run of the base branch for the compared base commit since
  * the comparison (one it didn't see finished), as GitHub's API has it: that run's completion compares the head again.
- * In a stack (`base.stacked`), so does a run of the pull request below at that commit, as resolve.mjs counts them. Without actions: read (a comment job the pull request's run triggered needs only
- * pull-requests: write), it can't tell, and the comparison comments.
+ * In a stack (`base.stacked`), so does a run of the pull request below at that commit, as resolve.mjs counts them.
+ * Without actions: read (a comment job the pull request's run triggered needs only pull-requests: write), it can't
+ * tell, and the comparison comments.
  */
 async function baseRunFinishedSince() {
   const events = index.base.stacked ? ['push', 'pull_request'] : ['push']
@@ -118,9 +119,16 @@ try {
     console.log(`The comment on pull request #${index.number} isn't waiting on ${index.head.head.slice(0, 7)}'s base; left as it is.`)
     process.exit(0)
   }
-  // Waiting for a base branch run that has finished since: that run's comparison comments, even after one that found no
-  // change deleted the comment. A moved base is never compared again; the check above applies to it instead.
-  if (index.base.missing && !index.base.moved && (await baseRunFinishedSince())) {
+  // In a stack, a comparison that left projections uncompared never replaces one that compared them all.
+  const partial = Boolean(index.base.withheld?.length)
+  if (partial && shown?.head === index.head.head && !['missing', 'partial'].includes(shown.base)) {
+    console.log(`The comment on pull request #${index.number} already compares all of ${index.head.head.slice(0, 7)}; left as it is.`)
+    process.exit(0)
+  }
+  // Waiting for a base branch run that has finished since, or partial when one may have: that run's comparison
+  // comments, even after one that found no change deleted the comment. A moved base is never compared again; the check
+  // above applies to it instead.
+  if (((index.base.missing && !index.base.moved) || partial) && (await baseRunFinishedSince())) {
     console.log(`A run for the base commit ${index.base.revision.slice(0, 7)} has finished since; its comparison comments.`)
     process.exit(0)
   }

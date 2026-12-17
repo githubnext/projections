@@ -22,6 +22,15 @@ const baseFields = {
     Boolean(base.stacked),
 }
 
+/**
+ * A base's state, as the comment records what it shows: `missing` while it waits for one, `partial` when, in a stack,
+ * the base from the pull request below's run left some projections uncompared, else the base commit.
+ */
+export function baseState(base) {
+  if (base.missing) return 'missing'
+  return base.withheld?.length ? 'partial' : base.revision
+}
+
 /** The first of a base's optional fields that isn't as it should be, or undefined when each is. */
 export function invalidBaseField(base) {
   return Object.keys(baseFields).find(field => base[field] !== undefined && !baseFields[field](base[field], base))

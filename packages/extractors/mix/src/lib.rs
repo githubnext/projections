@@ -246,6 +246,7 @@ pub(crate) fn object(value: Value) -> Map<String, Value> {
 /// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`]. Its entities and
 /// relationships are sorted by ID.
 pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
+    passes.check()?;
     let mut database = Database::new(cx);
     for pass in &passes.0 {
         pass.run(&mut database)?;

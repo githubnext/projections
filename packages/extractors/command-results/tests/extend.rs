@@ -126,3 +126,19 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
     let error = collect_with(defaults(), false).unwrap_err().to_string();
     assert!(!error.contains("a pass after"), "{error}");
 }
+
+#[test]
+fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+    let composition = || {
+        defaults()
+            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .without("missing nope")
+            .before("also-nope", vec![])
+    };
+    let checked = format!("{:#}", composition().check().unwrap_err());
+    let error = format!("{:#}", collect_with(composition(), false).unwrap_err());
+    for error in [checked, error] {
+        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(!error.contains("missing nope"), "{error}");
+    }
+}

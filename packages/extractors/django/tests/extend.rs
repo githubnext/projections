@@ -150,6 +150,41 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
     );
 }
 
+#[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let root = tempfile::tempdir().unwrap();
+    let definition = json!({"id": "database", "extractor": "django-migrations", "inputs": {}});
+    let cx = testing::context(root.path(), definition).with_files(vec![]);
+    let error = extract(
+        &cx,
+        defaults()
+            .before("files", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .after("operations", [audit()]),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("a pass after `operations`, which it doesn't have"), "{error}");
+}
+
+#[test]
+fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+    let composition = || {
+        defaults()
+            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .without("missing nope")
+            .before("also-nope", vec![])
+    };
+    let checked = format!("{:#}", composition().check().unwrap_err());
+    let root = tempfile::tempdir().unwrap();
+    let definition = json!({"id": "database", "extractor": "django-migrations", "inputs": {}});
+    let cx = testing::context(root.path(), definition).with_files(vec![]);
+    let error = extract(&cx, composition()).unwrap_err().to_string();
+    for error in [checked, error] {
+        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(!error.contains("missing nope"), "{error}");
+    }
+}
+
 /// A migration's own operation class that shares its name with one of Django's.
 const LOCAL: &str = "from django.db import migrations, models
 

@@ -7,7 +7,8 @@ import {
   summaryDeltaWords,
   type SummaryDelta,
 } from '@githubnext/projections-renderer-sdk/presentation'
-import {iconMaskStyle} from '@githubnext/projections-renderer-sdk/protocol'
+import {iconMaskStyle, type IconVariant} from '@githubnext/projections-renderer-sdk/protocol'
+import {summaryFactIconVariant} from '../constants.js'
 import type {ProjectionController} from '../projection.js'
 import {
   figureText,
@@ -71,15 +72,16 @@ function deltaCells(figure: SummaryFigure, menu: boolean | undefined, cell: (del
 }
 
 /**
- * A fact's icon: its theme icon token drawn in the text color, a badge (`badgeIconNames`: a change kind, a planned
- * action or breaking) as its disc with the glyph cut out, as in the renderer; nothing for a name the theme lacks.
+ * A fact's icon: its theme icon token drawn in the text color, a drawn icon (`variantIconNames`: a change kind, a
+ * planned action or breaking) in `variant` (by default filled, its disc with the glyph cut out), as in the renderer;
+ * nothing for a name the theme lacks.
  */
-const factIcon = (icon: string): CSSProperties => ({
+const factIcon = (icon: string, variant: IconVariant | undefined): CSSProperties => ({
   width: 12,
   height: 12,
   flex: 'none',
   backgroundColor: 'currentColor',
-  ...iconMaskStyle(icon),
+  ...iconMaskStyle(icon, variant),
 })
 
 /**
@@ -92,19 +94,24 @@ function Fact({
   first,
   measure,
   menu,
+  iconVariant,
 }: {
   projection: ProjectionController
   figure: SummaryFigure
   first: boolean
   measure?: boolean
   menu?: boolean
+  /** The variant of its icon (the SDK's `iconVariants`); by default the icon's own. */
+  iconVariant?: IconVariant | undefined
 }) {
   const {pressed, next} = summaryToggle(p.summaryFilter, figure)
   const descriptionId = useId()
   const tone = figure.tone && figure.tone !== 'neutral' ? deltaTone[figure.tone] : undefined
   const content = (
     <>
-      {figure.icon && <span aria-hidden="true" data-icon={figure.icon} style={factIcon(figure.icon)} />}
+      {figure.icon && (
+        <span aria-hidden="true" data-icon={figure.icon} data-icon-variant={iconVariant} style={factIcon(figure.icon, iconVariant)} />
+      )}
       <span className="ph-cap">{figureText(figure, figure.count)}</span>
     </>
   )
@@ -175,7 +182,16 @@ function Figure({
   menu?: boolean
 }) {
   if (figure.type === 'fact') {
-    return <Fact projection={p} figure={figure} first={first} {...(measure ? {measure} : {})} {...(menu ? {menu} : {})} />
+    return (
+      <Fact
+        projection={p}
+        figure={figure}
+        first={first}
+        iconVariant={summaryFactIconVariant}
+        {...(measure ? {measure} : {})}
+        {...(menu ? {menu} : {})}
+      />
+    )
   }
   const toggle = (status?: SummaryDelta) => p.setSummaryFilter(summaryToggle(p.summaryFilter, figure, status).next)
   const pressed = (status?: SummaryDelta) => summaryToggle(p.summaryFilter, figure, status).pressed

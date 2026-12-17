@@ -4,7 +4,7 @@
 // request. No dependencies; Node 20 or later.
 import {artifactContract} from '../artifact-contract.generated.mjs'
 import {pageSize} from '../github.mjs'
-import {artifactManifest, commitSha, markdownText} from '../lib.mjs'
+import {artifactManifest, commitSha, markdownText, snapshotNotes} from '../lib.mjs'
 import {compareTags} from '../release.mjs'
 
 export {artifactManifest, compareTags}
@@ -39,6 +39,11 @@ export const maxCliOutput = 4 * 1024 * 1024
 export const maxChangeText = 4000
 /** The most bytes of one image the comment shows; a larger one stays in the artifact. */
 export const maxImageBytes = 10 * 1024 * 1024
+/**
+ * The most seconds the compare command spends recording animations (apng), about a second a recorded frame: none starts
+ * after it, so the comparison finishes with its stills well within the pull request workflow's 30-minute compare job.
+ */
+export const maxAnimationSeconds = 15 * 60
 /** The themes each changed projection is drawn in, the comment showing the reader's. */
 export const themes = ['light', 'dark']
 
@@ -210,3 +215,24 @@ export const maxPrArtifactBytes = 16 * 1024 * 1024
 
 /** A projection's image in the artifact and on the snapshots branch: a snapshot's own name. */
 export {snapshotName as imageName} from '../lib.mjs'
+
+/** A changed projection's animated image, with apng, in the artifact and on the snapshots branch. */
+export {animationName} from '../lib.mjs'
+
+/**
+ * Whether `files` (a projection's images, or its animations with apng) are absent, or a list whose every entry names a
+ * theme, its file at `name` and a SHA-256.
+ */
+export function listsImages(id, files, name) {
+  const valid = file => themes.includes(file?.theme) && file.path === name(id, file.theme) && /^[0-9a-f]{64}$/u.test(file.sha256 ?? '')
+  return files === undefined || (Array.isArray(files) && files.every(valid))
+}
+
+/** Adds the notes and warnings the CLI printed drawing `id` to `notes`, once each, warning of its warnings. */
+export function keepNotes(id, stderr, notes) {
+  for (const note of snapshotNotes(stderr)) {
+    if (note.severity === 'warning') console.log(annotation('warning', `Projection ${id}`, note.message))
+    // The sandbox is the runner's own business.
+    if (!/sandbox is off/u.test(note.message) && !notes.includes(note.message)) notes.push(note.message)
+  }
+}

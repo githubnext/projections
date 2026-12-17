@@ -509,6 +509,7 @@ impl<'c> Statistics<'c> {
 
 /// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
 pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
+    passes.check()?;
     let mut statistics = Statistics::new(cx);
     for pass in &passes.0 {
         pass.run(&mut statistics)?;

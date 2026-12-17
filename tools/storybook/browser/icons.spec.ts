@@ -1,5 +1,5 @@
 import {test as base, expect, type Page} from '@playwright/test'
-import {badgeIconNames, iconNames, type IconName} from '@githubnext/projections-renderer-sdk/protocol'
+import {badgeIconNames, iconNames, iconVariants, variantIconNames, type IconName} from '@githubnext/projections-renderer-sdk/protocol'
 import {categories, findingLabels} from '../../../packages/renderers/runtime-policy/src/model.js'
 import type {Theme} from './smoke.spec.js'
 
@@ -33,7 +33,7 @@ interface Drawn {
  * The icon stories show every icon the SDK defines in every panel, each drawn from its theme token: by the kit's `Icon`
  * (a CSS mask) at each size and in a card footer, by its `SvgIcon` (an SVG mask) on an SVG card, and by the host's
  * summary bar. A badge is its disc with the glyph cut out (two mask layers), any other icon its glyph alone, and the
- * kit draws each in its status color from the panel's tokens.
+ * kit draws each in its status color from the panel's tokens. The summary bar draws a badge's glyph bare, alone.
  */
 for (const story of stories) {
   test(`${story.id} draws each icon from its token in every theme`, async ({page, theme}) => {
@@ -105,10 +105,115 @@ for (const story of stories) {
     })
     // Four sizes, the card footer, the SVG card and the summary bar, for every row of every panel.
     expect(drawn.length).toBe((await page.locator('[data-gallery-icon]').count()) * 7)
-    expect(drawn.filter(icon => icon.layers !== (badgeIconNames.includes(icon.name as IconName) ? 2 : 1))).toEqual([])
+    const layersOf = (icon: Drawn) => (icon.where !== 'summary bar' && badgeIconNames.includes(icon.name as IconName) ? 2 : 1)
+    expect(drawn.filter(icon => icon.layers !== layersOf(icon))).toEqual([])
     expect(drawn.filter(icon => !icon.colored)).toEqual([])
   })
 }
+
+interface VariantCell {
+  name: string
+  variant: string
+  size: string
+  /** The image layers it is masked with, and how they combine. */
+  layers: number
+  composite: string
+  /** Its drawn box, CSS px. */
+  width: number
+}
+
+/** How each variant masks: the disc with the glyph cut out, the glyph added to the ring, or the glyph alone. */
+const variantMasks: Record<string, {layers: number; composite: string}> = {
+  filled: {layers: 2, composite: 'exclude'},
+  outline: {layers: 2, composite: 'add'},
+  bare: {layers: 1, composite: 'add'},
+}
+
+/**
+ * The variants story draws every icon the SDK draws in variants in each variant, at each size by the kit's `Icon`
+ * and once by its `SvgIcon`, in every panel; an icon the SDK adds without all three fails here.
+ */
+for (const ui of ['default-ui', 'vs-code-ui']) {
+  test(`${ui}-icons--variants draws every drawn icon in every variant in every theme`, async ({page, theme}) => {
+    await page.goto(
+      new URL(`iframe.html?id=${ui}-icons--variants&viewMode=story&globals=theme:${theme}`, process.env.PROJECTIONS_STORYBOOK_URL).href,
+    )
+    const panels = page.locator('[data-icon-panel]')
+    await expect(panels.first()).toBeVisible()
+    for (const panel of await panels.all()) {
+      expect(
+        await panel.locator('[data-gallery-icon]').evaluateAll(rows => rows.map(row => row.getAttribute('data-gallery-icon'))),
+      ).toEqual([...variantIconNames])
+    }
+    await expect(page.locator('.pk-svg-icon:not(:has(rect))')).toHaveCount(0)
+    const cells = await page.locator('[data-gallery-variant]').evaluateAll((elements): VariantCell[] =>
+      elements.map(cell => {
+        const name = cell.closest('[data-gallery-icon]')?.getAttribute('data-gallery-icon') ?? ''
+        const asked = cell.getAttribute('data-gallery-variant') ?? ''
+        const size = cell.getAttribute('data-gallery-size') ?? ''
+        const svg = cell.querySelector('.pk-svg-icon')
+        if (svg) {
+          // White where the icon paints; a black layer cuts the glyph out of the one under it.
+          const images = svg.querySelectorAll('mask image').length
+          const white = svg.querySelectorAll('mask image[filter]').length
+          const composite = white < images ? 'exclude' : 'add'
+          const width = svg.querySelector('rect')?.getBoundingClientRect().width ?? 0
+          const drawn = svg.getAttribute('data-icon-variant') ?? ''
+          return {name, variant: drawn === asked ? drawn : `${asked} drawn ${drawn}`, size, layers: images, composite, width}
+        }
+        const icon = cell.querySelector('[data-icon]')
+        if (!icon) return {name, variant: asked, size, layers: 0, composite: '', width: 0}
+        const style = getComputedStyle(icon)
+        const drawn = icon.getAttribute('data-icon-variant') ?? ''
+        return {
+          name,
+          variant: drawn === asked ? drawn : `${asked} drawn ${drawn}`,
+          size,
+          layers: style.maskImage.split('url(').length - 1,
+          composite: [...new Set(style.maskComposite.split(/,\s*/u))].join(','),
+          width: icon.getBoundingClientRect().width,
+        }
+      }),
+    )
+    // Each panel, each icon, each variant: its sizes and the SVG icon, every one drawn.
+    const perVariant = await page
+      .locator('[data-icon-panel]')
+      .first()
+      .locator('tbody tr')
+      .first()
+      .locator('[data-gallery-variant="bare"]')
+      .count()
+    expect(perVariant).toBeGreaterThan(1)
+    expect(cells.length).toBe((await panels.count()) * variantIconNames.length * iconVariants.length * perVariant)
+    expect(
+      cells.filter(cell => cell.layers !== variantMasks[cell.variant]?.layers || cell.composite !== variantMasks[cell.variant]?.composite),
+    ).toEqual([])
+    expect(cells.filter(cell => cell.width === 0)).toEqual([])
+    for (const name of variantIconNames) {
+      expect(new Set(cells.filter(cell => cell.name === name).map(cell => cell.variant)), name).toEqual(new Set(iconVariants))
+    }
+  })
+}
+
+/**
+ * A host may set a drawn icon's token to `none`. Its outline `SvgIcon` then draws only the ring, at full size as
+ * icons.css does, never the ring taken for the glyph and scaled.
+ */
+test('an outline SvgIcon whose glyph token is none draws its ring at full size', async ({page, theme}) => {
+  await page.addInitScript(() =>
+    document.addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style')
+      style.textContent = ':root { --projections-icon-added: none !important; }'
+      document.head.append(style)
+    }),
+  )
+  await page.goto(
+    new URL(`iframe.html?id=default-ui-icons--variants&viewMode=story&globals=theme:${theme}`, process.env.PROJECTIONS_STORYBOOK_URL).href,
+  )
+  const icon = page.locator('[data-gallery-icon="added"] [data-gallery-variant="outline"][data-gallery-size="svg"] .pk-svg-icon').first()
+  await expect(icon.locator('mask image')).toHaveCount(1)
+  expect(await icon.locator('mask image').getAttribute('width')).toBe('1')
+})
 
 /** Every computed style of the story's page: the document, the body and each element the story rendered. */
 const pageStyles = (page: Page) =>

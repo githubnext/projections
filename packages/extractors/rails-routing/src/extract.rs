@@ -242,6 +242,7 @@ impl<'c> Routing<'c> {
 
 /// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`crate::defaults`].
 pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
+    passes.check()?;
     let mut routing = Routing::new(cx);
     for pass in &passes.0 {
         pass.run(&mut routing)?;

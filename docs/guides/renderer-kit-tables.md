@@ -36,7 +36,8 @@ export function View(props: RendererProps) {
   stands for more than one entity or relationship (one whose cells are
   relationships, say) lists the other IDs in its `aliases`, its
   `data-entity-aliases`: the host's hover, selection and filter of an alias find
-  the row, and the renderer checks count each alias as drawn by it.
+  the row, the renderer checks count each alias as drawn by it, and the Changes
+  scope keeps the row when it shows any of its IDs.
 - **Sorting** — Every sortable column header is a button (with `aria-sort` on
   the active column) that toggles sort direction. Configure sorting with
   `sort: 'number' | 'string' | (a, b) => number | false`. Strings use natural

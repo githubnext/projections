@@ -86,10 +86,11 @@ Some points to keep in mind:
 
 The same revision gives the same extraction, in the same order. That's what lets
 a comparison show real changes rather than noise. The baseline: sort every
-collection by a stable key, and never read the clock, the network, random
-numbers or anything in the environment that doesn't describe the code.
-`projections check` reruns an extraction and warns, naming what varied, and CI
-holds built-ins to it with `--strict-determinism`.
+collection by a stable key, and never read the clock, random numbers, the
+network (outside a [declared live mode](#no-network-by-default)) or anything in
+the environment that doesn't describe the code. `projections check` reruns an
+extraction and warns, naming what varied, and CI holds built-ins to it with
+`--strict-determinism`.
 
 Where something legitimately isn't fixed by the files alone, say so explicitly
 rather than hiding it or dropping it. Each mechanism has its contract:
@@ -145,14 +146,14 @@ library.
 
 ## Language and layout
 
-Every built-in is a Rust crate under `packages/extractors/`. Look at
+Every built-in's entry is a Rust crate under `packages/extractors/`. Look at
 `sql-schema`, `graphql-schema`, `prisma-schema` and `rails-schema` as models:
 
 <!-- prettier-ignore -->
 | Path | Holds |
 |---|---|
 | `packages/extractors/<id>/` | The built-in itself, crate `projections-extractor-<id>`: `src/lib.rs` (its descriptor, trust rule, relevance and `collect`), `README.md` and `tests/` with `tests/fixtures/` |
-| `packages/extractors/<library>/` | Its public library: the reader, the model, the named passes and the default composition, with crate documentation and `tests/extend.rs` |
+| Its public library | The reader, the model, the named passes and the default composition, with an extension conformance test: a Rust crate under `packages/extractors/<library>/` (with `tests/extend.rs`), a Go package in the [Go SDK module](../../packages/extractors/sdk-go/README.md), or an export of `@githubnext/projections-sdk` |
 | `packages/extractors/<id>/helper/`, or a shared `*-support` crate | A program in the ecosystem's language, when the source of truth is the ecosystem's runtime |
 | `.built-ins/extractors/<id>.yaml` | Its declaration: library, entry, composition and conformance test |
 
@@ -292,14 +293,20 @@ Declare its class truthfully: `Pure` only when the files alone decide the
 output, since a pure extraction is cached by Git tree and reused forever. Keep
 absolute paths and temporary directories out of the output too.
 
-### No network
+### No network by default
 
-A built-in never reaches the network. It reads the dependencies the project
-already installed, not a registry's latest, and its helpers never download
-anything. Its tests run offline. If the ecosystem's tool would fetch something,
-run it in a mode that doesn't. When what it would fetch isn't installed, fail
-with a message that names it and says to run the projection after the project's
-install step.
+A new built-in reads nothing from the network by default. It reads the
+dependencies the project already installed, not a registry's latest, and its
+helpers never download anything. Its tests run offline. If the ecosystem's tool
+would fetch something, run it in a mode that doesn't. When what it would fetch
+isn't installed, fail with a message that names it and says to run the
+projection after the project's install step.
+
+Some answers only a live service has: `azure-what-if`'s `templateFile` mode asks
+Azure what a deployment would change. A mode like that runs only with `--trust`,
+says in its input's description that it contacts the service, and sits beside a
+mode that reads a saved result instead
+([its page](../builtins/extractors/azure-what-if.md)).
 
 ### Caches and limits
 
@@ -311,8 +318,11 @@ a verified per-user cache ([caches](../runner/caches.md)). The per-projection
 definition's `execution.timeoutMs` covers the extractor and every tool it runs,
 and an extraction's size is capped
 ([extraction size](../runner/execution.md#extraction-size)). A built-in that
-compiles the project should propose a larger timeout through its descriptor's
-`template_execution`.
+compiles the project or runs a slow tool needs a larger default timeout: set it
+in its entry in the catalog's `registry!`
+([`catalog/src/lib.rs`](../../packages/extractors/catalog/src/lib.rs)), which
+applies whenever a definition sets no `execution.timeoutMs`, sized for a first
+run on a cold cache.
 
 ### Failures, warnings and diagnostics
 
@@ -441,8 +451,9 @@ A pull request that adds a built-in extractor merges when it has:
       section explaining why it reads the source itself and what that misses.
 - [ ] Errors for anything missing from the CI job (an install, a build) that say
       the projection ran too early, and what it needs to run after.
-- [ ] A Rust entry crate and a public library crate, with a helper in the
-      ecosystem's language only where its runtime is the source of truth.
+- [ ] A Rust entry crate and a public, typed library (a Rust crate, a Go SDK
+      package or an SDK export), with a helper in the ecosystem's language only
+      where its runtime is the source of truth.
 - [ ] A decomposable design: named passes, a default composition, a conformance
       test, an `## Extending` README section and its `.built-ins/` declaration
       (`npm run check:built-ins` passes).
@@ -452,9 +463,9 @@ A pull request that adds a built-in extractor merges when it has:
 - [ ] A truthful descriptor: trust, access, determinism, detection, relevance
       and the programs it runs.
 - [ ] Deterministic output, with anything that varies declared (its determinism
-      class, `volatile` data, generated values); no network access and no silent
-      fallbacks: clear failures, warnings for what it skipped and an absent
-      extraction for a missing subject.
+      class, `volatile` data, generated values); no network access by default
+      and no silent fallbacks: clear failures, warnings for what it skipped and
+      an absent extraction for a missing subject.
 - [ ] Synthetic fixtures at two revisions, golden output for every fixture,
       input and error, and its place in the shared suites and its renderer's
       scenarios.

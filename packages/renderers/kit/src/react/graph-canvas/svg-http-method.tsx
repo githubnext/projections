@@ -1,5 +1,5 @@
 // A request method's pill in an SVG card (`SvgHttpMethod`), as `HttpMethod` draws one in HTML.
-import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
+import {changedValue, identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import {svgMethodMetrics as m} from '../../constants.js'
 import {capMiddle} from '../../constants/react.js'
 import {chipEdge} from '../../constants/chips.js'
@@ -39,6 +39,8 @@ export function SvgHttpMethod({
   replaced?: 'added' | 'removed' | undefined
   textScale?: number
 }) {
+  // Wholly faded out (a relabeled card's other title at an endpoint), it isn't drawn: an empty group would still be read.
+  if (opacity === 0) return null
   const width = svgMethodWidth(method, textScale)
   const top = pillTop(baseline, textScale)
   const faded = opacity === undefined ? {} : {opacity}
@@ -79,7 +81,8 @@ function pillTop(baseline: number, textScale: number): number {
 /**
  * A method that changed, as `HttpMethod` draws one with `was`: the old method's change pill (struck through), the kit's
  * change arrow and the new method's change pill, a gap (`svgMethodMetrics.gap`) between each, from `x` on the line whose
- * baseline is `baseline`; `changedMethodRoom` measures the room. A held pane shows its own side's method alone.
+ * baseline is `baseline`; `changedMethodRoom` measures the room. Marked as a changed value, as `SvgValueChange` is, so
+ * the `changes-shown` check finds the change. A held pane shows its own side's method alone.
  */
 export function SvgHttpMethodChange({
   was,
@@ -101,7 +104,7 @@ export function SvgHttpMethodChange({
   const shaft = pillTop(baseline, textScale) + Math.round(m.height / 2 - changeArrowGlyph.centre) + changeArrowGlyph.centre
   const paths = changeArrowPaths(arrow, shaft)
   return (
-    <g className="pk-svg-http-verb-change">
+    <g className="pk-svg-http-verb-change" {...changedValue}>
       <SvgHttpMethod method={was} x={x} baseline={baseline} textScale={textScale} replaced="removed" />
       <g className="pk-svg-change-arrow" aria-hidden="true">
         <path d={paths.shaft} />

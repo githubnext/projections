@@ -87,6 +87,11 @@ test("in SVG a method is a pill and its text, centred on the capitals of the lin
     html(createElement('svg', null, createElement(SvgHttpMethod, {method: 'GET', x: 0, baseline: 0, change: 'removed'}))),
     /data-change="removed"/u,
   )
+  // A relabeled card's other title, wholly faded out at an endpoint, draws no pill, not even an empty group.
+  assert.equal(
+    html(createElement('svg', null, createElement(SvgHttpMethod, {method: 'GET', x: 0, baseline: 0, opacity: 0}))),
+    '<svg></svg>',
+  )
 })
 
 test('a method that changed is its old change pill struck through, the change arrow, then its new one', () => {
@@ -101,6 +106,8 @@ test('a method that changed is its old change pill struck through, the change ar
     ],
   )
   assert.match(markup, /<g class="pk-svg-change-arrow" aria-hidden="true"><path d="M[\d.]+ [\d.]+H/u)
+  // A changed value, as the `changes-shown` check finds one: a method-only change has no struck or added text besides.
+  assert.match(markup, /<g class="pk-svg-http-verb-change" data-projections-changed-value="">/u)
   // The new pill starts past the old one, the arrow and a gap each side of it, inside the room the label keeps.
   const lefts = [...markup.matchAll(/<rect class="pk-svg-chip-fill" x="([\d.]+)"/gu)].map(([, x]) => Number(x))
   assert.ok(lefts[1] > lefts[0] && lefts[1] < changedMethodRoom('GET', 'HEAD') * 7.5, markup)

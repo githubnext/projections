@@ -81,16 +81,25 @@ const listeners = new Set<() => void>()
 
 const isKinds = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string')
 
-function stored(key: string): readonly string[] {
+/** What storage holds under `key`, or that it can't be read (a sandboxed frame), which a page then does without. */
+type Stored = {readable: true; kinds: readonly string[]} | {readable: false}
+
+function storedKinds(key: string): Stored {
   try {
     const text = (globalThis.localStorage as Storage | undefined)?.getItem(storageKey(key))
     const value: unknown = text ? JSON.parse(text) : undefined
-    return isKinds(value) ? value.slice(-rememberedNoticeKinds) : none
+    return {readable: true, kinds: isKinds(value) ? value.slice(-rememberedNoticeKinds) : none}
   } catch {
-    // Storage that throws (a sandboxed frame) or holds something else remembers nothing.
-    return none
+    return {readable: false}
   }
 }
+
+const stored = (key: string): readonly string[] => {
+  const read = storedKinds(key)
+  return read.readable ? read.kinds : none
+}
+/** Kinds dismissed on this page that storage refused to keep, by key: kept beside what storage holds. */
+const unsaved = new Map<string, readonly string[]>()
 
 /** The kinds dismissed under `memory`, the same array until they change. */
 function dismissedKinds({key, storage}: NoticeMemory): readonly string[] {
@@ -103,19 +112,28 @@ function dismissedKinds({key, storage}: NoticeMemory): readonly string[] {
   return kinds
 }
 
+/**
+ * What a new dismissal adds to: what storage holds when it can be read, which other tabs may have added to since this
+ * page read it, with what this page dismissed but couldn't save; else what this page remembers.
+ */
+function remembering(memory: NoticeMemory): readonly string[] {
+  const saved: Stored = memory.storage === 'local' ? storedKinds(memory.key) : {readable: false}
+  if (!saved.readable) return dismissedKinds(memory)
+  const local = unsaved.get(memory.key) ?? none
+  return [...saved.kinds.filter(kind => !local.includes(kind)), ...local]
+}
+
 /** Remembers `kinds` as dismissed under `memory`, the latest `rememberedNoticeKinds`, and tells every view. */
 export function dismissNoticeKinds(memory: NoticeMemory, kinds: readonly string[]): void {
-  // What another tab saved since this one read storage is kept too.
-  const cached = dismissedKinds(memory)
-  const saved = memory.storage === 'local' ? stored(memory.key) : none
-  const before = [...saved, ...cached.filter(kind => !saved.includes(kind))]
-  const after = [...before.filter(kind => !kinds.includes(kind)), ...kinds].slice(-rememberedNoticeKinds)
+  const after = [...remembering(memory).filter(kind => !kinds.includes(kind)), ...kinds].slice(-rememberedNoticeKinds)
   remembered.set(`${memory.storage}:${memory.key}`, after)
   if (memory.storage === 'local') {
     try {
       globalThis.localStorage.setItem(storageKey(memory.key), JSON.stringify(after))
+      unsaved.delete(memory.key)
     } catch {
       // Kept for this page only.
+      unsaved.set(memory.key, after)
     }
   }
   for (const listener of listeners) listener()

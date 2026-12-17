@@ -69,6 +69,12 @@ test('dismissals are kept in storage across pages, the latest few, and for the p
       'notices:other-tab',
       'notices:c',
     ])
+    // With the history full, another tab's newer dismissals are kept and the oldest go first.
+    const full = Array.from({length: 24}, (_, index) => `notices:full-${index}`)
+    for (const kind of full) dismissNoticeKinds({key: 'full', storage: 'local'}, [kind])
+    items.set('projections:dismissed-notices:full', JSON.stringify([...full.slice(1), 'notices:full-24']))
+    dismissNoticeKinds({key: 'full', storage: 'local'}, ['notices:full-25'])
+    assert.deepEqual(JSON.parse(items.get('projections:dismissed-notices:full')), [...full.slice(2), 'notices:full-24', 'notices:full-25'])
     for (let index = 0; index < 40; index++) dismissNoticeKinds({key: 'many', storage: 'local'}, [`notices:${index}`])
     const many = JSON.parse(items.get('projections:dismissed-notices:many'))
     assert.ok(many.length < 40 && many.at(-1) === 'notices:39', String(many.length))

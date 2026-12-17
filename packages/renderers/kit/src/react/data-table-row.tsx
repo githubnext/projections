@@ -236,7 +236,7 @@ function HeadingCell<T>({
 }: {
   row: TableRow<T>
   align: TableAlign
-  /** The column's marks on its cells: `data-wrap`, `data-surface` and `data-divider`. */
+  /** The column's marks on its cells: `data-wrap`, `data-tint` and `data-divider`. */
   marks: Record<string, string>
   status: boolean
   emphasis: number

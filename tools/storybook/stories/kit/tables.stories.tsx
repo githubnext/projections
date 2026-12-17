@@ -8,7 +8,7 @@ import {KitPanels, type KitView} from '../../src/kit-panels.js'
  * side by side: a column of value lists that wraps within the width the table has to spare (`wrap`), so the columns
  * after it stay in view; rows in groups (`group`), each group's heading once above its rows; and each row's status as
  * an icon at the end of its heading (`statusPlacement="heading"`) in place of the Change column; and peer columns that
- * share one width (`width: 'equal'`), centred, one on a quiet surface and one after a divider.
+ * share one width (`width: 'equal'`), centred, one tinted and one after a divider.
  */
 const meta = {
   title: 'Renderer kit/Tables',
@@ -245,7 +245,7 @@ const deploymentColumns: DataTableColumn<Deployment>[] = [
   {id: 'service', label: 'Service', value: row => row.service, font: 'code'},
   {id: 'staging', label: 'Staging', value: row => row.staging, font: 'code', width: 'equal', align: 'center', divider: true},
   {id: 'production', label: 'Production', value: row => row.production, font: 'code', width: 'equal', align: 'center'},
-  {id: 'canary', label: 'Canary', value: row => row.canary, font: 'code', width: 'equal', align: 'center', surface: 'inset'},
+  {id: 'canary', label: 'Canary', value: row => row.canary, font: 'code', width: 'equal', align: 'center', tint: true},
 ]
 
 export const ColumnLayout: Story = {

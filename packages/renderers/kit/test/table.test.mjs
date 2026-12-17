@@ -165,7 +165,7 @@ test("columns that share a width take the spare width between them; a column's a
   const layout = [
     {...columns[0]},
     {...columns[1], width: 'equal', align: 'center', divider: true},
-    {...columns[2], width: 'equal', surface: 'inset'},
+    {...columns[2], width: 'equal', tint: true},
   ]
   // The first column fits its content beside them, and no spare track follows: the shared columns take it.
   assert.equal(tableTracks(layout, false), 'fit-content(var(--pk-table-fit-max)) minmax(min-content, 1fr) minmax(min-content, 1fr)')
@@ -176,9 +176,9 @@ test("columns that share a width take the spare width between them; a column's a
   const heading = table({columns: layout, statusPlacement: 'heading'})
   assert.equal(heading.match(/role="columnheader"[^>]*data-align="center"[^>]*data-divider=""/gu)?.length, 1)
   assert.equal(heading.match(/role="cell" class="pk-table-cell" data-align="center" data-divider=""/gu)?.length, rows.length)
-  // The surface is the body cells' only; the column reaches the frame's right edge, with no Change column after it.
-  assert.equal(heading.match(/data-surface="inset" data-frame-end=""/gu)?.length, rows.length)
-  assert.doesNotMatch(heading, /role="columnheader"[^>]*data-surface/u)
+  // The tint is the body cells' only; the column reaches the frame's right edge, with no Change column after it.
+  assert.equal(heading.match(/data-tint="" data-frame-end=""/gu)?.length, rows.length)
+  assert.doesNotMatch(heading, /role="columnheader"[^>]*data-tint/u)
   assert.doesNotMatch(table({columns: layout}), /data-frame-end/u)
   // The first column's leading edge is the frame's: it draws no divider.
   assert.doesNotMatch(table({columns: [{...columns[0], divider: true}, columns[1]]}), /data-divider/u)

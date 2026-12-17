@@ -137,14 +137,14 @@ export function wrapMark(column: {wrap?: boolean | undefined}): {'data-wrap'?: '
 }
 
 /**
- * A column's own marks on its cells (`DataTableColumn.surface`, `divider`): its quiet surface (`data-surface`, body
- * cells only), marked `data-frame-end` where the column reaches the frame's right edge (`atEnd`), whose edge its cells
- * then draw over their surface (table-columns.css); and the line at its leading edge (`data-divider`). The first column
- * draws no divider: its leading edge is the frame's.
+ * A column's own marks on its cells (`DataTableColumn.tint`, `divider`): its tint (`data-tint`, body cells only),
+ * marked `data-frame-end` where the column reaches the frame's right edge (`atEnd`), whose edge its cells then draw over
+ * their tint (table-columns.css); and the line at its leading edge (`data-divider`). The first column draws no divider:
+ * its leading edge is the frame's.
  */
-export function columnMarks(column: {surface?: 'inset' | undefined; divider?: boolean | undefined}, index: number, atEnd: boolean) {
-  const surface = column.surface === undefined ? {} : {'data-surface': column.surface, ...(atEnd ? {'data-frame-end': ''} : {})}
-  return {...surface, ...dividerMark(column, index)}
+export function columnMarks(column: {tint?: boolean | undefined; divider?: boolean | undefined}, index: number, atEnd: boolean) {
+  const tint = column.tint === true ? {'data-tint': '', ...(atEnd ? {'data-frame-end': ''} : {})} : {}
+  return {...tint, ...dividerMark(column, index)}
 }
 
 /** A column's divider at its leading edge (`DataTableColumn.divider`), on its heading and cells: none on the first. */

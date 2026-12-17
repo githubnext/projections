@@ -53,16 +53,17 @@ export interface DataTableColumn<T> extends SortableColumn<T> {
    */
   width?: 'fill' | 'fit' | 'equal'
   /**
-   * A quiet surface under the column's cells, `inset`, to set a column apart (the one a reader compares the others
-   * against, say): drawn under the frame's edges and the row's lines. A row in a change's hue (added, removed, renamed)
-   * takes no tint, so hues never sit on it, and its surface returns as the hue fades; a row drawn neutral around its
-   * changed cells keeps it.
+   * A quiet tint over the column's body cells, to set a column apart (the one a reader compares the others against,
+   * say): the header band's surface, partly, over each row's own, so the column reads as one band down the table with
+   * the stripes still showing through it, drawn under the row's lines and the frame's edges. A row in a change's hue
+   * (added, removed, renamed) takes no tint, so hues never stack on it, and the tint returns as the hue fades; a row
+   * drawn neutral around its changed cells keeps it.
    */
-  surface?: 'inset'
+  tint?: boolean
   /**
-   * A line at the column's leading edge, in the frame's edge color (stronger than the lines between rows), to divide
-   * the columns before it from those after: drawn in every row, its heading's included, under the frame's edges. The
-   * first column's leading edge is the frame's, so it draws none.
+   * A line at the column's leading edge, in the frame's edge color and twice as thick as the lines between rows, to
+   * divide the columns before it from those after: drawn in every row, its heading's included, under the frame's edges.
+   * The first column's leading edge is the frame's, so it draws none.
    */
   divider?: boolean
   /**

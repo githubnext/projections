@@ -1,6 +1,6 @@
 /*
- * A data table column's own layout (`DataTableColumn`): centred cells and heading (`align: 'center'`), a quiet surface
- * under its cells (`surface: 'inset'`) and a line at its leading edge (`divider`).
+ * A data table column's own layout (`DataTableColumn`): centred cells and heading (`align: 'center'`), a quiet tint over
+ * its cells (`tint`) and a line at its leading edge (`divider`).
  */
 
 /*
@@ -25,39 +25,51 @@
 }
 
 /*
- * A column's surface (`surface: 'inset'`): the cells' own, under the row's fill, so a hover or ring tints it as it does
- * the row, and under the row's lines and the frame's edges, which the row and the frame draw over it. A row in a
- * change's hue keeps the raised surface under its tint, so no hue is drawn on the column's: its cells' surface turns
- * from the column's to the raised one as the hue comes in (`--pk-region-amount`). A row drawn neutral around its changed
- * cells is no hued row, and keeps the column's surface. Its last row follows the frame's bottom right corner.
+ * A column's tint (`tint`): the header band's surface, partly, over the row's own (the raised surface, or a stripe's),
+ * so the column is one band down the table, darker than its rows in a light theme and lighter in a dark one, with the
+ * stripes still showing through it. It sits under the row's fill, so a hover or ring tints it as it does the row, and
+ * under the row's lines and the frame's edges, which the row and the frame draw over it. A row in a change's hue keeps
+ * its tint off, so no hue is drawn over it: the tint fades out as the hue comes in (`--emphasis`). A row drawn neutral
+ * around its changed cells is no hued row, and keeps it.
  */
-.pk .pk-table > .pk-table-row > .pk-table-cell[data-surface='inset'] {
-  --pk-table-surface: var(--inset);
-  background: linear-gradient(var(--pk-table-fill), var(--pk-table-fill)), var(--pk-table-surface);
+.pk .pk-table {
+  /* How much of the band's surface the tint lays over a row's. */
+  --pk-table-tint-amount: 40%;
 }
-.pk .pk-table > .pk-table-row.pk-region[data-change]:not(:has([data-change])) > .pk-table-cell[data-surface='inset'] {
-  --pk-table-surface: color-mix(in srgb, var(--raised) var(--pk-region-amount), var(--inset));
+.pk .pk-table > .pk-table-row > .pk-table-cell[data-tint] {
+  --pk-table-tint: color-mix(in srgb, var(--band) var(--pk-table-tint-amount), transparent);
+  background:
+    linear-gradient(var(--pk-table-fill), var(--pk-table-fill)), linear-gradient(var(--pk-table-tint), var(--pk-table-tint)),
+    var(--pk-table-surface);
+}
+.pk .pk-table > .pk-table-row.pk-region[data-change]:not(:has([data-change])) > .pk-table-cell[data-tint] {
+  --pk-table-tint: color-mix(in srgb, var(--band) calc(var(--pk-table-tint-amount) * (1 - var(--emphasis, 1))), transparent);
 }
 /*
- * A column on its surface that reaches the frame's right edge (`data-frame-end`) draws that edge itself, over its
- * surface, in place of its row's (which it covers), and follows the frame's bottom right corner in the last row, as the
- * frozen first column does its left: so the frame's edge is drawn over what fills its corner.
+ * A tinted column that reaches the frame's right edge (`data-frame-end`) draws that edge itself, over its tint, in
+ * place of its row's (which it covers), and follows the frame's bottom right corner in the last row, as the frozen first
+ * column does its left: so the frame's edge is drawn over what fills its corner.
  */
-.pk .pk-table > .pk-table-row > .pk-table-cell[data-surface='inset'][data-frame-end] {
+.pk .pk-table > .pk-table-row > .pk-table-cell[data-tint][data-frame-end] {
   margin-right: calc(-1 * var(--stroke));
   box-shadow:
     inset calc(-1 * var(--stroke)) 0 0 var(--pk-table-edge),
     var(--pk-table-lead, 0 0 transparent);
 }
-.pk .pk-table > .pk-table-row:last-child > .pk-table-cell[data-surface='inset'][data-frame-end] {
+.pk .pk-table > .pk-table-row:last-child > .pk-table-cell[data-tint][data-frame-end] {
   border-bottom-right-radius: var(--projections-radius);
 }
 
 /*
- * A column's divider (`divider`): a line at its leading edge, in the frame's edge color, in every row and its heading,
- * drawn inside the cell, so the row's lines and the frame's edges are drawn over its ends.
+ * A column's divider (`divider`): a line at its leading edge, in the frame's edge color and twice the rules' weight, in
+ * every row and its heading, drawn inside the cell, so the row's lines and the frame's edges are drawn over its ends.
+ * After the frozen first column, it takes the place of that column's own quieter line there, so the two never draw
+ * one thick line of two colors.
  */
 .pk .pk-table > .pk-table-row > .pk-table-cell[data-divider] {
-  --pk-table-lead: inset var(--stroke) 0 0 var(--pk-table-edge);
+  --pk-table-lead: inset var(--stroke-strong) 0 0 var(--pk-table-edge);
   box-shadow: var(--pk-table-lead);
+}
+.pk .pk-table[data-frozen] > .pk-table-row > .pk-table-cell:first-child:has(+ [data-divider]) {
+  box-shadow: inset var(--stroke) 0 0 var(--pk-table-edge);
 }

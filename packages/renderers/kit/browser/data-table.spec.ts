@@ -91,7 +91,7 @@ const modes: TableMode[] = [
   {diff: true, progress: 1, emphasis: 1, headingStatus: true, long: true},
   {diff: true, progress: 1, emphasis: 1, headingStatus: true, rendered: 'element'},
   {diff: false, progress: 0.25, emphasis: 0.5, headingStatus: true, rendered: 'element'},
-  // Columns that share one width, centred, one with a divider at its leading edge and one on a quiet surface: in every
+  // Columns that share one width, centred, one with a divider at its leading edge and one tinted: in every
   // mode, with the Change column or the status in the heading, and in an extraction.
   {diff: true, progress: 1, emphasis: 1, columnar: true},
   {diff: false, progress: 0.25, emphasis: 0.5, columnar: true},
@@ -822,7 +822,7 @@ test("a row's status at the end of its heading: its icon at the cell's end, its 
   expect(off.rows.every(row => row.icon === null)).toBe(true)
 })
 
-test("columns that share a width are as wide as each other, centred columns centre their values, and a column's surface and divider are its own", async ({
+test("columns that share a width are as wide as each other, centred columns centre their values, and a column's tint and divider are its own", async ({
   page: target,
 }) => {
   await target.setContent(await tablePage())
@@ -861,32 +861,58 @@ test("columns that share a width are as wide as each other, centred columns cent
     }
     // Centred, headings and values, a changed value's pills included.
     for (const cell of [...version, ...files]) expect(Math.abs(cell.offCentre), `${cell.id} ${JSON.stringify(mode)}`).toBeLessThan(1)
-    // The divider in every row, its heading's included, a line inside its leading edge; none in the files column, whose
-    // cells draw only the frame's right edge where they reach it. The surface only under the files column's body cells.
-    const leading = (shadow: string) => ` ${shadow}`.includes(' 1px 0px 0px 0px inset')
+    // The divider in every row, its heading's included, a line twice the rules' weight inside its leading edge; none in the files column, whose
+    // cells draw only the frame's right edge where they reach it. The tint only under the files column's body cells.
+    const leading = (shadow: string) => ` ${shadow}`.includes(' 2px 0px 0px 0px inset')
     expect(version.every(cell => leading(cell.shadow))).toBe(true)
     expect(files.some(cell => leading(cell.shadow))).toBe(false)
     expect(files.filter(cell => cell.id !== null).every(cell => cell.background !== 'none')).toBe(true)
     expect(version.filter(cell => cell.id !== null).every(cell => cell.background === 'none')).toBe(true)
   }
-  // In the diff a row in a change's hue takes no surface: its cell paints the raised surface under the row's tint, as
-  // the row does; an unchanged row, and a row neutral around its changed cells, keep the inset surface.
-  await target.evaluate(shown => globalThis.showTable(shown), {diff: true, progress: 1, emphasis: 1, columnar: true} satisfies TableMode)
-  const surfaces: Record<string, string> = {}
-  for (const row of await target.locator('.pk-table-row[data-entity-id]').all()) {
-    const id = (await row.getAttribute('data-entity-id')) ?? ''
-    surfaces[id] = await row
-      .locator('> :nth-child(3)')
-      .evaluate(cell => getComputedStyle(cell).getPropertyValue('--pk-table-surface').trim())
+  // The tint is one band down the column, whatever each row's own surface: in every row neutral at rest (unchanged,
+  // striped or not, or neutral around its changed cells) the tinted cell is painted darker than the plain one beside it
+  // (the light theme's band is darker than its rows), never lighter on one row and darker on the next. A row in a
+  // change's hue takes no tint: its two cells are painted alike.
+  for (const mode of [
+    {diff: true, progress: 1, emphasis: 1, columnar: true},
+    {diff: true, progress: 1, emphasis: 0, columnar: true},
+  ] satisfies TableMode[]) {
+    await target.evaluate(shown => globalThis.showTable(shown), mode)
+    await target.evaluate(() => document.fonts.ready)
+    const points = await target.evaluate(() =>
+      [...document.querySelectorAll('.pk-table-row[data-entity-id]')].map(row => {
+        const at = (index: number) => {
+          const box = row.children.item(index)?.getBoundingClientRect()
+          // Inside the cell, clear of its divider and of its centred text.
+          return box ? {x: Math.round(box.left + 6), y: Math.round(box.top + box.height / 2)} : {x: 0, y: 0}
+        }
+        return {id: row.getAttribute('data-entity-id') ?? '', plain: at(1), tinted: at(2)}
+      }),
+    )
+    const shot = await target.screenshot({fullPage: true, scale: 'css'})
+    const lightness = await target.evaluate(
+      async ([url, sampled]) => {
+        const image = new Image()
+        image.src = url
+        await image.decode()
+        const canvas = document.createElement('canvas')
+        canvas.width = image.naturalWidth
+        canvas.height = image.naturalHeight
+        const context = canvas.getContext('2d', {willReadFrequently: true})
+        if (!context) throw new Error('No canvas')
+        context.drawImage(image, 0, 0)
+        const read = ({x, y}: {x: number; y: number}) => {
+          const [r = 0, g = 0, b = 0] = context.getImageData(x, y, 1, 1).data
+          return r + g + b
+        }
+        return sampled.map(point => ({id: point.id, plain: read(point.plain), tinted: read(point.tinted)}))
+      },
+      [`data:image/png;base64,${shot.toString('base64')}`, points] as const,
+    )
+    for (const {id, plain, tinted} of lightness) {
+      const hued = mode.emphasis > 0 && id === 'events'
+      if (hued) expect(tinted, `${id} ${JSON.stringify(mode)}`).toBe(plain)
+      else expect(tinted, `${id} ${JSON.stringify(mode)}`).toBeLessThan(plain)
+    }
   }
-  const token = (name: string) =>
-    target
-      .locator('.pk')
-      .first()
-      .evaluate((root, property) => getComputedStyle(root).getPropertyValue(property).trim(), name)
-  const [raised, inset] = [await token('--raised'), await token('--inset')]
-  // The modified and renamed rows hold changed cells, so they are neutral around them.
-  expect(surfaces).toMatchObject({edges: inset, engine: inset, export: inset})
-  expect(surfaces.events).toContain('color-mix')
-  expect(raised).not.toBe(inset)
 })

@@ -55,7 +55,7 @@ export interface TableMode {
   rendered?: 'code' | 'text' | 'element'
   /**
    * The version and files columns share one width (`width: 'equal'`), centred (`align: 'center'`); the version column
-   * has a divider at its leading edge and the files column a quiet surface (`surface: 'inset'`).
+   * has a divider at its leading edge and the files column a quiet tint (`tint`).
    */
   columnar?: boolean
   /** Each row says its change at the end of its heading (`statusPlacement: 'heading'`), not in a Change column. */
@@ -299,7 +299,7 @@ function columnsOf({
   if (columnar) {
     const layout: Record<string, Partial<DataTableColumn<Package>>> = {
       version: {width: 'equal', align: 'center', divider: true},
-      files: {width: 'equal', align: 'center', surface: 'inset'},
+      files: {width: 'equal', align: 'center', tint: true},
     }
     return columns.map(column => ({...column, ...layout[column.id]}))
   }

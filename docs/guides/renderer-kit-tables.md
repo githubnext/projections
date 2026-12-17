@@ -34,12 +34,14 @@ export function View(props: RendererProps) {
   whatever their headings say, and take the width the table has to spare between
   them; the other `fill` columns then fit their content. A table has one set of
   them. `align: 'center'` centres a column's cells and heading, for short marks
-  read down the column. `surface: 'inset'` sets a column apart on a quiet
-  surface, under the rows' lines and the frame's edges; a row in a change's hue
-  (added, removed, renamed) takes no surface, so no hue is drawn on it, while a
-  row neutral around its changed cells keeps it. `divider: true` draws a line at
-  a column's leading edge in the frame's edge color, in every row and its
-  heading; the first column's leading edge is the frame's.
+  read down the column. `tint: true` sets a column apart with a quiet tint of
+  the header band over each row's own surface, so it reads as one band down the
+  table with the stripes still showing through, under the rows' lines and the
+  frame's edges; a row in a change's hue (added, removed, renamed) takes no
+  tint, so hues never stack, while a row neutral around its changed cells keeps
+  it. `divider: true` draws a line at a column's leading edge in the frame's
+  edge color, twice the rules' weight, in every row and its heading; the first
+  column's leading edge is the frame's.
 - **Rows** — Pass `model.entities` or any compatible `TableRow` list (`id`,
   `before`, `after`, `status`). Each row is a ring unit with `data-entity-id`,
   and its first cell serves as the select button. `tone(item)` gives a row a

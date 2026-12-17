@@ -119,6 +119,15 @@ fn a_url_s_password_goes_whole_wherever_the_url_is_written() {
             r#"url = "https://${ var.user }:dummy pass@example.test/x""#,
             r#""https://example.test/x""#,
         ),
+        (r#"url = "https:user:dummy pass@example.test/x""#, r#""https:example.test/x""#),
+        (
+            r#"url = "https://${replace(var.u, "} ", "")}:dummy pass@example.test/x""#,
+            r#""https://example.test/x""#,
+        ),
+        (
+            r#"url = "${lower("https://user:dummy pass@example.test/x")}""#,
+            r#""${lower("https://example.test/x")}""#,
+        ),
     ] {
         let values = block_values(&format!("{source}\n"));
         let written = values.values().next().unwrap();

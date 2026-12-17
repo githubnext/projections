@@ -72,6 +72,89 @@ pub fn template_url_without_credentials(url: &str) -> Cow<'_, str> {
     )
 }
 
+/// [`template_without_credentials`] for a template language's value that may be one URL, such as an HCL string: when it
+/// reads as a single URL whose only whitespace outside template elements is in its password (after the user
+/// information's `:`), the one place a URL parser reads past one, it is cleaned as one
+/// ([`template_url_without_credentials`]), so the whole password goes. Otherwise it is running text, so text that only
+/// starts with a link (`https://docs.example.test contact ops@example.test`) keeps its other words.
+pub fn template_value_without_credentials(value: &str) -> Cow<'_, str> {
+    let url = template_url_without_credentials(value);
+    if one_url(value, &url) {
+        url
+    } else {
+        template_without_credentials(value)
+    }
+}
+
+/// Whether `value` is one URL, given `cleaned`, it cleaned as one: it starts with a URL (after at most a transport,
+/// `git::`), and its first whitespace outside a template element, if any, is in that URL's password, and `cleaned` has
+/// none.
+fn one_url(value: &str, cleaned: &str) -> bool {
+    let reading = Reading {
+        running: false,
+        templates: true,
+    };
+    let first = value
+        .char_indices()
+        .filter(|(_, c)| *c == ':')
+        .find_map(|(colon, _)| authority(value, colon, reading));
+    let Some(Authority { scheme, host, .. }) = first else {
+        return false;
+    };
+    let transport = value[..scheme].chars().all(|c| c.is_ascii_alphanumeric() || "+.-:".contains(c));
+    match outer_space(value) {
+        None => transport,
+        Some(space) => {
+            let user = value[host..space.max(host)].split(AUTHORITY_ENDS).next().unwrap_or_default();
+            transport && space > host && user.contains(':') && outer_space(cleaned).is_none()
+        }
+    }
+}
+
+/// Where `text`'s first whitespace outside a template element is, if it has one.
+fn outer_space(text: &str) -> Option<usize> {
+    let mut at = 0;
+    while let Some(c) = text[at..].chars().next() {
+        if TEMPLATES.iter().any(|open| text[at..].starts_with(open))
+            && let Some(end) = template_end(text, at)
+        {
+            at = end;
+            continue;
+        }
+        if c.is_whitespace() {
+            return Some(at);
+        }
+        at += c.len_utf8();
+    }
+    None
+}
+
+/// A URL found in a text: where its scheme starts, where its authority starts, and whether it is HTTP(S).
+struct Authority {
+    scheme: usize,
+    host: usize,
+    web: bool,
+}
+
+/// The URL whose scheme ends at the `:` at `colon`, if one does. Web URL parsers skip any slashes or backslashes before
+/// an HTTP(S) authority, and in a value that is one URL they ignore tabs and line breaks, so these do too.
+fn authority(text: &str, colon: usize, reading: Reading) -> Option<Authority> {
+    let scheme = scheme(&text[..colon])?;
+    let web = web_scheme(scheme);
+    let ignored = |c: char| !reading.running && matches!(c, '\t' | '\n' | '\r');
+    let after = &text[colon + 1..];
+    let rest = if web {
+        after.trim_start_matches(|c: char| WEB_SLASHES.contains(&c) || ignored(c))
+    } else {
+        after.trim_start_matches(ignored).strip_prefix("//")?
+    };
+    Some(Authority {
+        scheme: colon - scheme.len(),
+        host: text.len() - rest.len(),
+        web,
+    })
+}
+
 /// How a text is read: whether whitespace ends a URL in it (running text), and whether `${…}` and `%{…}` in it are
 /// template elements.
 #[derive(Clone, Copy)]
@@ -89,15 +172,7 @@ fn clean(text: &str, reading: Reading) -> Cow<'_, str> {
         // The search resumes after this colon, so a URL that follows with nothing between (`…@one.test,https://…`)
         // is cleaned too.
         from = colon + 1;
-        let Some(scheme) = scheme(&text[..colon]) else {
-            continue;
-        };
-        let web = web_scheme(scheme);
-        let host = if web {
-            from + text[from..].len() - text[from..].trim_start_matches(WEB_SLASHES).len()
-        } else if text[from..].starts_with("//") {
-            from + "//".len()
-        } else {
+        let Some(Authority { host, web, .. }) = authority(text, colon, reading) else {
             continue;
         };
         if host < copied {
@@ -214,7 +289,10 @@ fn web_scheme(scheme: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{template_url_without_credentials, template_without_credentials, url_without_credentials, without_credentials};
+    use super::{
+        template_url_without_credentials, template_value_without_credentials, template_without_credentials, url_without_credentials,
+        without_credentials,
+    };
     use std::borrow::Cow;
 
     #[test]
@@ -373,6 +451,42 @@ mod tests {
             url_without_credentials("https://user:a${@example.test/x}"),
             "https://example.test/x}"
         );
+    }
+
+    #[test]
+    fn a_single_url_ignores_tabs_and_line_breaks_before_its_authority() {
+        assert_eq!(
+            url_without_credentials("https:\t//user:pw@example.test/x"),
+            "https:\t//example.test/x"
+        );
+        assert_eq!(
+            url_without_credentials("git+https:\n//canary@example.test/x"),
+            "git+https:\n//example.test/x"
+        );
+        assert_eq!(url_without_credentials("ssh:\r//user:pw@example.test"), "ssh:\r//example.test");
+    }
+
+    #[test]
+    fn a_value_that_is_one_url_loses_a_password_with_a_space_in_it() {
+        for (text, expected) in [
+            ("https://user:dummy pass@example.test/repo", "https://example.test/repo"),
+            ("git::https://user:dummy pass@example.test/m.git", "git::https://example.test/m.git"),
+            ("https:user:dummy pass@example.test/x", "https:example.test/x"),
+            (
+                r#"https://${replace(var.u, "} ", "")}:dummy pass@example.test/x"#,
+                "https://example.test/x",
+            ),
+            ("https://${ var.user }:dummy pass@example.test/x", "https://example.test/x"),
+        ] {
+            assert_eq!(template_value_without_credentials(text), expected, "{text}");
+        }
+        for text in [
+            "https://docs.example.test contact ops@example.test",
+            "see https://user:dummy pass@example.test/x",
+            "https://example.test/a b@c",
+        ] {
+            assert!(template_value_without_credentials(text).contains(' '), "{text}");
+        }
     }
 
     #[test]

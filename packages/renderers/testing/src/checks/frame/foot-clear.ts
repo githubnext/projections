@@ -19,6 +19,9 @@ const revealFix =
 /** The kit's zoom action (`zoomControls`), which `foot-clear` takes to zoom a fitted drawing in. */
 const zoomIn = 'zoom-in'
 
+/** The band the host keeps at the foot, CSS px: the bar, the gap it floats above the edge, and as much again above it. */
+const footInset = footBar.height + footBar.lift + footBar.lift
+
 /**
  * The theme tokens of a host that floats a summary bar over the foot of a frame `width` wide and `height` tall: the
  * band it keeps below the content (`stage-inset-bottom`, the bar and twice its lift) and the bar's rectangle across the
@@ -26,7 +29,7 @@ const zoomIn = 'zoom-in'
  */
 function footTokens(width: number, height: number): Record<string, string> {
   const y = height - footBar.lift - footBar.height
-  return {'stage-inset-bottom': `${footBar.height + 2 * footBar.lift}px`, 'stage-cover': `0 ${y} ${width} ${footBar.height}`}
+  return {'stage-inset-bottom': `${footInset}px`, 'stage-cover': `0 ${y} ${width} ${footBar.height}`}
 }
 
 /** The diff when the renderer offers one, else the mode a host presents a comparison in; an extraction as it is. */
@@ -76,7 +79,12 @@ async function revealFailures(driver: CheckDriver, where: string): Promise<strin
   await driver.measure('settle')
   const {bottom, foot} = await driver.measure<RevealedItem>('revealed', target.id)
   await driver.select(null)
-  if (bottom === undefined || bottom === null || foot === undefined || bottom <= foot + frameSlack) return []
+  if (bottom === null) {
+    return [
+      `${where}, selecting "${target.id}" from the host leaves nothing drawn for it, so it isn't revealed at all; keep the selected item drawn, and ${revealFix}`,
+    ]
+  }
+  if (bottom === undefined || foot === undefined || bottom <= foot + frameSlack) return []
   return [
     `${where}, selecting "${target.id}" from the host (ending ${target.bottom}px from the frame's top, under its foot) ` +
       `leaves it ending ${bottom}px from the top, ${Math.round(bottom - foot)}px under what the host overlays below ${foot}px; ${revealFix}`,
@@ -89,6 +97,14 @@ async function frameFailures(driver: CheckDriver, where: string): Promise<{failu
   const rest = await driver.measure<FootClearMeasurement>('footClear')
   const failures: string[] = []
   const notes: string[] = []
+  // Without the band it was sent, the frame's foot can't be told from its end: nothing measured would mean anything.
+  if (Math.abs(rest.inset - footInset) > frameSlack) {
+    const failure =
+      `${where}, the frame was sent a stage-inset-bottom of ${footInset}px but its document reads ${rest.inset}px ` +
+      '(--projections-stage-inset-bottom), so what the host overlays at its foot is unknown: a check driver passes ' +
+      "load's tokens to the frame (StageLoad.tokens), and a renderer keeps the host's theme tokens on its root."
+    return {failures: [failure], drawn: true, notes}
+  }
   if (rest.fitted === undefined) {
     await driver.measure('scrollStage', 'end')
     await driver.measure('settle')

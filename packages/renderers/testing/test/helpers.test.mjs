@@ -2125,6 +2125,15 @@ test('foot-clear names content under the foot, zooms a fitted drawing in and rev
   })
   assert.equal(unzoomed.status, 'pass')
   assert.match(unzoomed.details[0], /wasn't zoomed in until it scrolls/u)
+  // A selected item that is no longer drawn isn't revealed: fails rather than passing for want of a measurement.
+  const dropped = footDriver({rest: at(900), end: at(580), target: {id: 'card:b', bottom: 620}, revealedBottom: null})
+  const [gone] = await runChecks(dropped, subject, {checks: ['foot-clear']})
+  assert.equal(gone.status, 'fail')
+  assert.match(gone.details[0], /selecting "card:b" from the host leaves nothing drawn for it/u)
+  // A frame whose document never got the band it was sent (a driver that drops `tokens`) fails, measuring nothing.
+  const [unsent] = await runChecks(footDriver({rest: at(560, {inset: 0, line: 650})}), subject, {checks: ['foot-clear']})
+  assert.equal(unsent.status, 'fail')
+  assert.match(unsent.details[0], /was sent a stage-inset-bottom of 56px but its document reads 0px/u)
   // Nothing drawn: skipped.
   const [empty] = await runChecks(footDriver({rest: {inset: 56, line}}), subject, {checks: ['foot-clear']})
   assert.equal(empty.status, 'skip')

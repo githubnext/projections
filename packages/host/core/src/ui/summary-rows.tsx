@@ -1,5 +1,5 @@
 // Where a wrapping summary bar's rows of figures start, so no separator leads a row.
-import {useLayoutEffect, useState, type RefObject} from 'react'
+import {useEffect, useLayoutEffect, useState, type RefObject} from 'react'
 import {summaryRowTolerance} from '../constants.js'
 
 /** The row starts measured for one content `key` and one `layout` (a count of width changes and font loads). */
@@ -56,7 +56,8 @@ export function useSummaryRowStarts(
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the figures' own layout is the input, read before paint
     setMeasured({key, layout, starts: measureRowStarts(element)})
   }, [active, current, key, layout, list])
-  useLayoutEffect(() => {
+  // Passive, so a `room` an ancestor holds is attached (its ref is set after this layout effect, on mount).
+  useEffect(() => {
     const element = room.current
     if (!active || !element) return undefined
     let width = element.getBoundingClientRect().width

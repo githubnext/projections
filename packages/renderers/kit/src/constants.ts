@@ -33,17 +33,29 @@ export const proseDiffMaxTokens = 2000
 export const listPairComparisons = 4000
 
 /**
- * How much crossing work one routing pass spends polishing its routes, in samples walked (`crossingWork.walked`: both
- * routes' samples for each pair whose bounds meet): a corridor between cards, tracks ordered to cross least,
+ * How much crossing work each routing pass may spend polishing its routes, in samples walked (`crossingWork.walked`:
+ * both routes' samples for each pair whose bounds meet): a corridor between cards, tracks ordered to cross least,
  * converging routes untangled, trunks swapped and hidden lines moved off. Each weighs a route against the others it
  * may cross, so around hubs hundreds of long routes share (a module every example calls, a variable every resource
  * reads) the work grows with the square of their routes, and a graph of thousands of relationships took minutes.
- * Past it, the routes not yet built take one S where it is clear and ELK's course elsewhere, runs sharing a gap still
- * take tracks of their own in the rule's order, and the gap still grows for them: every route is drawn, with less
- * polish. The heaviest graphs the kit lays out in full (a monorepo's 592 imports, a hub-heavy module graph) walk at
- * most about half of it.
+ * Past its own budget, a pass leaves the routes as they are: routes it builds take one S where it is clear and ELK's
+ * course elsewhere, runs sharing a gap still take tracks of their own in the rule's order, and the gap still grows for
+ * them. Every route is drawn, with less polish. Each pass has a budget of its own (`separate` one for each time it
+ * runs), so one that spends more never starves the passes after it; together they come to the 300 million samples
+ * routing once shared. Each sits well above the most its pass spends drawing any scenario the renderers draw,
+ * measured in the browser (in millions: build 10.1, separate 33.6 and corridors 13.2, trunks 10.1 and unhide 5.2 on
+ * the large workspace, untangle 100.3 on the hub-heavy module graph; ports none), so they bound only graphs heavier
+ * than those.
  */
-export const routePolishSamples = 300_000_000
+export const passPolishSamples = {
+  ports: 2_000_000,
+  build: 20_000_000,
+  separate: 45_000_000,
+  untangle: 140_000_000,
+  corridors: 20_000_000,
+  trunks: 15_000_000,
+  unhide: 13_000_000,
+} as const
 
 /** Sample spacing, in layout units, of the routes `separateBundles` counts crossings of. */
 export const bundleSampleSpacing = 8

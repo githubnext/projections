@@ -54,3 +54,18 @@ test('a pipeline stops at the checkpoint it is told to, and calls back after eac
   assert.equal(stopped, 'widest')
   assert.deepEqual(seen, ['ports', 'build', 'separate'])
 })
+
+test('each pass polishes within a budget of its own: one that overspends never starves the next', async () => {
+  const {crossingWork} = await import('../dist/routes/crossing-work.js')
+  const polishing = {}
+  runPipeline(routingContext(converging()), {
+    after: (pass, state) => {
+      polishing[pass] ??= state.polishing()
+      // The build pass spends far past every budget routing once shared.
+      if (pass === 'build') crossingWork.walked += 1e12
+    },
+  })
+  assert.equal(polishing.build, true)
+  assert.equal(polishing.untangle, true)
+  assert.equal(polishing.unhide, true)
+})

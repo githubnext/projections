@@ -133,3 +133,6 @@ doesn't apply:
 
 Use sentence case for prose, keep data verbatim, and wrap identifiers, paths,
 IDs, and commands in code spans.
+
+To propose a new built-in extractor, see
+[contribute a built-in extractor](../guides/contribute-a-built-in-extractor.md).

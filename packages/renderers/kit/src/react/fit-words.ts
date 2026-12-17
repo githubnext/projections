@@ -9,7 +9,7 @@ export function fitWords(words: readonly string[], room: number | undefined, lin
   const fitted = [...words]
   while (fitted.length > 1 || (fitted.length === 1 && fitted[0] !== '')) {
     const index = fitted.length - 1
-    const word = words[index]!
+    const word = words[index] ?? ''
     const characters = Array.from(word)
     let low = 0
     let high = characters.length

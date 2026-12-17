@@ -4,7 +4,7 @@
 /**
  * Every routed relationship the document draws (`data-projections-route`, the kit's route mark, which every renderer
  * that routes relationships puts on each one) with its course sampled every `spacing` layout units in the user units
- * of its outermost `<svg>`, its opacity (its own and its ancestors', up to that `<svg>`), and the graph canvas's edge
+ * of its outermost `<svg>`, its opacity (its own and every ancestor's in the document), and the graph canvas's edge
  * labels: those placed (`data-edge-label-of`, with their text, from the pill's title) and those left out (`data-edge-labels-hidden`).
  */
 export function readDrawing(spacing) {
@@ -13,11 +13,10 @@ export function readDrawing(spacing) {
     while (svg?.ownerSVGElement) svg = svg.ownerSVGElement
     return svg
   }
-  const opacity = (element, until) => {
+  // Its own opacity and every ancestor's, HTML ones above its <svg> too: how present the page draws it.
+  const opacity = element => {
     let value = 1
-    for (let node = element; node && node !== until.parentElement; node = node.parentElement) {
-      value *= Number.parseFloat(getComputedStyle(node).opacity || '1')
-    }
+    for (let node = element; node; node = node.parentElement) value *= Number.parseFloat(getComputedStyle(node).opacity || '1')
     return value
   }
   const svgs = []
@@ -47,7 +46,7 @@ export function readDrawing(spacing) {
         to: attribute('data-to') ?? attribute('data-to-id'),
         mergedInto: attribute('data-merged-into'),
         drawing: svgs.indexOf(svg),
-        opacity: opacity(element, svg),
+        opacity: opacity(element),
         points,
       },
     ]
@@ -65,23 +64,22 @@ export function readDrawing(spacing) {
 
 /** Each routed relationship's opacity, by key, as `readDrawing` reads it: what an animation frame is sampled for. */
 export function readOpacities() {
-  const outermost = element => {
-    let svg = element.ownerSVGElement
-    while (svg?.ownerSVGElement) svg = svg.ownerSVGElement
-    return svg
-  }
   const opacities = {}
   for (const element of document.querySelectorAll('[data-projections-route]')) {
     const key =
       element.getAttribute('data-edge-key') ?? element.getAttribute('data-link-key') ?? element.getAttribute('data-entity-id') ?? ''
-    const svg = outermost(element) ?? document.documentElement
     let value = 1
-    for (let node = element; node && node !== svg.parentElement; node = node.parentElement) {
-      value *= Number.parseFloat(getComputedStyle(node).opacity || '1')
-    }
+    for (let node = element; node; node = node.parentElement) value *= Number.parseFloat(getComputedStyle(node).opacity || '1')
     opacities[key] = Math.max(opacities[key] ?? 0, value)
   }
   return opacities
+}
+
+/** How present the page draws an element: its own opacity and every ancestor's. For a frame, what it embeds is drawn so. */
+export function presence(element) {
+  let value = 1
+  for (let node = element; node; node = node.parentElement) value *= Number.parseFloat(getComputedStyle(node).opacity || '1')
+  return value
 }
 
 /**

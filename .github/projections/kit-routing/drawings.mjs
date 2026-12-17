@@ -16,15 +16,19 @@ import {
   viewportSlack,
   workers,
 } from './constants.mjs'
-import {estimateText, readDrawing, readOpacities} from './page.mjs'
+import {estimateText, presence, readDrawing, readOpacities} from './page.mjs'
 
-/** Each document a stage draws: its frame and the frames nested in it (the gallery's examples), with a name each. */
+/**
+ * Each document a stage draws: its frame and the frames nested in it (the gallery's examples), with a name each and how
+ * present the documents around it draw it (`presence` of each frame element, multiplied down), so an example faded out
+ * with its card fades its routes too.
+ */
 async function documents(stage) {
   const top = await (await stage.iframe.elementHandle())?.contentFrame()
   if (!top) throw new Error('The stage has no renderer frame')
   const found = []
-  const walk = async (frame, name) => {
-    found.push({frame, name})
+  const walk = async (frame, name, shown) => {
+    found.push({frame, name, shown})
     let index = 0
     for (const child of frame.childFrames()) {
       // Named by the item that holds it (a gallery's scenario, by its `data-entity-id`), which stays the same while a
@@ -33,18 +37,18 @@ async function documents(stage) {
       const own = await element.evaluate(
         node => node.closest('[data-entity-id]')?.getAttribute('data-entity-id') ?? node.getAttribute('aria-label') ?? node.title,
       )
-      await walk(child, `${name}${name ? '/' : ''}${own || `frame ${index}`}`)
+      await walk(child, `${name}${name ? '/' : ''}${own || `frame ${index}`}`, shown * (await element.evaluate(presence)))
       index++
     }
   }
-  await walk(top, '')
+  await walk(top, '', 1)
   return found
 }
 
 /** What a stage draws now: its routes, placed and hidden labels, across its documents, keys prefixed by document. */
 async function drawn(stage) {
   const result = {routes: [], placed: [], hidden: []}
-  for (const {frame, name} of await documents(stage)) {
+  for (const {frame, name, shown} of await documents(stage)) {
     const prefix = name ? `${name}/` : ''
     const read = await frame.evaluate(readDrawing, sampleSpacing)
     // A nested document's keys and card IDs are its own: two examples may both draw `web → orders`.
@@ -56,6 +60,7 @@ async function drawn(stage) {
         from: scoped(route.from),
         to: scoped(route.to),
         mergedInto: scoped(route.mergedInto),
+        opacity: route.opacity * shown,
         drawing: `${name}#${route.drawing}`,
       })),
     )
@@ -68,9 +73,9 @@ async function drawn(stage) {
 /** Each routed relationship's opacity across the stage's documents, by prefixed key. */
 async function opacities(stage) {
   const result = {}
-  for (const {frame, name} of await documents(stage)) {
+  for (const {frame, name, shown} of await documents(stage)) {
     const prefix = name ? `${name}/` : ''
-    for (const [key, value] of Object.entries(await frame.evaluate(readOpacities))) result[prefix + key] = value
+    for (const [key, value] of Object.entries(await frame.evaluate(readOpacities))) result[prefix + key] = value * shown
   }
   return result
 }

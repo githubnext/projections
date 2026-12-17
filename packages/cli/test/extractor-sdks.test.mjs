@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
-import {fileURLToPath} from 'node:url'
+import {fileURLToPath, pathToFileURL} from 'node:url'
 import {test} from 'node:test'
 import {parse} from 'yaml'
 
@@ -117,4 +117,23 @@ test('every SDK declares each name the consistency table gives it, or says why i
       }
     })
   }
+})
+
+/** The hooks every decomposable built-ins check adapter has (tools/scripts/check-built-ins/languages/index.mjs). */
+const hooks = ['libraryKind', 'libraryProblems', 'ownsFile', 'entryProblems', 'conformanceEvidence', 'testsThroughLibrary']
+
+test("each SDK's gate is an adapter the decomposable built-ins check runs, and the check runs only those", async () => {
+  const declared = readdirSync(join(root, '.sdks'))
+    .filter(name => name.endsWith('.yaml'))
+    .map(name => parse(read(`.sdks/${name}`)))
+    .filter(sdk => sdk.gate)
+  const {adapters} = await import(pathToFileURL(join(root, 'tools/scripts/check-built-ins/languages/index.mjs')).href)
+  const named = []
+  for (const sdk of declared) {
+    const exported = Object.values(await import(pathToFileURL(join(root, sdk.gate)).href))
+    assert.equal(exported.length, 1, `${sdk.gate}: one adapter, and nothing else`)
+    for (const hook of hooks) assert.equal(typeof exported[0][hook], 'function', `${sdk.gate} has no ${hook}`)
+    named.push(exported[0])
+  }
+  assert.deepEqual(new Set(named), new Set(adapters), '.sdks/ gates and check-built-ins/languages/index.mjs agree')
 })

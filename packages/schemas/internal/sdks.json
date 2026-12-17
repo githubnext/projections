@@ -73,7 +73,8 @@
       "items": {"type": "string", "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"},
       "minItems": 1,
       "uniqueItems": true
-    }
+    },
+    "gate": {"type": "string", "pattern": "^tools/scripts/check-built-ins/languages/[a-z]+\\.mjs$"}
   },
   "additionalProperties": false
 }

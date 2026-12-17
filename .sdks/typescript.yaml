@@ -10,3 +10,5 @@ manifest: packages/sdk/package.json
 driver:
   run: {argv: [node, packages/sdk/conformance/driver.mjs]}
 tiers: [core, generated-values, tokens, decomposition]
+# The decomposable built-ins check reads a library, an entry and a conformance test in this language with this.
+gate: tools/scripts/check-built-ins/languages/typescript.mjs

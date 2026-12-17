@@ -1,9 +1,10 @@
 // The four checks of one decomposed built-in (see ../check-built-ins.mjs): a public library, an entry that uses only
 // public API, an extension conformance test and an Extending section in its README.
-import {goImports, goPackage, rustSource, scriptImports} from './sources.mjs'
 import {conformanceEvidence} from './conformance.mjs'
 import {entryProblems} from './entry.mjs'
-import {extendingHeading, goImportPath, libraryKind, libraryProblems, registryFile} from './library.mjs'
+import {adapterOfLibrary} from './languages/index.mjs'
+import {typescript} from './languages/typescript.mjs'
+import {extendingHeading, libraryProblems, registryFile} from './library.mjs'
 
 export * from './entry.mjs'
 export * from './library.mjs'
@@ -20,19 +21,10 @@ export function conformanceProblems(repo, declaration) {
       `${file} has no test case that uses ${declaration.composition}, the built-in's default composition, through its library to compose on top of it: a mention in a comment, a string or code no test case runs is not one`,
     )
   }
-  const usesLibrary = declaration.library.some(library => {
-    const kind = libraryKind(repo, library)
-    // An external test package, as an extension is: one inside the library could use what it doesn't export.
-    if (kind === 'go') return goPackage(source)?.endsWith('_test') && goImports(source).includes(goImportPath(repo, library) ?? '')
-    // An integration test (a crate's tests/), compiled apart from the library, as an extension is.
-    if (kind === 'rust') {
-      const name = /^name\s*=\s*"([^"]+)"/mu.exec(repo.read(`${library}/Cargo.toml`) ?? '')?.[1] ?? ''
-      const external = /(?:^|\/)tests\/[^/]+\.rs$/u.test(file) && !file.startsWith(`${library}/src/`)
-      // Named by path (`crate::`) or a `use` (`use crate as alias;`), in code rather than a comment.
-      return external && new RegExp(`\\b${name.replaceAll('-', '_')}\\b`, 'u').test(rustSource(source))
-    }
-    return scriptImports(source).includes(library)
-  })
+  // A library no adapter claims is read as TypeScript reads an import.
+  const usesLibrary = declaration.library.some(library =>
+    Boolean((adapterOfLibrary(repo, library) ?? typescript).testsThroughLibrary(repo, file, source, library)),
+  )
   if (!usesLibrary) {
     problems.push(
       `${file} doesn't use the built-in's library as an extension would: import it, from an external test package (package <name>_test) for Go or an integration test in tests/ for Rust`,

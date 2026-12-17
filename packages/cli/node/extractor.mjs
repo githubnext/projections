@@ -7,6 +7,84 @@ import {lstatSync, readFileSync, readdirSync, writeSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {join, sep} from 'node:path'
 import {isatty} from 'node:tty'
+// src/extractor/constants/contract.generated.ts
+/** The extractor protocol's version, of requests and extractions. */
+const PROTOCOL_VERSION = 0
+/** The domain schema an extraction declares unless it names another: the general one. */
+const DEFAULT_SCHEMA = 'graph/v0'
+/** The most warnings one extraction reports; the rest are dropped. */
+const MAX_WARNINGS = 20
+/** The most named parts one generated value's basis may have. */
+const MAX_BASIS_PARTS = 16
+/** The longest value of one basis part, in UTF-8 bytes. */
+const MAX_BASIS_PART_BYTES = 256
+/** The shared protocol messages, by name, each with `{placeholder}`s that `fill()` fills. */
+const messages = {
+  /** Said when stdin is a terminal, so no runner sent a request. */
+  noRequest:
+    'No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in',
+  /** Said when the request is not JSON. */
+  requestNotJson: 'The extractor request on stdin is not JSON: {error}',
+  /** Said when the request is JSON but not an object. */
+  requestNotObject: 'The extractor request on stdin is not a JSON object',
+  /** Said when the request speaks another protocol version. */
+  requestProtocolVersion:
+    'The extractor request has protocolVersion {version}; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor',
+  /** Said when the request has no protocol version. */
+  requestNoProtocolVersion:
+    'The extractor request has no protocolVersion; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor',
+  /** Said when the request has no repository root to read files from. */
+  noRoot: "This request has no repository.root, so the extractor can't read the examined revision",
+  /** Said when the runner's listing of the revision's files is not a JSON array of strings. */
+  fileListNotPaths: "The revision's file list {file} is not an array of paths",
+  /** Said when tokens were estimated with the definition's estimator, and the definition names none. */
+  tokensNeedEstimator: '{function} needs the definition to name a token estimator: add "tokens": {"estimator": "1"} to it',
+  /** Said when entities or relationships are neither a list nor a map keyed by ID. */
+  itemsNotCollection: '{field} must be an array of objects, or an object of them keyed by ID, not {kind}',
+  /** Said when an item is not an object. */
+  itemNotObject: '{field}[{key}] is {kind}, not an object',
+  /** Said when an item keyed by ID has another ID of its own. */
+  itemKeyMismatch: "{field}[{key}] has the id {id}; give it its key's, or none",
+  /** Said when an item in a list has no ID. */
+  itemNoId: '{field}[{index}] has no id',
+  /** Said when an item's ID is not a nonempty string. */
+  itemIdNotString: "{item}'s id must be a nonempty string, not {id}",
+  /** Said when an item lacks a field its kind of item needs, or has one that is not a string. */
+  itemNeedsField: 'The {item} {id} needs {field}, a string',
+  /** Said when two items share an ID. */
+  duplicateId: 'Two items have the id {id}; entities and relationships share one set of IDs',
+  /** Said when the extraction names something other than a domain schema. */
+  schemaNotDomain: 'schema must name a domain schema, such as {defaultSchema}, not {schema}',
+  /** Said when the extraction has a field the protocol does not define. */
+  extractionUnknownField: 'An extraction has no field {field}; besides its entities and relationships it may have {fields}',
+  /** Said when the extraction was written a second time. */
+  resultWrittenTwice: "{function} already wrote this extractor's extraction; call it once, with everything",
+  /** Said when a subject anchor is empty or not a path. */
+  anchorInvalid: 'An anchor of the subject is a nonempty project-relative path or glob, not {anchor}',
+  /** Said when a subject anchor leaves the project. */
+  anchorOutsideProject: "The anchor {anchor} isn't within the project; name it relative to the project",
+  /** Said when a subject anchor is outside the definition's declared scope. */
+  anchorOutsideScope: "The anchor {anchor} is outside the declared scope ({scope}); declare it in the definition's scope",
+  /** Said when no subject anchor exists, and the extraction has items. */
+  subjectAbsentWithItems:
+    "None of the extractor's subject exists at the revision ({missing}), but its extraction has items; return none when its subject is absent",
+  /** Said when a warning or failure detail is neither a message nor an object with one. */
+  diagnosticNotObject: '{label} must be a string or an object with a message, not {kind}',
+  /** Said when a diagnostic's message is not a nonempty string. */
+  diagnosticNeedsMessage: '{label} needs a message, a nonempty string, not {message}',
+  /** Said when a diagnostic's path or code is not a string. */
+  diagnosticFieldNotString: "{label}'s {field} must be a string, not {value}",
+  /** Said when a diagnostic's line or column is not a whole number from 1. */
+  diagnosticFieldNotPositive: "{label}'s {field} must be a whole number from 1, not {value}",
+  /** Said when a failure's summary is not a nonempty string. */
+  failNeedsSummary: '{function} needs a summary, a nonempty string, not {summary}',
+  /** Said when a basis has no parts, or too many. */
+  basisPartCount: 'A basis has 1 to {maxBasisParts} parts, not {count}',
+  /** Said when a basis part's name is not a letter, then up to 63 letters, digits, `_` or `-`. */
+  basisPartName: 'Basis part {name}: a letter, then up to 63 letters, digits, _ or -',
+  /** Said when a basis part kept verbatim is not a nonempty string of at most the limit. */
+  basisVerbatimPart: 'Basis part {name} is kept verbatim, so it must be a nonempty string of at most {maxBasisPartBytes} bytes',
+}
 // src/extractor/messages.ts
 /** `value` as JSON, for messages. */
 const quoted = value => JSON.stringify(value) ?? String(value)
@@ -14,6 +92,10 @@ const quoted = value => JSON.stringify(value) ?? String(value)
 const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value)
 /** `noun` with its indefinite article. */
 const article = noun => `${/^[aeiou]/iu.test(noun) ? 'an' : 'a'} ${noun}`
+/** The shared message `name`, each of its `{placeholder}`s filled from `values`. */
+function say(name, values = {}) {
+  return messages[name].replaceAll(/\{([a-zA-Z]+)\}/gu, (whole, key) => (key in values ? String(values[key]) : whole))
+}
 /** What `value` is, in JSON's terms: `null`, `a string`, `an array`, `an object`, … */
 function described(value) {
   if (value === null || value === void 0) return String(value)
@@ -44,11 +126,10 @@ const currentSubject = () => subjects.getStore() ?? defaultSubject
  * only a path anchor (`glob: false`) may name.
  */
 function anchorName(anchor, {glob = false} = {}) {
-  const invalid = () =>
-    /* @__PURE__ */ new TypeError(`An anchor of the subject is a nonempty project-relative path or glob, not ${quoted(anchor)}`)
+  const invalid = () => new TypeError(say('anchorInvalid', {anchor: quoted(anchor)}))
   if (typeof anchor !== 'string' || !anchor.trim()) throw invalid()
   if (anchor.startsWith('/') || anchor.split('/').includes('..'))
-    throw new RangeError(`The anchor ${quoted(anchor)} isn't within the project; name it relative to the project`)
+    throw new RangeError(say('anchorOutsideProject', {anchor: quoted(anchor)}))
   let start = 0
   while (anchor.startsWith('./', start)) start += 2
   let end = anchor.length
@@ -100,16 +181,12 @@ function withSubject(document) {
   if (subject.checked && document.presence === void 0) {
     const items = [document.entities, document.relationships].some(list => Array.isArray(list) && list.length > 0)
     if (!subject.found && items)
-      throw new Error(
-        `None of the extractor's subject exists at the revision (${[...subject.missing].toSorted(byBytes).join(', ')}), but its extraction has items; return none when its subject is absent`,
-      )
+      throw new Error(say('subjectAbsentWithItems', {missing: [...subject.missing].toSorted(byBytes).join(', ')}))
     document.presence = subject.found ? 'present' : 'absent'
   }
   return document
 }
 // src/extractor/constants.ts
-/** The most warnings one extraction reports; the rest are dropped. The Python module, Rust SDK and Go SDK keep as many. */
-const MAX_WARNINGS = 20
 /** Token estimates' costs are thousandths of a token, and their ranges per mille of the estimate. */
 const MILLI_PER_TOKEN = 1e3
 // src/extractor/report.ts
@@ -117,23 +194,47 @@ const reported = []
 /** A diagnostic's optional text field, `name`, checked. */
 function optionalText(label, name, field) {
   if (field === void 0) return void 0
-  if (typeof field !== 'string') throw new TypeError(`${label}'s ${name} must be a string, not ${quoted(field)}`)
+  if (typeof field !== 'string')
+    throw new TypeError(
+      say('diagnosticFieldNotString', {
+        label,
+        field: name,
+        value: quoted(field),
+      }),
+    )
   return field
 }
 /** A diagnostic's optional position field, `name` (a line or column, from 1), checked. */
 function optionalPosition(label, name, field) {
   if (field === void 0) return void 0
   if (typeof field !== 'number' || !Number.isInteger(field) || field < 1)
-    throw new TypeError(`${label}'s ${name} must be a whole number from 1, not ${quoted(field)}`)
+    throw new TypeError(
+      say('diagnosticFieldNotPositive', {
+        label,
+        field: name,
+        value: quoted(field),
+      }),
+    )
   return field
 }
 /** `given` checked and without its unset fields: a message (a string is one), and a location and code if it has them. */
 function diagnostic(given, label) {
   const value = typeof given === 'string' ? {message: given} : given
-  if (!isObject(value)) throw new TypeError(`${label} must be a string or an object with a message, not ${described(value)}`)
+  if (!isObject(value))
+    throw new TypeError(
+      say('diagnosticNotObject', {
+        label,
+        kind: described(value),
+      }),
+    )
   const {message} = value
   if (typeof message !== 'string' || !message.trim())
-    throw new TypeError(`${label} needs a message, a nonempty string, not ${quoted(message ?? null)}`)
+    throw new TypeError(
+      say('diagnosticNeedsMessage', {
+        label,
+        message: quoted(message ?? null),
+      }),
+    )
   const path = optionalText(label, 'path', value.path)
   const line = optionalPosition(label, 'line', value.line)
   const column = optionalPosition(label, 'column', value.column)
@@ -173,7 +274,12 @@ const warnings = () => reported
  */
 function fail(summary, first) {
   if (typeof summary !== 'string' || !summary.trim())
-    throw new TypeError(`fail() needs a summary, a nonempty string, not ${quoted(summary)}`)
+    throw new TypeError(
+      say('failNeedsSummary', {
+        function: 'fail()',
+        summary: quoted(summary),
+      }),
+    )
   const located = first === void 0 ? void 0 : diagnostic(first, 'The first error')
   const report = {
     protocolVersion: 0,
@@ -189,10 +295,6 @@ function fail(summary, first) {
   process.exit(1)
 }
 // src/extractor/result.ts
-/** The extractor protocol's version, of requests and extractions. */
-const PROTOCOL_VERSION = 0
-/** The domain schema `result()` writes unless told otherwise: the general one. */
-const DEFAULT_SCHEMA = 'graph/v0'
 const optionalFields = /* @__PURE__ */ new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile'])
 const requiredFields = {
   entities: ['kind', 'label'],
@@ -204,9 +306,22 @@ const singular = {
 }
 function listed$1(items, field) {
   const keyed = (key, item) => {
-    if (!isObject(item)) throw new TypeError(`${field}[${quoted(key)}] is ${described(item)}, not an object`)
+    if (!isObject(item))
+      throw new TypeError(
+        say('itemNotObject', {
+          field,
+          key: quoted(key),
+          kind: described(item),
+        }),
+      )
     if (item.id !== void 0 && item.id !== key)
-      throw new RangeError(`${field}[${quoted(key)}] has the id ${quoted(item.id)}; give it its key's, or none`)
+      throw new RangeError(
+        say('itemKeyMismatch', {
+          field,
+          key: quoted(key),
+          id: quoted(item.id),
+        }),
+      )
     const {id: _id, ...fields} = item
     return {
       id: key,
@@ -216,19 +331,49 @@ function listed$1(items, field) {
   let list
   if (items instanceof Map) list = [...items].map(([key, item]) => keyed(key, item))
   else if (typeof items === 'string' || typeof items !== 'object' || items === null)
-    throw new TypeError(`${field} must be an array of objects, or an object of them keyed by ID, not ${described(items)}`)
+    throw new TypeError(
+      say('itemsNotCollection', {
+        field,
+        kind: described(items),
+      }),
+    )
   else if (Symbol.iterator in items)
     list = [...items].map((item, index) => {
-      if (!isObject(item)) throw new TypeError(`${field}[${index}] is ${described(item)}, not an object`)
-      if (!('id' in item)) throw new RangeError(`${field}[${index}] has no id`)
+      if (!isObject(item))
+        throw new TypeError(
+          say('itemNotObject', {
+            field,
+            key: index,
+            kind: described(item),
+          }),
+        )
+      if (!('id' in item))
+        throw new RangeError(
+          say('itemNoId', {
+            field,
+            index,
+          }),
+        )
       return {...item}
     })
   else list = Object.entries(items).map(([key, item]) => keyed(key, item))
   for (const item of list) {
     if (typeof item.id !== 'string' || !item.id)
-      throw new RangeError(`${article(singular[field]).replace(/^a/u, 'A')}'s id must be a nonempty string, not ${quoted(item.id)}`)
+      throw new RangeError(
+        say('itemIdNotString', {
+          item: article(singular[field]).replace(/^a/u, 'A'),
+          id: quoted(item.id),
+        }),
+      )
     for (const name of requiredFields[field])
-      if (typeof item[name] !== 'string') throw new RangeError(`The ${singular[field]} ${quoted(item.id)} needs ${name}, a string`)
+      if (typeof item[name] !== 'string')
+        throw new RangeError(
+          say('itemNeedsField', {
+            item: singular[field],
+            id: quoted(item.id),
+            field: name,
+          }),
+        )
   }
   const id = item => item.id
   return list.toSorted((left, right) => byCodeUnits(id(left), id(right)))
@@ -246,7 +391,7 @@ function sortedItems(entities, relationships) {
   }
   const seen = /* @__PURE__ */ new Set()
   for (const item of [...sorted.entities, ...sorted.relationships]) {
-    if (seen.has(item.id)) throw new RangeError(`Two items have the id ${quoted(item.id)}; entities and relationships share one set of IDs`)
+    if (seen.has(item.id)) throw new RangeError(say('duplicateId', {id: quoted(item.id)}))
     seen.add(item.id)
   }
   return sorted
@@ -262,7 +407,12 @@ function sortedItems(entities, relationships) {
 function extraction(fields = {}) {
   const {schema = DEFAULT_SCHEMA, entities = [], relationships = [], ...optional} = fields
   if (typeof schema !== 'string' || !schema.includes('/'))
-    throw new RangeError(`schema must name a domain schema, such as ${quoted(DEFAULT_SCHEMA)}, not ${quoted(schema)}`)
+    throw new RangeError(
+      say('schemaNotDomain', {
+        defaultSchema: quoted(DEFAULT_SCHEMA),
+        schema: quoted(schema),
+      }),
+    )
   const document = {
     protocolVersion: 0,
     schema,
@@ -271,7 +421,10 @@ function extraction(fields = {}) {
   for (const [name, value] of Object.entries(optional)) {
     if (!optionalFields.has(name))
       throw new TypeError(
-        `An extraction has no field ${quoted(name)}; besides its entities and relationships it may have ${[...optionalFields].join(', ')}`,
+        say('extractionUnknownField', {
+          field: quoted(name),
+          fields: [...optionalFields].join(', '),
+        }),
       )
     if (value !== void 0 && value !== null) document[name] = value
   }
@@ -284,7 +437,7 @@ let written = false
  * JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
  */
 function result(fields = {}) {
-  if (written) throw new Error("result() already wrote this extractor's extraction; call it once, with everything")
+  if (written) throw new Error(say('resultWrittenTwice', {function: 'result()'}))
   const document = extraction(fields)
   const lists = /* @__PURE__ */ new Set([document.entities, document.relationships])
   const warned = warnings()
@@ -1627,8 +1780,7 @@ function unlistedFiles(mode, root) {
 /** The revision's own files the runner listed in `file` (`repository.files.file`): a JSON array of paths. */
 function listedBefore(file) {
   const names = JSON.parse(readFileSync(file, 'utf8'))
-  if (!Array.isArray(names) || !names.every(name => typeof name === 'string'))
-    throw new TypeError(`The revision's file list ${file} is not an array of paths`)
+  if (!Array.isArray(names) || !names.every(name => typeof name === 'string')) throw new TypeError(say('fileListNotPaths', {file}))
   return names
 }
 /**
@@ -1679,8 +1831,7 @@ var Request = class {
   /** The examined revision's root directory (`repository.root`). */
   get repositoryRoot() {
     const root = this.repository.root
-    if (typeof root !== 'string' || !root)
-      throw new Error("This request has no repository.root, so the extractor can't read the examined revision")
+    if (typeof root !== 'string' || !root) throw new Error(say('noRoot'))
     return root
   }
   /** The project's directory in the examined revision: read its files here, and give evidence relative to it. */
@@ -1726,7 +1877,10 @@ var Request = class {
     const repositoryPath = this.project ? `${this.project}/${name}` : name
     if (name && scope && !scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`)))
       throw new RangeError(
-        `The anchor ${quoted(repositoryPath)} is outside the declared scope (${scope.join(', ')}); declare it in the definition's scope`,
+        say('anchorOutsideScope', {
+          anchor: quoted(repositoryPath),
+          scope: scope.join(', '),
+        }),
       )
     const files = this.#listing()
     const exists = !name || files.some(file => file === name || file.startsWith(`${name}/`))
@@ -1778,7 +1932,7 @@ var Request = class {
    */
   estimateTokens(text, {family} = {}) {
     const settings = this.definition.tokens
-    if (!settings) throw new Error('estimateTokens needs the definition to name a token estimator: add "tokens": {"estimator": "1"} to it')
+    if (!settings) throw new Error(say('tokensNeedEstimator', {function: 'estimateTokens'}))
     return estimateTokens(text, {
       estimator: settings.estimator,
       family: family ?? settings.family,
@@ -1790,32 +1944,29 @@ var Request = class {
  * with a clear message when there is none, it isn't JSON or it speaks another protocol version.
  */
 function readRequest(fd = 0) {
-  if (isatty(fd))
-    throw new Error(
-      'No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in',
-    )
+  if (isatty(fd)) throw new Error(say('noRequest'))
   let value
   try {
     value = JSON.parse(readFileSync(fd, 'utf8'))
   } catch (error) {
-    throw new SyntaxError(`The extractor request on stdin is not JSON: ${error.message}`, {cause: error})
+    throw new SyntaxError(say('requestNotJson', {error: error.message}), {cause: error})
   }
-  if (typeof value !== 'object' || value === null || Array.isArray(value))
-    throw new TypeError('The extractor request on stdin is not a JSON object')
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new TypeError(say('requestNotObject'))
   const version = value.protocolVersion
   if (version !== 0)
     throw new RangeError(
-      `The extractor request has ${version === void 0 ? 'no protocolVersion' : `protocolVersion ${quoted(version)}`}; this module speaks 0. Use the module of the Projections that runs the extractor`,
+      version === void 0
+        ? say('requestNoProtocolVersion', {protocolVersion: 0})
+        : say('requestProtocolVersion', {
+            version: quoted(version),
+            protocolVersion: 0,
+          }),
     )
   return new Request(value)
 }
 /** The extractor request on stdin, read the first time it is used: `request.root`, `request.inputs`, … */
 const request = new Request()
 // src/extractor.ts
-/** The most named parts one basis may have. */
-const MAX_BASIS_PARTS = 16
-/** The longest value of one basis part, in UTF-8 bytes. */
-const MAX_BASIS_PART_BYTES = 256
 const partName = /^[A-Za-z][\w-]{0,63}$/u
 /**
  * RFC 8785 canonical JSON: object keys in UTF-16 code-unit order (JavaScript's default string order), numbers and
@@ -1846,14 +1997,25 @@ function sha256(text) {
  */
 function basis(parts, {verbatim = ['model']} = {}) {
   const names = Object.keys(parts)
-  if (names.length === 0 || names.length > 16) throw new RangeError(`A basis has 1 to 16 parts, not ${names.length}`)
+  if (names.length === 0 || names.length > 16)
+    throw new RangeError(
+      say('basisPartCount', {
+        maxBasisParts: 16,
+        count: names.length,
+      }),
+    )
   const result = {}
   for (const name of names) {
-    if (!partName.test(name)) throw new RangeError(`Basis part ${JSON.stringify(name)}: a letter, then up to 63 letters, digits, _ or -`)
+    if (!partName.test(name)) throw new RangeError(say('basisPartName', {name: JSON.stringify(name)}))
     const value = parts[name]
     if (verbatim.includes(name)) {
       if (typeof value !== 'string' || !value || Buffer.byteLength(value) > 256)
-        throw new RangeError(`Basis part ${name} is kept verbatim, so it must be a nonempty string of at most 256 bytes`)
+        throw new RangeError(
+          say('basisVerbatimPart', {
+            name,
+            maxBasisPartBytes: 256,
+          }),
+        )
       result[name] = value
     } else result[name] = sha256(typeof value === 'string' ? value : canonicalJson(value))
   }

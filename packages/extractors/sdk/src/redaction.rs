@@ -213,9 +213,28 @@ fn user_end(text: &str, host: usize, reading: Reading, web: bool) -> Option<usiz
         if c == '@' {
             user = Some(at);
         }
+        if c == ':'
+            && reading.running
+            && let Some(next) = next_web_url(text, host, at)
+        {
+            return user.filter(|user| *user < next);
+        }
         at += c.len_utf8();
     }
     user
+}
+
+/// Where an HTTP(S) URL written with no slashes starts, if the `:` at `colon` ends its scheme and a separator (a
+/// comma, a space) comes before it, after `host`: in running text, that ends the authority before it
+/// (`…@one.test,https:two.test`).
+fn next_web_url(text: &str, host: usize, colon: usize) -> Option<usize> {
+    let scheme = scheme(&text[..colon], false).filter(|scheme| web_scheme(scheme))?;
+    let start = colon - scheme.len();
+    let separated = text[..start]
+        .chars()
+        .next_back()
+        .is_some_and(|c| !c.is_ascii_alphanumeric() && !"+.-:@%".contains(c));
+    (start > host && separated).then_some(start)
 }
 
 /// Whether `authority`, read up to a backslash, can't be a host and port: its port isn't a number. Then the backslash
@@ -477,6 +496,18 @@ mod tests {
         let ssh = r#"ssh://${lookup(var.users, "a:b")}@example.test/repo"#;
         assert!(matches!(template_without_credentials(ssh), Cow::Borrowed(_)));
         assert!(matches!(template_url_without_credentials(ssh), Cow::Borrowed(_)));
+    }
+
+    #[test]
+    fn a_slashless_web_url_written_right_after_another_is_its_own() {
+        assert_eq!(
+            without_credentials("https://a:b@one.test,https:c:d@two.test/path"),
+            "https://one.test,https:two.test/path"
+        );
+        assert_eq!(
+            without_credentials("https://one.test;http:canary@two.test"),
+            "https://one.test;http:two.test"
+        );
     }
 
     #[test]

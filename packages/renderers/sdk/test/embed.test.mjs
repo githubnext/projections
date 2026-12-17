@@ -164,12 +164,12 @@ test("embedRenderer can choose what to present from the nested renderer's capabi
   nested.dispose()
 })
 
-test('an environment without the static medium or read-only flag replays a live, selectable init', async () => {
+test('an environment without a pane, the static medium or the read-only flag replays a single, live, selectable init', async () => {
   const f = fixture()
   const nested = embedRenderer(f.client, f.container, {
     renderer: 'graph',
     title: 'Platform',
-    init: {...init, medium: 'static', selectable: false},
+    init: {...init, pane: 'before', medium: 'static', selectable: false},
   })
   await new Promise(setImmediate)
   nested.setEnvironment({...environment, locale: 'fr-FR'})
@@ -177,6 +177,7 @@ test('an environment without the static medium or read-only flag replays a live,
   await nested.ready
   const replayed = f.sent.find(({data}) => data.type === 'init').data
   assert.equal(replayed.locale, 'fr-FR')
+  assert.equal(replayed.pane, undefined, 'no longer a held pane')
   assert.equal(replayed.medium, undefined, 'no longer static')
   assert.equal(replayed.selectable, undefined, 'no longer read-only')
   nested.dispose()
@@ -187,7 +188,7 @@ test('an environment sent before a capability-based init is ready is applied to 
   const nested = embedRenderer(f.client, f.container, {
     renderer: 'graph',
     title: 'Platform',
-    init: () => ({...init, sizing: 'content'}),
+    init: () => ({...init, pane: 'after', sizing: 'content'}),
   })
   await new Promise(setImmediate)
   nested.setEnvironment({...environment, locale: 'fr-FR', reducedMotion: true})
@@ -197,6 +198,20 @@ test('an environment sent before a capability-based init is ready is applied to 
   assert.equal(sent.locale, 'fr-FR')
   assert.equal(sent.reducedMotion, true)
   assert.equal(sent.sizing, 'content', "the init's sizing stays when the environment doesn't say")
+  assert.equal(sent.pane, undefined, 'the environment holds no pane')
+  nested.dispose()
+})
+
+test('a later environment queued before ready keeps the sizing an earlier one asked for', async () => {
+  const f = fixture()
+  const nested = embedRenderer(f.client, f.container, {renderer: 'graph', title: 'Platform', init: () => init})
+  await new Promise(setImmediate)
+  nested.setEnvironment({...environment, sizing: 'content'})
+  nested.setEnvironment({...environment, locale: 'fr-FR'})
+  f.fromFrame({type: 'ready', capabilities: {changeHighlighting: 'supported'}})
+  await nested.ready
+  const sent = f.sent.find(({data}) => data.type === 'init').data
+  assert.deepEqual([sent.locale, sent.sizing], ['fr-FR', 'content'])
   nested.dispose()
 })
 

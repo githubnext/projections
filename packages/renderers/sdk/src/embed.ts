@@ -16,7 +16,7 @@ import {
 } from './protocol.js'
 import type {RendererClient} from './client.js'
 import {hexRadix, tokenBytes} from './constants.js'
-import {withEnvironment} from './embed/environment.js'
+import {queuedEnvironment, withEnvironment} from './embed/environment.js'
 
 const noop = () => undefined
 
@@ -62,7 +62,7 @@ export interface EmbeddedRenderer {
   hover: (id: string | null) => void
   /**
    * Sends a new theme, motion preference, locale or pane; `sizing` stays `fill` unless it says otherwise, and a view it
-   * doesn't mark `static` or unselectable is live and selectable again.
+   * doesn't hold to a pane, mark `static` or make unselectable is a single, live and selectable view again.
    */
   setEnvironment: (environment: RendererEnvironment) => void
   /** Replaces its settings. */
@@ -256,7 +256,7 @@ export function embedRenderer(
     setEnvironment(environment) {
       const sizing = environment.sizing ?? init?.sizing ?? 'fill'
       if (init) init = withEnvironment(init, environment)
-      else pendingEnvironment = environment
+      else pendingEnvironment = queuedEnvironment(pendingEnvironment, environment)
       send({type: 'environment', ...environment, sizing})
     },
     setOptions(next) {

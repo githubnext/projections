@@ -162,14 +162,17 @@ library that composes the built-in's defaults.
   kind it runs on sees. A problem only some kinds have names them: a hook on
   tables and columns that reads `field` fails "For table".
 - **Bounded before it runs.** A hook whose nested `match`es or `template`s would
-  expand to more than 100,000 nodes, or that nests more than six comprehensions
-  (`map`, `filter`, …), fails to load. A function's arguments and the hook's
-  result are charged to its budget by size (a value and a byte of text a unit)
-  before they are copied.
+  expand to more than 100,000 nodes or nest more than 256 levels, or that nests
+  more than six comprehensions (`map`, `filter`, …), fails to load. A function's
+  arguments and the hook's result are charged to its budget by size (a value and
+  a byte of text a unit) before they are copied.
 - **When it runs**, every hook in an extraction shares one deterministic cost
   budget (200,000,000 units, as a comparison's). A hook that fails, or exceeds
   the budget, fails the extraction, naming the convention, the item and its file
   and line. A hook never fails silently.
+- **Its time** is bounded by the extractor's timeout (`execution.timeoutMs`):
+  the cost budget charges each call, not the work inside one of CEL's own
+  functions (a `contains` over a long string, say).
 - **Its memory** is bounded by the built-in extractor's process, not the cost
   budget: CEL can allocate before the budget charges it (a `replace` that
   repeats a long string, say), so the runner stops a built-in's process that

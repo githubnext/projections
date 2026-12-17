@@ -1,0 +1,514 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "database/dbo/Tables/Bins.sql"
+        }
+      ],
+      "id": "table:Bins",
+      "kind": "table",
+      "label": "Bins"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "default": null,
+        "hasDefault": false,
+        "identity": true,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:Bins",
+        "type": "int"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "database/dbo/Tables/Bins.sql"
+        }
+      ],
+      "id": "column:table%3ABins/Id",
+      "kind": "column",
+      "label": "Id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:Bins",
+        "type": "nvarchar(10)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "database/dbo/Tables/Bins.sql"
+        }
+      ],
+      "id": "column:table%3ABins/Aisle",
+      "kind": "column",
+      "label": "Aisle"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:Bins",
+        "type": "tinyint"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "database/dbo/Tables/Bins.sql"
+        }
+      ],
+      "id": "column:table%3ABins/Shelf",
+      "kind": "column",
+      "label": "Shelf"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "Id"
+        ],
+        "databaseName": null,
+        "table": "table:Bins",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "database/dbo/Tables/Bins.sql"
+        }
+      ],
+      "id": "constraint:table%3ABins/primary-key/%5B%22Id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (Id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "database/dbo/Tables/Items.sql"
+        }
+      ],
+      "id": "table:Items",
+      "kind": "table",
+      "label": "Items"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:Items",
+        "type": "nvarchar(40)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "database/dbo/Tables/Items.sql"
+        }
+      ],
+      "id": "column:table%3AItems/Sku",
+      "kind": "column",
+      "label": "Sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:Items",
+        "type": "int"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "database/dbo/Tables/Items.sql"
+        }
+      ],
+      "id": "column:table%3AItems/BinId",
+      "kind": "column",
+      "label": "BinId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": "0",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:Items",
+        "type": "int"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "database/dbo/Tables/Items.sql"
+        }
+      ],
+      "id": "column:table%3AItems/Quantity",
+      "kind": "column",
+      "label": "Quantity"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "Sku"
+        ],
+        "databaseName": null,
+        "table": "table:Items",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "database/dbo/Tables/Items.sql"
+        }
+      ],
+      "id": "constraint:table%3AItems/primary-key/%5B%22Sku%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (Sku)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "BinId"
+        ],
+        "databaseName": "FK_Items_Bins",
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "Id"
+        ],
+        "table": "table:Items",
+        "target": "table:Bins",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "database/dbo/Tables/Items.sql"
+        }
+      ],
+      "id": "constraint:table%3AItems/foreign-key/%5B%22BinId%22%5D%2Ftable%3ABins",
+      "kind": "constraint",
+      "label": "foreign-key (BinId)"
+    }
+  ],
+  "metadata": {
+    "authority": "SQL DDL, read by Projections with sqlparser",
+    "dialect": {
+      "detected": true,
+      "name": "sqlserver",
+      "signals": [
+        "[",
+        "NVARCHAR"
+      ]
+    },
+    "extensions": [],
+    "ignored": [],
+    "layout": null,
+    "limitations": [
+      "The schema the SQL files declare, applied in order without a database: not a live database's, and nothing is executed.",
+      "Functions, procedures, packages, triggers, policies, grants and statements that change rows are listed in metadata.skipped, not interpreted; so are statements the dialect's parser doesn't read. Sequences are listed in metadata.sequences.",
+      "Column types and defaults are shown as the SQL writes them, types lower-cased; a type a domain or another statement defines isn't resolved.",
+      "A migration tool's own bookkeeping tables (flyway_schema_history, schema_migrations, goose_db_version and the like) are left out."
+    ],
+    "migrations": [],
+    "notes": [],
+    "sequences": [],
+    "skipped": [],
+    "skippedCount": 0,
+    "sources": [
+      "database/dbo/Tables/Bins.sql",
+      "database/dbo/Tables/Items.sql"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "database/dbo/Tables/Bins.sql"
+        }
+      ],
+      "from": "table:Bins",
+      "id": "contains:table%3ABins/column%3Atable%253ABins%2FId/",
+      "kind": "contains",
+      "to": "column:table%3ABins/Id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "database/dbo/Tables/Bins.sql"
+        }
+      ],
+      "from": "table:Bins",
+      "id": "contains:table%3ABins/column%3Atable%253ABins%2FAisle/",
+      "kind": "contains",
+      "to": "column:table%3ABins/Aisle"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "database/dbo/Tables/Bins.sql"
+        }
+      ],
+      "from": "table:Bins",
+      "id": "contains:table%3ABins/column%3Atable%253ABins%2FShelf/",
+      "kind": "contains",
+      "to": "column:table%3ABins/Shelf"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "database/dbo/Tables/Bins.sql"
+        }
+      ],
+      "from": "table:Bins",
+      "id": "contains:table%3ABins/constraint%3Atable%253ABins%2Fprimary-key%2F%255B%2522Id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3ABins/primary-key/%5B%22Id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "database/dbo/Tables/Bins.sql"
+        }
+      ],
+      "from": "constraint:table%3ABins/primary-key/%5B%22Id%22%5D",
+      "id": "constrains:constraint%3Atable%253ABins%2Fprimary-key%2F%255B%2522Id%2522%255D/column%3Atable%253ABins%2FId/",
+      "kind": "constrains",
+      "to": "column:table%3ABins/Id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "database/dbo/Tables/Items.sql"
+        }
+      ],
+      "from": "table:Items",
+      "id": "contains:table%3AItems/column%3Atable%253AItems%2FSku/",
+      "kind": "contains",
+      "to": "column:table%3AItems/Sku"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "database/dbo/Tables/Items.sql"
+        }
+      ],
+      "from": "table:Items",
+      "id": "contains:table%3AItems/column%3Atable%253AItems%2FBinId/",
+      "kind": "contains",
+      "to": "column:table%3AItems/BinId"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "database/dbo/Tables/Items.sql"
+        }
+      ],
+      "from": "table:Items",
+      "id": "contains:table%3AItems/column%3Atable%253AItems%2FQuantity/",
+      "kind": "contains",
+      "to": "column:table%3AItems/Quantity"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "database/dbo/Tables/Items.sql"
+        }
+      ],
+      "from": "table:Items",
+      "id": "contains:table%3AItems/constraint%3Atable%253AItems%2Fprimary-key%2F%255B%2522Sku%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3AItems/primary-key/%5B%22Sku%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "database/dbo/Tables/Items.sql"
+        }
+      ],
+      "from": "constraint:table%3AItems/primary-key/%5B%22Sku%22%5D",
+      "id": "constrains:constraint%3Atable%253AItems%2Fprimary-key%2F%255B%2522Sku%2522%255D/column%3Atable%253AItems%2FSku/",
+      "kind": "constrains",
+      "to": "column:table%3AItems/Sku"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "database/dbo/Tables/Items.sql"
+        }
+      ],
+      "from": "table:Items",
+      "id": "contains:table%3AItems/constraint%3Atable%253AItems%2Fforeign-key%2F%255B%2522BinId%2522%255D%252Ftable%253ABins/",
+      "kind": "contains",
+      "to": "constraint:table%3AItems/foreign-key/%5B%22BinId%22%5D%2Ftable%3ABins"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "database/dbo/Tables/Items.sql"
+        }
+      ],
+      "from": "constraint:table%3AItems/foreign-key/%5B%22BinId%22%5D%2Ftable%3ABins",
+      "id": "constrains:constraint%3Atable%253AItems%2Fforeign-key%2F%255B%2522BinId%2522%255D%252Ftable%253ABins/column%3Atable%253AItems%2FBinId/",
+      "kind": "constrains",
+      "to": "column:table%3AItems/BinId"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "database/dbo/Tables/Items.sql"
+        }
+      ],
+      "from": "constraint:table%3AItems/foreign-key/%5B%22BinId%22%5D%2Ftable%3ABins",
+      "id": "references:constraint%3Atable%253AItems%2Fforeign-key%2F%255B%2522BinId%2522%255D%252Ftable%253ABins/table%3ABins/",
+      "kind": "references",
+      "to": "table:Bins"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "database/dbo/Tables/Items.sql"
+        }
+      ],
+      "from": "column:table%3AItems/BinId",
+      "id": "foreign-key:column%3Atable%253AItems%2FBinId/column%3Atable%253ABins%2FId/constraint%3Atable%253AItems%2Fforeign-key%2F%255B%2522BinId%2522%255D%252Ftable%253ABins",
+      "kind": "foreign-key",
+      "to": "column:table%3ABins/Id"
+    }
+  ],
+  "schema": "database/v0"
+}

@@ -40,7 +40,11 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 Each part is public and typed, and usable without the others:
 
 - **Parse**: `Script::parse(source, path, dialect)` tokenizes a file in a
-  `Dialect` (`Postgres`, `Mysql`, `Sqlite`) and splits it at its semicolons;
+  `Dialect` (`Postgres`, `Mysql`, `Sqlite`, `MsSql`, `Oracle`), folds unquoted
+  names as PostgreSQL and Oracle store them (`Script::parse_dump` keeps them,
+  and splits a dump at its semicolons alone), and splits it into statements: at
+  semicolons, T-SQL's `GO` lines and the statements a batch holds without
+  semicolons, Oracle's `/` after a PL/SQL block, and MySQL's `DELIMITER`;
   `statements()` gives each `Statement`: its `tokens` (with the source text
   between them, so an expression is kept as written), its `comments`
   (`leading()` are those on the lines above it), its `kind()`
@@ -49,9 +53,9 @@ Each part is public and typed, and usable without the others:
   syntax only one writes, and says when that's an assumption; `Dialect::of_dump`
   by what pg_dump, mysqldump and sqlite3 write.
 - **Order**: a `Layout` (`Flyway`, `GolangMigrate`, `Dbmate`, `Goose`,
-  `Liquibase`, `Atlas`, `Numbered`) orders a directory's files as its tool runs
-  them (`order(files)`), keeping only the SQL that runs with its line numbers;
-  `Layout::detect(files)` chooses one.
+  `Liquibase`, `Atlas`, `DbUp`, `Numbered`) orders a directory's files as its
+  tool runs them (`order(files)`), keeping only the SQL that runs with its line
+  numbers; `Layout::detect(files)` chooses one.
 - **Apply**: `apply(schema, statement, source, dialect, rules)` makes one
   statement's change to a `Schema`: its `tables` (each `Table` with its
   `columns`, `constraints`, `data`, `settings` and `comments`), `foreign_keys`,

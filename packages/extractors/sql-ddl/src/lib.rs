@@ -4,11 +4,11 @@
 //!
 //! Its parts are public and typed, each usable on its own:
 //!
-//! - **parse** ([`Script`]): a file's SQL, in a [`Dialect`] (PostgreSQL, MySQL or SQLite), as its statements, each with
+//! - **parse** ([`Script`]): a file's SQL, in a [`Dialect`] (PostgreSQL, MySQL, SQLite, SQL Server or Oracle), as its statements, each with
 //!   its tokens, its comments and sqlparser's tree; a statement the parser doesn't know has no tree, and the next one
 //!   still parses.
 //! - **order** ([`Layout`]): the migrations a tool runs from a directory, in its order: Flyway, golang-migrate, dbmate,
-//!   goose, Liquibase formatted SQL, Atlas and plain numbered files.
+//!   goose, Liquibase formatted SQL, Atlas, DbUp and plain numbered files.
 //! - **apply** ([`apply()`]): one statement's change to the [`Schema`] so far, by [`Rules`]; `CREATE`, `ALTER` and
 //!   `DROP` of tables, views, indexes and enum types, renames, `COMMENT ON` and extensions.
 //! - **model** ([`model`]): the schema as `database/v0` entities and relationships, the `database` renderer's.
@@ -39,11 +39,13 @@
 //! ```
 
 pub mod apply;
+mod batches;
 pub mod constants;
 pub mod dialect;
 mod files;
 pub mod layout;
 pub mod model;
+pub mod normalize;
 mod passes;
 pub mod schema;
 pub mod script;
@@ -60,7 +62,7 @@ pub use script::{Comment, Script, Statement};
 pub use sqlparser;
 
 use anyhow::{Result, bail};
-use constants::{MAX_DIAGNOSTICS, MAX_LISTED_SKIPPED};
+use constants::MAX_DIAGNOSTICS;
 use projections_extractor_sdk::database::Emitter;
 use projections_extractor_sdk::{Context, database_extraction, text as input_text};
 use serde_json::{Map, Value, json};
@@ -72,7 +74,7 @@ pub const EXTRACTOR: &str = "sql-schema";
 /// What the extraction always leaves out, listed in `metadata.limitations`.
 pub const LIMITATIONS: [&str; 4] = [
     "The schema the SQL files declare, applied in order without a database: not a live database's, and nothing is executed.",
-    "Functions, procedures, triggers, policies, sequences, grants and statements that change rows are listed in metadata.skipped, not interpreted; so are statements the PostgreSQL, MySQL or SQLite parser doesn't read.",
+    "Functions, procedures, packages, triggers, policies, grants and statements that change rows are listed in metadata.skipped, not interpreted; so are statements the dialect's parser doesn't read. Sequences are listed in metadata.sequences.",
     "Column types and defaults are shown as the SQL writes them, types lower-cased; a type a domain or another statement defines isn't resolved.",
     "A migration tool's own bookkeeping tables (flyway_schema_history, schema_migrations, goose_db_version and the like) are left out.",
 ];
@@ -132,7 +134,7 @@ impl<'c> Database<'c> {
         if let Some(name) = self.cx.definition()["inputs"].get("dialect") {
             let name = input_text(name, "inputs.dialect")?;
             let Some(dialect) = Dialect::named(name) else {
-                bail!("inputs.dialect is {name}; it can be postgresql, mysql or sqlite");
+                bail!("inputs.dialect is {name}; it can be postgresql, mysql, sqlite, sqlserver or oracle");
             };
             self.dialect = Some(dialect);
         }
@@ -202,10 +204,11 @@ impl<'c> Database<'c> {
                 item.origin.source, item.origin.line, item.kind, item.text
             ));
         }
-        if skipped.len() > MAX_DIAGNOSTICS {
+        let count = self.schema.skipped_count;
+        if count > MAX_DIAGNOSTICS {
             cx.diagnose(&format!(
                 "{} more statements aren't read; metadata.skipped lists them",
-                skipped.len() - MAX_DIAGNOSTICS
+                count - MAX_DIAGNOSTICS
             ));
         }
         for note in self.schema.notes.iter().take(MAX_DIAGNOSTICS) {
@@ -224,7 +227,6 @@ impl<'c> Database<'c> {
         }
         let listed: Vec<Value> = skipped
             .iter()
-            .take(MAX_LISTED_SKIPPED)
             .map(|s| json!({"source": s.origin.source, "line": s.origin.line, "kind": s.kind, "text": s.text}))
             .collect();
         let migrations: Vec<Value> = self
@@ -252,8 +254,15 @@ impl<'c> Database<'c> {
         metadata.insert("migrations".into(), json!(migrations));
         metadata.insert("ignored".into(), json!(ignored));
         metadata.insert("extensions".into(), json!(extensions));
+        let sequences: Vec<Value> = self
+            .schema
+            .sequences
+            .iter()
+            .map(|s| json!({"source": s.origin.source, "line": s.origin.line, "name": s.name}))
+            .collect();
+        metadata.insert("sequences".into(), json!(sequences));
         metadata.insert("skipped".into(), json!(listed));
-        metadata.insert("skippedCount".into(), json!(skipped.len()));
+        metadata.insert("skippedCount".into(), json!(count));
         metadata.insert("notes".into(), json!(self.schema.notes));
         metadata.insert("limitations".into(), json!(limitations));
         let (entities, relationships) = self.emitter.finish();
@@ -270,7 +279,10 @@ impl<'c> Database<'c> {
 /// The schema `files` (each a path and its SQL, in the order they run) declare in `dialect`, by `rules`: the apply
 /// pass without a revision to read.
 pub fn read(files: &[(String, String)], dialect: Dialect, rules: &Rules) -> Schema {
-    let mut schema = Schema::default();
+    let mut schema = Schema {
+        case_insensitive: dialect.case_insensitive_tables(),
+        ..Schema::default()
+    };
     for (path, sql) in files {
         let Ok(script) = Script::parse(sql, path, dialect) else {
             schema.notes.push(format!("{path} can't be tokenized; it isn't read"));

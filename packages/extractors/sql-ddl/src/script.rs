@@ -1,7 +1,10 @@
 //! Parse: a file's SQL, in a dialect, as its statements. Each statement is tokenized and parsed on its own, so one the
 //! parser doesn't know is a statement without a tree rather than the end of the file.
 
+use crate::batches::{Separators, block, fold, leading_words, masked, separators, tsql_start};
+use crate::constants::MAX_PREVIEW_CHARS;
 use crate::dialect::Dialect;
+use crate::normalize::normalize;
 use crate::text::{Source, Tokens};
 use anyhow::{Result, anyhow};
 use sqlparser::ast;
@@ -58,6 +61,22 @@ impl<'s, 'a> Statement<'s, 'a> {
         kind(&self.words())
     }
 
+    /// The start of its text, as a list of statements not read shows it: to the end of its first line or of the
+    /// statement, whichever is first, and at most [`MAX_PREVIEW_CHARS`] characters.
+    pub fn preview(&self) -> String {
+        let (Some(first), Some(last)) = (self.tokens.tokens.first(), self.tokens.tokens.last()) else {
+            return String::new();
+        };
+        let text = match first.span.start.line == last.span.end.line {
+            true => self.tokens.text(0, self.tokens.len() - 1),
+            false => self.tokens.first_line().to_owned(),
+        };
+        match text.char_indices().nth(MAX_PREVIEW_CHARS) {
+            Some((at, _)) => format!("{}…", &text[..at]),
+            None => text,
+        }
+    }
+
     /// The comments on the lines above it, after the line the statement before it ends on.
     pub fn leading(&self) -> Vec<&'s Comment> {
         let line = self.line();
@@ -105,29 +124,91 @@ fn comment(token: &TokenWithSpan) -> Option<Comment> {
 }
 
 impl<'a> Script<'a> {
-    /// The statements of `source`, from the file `path`, tokenized in `dialect`; text the tokenizer can't read (an
-    /// unclosed string or comment) fails, with its line.
+    /// The statements of `source`, from the file `path`, tokenized in `dialect`, its unquoted identifiers folded to the
+    /// case the database names them in; text the tokenizer can't read (an unclosed string or comment) fails, with its
+    /// line.
     pub fn parse(source: &'a str, path: &str, dialect: Dialect) -> Result<Self> {
+        Self::read(source, path, dialect, true)
+    }
+
+    /// The statements of a database's dump (pg_dump's, mysqldump's or sqlite3's), as its tool wrote them: its names
+    /// as written, and its statements split at semicolons alone, `DELIMITER` lines among them.
+    pub fn parse_dump(source: &'a str, path: &str, dialect: Dialect) -> Result<Self> {
+        Self::read(source, path, dialect, false)
+    }
+
+    /// Reads `source`; `native` folds names and splits batches as the dialect's own tools do, else neither.
+    fn read(source: &'a str, path: &str, dialect: Dialect, native: bool) -> Result<Self> {
         let parser = dialect.parser();
-        let tokens = Tokenizer::new(&*parser, source)
+        let separators = match native {
+            true => separators(source, dialect),
+            false => Separators::default(),
+        };
+        let text = masked(source, &separators.ranges);
+        let tokens = Tokenizer::new(&*parser, &text)
             .tokenize_with_location()
             .map_err(|error| anyhow!("{path}:{}: {}", error.location.line, error.message))?;
+        let lines = Source::new(source);
+        let mut boundaries = separators.ranges.iter().map(|(start, _)| *start).peekable();
+        let line_of = |offset: usize| source[..offset].matches('\n').count() + 1;
         let mut chunks = Vec::new();
         let mut chunk = Chunk::default();
-        for token in tokens {
-            match token.token {
+        let (mut depth, mut last_line) = (0usize, 0u64);
+        let flush = |chunk: &mut Chunk, chunks: &mut Vec<Chunk>, after: usize| {
+            if !chunk.tokens.is_empty() {
+                chunks.push(std::mem::replace(chunk, Chunk { after, ..Chunk::default() }));
+            } else {
+                chunk.after = after;
+            }
+        };
+        for mut token in tokens {
+            let offset = lines.offset(token.span.start);
+            while boundaries.peek().is_some_and(|boundary| *boundary <= offset) {
+                let boundary = boundaries.next().expect("peeked");
+                flush(&mut chunk, &mut chunks, line_of(boundary));
+                depth = 0;
+            }
+            let words = || leading_words(&chunk.tokens);
+            match &token.token {
                 Token::SemiColon => {
-                    if !chunk.tokens.is_empty() {
-                        let after = usize::try_from(token.span.end.line).unwrap_or_default();
-                        chunks.push(std::mem::replace(&mut chunk, Chunk { after, ..Chunk::default() }));
+                    let in_block = separators.blocks.iter().any(|(from, to)| (*from..*to).contains(&offset));
+                    if !in_block && !block(&words(), dialect) {
+                        flush(&mut chunk, &mut chunks, usize::try_from(token.span.end.line).unwrap_or_default());
+                        depth = 0;
+                    } else {
+                        chunk.tokens.push(token);
+                    }
+                    continue;
+                }
+                Token::Whitespace(_) => {
+                    chunk.comments.extend(comment(&token));
+                    continue;
+                }
+                Token::LParen => depth += 1,
+                Token::RParen => depth = depth.saturating_sub(1),
+                Token::Word(word)
+                    if dialect == Dialect::MsSql && depth == 0 && !chunk.tokens.is_empty() && token.span.start.line > last_line =>
+                {
+                    let upper = word.value.to_ascii_uppercase();
+                    let words = words();
+                    if word.quote_style.is_none() && tsql_start(&upper, &words) && !block(&words, dialect) {
+                        let after = usize::try_from(last_line).unwrap_or_default();
+                        flush(&mut chunk, &mut chunks, after);
                     }
                 }
-                Token::Whitespace(_) => chunk.comments.extend(comment(&token)),
-                _ => chunk.tokens.push(token),
+                _ => {}
             }
+            last_line = token.span.end.line;
+            if native {
+                fold(&mut token, dialect);
+            }
+            chunk.tokens.push(token);
         }
         if !chunk.tokens.is_empty() {
             chunks.push(chunk);
+        }
+        for chunk in &mut chunks {
+            chunk.tokens = normalize(std::mem::take(&mut chunk.tokens), dialect);
         }
         Ok(Script {
             source: Source::new(source),

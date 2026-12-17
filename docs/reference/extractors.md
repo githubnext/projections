@@ -1507,11 +1507,11 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
-| `dialect` | postgresql, mysql or sqlite; otherwise sqlc's engine, or detected from the files' syntax. |
+| `dialect` | postgresql, mysql, sqlite, sqlserver or oracle; otherwise sqlc's engine, or detected from the files' syntax. |
 | `exclude` | Globs of more table names to leave out, beside the migration tools' bookkeeping tables. |
-| `layout` | How the migrations are named and run: flyway, golang-migrate, dbmate, goose, liquibase, atlas or numbered; otherwise detected from the files. |
+| `layout` | How the migrations are named and run: flyway, golang-migrate, dbmate, goose, liquibase, atlas, dbup or numbered; otherwise detected from the files. |
 | `migrations` | Migration directories to replay in order; otherwise the repository's one migrations or migration directory. |
-| `schema` | Schema files to read, or globs of them; otherwise the repository's one schema.sql, unless it has a migration directory. |
+| `schema` | Schema files to read, or globs of them; otherwise an SSDT project's files, or the repository's one schema.sql when it has no migration directory. |
 
 A definition to start from:
 

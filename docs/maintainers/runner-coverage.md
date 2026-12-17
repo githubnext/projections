@@ -316,10 +316,15 @@ but missing tools or broken native tests fail explicitly when enabled.
   `schema.sql` (identity and generated columns, enum types, partial and
   expression indexes, another schema's table, views and a materialized view,
   plus a skipped function and trigger), and goose migrations an sqlc
-  configuration names with its engine; plus Liquibase and Atlas directories,
-  renames and drops that keys follow, bounded diagnostics for unread statements,
-  an untokenizable file, dialect assumptions, several candidates and an absent
-  subject.
+  configuration names with its engine; Flyway migrations of a SQL Server CRM at
+  two revisions (`GO` batches, brackets, `IDENTITY`, `DEFAULT ... FOR`,
+  `sp_addextendedproperty` descriptions, a procedure's batch skipped whole);
+  Liquibase formatted SQL of an Oracle library at two revisions (identity,
+  `VARCHAR2`, `NUMBER`, `CLOB`, a sequence, a PL/SQL trigger to its `/`); an
+  SSDT project; constraint and index renames that share a name; plus Liquibase,
+  Atlas and DbUp directories, renames and drops that keys follow, bounded
+  diagnostics for unread statements, an untokenizable file, dialect assumptions,
+  several candidates and an absent subject.
 - `ecto-schema`: Static reading of a Phoenix storefront's Ecto schemas and
   migrations at two revisions: `__using__` defaults, binary IDs, composite and
   absent primary keys, `source:` columns, `Ecto.Enum`, `belongs_to` with

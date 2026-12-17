@@ -2,7 +2,8 @@
 
 use super::columns::Declared;
 use super::{Applier, constraint_item};
-use crate::schema::{Constraint, Origin, Table};
+use crate::dialect::Dialect;
+use crate::schema::{Constraint, Origin, Table, same};
 use crate::script::Comment;
 use crate::values::object;
 use serde_json::{Map, Value, json};
@@ -82,6 +83,27 @@ fn location(line: usize, column: usize) -> Location {
 
 fn before(a: Location, b: Location) -> bool {
     (a.line, a.column) < (b.line, b.column)
+}
+
+/// SQLite's rule for which primary-key columns may hold NULL: none in a `WITHOUT ROWID` table or an `INTEGER PRIMARY
+/// KEY` (the rowid's alias), the others only when declared `NOT NULL`. The other databases make every key column NOT
+/// NULL as they read it.
+pub(super) fn sqlite_keys(table: &mut Table, dialect: Dialect) {
+    if dialect != Dialect::Sqlite {
+        return;
+    }
+    let keys: Vec<String> = table.primary_key().map(|key| key.columns.clone()).unwrap_or_default();
+    let rowid = match keys.as_slice() {
+        [key] => table
+            .column(key)
+            .is_some_and(|c| c.data_type.to_string().eq_ignore_ascii_case("INTEGER")),
+        _ => false,
+    };
+    if table.data.contains_key("withoutRowid") || rowid {
+        for column in table.columns.iter_mut().filter(|c| keys.contains(&c.name)) {
+            column.nullable = false;
+        }
+    }
 }
 
 /// A table's primary key on `columns`, unnamed.
@@ -164,6 +186,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             data,
             settings,
             comments: self.statement.leading().iter().map(|c| c.text.clone()).collect(),
+            case_insensitive: dialect.case_insensitive_columns(),
             ..Table::default()
         };
         let mut declared = Declared::default();
@@ -173,11 +196,14 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             column.comments = item.map(|(_, comments)| comments.clone()).unwrap_or_default();
             table.columns.push(column);
         }
+        let primary_name = declared.primary_name.take();
         table.constraints = declared.add_keys(self, &name);
-        // A key declared on its column: `id ... PRIMARY KEY`.
+        // A key declared on its column: `id ... PRIMARY KEY`, with the name its `CONSTRAINT` gives it.
         let keys: Vec<String> = table.columns.iter().filter(|c| c.primary_key).map(|c| c.name.clone()).collect();
         if !keys.is_empty() {
-            table.constraints.insert(0, primary(keys, table.origin.clone()));
+            let mut key = primary(keys, table.origin.clone());
+            key.name = primary_name;
+            table.constraints.insert(0, key);
         }
         self.schema.tables.push(table);
         let mut read = true;
@@ -188,17 +214,21 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             });
             read &= self.constraint(&name, constraint, item, false, line);
         }
+        if let Some(table) = self.schema.table_mut(&name) {
+            sqlite_keys(table, dialect);
+        }
         read
     }
 
     pub(super) fn alter_table(&mut self, alter: &AlterTable) -> bool {
-        let mut table = object(&alter.name);
-        if self.excluded(&table) {
+        let named = object(&alter.name);
+        if self.excluded(&named) {
             return true;
         }
-        if self.schema.find(&table).is_none() {
+        // The table by the name it was created with, which a case-insensitive database matches in any case.
+        let Some(mut table) = self.schema.table(&named).map(|t| t.name.clone()) else {
             return false;
-        }
+        };
         let tokens = self.tokens();
         let (line, items) = (tokens.line(), tokens.items(0, tokens.len()));
         let aligned = items.len() == alter.operations.len();
@@ -229,7 +259,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
                 } => self.rename_column(&table, &old_column_name.value, &new_column_name.value),
                 AlterTableOperation::RenameTable { table_name } => {
                     let (RenameTableNameKind::As(to) | RenameTableNameKind::To(to)) = table_name;
-                    let to = object(to);
+                    let to = self.renamed(&table, &object(to));
                     let renamed = self.rename_table(&table, &to);
                     table = to;
                     renamed
@@ -266,7 +296,9 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
                     self.drop_constraint(&table, &name.value, false, line)
                 }
                 AlterTableOperation::DropPrimaryKey { .. } => self.drop_primary_key(&table),
-                AlterTableOperation::RenameConstraint { old_name, new_name } => self.rename_constraint(&old_name.value, &new_name.value),
+                AlterTableOperation::RenameConstraint { old_name, new_name } => {
+                    self.rename_constraint(&table, &old_name.value, &new_name.value)
+                }
                 AlterTableOperation::OwnerTo { .. } => true,
                 _ => false,
             };
@@ -283,15 +315,25 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             return false;
         };
         table.name = to.to_owned();
+        let case_insensitive = self.schema.case_insensitive;
         for key in &mut self.schema.foreign_keys {
-            if key.from == from {
+            if same(&key.from, from, case_insensitive) {
                 key.from = to.to_owned();
             }
-            if key.to == from {
+            if same(&key.to, from, case_insensitive) {
                 key.to = to.to_owned();
             }
         }
         true
+    }
+
+    /// The name `ALTER TABLE <from> RENAME TO <to>` gives a table: an unqualified `to` stays in `from`'s schema, except
+    /// in MySQL, where it moves to the current database.
+    pub(super) fn renamed(&self, from: &str, to: &str) -> String {
+        match (from.rsplit_once('.'), to.contains('.'), self.dialect) {
+            (Some((schema, _)), false, dialect) if dialect != Dialect::Mysql => format!("{schema}.{to}"),
+            _ => to.to_owned(),
+        }
     }
 
     /// Drops a table or view, with the foreign keys from and to it.
@@ -299,8 +341,11 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         let Some(at) = self.schema.find(name) else {
             return false;
         };
-        self.schema.tables.remove(at);
-        self.schema.foreign_keys.retain(|key| key.from != name && key.to != name);
+        let name = self.schema.tables.remove(at).name;
+        let case_insensitive = self.schema.case_insensitive;
+        self.schema
+            .foreign_keys
+            .retain(|key| !same(&key.from, &name, case_insensitive) && !same(&key.to, &name, case_insensitive));
         true
     }
 }

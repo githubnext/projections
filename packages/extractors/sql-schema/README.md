@@ -24,14 +24,19 @@ teams whose schema is SQL rather than an ORM's models.
 - `inputs.migrations`: migration directories to replay, after the schema files.
 - `inputs.layout`: how the migrations are named and run (below); otherwise the
   layout their files show.
-- `inputs.dialect`: `postgresql`, `mysql` (or `mariadb`) or `sqlite`; otherwise
-  sqlc's `engine`, or the dialect the files' syntax shows.
+- `inputs.dialect`: `postgresql`, `mysql` (or `mariadb`), `sqlite`, `sqlserver`
+  (or `mssql`) or `oracle`; otherwise sqlc's `engine`, or the dialect the files'
+  syntax shows.
 - `inputs.exclude`: globs of more table names to leave out.
 - Without `schema` or `migrations`: what the repository's one sqlc configuration
-  (`sqlc.yaml`, `sqlc.yml` or `sqlc.json`) names as its `schema`; else its one
-  `migrations` or `migration` directory with SQL files in it; else its one
-  `schema.sql`. Test, fixture and vendored directories are left out, and more
-  than one candidate is an error that asks you to choose.
+  (`sqlc.yaml`, `sqlc.yml` or `sqlc.json`) names as its `schema`, its files and
+  directories ordered and read as migrations; else the `.sql` files of its one
+  SSDT project (a `.sqlproj`'s directory, by path, without `bin/`, `obj/` and
+  pre- and post-deployment scripts); else its one `migrations` or `migration`
+  directory with SQL files in it; else its one `schema.sql`. A sqlc
+  configuration with more than one schema is an error that asks you to choose.
+  Test, fixture and vendored directories are left out, and more than one
+  candidate is an error that asks you to choose.
 
 It's files-only (`access: files`): it reads the SQL and never runs it, connects
 to a database or runs the migration tool, so it needs no trust.
@@ -46,6 +51,7 @@ to a database or runs the migration tool, so it needs no trust.
 | `goose`          | `<version>_<name>.sql` by version, each its `-- +goose Up` section; Go migrations are listed, not run.                                                                |
 | `liquibase`      | Formatted SQL changelogs (`--liquibase formatted sql`) by path, as `includeAll` runs them.                                                                            |
 | `atlas`          | A directory with `atlas.sum`, its `<version>_<name>.sql` files by version.                                                                                            |
+| `dbup`           | DbUp's `Script<number> - <name>.sql` scripts, by file name.                                                                                                           |
 | `numbered`       | Files with a leading number by it, then the others by name.                                                                                                           |
 
 A migration's lines outside the section that runs are read as blank, so every
@@ -53,14 +59,47 @@ item's evidence points at its line in the file.
 
 ## Dialects
 
-sqlparser reads each file in one dialect. With `inputs.dialect` unset (and no
-sqlc `engine`), the dialect is the one whose syntax the files hold the most of,
-outside comments and strings: backticks, `ENGINE=`, `AUTO_INCREMENT` and
-`UNSIGNED` are MySQL's; `::` casts, `bigserial`, `jsonb`, `AS ENUM` and
-`AS IDENTITY` PostgreSQL's; `AUTOINCREMENT`, `WITHOUT ROWID` and `STRICT`
-SQLite's. When none or more than one dialect's syntax shows, it reads the files
-as PostgreSQL (or the one with the most), says so in a diagnostic, and records
-the assumption in `metadata.dialect.assumed`. Configure `dialect` to settle it.
+sqlparser reads each file in one of five dialects: PostgreSQL, MySQL (and
+MariaDB), SQLite, SQL Server (T-SQL) and Oracle. With `inputs.dialect` unset
+(and no sqlc `engine`), the dialect is the one whose syntax the files hold the
+most of, outside comments and strings and as whole words (a column named
+`auto_increment_enabled` isn't MySQL syntax):
+
+| Dialect      | Signals                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------ |
+| `postgresql` | `::` casts, `bigserial`, `jsonb`, `timestamptz`, `AS ENUM`, `CREATE EXTENSION`                               |
+| `mysql`      | backticks, `ENGINE=`, `AUTO_INCREMENT`, `UNSIGNED`, `CHARSET`                                                |
+| `sqlite`     | `AUTOINCREMENT`, `WITHOUT ROWID`, `STRICT`, `PRAGMA`                                                         |
+| `sqlserver`  | `GO` lines, `[bracketed]` names, `NVARCHAR`, `IDENTITY(`, `DATETIME2`, `CLUSTERED`, `sp_addextendedproperty` |
+| `oracle`     | `/` lines, `VARCHAR2`, `NUMBER(`, `SYSDATE`, `.NEXTVAL`, `CASCADE CONSTRAINTS`                               |
+
+When none or more than one dialect's syntax shows, it reads the files as
+PostgreSQL (or the one with the most), says so in a diagnostic, and records the
+assumption in `metadata.dialect.assumed`. Configure `dialect` to settle it.
+
+Each dialect's own rules apply:
+
+- **Names.** PostgreSQL folds an unquoted name to lower case and Oracle to upper
+  case, as they store them; a quoted name keeps its case. SQL Server and SQLite
+  match table names in any case, and they and MySQL match column and constraint
+  names in any case. PostgreSQL's `public.` and SQL Server's `dbo.` are left out
+  of names; another schema's are kept.
+- **Batches.** A T-SQL `GO` line ends a batch, and a batch's statements need no
+  semicolons; a procedure, function, trigger or view is its batch's one
+  statement. An Oracle PL/SQL unit (package, procedure, function, trigger, type)
+  or anonymous block runs to its `/` line. MySQL's `DELIMITER` sets what ends a
+  statement, so a routine's body is one statement. Each of these is listed as
+  not read, as one statement, and nothing inside it is applied.
+- **SQL Server**: `IDENTITY`, `CONSTRAINT ... DEFAULT` on a column and
+  `ALTER TABLE ... ADD CONSTRAINT ... DEFAULT ... FOR <column>` (dropped by its
+  name), `ALTER TABLE ... ADD` without `COLUMN`, and the descriptions
+  `sp_addextendedproperty` adds (`MS_Description` on a table, view or column) as
+  comments.
+- **Oracle**: `NUMBER`, `VARCHAR2`, `CLOB` and the other types as written,
+  identity columns, `<sequence>.NEXTVAL` defaults, `ALTER TABLE ... ADD (...)`
+  and `MODIFY (...)`, and `COMMENT ON`.
+- **SQLite**: a primary-key column may hold NULL unless it is declared
+  `NOT NULL`, is an `INTEGER PRIMARY KEY` or is in a `WITHOUT ROWID` table.
 
 ## What it applies
 
@@ -87,15 +126,16 @@ Each statement is parsed on its own and applied to the schema so far:
 - `RENAME TABLE`, `DROP TABLE`, `COMMENT ON` tables, views, columns, indexes and
   types, and `CREATE EXTENSION` (in `metadata.extensions`).
 
-Session settings, transactions, grants, ownership, schemas and sequences are
-passed over. Anything else (functions, procedures, triggers, policies, rows
-changed by `INSERT` or `UPDATE`, and statements the parser can't read) is listed
-in `metadata.skipped` with its `source`, `line`, `kind` and first line, up to
-500 (`metadata.skippedCount` counts them all). The first 20 are diagnostics, and
-one more sums up the rest. A file that can't be tokenized at all (an unclosed
-string) is a note, and the files after it are still applied. A change to
-something that doesn't exist (dropping a missing table, adding a column twice)
-is a note in `metadata.notes` and a diagnostic, never a failure.
+Session settings, transactions, grants, ownership and schemas are passed over;
+sequences are listed in `metadata.sequences`. Anything else (functions,
+procedures, triggers, policies, rows changed by `INSERT` or `UPDATE`, and
+statements the parser can't read) is listed in `metadata.skipped` with its
+`source`, `line`, `kind` and first line, up to 500 (`metadata.skippedCount`
+counts them all). The first 20 are diagnostics, and one more sums up the rest. A
+file that can't be tokenized at all (an unclosed string) is a note, and the
+files after it are still applied. A change to something that doesn't exist
+(dropping a missing table, adding a column twice) is a note in `metadata.notes`
+and a diagnostic, never a failure.
 
 Migration tools' bookkeeping tables are left out: `flyway_schema_history`,
 `schema_version`, `schema_migrations`, `goose_db_version`,
@@ -128,9 +168,9 @@ Migration tools' bookkeeping tables are left out: `flyway_schema_history`,
   `enum-type`.
 - `metadata`: `authority`, `dialect` (its `name`, whether it was `detected`, the
   `signals` it was detected by and any `assumed`), `layout`, `sources` (schema
-  files), `migrations` (each `source` and `version`, in order), `ignored` (files
-  that don't run, with why), `extensions`, `skipped`, `skippedCount`, `notes`
-  and `limitations`.
+  files), `sequences`, `migrations` (each `source` and `version`, in order),
+  `ignored` (files that don't run, with why), `extensions`, `skipped`,
+  `skippedCount`, `notes` and `limitations`.
 
 ## Extending
 
@@ -188,9 +228,12 @@ npm run tools -- test projections-extractor-sql-schema
 
 `tests/fixtures` holds synthetic projects: `billing` (golang-migrate,
 PostgreSQL) at two revisions, `catalog` (Flyway, MySQL), `notes` (dbmate,
-SQLite), `inventory` (a hand-written PostgreSQL `schema.sql`) and `sqlc` (goose
-migrations an sqlc configuration names). The `database` renderer's `sql-billing`
-scenario fixtures are the billing extractions; regenerate them with
+SQLite), `inventory` (a hand-written PostgreSQL `schema.sql`), `sqlc` (goose
+migrations an sqlc configuration names), `crm` (Flyway, SQL Server) and
+`library` (Liquibase formatted SQL, Oracle) at two revisions each, `warehouse`
+(an SSDT project) and `renames` (constraint and index renames that share a
+name). The `database` renderer's `sql-billing` scenario fixtures are the billing
+extractions; regenerate them with
 `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-sql-schema`.
 `tests/output.rs` pins the extraction (or failure) and diagnostics for each
 fixture and input in `tests/fixtures/goldens`, byte for byte.

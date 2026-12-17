@@ -3,7 +3,7 @@
 //! A layout is a migration tool's file naming and the parts of a file it runs: Flyway's `V<version>__<name>.sql`
 //! sorted by version, then its repeatable `R__<name>.sql`; golang-migrate's `<version>_<name>.up.sql`; dbmate's and
 //! goose's `<version>_<name>.sql`, of which only the up section runs; Liquibase's formatted SQL changelogs; Atlas's
-//! versioned files; and plain numbered files. The SQL a migration applies keeps its file's line numbers: the parts a
+//! versioned files; DbUp's scripts, by name; and plain numbered files. The SQL a migration applies keeps its file's line numbers: the parts a
 //! tool doesn't run are blank lines, so what's read from it points at the file.
 
 use std::cmp::Ordering;
@@ -23,6 +23,8 @@ pub enum Layout {
     Liquibase,
     /// Atlas: a directory with `atlas.sum`, its `<version>_<name>.sql` files by version.
     Atlas,
+    /// DbUp: every script, by file name, as DbUp's default script sorter runs them (`Script0001 - Create tables.sql`).
+    DbUp,
     /// Plain files, those with a leading number by it, then the others by name.
     Numbered,
 }
@@ -44,13 +46,14 @@ pub struct Ordered {
 }
 
 impl Layout {
-    pub const ALL: [Layout; 7] = [
+    pub const ALL: [Layout; 8] = [
         Layout::Flyway,
         Layout::GolangMigrate,
         Layout::Dbmate,
         Layout::Goose,
         Layout::Liquibase,
         Layout::Atlas,
+        Layout::DbUp,
         Layout::Numbered,
     ];
 
@@ -63,6 +66,7 @@ impl Layout {
             Layout::Goose => "goose",
             Layout::Liquibase => "liquibase",
             Layout::Atlas => "atlas",
+            Layout::DbUp => "dbup",
             Layout::Numbered => "numbered",
         }
     }
@@ -98,6 +102,8 @@ impl Layout {
             Layout::Goose
         } else if liquibase {
             Layout::Liquibase
+        } else if named(&dbup) {
+            Layout::DbUp
         } else {
             Layout::Numbered
         }
@@ -160,6 +166,7 @@ impl Layout {
                     Some(version) => found.push((parts(version), name.into(), migration(Some(version), text.clone()))),
                     None => ignore(&mut ordered, "not named as an Atlas migration (<version>_<name>.sql)"),
                 },
+                Layout::DbUp => found.push((vec![], name.into(), migration(None, text.clone()))),
                 Layout::Numbered => {
                     let version = leading_number(name);
                     found.push((
@@ -199,6 +206,11 @@ impl Layout {
         ordered.migrations = found.into_iter().map(|(_, _, migration)| migration).collect();
         ordered
     }
+}
+
+/// Whether a file is named as DbUp's scripts are: `Script` and a number.
+fn dbup(name: &str) -> bool {
+    name.get(..6).is_some_and(|prefix| prefix.eq_ignore_ascii_case("script")) && name[6..].starts_with(|c: char| c.is_ascii_digit())
 }
 
 fn file_name(path: &str) -> &str {
@@ -343,6 +355,12 @@ mod tests {
         let liquibase = files(&[("b.sql", "-- liquibase formatted sql\n"), ("a.sql", "--liquibase formatted sql\n")]);
         assert_eq!(Layout::detect(&liquibase), Layout::Liquibase);
         assert_eq!(paths(&Layout::Liquibase.order(&liquibase)), ["a.sql", "b.sql"]);
+        let dbup = files(&[("Script0010 - Index.sql", ""), ("Script0002 - Tables.sql", "")]);
+        assert_eq!(Layout::detect(&dbup), Layout::DbUp);
+        assert_eq!(
+            paths(&Layout::DbUp.order(&dbup)),
+            ["Script0002 - Tables.sql", "Script0010 - Index.sql"]
+        );
         let plain = files(&[("init.sql", ""), ("010_c.sql", ""), ("2_b.sql", "")]);
         assert_eq!(Layout::detect(&plain), Layout::Numbered);
         assert_eq!(paths(&Layout::Numbered.order(&plain)), ["2_b.sql", "010_c.sql", "init.sql"]);

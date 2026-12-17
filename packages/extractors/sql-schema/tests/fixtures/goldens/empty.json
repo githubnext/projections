@@ -12,17 +12,19 @@
     "layout": null,
     "limitations": [
       "The schema the SQL files declare, applied in order without a database: not a live database's, and nothing is executed.",
-      "Functions, procedures, triggers, policies, sequences, grants and statements that change rows are listed in metadata.skipped, not interpreted; so are statements the PostgreSQL, MySQL or SQLite parser doesn't read.",
+      "Functions, procedures, packages, triggers, policies, grants and statements that change rows are listed in metadata.skipped, not interpreted; so are statements the dialect's parser doesn't read. Sequences are listed in metadata.sequences.",
       "Column types and defaults are shown as the SQL writes them, types lower-cased; a type a domain or another statement defines isn't resolved.",
       "A migration tool's own bookkeeping tables (flyway_schema_history, schema_migrations, goose_db_version and the like) are left out."
     ],
     "migrations": [],
     "notes": [],
+    "sequences": [],
     "skipped": [],
     "skippedCount": 0,
     "sources": []
   },
   "missingInputs": [
+    "**/*.sqlproj",
     "**/migration/*.sql",
     "**/migrations/*.sql",
     "**/schema.sql",

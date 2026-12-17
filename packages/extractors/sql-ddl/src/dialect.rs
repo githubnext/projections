@@ -1,19 +1,25 @@
-//! The SQL dialects the reader parses: PostgreSQL, MySQL (and MariaDB) and SQLite, named, configured or detected from
-//! what only one of them writes.
+//! The SQL dialects the reader parses: PostgreSQL, MySQL (and MariaDB), SQLite, SQL Server (T-SQL) and Oracle, named,
+//! configured or detected from what only one of them writes.
 
 use crate::text::code;
-use sqlparser::dialect::{MySqlDialect, PostgreSqlDialect, SQLiteDialect};
+use sqlparser::dialect::{MsSqlDialect, MySqlDialect, OracleDialect, PostgreSqlDialect, SQLiteDialect};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Dialect {
     Postgres,
     Mysql,
     Sqlite,
+    MsSql,
+    Oracle,
 }
 
-/// What each dialect writes and the others don't, outside comments and strings, upper-cased: a backtick-quoted name
-/// is MySQL's, `::` casts PostgreSQL's, `AUTOINCREMENT` (one word) SQLite's.
-const SIGNALS: [(Dialect, &[&str]); 3] = [
+/// The line that is a signal of its own: T-SQL's `GO` batch separator, and Oracle's `/` after a PL/SQL block.
+const LINE_SIGNALS: [(Dialect, &str); 2] = [(Dialect::MsSql, "GO"), (Dialect::Oracle, "/")];
+
+/// What each dialect writes and the others don't, outside comments and strings, upper-cased, each matched as whole
+/// words: a backtick-quoted name is MySQL's, `::` casts PostgreSQL's, `AUTOINCREMENT` (one word) SQLite's, a
+/// `[bracketed]` name T-SQL's, `VARCHAR2` Oracle's.
+const SIGNALS: [(Dialect, &[&str]); 5] = [
     (
         Dialect::Postgres,
         &[
@@ -26,7 +32,6 @@ const SIGNALS: [(Dialect, &[&str]); 3] = [
             "TIMESTAMPTZ",
             "CREATE EXTENSION",
             "AS ENUM",
-            "AS IDENTITY",
             "USING GIN",
             "USING GIST",
             "CONCURRENTLY",
@@ -43,16 +48,56 @@ const SIGNALS: [(Dialect, &[&str]); 3] = [
             "AUTO_INCREMENT",
             " UNSIGNED",
             "CHARSET",
-            "TINYINT",
             "MEDIUMTEXT",
             "LONGTEXT",
         ],
     ),
+    (Dialect::Sqlite, &["AUTOINCREMENT", "WITHOUT ROWID", "PRAGMA", ") STRICT"]),
     (
-        Dialect::Sqlite,
-        &["AUTOINCREMENT", "WITHOUT ROWID", "PRAGMA", "SQLITE_", ") STRICT"],
+        Dialect::MsSql,
+        &[
+            "[",
+            "NVARCHAR",
+            "IDENTITY(",
+            "UNIQUEIDENTIFIER",
+            "DATETIME2",
+            "CLUSTERED",
+            "NONCLUSTERED",
+            "SP_ADDEXTENDEDPROPERTY",
+            "DBO.",
+        ],
+    ),
+    (
+        Dialect::Oracle,
+        &[
+            "VARCHAR2",
+            "NVARCHAR2",
+            "NUMBER(",
+            "SYSDATE",
+            "SYSTIMESTAMP",
+            ".NEXTVAL",
+            "CASCADE CONSTRAINTS",
+        ],
     ),
 ];
+
+/// Whether `code` holds `signal` as whole words: not inside a longer identifier (`AUTO_INCREMENT` isn't in
+/// `auto_increment_enabled`). A bracket is T-SQL's only before a name: PostgreSQL's arrays write `text[]` and `ARRAY[1]`.
+fn holds(code: &str, signal: &str) -> bool {
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    code.match_indices(signal).any(|(at, _)| {
+        let before = code[..at].chars().next_back();
+        let after = code[at + signal.len()..].chars().next();
+        match signal {
+            "[" => after.is_some_and(|c| c.is_ascii_alphabetic()) && before.is_none_or(|c| !word(c)),
+            _ => {
+                let starts = !signal.starts_with(word) || before.is_none_or(|c| !word(c));
+                let ends = !signal.ends_with(word) || after.is_none_or(|c| !word(c));
+                starts && ends
+            }
+        }
+    })
+}
 
 /// The dialect a set of files was read in, and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,25 +111,50 @@ pub struct Detection {
 
 impl Dialect {
     /// Every dialect, in the order a tie between their signals is broken.
-    pub const ALL: [Dialect; 3] = [Dialect::Postgres, Dialect::Mysql, Dialect::Sqlite];
+    pub const ALL: [Dialect; 5] = [Dialect::Postgres, Dialect::Mysql, Dialect::Sqlite, Dialect::MsSql, Dialect::Oracle];
 
-    /// The name an extraction writes and `inputs.dialect` takes: `postgresql`, `mysql` or `sqlite`.
+    /// The name an extraction writes and `inputs.dialect` takes: `postgresql`, `mysql`, `sqlite`, `sqlserver` or
+    /// `oracle`.
     pub fn name(self) -> &'static str {
         match self {
             Dialect::Postgres => "postgresql",
             Dialect::Mysql => "mysql",
             Dialect::Sqlite => "sqlite",
+            Dialect::MsSql => "sqlserver",
+            Dialect::Oracle => "oracle",
         }
     }
 
-    /// The dialect a name means, with the common aliases: `postgres`, `pg`, `mariadb`, `sqlite3`.
+    /// The dialect a name means, with the common aliases: `postgres`, `pg`, `mariadb`, `sqlite3`, `mssql`, `tsql`.
     pub fn named(name: &str) -> Option<Self> {
         match name.to_ascii_lowercase().as_str() {
             "postgresql" | "postgres" | "pg" => Some(Dialect::Postgres),
             "mysql" | "mariadb" => Some(Dialect::Mysql),
             "sqlite" | "sqlite3" => Some(Dialect::Sqlite),
+            "sqlserver" | "sql-server" | "mssql" | "tsql" | "t-sql" => Some(Dialect::MsSql),
+            "oracle" | "plsql" => Some(Dialect::Oracle),
             _ => None,
         }
+    }
+
+    /// The schema a name in this dialect is in when it names none, which IDs leave out: PostgreSQL's `public`, SQL
+    /// Server's `dbo`.
+    pub fn default_schema(self) -> Option<&'static str> {
+        match self {
+            Dialect::Postgres => Some("public"),
+            Dialect::MsSql => Some("dbo"),
+            _ => None,
+        }
+    }
+
+    /// Whether its table names match whatever their case: SQL Server's (in its default collation) and SQLite's.
+    pub fn case_insensitive_tables(self) -> bool {
+        matches!(self, Dialect::MsSql | Dialect::Sqlite)
+    }
+
+    /// Whether its column, index and constraint names match whatever their case: MySQL's too.
+    pub fn case_insensitive_columns(self) -> bool {
+        matches!(self, Dialect::MsSql | Dialect::Sqlite | Dialect::Mysql)
     }
 
     /// sqlparser's dialect, to tokenize and parse it.
@@ -93,6 +163,8 @@ impl Dialect {
             Dialect::Postgres => Box::new(PostgreSqlDialect {}),
             Dialect::Mysql => Box::new(MySqlDialect {}),
             Dialect::Sqlite => Box::new(SQLiteDialect {}),
+            Dialect::MsSql => Box::new(MsSqlDialect {}),
+            Dialect::Oracle => Box::new(OracleDialect {}),
         }
     }
 
@@ -125,7 +197,12 @@ impl Dialect {
         }
         let found: Vec<(Dialect, Vec<&'static str>)> = SIGNALS
             .iter()
-            .map(|(dialect, signals)| (*dialect, signals.iter().copied().filter(|s| code.contains(s)).collect()))
+            .map(|(dialect, signals)| {
+                let mut held: Vec<&'static str> = signals.iter().copied().filter(|s| holds(&code, s)).collect();
+                let lines = LINE_SIGNALS.iter().filter(|(d, _)| d == dialect).map(|(_, line)| *line);
+                held.extend(lines.filter(|line| code.lines().any(|l| l.trim() == *line)));
+                (*dialect, held)
+            })
             .collect();
         let most = found.iter().map(|(_, signals)| signals.len()).max().unwrap_or_default();
         let leading: Vec<&(Dialect, Vec<&str>)> = found.iter().filter(|(_, s)| s.len() == most).collect();
@@ -144,7 +221,7 @@ impl Dialect {
             _ if most == 0 => Detection {
                 dialect: Dialect::Postgres,
                 signals: vec![],
-                assumed: Some("nothing in the files is only PostgreSQL's, MySQL's or SQLite's, so they are read as PostgreSQL".into()),
+                assumed: Some("nothing in the files is only one dialect's syntax, so they are read as PostgreSQL".into()),
             },
             [(dialect, signals)] => Detection {
                 dialect: *dialect,
@@ -187,6 +264,15 @@ mod tests {
         let plain = Dialect::detect(["-- `quoted`\nCREATE TABLE users (id integer PRIMARY KEY, note text DEFAULT 'a::b')"]);
         assert_eq!(plain.dialect, Dialect::Postgres);
         assert!(plain.assumed.unwrap().contains("read as PostgreSQL"));
+        // Words in identifiers aren't syntax.
+        let names = Dialect::detect(["CREATE TABLE events (auto_increment_enabled boolean, charset_name text)"]);
+        assert_eq!((names.dialect, names.signals.len()), (Dialect::Postgres, 0));
+        let tsql = Dialect::detect(["CREATE TABLE [dbo].[Users] ([Id] INT IDENTITY(1,1), [Name] NVARCHAR(50))\nGO\n"]);
+        assert_eq!((tsql.dialect, tsql.assumed), (Dialect::MsSql, None));
+        let arrays = Dialect::detect(["CREATE TABLE t (tags text[], ids int[] DEFAULT ARRAY[1])"]);
+        assert!(!arrays.signals.contains(&"["), "{:?}", arrays.signals);
+        let oracle = Dialect::detect(["CREATE TABLE users (id NUMBER(10), name VARCHAR2(50));\n/\n"]);
+        assert_eq!((oracle.dialect, oracle.assumed), (Dialect::Oracle, None));
         let mixed = Dialect::detect(["CREATE TABLE `a` (id int);", "CREATE TABLE b (id serial, c jsonb);"]);
         assert_eq!(mixed.dialect, Dialect::Postgres);
         assert!(mixed.assumed.unwrap().contains("mysql (`)"));
@@ -198,6 +284,7 @@ mod tests {
             assert_eq!(Dialect::named(dialect.name()), Some(dialect));
         }
         assert_eq!(Dialect::named("MariaDB"), Some(Dialect::Mysql));
-        assert_eq!(Dialect::named("oracle"), None);
+        assert_eq!(Dialect::named("mssql"), Some(Dialect::MsSql));
+        assert_eq!(Dialect::named("db2"), None);
     }
 }

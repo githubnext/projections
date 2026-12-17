@@ -7,6 +7,7 @@ mod constraints;
 mod indexes;
 mod objects;
 mod tables;
+mod tsql;
 
 use crate::dialect::Dialect;
 use crate::schema::{Origin, Schema};
@@ -79,14 +80,15 @@ pub fn ignorable(words: &[String]) -> bool {
         )
     ) || matches!(
         (word(0), word(1)),
-        (
-            Some("CREATE" | "ALTER" | "DROP"),
-            Some("SEQUENCE" | "SCHEMA" | "ROLE" | "USER" | "DATABASE")
-        )
+        (Some("ALTER"), Some("SEQUENCE"))
+            | (
+                Some("CREATE" | "ALTER" | "DROP"),
+                Some("SCHEMA" | "ROLE" | "USER" | "LOGIN" | "DATABASE")
+            )
     ) || matches!(
         (word(0), word(1), word(2)),
         (Some("COMMENT"), Some("ON"), Some("EXTENSION" | "SCHEMA" | "DATABASE"))
-    ) || words.iter().any(|w| w == "OWNER") && matches!(word(0), Some("ALTER"))
+    ) || matches!(word(0), Some("ALTER")) && words.windows(2).any(|pair| pair == ["OWNER", "TO"])
 }
 
 /// Whether a statement changes rows rather than the schema: `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `COPY`, `TRUNCATE`.
@@ -150,12 +152,19 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
 /// that wasn't (the parser doesn't know it, the rules don't apply it, or it changes something the schema doesn't
 /// have) is the caller's to list ([`Schema::skip`]). A statement on an excluded table is read and changes nothing.
 pub fn apply(schema: &mut Schema, statement: &Statement, source: &str, dialect: Dialect, rules: &Rules) -> bool {
+    // T-SQL a parser doesn't read: a default constraint added to a column, and a description.
+    if dialect == Dialect::MsSql
+        && let Some(read) = tsql::apply(schema, statement, rules)
+    {
+        return read;
+    }
     let Some(ast) = &statement.ast else {
         return false;
     };
     if !(rules.statements)(ast) {
         return false;
     }
+    schema.case_insensitive = dialect.case_insensitive_tables();
     let mut applier = Applier {
         schema,
         dialect,
@@ -193,6 +202,10 @@ impl Applier<'_, '_, '_> {
                 true
             }
             ast::Statement::AlterType(alter) => self.alter_type(alter),
+            ast::Statement::CreateSequence { name, if_not_exists, .. } => {
+                self.create_sequence(name, *if_not_exists);
+                true
+            }
             ast::Statement::CreateExtension(extension) => {
                 let name = extension.name.value.clone();
                 if !self.schema.extensions.iter().any(|e| e.name == name) {

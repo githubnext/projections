@@ -1,1 +1,1 @@
-inputs.dialect is oracle; it can be postgresql, mysql or sqlite
+inputs.dialect is db2; it can be postgresql, mysql, sqlite, sqlserver or oracle

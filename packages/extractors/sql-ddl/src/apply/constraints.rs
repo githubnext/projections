@@ -125,10 +125,16 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         let (kind, name, columns) = match constraint {
             TableConstraint::PrimaryKey(key) => {
                 let Some(columns) = names(&key.columns) else { return false };
+                let sqlite = self.dialect == crate::dialect::Dialect::Sqlite;
                 let Some(table) = self.schema.table_mut(table) else { return false };
-                for column in table.columns.iter_mut().filter(|c| columns.contains(&c.name)) {
+                let case_insensitive = table.case_insensitive;
+                let keyed = |name: &str| columns.iter().any(|c| crate::schema::same(c, name, case_insensitive));
+                for column in table.columns.iter_mut().filter(|c| keyed(&c.name)) {
                     column.primary_key = true;
-                    column.nullable = false;
+                    // SQLite's key columns may hold NULL (see `tables::sqlite_keys`).
+                    if !sqlite {
+                        column.nullable = false;
+                    }
                 }
                 table.constraints.retain(|c| c.kind != "primary-key");
                 let mut key_constraint = primary(columns, origin);

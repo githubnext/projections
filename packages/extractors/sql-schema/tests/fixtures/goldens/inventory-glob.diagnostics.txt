@@ -1,2 +1,2 @@
 db/schema.sql:38: not a schema statement Projections reads (CREATE FUNCTION): CREATE FUNCTION audit.record() RETURNS trigger LANGUAGE plpgsql AS $$
-db/schema.sql:45: not a schema statement Projections reads (CREATE TRIGGER): CREATE TRIGGER items_audit AFTER UPDATE ON public.items FOR EACH ROW EXECUTE FUNCTION audit.record();
+db/schema.sql:45: not a schema statement Projections reads (CREATE TRIGGER): CREATE TRIGGER items_audit AFTER UPDATE ON public.items FOR EACH ROW EXECUTE FUNCTION audit.record()

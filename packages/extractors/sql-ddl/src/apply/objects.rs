@@ -35,14 +35,8 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
                 true
             }
             CommentObject::Index => {
-                let index = self
-                    .schema
-                    .tables
-                    .iter_mut()
-                    .flat_map(|t| t.constraints.iter_mut())
-                    .find(|c| c.name.as_deref() == Some(name.as_str()));
-                let Some(index) = index else { return false };
-                index.data.insert("comment".into(), comment);
+                let Some((table, at)) = self.index(&name, None) else { return false };
+                self.schema.tables[table].constraints[at].data.insert("comment".into(), comment);
                 true
             }
             CommentObject::Type => {
@@ -101,6 +95,23 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         true
     }
 
+    /// `CREATE SEQUENCE`: a sequence, listed in `metadata.sequences`.
+    pub(super) fn create_sequence(&mut self, name: &ObjectName, if_not_exists: bool) {
+        let (name, line) = (object(name), self.tokens().line());
+        if self.schema.sequences.iter().any(|s| self.schema.same(&s.name, &name)) {
+            if !if_not_exists {
+                self.note(line, format!("creates sequence {name}, which already exists"));
+            }
+            return;
+        }
+        let origin = self.origin(line);
+        self.schema.sequences.push(Named {
+            name,
+            origin,
+            data: Map::new(),
+        });
+    }
+
     pub(super) fn create_enum(&mut self, name: &ObjectName, values: &[&str]) {
         let (name, line) = (object(name), self.tokens().line());
         if let Some(at) = self.schema.enums.iter().position(|e| e.name == name) {
@@ -146,8 +157,12 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
                 }
             }
             AlterTypeOperation::Rename(rename) => {
+                // The type stays in its schema: `audit.status` renamed `state` is `audit.state`.
                 let to = rename.new_name.value.clone();
-                item.name.clone_from(&to);
+                item.name = match name.rsplit_once('.') {
+                    Some((schema, _)) => format!("{schema}.{to}"),
+                    None => to.clone(),
+                };
                 for column in self.schema.tables.iter_mut().flat_map(|t| t.columns.iter_mut()) {
                     retype(&mut column.data_type, &name, &to);
                 }
@@ -178,6 +193,14 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
                     self.schema.enums.retain(|e| e.name != name);
                     self.schema.enums.len() != before
                 }
+                ObjectType::Sequence => {
+                    let before = self.schema.sequences.len();
+                    let case_insensitive = self.schema.case_insensitive;
+                    self.schema
+                        .sequences
+                        .retain(|e| !crate::schema::same(&e.name, &name, case_insensitive));
+                    self.schema.sequences.len() != before
+                }
                 _ => return false,
             };
             if !dropped && !if_exists {
@@ -189,7 +212,8 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
     }
 }
 
-/// Renames the user-defined type `from` to `to` in `data_type`, an array's element included.
+/// Renames the user-defined type `from` (perhaps schema-qualified) to `to` in `data_type`, an array's element included:
+/// only its last identifier changes, so it stays in its schema.
 fn retype(data_type: &mut DataType, from: &str, to: &str) {
     match data_type {
         DataType::Custom(name, _) if object(name) == from => {

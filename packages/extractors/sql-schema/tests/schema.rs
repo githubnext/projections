@@ -176,7 +176,7 @@ fn says_which_dialect_it_assumed_when_the_syntax_is_ambiguous() {
     );
     assert_eq!(extraction["metadata"]["dialect"]["name"], "postgresql");
     assert!(
-        diagnostics.contains("Dialect: nothing in the files is only PostgreSQL's"),
+        diagnostics.contains("Dialect: nothing in the files is only one dialect's syntax"),
         "{diagnostics}"
     );
     let (chosen, diagnostics) = extract(
@@ -200,4 +200,254 @@ fn the_database_renderer_scenario_is_this_extractor_s_output() {
         let extraction = normalize_extraction(&testing::extract(&cx, collect).unwrap()).unwrap();
         testing::golden(&renderer.join(name), &extraction);
     }
+}
+
+fn constraint<'e>(extraction: &'e Value, table: &str, name: &str) -> Option<&'e Value> {
+    let table = format!("table:{table}");
+    extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["kind"] == "constraint" && e["data"]["table"] == table.as_str() && e["data"]["databaseName"] == name)
+}
+
+#[test]
+fn a_constraint_rename_is_its_tables_own_and_an_index_rename_the_index_s() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/renames")
+        .canonicalize()
+        .unwrap();
+    let definition = json!({"id": "schema", "extractor": "sql-schema", "inputs": {}});
+    let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
+    let extraction = testing::extract(&cx, collect).unwrap();
+    // invoices' key alone is renamed; receipts' keeps the name the two shared.
+    assert!(constraint(&extraction, "invoices", "invoices_owner_fk").is_some());
+    assert!(constraint(&extraction, "invoices", "owner_fk").is_none());
+    assert!(constraint(&extraction, "receipts", "owner_fk").is_some());
+    // The index of the same name is renamed by ALTER INDEX, and no foreign key with it.
+    assert!(constraint(&extraction, "owners", "owners_id_idx").is_some());
+    assert!(constraint(&extraction, "owners", "owner_fk").is_none());
+    assert_eq!(extraction["metadata"]["skippedCount"], 0);
+}
+
+#[test]
+fn reads_names_as_each_database_does() {
+    // PostgreSQL folds unquoted names to lower case, Oracle to upper case; SQL Server matches them in any case.
+    let (postgres, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE Accounts (Id int PRIMARY KEY, \"Mixed\" text);\nALTER TABLE accounts ADD COLUMN owner text;\n",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert_eq!(columns(&postgres, "accounts"), ["id", "Mixed", "owner"]);
+    let (oracle, _) = extract(
+        &[("schema.sql", "CREATE TABLE accounts (id NUMBER PRIMARY KEY);\n")],
+        json!({"dialect": "oracle"}),
+    );
+    assert_eq!(columns(&oracle, "ACCOUNTS"), ["ID"]);
+    let (tsql, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE [dbo].[Accounts] ([Id] INT NOT NULL)\nGO\nALTER TABLE dbo.accounts ADD [Email] NVARCHAR(50) NULL\nGO\n",
+        )],
+        json!({}),
+    );
+    assert_eq!(tsql["metadata"]["dialect"]["name"], "sqlserver");
+    assert_eq!(columns(&tsql, "Accounts"), ["Id", "Email"]);
+}
+
+#[test]
+fn replay_follows_each_change_to_keys_defaults_and_types() {
+    let (extraction, _) = extract(
+        &[(
+            "migrations/001.sql",
+            "CREATE TYPE audit.status AS ENUM ('open');
+CREATE TABLE audit.events (id int CONSTRAINT events_pk PRIMARY KEY, status audit.status, n int DEFAULT 7, m int DEFAULT nextval('s'));
+ALTER TABLE audit.events ALTER COLUMN n SET DEFAULT nextval('ids'), ALTER COLUMN m DROP DEFAULT;
+ALTER TYPE audit.status RENAME TO state;
+ALTER TABLE audit.events RENAME TO log;
+ALTER TABLE audit.log ADD COLUMN email text;
+CREATE INDEX log_email_idx ON audit.log (lower(email));
+ALTER TABLE audit.log ADD CONSTRAINT email_check CHECK (email <> '');
+ALTER TABLE audit.log DROP COLUMN email;
+CREATE TABLE parents (code text PRIMARY KEY);
+CREATE TABLE children (parent text REFERENCES parents);
+ALTER TABLE parents DROP COLUMN code CASCADE;
+ALTER TABLE audit.log DROP CONSTRAINT events_pk;",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    let tables = entities(&extraction);
+    let log = "column:table%3Aaudit.log";
+    // A default replaces a sequence, and dropping a sequence's default drops it.
+    assert_eq!(
+        (
+            &tables[&format!("{log}/n")]["data"]["autoIncrement"],
+            &tables[&format!("{log}/n")]["data"]["default"]
+        ),
+        (&json!(true), &Value::Null)
+    );
+    assert_eq!(tables[&format!("{log}/m")]["data"]["autoIncrement"], false);
+    // The renamed type stays in its schema, and its column with it.
+    assert!(tables.contains_key("enum:audit.state"));
+    assert!(
+        extraction["relationships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["kind"] == "enum-type" && r["to"] == "enum:audit.state")
+    );
+    // An expression index and a check on a dropped column go with it; a key that named no columns does too.
+    let kinds: Vec<&Value> = tables
+        .values()
+        .filter(|e| e["kind"] == "constraint")
+        .map(|e| &e["data"]["databaseName"])
+        .collect();
+    assert!(
+        !kinds.contains(&&json!("log_email_idx")) && !kinds.contains(&&json!("email_check")),
+        "{kinds:?}"
+    );
+    assert!(!tables.values().any(|e| e["data"]["type"] == "foreign-key"));
+    // The named inline key is dropped by its name.
+    assert!(
+        !tables
+            .values()
+            .any(|e| e["data"]["type"] == "primary-key" && e["data"]["table"] == "table:audit.log")
+    );
+    assert_eq!(extraction["metadata"]["notes"], json!([]));
+}
+
+#[test]
+fn reads_sqlite_and_mysql_keys_as_their_databases_do() {
+    let (sqlite, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE a (code TEXT PRIMARY KEY) STRICT;\nCREATE TABLE b (id INTEGER PRIMARY KEY);\nCREATE TABLE c (code TEXT PRIMARY KEY) WITHOUT ROWID;\n",
+        )],
+        json!({"dialect": "sqlite"}),
+    );
+    let tables = entities(&sqlite);
+    let nullable = |id: &str| tables[id]["data"]["nullable"].clone();
+    assert_eq!(nullable("column:table%3Aa/code"), true);
+    assert_eq!(nullable("column:table%3Ab/id"), false);
+    assert_eq!(nullable("column:table%3Ac/code"), false);
+    let (mysql, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE t (id INT PRIMARY KEY, kind ENUM('Draft','Sent'));\nALTER TABLE t MODIFY id BIGINT;\n",
+        )],
+        json!({"dialect": "mysql"}),
+    );
+    let tables = entities(&mysql);
+    assert_eq!(tables["column:table%3At/id"]["data"]["nullable"], false);
+    assert_eq!(tables["column:table%3At/kind"]["data"]["type"], "enum('Draft', 'Sent')");
+}
+
+#[test]
+fn keeps_two_keys_from_the_same_columns_to_one_table() {
+    let (extraction, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE a (id int PRIMARY KEY, code text UNIQUE);\nCREATE TABLE b (x int, FOREIGN KEY (x) REFERENCES a (id), FOREIGN KEY (x) REFERENCES a (code));\n",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    let keys = entities(&extraction)
+        .values()
+        .filter(|e| e["data"]["type"] == "foreign-key")
+        .count();
+    assert_eq!(keys, 2);
+}
+
+#[test]
+fn splits_batches_at_their_separators() {
+    // A MySQL procedure's body is one statement, whatever it holds.
+    let (mysql, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE t (id int);\nDELIMITER //\nCREATE PROCEDURE p() BEGIN\n  SET @ready = 1;\n  CREATE TABLE runtime_only (id int);\nEND //\nDELIMITER ;\nCREATE TABLE u (id int);\n",
+        )],
+        json!({"dialect": "mysql"}),
+    );
+    let tables = entities(&mysql);
+    assert!(
+        tables.contains_key("table:u") && !tables.contains_key("table:runtime_only"),
+        "{:?}",
+        tables.keys()
+    );
+    assert_eq!(mysql["metadata"]["skipped"][0]["kind"], "CREATE PROCEDURE");
+    // An Oracle package is one statement, to its `/`.
+    let (oracle, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE t (id NUMBER);\nCREATE OR REPLACE PACKAGE BODY p AS\n  PROCEDURE q IS BEGIN EXECUTE IMMEDIATE 'CREATE TABLE x (id NUMBER)'; NULL; END;\nEND p;\n/\nCREATE TABLE u (id NUMBER);\n",
+        )],
+        json!({"dialect": "oracle"}),
+    );
+    assert!(entities(&oracle).contains_key("table:U"));
+    assert_eq!(oracle["metadata"]["skippedCount"], 1);
+    // A long statement not read is listed by the start of its text only.
+    let long = format!(
+        "CREATE FUNCTION f() RETURNS int AS $$ SELECT {} $$ LANGUAGE sql; CREATE TABLE z (id int);\n",
+        "1 + ".repeat(200)
+    );
+    let (postgres, _) = extract(&[("schema.sql", &long)], json!({"dialect": "postgresql"}));
+    let text = postgres["metadata"]["skipped"][0]["text"].as_str().unwrap();
+    assert!(text.chars().count() <= 161 && text.ends_with('…'), "{text}");
+}
+
+#[test]
+fn reads_dbup_scripts_and_globs_with_question_marks() {
+    let (dbup, _) = extract(
+        &[
+            (
+                "db/migrations/Script0002 - Orders.sql",
+                "CREATE TABLE Orders (Id INT IDENTITY(1,1) PRIMARY KEY, CustomerId INT REFERENCES Customers (Id))\nGO\n",
+            ),
+            (
+                "db/migrations/Script0001 - Customers.sql",
+                "CREATE TABLE Customers (Id INT IDENTITY(1,1) PRIMARY KEY)\nGO\n",
+            ),
+        ],
+        json!({}),
+    );
+    assert_eq!(dbup["metadata"]["layout"], "dbup");
+    assert_eq!(
+        dbup["metadata"]["migrations"][0]["source"],
+        "db/migrations/Script0001 - Customers.sql"
+    );
+    let (glob, _) = extract(
+        &[("db/schema-1.sql", "CREATE TABLE a (id int);\n")],
+        json!({"schema": "db/schema-?.sql"}),
+    );
+    assert_eq!(glob["presence"], "present");
+}
+
+#[test]
+fn reads_only_the_up_sections_of_migrations_sqlc_names_one_by_one() {
+    let (extraction, _) = extract(
+        &[
+            (
+                "sqlc.yaml",
+                "version: \"2\"\nsql:\n  - engine: postgresql\n    schema: [\"db/00001_authors.sql\", \"db/00002_books.sql\"]\n",
+            ),
+            (
+                "db/00001_authors.sql",
+                "-- +goose Up\nCREATE TABLE authors (id int PRIMARY KEY);\n-- +goose Down\nDROP TABLE authors;\n",
+            ),
+            (
+                "db/00002_books.sql",
+                "-- +goose Up\nCREATE TABLE books (id int, author_id int REFERENCES authors);\n-- +goose Down\nDROP TABLE books;\n",
+            ),
+        ],
+        json!({}),
+    );
+    let tables = entities(&extraction);
+    assert!(
+        tables.contains_key("table:authors") && tables.contains_key("table:books"),
+        "{:?}",
+        tables.keys()
+    );
+    assert_eq!(extraction["metadata"]["layout"], "goose");
 }

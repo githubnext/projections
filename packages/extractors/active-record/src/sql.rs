@@ -242,7 +242,8 @@ fn named(item: ddl::Named) -> Named {
 /// Reads the schema in the SQL `source`, from the file `path`.
 pub fn read(source: &str, path: &str) -> Result<Schema> {
     let dialect = Dialect::of_dump(source);
-    let script = Script::parse(source, path, dialect)?;
+    // As the dump writes its names, which Rails' schema dumper keeps.
+    let script = Script::parse_dump(source, path, dialect)?;
     let rules = Rules {
         excluded: Box::new(internal),
         statements: Box::new(dumped),
@@ -259,7 +260,13 @@ pub fn read(source: &str, path: &str) -> Result<Schema> {
             _ => apply(&mut state, &statement, path, dialect, &rules),
         };
         if !read {
-            state.skip(&statement, path);
+            // Every statement not read, each by its whole first line, as Rails lists them.
+            let skipped = ddl::Skipped {
+                origin: ddl::Origin::new(path, statement.line()),
+                text: statement.tokens.first_line().to_owned(),
+                kind: statement.kind(),
+            };
+            state.record(skipped, usize::MAX);
         }
     }
     state.finish();

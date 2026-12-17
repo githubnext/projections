@@ -66,11 +66,42 @@ const MIGRATION_DIRECTORIES: [&str; 2] = ["migrations", "migration"];
 /// The schema files discovered without inputs.
 const SCHEMA_FILE: &str = "schema.sql";
 
+/// An SSDT database project's file: its directory holds one `.sql` file per table, view and other object.
+const SQLPROJ: &str = ".sqlproj";
+
+/// The directories of an SSDT project's build output, and the deployment scripts whose statements change rows.
+const SSDT_SKIPPED: [&str; 4] = ["bin", "obj", ".PreDeployment.", ".PostDeployment."];
+
+/// The schema files of the SSDT project in `directory` (`""` at the root): every `.sql` file under it, by path, but its
+/// build output and its pre- and post-deployment scripts.
+fn ssdt(files: &[String], directory: &str) -> Vec<String> {
+    let prefix = if directory.is_empty() {
+        String::new()
+    } else {
+        format!("{directory}/")
+    };
+    let mut found: Vec<String> = files
+        .iter()
+        .filter(|f| f.ends_with(".sql") && f.starts_with(&prefix) && !ignored(f))
+        .filter(|f| {
+            let rest = &f[prefix.len()..];
+            !SSDT_SKIPPED.iter().any(|skip| match skip.starts_with('.') {
+                true => name(rest).contains(skip),
+                false => rest.split('/').next() == Some(*skip),
+            })
+        })
+        .cloned()
+        .collect();
+    found.sort();
+    found
+}
+
 /// sqlc's configuration files, whose `schema` and `engine` say where the schema is and its dialect.
 const SQLC: [&str; 3] = ["sqlc.yaml", "sqlc.yml", "sqlc.json"];
 
 /// What the files pass looks for without inputs, anchoring the subject.
-pub const DISCOVERED: [&str; 6] = [
+pub const DISCOVERED: [&str; 7] = [
+    "**/*.sqlproj",
     "**/schema.sql",
     "**/migrations/*.sql",
     "**/migration/*.sql",
@@ -136,9 +167,14 @@ fn sqlc(cx: &Context, path: &str) -> Result<(Vec<String>, Option<Dialect>)> {
         true => parse_json(&source)?,
         false => parse_yaml(&source, path)?,
     };
-    let entry = config["sql"].get(0).or_else(|| config["packages"].get(0));
-    let Some(entry) = entry else {
-        bail!("{path} has no sql entry; set inputs.schema or inputs.migrations");
+    let entries = config["sql"].as_array().or_else(|| config["packages"].as_array());
+    let entry = match entries.map(Vec::as_slice) {
+        Some([entry]) => entry,
+        Some([]) | None => bail!("{path} has no sql entry; set inputs.schema or inputs.migrations"),
+        Some(several) => bail!(
+            "{path} has {} sql entries, each its own schema; select one with inputs.schema or inputs.migrations (and inputs.dialect)",
+            several.len()
+        ),
     };
     let schema = match &entry["schema"] {
         Value::String(one) => vec![one.clone()],
@@ -151,8 +187,9 @@ fn sqlc(cx: &Context, path: &str) -> Result<(Vec<String>, Option<Dialect>)> {
 
 impl Database<'_> {
     /// The files pass: `inputs.schema` (files or globs) and `inputs.migrations` (directories); else what sqlc's
-    /// configuration names; else the one migration directory, or the one `schema.sql`, outside test and vendored
-    /// directories. Each migration directory is ordered by `inputs.layout`, or the layout its files show.
+    /// configuration names; else an SSDT project's files; else the one migration directory, or the one `schema.sql`,
+    /// outside test and vendored directories. Each group of migrations is ordered by `inputs.layout`, or the layout its
+    /// files show.
     pub fn read_files(&mut self) -> Result<()> {
         let cx = self.cx;
         let files = cx.files()?;
@@ -165,12 +202,13 @@ impl Database<'_> {
             let rules = std::mem::take(&mut self.rules);
             self.rules = rules.excluding(move |table| patterns.iter().any(|pattern| pattern.is_match(table)));
         }
-        let (mut schemas, mut directories) = (Vec::new(), Vec::new());
+        // Schema files, and groups of migrations, each a directory's files or the files sqlc names, ordered by layout.
+        let (mut schemas, mut groups): (Vec<String>, Vec<Vec<String>>) = (Vec::new(), Vec::new());
         match (inputs.get("schema"), inputs.get("migrations")) {
-            (None, None) => self.discover(files, &mut schemas, &mut directories)?,
+            (None, None) => self.discover(files, &mut schemas, &mut groups)?,
             (schema, migrations) => {
                 for path in schema.map(|s| listed(s, "inputs.schema")).transpose()?.unwrap_or_default() {
-                    match path.contains('*') {
+                    match path.contains(['*', '?']) {
                         true => {
                             let pattern = glob(&path)?;
                             if cx.subject_matches(&path, files)? {
@@ -187,7 +225,7 @@ impl Database<'_> {
                 }
                 for directory in migrations.map(|m| listed(m, "inputs.migrations")).transpose()?.unwrap_or_default() {
                     if cx.subject_matches(&format!("{directory}/*"), files)? {
-                        directories.push(directory);
+                        groups.push(in_directory(files, &directory).into_iter().cloned().collect());
                     }
                 }
             }
@@ -212,9 +250,9 @@ impl Database<'_> {
             }
             None => None,
         };
-        for directory in directories {
-            let found = in_directory(files, &directory)
-                .into_iter()
+        for group in groups {
+            let found = group
+                .iter()
                 .filter(|file| file.ends_with(".sql") || file.ends_with(".go") || name(file) == "atlas.sum")
                 .map(|file| match file.ends_with(".sql") {
                     true => Ok((file.clone(), cx.read_source(file)?)),
@@ -235,22 +273,34 @@ impl Database<'_> {
         Ok(())
     }
 
-    /// The schema files and migration directories found without inputs.
-    fn discover(&mut self, files: &[String], schemas: &mut Vec<String>, directories: &mut Vec<String>) -> Result<()> {
+    /// The schema files and groups of migrations found without inputs.
+    fn discover(&mut self, files: &[String], schemas: &mut Vec<String>, groups: &mut Vec<Vec<String>>) -> Result<()> {
         let cx = self.cx;
         let configs: Vec<&String> = files.iter().filter(|f| SQLC.contains(&name(f)) && !ignored(f)).collect();
         if let [config] = configs.as_slice() {
             cx.subject_found(config, true);
             let (paths, dialect) = sqlc(cx, config)?;
             self.dialect = self.dialect.or(dialect);
+            // sqlc reads what it names as one schema: its files, and its directories' files, which are migrations
+            // whose up sections it reads, as their layout orders them.
+            let mut named = Vec::new();
             for path in paths {
                 match files.contains(&path) {
-                    true => schemas.push(path),
-                    false if files.iter().any(|f| parent(f) == path) => directories.push(path),
+                    true => named.push(path),
+                    false if files.iter().any(|f| parent(f) == path) => named.extend(in_directory(files, &path).into_iter().cloned()),
                     // A path sqlc names that the revision doesn't have yet.
                     false => cx.subject_found(&path, false),
                 }
             }
+            if !named.is_empty() {
+                groups.push(named);
+            }
+            return Ok(());
+        }
+        let projects: Vec<&String> = files.iter().filter(|f| f.ends_with(SQLPROJ) && !ignored(f)).collect();
+        if let [project] = projects.as_slice() {
+            cx.subject_found(project, true);
+            schemas.extend(ssdt(files, parent(project)));
             return Ok(());
         }
         let found = migration_directories(files);
@@ -265,7 +315,7 @@ impl Database<'_> {
             .collect();
         cx.subject_matches_any(&DISCOVERED, &listed)?;
         match (found.as_slice(), schema_files.as_slice()) {
-            ([directory], _) => directories.push(directory.clone()),
+            ([directory], _) => groups.push(in_directory(files, directory).into_iter().cloned().collect()),
             ([], [file]) => schemas.push((*file).clone()),
             ([], []) => {}
             ([], several) => {

@@ -7,9 +7,9 @@ use sqlparser::ast::{
     Value as Literal,
 };
 
-/// A name without PostgreSQL's default `public` schema.
+/// A name without PostgreSQL's default `public` schema or SQL Server's `dbo`.
 pub fn unqualified(name: &str) -> &str {
-    name.strip_prefix("public.").unwrap_or(name)
+    name.strip_prefix("public.").or_else(|| name.strip_prefix("dbo.")).unwrap_or(name)
 }
 
 /// A table, type or index name, unquoted and without PostgreSQL's default `public` schema: `public."Status"` is
@@ -124,7 +124,25 @@ pub fn is_null(expr: &Expr) -> bool {
     matches!(expr, Expr::Value(value) if value.value == Literal::Null)
 }
 
-/// Whether `expr` is a sequence's next value, `nextval(...)`, which fills a column rather than being its default.
+/// Whether `expr` is a sequence's next value, which fills a column rather than being its default: PostgreSQL's
+/// `nextval(...)`, Oracle's `<sequence>.NEXTVAL` and SQL Server's `NEXT VALUE FOR <sequence>`.
 pub fn is_sequence(expr: &Expr) -> bool {
-    matches!(expr, Expr::Function(function) if function.name.to_string().eq_ignore_ascii_case("nextval"))
+    match expr {
+        Expr::Function(function) => function.name.to_string().eq_ignore_ascii_case("nextval"),
+        Expr::CompoundIdentifier(parts) => parts.last().is_some_and(|part| part.value.eq_ignore_ascii_case("nextval")),
+        other => other.to_string().to_ascii_uppercase().starts_with("NEXT VALUE FOR "),
+    }
+}
+
+/// Whether the SQL `text` names `name` as an identifier, quoted or not, in any case: not as part of a longer name
+/// (`email` isn't in `email_verified`) or inside a string literal.
+pub fn mentions(text: &str, name: &str) -> bool {
+    let code = crate::text::code(text).to_ascii_lowercase();
+    let name = name.to_ascii_lowercase();
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '$';
+    code.match_indices(&name).any(|(at, _)| {
+        let before = code[..at].chars().next_back();
+        let after = code[at + name.len()..].chars().next();
+        before.is_none_or(|c| !word(c)) && after.is_none_or(|c| !word(c))
+    })
 }

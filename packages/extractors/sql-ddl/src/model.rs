@@ -38,17 +38,53 @@ pub fn custom_type(data_type: &DataType) -> Option<String> {
     }
 }
 
-/// The type a column shows: its SQL type lower-cased (`varchar(120)`, `timestamp with time zone`, `text[]`), and a
-/// user-defined type by its own name (`Status`, `mood[]`).
-pub fn shown_type(data_type: &DataType) -> String {
+/// The type a column shows: its SQL type lower-cased (`varchar(120)`, `timestamp with time zone`, `text[]`,
+/// `number(10)`) but for its quoted values (`enum('Draft','Sent')`), and a type `enums` declares by its own name
+/// (`Status`, `mood[]`).
+pub fn shown_type(data_type: &DataType, enums: &[&str]) -> String {
     let written = data_type.to_string();
-    match custom_type(data_type) {
+    match custom_type(data_type).filter(|name| enums.contains(&name.as_str())) {
         Some(name) => {
             let arrays = written.matches("[]").count();
             format!("{name}{}", "[]".repeat(arrays))
         }
-        None => written.to_ascii_lowercase(),
+        None => lower_outside_quotes(&custom_arguments(data_type).unwrap_or(written)),
     }
+}
+
+/// A type of the dialect's own that the parser keeps by name and arguments, written as the dialect writes it: Oracle's
+/// `VARCHAR2(320 CHAR)` has one argument and its length semantics, not two arguments.
+fn custom_arguments(data_type: &DataType) -> Option<String> {
+    let DataType::Custom(name, arguments) = data_type else {
+        return None;
+    };
+    if arguments.is_empty() {
+        return None;
+    }
+    let mut written: Vec<String> = Vec::new();
+    for argument in arguments.iter().map(ToString::to_string) {
+        match (argument.to_ascii_uppercase().as_str(), written.last_mut()) {
+            ("CHAR" | "BYTE", Some(last)) => {
+                last.push(' ');
+                last.push_str(&argument);
+            }
+            _ => written.push(argument),
+        }
+    }
+    Some(format!("{name}({})", written.join(", ")))
+}
+
+/// `text` lower-cased outside its single-quoted strings, whose case is their value's.
+fn lower_outside_quotes(text: &str) -> String {
+    let mut quoted = false;
+    text.chars()
+        .map(|c| {
+            if c == '\'' {
+                quoted = !quoted;
+            }
+            if quoted { c } else { c.to_ascii_lowercase() }
+        })
+        .collect()
 }
 
 /// Whether a type is PostgreSQL's `serial`, `bigserial` or `smallserial`, which a sequence fills.
@@ -60,9 +96,9 @@ pub fn serial(data_type: &DataType) -> bool {
 /// A column's data, beside the `table` the emitter adds: `type`, `nullable`, `primaryKey`, `hasDefault`, `default` (as
 /// written), `autoIncrement`, a generated column's `generated` and `stored`, and its options (`comment`, `collation`,
 /// and whatever a pass adds).
-pub fn column_data(column: &Column) -> Map<String, Value> {
+pub fn column_data(column: &Column, enums: &[&str]) -> Map<String, Value> {
     let mut data = Map::new();
-    data.insert("type".into(), json!(shown_type(&column.data_type)));
+    data.insert("type".into(), json!(shown_type(&column.data_type, enums)));
     data.insert("nullable".into(), json!(column.nullable));
     data.insert("primaryKey".into(), json!(column.primary_key));
     data.insert("hasDefault".into(), json!(column.default.is_some()));
@@ -158,6 +194,7 @@ pub fn draw(schema: &Schema, evidence: &str, emitter: &mut Emitter) {
             origin(evidence, &item.origin),
         );
     }
+    let enums: Vec<&str> = schema.enums.iter().map(|e| e.name.as_str()).collect();
     let drawn: Vec<Drawn> = schema
         .tables
         .iter()
@@ -178,7 +215,7 @@ pub fn draw(schema: &Schema, evidence: &str, emitter: &mut Emitter) {
         );
         for column in &table.columns {
             let at = origin(evidence, &column.origin);
-            let Some(id) = emitter.column(card, &column.name, column_data(column), at) else {
+            let Some(id) = emitter.column(card, &column.name, column_data(column, &enums), at) else {
                 continue;
             };
             if let Some(name) = custom_type(&column.data_type) {
@@ -199,7 +236,15 @@ pub fn draw(schema: &Schema, evidence: &str, emitter: &mut Emitter) {
         let target = drawn.iter().find(|card| card.table.name == key.to && !card.table.view);
         let named = target.map_or_else(|| item_id("table", &[&key.to]), |card| card.id.clone());
         let target: Option<&dyn db::Table> = target.map(|card| card as &dyn db::Table);
-        let drawn = db::ForeignKey::new(&key.columns, &key.references, target, &named).with_data(foreign_key_data(key));
+        let mut drawn = db::ForeignKey::new(&key.columns, &key.references, target, &named).with_data(foreign_key_data(key));
+        // Another key from the same columns to the same table: told apart by its name, else what it references.
+        let mut parts = vec![from.id.as_str(), db::FOREIGN_KEY];
+        parts.extend(drawn.discriminator.iter().map(String::as_str));
+        if emitter.has(&item_id("constraint", &parts)) {
+            drawn
+                .discriminator
+                .push(key.name.clone().unwrap_or_else(|| stable(&json!(key.references))));
+        }
         emitter.foreign_key(from, drawn, origin(evidence, &key.origin));
     }
 }

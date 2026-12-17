@@ -16,7 +16,8 @@ change's DDL does to your schema.
 - Needs `--trust`: No (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `**/schema.sql`, `**/migrations/*.sql`,
-  `**/migration/*.sql`, `**/sqlc.yaml`, `**/sqlc.yml`, `**/sqlc.json`
+  `**/migration/*.sql`, `**/sqlc.yaml`, `**/sqlc.yml`, `**/sqlc.json`,
+  `**/*.sqlproj`
 
 <!-- end generated: facts -->
 
@@ -24,9 +25,10 @@ change's DDL does to your schema.
 
 Use this extractor when your team writes its schema as SQL rather than ORM
 models: hand-written DDL, or migrations run by Flyway, golang-migrate, dbmate,
-goose, Liquibase (formatted SQL) or Atlas, and sqlc projects. Projections reads
-the files, so it needs no database, credentials or `--trust`, runs in seconds,
-works on pull requests from forks, and reads any commit in your history.
+goose, Liquibase (formatted SQL), Atlas or DbUp, SQL Server Data Tools (SSDT)
+projects, and sqlc projects. Projections reads the files, so it needs no
+database, credentials or `--trust`, runs in seconds, works on pull requests from
+forks, and reads any commit in your history.
 
 If your schema comes from an ORM, use its built-in instead:
 [`prisma-schema`](prisma-schema.md), [`rails-schema`](rails-schema.md) (which
@@ -52,13 +54,25 @@ Migrations run in their tool's order, which it detects from the file names (set
 - **dbmate** and **goose**: `<version>_<name>.sql`, each its up section only.
 - **Liquibase**: formatted SQL changelogs, by path.
 - **Atlas**: a directory with `atlas.sum`, by version.
+- **DbUp**: `Script0001 - <name>.sql` scripts, by name.
 - **Numbered**: any other files, by their leading number.
 
-Each file is parsed in PostgreSQL's, MySQL's or SQLite's dialect. Set `dialect`
-to choose it; otherwise sqlc's `engine` decides, or the syntax the files hold
-(backticks and `AUTO_INCREMENT` are MySQL's, `::` casts and `bigserial`
-PostgreSQL's, `AUTOINCREMENT` and `WITHOUT ROWID` SQLite's). When the syntax is
-ambiguous, a diagnostic says which dialect it assumed.
+An SSDT project's `.sql` files (one per table or view, under the directory of
+its `.sqlproj`) are read as its schema, its pre- and post-deployment scripts
+left out.
+
+Each file is parsed in one of five dialects: PostgreSQL, MySQL (and MariaDB),
+SQLite, SQL Server (T-SQL) or Oracle. Set `dialect` to choose it; otherwise
+sqlc's `engine` decides, or the syntax the files hold: backticks and
+`AUTO_INCREMENT` are MySQL's, `::` casts and `bigserial` PostgreSQL's,
+`AUTOINCREMENT` and `WITHOUT ROWID` SQLite's, `GO` lines, `[bracketed]` names
+and `NVARCHAR` SQL Server's, and `VARCHAR2`, `NUMBER(` and `/` lines Oracle's.
+When the syntax is ambiguous, a diagnostic says which dialect it assumed.
+
+It follows each database's rules: PostgreSQL's lower-case and Oracle's
+upper-case unquoted names, names SQL Server and SQLite match in any case, T-SQL
+batches split at `GO`, Oracle's PL/SQL blocks that end at `/`, and MySQL's
+`DELIMITER`.
 
 Each statement is applied to the schema so far:
 
@@ -71,7 +85,11 @@ Each statement is applied to the schema so far:
 - Views and materialized views, as entities with their definitions.
 - PostgreSQL enum types (`CREATE TYPE ... AS ENUM`, `ALTER TYPE ... ADD VALUE`)
   and MySQL's inline `enum(...)` types.
-- `COMMENT ON` tables, columns, indexes and types, and MySQL's `COMMENT`.
+- `COMMENT ON` tables, columns, indexes and types, MySQL's `COMMENT`, and SQL
+  Server's `MS_Description` properties from `sp_addextendedproperty`.
+- SQL Server's `IDENTITY` and default constraints (`DEFAULT ... FOR`), and
+  Oracle's identity columns, sequences and `NUMBER`, `VARCHAR2` and `CLOB`
+  types.
 
 Migration tools' bookkeeping tables (`flyway_schema_history`,
 `schema_migrations`, `goose_db_version`, `databasechangelog` and the like) are
@@ -82,8 +100,10 @@ left out; set `exclude` to leave out more.
 It never runs your SQL, so what only running it would tell is listed rather than
 guessed:
 
-- **Functions, procedures, triggers, policies** and statements that change rows
-  are listed in `metadata.skipped`, with their file and line.
+- **Functions, procedures, packages, triggers, policies** and statements that
+  change rows are listed in `metadata.skipped`, with their file and line; a
+  T-SQL batch's or a PL/SQL block's body is one of them, and nothing inside it
+  is applied.
 - **Statements the parser can't read** are listed the same way, and the next
   statement is read as usual. The first 20 are diagnostics, and one more counts
   the rest.
@@ -96,11 +116,11 @@ guessed:
 <!-- prettier-ignore -->
 | Input | Meaning |
 |---|---|
-| `dialect` | postgresql, mysql or sqlite; otherwise sqlc's engine, or detected from the files' syntax. |
+| `dialect` | postgresql, mysql, sqlite, sqlserver or oracle; otherwise sqlc's engine, or detected from the files' syntax. |
 | `exclude` | Globs of more table names to leave out, beside the migration tools' bookkeeping tables. |
-| `layout` | How the migrations are named and run: flyway, golang-migrate, dbmate, goose, liquibase, atlas or numbered; otherwise detected from the files. |
+| `layout` | How the migrations are named and run: flyway, golang-migrate, dbmate, goose, liquibase, atlas, dbup or numbered; otherwise detected from the files. |
 | `migrations` | Migration directories to replay in order; otherwise the repository's one migrations or migration directory. |
-| `schema` | Schema files to read, or globs of them; otherwise the repository's one schema.sql, unless it has a migration directory. |
+| `schema` | Schema files to read, or globs of them; otherwise an SSDT project's files, or the repository's one schema.sql when it has no migration directory. |
 
 <!-- end generated: inputs -->
 
@@ -152,7 +172,8 @@ and their foreign keys.
 - Liquibase's XML, YAML and JSON changelogs, and the master changelogs that
   include SQL files, aren't read: point `migrations` at the directory of
   formatted SQL files. Go migrations of goose are listed, not run.
-- One dialect is read per extraction; SQL Server and Oracle aren't supported.
+- One dialect is read per extraction. Other dialects (Db2, Snowflake) aren't
+  read; SQL Server's `sp_rename` and other procedures are listed, not followed.
 
 ## Related
 

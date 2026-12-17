@@ -19,10 +19,10 @@ pub fn descriptor() -> Descriptor {
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
-            "schema": "Schema files to read, or globs of them; otherwise the repository's one schema.sql, unless it has a migration directory",
+            "schema": "Schema files to read, or globs of them; otherwise an SSDT project's files, or the repository's one schema.sql when it has no migration directory",
             "migrations": "Migration directories to replay in order; otherwise the repository's one migrations or migration directory",
-            "layout": "How the migrations are named and run: flyway, golang-migrate, dbmate, goose, liquibase, atlas or numbered; otherwise detected from the files",
-            "dialect": "postgresql, mysql or sqlite; otherwise sqlc's engine, or detected from the files' syntax",
+            "layout": "How the migrations are named and run: flyway, golang-migrate, dbmate, goose, liquibase, atlas, dbup or numbered; otherwise detected from the files",
+            "dialect": "postgresql, mysql, sqlite, sqlserver or oracle; otherwise sqlc's engine, or detected from the files' syntax",
             "exclude": "Globs of more table names to leave out, beside the migration tools' bookkeeping tables",
         }),
         template_inputs: None,
@@ -34,6 +34,7 @@ pub fn descriptor() -> Descriptor {
             "**/sqlc.yaml",
             "**/sqlc.yml",
             "**/sqlc.json",
+            "**/*.sqlproj",
         ],
     }
 }
@@ -47,13 +48,23 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
+    // What it may read without inputs: any SQL file (sqlc and SSDT name files anywhere), and what decides which and in
+    // what order.
+    const AUTOMATIC: [&str; 6] = [
+        "**/*.sql",
+        "**/atlas.sum",
+        "**/*.sqlproj",
+        "**/sqlc.yaml",
+        "**/sqlc.yml",
+        "**/sqlc.json",
+    ];
     // A hint naming a directory holds everything in it.
     let hints: Vec<String> = globs(inputs, &["schema"])
         .into_iter()
         .chain(named(inputs, &["migrations"]))
         .collect();
     match hints.is_empty() {
-        true => descriptor().detects.iter().map(|pattern| (*pattern).to_owned()).collect(),
+        true => AUTOMATIC.iter().map(|pattern| (*pattern).to_owned()).collect(),
         false => hints,
     }
 }

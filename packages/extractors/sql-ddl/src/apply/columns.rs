@@ -5,8 +5,8 @@ use super::Applier;
 use super::tables::primary;
 use crate::dialect::Dialect;
 use crate::schema::{Column, Constraint, Default, Generated, Identity, Table};
-use crate::values::{is_null, is_sequence, line_of};
-use serde_json::{Map, json};
+use crate::values::{is_null, is_sequence, line_of, mentions};
+use serde_json::{Map, Value, json};
 use sqlparser::ast::{
     AlterColumnOperation, ColumnDef, ColumnOption, DataType, Expr, ForeignKeyConstraint, GeneratedAs, GeneratedExpressionMode, Ident,
     MySQLColumnPosition,
@@ -14,17 +14,33 @@ use sqlparser::ast::{
 use sqlparser::keywords::Keyword;
 use sqlparser::tokenizer::Token;
 
-/// Sets a column's default: none for `NULL`, its sequence for `nextval(...)`, else the expression and its text.
-pub(super) fn set_default(column: &mut Column, expr: &Expr, text: Option<String>) {
+/// Sets a column's default: none for `NULL`, its sequence for a sequence's next value, else the expression and its
+/// text. A default replaces a sequence's, and a sequence a default; an identity or auto-increment declared otherwise
+/// stays.
+pub(super) fn set_default(column: &mut Column, expr: &Expr, text: Option<String>, name: Option<String>) {
+    let sequence = is_sequence(expr);
+    if column.identity == Some(Identity::Sequence) && !sequence {
+        column.identity = None;
+    }
     if is_null(expr) {
         column.default = None;
-    } else if is_sequence(expr) {
-        column.identity = Some(Identity::Sequence);
+    } else if sequence {
+        column.default = None;
+        column.identity = column.identity.or(Some(Identity::Sequence));
     } else {
         column.default = Some(Default {
             expr: expr.clone(),
             text: text.unwrap_or_else(|| expr.to_string()),
+            name,
         });
+    }
+}
+
+/// Drops a column's default, and the sequence a default filled it from.
+fn drop_default(column: &mut Column) {
+    column.default = None;
+    if column.identity == Some(Identity::Sequence) {
+        column.identity = None;
     }
 }
 
@@ -32,7 +48,11 @@ pub(super) fn set_default(column: &mut Column, expr: &Expr, text: Option<String>
 fn place(table: &mut Table, column: Column, position: Option<&MySQLColumnPosition>) {
     let at = match position {
         Some(MySQLColumnPosition::First) => Some(0),
-        Some(MySQLColumnPosition::After(after)) => table.columns.iter().position(|c| c.name == after.value).map(|at| at + 1),
+        Some(MySQLColumnPosition::After(after)) => table
+            .columns
+            .iter()
+            .position(|c| table.same(&c.name, &after.value))
+            .map(|at| at + 1),
         None => None,
     };
     match at {
@@ -47,6 +67,8 @@ pub(super) struct Declared {
     pub constraints: Vec<Constraint>,
     /// Each column's `REFERENCES`: the column, its line and the key.
     pub foreign_keys: Vec<(String, usize, ForeignKeyConstraint)>,
+    /// The name a column's `CONSTRAINT <name> PRIMARY KEY` gives the table's primary key.
+    pub primary_name: Option<String>,
 }
 
 impl Declared {
@@ -113,11 +135,15 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
                             .unwrap_or(end);
                         tokens.text(at + 1, stop - 1)
                     });
-                    set_default(column, expr, text);
+                    set_default(column, expr, text, name);
                 }
                 ColumnOption::PrimaryKey(_) => {
                     column.primary_key = true;
-                    column.nullable = false;
+                    // SQLite's key columns may hold NULL unless they're declared NOT NULL (see `sqlite_keys`).
+                    if self.dialect != Dialect::Sqlite {
+                        column.nullable = false;
+                    }
+                    declared.primary_name = name.or(declared.primary_name.take());
                 }
                 ColumnOption::Unique(_) => declared.constraints.push(Constraint {
                     kind: "unique",
@@ -185,8 +211,8 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             return false;
         };
         match op {
-            AlterColumnOperation::SetDefault { value } => set_default(column, value, text),
-            AlterColumnOperation::DropDefault => column.default = None,
+            AlterColumnOperation::SetDefault { value } => set_default(column, value, text, None),
+            AlterColumnOperation::DropDefault => drop_default(column),
             AlterColumnOperation::SetNotNull => column.nullable = false,
             AlterColumnOperation::DropNotNull => column.nullable = true,
             AlterColumnOperation::SetDataType { data_type, .. } => column.data_type = data_type.clone(),
@@ -214,12 +240,16 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         let mut declared = Declared::default();
         let column = self.column(definition, item, &mut declared);
         let (name, key, origin) = (column.name.clone(), column.primary_key, column.origin.clone());
+        let primary_name = declared.primary_name.take();
         let constraints = declared.add_keys(self, table);
         let Some(target) = self.schema.table_mut(table) else { return false };
         place(target, column, position);
         if key {
             target.constraints.retain(|c| c.kind != "primary-key");
-            target.constraints.insert(0, primary(vec![name], origin));
+            let mut key = primary(vec![name], origin);
+            key.name = primary_name;
+            target.constraints.insert(0, key);
+            super::tables::sqlite_keys(target, self.dialect);
         }
         target.constraints.extend(constraints);
         true
@@ -238,19 +268,30 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         let Some(existing) = self.schema.table(table).and_then(|t| t.column(from)) else {
             return false;
         };
-        let mut column = Column {
-            name: to.to_owned(),
-            data_type: data_type.clone(),
-            nullable: true,
-            default: None,
-            identity: None,
-            generated: None,
-            options: Map::new(),
-            ..existing.clone()
+        // MySQL's `MODIFY` and `CHANGE` define the column again; Oracle's `MODIFY` changes only what it names.
+        let mut column = match self.dialect {
+            Dialect::Oracle => Column {
+                data_type: data_type.clone(),
+                ..existing.clone()
+            },
+            _ => Column {
+                name: to.to_owned(),
+                data_type: data_type.clone(),
+                nullable: true,
+                default: None,
+                identity: None,
+                generated: None,
+                options: Map::new(),
+                ..existing.clone()
+            },
         };
         let mut declared = Declared::default();
         let options: Vec<(Option<&Ident>, &ColumnOption)> = options.iter().map(|option| (None, option)).collect();
         self.column_options(&mut column, &options, item, &mut declared);
+        // The primary key stays, and its NOT NULL, when the new definition leaves it out.
+        if column.primary_key {
+            column.nullable = false;
+        }
         if from != to {
             self.rename_column(table, from, to);
         }
@@ -258,7 +299,8 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         let Some(target) = self.schema.table_mut(table) else { return false };
         match position {
             Some(_) => {
-                target.columns.retain(|c| c.name != to);
+                let case_insensitive = target.case_insensitive;
+                target.columns.retain(|c| !crate::schema::same(&c.name, to, case_insensitive));
                 place(target, column, position);
             }
             None => {
@@ -273,56 +315,83 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
 
     pub(super) fn drop_column(&mut self, table: &str, name: &str, if_exists: bool, line: usize) -> bool {
         let mysql = self.dialect == Dialect::Mysql;
+        // A key that names no columns references the primary key as it is before the drop.
+        self.schema.resolve_references(table);
         let Some(target) = self.schema.table_mut(table) else { return false };
+        let case_insensitive = target.case_insensitive;
+        let is = |column: &String| crate::schema::same(column, name, case_insensitive);
         let before = target.columns.len();
-        target.columns.retain(|c| c.name != name);
+        target.columns.retain(|c| !is(&c.name));
         if target.columns.len() == before {
             if !if_exists {
                 self.note(line, format!("drops column {table}.{name}, which doesn't exist"));
             }
             return true;
         }
-        // MySQL takes the column out of each index, and drops an index left with none; PostgreSQL and SQLite drop
-        // every index and key that has it.
+        // MySQL takes the column out of each index, and drops an index left with none; the other databases drop every
+        // index and constraint that depends on it, by its columns, its expression, its predicate or what it includes.
         if mysql {
             for constraint in &mut target.constraints {
-                constraint.columns.retain(|c| c != name);
+                constraint.columns.retain(|c| !is(c));
             }
         }
         target.constraints.retain(|c| {
             let empty = c.columns.is_empty() && c.kind != "check" && !c.data.contains_key("expression");
-            !empty && !c.columns.iter().any(|column| column == name)
+            !empty && !c.columns.iter().any(is) && !depends(c, name)
         });
+        let (table_name, ci_tables) = (table.to_owned(), self.schema.case_insensitive);
         self.schema.foreign_keys.retain(|key| {
-            let from = key.from == table && key.columns.iter().any(|c| c == name);
-            let to = key.to == table && key.references.iter().any(|c| c == name);
+            let from = crate::schema::same(&key.from, &table_name, ci_tables) && key.columns.iter().any(is);
+            let to = crate::schema::same(&key.to, &table_name, ci_tables) && key.references.iter().any(is);
             !from && !to
         });
         true
     }
 
     pub(super) fn rename_column(&mut self, table: &str, from: &str, to: &str) -> bool {
+        self.schema.resolve_references(table);
         let Some(target) = self.schema.table_mut(table) else { return false };
+        let case_insensitive = target.case_insensitive;
         let Some(column) = target.column_mut(from) else {
             return false;
         };
         column.name = to.to_owned();
         let rename = |columns: &mut Vec<String>| {
-            for column in columns.iter_mut().filter(|c| *c == from) {
+            for column in columns.iter_mut().filter(|c| crate::schema::same(c, from, case_insensitive)) {
                 *column = to.to_owned();
             }
         };
         for constraint in &mut target.constraints {
             rename(&mut constraint.columns);
         }
+        let ci_tables = self.schema.case_insensitive;
         for key in &mut self.schema.foreign_keys {
-            if key.from == table {
+            if crate::schema::same(&key.from, table, ci_tables) {
                 rename(&mut key.columns);
             }
-            if key.to == table {
+            if crate::schema::same(&key.to, table, ci_tables) {
                 rename(&mut key.references);
             }
         }
         true
     }
+}
+
+/// Whether a constraint's expression, predicate or included columns name the column `name`: one an expression index
+/// or a check depends on goes with it.
+fn depends(constraint: &Constraint, name: &str) -> bool {
+    let text = |key: &str| {
+        constraint
+            .data
+            .get(key)
+            .and_then(Value::as_str)
+            .is_some_and(|text| mentions(text, name))
+    };
+    let included = constraint.data.get("include").and_then(Value::as_array).is_some_and(|columns| {
+        columns
+            .iter()
+            .filter_map(Value::as_str)
+            .any(|column| column.eq_ignore_ascii_case(name))
+    });
+    text("expression") || text("where") || included
 }

@@ -66,6 +66,12 @@ fn every_fixture_and_input_writes_its_golden_output() {
     check("notes", &fixtures.join("notes"), json!({}));
     check("inventory", &fixtures.join("inventory"), json!({}));
     check("sqlc", &fixtures.join("sqlc"), json!({}));
+    check("crm-v1", &fixtures.join("crm/v1"), json!({}));
+    check("crm-v2", &fixtures.join("crm/v2"), json!({}));
+    check("library-v1", &fixtures.join("library/v1"), json!({}));
+    check("library-v2", &fixtures.join("library/v2"), json!({}));
+    check("warehouse", &fixtures.join("warehouse"), json!({}));
+    check("renames", &fixtures.join("renames"), json!({}));
     // Chosen rather than discovered: the dialect, the layout and tables left out.
     check(
         "catalog-inputs",
@@ -73,7 +79,7 @@ fn every_fixture_and_input_writes_its_golden_output() {
         json!({"migrations": "src/main/resources/db/migration", "layout": "flyway", "dialect": "mariadb", "exclude": ["product_*"]}),
     );
     check("inventory-glob", &fixtures.join("inventory"), json!({"schema": "db/*.sql"}));
-    check("unknown-dialect", &fixtures.join("inventory"), json!({"dialect": "oracle"}));
+    check("unknown-dialect", &fixtures.join("inventory"), json!({"dialect": "db2"}));
     check("unknown-layout", &fixtures.join("billing/v1"), json!({"layout": "sqitch"}));
 }
 
@@ -89,4 +95,11 @@ fn a_repository_without_sql_is_absent_and_one_with_several_schemas_asks_for_one(
     check("several-directories", root.path(), json!({}));
     // A schema file the revision doesn't have yet: no tables, and absent.
     check("schema-missing", root.path(), json!({"schema": "db/schema.sql"}));
+    // sqlc's configuration with more than one schema: which to read is the definition's to say.
+    write(
+        root.path(),
+        "sqlc.yaml",
+        "version: \"2\"\nsql:\n  - engine: postgresql\n    schema: api/schema.sql\n  - engine: mysql\n    schema: worker/schema.sql\n",
+    );
+    check("sqlc-several", root.path(), json!({}));
 }

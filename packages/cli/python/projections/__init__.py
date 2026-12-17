@@ -156,6 +156,13 @@ class Request(dict):
         return _within(checkout, self.project) if isinstance(checkout, str) and checkout else None
 
     @property
+    def cache_directory(self):
+        """The custom extractor's own cache directory for its projection (also PROJECTIONS_EXTRACTOR_CACHE), or None:
+        kept across runs and revisions for what it builds and downloads, never its extractions."""
+        directory = (self.get("cache") or {}).get("directory")
+        return directory if isinstance(directory, str) and directory else None
+
+    @property
     def id(self):
         """The projection's ID."""
         return (self.get("projection") or {}).get("id")

@@ -142,9 +142,10 @@ Configure these keys inside a projection's `inputs`. Paths to executable tools
 can be absolute, including portable SDK installations. SDK environment variables
 must be listed in `execution.environment` (for example `RUSTUP_HOME`,
 `CARGO_HOME`, `GOMODCACHE`, `GOOS`, `GOARCH`, `GOFLAGS`); the runner gives every
-extractor Projections' own Go build cache in `GOCACHE`. Tool execution can
-compile repository code and download dependencies; only trust reviewed
-repositories. Normal fixture tests do not execute ecosystem tools.
+extractor Projections' own Go build cache in `GOCACHE` and a Cargo target
+directory in `CARGO_TARGET_DIR`. Tool execution can compile repository code and
+download dependencies; only trust reviewed repositories. Normal fixture tests do
+not execute ecosystem tools.
 
 ### Verification and CI
 

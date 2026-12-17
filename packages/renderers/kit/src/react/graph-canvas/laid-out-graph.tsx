@@ -184,8 +184,15 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
           tabIndex={0}
           ref={scroller}
           data-zoom={zoom}
-          // What reveals a card (the SDK's `revealAlong`) keeps it clear of the strip floating over the stage's foot.
-          style={{'--pk-fit-top': `${top}px`, '--pk-fit-bottom': `${bottom}px`, scrollPaddingBottom: `${strip.reach}px`} as CSSProperties}
+          // What reveals a card (the SDK's `revealAlong`) keeps it clear of the strip floating over the stage's foot, and
+          // of what the host overlays there while no strip shows.
+          style={
+            {
+              '--pk-fit-top': `${top}px`,
+              '--pk-fit-bottom': `${bottom}px`,
+              scrollPaddingBottom: `max(${strip.reach}px, var(--projections-stage-inset-bottom, 0px))`,
+            } as CSSProperties
+          }
         >
           {!nodes.length ? (
             <div className="empty-state" role="status">

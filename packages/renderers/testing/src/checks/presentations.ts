@@ -32,6 +32,8 @@ const readOnly: ReadonlySet<ProbeCall> = new Set<ProbeCall>([
   'stageFrame',
   'revealTarget',
   'revealed',
+  'footClear',
+  'footTarget',
   'headerCounts',
   'accents',
   'dashes',
@@ -217,6 +219,14 @@ export function sharingPresentations(driver: CheckDriver, checks?: readonly Chec
       await touch()
       return driver.hover(id)
     },
+    ...(driver.action
+      ? {
+          async action(id: string) {
+            await touch()
+            return driver.action?.(id)
+          },
+        }
+      : {}),
     async state() {
       await materialize()
       return driver.state()

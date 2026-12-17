@@ -540,6 +540,11 @@ export const rootPadding = 32
 export const alignedEdgeLimit = 300
 /** Room `columnGap` leaves to spare between two columns' route clearances, so columns read apart. */
 export const columnGapSpare = 8
+/**
+ * Space ELK keeps between parallel stretches of its courses (ELK `spacing.edgeEdge`). Only routes around cards follow
+ * ELK's course (see `elkCourse`), one S per jog, so this keeps their jogs a full turn's room apart.
+ */
+export const edgeEdgeSpacing = 14
 
 // layout/routing (several)
 
@@ -556,10 +561,13 @@ export const crossingSampleSpacing = 6
 export const sharedEndRadius = {sameSource: 6, other: 3} as const
 /** Neighbouring bundles are swapped for at most this many rounds, and only in a bundle of at most `most` runs. */
 export const bundleSwaps = {rounds: 4, most: 16} as const
-/** The index of a corridor `Score`'s length: its last part, the only one compared with slack. */
-export const scoreLengthIndex = 4
-/** Runs along each other overlapping by more than this many layout units hide one another. */
+/**
+ * Parallel runs overlapping by more than this many layout units lie on one another (`spansOverlap`): drawn differently,
+ * one hides the other; drawn alike, they crowd one track.
+ */
 export const hidingOverlap = 2
+/** An S that jogs less than this many layout units across the axis has no run across its gap to separate or align. */
+export const runJogLeast = 2
 /** Two crossing runs within this many layout units of each other run on one line. */
 export const sameRunReach = 1.5
 /** The most corridor positions tried for a route, nearest its ends first. */

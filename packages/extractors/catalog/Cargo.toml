@@ -29,6 +29,7 @@ projections-extractor-jpa-schema = { path = "../jpa-schema" }
 projections-extractor-kubernetes-resources = { path = "../kubernetes-resources" }
 projections-extractor-laravel-routes = { path = "../laravel-routes" }
 projections-extractor-laravel-schema = { path = "../laravel-schema" }
+projections-extractor-sql-schema = { path = "../sql-schema" }
 projections-extractor-scip-file-references = { path = "../scip-file-references" }
 projections-extractor-spring-di = { path = "../spring-di" }
 projections-extractor-mix-dependencies = { path = "../mix-dependencies" }

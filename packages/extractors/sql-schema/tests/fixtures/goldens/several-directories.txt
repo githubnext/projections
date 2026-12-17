@@ -1,0 +1,1 @@
+The repository has more than one migration directory (api/migrations, worker/migrations); select one with inputs.migrations

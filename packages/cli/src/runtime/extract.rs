@@ -300,7 +300,7 @@ impl Runner {
         &self,
         definition: &Value,
         argv: &[String],
-        request: Value,
+        mut request: Value,
         root: &Path,
         program: &Path,
         overrides: std::collections::BTreeMap<String, String>,
@@ -376,7 +376,7 @@ impl Runner {
             // Removed once the extractor has ended, however it ended.
             let _temporary = super::temporary::Temporary::within(&parent, &mut environment);
             // Toolchains build into Projections' own caches, never the user's.
-            let _caches = crate::toolchain_caches::Lease::acquire(self.cache_base().ok().as_deref(), &mut environment);
+            let _caches = self.lease_caches(definition, &mut request, root, program, custom, &mut environment);
             self.run_bounded(
                 argv,
                 &directory,

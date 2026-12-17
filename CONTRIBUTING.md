@@ -176,13 +176,13 @@ outputs from a cache populated on pushes to `main`.
   policy and digest-parity check described in
   [runner coverage](docs/maintainers/runner-coverage.md).
 - **Windows** splits work across three jobs: `windows` runs the Rust suites
-  natively (including Job Object supervision of extractor process trees),
-  `windows-node` runs every Node suite, the installed-package proof, and
-  file-system checks, and `windows-integration` runs the CLI browser suite, a
-  renderer smoke test and the GitHub Action end to end in one job and the VS
-  Code extension in VS Code in another.
-- **macOS** splits its composite action into two parallel jobs (Rust suites and
-  everything else) and also runs the renderers in WebKit.
+  natively in two nextest slices (including Job Object supervision of extractor
+  process trees), `windows-node` runs every Node suite, the installed-package
+  proof, and file-system checks, and `windows-integration` runs the CLI browser
+  suite, a renderer smoke test and the GitHub Action end to end in one job and
+  the VS Code extension in VS Code in another.
+- **macOS** runs the Rust suites in two nextest slices and everything else in a
+  third job, and also runs the renderers in WebKit.
 
 Tests that can't run on a given platform are skipped or ignored with an explicit
 reason, and the release workflow runs `npm run test:binary` on every platform.

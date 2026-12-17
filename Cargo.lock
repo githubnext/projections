@@ -1537,8 +1537,8 @@ dependencies = [
  "anyhow",
  "projections-extractor-ruby-support",
  "projections-extractor-sdk",
+ "projections-extractor-sql-ddl",
  "serde_json",
- "sqlparser",
  "tempfile",
 ]
 
@@ -1688,6 +1688,7 @@ dependencies = [
  "projections-extractor-scip-file-references",
  "projections-extractor-sdk",
  "projections-extractor-spring-di",
+ "projections-extractor-sql-schema",
  "projections-extractor-swift-package-dependencies",
  "projections-extractor-swift-public-api",
  "projections-extractor-terraform-infrastructure",
@@ -2488,6 +2489,29 @@ dependencies = [
  "projections-extractor-sdk",
  "projections-extractor-spring-beans",
  "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-sql-ddl"
+version = "0.8.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "sqlparser",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-sql-schema"
+version = "0.8.0"
+dependencies = [
+ "anyhow",
+ "projections-engine",
+ "projections-extractor-sdk",
+ "projections-extractor-sql-ddl",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

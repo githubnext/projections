@@ -2,7 +2,8 @@
 import {routeRadius, sTurn, type Turn} from '../../routes/s-bend.js'
 import type {RoutingContext, Segment} from './context.js'
 import {build} from './build.js'
-import {drawnAlikeSomewhere} from './drawn.js'
+import {drawnAlikeSomewhere} from './keys.js'
+import {acceptance, accepts} from './objective.js'
 import {positionTolerance, runPositionTolerance} from '../../constants.js'
 
 /** A direct segment's run across the gap it turns in. */
@@ -41,7 +42,13 @@ export function moveRun(ctx: RoutingContext, segment: Segment, position: number,
   const before = counting ? ctx.crossingsOf(segment, counted) : 0
   segment.run = position - ctx.along(segment.start)
   build(ctx, segment)
-  const crossesNoMore = () => !counting || ctx.crossingsOf(segment, counted) <= before
+  const crossesNoMore = () => {
+    if (!counting) return true
+    const after = () => ctx.crossingsOf(segment, counted)
+    return alike
+      ? accepts(acceptance.moveRunAlike, {alike: before}, {alike: after})
+      : accepts(acceptance.moveRun, {converging: before}, {converging: after})
+  }
   if (segment.band && Math.abs(runAt(ctx, segment) - position) < runPositionTolerance && crossesNoMore()) return true
   if (saved === undefined) delete segment.run
   else segment.run = saved

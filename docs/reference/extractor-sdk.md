@@ -59,6 +59,15 @@ pub const DEFAULT_STDOUT: usize = _
 
 What a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write.
 
+### `EXTRACTOR_CACHE`
+
+```rust
+pub const EXTRACTOR_CACHE: &str = "PROJECTIONS_EXTRACTOR_CACHE"
+```
+
+The variable naming a custom extractor's own cache directory for its projection, the request's
+`cache.directory`: kept across runs and revisions for what it builds and downloads, never its extractions.
+
 ### `MAX_BASIS_PART_BYTES`
 
 ```rust
@@ -971,6 +980,7 @@ same whoever starts it.
 
 | Member | Signature | Description |
 |---|---|---|
+| `cache_directory` | `pub fn cache_directory(&self) -> Option<PathBuf>` | The custom extractor's own cache directory for its projection (`cache.directory`, also in `EXTRACTOR_CACHE`): kept across runs and revisions for what it builds and downloads, never its extractions. `None` for a built-in and under container isolation. |
 | `checkout` | `pub fn checkout(&self) -> Result<PathBuf>` | Where the project's dependencies (such as `node_modules`) are installed for this run: the project's directory in the root itself in place or in a prepared workspace, or in the user's working checkout when a materialized revision borrows them. |
 | `compare` | `pub fn compare(&self, request: &ComparisonRequest<'_>) -> Result<Value>` | The comparison of two extractions (normalized, of one domain schema) by the default comparator or a comparator file, validated against them: for an extractor whose data includes comparisons, such as fixture scenarios. The runner computes it in the same sandbox as any comparison, so it runs no repository code and needs no trust. Only runners that provide the service (the `projections` CLI, for its built-in extractors) can; others fail with an error saying so. |
 | `definition` | `pub fn definition(&self) -> &Value` | The projection definition. |

@@ -23,6 +23,7 @@ import Type, {type TSchema} from 'typebox'
 import {ComparisonSchema} from './comparison.js'
 import {DefinitionSchema, DeterminismClass, Identifier, RendererReference, ReproducibilityLevel} from './definition.js'
 import {ExtractionSchema} from './extraction.js'
+import {ExtractorRunInputs} from './extractor-run.js'
 import {annotated, Closed, define, Dictionary} from './support.js'
 
 const NonEmpty = Type.String({minLength: 1})
@@ -392,24 +393,7 @@ export const ExtractorRequestSchema = define(
         ),
       }),
       capabilities: Closed({trusted: Type.Boolean(), network: Type.Boolean()}),
-      upstream: Type.Optional(
-        Dictionary(ExtractionSchema, {
-          description:
-            "The normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the definition gives them. Present only when it declares some.",
-        }),
-      ),
-      generations: Type.Optional(
-        Closed(
-          {
-            file: Type.String({
-              minLength: 1,
-              description:
-                'A read-only JSON Lines snapshot of the generation store: one `{"path", "basis", "value"}` per line, keyed by a generated declaration\'s `path` and its basis digest.',
-            }),
-          },
-          {description: 'Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.'},
-        ),
-      ),
+      ...ExtractorRunInputs,
     },
     {description: 'The document an extractor receives on stdin.'},
   ),

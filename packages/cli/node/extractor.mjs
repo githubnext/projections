@@ -1904,6 +1904,15 @@ var Request = class {
     const checkout = this.repository.checkout
     return typeof checkout === 'string' && checkout ? within(checkout, this.project) : void 0
   }
+  /**
+   * The custom extractor's own cache directory for its projection (`cache.directory`, also `PROJECTIONS_EXTRACTOR_CACHE`):
+   * kept across runs and revisions for what it builds and downloads, never its extractions. Absent for a built-in and
+   * under container isolation.
+   */
+  get cacheDirectory() {
+    const directory = this.toJSON().cache?.directory
+    return typeof directory === 'string' && directory ? directory : void 0
+  }
   /** The projection's ID. */
   get id() {
     return this.projection?.id

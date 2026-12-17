@@ -285,6 +285,16 @@ test("a held pane shows each value as its side has it, in its change's hue, with
   )
 })
 
+test('a card presents its aliases to the host beside its own ID, and one without them draws as before', () => {
+  const card = aliases => html(createElement(EntityCard, {id: 'job', label: 'job', selected: false, onSelect: () => undefined, aliases}))
+  assert.match(
+    card(['job->deploy', 'needs:job']),
+    /^<li class="pk-entity-card" data-entity-id="job" data-entity-aliases="\[&quot;job-&gt;deploy&quot;,&quot;needs:job&quot;\]"/u,
+  )
+  assert.equal(card([]), card(undefined))
+  assert.doesNotMatch(card(undefined), /data-entity-aliases/u)
+})
+
 test('a changed card is a change region in every mode: the diff, a transition and its side of a held pane', () => {
   const card = (change, pane, emphasis = 1) =>
     html(

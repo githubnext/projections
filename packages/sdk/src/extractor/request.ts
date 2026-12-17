@@ -198,6 +198,16 @@ export class Request {
     return typeof checkout === 'string' && checkout ? within(checkout, this.project) : undefined
   }
 
+  /**
+   * The custom extractor's own cache directory for its projection (`cache.directory`, also `PROJECTIONS_EXTRACTOR_CACHE`):
+   * kept across runs and revisions for what it builds and downloads, never its extractions. Absent for a built-in and
+   * under container isolation.
+   */
+  get cacheDirectory(): string | undefined {
+    const directory = this.toJSON().cache?.directory
+    return typeof directory === 'string' && directory ? directory : undefined
+  }
+
   /** The projection's ID. */
   get id(): string {
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- undefined without a projection, as Python's None

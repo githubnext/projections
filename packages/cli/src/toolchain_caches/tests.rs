@@ -29,7 +29,7 @@ fn entry(cache: &Path, name: &str, bytes: usize, age: u64) -> PathBuf {
 fn an_extraction_gets_projections_cache_whatever_it_was_granted() {
     let base = tempfile::tempdir().unwrap();
     let mut environment = BTreeMap::from([("GOCACHE".to_owned(), "/home/me/.cache/go-build".to_owned())]);
-    let lease = Lease::acquire(Some(base.path()), &mut environment);
+    let lease = Lease::acquire(Some(base.path()), &Scope::default(), &mut environment);
     let path = GO.path(base.path());
     assert_eq!(environment["GOCACHE"], path.to_string_lossy());
     assert!(path.is_dir());
@@ -51,7 +51,7 @@ fn without_a_cache_it_can_use_an_extraction_gets_a_private_one_never_the_users()
         ])
     };
     let mut environment = granted();
-    let lease = Lease::acquire(None, &mut environment);
+    let lease = Lease::acquire(None, &Scope::default(), &mut environment);
     assert_eq!(environment["GOCACHE"], temporary.path().join("go-build").to_string_lossy());
     // Released before the next: a thread acquiring a lease while it holds one waits forever once another thread
     // starts trimming, which waits for this one's to be released.
@@ -60,7 +60,7 @@ fn without_a_cache_it_can_use_an_extraction_gets_a_private_one_never_the_users()
     let file = temporary.path().join("file");
     fs::write(&file, "").unwrap();
     let mut environment = granted();
-    let _lease = Lease::acquire(Some(&file), &mut environment);
+    let _lease = Lease::acquire(Some(&file), &Scope::default(), &mut environment);
     assert_eq!(environment["GOCACHE"], temporary.path().join("go-build").to_string_lossy());
 }
 
@@ -71,13 +71,13 @@ fn a_module_cache_the_user_set_and_granted_is_theirs_and_others_are_listed() {
         ("GOCACHE".to_owned(), "/home/me/.cache/go-build".to_owned()),
         ("GOMODCACHE".to_owned(), "/ci/modules".to_owned()),
     ]);
-    let lease = Lease::acquire(Some(base.path()), &mut environment);
+    let lease = Lease::acquire(Some(base.path()), &Scope::default(), &mut environment);
     assert_eq!(environment["GOMODCACHE"], "/ci/modules");
     assert_eq!(environment["GOCACHE"], GO.path(base.path()).to_string_lossy());
     assert_eq!(environment[TOOLCHAIN_CACHES], "GOCACHE");
     drop(lease);
     let mut environment = BTreeMap::from([(TOOLCHAIN_CACHES.to_owned(), "GOMODCACHE".to_owned())]);
-    let lease = Lease::acquire(Some(base.path()), &mut environment);
+    let lease = Lease::acquire(Some(base.path()), &Scope::default(), &mut environment);
     assert_eq!(environment["GOMODCACHE"], GO_MODULES.path(base.path()).to_string_lossy());
     assert_eq!(environment[TOOLCHAIN_CACHES], "GOCACHE,GOMODCACHE");
     drop(lease);
@@ -85,7 +85,7 @@ fn a_module_cache_the_user_set_and_granted_is_theirs_and_others_are_listed() {
     // into a private one per extraction.
     let temporary = tempfile::tempdir().unwrap();
     let mut environment = BTreeMap::from([("TMPDIR".to_owned(), temporary.path().to_string_lossy().into_owned())]);
-    let _lease = Lease::acquire(None, &mut environment);
+    let _lease = Lease::acquire(None, &Scope::default(), &mut environment);
     assert!(!environment.contains_key("GOMODCACHE"));
     assert!(!environment.contains_key(TOOLCHAIN_CACHES));
     assert_eq!(environment["GOCACHE"], temporary.path().join("go-build").to_string_lossy());
@@ -251,7 +251,7 @@ fn trimming_waits_for_this_process_extractions_and_holds_new_ones_back() {
     let cache = GO.path(base.path());
     let file = entry(&cache, "00/entry-d", 1000, 4000);
     let mut environment = BTreeMap::new();
-    let running = Lease::acquire(Some(base.path()), &mut environment);
+    let running = Lease::acquire(Some(base.path()), &Scope::default(), &mut environment);
     let order = std::sync::Arc::new(Mutex::new(Vec::new()));
     std::thread::scope(|scope| {
         let trimmer = scope.spawn(|| {
@@ -274,7 +274,7 @@ fn trimming_waits_for_this_process_extractions_and_holds_new_ones_back() {
     });
     assert_eq!(*order.lock().unwrap(), ["extracted", "trimmed"]);
     // Leases are granted again once it's done.
-    let _again = Lease::acquire(Some(base.path()), &mut environment);
+    let _again = Lease::acquire(Some(base.path()), &Scope::default(), &mut environment);
 }
 
 #[cfg(unix)]
@@ -313,10 +313,23 @@ fn the_doctor_shows_the_size_and_budget_and_warns_over_it() {
     let message = over["message"].as_str().unwrap();
     assert!(message.contains("as PROJECTIONS_GO_CACHE_BYTES sets"), "{message}");
     assert!(message.contains("projections cache prune"), "{message}");
-    // A cache not made yet is shown only when a definition runs a toolchain.
+    // A cache not made yet is shown only when a definition runs a toolchain, and the keyed ones only once used.
     let empty = tempfile::tempdir().unwrap();
     assert!(doctor_items(Ok(empty.path().to_path_buf()), false).is_empty());
-    assert_eq!(doctor_items(Ok(empty.path().to_path_buf()), true).len(), KINDS.len());
+    let titles = |base: &Path| -> Vec<Value> {
+        doctor_items(Ok(base.to_path_buf()), true)
+            .into_iter()
+            .map(|item| item["title"].clone())
+            .collect()
+    };
+    assert_eq!(titles(empty.path()), ["Go build cache", "Go module cache"]);
+    let mut environment = BTreeMap::new();
+    let scope = Scope {
+        location: None,
+        projection: Some("p".into()),
+    };
+    drop(Lease::acquire(Some(empty.path()), &scope, &mut environment));
+    assert_eq!(titles(empty.path()), ["Go build cache", "Go module cache", "Extractor cache"]);
 }
 
 #[test]
@@ -331,4 +344,142 @@ fn the_budget_comes_from_the_configuration_or_the_default() {
             .to_string()
             .contains("toolchainCaches.go.budgetBytes")
     );
+}
+
+/// A scope with a location key and a projection key, as the runner gives a custom extractor in place.
+fn lasting() -> Scope {
+    Scope {
+        location: Some("location".into()),
+        projection: Some("projection".into()),
+    }
+}
+
+#[test]
+fn cargo_builds_in_a_target_directory_for_its_places_or_in_a_private_one_never_the_users() {
+    let base = tempfile::tempdir().unwrap();
+    let temporary = tempfile::tempdir().unwrap();
+    let granted = || {
+        BTreeMap::from([
+            ("CARGO_TARGET_DIR".to_owned(), "/home/me/target".to_owned()),
+            ("CARGO_BUILD_BUILD_DIR".to_owned(), "/home/me/build".to_owned()),
+            ("TMPDIR".to_owned(), temporary.path().to_string_lossy().into_owned()),
+        ])
+    };
+    let mut environment = granted();
+    let lease = Lease::acquire(Some(base.path()), &lasting(), &mut environment);
+    let target = CARGO_TARGET.path(base.path()).join("location");
+    assert_eq!(environment["CARGO_TARGET_DIR"], target.to_string_lossy());
+    // A build directory the definition grants would take Cargo's intermediate files elsewhere.
+    assert!(!environment.contains_key("CARGO_BUILD_BUILD_DIR"));
+    assert_eq!(environment[TOOLCHAIN_CACHES], "GOCACHE,GOMODCACHE,CARGO_TARGET_DIR");
+    // Cargo makes it when it builds, so an extractor that doesn't leaves nothing behind.
+    assert!(!target.exists());
+    fs::create_dir_all(target.join("debug")).unwrap();
+    drop(lease);
+    assert!(target.with_extension("used").is_file(), "marked used once it ends");
+    // A temporary copy's places don't outlive it: a private directory, removed with the extraction's.
+    let mut environment = granted();
+    let lease = Lease::acquire(Some(base.path()), &Scope::default(), &mut environment);
+    let private = temporary.path().join("cargo-target");
+    assert_eq!(environment["CARGO_TARGET_DIR"], private.to_string_lossy());
+    assert!(!environment.contains_key("CARGO_BUILD_BUILD_DIR"));
+    assert_eq!(environment[TOOLCHAIN_CACHES], "GOCACHE,GOMODCACHE");
+    drop(lease);
+}
+
+#[test]
+fn a_custom_extractor_gets_its_projections_cache_and_a_built_in_none() {
+    let base = tempfile::tempdir().unwrap();
+    let mut environment = BTreeMap::from([(EXTRACTOR_CACHE.to_owned(), "/home/me/elsewhere".to_owned())]);
+    let lease = Lease::acquire(Some(base.path()), &lasting(), &mut environment);
+    let cache = EXTRACTOR.path(base.path()).join("projection");
+    assert_eq!(environment[EXTRACTOR_CACHE], cache.to_string_lossy());
+    assert_eq!(lease.extractor_cache(), Some(cache.as_path()));
+    assert!(cache.is_dir(), "made, for the extractor to write in");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(fs::metadata(&cache).unwrap().permissions().mode() & 0o777, 0o700);
+    }
+    assert!(!environment[TOOLCHAIN_CACHES].contains(EXTRACTOR_CACHE), "not a toolchain's");
+    drop(lease);
+    let scope = Scope {
+        location: None,
+        projection: None,
+    };
+    let mut environment = BTreeMap::from([(EXTRACTOR_CACHE.to_owned(), "/home/me/elsewhere".to_owned())]);
+    let lease = Lease::acquire(Some(base.path()), &scope, &mut environment);
+    assert!(!environment.contains_key(EXTRACTOR_CACHE));
+    assert_eq!(lease.extractor_cache(), None);
+    drop(lease);
+    // Without a per-user cache, a private one in its temporary directory.
+    let temporary = tempfile::tempdir().unwrap();
+    let mut environment = BTreeMap::from([("TMPDIR".to_owned(), temporary.path().to_string_lossy().into_owned())]);
+    let lease = Lease::acquire(None, &lasting(), &mut environment);
+    let private = temporary.path().join("extractor-caches");
+    assert_eq!(environment[EXTRACTOR_CACHE], private.to_string_lossy());
+    assert_eq!(lease.extractor_cache(), Some(private.as_path()));
+    assert!(private.is_dir());
+}
+
+#[test]
+fn places_made_again_where_they_were_get_a_location_of_their_own() {
+    let parent = tempfile::tempdir().unwrap();
+    let place = parent.path().join("workspace");
+    fs::create_dir(&place).unwrap();
+    let first = location_key("projection", &[&place, &place]);
+    assert_eq!(first, location_key("projection", &[&place, &place]));
+    assert_ne!(first, location_key("other", &[&place, &place]));
+    assert_ne!(first, location_key("projection", &[&place, parent.path()]));
+    // Moved aside rather than removed, so the new directory can't be given the old one's inode.
+    let moved = parent.path().join("old");
+    fs::rename(&place, &moved).unwrap();
+    fs::create_dir(&place).unwrap();
+    assert_ne!(first, location_key("projection", &[&place, &place]));
+}
+
+#[test]
+fn keyed_directories_are_trimmed_whole_least_recently_used_first() {
+    let base = tempfile::tempdir().unwrap();
+    let cache = EXTRACTOR.path(base.path());
+    for (key, age) in [("old", 4000), ("recent", 10)] {
+        entry(&cache, &format!("{key}/build/output"), 600, 0);
+        let marker = cache.join(format!("{key}.used"));
+        fs::write(&marker, "").unwrap();
+        fs::File::options()
+            .write(true)
+            .open(&marker)
+            .unwrap()
+            .set_modified(SystemTime::now() - Duration::from_secs(age))
+            .unwrap();
+    }
+    assert_eq!(size(&EXTRACTOR, &cache), 1200);
+    let trimmed = settled(&EXTRACTOR, base.path(), 1000);
+    assert_eq!((trimmed.before, trimmed.after, trimmed.removed), (1200, 600, 1));
+    assert_eq!(trimmed.entries(), "directory");
+    assert!(!cache.join("old").exists() && !cache.join("old.used").exists());
+    assert!(cache.join("recent/build/output").is_file());
+}
+
+#[test]
+fn a_keyed_directory_a_stopped_trim_left_is_removed_first_never_used_half_removed() {
+    let base = tempfile::tempdir().unwrap();
+    let cache = EXTRACTOR.path(base.path());
+    entry(&cache, "kept/output", 100, 0);
+    fs::write(cache.join("kept.used"), "").unwrap();
+    // Evicted, as a trim does before removing, then stopped: out of the cache's keys, removed by the next trim.
+    entry(&cache, ".evicting/1-0/half/output", 300, 0);
+    // A marker whose directory was removed.
+    fs::write(cache.join("gone.used"), "").unwrap();
+    assert_eq!(size(&EXTRACTOR, &cache), 400);
+    let trimmed = settled(&EXTRACTOR, base.path(), 200);
+    assert_eq!((trimmed.after, trimmed.removed), (100, 1));
+    assert!(!cache.join(".evicting/1-0").exists());
+    assert!(cache.join("kept/output").is_file());
+    // A trim moves a directory out whole before removing it; the stray marker, least recently used, goes first.
+    let trimmed = settled(&EXTRACTOR, base.path(), 50);
+    assert_eq!((trimmed.after, trimmed.removed), (0, 2));
+    assert!(!cache.join("gone.used").exists());
+    assert!(!cache.join("kept").exists() && !cache.join("kept.used").exists());
+    assert_eq!(fs::read_dir(cache.join(".evicting")).unwrap().count(), 0);
 }

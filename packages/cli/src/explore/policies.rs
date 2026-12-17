@@ -163,6 +163,7 @@ const PLAIN: &[Policy] = &[
     Policy::undiscoverable("code-statistics"),
     Policy::template("rails-schema"),
     Policy::template("rails-routes"),
+    Policy::template("sql-schema"),
     Policy::template("renderer-scenarios"),
     Policy::undiscoverable("command-output"),
 ];

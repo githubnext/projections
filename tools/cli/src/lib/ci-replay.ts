@@ -37,7 +37,7 @@ export function price(checks: readonly Execution[]): Priced {
   const priced: Priced = {runners: 0, minutes: 0, macos: 0, checks: checks.map(canonical).toSorted(), unpriced: []}
   for (const check of checks) {
     let minutes: number | undefined
-    if (check.job in PRICES.shards) minutes = PRICES.shards[check.job]
+    if (check.shard !== undefined && check.job in PRICES.shards) minutes = PRICES.shards[check.job]
     else if (check.job === 'browser-macos') minutes = check.grepInvert ? PRICES.macos.narrowed : PRICES.macos.full
     else if (check.check === 'browser (rest)') {
       const suites = check.suites ?? []

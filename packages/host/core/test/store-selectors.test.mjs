@@ -116,6 +116,9 @@ test('a static view says so in the environment every pane is sent; an interactiv
   assert.equal(createRendererPayloads()(input({options: options({medium: 'interactive'})})).environment.medium, undefined)
   const fixed = createRendererPayloads()(input({options: options({medium: 'static'})}))
   assert.equal(fixed.environment.medium, 'static')
+  // Nothing in a picture can be selected either, so every pane is told that too.
+  assert.equal(fixed.environment.selectable, false)
+  assert.equal(fixed.init.selectable, false)
 })
 
 test('a static diff gets a progress only once highlighting was turned off in it', () => {

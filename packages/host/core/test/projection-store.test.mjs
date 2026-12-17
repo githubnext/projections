@@ -2,7 +2,7 @@
 // controlled settings, the modes and controls a renderer declares.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createProjection, scopeHiddenShort, scopeHiddenText} from '../dist/index.js'
+import {createProjection, scopeHiddenFigure, scopeHiddenShort, scopeHiddenText} from '../dist/index.js'
 
 const noop = () => undefined
 
@@ -61,6 +61,8 @@ test('the controller reports the medium the view is drawn for, interactive unles
   interactive.store.stop()
   const drawn = started({medium: 'static'})
   assert.equal(drawn.snapshot().medium, 'static')
+  // Nothing in a picture can be selected.
+  assert.equal(drawn.snapshot().selectable, false)
   drawn.store.stop()
 })
 
@@ -166,6 +168,19 @@ test("the bar's short words for what is hidden name its kind, or items when kind
     'Hiding unchanged table (57) and 2 indexes',
   )
   assert.equal(scopeHiddenShort([]), undefined)
+})
+
+test("a static summary's figure for what is hidden names every kind, since an image has no tooltip", () => {
+  const noun = (singular, plural) => ({singular, plural})
+  assert.equal(scopeHiddenFigure([{noun: noun('table', 'tables'), count: 57}]), '57 unchanged tables hidden')
+  assert.equal(
+    scopeHiddenFigure([
+      {noun: noun('condition filter', 'condition filters'), count: 3},
+      {noun: noun('action executor', 'action executors'), count: 4},
+    ]),
+    '3 unchanged condition filters and 4 action executors hidden',
+  )
+  assert.equal(scopeHiddenFigure([]), undefined)
 })
 
 test('a chosen mode the ready renderer lacks becomes one it offers, and is reported', () => {

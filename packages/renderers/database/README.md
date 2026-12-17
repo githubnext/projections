@@ -207,5 +207,8 @@ regenerates them. `fixtures/go-orm-forge-{before,after}.json` are
 the same way with `-p projections-extractor-go-orm-schema`.
 `fixtures/laravel-helpdesk-{before,after}.json` are `laravel-schema`'s
 extractions of its `tests/fixtures/helpdesk/{v1,v2}`, regenerated the same way
-with `-p projections-extractor-laravel-schema`. `fixtures/invoicing-*.json` are
-EF Core–shaped synthetic extractions.
+with `-p projections-extractor-laravel-schema`.
+`fixtures/sql-billing-{before,after}.json` are `sql-schema`'s extractions of its
+`tests/fixtures/billing/{v1,v2}`, regenerated the same way with
+`-p projections-extractor-sql-schema`. `fixtures/invoicing-*.json` are EF
+Core–shaped synthetic extractions.

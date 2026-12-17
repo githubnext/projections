@@ -20,7 +20,7 @@ optional peers.
 |---|---|
 | `/protocol` | Message types, strict validators, limits, the renderer CSP, `renderer.json` manifest |
 | `/client` | `connectRenderer`, `applyEnvironment`, `afterPaint` (framework-agnostic) |
-| `/interactions` | `connectInteractions`, `interactionCapabilities`, `hoveredAttribute`, `filteredAttribute`, `annotatedAttribute`, `annotationAttribute`, `pulseAttribute`, `scrollAttribute`, `annotationName` (DOM, framework-agnostic) |
+| `/interactions` | `connectInteractions`, `interactionCapabilities`, `hoveredAttribute`, `filteredAttribute`, `annotatedAttribute`, `annotationAttribute`, `pulseAttribute`, `hostScrollEvent`, `scrollAttribute`, `annotationName` (DOM, framework-agnostic) |
 | `/rings` | `connectRings`, `documentRings`, `ringStylesheet`, `unitSelector`, `ringEdgeAttribute`, `ringHoverAttribute`, `ringSelectedAttribute`, `ringFocusAttribute`, `ringWithAttribute`, `ringItemAttribute` (DOM, framework-agnostic) |
 | `/react` | `useRenderer` and `useInteractions` hooks |
 | `/vite` | `rendererConfig`, `rendererBundlePlugin`, `rendererOwnConfigPlugin`, `rendererStyleLintPlugin`, `lintRendererStyles` (Node, build time) |
@@ -252,7 +252,12 @@ entity and relationship elements carry their selection ID in `data-entity-id`
   counterpart of a selection is easy to find. A selection made in this frame
   doesn't pulse, and nothing pulses under reduced motion (the media query or the
   host's `reducedMotion`). Hosts draw no connector between panes unless they opt
-  in; shared selection styling and the pulse link them.
+  in; shared selection styling and the pulse link them. Whenever the controller
+  scrolls a container for the host (this reveal, or the host's `scroll` below),
+  it dispatches `hostScrollEvent` (`projections-host-scroll`) on that container
+  at once, before the browser's `scroll` event: a renderer that keeps its view
+  at an opening until the person scrolls (the kit's `useScrollAnchor`) treats it
+  as the view moved, so its next render doesn't scroll back over the reveal.
 - The selected (`setSelected`, and the host's `select`) and hovered entities'
   visible rectangles, clipped by scrolling ancestors and the viewport, are
   reported as `anchor` after scrolling, resizing and DOM changes, and only when

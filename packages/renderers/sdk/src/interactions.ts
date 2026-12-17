@@ -10,6 +10,7 @@ export {
   annotatedAttribute,
   annotationAttribute,
   pulseAttribute,
+  hostScrollEvent,
 } from './interactions/attributes.js'
 export type {AnnotationAnchor} from './interactions/attributes.js'
 export {entityAliasesAttribute} from './entity-aliases.js'

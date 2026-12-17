@@ -455,8 +455,6 @@ export const stagePaddingFallback = 12
 export const frameSlack = 1
 /** The frame height, CSS px, `stage-frame` measures in: a pane a host sizes, as `opens-fitted` opens in. */
 export const stageFrameHeight = 650
-/** ms the host's selection takes to reach a renderer and be revealed: the SDK reveals it on the next frame. */
-export const revealWait = 100
 
 // checks/frame/foot-clear.ts and measure/foot-clear.ts
 

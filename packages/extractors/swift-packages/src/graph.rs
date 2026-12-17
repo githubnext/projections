@@ -146,10 +146,10 @@ fn resolve(package: &Package, dependency: &TargetDependency, locals: &BTreeMap<&
     let manifest = &package.manifest;
     let has_target = manifest.targets.iter().any(|target| target.name == dependency.name);
     let named = |name: &str| {
-        manifest
-            .dependencies
-            .iter()
-            .find(|declared| declared.identity == name.to_lowercase() || declared.name.as_deref() == Some(name))
+        manifest.dependencies.iter().find(|declared| {
+            let identity = name.to_lowercase();
+            declared.identity == identity || declared.alias.as_ref() == Some(&identity) || declared.name.as_deref() == Some(name)
+        })
     };
     let declared = match &dependency.kind {
         DependencyKind::Target if has_target => return Destination::Node(target_id(package, &dependency.name)),

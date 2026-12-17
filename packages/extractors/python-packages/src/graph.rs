@@ -78,7 +78,7 @@ impl Builder<'_> {
         let exact: Vec<Target> = copies
             .iter()
             .filter(|i| Some(&self.packages[**i].version) == dependency.version.as_ref())
-            .filter(|i| dependency.source.is_none() || self.packages[**i].source == dependency.source)
+            .filter(|i| self.packages[**i].named_by(dependency))
             .map(|i| Target::Package(*i))
             .collect();
         if exact.is_empty() {

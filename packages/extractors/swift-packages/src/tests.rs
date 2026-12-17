@@ -50,3 +50,22 @@ fn a_product_named_without_its_package_is_the_local_package_that_declares_it() {
     // Two local packages declare `Shared`, so which one is meant is unknown.
     assert_eq!(graph.unresolved, vec![json!([from, "Shared"])]);
 }
+
+#[test]
+fn a_target_finds_a_package_by_the_identity_swiftpm_takes_from_its_credentials() {
+    use projections_extractor_swift_support::manifest::statics;
+    let root = Package {
+        dir: "".into(),
+        place: ".".into(),
+        manifest: statics::read(
+            "let package = Package(name: \"App\", dependencies: [.package(url: \"https://canary-swift@bare.example.test\", from: \"1.0.0\")], targets: [.target(name: \"App\", dependencies: [.product(name: \"Kit\", package: \"canary-swift@bare.example.test\")])])",
+        )
+        .unwrap(),
+        how: Read::Static,
+    };
+    let graph = graph::Graph::build(&[root], &[]);
+    assert!(graph.unresolved.is_empty(), "{:?}", graph.unresolved);
+    let written = serde_json::to_string(&graph.relationships).unwrap();
+    assert!(!written.contains("canary-swift"), "{written}");
+    assert!(written.contains("bare.example.test"), "{written}");
+}

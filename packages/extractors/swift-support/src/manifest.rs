@@ -37,6 +37,10 @@ pub struct Dependency {
     /// SwiftPM's package identity: the last component of its URL or path
     /// without `.git`, or its registry ID, lowercased.
     pub identity: String,
+    /// The identity SwiftPM itself gives it when that differs from `identity`, one it takes from its location's
+    /// credentials (`https://token@host`): only to find the package a target's dependency names by it, never written
+    /// out.
+    pub alias: Option<String>,
     /// The name an old manifest gives it (`.package(name:url:…)`).
     pub name: Option<String>,
     pub source: Source,
@@ -98,7 +102,18 @@ impl Condition {
 /// SwiftPM's identity for a package at `location`, a URL or a path.
 pub fn identity(location: &str) -> String {
     // A URL with no path (`https://token@host`) would otherwise name the package by its credentials.
-    let location = url_without_credentials(location);
+    as_written(&url_without_credentials(location))
+}
+
+/// The identity SwiftPM gives the package at `location` when it differs from [`identity`]'s: one it takes from the
+/// location's credentials, a target may name the package by. `None` when they agree.
+pub fn identity_alias(location: &str) -> Option<String> {
+    let written = as_written(location);
+    (written != identity(location)).then_some(written)
+}
+
+/// The last component of `location`, a URL or path, without `.git`, lowercased.
+fn as_written(location: &str) -> String {
     let trimmed = location.trim_end_matches('/');
     let last = trimmed.rsplit(['/', '\\', ':']).next().unwrap_or(trimmed);
     last.strip_suffix(".git").unwrap_or(last).to_lowercase()

@@ -7,23 +7,29 @@ use std::borrow::Cow;
 /// user information runs to the authority's last `@`, as a URL parser reads it.
 const AUTHORITY_ENDS: &[char] = &['/', '?', '#'];
 
+/// What also ends an HTTP(S) URL's authority, and what web URL parsers skip, any number of them, between its scheme and
+/// its authority (`https:\\host`).
+const WEB_SLASHES: &[char] = &['/', '\\'];
+
 /// The opening of a template interpolation or directive (`${var.user}`, `%{ if … }`), which a Terraform value or a
 /// requirements file can write in a URL. It runs to its closing brace, whatever it holds, so it never ends an
-/// authority.
+/// authority, and an `@` in it never ends user information.
 const TEMPLATES: [&str; 2] = ["${", "%{"];
 
 /// `text` with the credentials of every URL in it removed: a password (`https://user:password@host`) always, and a
 /// user alone over HTTP(S), where a token often stands in for one (`https://ghp_…@github.com`). A user alone over
-/// another scheme only names an account (`ssh://git@github.com`) and stays. In running text whitespace ends a URL;
-/// for a value that is one URL, such as a lockfile's source, use [`url_without_credentials`]. Text without
-/// credentials is borrowed.
+/// another scheme only names an account (`ssh://git@github.com`) and stays. An HTTP(S) URL, alone or carried by
+/// another transport (`git+https:`, `git::https:`), is read as web URL parsers read it, with any slashes or
+/// backslashes before its authority. In running text whitespace ends a URL; for a value that is one URL, such as a
+/// lockfile's source, use [`url_without_credentials`]. Text without credentials is borrowed.
 pub fn without_credentials(text: &str) -> Cow<'_, str> {
     clean(text, true)
 }
 
 /// `url`, a value that is a single URL (a lockfile's source, a manifest's location), with its credentials removed as
-/// [`without_credentials`] removes them. Its authority runs to its first `/`, `?` or `#` even across whitespace, as a
-/// URL parser reads it, so a password with a space in it is removed whole. A value without credentials is borrowed.
+/// [`without_credentials`] removes them. Its authority runs to its first `/`, `?` or `#` (or `\` over HTTP(S)) even
+/// across whitespace, as a URL parser reads it, so a password with a space in it is removed whole. A value without
+/// credentials is borrowed.
 pub fn url_without_credentials(url: &str) -> Cow<'_, str> {
     clean(url, false)
 }
@@ -32,22 +38,30 @@ fn clean(text: &str, running: bool) -> Cow<'_, str> {
     let mut out = String::new();
     let mut copied = 0;
     let mut from = 0;
-    while let Some(found) = text[from..].find("://") {
-        let separator = from + found;
-        let host = separator + "://".len();
-        // The search resumes after this `://`, so a URL that follows with nothing between (`…@one.test,https://…`)
+    while let Some(found) = text[from..].find(':') {
+        let colon = from + found;
+        // The search resumes after this colon, so a URL that follows with nothing between (`…@one.test,https://…`)
         // is cleaned too.
-        from = host;
+        from = colon + 1;
+        let Some(scheme) = scheme(&text[..colon]) else {
+            continue;
+        };
+        let web = web_scheme(scheme);
+        let host = if web {
+            from + text[from..].len() - text[from..].trim_start_matches(WEB_SLASHES).len()
+        } else if text[from..].starts_with("//") {
+            from + "//".len()
+        } else {
+            continue;
+        };
         if host < copied {
             continue;
         }
-        let end = authority_end(text, host, running);
-        if let Some(at) = text[host..end].rfind('@') {
-            let user = &text[host..host + at];
-            if user.contains(':') || web_scheme(&text[..separator]) {
-                out.push_str(&text[copied..host]);
-                copied = host + at + 1;
-            }
+        if let Some(at) = user_end(text, host, running, web)
+            && (web || text[host..at].contains(':'))
+        {
+            out.push_str(&text[copied..host]);
+            copied = at + 1;
         }
     }
     if copied == 0 {
@@ -57,35 +71,65 @@ fn clean(text: &str, running: bool) -> Cow<'_, str> {
     Cow::Owned(out)
 }
 
-/// Where the authority that starts at `host` ends: at a `/`, `?` or `#`, at whitespace in running text, or where the
-/// scheme of a URL that follows it directly starts. A template interpolation in it is skipped whole.
-fn authority_end(text: &str, host: usize, running: bool) -> usize {
+/// Where the user information of the authority that starts at `host` ends: its last `@` outside a template, if it has
+/// one. The authority ends at a `/`, `?` or `#`, at a `\` over HTTP(S) after a well-formed host and port, at
+/// whitespace in running text, or where the scheme of a URL that follows it directly starts. A template in it is skipped
+/// whole.
+fn user_end(text: &str, host: usize, running: bool, web: bool) -> Option<usize> {
     let mut at = host;
+    let mut user = None;
     while let Some(c) = text[at..].chars().next() {
         if TEMPLATES.iter().any(|open| text[at..].starts_with(open)) {
             at = template_end(text, at);
             continue;
         }
-        if AUTHORITY_ENDS.contains(&c) || (running && c.is_whitespace()) {
+        let web_end = web && WEB_SLASHES.contains(&c) && !malformed(&text[host..at]);
+        if AUTHORITY_ENDS.contains(&c) || web_end || (running && c.is_whitespace()) {
+            // `…@one.test,https://…`: the authority ends before the next URL's scheme.
+            if text[..at].ends_with(':')
+                && let Some(next) = scheme(&text[..at - 1])
+            {
+                let next = at - 1 - next.len();
+                return user.filter(|user| *user < next);
+            }
             break;
+        }
+        if c == '@' {
+            user = Some(at);
         }
         at += c.len_utf8();
     }
-    if text[..at].ends_with(':') && text[at..].starts_with("//") {
-        let scheme = scheme_start(&text[..at - 1]);
-        if scheme > host && scheme < at - 1 {
-            return scheme;
-        }
-    }
-    at
+    user
+}
+
+/// Whether `authority`, read up to a backslash, can't be a host and port: its port isn't a number. Then the backslash
+/// is more likely part of a password (`https://user:a\b@host`) than the start of a path, and the user information is
+/// read on to the last `@`, which removes more rather than less.
+fn malformed(authority: &str) -> bool {
+    !authority.ends_with(']')
+        && authority
+            .rsplit_once(':')
+            .is_some_and(|(_, port)| !port.chars().all(|c| c.is_ascii_digit()))
 }
 
 /// The end of the template interpolation or directive that opens at `start`: just after its closing brace, or the
-/// text's end when it never closes.
+/// text's end when it never closes. A brace in a quoted string in it (`${replace(var.a, "}", "")}`) doesn't count.
 fn template_end(text: &str, start: usize) -> usize {
     let mut depth = 0usize;
+    let mut quoted = false;
+    let mut escaped = false;
     for (offset, c) in text[start..].char_indices() {
+        if quoted {
+            match (escaped, c) {
+                (true, _) => escaped = false,
+                (false, '\\') => escaped = true,
+                (false, '"') => quoted = false,
+                _ => {}
+            }
+            continue;
+        }
         match c {
+            '"' => quoted = true,
             '{' => depth += 1,
             '}' => {
                 depth -= 1;
@@ -99,22 +143,22 @@ fn template_end(text: &str, start: usize) -> usize {
     text.len()
 }
 
-/// Where the scheme that `before` ends with starts: the run of letters, digits, `+`, `.` and `-` before its end.
-fn scheme_start(before: &str) -> usize {
-    before
+/// The scheme that `before` ends with: the run of letters, digits, `+`, `.` and `-` before its end, from its first
+/// letter, as a scheme starts with one. `None` when there is none.
+fn scheme(before: &str) -> Option<&str> {
+    let start = before
         .char_indices()
         .rev()
         .find(|(_, c)| !(c.is_ascii_alphanumeric() || "+.-".contains(*c)))
-        .map_or(0, |(at, c)| at + c.len_utf8())
+        .map_or(0, |(at, c)| at + c.len_utf8());
+    let run = &before[start..];
+    let letter = run.find(|c: char| c.is_ascii_alphabetic())?;
+    Some(&run[letter..])
 }
 
-/// Whether the scheme that `before` ends with is HTTP or HTTPS, alone or after a `+` (`git+https`).
-fn web_scheme(before: &str) -> bool {
-    let scheme = before[scheme_start(before)..]
-        .rsplit('+')
-        .next()
-        .unwrap_or_default()
-        .to_ascii_lowercase();
+/// Whether `scheme` is HTTP or HTTPS, alone or after a `+` (`git+https`).
+fn web_scheme(scheme: &str) -> bool {
+    let scheme = scheme.rsplit('+').next().unwrap_or_default().to_ascii_lowercase();
     scheme == "http" || scheme == "https"
 }
 
@@ -228,6 +272,37 @@ mod tests {
         ] {
             assert_eq!(without_credentials(text), expected, "{text}");
         }
+    }
+
+    #[test]
+    fn a_web_url_is_read_as_web_url_parsers_read_it() {
+        for (text, expected) in [
+            (r"https:////user:pw@example.test/x", r"https:////example.test/x"),
+            (r"https:\\canary@example.test\x", r"https:\\example.test\x"),
+            (r"git+https:/\canary@example.test/a", r"git+https:/\example.test/a"),
+            ("https:canary@example.test/a", "https:example.test/a"),
+            (r"https://a:b@one.test,https:\\c:d@two.test", r"https://one.test,https:\\two.test"),
+        ] {
+            assert_eq!(without_credentials(text), expected, "{text}");
+            assert_eq!(url_without_credentials(text), expected, "{text}");
+        }
+        // A backslash after a host starts the path, so what follows it isn't user information.
+        assert!(matches!(without_credentials(r"https://example.test\a@b"), Cow::Borrowed(_)));
+        assert!(matches!(without_credentials("ssh:canary@example.test"), Cow::Borrowed(_)));
+    }
+
+    #[test]
+    fn an_at_sign_in_a_template_never_ends_user_information() {
+        for text in [
+            r#""https://${replace(var.host, "@", "")}/x""#,
+            r#""https://${var.host}${local.at == "@" ? "" : ""}""#,
+        ] {
+            assert!(matches!(without_credentials(text), Cow::Borrowed(_)), "{text}");
+        }
+        assert_eq!(
+            without_credentials(r#""https://${replace(var.username, "} ", "")}:dummy-password@example.test/path""#),
+            r#""https://example.test/path""#
+        );
     }
 
     #[test]

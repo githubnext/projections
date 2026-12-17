@@ -41,6 +41,7 @@ pub fn parse(path: &str, text: &str) -> Result<Lockfile> {
                 extras: r.extras,
                 marker: r.marker,
                 source: None,
+                lockfile_source: None,
             })
             .collect();
         let extras = super::strings(&package["extras"]);
@@ -54,6 +55,7 @@ pub fn parse(path: &str, text: &str) -> Result<Lockfile> {
             label: label.to_owned(),
             version: version.to_owned(),
             source: source(package),
+            lockfile_source: None,
             dependencies,
             extras: BTreeMap::new(),
         });

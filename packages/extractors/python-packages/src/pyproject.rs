@@ -280,6 +280,7 @@ fn dependency(text: &str) -> Option<Dependency> {
         extras: requirement.extras,
         marker: requirement.marker,
         source: None,
+        lockfile_source: None,
     })
 }
 
@@ -354,6 +355,7 @@ pub fn poetry_dependency(name: &str, value: &Value) -> (Dependency, bool) {
         extras: extras.into_iter().collect(),
         marker,
         source: None,
+        lockfile_source: None,
     };
     (dependency, optional)
 }

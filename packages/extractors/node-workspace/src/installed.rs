@@ -124,20 +124,34 @@ pub(crate) fn identities(installed: &[Installed], reached: &BTreeSet<usize>, dec
             .expect("a name has an installed package");
         ids.insert(primary, format!("package:{name}"));
         let lines: BTreeSet<String> = indexes.iter().map(|i| compatible_line(&shown(*i))).collect();
-        let mut taken = BTreeSet::from([format!("package:{name}")]);
-        for index in indexes.iter().copied().filter(|index| *index != primary) {
-            let version = shown(index);
-            let suffix = if lines.len() == indexes.len() {
-                compatible_line(&version)
-            } else {
-                version
-            };
+        let bases: Vec<(usize, String)> = indexes
+            .iter()
+            .copied()
+            .filter(|index| *index != primary)
+            .map(|index| {
+                let version = shown(index);
+                let suffix = if lines.len() == indexes.len() {
+                    compatible_line(&version)
+                } else {
+                    version
+                };
+                (index, format!("package:{name}@{suffix}"))
+            })
+            .collect();
+        // Every unnumbered ID is reserved first, so a numbered copy never takes one a version spells out (`…#2`).
+        let mut taken: BTreeSet<String> = bases.iter().map(|(_, base)| base.clone()).collect();
+        taken.insert(format!("package:{name}"));
+        let mut kept = BTreeSet::new();
+        for (index, base) in bases {
             // Versions that differ only in their credentials are numbered, in the lockfile's order.
-            let base = format!("package:{name}@{suffix}");
-            let id = (1..)
-                .map(|n| if n == 1 { base.clone() } else { format!("{base}#{n}") })
-                .find(|id| !taken.contains(id))
-                .expect("an unused ID");
+            let id = if kept.insert(base.clone()) {
+                base
+            } else {
+                (2..)
+                    .map(|n| format!("{base}#{n}"))
+                    .find(|id| !taken.contains(id))
+                    .expect("an unused ID")
+            };
             taken.insert(id.clone());
             ids.insert(index, id);
         }
@@ -247,6 +261,22 @@ mod tests {
                 })
                 .collect(),
         }
+    }
+
+    #[test]
+    fn a_numbered_copy_never_takes_an_id_a_version_spells_out() {
+        let installed = [
+            package("tool", "1.0.0", &[]),
+            package("tool", "https://canary-one@example.test/tool.tgz", &[]),
+            package("tool", "https://canary-two@example.test/tool.tgz", &[]),
+            package("tool", "https://example.test/tool.tgz#2", &[]),
+        ];
+        let reached: BTreeSet<usize> = (0..installed.len()).collect();
+        let ids = identities(&installed, &reached, &[0]);
+        assert_eq!(ids[&0], "package:tool");
+        assert_eq!(ids[&1], "package:tool@https://example.test/tool.tgz");
+        assert_eq!(ids[&2], "package:tool@https://example.test/tool.tgz#3");
+        assert_eq!(ids[&3], "package:tool@https://example.test/tool.tgz#2");
     }
 
     /// Each installed package's ID, by name and version.

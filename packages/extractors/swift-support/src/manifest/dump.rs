@@ -62,7 +62,8 @@ fn product(value: &Value) -> Result<Product> {
 fn dependency(value: &Value, root: &str) -> Result<Dependency> {
     let (kind, detail) = variant(value, "dependency")?;
     let detail = array(detail, "dependency")?.first().context("empty dependency")?;
-    let mut identity = text(&detail["identity"], "dependency.identity")?.to_owned();
+    let supplied = text(&detail["identity"], "dependency.identity")?.to_owned();
+    let mut identity = supplied.clone();
     let name = detail["nameForTargetDependencyResolutionOnly"].as_str().map(str::to_owned);
     let (source, requirement) = match kind {
         "sourceControl" => {
@@ -80,8 +81,10 @@ fn dependency(value: &Value, root: &str) -> Result<Dependency> {
         "registry" => (Source::Registry(identity.clone()), requirement(&detail["requirement"])?),
         other => bail!("Unknown dependency kind `{other}`"),
     };
+    let alias = (identity != supplied).then_some(supplied);
     Ok(Dependency {
         identity,
+        alias,
         name,
         source,
         requirement,
@@ -189,5 +192,6 @@ mod tests {
         });
         let manifest = read(&document).unwrap();
         assert_eq!(manifest.dependencies[0].identity, "bare.example.test");
+        assert_eq!(manifest.dependencies[0].alias.as_deref(), Some("canary-swift@bare.example.test"));
     }
 }

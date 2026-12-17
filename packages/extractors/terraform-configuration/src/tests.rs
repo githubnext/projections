@@ -96,6 +96,33 @@ fn a_url_written_as_an_argument_loses_its_credentials() {
 }
 
 #[test]
+fn a_url_s_password_goes_whole_wherever_the_url_is_written() {
+    for (source, expected) in [
+        (
+            r#"url = "https://user:dummy pass@example.test/repo""#,
+            r#""https://example.test/repo""#,
+        ),
+        (
+            r#"urls = ["https://user:dummy pass@example.test", "team@example.test"]"#,
+            r#"["https://example.test", "team@example.test"]"#,
+        ),
+        (
+            r#"url = "https://${var.user}:dummy pass@example.test/x""#,
+            r#""https://example.test/x""#,
+        ),
+        (
+            r#"url = "https://${var.service_user}:dummy-password@example.test/path""#,
+            r#""https://example.test/path""#,
+        ),
+        (r#"url = "https://${var.host}/path""#, r#""https://${var.host}/path""#),
+    ] {
+        let values = block_values(&format!("{source}\n"));
+        let written = values.values().next().unwrap();
+        assert_eq!(written, expected, "{source}");
+    }
+}
+
+#[test]
 fn a_lone_nested_block_keeps_its_keys_when_a_second_is_added() {
     let one = block_values("ingress {\n  from_port = 443\n}\n");
     assert_eq!(one, pairs(&[("ingress[0].from_port", "443")]));

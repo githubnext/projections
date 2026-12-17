@@ -915,3 +915,60 @@ fn a_git_source_s_commit_never_passes_for_its_credentials() {
         );
     }
 }
+
+#[test]
+fn a_dependency_names_its_copy_by_the_source_as_the_lockfile_writes_it() {
+    // Two copies of one version from one registry, reached with different credentials, each for one platform.
+    let lock = r#"version = 1
+requires-python = ">=3.9"
+
+[[package]]
+name = "app"
+version = "1.0.0"
+source = { virtual = "." }
+dependencies = [
+    { name = "tool", version = "1.0.0", source = { registry = "https://canary-one@files.example.test/simple" }, marker = "sys_platform == 'linux'" },
+    { name = "tool", version = "1.0.0", source = { registry = "https://canary-two@files.example.test/simple" }, marker = "sys_platform == 'win32'" },
+]
+
+[[package]]
+name = "tool"
+version = "1.0.0"
+source = { registry = "https://canary-one@files.example.test/simple" }
+
+[[package]]
+name = "tool"
+version = "1.0.0"
+source = { registry = "https://canary-two@files.example.test/simple" }
+"#;
+    let root = scratch(
+        "same-source",
+        &[
+            ("pyproject.toml", "[project]\nname = \"app\"\nversion = \"1.0.0\"\n"),
+            ("uv.lock", lock),
+        ],
+    );
+    let extraction = extract(&root, json!({})).unwrap();
+    let _ = fs::remove_dir_all(&root);
+    assert!(!extraction.to_string().contains("canary"), "{extraction}");
+    let mut edges: Vec<(String, String)> = extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["from"] == "project:app" && e["to"].as_str().unwrap().starts_with("package:tool"))
+        .map(|e| {
+            (
+                e["data"]["marker"].as_str().unwrap().to_owned(),
+                e["to"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect();
+    edges.sort();
+    assert_eq!(
+        edges,
+        [
+            ("sys_platform == 'linux'".to_owned(), "package:tool".to_owned()),
+            ("sys_platform == 'win32'".to_owned(), "package:tool@1.0.0".to_owned()),
+        ]
+    );
+}

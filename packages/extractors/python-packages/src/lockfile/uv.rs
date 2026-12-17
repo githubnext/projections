@@ -70,7 +70,8 @@ pub fn parse(path: &str, text: &str) -> Result<Lockfile> {
             name,
             label: label.to_owned(),
             version: package["version"].as_str().unwrap_or_default().to_owned(),
-            source,
+            source: shown(source.as_ref()),
+            lockfile_source: source,
             dependencies,
             extras,
         });
@@ -100,7 +101,7 @@ pub fn parse(path: &str, text: &str) -> Result<Lockfile> {
 }
 
 /// A package's source, and whether it is local: a registry's URL, `git+<url>`,
-/// a URL, or `<kind> <path>` for a local one. A URL loses its credentials.
+/// a URL, or `<kind> <path>` for a local one, as the lockfile writes it.
 fn source(source: &Value) -> (Option<String>, bool) {
     let Some(table) = source.as_object() else {
         return (None, false);
@@ -114,9 +115,13 @@ fn source(source: &Value) -> (Option<String>, bool) {
     let described = text("registry")
         .map(str::to_owned)
         .or_else(|| text("git").map(|url| format!("git+{url}")))
-        .or_else(|| text("url").map(str::to_owned))
-        .map(|described| url_without_credentials(&described).into_owned());
+        .or_else(|| text("url").map(str::to_owned));
     (described, false)
+}
+
+/// A source as [`Locked::source`] takes it, without credentials.
+fn shown(source: Option<&String>) -> Option<String> {
+    source.map(|source| url_without_credentials(source).into_owned())
 }
 
 fn dependencies(list: &Value, path: &str) -> Result<Vec<Dependency>> {
@@ -126,6 +131,7 @@ fn dependencies(list: &Value, path: &str) -> Result<Vec<Dependency>> {
 /// A dependency entry: `{ name, version?, source?, extra?, marker? }`.
 fn dependency(item: &Value, path: &str) -> Result<Dependency> {
     let name = item["name"].as_str().with_context(|| format!("{path}: a dependency has no name"))?;
+    let lockfile_source = source(&item["source"]).0;
     Ok(Dependency {
         name: normalize(name),
         version: item["version"].as_str().map(str::to_owned),
@@ -135,7 +141,8 @@ fn dependency(item: &Value, path: &str) -> Result<Dependency> {
             .map(|extra| normalize(extra))
             .collect(),
         marker: item["marker"].as_str().map(str::to_owned),
-        source: source(&item["source"]).0,
+        source: shown(lockfile_source.as_ref()),
+        lockfile_source,
     })
 }
 

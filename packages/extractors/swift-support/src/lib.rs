@@ -10,5 +10,5 @@ pub mod resolved;
 pub mod syntax;
 
 pub use imports::{Import, imports};
-pub use manifest::{Manifest, Unsupported, identity, supplied_identity};
+pub use manifest::{Manifest, Unsupported, identity, identity_alias, supplied_identity};
 pub use resolved::Pin;

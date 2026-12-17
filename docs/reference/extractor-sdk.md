@@ -483,8 +483,9 @@ pub fn url_without_credentials(url: &str) -> Cow<'_, str>
 ```
 
 `url`, a value that is a single URL (a lockfile's source, a manifest's location), with its credentials removed as
-`without_credentials` removes them. Its authority runs to its first `/`, `?` or `#` even across whitespace, as a
-URL parser reads it, so a password with a space in it is removed whole. A value without credentials is borrowed.
+`without_credentials` removes them. Its authority runs to its first `/`, `?` or `#` (or `\` over HTTP(S)) even
+across whitespace, as a URL parser reads it, so a password with a space in it is removed whole. A value without
+credentials is borrowed.
 
 ### `redaction::without_credentials`
 
@@ -494,9 +495,10 @@ pub fn without_credentials(text: &str) -> Cow<'_, str>
 
 `text` with the credentials of every URL in it removed: a password (`https://user:password@host`) always, and a
 user alone over HTTP(S), where a token often stands in for one (`https://ghp_…@github.com`). A user alone over
-another scheme only names an account (`ssh://git@github.com`) and stays. In running text whitespace ends a URL;
-for a value that is one URL, such as a lockfile's source, use `url_without_credentials`. Text without
-credentials is borrowed.
+another scheme only names an account (`ssh://git@github.com`) and stays. An HTTP(S) URL, alone or carried by
+another transport (`git+https:`, `git::https:`), is read as web URL parsers read it, with any slashes or
+backslashes before its authority. In running text whitespace ends a URL; for a value that is one URL, such as a
+lockfile's source, use `url_without_credentials`. Text without credentials is borrowed.
 
 ### `relationship`
 
@@ -865,8 +867,8 @@ Keeping credentials out of what an extractor writes.
 
 | Member | Signature | Description |
 |---|---|---|
-| `url_without_credentials` | `pub fn url_without_credentials(url: &str) -> Cow<'_, str>` | `url`, a value that is a single URL (a lockfile's source, a manifest's location), with its credentials removed as `without_credentials` removes them. Its authority runs to its first `/`, `?` or `#` even across whitespace, as a URL parser reads it, so a password with a space in it is removed whole. A value without credentials is borrowed. |
-| `without_credentials` | `pub fn without_credentials(text: &str) -> Cow<'_, str>` | `text` with the credentials of every URL in it removed: a password (`https://user:password@host`) always, and a user alone over HTTP(S), where a token often stands in for one (`https://ghp_…@github.com`). A user alone over another scheme only names an account (`ssh://git@github.com`) and stays. In running text whitespace ends a URL; for a value that is one URL, such as a lockfile's source, use `url_without_credentials`. Text without credentials is borrowed. |
+| `url_without_credentials` | `pub fn url_without_credentials(url: &str) -> Cow<'_, str>` | `url`, a value that is a single URL (a lockfile's source, a manifest's location), with its credentials removed as `without_credentials` removes them. Its authority runs to its first `/`, `?` or `#` (or `\` over HTTP(S)) even across whitespace, as a URL parser reads it, so a password with a space in it is removed whole. A value without credentials is borrowed. |
+| `without_credentials` | `pub fn without_credentials(text: &str) -> Cow<'_, str>` | `text` with the credentials of every URL in it removed: a password (`https://user:password@host`) always, and a user alone over HTTP(S), where a token often stands in for one (`https://ghp_…@github.com`). A user alone over another scheme only names an account (`ssh://git@github.com`) and stays. An HTTP(S) URL, alone or carried by another transport (`git+https:`, `git::https:`), is read as web URL parsers read it, with any slashes or backslashes before its authority. In running text whitespace ends a URL; for a value that is one URL, such as a lockfile's source, use `url_without_credentials`. Text without credentials is borrowed. |
 
 ### `relevance`
 

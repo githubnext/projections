@@ -53,6 +53,7 @@ pub fn parse(path: &str, text: &str) -> Result<Lockfile> {
                     extras: named.extras,
                     marker: named.marker,
                     source: None,
+                    lockfile_source: None,
                 }));
             }
             extras.insert(normalize(extra), list);
@@ -62,6 +63,7 @@ pub fn parse(path: &str, text: &str) -> Result<Lockfile> {
             label: label.to_owned(),
             version: version.to_owned(),
             source: source(&package["source"]),
+            lockfile_source: None,
             dependencies,
             extras,
         });

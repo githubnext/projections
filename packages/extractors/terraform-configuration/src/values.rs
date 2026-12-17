@@ -2,8 +2,11 @@
 
 use crate::expressions::{literal_string, text};
 use hcl::edit::expr::Expression;
+use hcl::edit::parser::parse_expr;
 use hcl::edit::structure::{Block, Body, Structure};
-use projections_extractor_sdk::redaction::without_credentials;
+use hcl::edit::visit_mut::{VisitMut, visit_expr_mut};
+use projections_extractor_sdk::redaction::{url_without_credentials, without_credentials};
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 /// What a value Projections never copies reads.
@@ -52,13 +55,51 @@ pub fn values(body: &Body, prefix: &str, out: &mut BTreeMap<String, String>, sec
 
 /// An argument's expression as written, or `(sensitive value)` for a string
 /// written out in full under a `name` that holds a `secret`. A URL in it loses its
-/// credentials (a module's `git::https://user:token@…` source).
+/// credentials (a module's `git::https://user:token@…` source): each string or
+/// template that is a URL is cleaned as one, so a space in a quoted password is
+/// removed with it, and then any other URL in the text.
 pub fn written(name: &str, value: &Expression, secret: &Secret) -> String {
     if literal_string(value) && secret(name) {
         SENSITIVE.to_owned()
     } else {
-        without_credentials(&text(value)).into_owned()
+        let mut value = value.clone();
+        UrlStrings.visit_expr_mut(&mut value);
+        without_credentials(&text(&value)).into_owned()
     }
+}
+
+/// Replaces each string or string template in an expression that is a URL with the URL without its credentials.
+struct UrlStrings;
+
+impl VisitMut for UrlStrings {
+    fn visit_expr_mut(&mut self, expr: &mut Expression) {
+        if !matches!(expr, Expression::String(_) | Expression::StringTemplate(_)) {
+            visit_expr_mut(self, expr);
+            return;
+        }
+        let written = text(expr);
+        if !url_valued(&written) {
+            return;
+        }
+        // Only whole interpolations and literal text go, so what's left still parses; if it somehow doesn't, the
+        // running-text pass in `written` still cleans it.
+        if let Cow::Owned(cleaned) = url_without_credentials(&written)
+            && let Ok(parsed) = parse_expr(&cleaned)
+        {
+            *expr = parsed;
+        }
+    }
+}
+
+/// Whether a quoted string or template, as written, is a URL: it starts with a scheme (`https:/`), maybe carried by
+/// another (`git::https:/`, `git+ssh:/`).
+fn url_valued(written: &str) -> bool {
+    let inner = written.strip_prefix('"').unwrap_or(written);
+    let Some(colon) = inner.find(":/").into_iter().chain(inner.find(":\\")).min() else {
+        return false;
+    };
+    let scheme = &inner[..colon];
+    scheme.starts_with(|c: char| c.is_ascii_alphabetic()) && scheme.chars().all(|c| c.is_ascii_alphanumeric() || "+.-:".contains(c))
 }
 
 /// Whether an argument's name says it holds a secret (`password`, `client_secret`,

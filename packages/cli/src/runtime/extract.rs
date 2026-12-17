@@ -334,10 +334,18 @@ impl Runner {
         // Stdout is the extraction, bounded by the definition; stderr is never a
         // failure, its end kept and the rest written to this run's log.
         let log = super::limits::extraction_log(self, definition);
+        // A built-in extractor's own process, run here, may hold only so much memory: its conventions' hooks run in
+        // it, bounded by their cost budget in work but not in what CEL allocates. A container has its own limits.
+        let built_in = argv.get(1).map(String::as_str) == Some(crate::extractors::ENTRYPOINT);
+        let memory = match (built_in, &self.isolation) {
+            (true, None) => Some(super::limits::extractor_memory()?),
+            _ => None,
+        };
         let bounds = super::process::Bounds {
             stdout: usize::try_from(super::limits::output_bytes(definition)).unwrap_or(usize::MAX),
             drain: usize::try_from(super::limits::MAX_OUTPUT_BYTES).unwrap_or(usize::MAX),
             log: log.as_deref(),
+            memory: memory.as_ref().map(|(ceiling, source)| (*ceiling, source.as_str())),
         };
         let output = if let Some((engine, image)) = &self.isolation {
             self.run_container(

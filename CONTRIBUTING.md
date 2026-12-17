@@ -181,9 +181,8 @@ outputs from a cache populated on pushes to `main`.
   proof, and file-system checks, and `windows-integration` runs the CLI browser
   suite, a renderer smoke test and the GitHub Action end to end in one job and
   the VS Code extension in VS Code in another.
-- **macOS** splits its composite action into three parallel jobs (the Rust
-  suites in two nextest slices, and everything else) and also runs the renderers
-  in WebKit.
+- **macOS** runs the Rust suites in two nextest slices and everything else in a
+  third job, and also runs the renderers in WebKit.
 
 Tests that can't run on a given platform are skipped or ignored with an explicit
 reason, and the release workflow runs `npm run test:binary` on every platform.

@@ -275,7 +275,7 @@ test("a job the workflow shards is one check per shard, and a job limited to som
       Array.from({length: definition.shards}, (_, index) => index),
       `${job}'s matrix`,
     )
-    assert.match(block, new RegExp(`shard: \\$\\{\\{ matrix\\.shard \\}\\}/${definition.shards}`, 'i'), `${job}'s shard argument`)
+    assert.match(block, new RegExp(`shard: \\$\\{\\{ matrix\\.shard \\}\\}/${definition.shards}`), `${job}'s shard argument`)
   }
   const engine = ciPlan(facts, rules, {paths: ['packages/engine/src/lib.rs']})
   assert.deepEqual(

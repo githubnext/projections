@@ -42,15 +42,17 @@ export function applyScroll(target: Element, key: string | undefined, position: 
 }
 
 /**
- * Scrolls `target` to `position`, recorded as applied so scroll sync doesn't report it back, and tells its renderer at
- * once (`hostScrollEvent`), before any re-render could place its view again.
+ * Scrolls `target` to `position`, recorded as applied so scroll sync doesn't report it back, and, when it moved, tells
+ * its renderer at once (`hostScrollEvent`), before any re-render could place its view again.
  */
 function scrollForHost(target: Element, key: string | undefined, position: ScrollPosition, applied: AppliedScrolls) {
+  const {scrollLeft: left, scrollTop: top} = target
   applied.set(key ?? '', position)
   target.scrollLeft = position.x
   target.scrollTop = position.y
+  // A scroll clamped to where the container already was (no scroll range) moves nothing, so tells nothing.
   const view = target.ownerDocument.defaultView
-  if (view) target.dispatchEvent(new view.Event(hostScrollEvent))
+  if (view && (target.scrollLeft !== left || target.scrollTop !== top)) target.dispatchEvent(new view.Event(hostScrollEvent))
 }
 
 /** The nearest ancestor that scrolls (has overflow to scroll), up to the document. */

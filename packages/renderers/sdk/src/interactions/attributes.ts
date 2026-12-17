@@ -41,6 +41,13 @@ export const pulseAttribute = 'data-projections-pulse'
  * it would undo the host's scroll.
  */
 export const hostScrollEvent = 'projections-host-scroll'
+/**
+ * Set by the controller on the renderer's root to the item the renderer says it shows selected (`setSelected`, which a
+ * renderer calls once it has rendered its selection; the kit's `useInteractions` does), and empty while it shows none.
+ * Absent until the renderer first says. A check that selects an item from the host waits for it, so it measures what
+ * the renderer drew for that selection rather than what it drew before.
+ */
+export const selectionAttribute = 'data-projections-selection'
 
 /** Sets or removes a boolean attribute, touching the element only when it changes. */
 export function toggle(element: Element, name: string, on: boolean) {

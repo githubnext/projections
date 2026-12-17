@@ -447,6 +447,14 @@ export const straightnessTolerance = 0.5
 /** How far, in CSS px, a band's sides may fall short of its unit's inner sides. */
 export const bandReach = 1.5
 
+// measure/host-selected.ts
+
+/**
+ * Animation frames a probe call waits once the host's selection has reached the renderer and been drawn: the SDK
+ * reveals it in the first, and the second has painted what that changed.
+ */
+export const settleFrames = 2
+
 // checks/frame/stage-frame.ts and measure/stage-frame.ts
 
 /** The stage padding, CSS px, when the host sends no `stage-inset`: the kit's (`--projections-space-3`). */

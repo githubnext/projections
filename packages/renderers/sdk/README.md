@@ -20,7 +20,7 @@ optional peers.
 |---|---|
 | `/protocol` | Message types, strict validators, limits, the renderer CSP, `renderer.json` manifest |
 | `/client` | `connectRenderer`, `applyEnvironment`, `afterPaint` (framework-agnostic) |
-| `/interactions` | `connectInteractions`, `interactionCapabilities`, `hoveredAttribute`, `filteredAttribute`, `annotatedAttribute`, `annotationAttribute`, `pulseAttribute`, `hostScrollEvent`, `scrollAttribute`, `annotationName` (DOM, framework-agnostic) |
+| `/interactions` | `connectInteractions`, `interactionCapabilities`, `hoveredAttribute`, `filteredAttribute`, `annotatedAttribute`, `annotationAttribute`, `pulseAttribute`, `hostScrollEvent`, `selectionAttribute`, `scrollAttribute`, `annotationName` (DOM, framework-agnostic) |
 | `/rings` | `connectRings`, `documentRings`, `ringStylesheet`, `unitSelector`, `ringEdgeAttribute`, `ringHoverAttribute`, `ringSelectedAttribute`, `ringFocusAttribute`, `ringWithAttribute`, `ringItemAttribute` (DOM, framework-agnostic) |
 | `/react` | `useRenderer` and `useInteractions` hooks |
 | `/vite` | `rendererConfig`, `rendererBundlePlugin`, `rendererOwnConfigPlugin`, `rendererStyleLintPlugin`, `lintRendererStyles` (Node, build time) |
@@ -258,6 +258,10 @@ entity and relationship elements carry their selection ID in `data-entity-id`
   at once, before the browser's `scroll` event: a renderer that keeps its view
   at an opening until the person scrolls (the kit's `useScrollAnchor`) treats it
   as the view moved, so its next render doesn't scroll back over the reveal.
+  `setSelected(id)` also sets `selectionAttribute`
+  (`data-projections-selection`) on `root` to the item the renderer shows
+  selected (empty for none), so a check that selects from the host can wait
+  until the renderer has drawn it.
 - The selected (`setSelected`, and the host's `select`) and hovered entities'
   visible rectangles, clipped by scrolling ancestors and the viewport, are
   reported as `anchor` after scrolling, resizing and DOM changes, and only when

@@ -30,6 +30,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
+    "@githubnext/projections-machine": "0.8.0",
     "@githubnext/projections-renderer-sdk": "0.8.0",
     "@githubnext/projections-schemas": "0.8.0"
   },

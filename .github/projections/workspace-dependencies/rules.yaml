@@ -66,8 +66,9 @@ tables:
         production: [packages/schemas, packages/machine, packages/renderers/sdk]
         development: [packages/engine/js]
       # Renderer test tooling: the checks third-party renderers run (published through packages/sdk), and the
-      # first-party renderers' browser suites.
-      - {key: packages/renderers/testing, production: [packages/schemas, packages/renderers/sdk]}
+      # first-party renderers' browser suites. Its probe waits on a selection from the host as a state machine
+      # (measure/host-selection-lifecycle.ts).
+      - {key: packages/renderers/testing, production: [packages/schemas, packages/machine, packages/renderers/sdk]}
       - key: packages/renderers/harness
         development:
           - packages/schemas

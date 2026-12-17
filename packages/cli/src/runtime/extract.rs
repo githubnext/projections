@@ -336,9 +336,8 @@ impl Runner {
         let log = super::limits::extraction_log(self, definition);
         // A built-in extractor's own process, run here, may hold only so much memory: its conventions' hooks run in
         // it, bounded by their cost budget in work but not in what CEL allocates. A container has its own limits.
-        let built_in = argv.get(1).map(String::as_str) == Some(crate::extractors::ENTRYPOINT);
-        let memory = match (built_in, &self.isolation) {
-            (true, None) => Some(super::limits::extractor_memory()?),
+        let memory = match (custom, &self.isolation) {
+            (false, None) => Some(super::limits::extractor_memory()?),
             _ => None,
         };
         let bounds = super::process::Bounds {

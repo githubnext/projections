@@ -720,15 +720,60 @@ the renderer:
   checks gain a constrained profile (no Worker, no WebAssembly, `srcdoc`) so
   `check` says so before CI does.
 - **16 MiB.** The runtimes and build are gzipped and base64'd as the page's
-  other parts are, about a few hundred KB together for a kit renderer. If the
-  page would exceed the limit with them, compare writes it with the built-in
-  renderer and says why, rather than skipping the projection.
+  other parts are. The [size spike](#size-spike-pull-request-artifact-pages)
+  below shows a custom renderer adds 0.15 to 0.41 MB to today's pages, which are
+  3.7 to 4.5 MB, so the limit leaves room. If a page would still exceed it with
+  the renderer, compare writes it with the built-in renderer and says why,
+  rather than skipping the projection.
 - **Notices.** The page's notices gain the build's own, as `--html` does for a
   custom renderer today (`packages/cli/src/html_export.rs`, `notices`).
 
 The page is published by the artifact command from what compare wrote, so the
 security rules on that page don't change: compare runs in `workflow_run`, never
 in the pull request's run.
+
+#### Size spike: pull request artifact pages
+
+Measured on 2026-12-17 from this repository's own pull request workflow (run
+50167752242, the `--pr-artifact` pages for `self-code-breakdown` and
+`self-topology`) and the two committed custom bundles we have. "Packed" is how
+the page holds a part: gzipped at the best level, then base64.
+
+| Part of a page                                  | `self-code-breakdown` | `self-topology`       |
+| ----------------------------------------------- | --------------------- | --------------------- |
+| Whole page                                      | 3.73 MB               | 4.47 MB               |
+| Page script (`export/page.js`, inline)          | 1.73 MB               | 1.73 MB               |
+| Engine as JavaScript, packed (1.45 MB raw)      | 0.54 MB               | 0.54 MB               |
+| Built-in `graph` renderer, packed (2.66 MB raw) | 1.15 MB               | 1.15 MB               |
+| Other page scripts, stylesheet and notices      | 0.28 MB               | 0.28 MB               |
+| The comparison, packed                          | 0.02 MB (0.12 MB raw) | 0.11 MB (1.05 MB raw) |
+| Stills (two PNGs)                               | none                  | 0.66 MB               |
+
+| Custom bundle (committed today, self-contained)      | Raw     | Packed  |
+| ---------------------------------------------------- | ------- | ------- |
+| `self-code-breakdown`'s renderer (kit, React, graph) | 0.84 MB | 0.41 MB |
+| A small demo request-flow renderer (kit, React)      | 0.37 MB | 0.15 MB |
+
+What it says:
+
+- **Custom renderers fit.** A page keeps the built-in renderer for its schema
+  (the fallback the switch needs) and adds the custom one, so
+  `self-code-breakdown`'s page would grow from 3.73 MB to about 4.14 MB: a
+  quarter of GitHub's 16 MiB (16,777,216 bytes). Splitting the bundle into a
+  runtime and a build doesn't change this much for a page, which holds both; it
+  matters for what's committed, cached and stored in artifacts.
+- **The fixed part is about 3.6 MB.** The page script, the engine and one
+  built-in renderer are most of every page. That leaves about 12 MB for the
+  comparison, the stills and a custom renderer. Comparisons pack about tenfold
+  (1.05 MB to 0.11 MB), so a comparison of roughly 100 MB raw would still fit
+  beside a custom renderer.
+- **The proposed caps hold.** A 4 MiB raw build, three times the largest custom
+  bundle measured and larger than the biggest built-in renderer, packs to about
+  1.5 to 2 MB. The page check that already enforces the limit, falling back to
+  the built-in renderer rather than dropping the page, covers the rest.
+- **Built-ins are the bigger lever.** The built-in `graph` renderer alone is
+  2.66 MB raw. Moving built-ins onto the shared runtime (phase 5) would shrink
+  every page more than custom renderers grow them.
 
 ### Fork pull requests
 
@@ -956,6 +1001,7 @@ The project's owner settled these on 2026-12-16, except where marked.
 
 ## Still open
 
-1. **The limits** for builds, runtimes and prebuilt documents, settled in the
-   spike, starting with built custom renderers in a pull request artifact page
-   against GitHub's 16 MiB limit.
+1. **The limits** for builds, runtimes and prebuilt documents. The
+   [size spike](#size-spike-pull-request-artifact-pages) supports the proposed 4
+   MiB, 4 MiB and 8 MiB caps for the Artifacts tab; the bundler spike confirms
+   them for builds.

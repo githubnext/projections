@@ -11,7 +11,7 @@ import {
 } from '../../graph-canvas/edge-label-placement.js'
 import {cardBox, drawnEdge, edgeEnd} from '../../graph-canvas/edges.js'
 import {crossedCards} from '../../surfaces.js'
-import {obstacleOpacity} from '../../constants.js'
+import {obstacleOpacity} from '../../constants/react.js'
 import {cardBorderOutset, type BorderWidths} from '../../border.js'
 import {interpolateSpline, type Spline} from '../../splines.js'
 import type {GraphTransition, TransitionBlock, TransitionNode} from '../../graph-transition.js'

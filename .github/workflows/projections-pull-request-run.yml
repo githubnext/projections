@@ -1,0 +1,73 @@
+# One pull request run of projections.yml, compared with its base and published, for projections-pull-request.yml:
+# compare with the CLI built from main, read-only, then the comment job, the only one with a write token
+# (pull-requests: write), publishes each changed projection's artifact and then the comment that links them.
+name: Own projections pull request run
+on:
+  workflow_call:
+    inputs:
+      run-id:
+        description: The pull request's run of projections.yml to compare
+        type: string
+        required: true
+      expected-base:
+        description: With a push to main's run, its commit, which the pull request's merge commit must merge into
+        type: string
+        default: ''
+      cli-artifact:
+        description: The artifact, in this workflow run, holding the CLI built from main
+        type: string
+        required: true
+permissions: {}
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      skip: ${{ steps.compare.outputs.skip }}
+      number: ${{ steps.compare.outputs.number }}
+      artifact-url: ${{ steps.compare.outputs.artifact-url }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.cli-artifact }}
+          path: ${{ runner.temp }}/projections-cli
+      # The compare command's CLI, instead of the release it would install.
+      - run: |
+          chmod +x "$RUNNER_TEMP/projections-cli/projections"
+          echo "PROJECTIONS_TEST_CLI=$RUNNER_TEMP/projections-cli/projections" >> "$GITHUB_ENV"
+      - id: compare
+        uses: $/compare
+        with:
+          run-id: ${{ inputs.run-id }}
+          expected-base: ${{ inputs.expected-base }}
+          comparison-artifact-name: projections-comparison-${{ inputs.run-id }}
+          pr-artifacts: true
+  comment:
+    needs: compare
+    if: ${{ !cancelled() && needs.compare.outputs.skip == 'false' }}
+    concurrency:
+      group: own-projections-comment-${{ needs.compare.outputs.number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # contents: read only fetches this repository's own actions ($/), which a private copy of it needs.
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    steps:
+      # Publishes and prunes only its own projections.* artifacts, and only after a complete comparison of the pull
+      # request's current head.
+      - id: artifact
+        uses: $/artifact
+        with:
+          artifact-name: projections-comparison-${{ inputs.run-id }}
+      - uses: $/comment
+        with:
+          pr-artifacts: ${{ steps.artifact.outputs.artifacts }}
+          artifact-name: projections-comparison-${{ inputs.run-id }}
+          artifact-url: ${{ needs.compare.outputs.artifact-url }}

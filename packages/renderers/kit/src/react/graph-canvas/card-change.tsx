@@ -4,9 +4,10 @@ import {SvgChangeStatus} from '../components.js'
 import type {ChangeClassification, StatusPart} from '../../emphasis.js'
 import {cardFooterHeight} from '../../layout.js'
 import {surfaceMark} from '../../surfaces.js'
-import {bandMetrics, cardCornerRadius} from '../../constants.js'
+import {pathPrecision, bandMetrics} from '../../constants.js'
+import {cardCornerRadius, statusBaselineLift} from '../../constants/react.js'
 import {isDrawn} from '../../policy/emphasis.js'
-export {cardCornerRadius} from '../../constants.js'
+export {cardCornerRadius} from '../../constants/react.js'
 
 /**
  * The attributes of a card's plain border (its surface's stroke) under its change marks: a removed card's edge is
@@ -62,7 +63,7 @@ export function CardChangeMarks({
   if (!isDrawn(emphasis) || footer === 0) return null
   // Named by its geometry, not by render order (`useId`), so a frame's markup is the same however it was reached. Cards
   // of one size share it: a clip path is in the user space of what uses it, so theirs are the same shape.
-  const shape = `pk-card-shape-${[x, y, width, height].map(value => String(Math.round(value * 100) / 100).replaceAll(/[^0-9-]/gu, '_')).join('-')}`
+  const shape = `pk-card-shape-${[x, y, width, height].map(value => String(Math.round(value * pathPrecision) / pathPrecision).replaceAll(/[^0-9-]/gu, '_')).join('-')}`
   const bottom = y + height
   const available = width - 2 * cardTextMetrics.footerInset
   const room = parts?.some(part => part.explainsChange) ? Math.min(available, bandMetrics.width - 2 * cardTextMetrics.inset) : available
@@ -108,7 +109,15 @@ export function CardChangeMarks({
       )}
       <g className="node-status" {...surfaceMark('band')} clipPath={reveal ? `url(#${reveal})` : undefined}>
         {/* Centred in its band, at every size the card is drawn, and cut short only when wider than it. */}
-        <SvgChangeStatus change={change} emphasis={emphasis} parts={parts} x={x + width / 2} y={bottom - 5.5} anchor="middle" room={room} />
+        <SvgChangeStatus
+          change={change}
+          emphasis={emphasis}
+          parts={parts}
+          x={x + width / 2}
+          y={bottom - statusBaselineLift}
+          anchor="middle"
+          room={room}
+        />
       </g>
     </>
   )

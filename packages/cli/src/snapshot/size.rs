@@ -9,7 +9,29 @@
 
 use anyhow::{Result, bail, ensure};
 
-use super::{MAX_PIXELS, hugging, width};
+use super::{Frame, MAX_PIXELS, hugging, width};
+
+/// Whether a capture fits the page to its content (`Request::fitted`): a card or bare frame does, unless it is drawn
+/// unfitted; a page frame never does.
+pub(super) fn hugs(frame: Frame, fitted: bool) -> bool {
+    frame != Frame::Page && fitted
+}
+
+/// Fails for a capture drawn unfitted that isn't a bare frame of an exact size.
+pub(super) fn check_fitted(size: Size, frame: Frame, fitted: bool) -> Result<()> {
+    let exact = matches!(
+        size,
+        Size {
+            width: Extent::Exact(_),
+            height: Extent::Exact(_)
+        }
+    );
+    ensure!(
+        fitted || (frame == Frame::None && exact),
+        "Only a bare frame of an exact size is drawn unfitted"
+    );
+    Ok(())
+}
 
 /// The page height, CSS px, a hugging image first opens at, before it grows to its content.
 const FIRST_HEIGHT: u32 = 800;

@@ -330,3 +330,19 @@ fn a_renamed_table_doesnt_take_another_tables_plural_name() {
         .collect();
     assert_eq!(targets, [&table("shop_users")]);
 }
+
+#[test]
+fn a_table_named_beyond_ascii_is_found_by_its_name() {
+    let main = "package main\n\nimport (\n\t\"example.com/shop/models\"\n\t\"gorm.io/gorm\"\n)\n\nfunc migrate(db *gorm.DB) error {\n\treturn db.AutoMigrate(&models.Village{}, &models.Farm{})\n}\n";
+    let models = "package models\n\ntype Village struct {\n\tID uint `gorm:\"primaryKey\"`\n}\n\nfunc (Village) TableName() string { return \"köy\" }\n\ntype Farm struct {\n\tID    uint `gorm:\"primaryKey\"`\n\tKoyID uint `gorm:\"column:köy_id\"`\n}\n";
+    let files = [("go.mod", GO_MOD), ("cmd/server/main.go", main), ("models/models.go", models)];
+    let extraction = extraction_with(&files, defaults(), json!({}));
+    let targets: Vec<&Value> = extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|relationship| relationship["kind"] == "references")
+        .map(|relationship| &relationship["to"])
+        .collect();
+    assert_eq!(targets, [&json!("table:k%C3%B6y")]);
+}

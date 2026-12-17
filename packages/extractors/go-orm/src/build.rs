@@ -208,10 +208,15 @@ fn association(
 /// `shop_user_id` is `ShopUser`'s (given `shop_users`), not `User`'s (now `shop_users`, or `shop_user`).
 fn named_table<'a>(column: &str, given: &BTreeMap<&str, &'a Table<'a>>, renamed: &BTreeMap<&str, &'a Table<'a>>) -> Option<&'a Table<'a>> {
     let name = column.strip_suffix(KEY_SUFFIX).filter(|name| !name.is_empty())?;
-    let plural = naming::plural(name);
+    // The plural only when the name itself isn't a table's.
+    let plural = std::cell::OnceCell::new();
     [given, renamed]
         .into_iter()
-        .find_map(|by_name| by_name.get(name).or_else(|| by_name.get(plural.as_str())))
+        .find_map(|by_name| {
+            by_name
+                .get(name)
+                .or_else(|| by_name.get(plural.get_or_init(|| naming::plural(name)).as_str()))
+        })
         .copied()
 }
 

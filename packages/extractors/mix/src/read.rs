@@ -4,7 +4,7 @@
 
 use crate::term::{Parser, Term, parse};
 use anyhow::{Context as _, Result, bail};
-use projections_extractor_sdk::redaction::without_credentials;
+use projections_extractor_sdk::redaction::url_without_credentials;
 
 /// One dependency a locked package or a project declares.
 #[derive(Clone, Debug, Default)]
@@ -160,7 +160,7 @@ pub fn lockfile(text: &str) -> Result<Vec<Locked>> {
                 entry.source = items
                     .get(1)
                     .and_then(Term::string)
-                    .map(|url| format!("git+{}", without_credentials(url)));
+                    .map(|url| format!("git+{}", url_without_credentials(url)));
                 entry.revision = items.get(2).and_then(Term::string).map(str::to_owned);
                 for option in ["branch", "tag", "ref"] {
                     if let Some(value) = items.get(3).and_then(|options| options.get(option)).and_then(Term::string) {

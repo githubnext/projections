@@ -132,8 +132,13 @@ fn copies_whose_sources_differ_only_in_credentials_are_one_package() {
     assert_eq!(entities, ["cargo:app:local", tool.as_str()]);
     let edges = extraction["relationships"].as_array().unwrap();
     assert!(
-        !edges.is_empty() && edges.iter().all(|edge| edge["to"] == tool.as_str()),
+        edges.len() == 1 && edges.iter().all(|edge| edge["to"] == tool.as_str()),
         "{edges:?}"
+    );
+    // The one dependency both of Cargo's names make keeps the kinds of each.
+    assert_eq!(
+        edges[0]["data"]["kinds"],
+        json!([{"kind": "dev", "target": null}, {"kind": "normal", "target": null}])
     );
 }
 

@@ -205,8 +205,10 @@ pub fn graph(projects: &[Project], lockfile: Option<&Lockfile>) -> Result<Graph>
         if !package.version.is_empty() {
             data["version"] = json!(package.version);
         }
+        // Already without credentials (see `Locked::source`); read again, a Git source's `@<commit>` would pass for
+        // user information.
         if let Some(source) = &package.source {
-            data["source"] = json!(without_credentials(source));
+            data["source"] = json!(source);
         }
         entities.insert(
             id.clone(),

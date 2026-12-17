@@ -42,7 +42,7 @@ pub use lockfile::{Lockfile, Requirement, Source, SourceKind, Spec, parse as par
 pub use passes::{PASS_FILES, PASS_GRAPH, PASS_READ, Pass, Passes, defaults};
 
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::redaction::without_credentials;
+use projections_extractor_sdk::redaction::url_without_credentials;
 use projections_extractor_sdk::{Context, extraction, input, key, parent, repository_path};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -323,7 +323,12 @@ pub fn lockfile_graph(lockfile: &Lockfile, path: &str) -> Graph {
     for (index, gem) in gems.iter().enumerate() {
         let spec = first(gem);
         let source = &lockfile.sources[spec.source];
-        let remote = without_credentials(&source.remotes.join(" ")).into_owned();
+        let remote = source
+            .remotes
+            .iter()
+            .map(|remote| url_without_credentials(remote))
+            .collect::<Vec<_>>()
+            .join(" ");
         let mut data = json!({"version": spec.version});
         match source.kind {
             SourceKind::Gem => data["source"] = json!(remote),

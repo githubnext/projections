@@ -7,7 +7,8 @@ pub mod dump;
 mod requirement;
 pub mod statics;
 
-use projections_extractor_sdk::redaction::without_credentials;
+use projections_extractor_sdk::redaction::url_without_credentials;
+use std::borrow::Cow;
 
 pub use requirement::Requirement;
 
@@ -97,10 +98,21 @@ impl Condition {
 /// SwiftPM's identity for a package at `location`, a URL or a path.
 pub fn identity(location: &str) -> String {
     // A URL with no path (`https://token@host`) would otherwise name the package by its credentials.
-    let location = without_credentials(location);
+    let location = url_without_credentials(location);
     let trimmed = location.trim_end_matches('/');
     let last = trimmed.rsplit(['/', '\\', ':']).next().unwrap_or(trimmed);
     last.strip_suffix(".git").unwrap_or(last).to_lowercase()
+}
+
+/// The identity of the package at `location` that SwiftPM `supplied` (in `dump-package` output or a version 2 or 3
+/// `Package.resolved`), unless `location` has credentials: then [`identity`]'s, from the location without them, since
+/// SwiftPM can name a URL with no path (`https://token@host`) by its credentials. For a location with a path, that is
+/// SwiftPM's own identity.
+pub fn supplied_identity(supplied: &str, location: &str) -> String {
+    match url_without_credentials(location) {
+        Cow::Borrowed(_) => supplied.to_owned(),
+        Cow::Owned(_) => identity(location),
+    }
 }
 
 /// Why a manifest can't be read without running it.

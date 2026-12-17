@@ -3,7 +3,7 @@
 
 use crate::manifest::{Requirement, requirements};
 use anyhow::{Context as _, Result, bail};
-use projections_extractor_sdk::redaction::without_credentials;
+use projections_extractor_sdk::redaction::url_without_credentials;
 use projections_extractor_sdk::{KeyLines, json_pointer, parse_json, without_bom};
 use serde_json::{Value, json};
 
@@ -74,7 +74,7 @@ impl Lockfile {
                     source: ["source", "dist"]
                         .iter()
                         .find_map(|field| package[field]["url"].as_str().filter(|_| path.is_none()))
-                        .map(|url| without_credentials(url).into_owned()),
+                        .map(|url| url_without_credentials(url).into_owned()),
                     reference: ["source", "dist"]
                         .iter()
                         .find_map(|field| package[field]["reference"].as_str().filter(|reference| !reference.is_empty()))

@@ -836,3 +836,82 @@ fn a_malformed_python_constraint_or_build_system_is_an_error() {
     );
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_rotated_credential_never_changes_which_copy_keeps_an_id() {
+    let lock = |token: &str| {
+        format!(
+            r#"version = 1
+requires-python = ">=3.9"
+
+[[package]]
+name = "app"
+version = "1.0.0"
+source = {{ virtual = "." }}
+dependencies = [
+    {{ name = "tool", version = "1.0.0", source = {{ registry = "https://{token}@b.example.test/simple" }} }},
+    {{ name = "tool", version = "1.0.0", source = {{ registry = "https://a.example.test/simple" }} }},
+]
+
+[[package]]
+name = "tool"
+version = "1.0.0"
+source = {{ registry = "https://a.example.test/simple" }}
+
+[[package]]
+name = "tool"
+version = "1.0.0"
+source = {{ registry = "https://{token}@b.example.test/simple" }}
+"#
+        )
+    };
+    // One token sorts before the other host's URL and one after, so comparing them as written would swap the IDs.
+    let copies: Vec<Vec<(String, String)>> = ["0-canary", "z-canary"]
+        .into_iter()
+        .map(|token| {
+            let root = scratch(
+                &format!("rotated-{token}"),
+                &[
+                    ("pyproject.toml", "[project]\nname = \"app\"\nversion = \"1.0.0\"\n"),
+                    ("uv.lock", &lock(token)),
+                ],
+            );
+            let extraction = extract(&root, json!({})).unwrap();
+            let _ = fs::remove_dir_all(&root);
+            assert!(!extraction.to_string().contains("canary"), "{extraction}");
+            extraction["entities"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|e| e["label"] == "tool")
+                .map(|e| {
+                    (
+                        e["id"].as_str().unwrap().to_owned(),
+                        e["data"]["source"].as_str().unwrap().to_owned(),
+                    )
+                })
+                .collect()
+        })
+        .collect();
+    assert_eq!(copies[0].len(), 2, "{copies:?}");
+    assert_eq!(copies[0], copies[1]);
+}
+
+#[test]
+fn a_git_source_s_commit_never_passes_for_its_credentials() {
+    let pyproject = "[tool.poetry]\nname = \"app\"\nversion = \"1.0.0\"\npackage-mode = false\n\n[tool.poetry.dependencies]\npython = \"^3.10\"\ntool = { git = \"https://git.example.test\" }\n";
+    for url in ["https://git.example.test", "https://canary-poetry@git.example.test"] {
+        let lock = format!(
+            "[[package]]\nname = \"tool\"\nversion = \"1.0.0\"\n\n[package.source]\ntype = \"git\"\nurl = \"{url}\"\nreference = \"HEAD\"\nresolved_reference = \"0123abc\"\n\n[metadata]\nlock-version = \"2.0\"\npython-versions = \"^3.10\"\ncontent-hash = \"0\"\n"
+        );
+        let root = scratch("pathless-git", &[("pyproject.toml", pyproject), ("poetry.lock", &lock)]);
+        let extraction = extract(&root, json!({})).unwrap();
+        let _ = fs::remove_dir_all(&root);
+        assert!(!extraction.to_string().contains("canary"), "{extraction}");
+        assert_eq!(
+            entity(&extraction, "package:tool")["data"]["source"],
+            "git+https://git.example.test@0123abc",
+            "{url}"
+        );
+    }
+}

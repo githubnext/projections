@@ -476,6 +476,28 @@ order mark as Node, npm and .NET do.
 pub fn read_source(root: &Path, relative: &str) -> Result<String>
 ```
 
+### `redaction::url_without_credentials`
+
+```rust
+pub fn url_without_credentials(url: &str) -> Cow<'_, str>
+```
+
+`url`, a value that is a single URL (a lockfile's source, a manifest's location), with its credentials removed as
+`without_credentials` removes them. Its authority runs to its first `/`, `?` or `#` even across whitespace, as a
+URL parser reads it, so a password with a space in it is removed whole. A value without credentials is borrowed.
+
+### `redaction::without_credentials`
+
+```rust
+pub fn without_credentials(text: &str) -> Cow<'_, str>
+```
+
+`text` with the credentials of every URL in it removed: a password (`https://user:password@host`) always, and a
+user alone over HTTP(S), where a token often stands in for one (`https://ghp_…@github.com`). A user alone over
+another scheme only names an account (`ssh://git@github.com`) and stays. In running text whitespace ends a URL;
+for a value that is one URL, such as a lockfile's source, use `url_without_credentials`. Text without
+credentials is borrowed.
+
 ### `relationship`
 
 ```rust
@@ -832,6 +854,19 @@ pub use projections_tokens::latest;
 
 Token estimates, from the reference estimator: `estimate_tokens(text, version, family)`, the versions it ships and
 the newest of them. `Context::estimate_tokens` takes the version from the definition's `tokens`.
+
+### `redaction`
+
+```rust
+pub mod redaction
+```
+
+Keeping credentials out of what an extractor writes.
+
+| Member | Signature | Description |
+|---|---|---|
+| `url_without_credentials` | `pub fn url_without_credentials(url: &str) -> Cow<'_, str>` | `url`, a value that is a single URL (a lockfile's source, a manifest's location), with its credentials removed as `without_credentials` removes them. Its authority runs to its first `/`, `?` or `#` even across whitespace, as a URL parser reads it, so a password with a space in it is removed whole. A value without credentials is borrowed. |
+| `without_credentials` | `pub fn without_credentials(text: &str) -> Cow<'_, str>` | `text` with the credentials of every URL in it removed: a password (`https://user:password@host`) always, and a user alone over HTTP(S), where a token often stands in for one (`https://ghp_…@github.com`). A user alone over another scheme only names an account (`ssh://git@github.com`) and stays. In running text whitespace ends a URL; for a value that is one URL, such as a lockfile's source, use `url_without_credentials`. Text without credentials is borrowed. |
 
 ### `relevance`
 

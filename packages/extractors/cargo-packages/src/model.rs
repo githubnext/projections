@@ -3,9 +3,10 @@
 
 use crate::constants::{LOCAL, METADATA_VERSION, NORMAL, PREFIX};
 use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::redaction::without_credentials;
+use projections_extractor_sdk::redaction::url_without_credentials;
 use projections_extractor_sdk::{array, key, object, percent, stable, strings, text};
 use serde_json::{Value, json};
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -78,7 +79,7 @@ pub fn model(metadata: &Value) -> Result<Model> {
         let source = if p["source"].is_null() {
             LOCAL.to_owned()
         } else {
-            without_credentials(text(&p["source"], "package.source")?).into_owned()
+            url_without_credentials(text(&p["source"], "package.source")?).into_owned()
         };
         let place = if source == LOCAL {
             let manifest = text(&p["manifest_path"], "package.manifest_path")?;
@@ -106,7 +107,10 @@ pub fn model(metadata: &Value) -> Result<Model> {
         package.id = id;
     }
     object(&metadata["resolve"], "Cargo resolve (a resolved metadata graph is required)")?;
-    let mut dependencies = vec![];
+    let mut dependencies: Vec<Dependency> = vec![];
+    // Where each dependency, by its dependent, target and name, is in `dependencies`: copies merged into one package
+    // make one dependency of the two that named them, with the kinds of both.
+    let mut drawn: BTreeMap<(String, String, String), usize> = BTreeMap::new();
     for n in array(&metadata["resolve"]["nodes"], "Cargo resolve.nodes")? {
         let from = ids
             .get(text(&n["id"], "resolve node.id")?)
@@ -133,14 +137,24 @@ pub fn model(metadata: &Value) -> Result<Model> {
                     target,
                 });
             }
-            kinds.sort_by_key(|kind| stable(&kind.to_json()));
-            dependencies.push(Dependency {
-                from: from.clone(),
-                to: to.clone(),
-                name: text(&dep["name"], "dependency.name")?.to_owned(),
-                kinds,
-            });
+            let name = text(&dep["name"], "dependency.name")?.to_owned();
+            match drawn.entry((from.clone(), to.clone(), name.clone())) {
+                Entry::Occupied(at) => dependencies[*at.get()].kinds.extend(kinds),
+                Entry::Vacant(at) => {
+                    at.insert(dependencies.len());
+                    dependencies.push(Dependency {
+                        from: from.clone(),
+                        to: to.clone(),
+                        name,
+                        kinds,
+                    });
+                }
+            }
         }
+    }
+    for dependency in &mut dependencies {
+        dependency.kinds.sort_by_key(|kind| stable(&kind.to_json()));
+        dependency.kinds.dedup();
     }
     let mut members = BTreeSet::new();
     for id in strings(&metadata["workspace_members"], "workspace_members")? {
@@ -156,12 +170,18 @@ pub fn model(metadata: &Value) -> Result<Model> {
 /// their credentials are one package once those are dropped. With each of Cargo's IDs and the index of the package it
 /// now names, so both of Cargo's IDs name its node.
 fn merge_copies(packages: Vec<Package>) -> (Vec<Package>, Vec<(String, usize)>) {
-    let same = |a: &Package, b: &Package| a.name == b.name && a.version == b.version && a.source == b.source && a.place == b.place;
     let mut unique: Vec<Package> = vec![];
+    let mut index: BTreeMap<(String, String, String, String), usize> = BTreeMap::new();
     let mut aliases = vec![];
     for package in packages {
         let cargo_id = package.cargo_id.clone();
-        let at = unique.iter().position(|kept| same(kept, &package)).unwrap_or_else(|| {
+        let same = (
+            package.name.clone(),
+            package.version.clone(),
+            package.source.clone(),
+            package.place.clone(),
+        );
+        let at = *index.entry(same).or_insert_with(|| {
             unique.push(package);
             unique.len() - 1
         });

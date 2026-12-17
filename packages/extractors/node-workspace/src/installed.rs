@@ -7,7 +7,7 @@ use crate::lockfile::{Installed, Target};
 use crate::source::Source;
 use crate::workspace::Workspace;
 use anyhow::Result;
-use projections_extractor_sdk::redaction::without_credentials;
+use projections_extractor_sdk::redaction::url_without_credentials;
 use serde_json::json;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -108,6 +108,10 @@ pub(crate) fn identities(installed: &[Installed], reached: &BTreeSet<usize>, dec
     for index in reached {
         by_name.entry(&installed[*index].name).or_default().push(*index);
     }
+    // Bun can record an authenticated Git or tarball URL as a version: IDs, and which copy keeps `package:<name>`, use
+    // it without its credentials. Copies whose versions read the same are taken in the lockfile's order, by where each
+    // was first installed (see `Builder::finish`), so rotating a credential never swaps them.
+    let shown = |index: usize| url_without_credentials(&installed[index].version).into_owned();
     let mut ids = BTreeMap::new();
     for (name, indexes) in by_name {
         let primary = indexes
@@ -115,14 +119,10 @@ pub(crate) fn identities(installed: &[Installed], reached: &BTreeSet<usize>, dec
             .copied()
             .min_by(|a, b| {
                 let count = |index: &usize| dependents.get(index).copied().unwrap_or(0);
-                count(b)
-                    .cmp(&count(a))
-                    .then_with(|| compare_versions(&installed[*a].version, &installed[*b].version))
+                count(b).cmp(&count(a)).then_with(|| compare_versions(&shown(*a), &shown(*b)))
             })
             .expect("a name has an installed package");
         ids.insert(primary, format!("package:{name}"));
-        // Bun can record an authenticated Git or tarball URL as a version: IDs use it without its credentials.
-        let shown = |index: usize| without_credentials(&installed[index].version).into_owned();
         let lines: BTreeSet<String> = indexes.iter().map(|i| compatible_line(&shown(*i))).collect();
         let mut taken = BTreeSet::from([format!("package:{name}")]);
         for index in indexes.iter().copied().filter(|index| *index != primary) {
@@ -161,7 +161,7 @@ impl Transitive<'_> {
         for index in self.reached {
             let package = &self.installed[*index];
             let from = &self.ids[index];
-            let mut data = json!({"name":package.name,"version":without_credentials(&package.version)});
+            let mut data = json!({"name":package.name,"version":url_without_credentials(&package.version)});
             if let Some(source) = package.sources.first() {
                 data["source"] = source.to_json();
             }
@@ -189,7 +189,7 @@ impl Transitive<'_> {
                 };
                 let mut data = json!({"type":dependency.kind});
                 if let Some(range) = &dependency.range {
-                    data["version"] = json!(without_credentials(range));
+                    data["version"] = json!(url_without_credentials(range));
                 }
                 if dependency.key != name {
                     data["alias"] = json!(dependency.key);
@@ -201,7 +201,7 @@ impl Transitive<'_> {
                 });
                 // A relationship's label is optional but never null: a lockfile entry without a range has none.
                 if let Some(range) = &dependency.range {
-                    relationship["label"] = json!(without_credentials(range));
+                    relationship["label"] = json!(url_without_credentials(range));
                 }
                 graph.relationships.push(relationship);
             }

@@ -6,6 +6,7 @@ use super::toml;
 use crate::model::{DEPENDENCIES, DEV, Declaration, Dependency, Locked, Lockfile, OPTIONAL};
 use crate::requirement::{marker_extra, normalize};
 use anyhow::{Context as _, Result, ensure};
+use projections_extractor_sdk::redaction::url_without_credentials;
 use serde_json::{Value, json};
 
 /// Sources of packages that are part of the workspace or the checkout rather than installed from elsewhere.
@@ -99,7 +100,7 @@ pub fn parse(path: &str, text: &str) -> Result<Lockfile> {
 }
 
 /// A package's source, and whether it is local: a registry's URL, `git+<url>`,
-/// a URL, or `<kind> <path>` for a local one.
+/// a URL, or `<kind> <path>` for a local one. A URL loses its credentials.
 fn source(source: &Value) -> (Option<String>, bool) {
     let Some(table) = source.as_object() else {
         return (None, false);
@@ -113,7 +114,8 @@ fn source(source: &Value) -> (Option<String>, bool) {
     let described = text("registry")
         .map(str::to_owned)
         .or_else(|| text("git").map(|url| format!("git+{url}")))
-        .or_else(|| text("url").map(str::to_owned));
+        .or_else(|| text("url").map(str::to_owned))
+        .map(|described| url_without_credentials(&described).into_owned());
     (described, false)
 }
 

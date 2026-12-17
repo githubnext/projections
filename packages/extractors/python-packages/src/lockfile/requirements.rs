@@ -8,7 +8,7 @@ use crate::model::{DEPENDENCIES, Declaration, Dependency, Locked, Lockfile};
 use crate::requirement;
 use anyhow::Result;
 use projections_extractor_sdk::parent;
-use projections_extractor_sdk::redaction::without_credentials;
+use projections_extractor_sdk::redaction::{url_without_credentials, without_credentials};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -47,9 +47,7 @@ pub fn parse(files: &[String], read: &dyn Fn(&str) -> Result<Option<String>>) ->
         };
         let (pins, includes, skipped) = lines(&file, &text);
         queue.extend(includes);
-        lockfile
-            .skipped
-            .extend(skipped.into_iter().map(|line| json!([file, without_credentials(&line)])));
+        lockfile.skipped.extend(skipped.into_iter().map(|line| json!([file, line])));
         let annotated = pins.iter().any(|pin| !pin.via.is_empty() || pin.required);
         // Each pin's package, and every copy of a name this file pins: one name can be pinned at several versions under
         // markers that exclude each other, and a `# via` annotation names only the name.
@@ -146,16 +144,14 @@ fn lines(file: &str, text: &str) -> (Vec<Pin>, Vec<String>, Vec<String>) {
             continue;
         }
         if let Some(option) = line.strip_prefix('-') {
-            let (flag, value) = option
-                .split_once([' ', '='])
-                .map_or((option, ""), |(flag, value)| (flag, value.trim()));
+            let (flag, value) = option_parts(option);
+            // The option as written, with the URL it takes cleaned apart from its prefix (`-rhttps://…`).
+            let shown = || format!("{}{}", &line[..line.len() - value.len()], url_without_credentials(value));
             match flag {
                 // A remote requirements file isn't the revision's to read.
-                "r" | "-requirement" if value.contains("://") => skipped.push(line.to_owned()),
+                "r" | "-requirement" if value.contains("://") => skipped.push(shown()),
                 "r" | "-requirement" => includes.push(relative(file, value)),
-                _ if flag.starts_with('r') && value.is_empty() && flag.contains("://") => skipped.push(line.to_owned()),
-                _ if flag.starts_with('r') && value.is_empty() => includes.push(relative(file, &flag[1..])),
-                "e" | "-editable" => skipped.push(line.to_owned()),
+                "e" | "-editable" => skipped.push(shown()),
                 // Constraints, indexes and other options aren't requirements.
                 _ => {}
             }
@@ -195,7 +191,7 @@ fn lines(file: &str, text: &str) -> (Vec<Pin>, Vec<String>, Vec<String>) {
                 }
                 pins.push(pin);
             }
-            None => skipped.push(requirement_text.to_owned()),
+            None => skipped.push(without_credentials(requirement_text).into_owned()),
         }
     }
     (pins, includes, skipped)
@@ -222,6 +218,22 @@ fn annotate(pin: &mut Pin, items: &str) {
 }
 
 /// `include`, named relative to the file including it, as a repository path.
+/// An option's flag and the value it takes, after the `-` that starts it: a long option's after a space or `=`
+/// (`-requirement=base.txt`), a short one's after its letter, attached or not (`r base.txt`, `rbase.txt`). The value
+/// is the end of the option, trimmed.
+fn option_parts(option: &str) -> (&str, &str) {
+    if option.starts_with('-') {
+        return option
+            .split_once([' ', '='])
+            .map_or((option, ""), |(flag, value)| (flag, value.trim()));
+    }
+    let Some(letter) = option.chars().next() else {
+        return (option, "");
+    };
+    let (flag, rest) = option.split_at(letter.len_utf8());
+    (flag, rest.strip_prefix(['=', ' ']).unwrap_or(rest).trim())
+}
+
 fn relative(file: &str, include: &str) -> String {
     let directory = parent(file);
     let mut parts: Vec<&str> = if directory == "." { vec![] } else { directory.split('/').collect() };
@@ -259,7 +271,7 @@ mod tests {
             &["requirements.txt".into()],
             &read(&[(
                 "requirements.txt",
-                "-e git+https://canary-python@git.example.test/a.git#egg=a\ntool @ https://user:canary-python@files.example.test/tool.whl\n-r https://user:canary-python@files.example.test/base.txt\n",
+                "-e git+https://canary-python@git.example.test/a.git#egg=a\ntool @ https://user:canary-python@files.example.test/tool.whl\n-r https://user:canary-python@files.example.test/base.txt\n-rhttps://canary-python@files.example.test/compact.txt?ref=main\n--requirement=https://canary-python@files.example.test/long.txt\n-egit+https://canary-python@git.example.test/b.git#egg=b\n",
             )]),
         )
         .unwrap();
@@ -268,7 +280,10 @@ mod tests {
             [
                 json!(["requirements.txt", "-e git+https://git.example.test/a.git#egg=a"]),
                 json!(["requirements.txt", "tool @ https://files.example.test/tool.whl"]),
-                json!(["requirements.txt", "-r https://files.example.test/base.txt"])
+                json!(["requirements.txt", "-r https://files.example.test/base.txt"]),
+                json!(["requirements.txt", "-rhttps://files.example.test/compact.txt?ref=main"]),
+                json!(["requirements.txt", "--requirement=https://files.example.test/long.txt"]),
+                json!(["requirements.txt", "-egit+https://git.example.test/b.git#egg=b"])
             ]
         );
     }

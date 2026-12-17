@@ -5,7 +5,7 @@ use crate::workspace::Workspace;
 use crate::{Graph, Manager};
 use anyhow::{Context as _, Result, bail, ensure};
 use projections_extractor_sdk::object;
-use projections_extractor_sdk::redaction::without_credentials;
+use projections_extractor_sdk::redaction::url_without_credentials;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -117,10 +117,10 @@ impl Declared<'_> {
             unresolved.push(json!([owner, kind, key]));
         }
         // A Git or tarball specifier can carry a token (`git+https://token@…`).
-        let shown = without_credentials(range);
+        let shown = url_without_credentials(range);
         let mut data = json!({"type":kind,"version":shown});
         if let Some(resolved) = resolved {
-            data["resolved"] = json!(without_credentials(&resolved));
+            data["resolved"] = json!(url_without_credentials(&resolved));
         }
         if key != target_name {
             data["alias"] = json!(key);

@@ -31,7 +31,9 @@ pub struct Locked {
     pub label: String,
     /// Its locked version; empty when the lockfile records none.
     pub version: String,
-    /// Where it comes from: a registry URL, `git+…`, or a local path.
+    /// Where it comes from: a registry URL, `git+…`, or a local path. The built-in readers store a URL here without
+    /// its credentials, before Poetry's or PDM's `@<commit>` is added, so what compares, matches or names copies never
+    /// depends on one.
     pub source: Option<String>,
     /// Its own dependencies, installed whenever it is.
     pub dependencies: Vec<Dependency>,

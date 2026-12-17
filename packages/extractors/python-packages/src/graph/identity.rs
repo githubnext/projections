@@ -2,7 +2,6 @@
 
 use crate::model::Locked;
 use crate::version::{compare_versions, compatible_line};
-use projections_extractor_sdk::redaction::without_credentials;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Stable IDs for the reached packages that leave the version out, so an
@@ -16,6 +15,12 @@ use std::collections::{BTreeMap, BTreeSet};
 /// line, `0.1`), with `@<source>` added where one version is locked from
 /// several sources. So no copy's ID depends on where the lockfile
 /// lists it, how many packages depend on it, or a lower copy beside it.
+///
+/// Sources are compared without their credentials (see [`Locked::source`]), so
+/// rotating one never changes which copy keeps an ID. Copies whose sources
+/// differ only in their credentials read the same once those are dropped: the
+/// first in the lockfile's order keeps the ID they share, and the others are
+/// numbered (`#2`), skipping any ID another copy already takes.
 pub(super) fn identities(packages: &[Locked], reached: &BTreeMap<usize, BTreeSet<String>>) -> BTreeMap<usize, String> {
     let mut by_name: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
     for index in reached.keys() {
@@ -26,7 +31,7 @@ pub(super) fn identities(packages: &[Locked], reached: &BTreeMap<usize, BTreeSet
     };
     let mut ids = BTreeMap::new();
     for (name, mut indexes) in by_name {
-        // Highest first.
+        // Highest first; a stable sort, so copies that compare equal keep the lockfile's order.
         indexes.sort_by(|a, b| order(b, a));
         let line = |index: usize| compatible_line(&packages[index].version);
         let mut named: BTreeMap<String, Vec<usize>> = BTreeMap::new();
@@ -43,17 +48,30 @@ pub(super) fn identities(packages: &[Locked], reached: &BTreeMap<usize, BTreeSet
             };
             named.entry(format!("package:{name}@{suffix}")).or_default().push(index);
         }
-        for (id, copies) in named {
-            // Sources that differ only in their credentials read the same once those are dropped, so copies that would
-            // still share an ID are numbered in the order above.
-            let mut taken: BTreeMap<String, usize> = BTreeMap::new();
-            for index in &copies {
-                let source = packages[*index].source.as_deref().filter(|_| copies.len() > 1);
-                let base = source.map_or_else(|| id.clone(), |source| format!("{id}@{}", without_credentials(source)));
-                let count = taken.entry(base.clone()).or_default();
-                *count += 1;
-                ids.insert(*index, if *count == 1 { base } else { format!("{base}#{count}") });
-            }
+        let bases: Vec<(usize, String)> = named
+            .iter()
+            .flat_map(|(id, copies)| {
+                copies.iter().map(move |index| {
+                    let source = packages[*index].source.as_deref().filter(|_| copies.len() > 1);
+                    (*index, source.map_or_else(|| id.clone(), |source| format!("{id}@{source}")))
+                })
+            })
+            .collect();
+        // Every unnumbered ID is reserved first, so a numbered copy never takes one a source spells out (`…#2`).
+        let mut taken: BTreeSet<String> = bases.iter().map(|(_, base)| base.clone()).collect();
+        taken.insert(format!("package:{name}"));
+        let mut kept = BTreeSet::new();
+        for (index, base) in bases {
+            let id = if kept.insert(base.clone()) {
+                base
+            } else {
+                (2..)
+                    .map(|count| format!("{base}#{count}"))
+                    .find(|id| !taken.contains(id))
+                    .expect("an unused ID")
+            };
+            taken.insert(id.clone());
+            ids.insert(index, id);
         }
     }
     ids
@@ -65,24 +83,54 @@ mod tests {
     use crate::model::Locked;
     use std::collections::{BTreeMap, BTreeSet};
 
-    #[test]
-    fn copies_whose_sources_differ_only_in_credentials_get_their_own_ids() {
-        let locked = |version: &str, source: &str| Locked {
-            name: "tool".into(),
-            label: "tool".into(),
-            version: version.into(),
-            source: Some(source.into()),
-            ..Locked::default()
-        };
-        let packages = [
-            locked("2.0.0", "https://pypi.example.test/simple"),
-            locked("1.0.0", "https://pypi.example.test/simple"),
-            locked("1.0.0", "https://canary-one@files.example.test/simple"),
-            locked("1.0.0", "https://canary-two@files.example.test/simple"),
-        ];
+    fn ids(copies: &[(&str, &str)]) -> Vec<String> {
+        let packages: Vec<Locked> = copies
+            .iter()
+            .map(|(version, source)| Locked {
+                name: "tool".into(),
+                label: "tool".into(),
+                version: (*version).into(),
+                source: Some((*source).into()),
+                ..Locked::default()
+            })
+            .collect();
         let reached: BTreeMap<usize, BTreeSet<String>> = (0..packages.len()).map(|index| (index, BTreeSet::new())).collect();
-        let ids: BTreeSet<String> = identities(&packages, &reached).into_values().collect();
-        assert_eq!(ids.len(), 4, "{ids:?}");
-        assert!(ids.iter().all(|id| !id.contains("canary")), "{ids:?}");
+        let ids = identities(&packages, &reached);
+        (0..packages.len()).map(|index| ids[&index].clone()).collect()
+    }
+
+    #[test]
+    fn copies_whose_sources_read_the_same_are_numbered_in_the_lockfile_s_order() {
+        let simple = "https://files.example.test/simple";
+        assert_eq!(
+            ids(&[
+                ("2.0.0", simple),
+                ("1.0.0", "https://a.example.test/simple"),
+                ("1.0.0", simple),
+                ("1.0.0", simple)
+            ]),
+            [
+                "package:tool".to_owned(),
+                "package:tool@1".to_owned(),
+                format!("package:tool@1.0.0@{simple}"),
+                format!("package:tool@1.0.0@{simple}#2"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_numbered_copy_never_takes_an_id_a_source_spells_out() {
+        let simple = "https://files.example.test/simple";
+        let numbered = format!("{simple}#2");
+        let ids = ids(&[
+            ("2.0.0", simple),
+            ("1.0.0", "https://a.example.test/simple"),
+            ("1.0.0", simple),
+            ("1.0.0", &numbered),
+            ("1.0.0", simple),
+        ]);
+        assert_eq!(ids.iter().collect::<BTreeSet<_>>().len(), ids.len(), "{ids:?}");
+        assert_eq!(ids[3], format!("package:tool@1.0.0@{numbered}"));
+        assert_eq!(ids[4], format!("package:tool@1.0.0@{simple}#3"));
     }
 }

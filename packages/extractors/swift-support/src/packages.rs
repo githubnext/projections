@@ -6,7 +6,7 @@
 use crate::Pin;
 use crate::manifest::{Dependency, Source};
 use projections_extractor_sdk::key;
-use projections_extractor_sdk::redaction::without_credentials;
+use projections_extractor_sdk::redaction::url_without_credentials;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -69,7 +69,7 @@ impl<'a> Externals<'a> {
     pub fn entities(&self) -> Vec<Value> {
         let mut entities = Vec::new();
         for (identity, declared) in &self.declared {
-            let mut data = json!({"source": declared.source, "location": without_credentials(&declared.location)});
+            let mut data = json!({"source": declared.source, "location": url_without_credentials(&declared.location)});
             if !declared.requirements.is_empty() {
                 data["requirement"] = json!(declared.requirements.iter().cloned().collect::<Vec<_>>().join(", "));
             }
@@ -81,7 +81,7 @@ impl<'a> Externals<'a> {
         for (identity, pin) in &self.pins {
             if !self.declared.contains_key(*identity) {
                 let source = if pin.kind == "registry" { "registry" } else { "repository" };
-                let mut data = json!({"source": source, "location": without_credentials(&pin.location), "transitive": true});
+                let mut data = json!({"source": source, "location": url_without_credentials(&pin.location), "transitive": true});
                 pinned(&mut data, pin);
                 entities.push(entity(identity, data));
             }

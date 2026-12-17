@@ -1,7 +1,7 @@
 //! The manifest `swift package dump-package` prints: SwiftPM's own evaluation
 //! of `Package.swift`, conditions and computed values included.
 
-use super::{Condition, Dependency, DependencyKind, Manifest, Product, Requirement, Source, Target, TargetDependency};
+use super::{Condition, Dependency, DependencyKind, Manifest, Product, Requirement, Source, Target, TargetDependency, supplied_identity};
 use anyhow::{Context as _, Result, bail};
 use projections_extractor_sdk::{array, object, strings, text};
 use serde_json::Value;
@@ -62,17 +62,16 @@ fn product(value: &Value) -> Result<Product> {
 fn dependency(value: &Value, root: &str) -> Result<Dependency> {
     let (kind, detail) = variant(value, "dependency")?;
     let detail = array(detail, "dependency")?.first().context("empty dependency")?;
-    let identity = text(&detail["identity"], "dependency.identity")?.to_owned();
+    let mut identity = text(&detail["identity"], "dependency.identity")?.to_owned();
     let name = detail["nameForTargetDependencyResolutionOnly"].as_str().map(str::to_owned);
     let (source, requirement) = match kind {
         "sourceControl" => {
             let (place, location) = variant(&detail["location"], "dependency.location")?;
             let location = &array(location, "dependency.location")?[0];
             let location = if place == "remote" { &location["urlString"] } else { location };
-            (
-                Source::Repository(text(location, "dependency.location")?.to_owned()),
-                requirement(&detail["requirement"])?,
-            )
+            let location = text(location, "dependency.location")?;
+            identity = supplied_identity(&identity, location);
+            (Source::Repository(location.to_owned()), requirement(&detail["requirement"])?)
         }
         "fileSystem" => (
             Source::Local(relative(text(&detail["path"], "dependency.path")?, root)),
@@ -168,4 +167,27 @@ fn condition(value: &Value) -> Result<Condition> {
         platforms: list("platformNames")?,
         traits: list("traits")?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::read;
+    use serde_json::json;
+
+    #[test]
+    fn an_identity_swiftpm_took_from_credentials_is_read_from_the_cleaned_location() {
+        let document = json!({
+            "name": "app",
+            "packageKind": {"root": ["/checkout"]},
+            "products": [],
+            "targets": [],
+            "dependencies": [{"sourceControl": [{
+                "identity": "canary-swift@bare.example.test",
+                "location": {"remote": [{"urlString": "https://canary-swift@bare.example.test"}]},
+                "requirement": {"exact": ["1.0.0"]}
+            }]}]
+        });
+        let manifest = read(&document).unwrap();
+        assert_eq!(manifest.dependencies[0].identity, "bare.example.test");
+    }
 }

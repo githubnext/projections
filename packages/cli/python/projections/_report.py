@@ -7,10 +7,8 @@ import json
 import sys
 from collections.abc import Mapping
 
-from ._messages import _described, _quoted
-
-#: The most warnings one extraction reports; the rest are dropped.
-MAX_WARNINGS = 20
+from ._contract import MAX_WARNINGS, PROTOCOL_VERSION
+from ._messages import _described, _quoted, _say
 
 _warnings = []
 
@@ -19,17 +17,17 @@ def _diagnostic(given, label):
     """`given` checked, without its unset fields: a message (a string is one), and a location and code if it has them."""
     value = {"message": given} if isinstance(given, str) else given
     if not isinstance(value, Mapping):
-        raise TypeError(f"{label} must be a string or an object with a message, not {_described(value)}")
+        raise TypeError(_say("diagnostic_not_object", label=label, kind=_described(value)))
     message = value.get("message")
     if not isinstance(message, str) or not message.strip():
-        raise TypeError(f"{label} needs a message, a nonempty string, not {_quoted(message)}")
+        raise TypeError(_say("diagnostic_needs_message", label=label, message=_quoted(message)))
     for name in ("path", "code"):
         if value.get(name) is not None and not isinstance(value[name], str):
-            raise TypeError(f"{label}'s {name} must be a string, not {_quoted(value[name])}")
+            raise TypeError(_say("diagnostic_field_not_string", label=label, field=name, value=_quoted(value[name])))
     for name in ("line", "column"):
         field = value.get(name)
         if field is not None and (isinstance(field, bool) or not isinstance(field, int) or field < 1):
-            raise TypeError(f"{label}'s {name} must be a whole number from 1, not {_quoted(field)}")
+            raise TypeError(_say("diagnostic_field_not_positive", label=label, field=name, value=_quoted(field)))
     return {name: value[name] for name in ("message", "path", "line", "column", "code") if value.get(name) is not None}
 
 
@@ -69,13 +67,12 @@ def fail(summary, first=None):
     as `warn()` takes): writes the failure report to stdout, with the warnings reported so far, and the failure to
     stderr, and exits with status 1. Projections then names that error as the reason."""
     if not isinstance(summary, str) or not summary.strip():
-        raise TypeError(f"fail() needs a summary, a nonempty string, not {_quoted(summary)}")
+        raise TypeError(_say("fail_needs_summary", function="fail()", summary=_quoted(summary)))
     located = None if first is None else _diagnostic(first, "The first error")
     failure = {"summary": summary}
     if located is not None:
         failure["first"] = located
-    # The extractor protocol's version.
-    report = {"protocolVersion": 0, "failure": failure}
+    report = {"protocolVersion": PROTOCOL_VERSION, "failure": failure}
     if _warnings:
         report["warnings"] = _warnings
     # UTF-8 whatever the locale's encoding, as `result()` writes the extraction.

@@ -299,6 +299,18 @@ filteredAttribute: "data-projections-filtered"
 
 Attribute the controller sets on every entity element the host's filter excludes.
 
+### `hostScrollEvent`
+
+```ts
+hostScrollEvent: "projections-host-scroll"
+```
+
+The event the controller dispatches on a scroll container (the document's scroller for the document) as soon as it
+has scrolled it for the host: to reveal a selection from the host, or to mirror the host's `scroll`. It doesn't
+bubble, and comes before the `scroll` event the browser fires later. A renderer that places its own view, keeping it
+at an opening until the person scrolls, counts it as the view moved: a re-render placing the opening again after
+it would undo the host's scroll.
+
 ### `hoveredAttribute`
 
 ```ts
@@ -361,6 +373,17 @@ scrollAttribute: "data-projections-scroll"
 ```
 
 Attribute that names a scroll container for mirroring between panes.
+
+### `selectionAttribute`
+
+```ts
+selectionAttribute: "data-projections-selection"
+```
+
+Set by the controller on the renderer's root to the item the renderer says it shows selected (`setSelected`, which a
+renderer calls once it has rendered its selection; the kit's `useInteractions` does), and empty while it shows none.
+Absent until the renderer first says. A check that selects an item from the host waits for it, so it measures what
+the renderer drew for that selection rather than what it drew before.
 
 ### `unitAttribute`
 

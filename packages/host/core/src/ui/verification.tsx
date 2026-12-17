@@ -27,7 +27,7 @@ import {
 import {Popover, PopoverContent, PopoverTrigger} from './components/popover.js'
 import {Prose} from './prose.js'
 import {cn} from './lib/utils.js'
-import {figureButton, figureStill} from './summary-button.js'
+import {figureButton, figureStill, fixedFigure} from './summary-button.js'
 
 const subheading = 'pj:text-xs pj:font-semibold pj:text-muted-foreground'
 
@@ -246,9 +246,15 @@ export function verificationFitKey(p: ProjectionController): string {
 export function VerificationFigure({projection}: {projection: ProjectionController}) {
   const v = projection.verification
   if (!v) return null
+  const still = projection.medium === 'static'
   return (
     <Medium value={projection.medium}>
-      <span data-summary-fixed="" data-verification={v.enforcement} className="pj:flex pj:shrink-0 pj:items-center">
+      <span
+        data-summary-fixed=""
+        data-summary-wraps={still ? '' : undefined}
+        data-verification={v.enforcement}
+        className={cn(fixedFigure(still), 'pj:items-center')}
+      >
         <Interactive still={<VerificationStill verification={v} />}>
           <VerificationControls projection={projection} verification={v} />
         </Interactive>

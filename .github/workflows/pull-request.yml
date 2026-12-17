@@ -14,7 +14,9 @@
 #
 # When a pull request's run completes, it compares that run. When a base branch's push run completes, it compares each
 # open pull request whose newest run is waiting on that commit's artifact, so a pull request synced just after a merge
-# is compared once the base branch's run finishes. Each comparison (pull-request-run.yml) wires three commands, each in
+# is compared once the base branch's run finishes. In a stack, where a pull request's base branch is the head of the
+# pull request below, which gets no push runs, the run below stands in for the base branch's when its merge commit has
+# exactly the base commit's files, and its completion compares the pull requests waiting on it. Each comparison (pull-request-run.yml) wires three commands, each in
 # a job with only the permissions it needs: compare (actions, contents and pull-requests: read) joins the pull request
 # run's artifact with the base branch's and draws what changed; publish (contents: write) commits the images to a
 # dedicated branch; comment (pull-requests: write) posts them. It never checks out or extracts a commit, so it is safe
@@ -104,7 +106,7 @@ jobs:
       pull-requests: write
     with:
       run-id: ${{ matrix.run }}
-      expected-base: ${{ needs.plan.outputs.expected-base }}
+      expected-base: ${{ matrix.base || needs.plan.outputs.expected-base }}
       artifact-name: ${{ inputs.artifact-name }}
       snapshots-branch: ${{ inputs.snapshots-branch }}
       retention-days: ${{ inputs.retention-days }}

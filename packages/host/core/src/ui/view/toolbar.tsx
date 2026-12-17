@@ -29,6 +29,7 @@ import type {ProjectionViewProps} from './props.js'
 import {ToolbarMore} from './toolbar-more.js'
 import {filterFitsRow} from './toolbar-room.js'
 import {SidesToolbar, sidesOf} from './toolbar-sides.js'
+import type {ViewNotice} from '../../notice-memory.js'
 
 export interface ViewToolbarProps {
   projection: ProjectionController
@@ -48,6 +49,8 @@ export interface ViewToolbarProps {
   afterLabel: string
   /** Space toggles playback while the toolbar has focus. */
   space: KeyboardEventHandler | undefined
+  /** The notices About this projection ends with: those dismissed from above the stage, and those kept there. */
+  notices: readonly ViewNotice[]
 }
 
 /**
@@ -69,6 +72,7 @@ export function ViewToolbar({
   beforeLabel,
   afterLabel,
   space,
+  notices,
 }: ViewToolbarProps) {
   const {comparing, renderer, mode} = p
   const features = props.features
@@ -110,7 +114,7 @@ export function ViewToolbar({
     />
   )
   const settings = hasSettings(p, features, showAs) && <SettingsMenu projection={p} features={features} showAs={showAs} />
-  const info = on('info') && <InfoButton projection={p} comparator={props.comparator} diagnostics={props.diagnostics} />
+  const info = on('info') && <InfoButton projection={p} comparator={props.comparator} diagnostics={props.diagnostics} notices={notices} />
   const fullscreenState = useViewFullscreen(root)
   // The filter's open state outlives the toolbar's re-plans, which move the Filter block.
   const [filterOpen, setFilterOpen] = useState(false)

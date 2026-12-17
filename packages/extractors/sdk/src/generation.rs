@@ -7,10 +7,11 @@ use anyhow::{Result, ensure};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, HashMap};
 
-/// The most named parts one basis may have.
-pub const MAX_BASIS_PARTS: usize = projections_engine::volatility::MAX_BASIS_PARTS;
-/// The longest value of one basis part, in UTF-8 bytes.
-pub const MAX_BASIS_PART_BYTES: usize = projections_engine::volatility::MAX_BASIS_PART_BYTES;
+pub use crate::contract::{MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS};
+
+// The Engine checks a basis with its own limits, which the contract's must equal.
+const _: () = assert!(MAX_BASIS_PARTS == projections_engine::volatility::MAX_BASIS_PARTS);
+const _: () = assert!(MAX_BASIS_PART_BYTES == projections_engine::volatility::MAX_BASIS_PART_BYTES);
 
 /// `sha256:` and the lowercase hex SHA-256 of `text`'s UTF-8 bytes.
 pub fn sha256(text: &str) -> String {

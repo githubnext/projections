@@ -1,7 +1,7 @@
 // Where routes leave a card when they are drawn differently: a port for each way of drawing them.
 import {portInset, portSpacing, spreadPorts} from '../../routes/ports.js'
 import {compareIds} from '../model.js'
-import type {RoutingContext, Segment} from './context.js'
+import type {RoutingGeometry, Segment} from './context.js'
 import {replan} from './segment.js'
 import {drawnAs} from './keys.js'
 
@@ -17,7 +17,7 @@ import {drawnAs} from './keys.js'
 export function leaveByBundle(
   segments: readonly Segment[],
   cards: ReadonlySet<string>,
-  ctx: Pick<RoutingContext, 'along' | 'across' | 'at' | 'box' | 'breadth' | 'outPort'>,
+  ctx: Pick<RoutingGeometry, 'along' | 'across' | 'at' | 'box' | 'breadth' | 'outPort'>,
 ): void {
   const {along, across, at, box, breadth, outPort} = ctx
   const leaving = new Map<string, Segment[]>()

@@ -47,7 +47,7 @@ export function bundleCrossings(ctx: RoutingContext, order: readonly Segment[][]
   for (const [i, first] of routed.entries()) {
     for (const second of routed.slice(i + 1)) {
       for (const a of first) {
-        if (!ctx.polishing()) return undefined
+        if (!ctx.state.polishing()) return undefined
         for (const b of second) {
           const p = sampled(a.route).box,
             q = sampled(b.route).box
@@ -79,7 +79,7 @@ export function relatedCrossings(ctx: RoutingContext, all: readonly Segment[], g
   return () => {
     let count = 0
     for (const segment of group) {
-      if (!ctx.polishing()) return undefined
+      if (!ctx.state.polishing()) return undefined
       const {route, end} = segment
       if (!route) continue
       for (const {other, route: theirs} of outside(segment)) {

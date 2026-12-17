@@ -1,4 +1,5 @@
-// The state shared by every phase of routing: the cards, their faces along the axis, and each route's segments.
+// What routing works with: its geometry (the cards and their faces along the axis), built once and never changed, and
+// its state (each route's segments, the corridors found, crowding and the budget), which the passes change.
 import type {Point} from '../../edge-arrows.js'
 import {polylinesCross} from '../../routes/crossings.js'
 import {crossingWork} from '../../routes/crossing-work.js'
@@ -41,49 +42,67 @@ export interface RoutingInput {
 
 export {routeClearance}
 
-export interface RoutingContext {
-  input: RoutingInput
-  cards: ReadonlySet<string>
-  axis: Point
+/**
+ * What routing knows of the cards, built once from its input and never changed (frozen): the axis and distances along
+ * and across it, each card's box, faces and port, the cards near a place, whether a route keeps clear of them, and the
+ * runs and crossings of routes (pure functions of a route, kept while it lives).
+ */
+export interface RoutingGeometry {
+  readonly input: RoutingInput
+  readonly cards: ReadonlySet<string>
+  readonly axis: Readonly<Point>
   /** Distance along the axis (across the layers). */
-  along: (point: Point) => number
+  readonly along: (point: Point) => number
   /** Distance across the axis (along the layers). */
-  across: (point: Point) => number
-  at: (alongValue: number, acrossValue: number) => Point
-  box: (id: string) => RouteBox
+  readonly across: (point: Point) => number
+  readonly at: (alongValue: number, acrossValue: number) => Point
+  readonly box: (id: string) => RouteBox
   /** A card's extent along the axis. */
-  depth: (id: string) => number
+  readonly depth: (id: string) => number
   /** A card's extent across the axis. */
-  breadth: (id: string) => number
+  readonly breadth: (id: string) => number
   /** The middle of a card's out face. */
-  outPort: (id: string) => Point
+  readonly outPort: (id: string) => Point
   /** Where a card's in face is along the axis. */
-  inFace: (id: string) => number
-  /** Each relationship's segments. */
-  segments: Map<string, Segment[]>
-  /** Segments into each card. */
-  incoming: Map<string, Segment[]>
-  /** Every segment (one list, never to be changed). */
-  all: () => readonly Segment[]
-  /** The segments that share an end with a segment (its own included): those into its target and out of its source. */
-  sharingAnEnd: (segment: Segment) => Segment[]
-  /** Corridor routes found, by segment, and the ports they were found for (see `corridorRoute`). */
-  corridors: Map<Segment, {memo: string; route: Spline | undefined}>
+  readonly inFace: (id: string) => number
   /** Each route's straight runs across the layers. */
-  crossRuns: (route: Spline) => {along: number; low: number; high: number}[]
+  readonly crossRuns: (route: Spline) => readonly CrossRun[]
   /** Whether two routes cross, away from `ignore`, testing only routes whose bounds touch. */
-  quickCross: (a: Spline, b: Spline, ignore: readonly Point[], radius: number) => boolean
-  /** How many routes sharing an end with a segment its route crosses: moving a route must not add any. */
-  /** How many routes sharing an end with `segment` its route crosses: of those `counted` keeps, when given. */
-  crossingsOf: (segment: Segment, counted?: (other: Segment) => boolean) => number
+  readonly quickCross: (a: Spline, b: Spline, ignore: readonly Point[], radius: number) => boolean
   /** Whether a route keeps `routeClearance` from every card but its own. */
-  clear: (route: Spline, own: readonly string[]) => boolean
+  readonly clear: (route: Spline, own: readonly string[]) => boolean
   /** The cards whose clearance boxes may meet a rectangle (left, right, top, bottom): every one that does, and a few more. */
-  cardsNear: (left: number, right: number, top: number, bottom: number) => Set<string>
+  readonly cardsNear: (left: number, right: number, top: number, bottom: number) => Set<string>
   /** Where the next layer of cards begins after a card: the nearest card face beyond its out face. */
-  firstGap: (id: string) => number
+  readonly firstGap: (id: string) => number
   /** The far face of the last layer of cards before a card: where the gap above its in face begins. */
-  previousLayer: (id: string) => number
+  readonly previousLayer: (id: string) => number
+}
+
+/** A straight run of a route across the layers: where it is along the axis, and its span across it. */
+export interface CrossRun {
+  readonly along: number
+  readonly low: number
+  readonly high: number
+}
+
+/**
+ * What routing changes as it goes: the segments (their plans and drawn routes; the lists themselves never change), the
+ * corridor routes found, crowding, and the polish budget of the pass running now.
+ */
+export interface RoutingState {
+  /** Each relationship's segments. */
+  readonly segments: ReadonlyMap<string, readonly Segment[]>
+  /** Segments into each card. */
+  readonly incoming: ReadonlyMap<string, readonly Segment[]>
+  /** Every segment. */
+  readonly all: () => readonly Segment[]
+  /** The segments that share an end with a segment (its own included): those into its target and out of its source. */
+  readonly sharingAnEnd: (segment: Segment) => readonly Segment[]
+  /** Corridor routes found, by segment, and the ports they were found for (see `corridorRoute`). */
+  readonly corridors: Map<Segment, {memo: string; route: Spline | undefined}>
+  /** How many routes sharing an end with `segment` its route crosses: of those `counted` keeps, when given. */
+  readonly crossingsOf: (segment: Segment, counted?: (other: Segment) => boolean) => number
   /** How much wider the layer gap must grow for parallel runs to keep full turns. */
   crowding: number
   /**
@@ -96,7 +115,7 @@ export interface RoutingContext {
    * Whether this pass may still polish its routes (corridors, track orders, untangling, trunk swaps, unhiding): until
    * it has spent its budget (`budget`) testing routes for crossings.
    */
-  polishing: () => boolean
+  readonly polishing: () => boolean
 }
 
 /** Crossing work a pass may spend: from `crossingWork.walked` at `from`, `samples` more. */
@@ -105,9 +124,26 @@ export interface PolishBudget {
   readonly samples: number
 }
 
+/** Routing's geometry and its state together, as the functions inside a pass see them: only `state` changes. */
+export interface RoutingContext extends RoutingGeometry {
+  readonly state: RoutingState
+}
+
+/** A pass's view of routing: its geometry, and the state it changes. */
+export function routing(geometry: RoutingGeometry, state: RoutingState): RoutingContext {
+  return {...geometry, state}
+}
+
+/** Routing's geometry and a new state for `input`, together (see `routingGeometry` and `routingState`). */
 export function routingContext(input: RoutingInput): RoutingContext {
+  const geometry = routingGeometry(input)
+  return routing(geometry, routingState(geometry))
+}
+
+/** Routing's geometry for `input`, frozen. */
+export function routingGeometry(input: RoutingInput): RoutingGeometry {
   const {boxes, cards, direction} = input
-  const axis = direction === 'DOWN' ? {x: 0, y: 1} : {x: 1, y: 0}
+  const axis = Object.freeze(direction === 'DOWN' ? {x: 0, y: 1} : {x: 1, y: 0})
   const along = (point: Point) => point.x * axis.x + point.y * axis.y
   const across = (point: Point) => point.x * axis.y + point.y * axis.x
   const at = (alongValue: number, acrossValue: number): Point =>
@@ -117,40 +153,6 @@ export function routingContext(input: RoutingInput): RoutingContext {
   const breadth = (id: string) => (direction === 'DOWN' ? box(id).width : box(id).height)
   const outPort = (id: string) => at(along(box(id)) + depth(id) / 2, across(box(id)))
   const inFace = (id: string) => along(box(id)) - depth(id) / 2
-
-  const segments = new Map<string, Segment[]>()
-  const incoming = new Map<string, Segment[]>()
-  for (const edge of input.edges) {
-    const keys = input.parts.get(edge.id)!
-    const list = keys.map((key, index): Segment => {
-      const {from, to} = input.ends.get(key)!
-      return new Segment(key, from, to, index === keys.length - 1, edge.bundle, {start: outPort(from)})
-    })
-    for (const segment of list) {
-      if (!cards.has(segment.to)) replan(segment, {end: {x: box(segment.to).x, y: box(segment.to).y}})
-      else incoming.set(segment.to, [...(incoming.get(segment.to) ?? []), segment])
-    }
-    segments.set(edge.id, list)
-  }
-  // The segments never change once made, only their routes: one list, and each card's segments by end.
-  const every = [...segments.values()].flat()
-  const all = () => every
-  const leaving = new Map<string, Segment[]>(),
-    arriving = new Map<string, Segment[]>()
-  for (const segment of every) {
-    leaving.set(segment.from, [...(leaving.get(segment.from) ?? []), segment])
-    arriving.set(segment.to, [...(arriving.get(segment.to) ?? []), segment])
-  }
-  const sharingAnEnd = (segment: Segment) => [
-    ...(arriving.get(segment.to) ?? []),
-    ...(leaving.get(segment.from) ?? []).filter(other => other.to !== segment.to),
-  ]
-  leaveByBundle(every, cards, {along, across, at, box, breadth, outPort})
-  const leavers = new Map<string, number>()
-  for (const segment of all()) leavers.set(segment.from, (leavers.get(segment.from) ?? 0) + 1)
-  for (const segment of all()) {
-    if (cards.has(segment.from) && cards.has(segment.to) && leavers.get(segment.from) === 1) replan(segment, {slides: true})
-  }
 
   // Each route's samples and bounds, kept while the route is unchanged: crossing tests skip routes that can't touch.
   const sampledRoutes = new WeakMap<Spline, {points: Point[]; box: readonly [number, number, number, number]}>()
@@ -166,7 +168,7 @@ export function routingContext(input: RoutingInput): RoutingContext {
     return value
   }
   // Each route's straight runs across the layers, kept while the route is unchanged.
-  const crossRunsOf = new WeakMap<Spline, {along: number; low: number; high: number}[]>()
+  const crossRunsOf = new WeakMap<Spline, CrossRun[]>()
   const crossRuns = (route: Spline) => {
     let value = crossRunsOf.get(route)
     if (!value) {
@@ -187,29 +189,24 @@ export function routingContext(input: RoutingInput): RoutingContext {
     if (p.box[1] < q.box[0] || q.box[1] < p.box[0] || p.box[3] < q.box[2] || q.box[3] < p.box[2]) return false
     return polylinesCross(p.points, q.points, ignore, radius)
   }
-  const crossingsOf = (segment: Segment, counted?: (other: Segment) => boolean) =>
-    sharingAnEnd(segment).filter(
-      other =>
-        other !== segment &&
-        other.route &&
-        (!counted || counted(other)) &&
-        quickCross(
-          segment.route!,
-          other.route,
-          [segment.end!, other.end!, ...(other.from === segment.from ? [segment.start] : [])],
-          other.from === segment.from ? sharedEndRadius.sameSource : sharedEndRadius.other,
-        ),
-    ).length
   const {clear, cardsNear} = clearance(cards, box)
+  // The ends each card's segments lead to (cards, or junctions): those of the relationships routed, part by part.
+  const leadsTo = new Map<string, string[]>()
+  for (const edge of input.edges) {
+    for (const key of input.parts.get(edge.id) ?? []) {
+      const ends = input.ends.get(key)
+      if (ends) leadsTo.set(ends.from, [...(leadsTo.get(ends.from) ?? []), ends.to])
+    }
+  }
   const nextLayer = new Map<string, number>()
   // Across the layers, what a card's routes span: from its own breadth to each of their targets' whole breadth, where
   // their ports may lie (see `assign`).
   const reach = (id: string) => {
     const centre = across(box(id))
     let [low, high] = [centre - breadth(id) / 2, centre + breadth(id) / 2]
-    for (const segment of leaving.get(id) ?? []) {
-      const target = across(box(segment.to))
-      ;[low, high] = [Math.min(low, target - breadth(segment.to) / 2), Math.max(high, target + breadth(segment.to) / 2)]
+    for (const to of leadsTo.get(id) ?? []) {
+      const target = across(box(to))
+      ;[low, high] = [Math.min(low, target - breadth(to) / 2), Math.max(high, target + breadth(to) / 2)]
     }
     return [low - routeClearance, high + routeClearance] as const
   }
@@ -240,7 +237,7 @@ export function routingContext(input: RoutingInput): RoutingContext {
     }
     return value
   }
-  const ctx: RoutingContext = {
+  return Object.freeze({
     input,
     cards,
     axis,
@@ -252,21 +249,74 @@ export function routingContext(input: RoutingInput): RoutingContext {
     breadth,
     outPort,
     inFace,
+    crossRuns,
+    quickCross,
+    clear,
+    cardsNear,
+    firstGap,
+    previousLayer,
+  })
+}
+
+/** A new routing state on `geometry`: every relationship's segments at their ports, none drawn yet. */
+export function routingState(geometry: RoutingGeometry): RoutingState {
+  const {input, cards, box, outPort, quickCross} = geometry
+  const segments = new Map<string, Segment[]>()
+  const incoming = new Map<string, Segment[]>()
+  for (const edge of input.edges) {
+    const keys = input.parts.get(edge.id)!
+    const list = keys.map((key, index): Segment => {
+      const {from, to} = input.ends.get(key)!
+      return new Segment(key, from, to, index === keys.length - 1, edge.bundle, {start: outPort(from)})
+    })
+    for (const segment of list) {
+      if (!cards.has(segment.to)) replan(segment, {end: {x: box(segment.to).x, y: box(segment.to).y}})
+      else incoming.set(segment.to, [...(incoming.get(segment.to) ?? []), segment])
+    }
+    segments.set(edge.id, list)
+  }
+  // The segments never change once made, only their plans and routes: one list, and each card's segments by end.
+  const every = [...segments.values()].flat()
+  const all = () => every
+  const leaving = new Map<string, Segment[]>(),
+    arriving = new Map<string, Segment[]>()
+  for (const segment of every) {
+    leaving.set(segment.from, [...(leaving.get(segment.from) ?? []), segment])
+    arriving.set(segment.to, [...(arriving.get(segment.to) ?? []), segment])
+  }
+  const sharingAnEnd = (segment: Segment) => [
+    ...(arriving.get(segment.to) ?? []),
+    ...(leaving.get(segment.from) ?? []).filter(other => other.to !== segment.to),
+  ]
+  leaveByBundle(every, cards, geometry)
+  const leavers = new Map<string, number>()
+  for (const segment of every) leavers.set(segment.from, (leavers.get(segment.from) ?? 0) + 1)
+  for (const segment of every) {
+    if (cards.has(segment.from) && cards.has(segment.to) && leavers.get(segment.from) === 1) replan(segment, {slides: true})
+  }
+  const crossingsOf = (segment: Segment, counted?: (other: Segment) => boolean) =>
+    sharingAnEnd(segment).filter(
+      other =>
+        other !== segment &&
+        other.route &&
+        (!counted || counted(other)) &&
+        quickCross(
+          segment.route!,
+          other.route,
+          [segment.end!, other.end!, ...(other.from === segment.from ? [segment.start] : [])],
+          other.from === segment.from ? sharedEndRadius.sameSource : sharedEndRadius.other,
+        ),
+    ).length
+  const state: RoutingState = {
     segments,
     incoming,
     all,
     sharingAnEnd,
     corridors: new Map(),
-    crossRuns,
-    quickCross,
     crossingsOf,
-    clear,
-    cardsNear,
-    firstGap,
-    previousLayer,
     crowding: 0,
     budget: {from: crossingWork.walked, samples: routePolishSamples},
-    polishing: () => crossingWork.walked - ctx.budget.from < ctx.budget.samples,
+    polishing: () => crossingWork.walked - state.budget.from < state.budget.samples,
   }
-  return ctx
+  return state
 }

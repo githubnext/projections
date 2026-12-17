@@ -39,13 +39,13 @@ export function runAt(ctx: RoutingContext, segment: Segment): number {
 export function moveRun(ctx: RoutingContext, segment: Segment, position: number, {alike = false}: {alike?: boolean} = {}): boolean {
   const saved = segment.run
   const counted = alike ? (other: Segment) => drawnAlikeSomewhere(other, segment) : undefined
-  const counting = ctx.polishing()
-  const before = counting ? ctx.crossingsOf(segment, counted) : 0
+  const counting = ctx.state.polishing()
+  const before = counting ? ctx.state.crossingsOf(segment, counted) : 0
   replan(segment, {run: position - ctx.along(segment.start)})
   build(ctx, segment)
   const crossesNoMore = () => {
     if (!counting) return true
-    const after = () => ctx.crossingsOf(segment, counted)
+    const after = () => ctx.state.crossingsOf(segment, counted)
     return alike
       ? accepts(acceptance.moveRunAlike, {alike: before}, {alike: after})
       : accepts(acceptance.moveRun, {converging: before}, {converging: after})

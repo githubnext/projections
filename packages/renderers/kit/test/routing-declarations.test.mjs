@@ -67,7 +67,7 @@ test('every pass reads and writes only the segment fields it declares, and leave
     }
     // No scenario lays out routes drawn differently on one course, so unhide is audited moving one off another.
     const ctx = stateBefore(hiding(), 'unhide')
-    for (const segment of ctx.all()) {
+    for (const segment of ctx.state.all()) {
       replan(segment, {run: 125.5})
       build(ctx, segment)
     }

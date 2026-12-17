@@ -30,13 +30,13 @@ export function stateBefore(input, pass) {
   for (const step of pipeline) {
     if (!('pass' in step)) continue
     if (step.pass === pass) break
-    passes[step.pass].run(ctx)
+    passes[step.pass].run(ctx, ctx.state)
   }
   return ctx
 }
 
 /** A segment of a state by its relationship's ID. */
-export const segmentOf = (ctx, id) => ctx.segments.get(id)[0]
+export const segmentOf = (ctx, id) => ctx.state.segments.get(id)[0]
 
 /**
  * Runs the whole pipeline on `input`, checking every named invariant (`(state, pass) => boolean`) after every pass, and
@@ -53,7 +53,8 @@ export function explorePasses(input, invariants) {
 }
 
 function explore(input, invariants) {
-  const {ctx} = runPipeline(routingContext(input), {
+  const ctx = routingContext(input)
+  runPipeline(ctx, ctx.state, {
     after: (pass, state, step) => {
       for (const [name, holds] of Object.entries(invariants)) {
         if (!holds(state, pass)) throw new Error(`"${name}" no longer holds after step ${step}, the ${pass} pass`)
@@ -83,7 +84,7 @@ function same(a, b) {
 /** Every segment's plan and drawn fields now, copied, so a value changed in place still shows as written. */
 const snapshot = ctx =>
   new Map(
-    ctx
+    ctx.state
       .all()
       .map(segment => [
         segment,
@@ -151,7 +152,7 @@ export async function auditPasses(work) {
  */
 export function runPass(ctx, pass) {
   for (const observer of routingChecks.observers) observer.before?.(pass, ctx, -1)
-  passes[pass].run(ctx)
+  passes[pass].run(ctx, ctx.state)
   for (const observer of routingChecks.observers) observer.after?.(pass, ctx, -1)
   if (routingChecks.drawn) checkDrawn(pass, ctx)
 }

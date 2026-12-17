@@ -3,12 +3,12 @@ import {passPolishSamples} from '../../constants.js'
 import {crossingWork} from '../../routes/crossing-work.js'
 import {routingWork} from '../routing-work.js'
 import type {Spline} from '../../splines.js'
-import {build, draw} from './build.js'
-import type {RoutingContext, Segment} from './context.js'
+import {buildAll, draw} from './build.js'
+import {routing, type RoutingContext, type RoutingGeometry, type RoutingState, type Segment} from './context.js'
 import type {DrawnRoute, RoutePlan} from './segment.js'
 import {untangleConverging} from './converge.js'
 import {rebuildCorridors} from './corridors-again.js'
-import {assign, byLeaving} from './ports.js'
+import {assignPorts} from './ports.js'
 import {separateRuns} from './separate.js'
 import {swapCrossingTrunks} from './trunk-swaps.js'
 import {unhide} from './unhide.js'
@@ -32,17 +32,9 @@ export interface Pass {
   readonly crowds: boolean
   /** The crossing work it may spend polishing, each time it runs (`passPolishSamples`). */
   readonly budget: number
-  /** Runs the pass on the routing state and returns the state it leaves. */
-  readonly run: (ctx: RoutingContext) => RoutingContext
+  /** Runs the pass on the routing state, against the geometry it never changes, and returns the state it leaves. */
+  readonly run: (geometry: RoutingGeometry, state: RoutingState) => RoutingState
 }
-
-/** A pass run for its effect on the state's segments, returning the state. */
-const editing =
-  (edit: (ctx: RoutingContext) => void) =>
-  (ctx: RoutingContext): RoutingContext => {
-    edit(ctx)
-    return ctx
-  }
 
 /** What drawing a route from its plan reads (`draw`): the whole plan, and the courses of the routes it weighs. */
 const drawing = ['start', 'end', 'slides', 'late', 'around', 'run', 'route'] as const satisfies readonly SegmentField[]
@@ -59,9 +51,7 @@ export const passes: Readonly<Record<PassName, Pass>> = {
     writes: ['end'],
     crowds: false,
     budget: passPolishSamples.ports,
-    run: editing(ctx => {
-      for (const [target, list] of ctx.incoming) assign(ctx, target, byLeaving(ctx, list))
-    }),
+    run: assignPorts,
   },
   build: {
     does: 'Builds every route: one S through a clear gap, else a corridor between cards, else ELK’s course.',
@@ -69,9 +59,7 @@ export const passes: Readonly<Record<PassName, Pass>> = {
     writes: ['start', ...redrawn],
     crowds: false,
     budget: passPolishSamples.build,
-    run: editing(ctx => {
-      for (const list of ctx.segments.values()) for (const segment of list) build(ctx, segment)
-    }),
+    run: buildAll,
   },
   separate: {
     does: 'Turns routes leaving one port together, and puts runs sharing a gap on tracks of their own.',
@@ -79,7 +67,7 @@ export const passes: Readonly<Record<PassName, Pass>> = {
     writes: ['run', ...redrawn],
     crowds: true,
     budget: passPolishSamples.separate,
-    run: editing(separateRuns),
+    run: separateRuns,
   },
   untangle: {
     does: 'Untangles routes converging on one card: turns early or late, swaps trunks, takes another way or swaps ports.',
@@ -87,7 +75,7 @@ export const passes: Readonly<Record<PassName, Pass>> = {
     writes: ['start', 'end', 'run', 'late', 'around', ...redrawn],
     crowds: false,
     budget: passPolishSamples.untangle,
-    run: editing(untangleConverging),
+    run: untangleConverging,
   },
   corridors: {
     does: 'Places corridor routes again against every route built after them.',
@@ -95,7 +83,7 @@ export const passes: Readonly<Record<PassName, Pass>> = {
     writes: redrawn,
     crowds: false,
     budget: passPolishSamples.corridors,
-    run: editing(rebuildCorridors),
+    run: rebuildCorridors,
   },
   trunks: {
     does: 'Swaps the trunks of two direct routes into one card that still cross.',
@@ -103,7 +91,7 @@ export const passes: Readonly<Record<PassName, Pass>> = {
     writes: ['run', ...redrawn],
     crowds: false,
     budget: passPolishSamples.trunks,
-    run: editing(swapCrossingTrunks),
+    run: swapCrossingTrunks,
   },
   unhide: {
     does: 'Moves a route off one drawn differently that it still runs along, crossing routes if it must.',
@@ -111,7 +99,7 @@ export const passes: Readonly<Record<PassName, Pass>> = {
     writes: ['run', ...redrawn],
     crowds: false,
     budget: passPolishSamples.unhide,
-    run: editing(unhide),
+    run: unhide,
   },
 }
 
@@ -176,27 +164,30 @@ export const routingChecks: {drawn: boolean; observers: PassObserver[]} = {drawn
 /** What a pipeline run is given: when to stop at a checkpoint, and what to do after each pass. */
 export interface PipelineOptions {
   /** Whether routing stops at a checkpoint, its routes never used. */
-  readonly stop?: (checkpoint: Checkpoint, ctx: RoutingContext) => boolean
+  readonly stop?: (checkpoint: Checkpoint, state: RoutingState) => boolean
   /** Called after every pass with the state it left (tests check invariants here, naming the pass that broke one). */
   readonly after?: (pass: PassName, ctx: RoutingContext, step: number) => void
 }
 
 /** Runs the pipeline on a routing state: the state it leaves, and the checkpoint it stopped at, if it stopped. */
-export function runPipeline(ctx: RoutingContext, {stop, after}: PipelineOptions = {}): {ctx: RoutingContext; stopped?: Checkpoint} {
-  let state = ctx
+export function runPipeline(
+  geometry: RoutingGeometry,
+  initial: RoutingState,
+  {stop, after}: PipelineOptions = {},
+): {state: RoutingState; stopped?: Checkpoint} {
+  let state = initial
   let spent = false
   for (const [step, entry] of pipeline.entries()) {
     if ('checkpoint' in entry) {
-      if (stop?.(entry.checkpoint, state)) return {ctx: state, stopped: entry.checkpoint}
+      if (stop?.(entry.checkpoint, state)) return {state, stopped: entry.checkpoint}
       continue
     }
-    const tracing = routingTrace.enabled
-    const routes = tracing ? routesOf(state) : undefined
+    const routes = routingTrace.enabled ? routesOf(state) : undefined
     const pass = passes[entry.pass]
-    for (const observer of routingChecks.observers) observer.before?.(entry.pass, state, step)
+    for (const observer of routingChecks.observers) observer.before?.(entry.pass, routing(geometry, state), step)
     const from = crossingWork.walked
     state.budget = {from, samples: pass.budget}
-    state = pass.run(state)
+    state = pass.run(geometry, state)
     const walked = crossingWork.walked - from
     const exhausted = walked >= pass.budget
     if (exhausted) routingWork.exhausted[entry.pass]++
@@ -205,17 +196,18 @@ export function runPipeline(ctx: RoutingContext, {stop, after}: PipelineOptions 
       const changed = state.all().flatMap(segment => (sameRoute(routes.get(segment), segment.route) ? [] : [segment.key]))
       routingTrace.log.push({pass: entry.pass, step, changed, walked, crowding: state.crowding, exhausted})
     }
+    const ctx = routing(geometry, state)
     // Observers see the pass as it left the state, before the check below draws anything again.
-    for (const observer of routingChecks.observers) observer.after?.(entry.pass, state, step)
-    if (routingChecks.drawn && !spent) checkDrawn(entry.pass, state)
-    after?.(entry.pass, state, step)
+    for (const observer of routingChecks.observers) observer.after?.(entry.pass, ctx, step)
+    if (routingChecks.drawn && !spent) checkDrawn(entry.pass, ctx)
+    after?.(entry.pass, ctx, step)
   }
-  return {ctx: state}
+  return {state}
 }
 
 /** Throws when a pass left a segment drawn other than its plan draws now (see `routingChecks`). */
 export function checkDrawn(pass: PassName, ctx: RoutingContext): void {
-  for (const segment of ctx.all()) {
+  for (const segment of ctx.state.all()) {
     const kept = segment.drawn
     if (!kept) continue
     const {drawn} = draw(ctx, segment)
@@ -236,8 +228,8 @@ function samePair(a: readonly [number, number] | undefined, b: readonly [number,
 }
 
 /** Each segment's route now. */
-function routesOf(ctx: RoutingContext): Map<Segment, Spline | undefined> {
-  return new Map(ctx.all().map(segment => [segment, segment.route]))
+function routesOf(state: RoutingState): Map<Segment, Spline | undefined> {
+  return new Map(state.all().map(segment => [segment, segment.route]))
 }
 
 /**

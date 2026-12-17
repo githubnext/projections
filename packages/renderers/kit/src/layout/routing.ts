@@ -1,7 +1,7 @@
 // Relationship routes between laid-out cards.
 import {joinSplines, type Spline} from '../splines.js'
 import type {RoutePorts} from './model.js'
-import {routingContext, type RoutingInput} from './routing/context.js'
+import {routingGeometry, routingState, type RoutingInput} from './routing/context.js'
 import {runPipeline, type Checkpoint} from './routing/pipeline.js'
 import {routingWork} from './routing-work.js'
 
@@ -58,25 +58,26 @@ export function routeEdges(
   input: RoutingInput,
   redone?: Redone,
 ): {routes: Map<string, Spline>; ports: Map<string, RoutePorts>; crowding: number} | {crowding: number} {
-  const {ctx, stopped} = runPipeline(routingContext(input), {
-    stop: (checkpoint, state) => redone !== undefined && stops[checkpoint](state.crowding, redone),
+  const geometry = routingGeometry(input)
+  const {state, stopped} = runPipeline(geometry, routingState(geometry), {
+    stop: (checkpoint, reached) => redone !== undefined && stops[checkpoint](reached.crowding, redone),
   })
   if (stopped) {
     routingWork.stopped++
-    return {crowding: ctx.crowding}
+    return {crowding: state.crowding}
   }
 
   const routes = new Map<string, Spline>()
   const ports = new Map<string, RoutePorts>()
   for (const edge of input.edges) {
-    const list = ctx.segments.get(edge.id)!
+    const list = state.segments.get(edge.id)!
     const route = list.map(segment => segment.route!).reduce(joinSplines)
     if (route.some(point => !Number.isFinite(point.x) || !Number.isFinite(point.y))) {
       throw new Error(`Graph layout did not produce a route for "${edge.id}".`)
     }
     routes.set(edge.id, route)
-    const source = ctx.box(edge.from),
-      target = ctx.box(edge.to)
+    const source = geometry.box(edge.from),
+      target = geometry.box(edge.to)
     const only = list.length === 1 ? list[0] : undefined
     ports.set(edge.id, {
       from: {x: route[0]!.x - source.x, y: route[0]!.y - source.y},
@@ -85,5 +86,5 @@ export function routeEdges(
     })
   }
   routingWork.routed++
-  return {routes, ports, crowding: ctx.crowding}
+  return {routes, ports, crowding: state.crowding}
 }

@@ -1141,9 +1141,9 @@ test('a narrow snapshot hiding several kinds says so once at its end, apart from
     const hidden = bar.locator('[data-summary-trail] [data-scope-hidden]')
     await expect(hidden).toHaveText('163 unchanged items hidden')
     await expect(bar.locator('.ph-summary-figures [data-scope-hidden]')).toHaveCount(0)
+    const words = await hidden.boundingBox()
     const layout = await bar.evaluate(element => {
       const figures = [...element.querySelectorAll<HTMLElement>('.ph-summary-figures > [data-summary-figure]')]
-      const words = element.querySelector('[data-summary-trail] [data-scope-hidden]')!.getBoundingClientRect()
       const content = element.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(element).paddingRight)
       return {
         rows: figures.map((figure, index) => {
@@ -1155,16 +1155,16 @@ test('a narrow snapshot hiding several kinds says so once at its end, apart from
             separated: separator !== null && separator.getBoundingClientRect().width > 0,
           }
         }),
-        // Below every figure, on a line of its own, and against the bar's end.
-        below: figures.every(figure => words.top >= figure.getBoundingClientRect().bottom - 0.5),
-        end: content - words.right,
+        bottom: Math.max(...figures.map(figure => figure.getBoundingClientRect().bottom)),
+        content,
       }
     })
     expect(layout.rows.filter(row => row.startsRow).length).toBeGreaterThan(1)
     // A separator goes between two figures on a row, and only there.
     for (const row of layout.rows) expect(row, row.text).toMatchObject({separated: !row.startsRow})
-    expect(layout.below).toBe(true)
-    expect(Math.abs(layout.end)).toBeLessThan(1)
+    // Below every figure, on a line of its own, and against the bar's end.
+    expect(words?.y ?? 0).toBeGreaterThanOrEqual(layout.bottom - 0.5)
+    expect(Math.abs(layout.content - ((words?.x ?? 0) + (words?.width ?? 0)))).toBeLessThan(1)
   } finally {
     await several.close()
   }

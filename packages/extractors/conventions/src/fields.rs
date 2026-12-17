@@ -38,7 +38,7 @@ pub enum Source {
     /// A documentation tag (tier 1): `true` for the tag alone, its text when it has one.
     Tag(String),
     /// A CEL hook (tier 2): its value, or none for null.
-    Hook(Hook),
+    Hook(Box<Hook>),
 }
 
 /// One data field: its key, the kinds of item it is drawn on, and its source.
@@ -85,7 +85,7 @@ impl Field {
         Ok(Field {
             key: key.to_owned(),
             on: on.iter().map(|kind| (*kind).to_owned()).collect(),
-            source: Source::Hook(hook.expect("a hook without problems compiled")),
+            source: Source::Hook(Box::new(hook.expect("a hook without problems compiled"))),
             pointer: format!("fields.{key}"),
         })
     }
@@ -166,7 +166,7 @@ fn field(key: &str, entry: &Value, at: &str, spec: &Spec, problems: &mut Problem
             let source = hook_source(value, &at, problems)?;
             let scopes = scopes(on.iter().map(String::as_str), spec);
             match spec.environment.compile(source, &at, &scopes, &Ty::Dyn) {
-                Ok(hook) => Some(Source::Hook(hook)),
+                Ok(hook) => Some(Source::Hook(Box::new(hook))),
                 Err(failure) => {
                     problems.diagnostics(failure);
                     None

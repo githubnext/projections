@@ -180,9 +180,10 @@ file, so the viewer shows it too, and it always stays in the bar rather than the
 (`ProjectionOptions.medium`): nothing in it can be pressed, so its figures are
 text rather than toggles, it wraps rather than collapse into "…", and what the
 Changes scope hides is one more figure ("60 unchanged items hidden"), without
-Show all. A figure wider than the bar, such as a long fact or noun in a narrow
-image, wraps its own words onto more lines rather than being cut off at the
-bar's edge.
+Show all; the image's other figures count each kind it hides. A figure wider
+than the bar, such as a long fact or noun in a narrow image, wraps its own words
+onto more lines rather than being cut off at the bar's edge, and a row the
+figures wrap onto never starts with a separator.
 
 Renderer facts appear right after kind counts—either domain findings
 (`2 breaking changes`, `1 newly enforced`, `3 to replace`) or non-kind measures

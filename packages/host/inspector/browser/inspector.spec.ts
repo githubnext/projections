@@ -952,7 +952,10 @@ test("a hugging snapshot marks its content's own width and wraps its summary bar
  * its interactive view and its snapshot page. `presentation` is the definition's (`presentation` in a definition file);
  * with `varied`, the unchanged services' latency, declared volatile, varies within its tolerance.
  */
-async function hidingHarness(context: BrowserContext, {presentation, varied = false}: {presentation?: object; varied?: boolean} = {}) {
+async function hidingHarness(
+  context: BrowserContext,
+  {presentation, varied = false, kinds = {}}: {presentation?: object; varied?: boolean; kinds?: Record<string, number>} = {},
+) {
   // The CLI refuses artifact paths through a symlink, as a temporary directory's can be (macOS's /var).
   const directory = await realpath(await mkdtemp(join(tmpdir(), 'projections-static-medium-')))
   const service = (id: string, layer = 'Application', latencyMs?: number) => ({
@@ -991,8 +994,12 @@ async function hidingHarness(context: BrowserContext, {presentation, varied = fa
   git('init', '--quiet')
   git('add', '.')
   git('commit', '--quiet', '-m', 'definition')
-  const before = names.map(id => service(id, 'Application', 100))
-  const after = names.map(id => service(id, 'Application', 110))
+  // With `kinds`, as many unchanged items of each other kind on both sides.
+  const others = Object.entries(kinds).flatMap(([kind, count]) =>
+    Array.from({length: count}, (_, index) => ({id: `${kind}-${index}`, kind, label: `${kind} ${index}`, data: {}})),
+  )
+  const before = [...names.map(id => service(id, 'Application', 100)), ...others]
+  const after = [...names.map(id => service(id, 'Application', 110)), ...others]
   await writeFile(join(directory, 'before.json'), JSON.stringify(extraction([...before, service('checkout')])))
   await writeFile(join(directory, 'after.json'), JSON.stringify(extraction([...after, service('checkout', 'Storage')])))
   const comparison = execFileSync(
@@ -1106,6 +1113,49 @@ test('a narrow page-frame snapshot wraps figures wider than the page within its 
     expect((await varied.boundingBox())?.height ?? 0).toBeGreaterThan(20)
   } finally {
     await named.close()
+  }
+})
+
+/** Kinds whose nouns say "hidden" themselves, as a definition may name them. */
+const hiddenNouns = {
+  kinds: {
+    service: {noun: {singular: 'service', plural: 'services'}},
+    builtin: {noun: {singular: 'hidden built-in tool', plural: 'hidden built-in tools'}},
+    offer: {noun: {singular: 'tool hidden', plural: 'tools hidden'}},
+  },
+}
+
+test('a snapshot hiding several kinds counts them once, as items, and no wrapped row of its summary starts with a separator', async ({
+  page,
+  context,
+}) => {
+  const several = await hidingHarness(context, {presentation: hiddenNouns, kinds: {builtin: 19, offer: 139}})
+  try {
+    // Narrow enough that the figures wrap onto more than one row.
+    await page.setViewportSize({width: 320, height: 640})
+    await page.goto(several.url.replace('/#', '/?view=snapshot&frame=page#'))
+    await expect(page.locator('html')).toHaveAttribute('data-projections-snapshot', 'ready')
+    const bar = page.getByRole('group', {name: 'Summary'})
+    await expect(bar).toHaveAttribute('data-medium', 'static')
+    // The live bar's words: not each kind again (the figures before it count them), and "hidden" once.
+    await expect(bar.locator('.ph-summary-figures > [data-scope-hidden]')).toHaveText('163 unchanged items hidden')
+    const rows = await bar.locator('.ph-summary-figures').evaluate(list => {
+      const figures = [...list.querySelectorAll<HTMLElement>(':scope > [data-summary-figure]')]
+      return figures.map((figure, index) => {
+        const before = figures[index - 1]?.getBoundingClientRect()
+        const separator = figure.querySelector(':scope > .ph-summary-separator')
+        return {
+          text: figure.textContent,
+          startsRow: !before || figure.getBoundingClientRect().top >= before.bottom - 0.5,
+          separated: separator !== null && separator.getBoundingClientRect().width > 0,
+        }
+      })
+    })
+    expect(rows.filter(row => row.startsRow).length).toBeGreaterThan(1)
+    // A separator goes between two figures on a row, and only there.
+    for (const row of rows) expect(row, row.text ?? '').toMatchObject({separated: !row.startsRow})
+  } finally {
+    await several.close()
   }
 })
 

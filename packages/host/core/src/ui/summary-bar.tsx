@@ -1,4 +1,4 @@
-import {type CSSProperties, type ReactNode, type RefObject, useId, useRef} from 'react'
+import {type CSSProperties, Fragment, type ReactNode, type RefObject, useId, useRef} from 'react'
 import {Activity, Ellipsis, Sparkle} from 'lucide-react'
 import {
   presenceLabel,
@@ -23,9 +23,10 @@ import {
   type SummaryFigure,
 } from '../summary.js'
 import {Popover, PopoverAnchor, PopoverContent, PopoverTrigger} from './components/popover.js'
-import {scopeHiddenFigure, scopeHiddenShort, scopeHiddenText} from '../scope.js'
+import {scopeHiddenShort, scopeHiddenText} from '../scope.js'
 import {cn} from './lib/utils.js'
 import {figureButton, figureButtonBase, figureStill, figureStillLabel, fixedFigure} from './summary-button.js'
+import {useSummaryRowStarts} from './summary-rows.js'
 import {VerificationFigure, verificationFitKey} from './verification.js'
 
 const deltaTone: Record<SummaryDelta, string> = {
@@ -36,6 +37,12 @@ const deltaTone: Record<SummaryDelta, string> = {
 
 /** Between two figures: a small muted dot, drawn by components.css (`.ph-summary-separator`), not part of either. */
 const Separator = () => <span aria-hidden="true" className="ph-summary-separator" />
+
+/**
+ * Before a figure that starts a row of a wrapping bar (`useSummaryRowStarts`): an empty row of its own, so the figure
+ * stays at its row's start without the separator it drops there.
+ */
+const RowBreak = () => <li aria-hidden="true" data-summary-break="" className="pj:h-0 pj:basis-full" />
 
 /**
  * A figure's row in the "…" popover: a full-width row of its grid, highlighted as a whole on hover, its total in the
@@ -323,21 +330,38 @@ function ScopeHiddenFigure({projection: p}: {projection: ProjectionController}) 
 }
 
 /**
- * What the Changes scope leaves out, in a static medium: one more of the summary's figures, after the others, naming each
- * kind it hides when it hides several (`scopeHiddenFigure`), with nothing to press, measured with them
- * (`summaryBarWidth`). Nothing while another scope shows, or when Changes hides nothing.
+ * What the Changes scope leaves out, in a static medium: one more of the summary's figures, after the others, in the
+ * live bar's words (`scopeHiddenShort`), with nothing to press, measured with them (`summaryBarWidth`). Nothing while
+ * another scope shows, or when Changes hides nothing.
  */
-function ScopeHiddenSegment({projection: p, first}: {projection: ProjectionController; first: boolean}) {
-  const words = p.comparing && p.scope === 'changes' ? scopeHiddenFigure(p.scopeHidden) : undefined
+function ScopeHiddenSegment({
+  projection: p,
+  first,
+  rowStart,
+}: {
+  projection: ProjectionController
+  first: boolean
+  /** It starts a row of the wrapping bar after others (`useSummaryRowStarts`): a break, and no separator. */
+  rowStart: boolean
+}) {
+  const words = p.comparing && p.scope === 'changes' ? scopeHiddenShort(p.scopeHidden) : undefined
   if (!words) return null
   return (
-    // It may wrap its own words, when narrower than them, rather than be cut (`summaryBarLeast` reads it so).
-    <li data-summary-figure="" data-summary-wraps="" data-scope-hidden="" className="ph-summary-figure pj:flex pj:min-w-0 pj:items-center">
-      {!first && <Separator />}
-      <span className="pj:inline-flex pj:min-h-5 pj:min-w-0 pj:items-center pj:px-1">
-        <span className="ph-cap">{words}</span>
-      </span>
-    </li>
+    <>
+      {rowStart && <RowBreak />}
+      {/* It may wrap its own words, when narrower than them, rather than be cut (`summaryBarLeast` reads it so). */}
+      <li
+        data-summary-figure=""
+        data-summary-wraps=""
+        data-scope-hidden=""
+        className="ph-summary-figure pj:flex pj:min-w-0 pj:items-center"
+      >
+        {!first && !rowStart && <Separator />}
+        <span className="pj:inline-flex pj:min-h-5 pj:min-w-0 pj:items-center pj:px-1">
+          <span className="ph-cap">{words}</span>
+        </span>
+      </li>
+    </>
   )
 }
 
@@ -422,6 +446,9 @@ function SummaryBarContent({
   const still = p.medium === 'static'
   const wrapping = wrap || still
   const shown = wrapping ? figures.length : fitted
+  const list = useRef<HTMLUListElement>(null)
+  // Wrapping, the figures that start a row drop their separators, after a break that keeps them there.
+  const rowStarts = useSummaryRowStarts(list, room ?? bar, wrapping, `${sentence}|${p.scope}|${scopeHiddenShort(p.scopeHidden)}`)
   const hidden = figures.slice(shown)
   // Without a foot to open against, the popover opens above the "…" and the legend's band (`bandAnchor`), read when placed.
   const band = useRef({getBoundingClientRect: () => bandAnchor(bar.current)})
@@ -452,7 +479,7 @@ function SummaryBarContent({
           {figures.map((figure, index) => (
             <Figure key={figure.key} projection={p} figure={figure} first={index === 0} measure />
           ))}
-          {still && <ScopeHiddenSegment projection={p} first={figures.length === 0} />}
+          {still && <ScopeHiddenSegment projection={p} first={figures.length === 0} rowStart={false} />}
           <li data-summary-more="" className="pj:inline-flex pj:size-5 pj:shrink-0" />
         </ul>
       </div>
@@ -474,11 +501,15 @@ function SummaryBarContent({
             wrapping && 'pj:flex-wrap pj:justify-center pj:overflow-x-visible',
           )}
           aria-label={sentence}
+          ref={list}
         >
           {figures.slice(0, shown).map((figure, index) => (
-            <Figure key={figure.key} projection={p} figure={figure} first={index === 0} />
+            <Fragment key={figure.key}>
+              {rowStarts.has(index) && <RowBreak />}
+              <Figure projection={p} figure={figure} first={index === 0 || rowStarts.has(index)} />
+            </Fragment>
           ))}
-          {still && <ScopeHiddenSegment projection={p} first={figures.length === 0} />}
+          {still && <ScopeHiddenSegment projection={p} first={figures.length === 0} rowStart={rowStarts.has(figures.length)} />}
         </ul>
         {hidden.length > 0 && (
           <Popover>

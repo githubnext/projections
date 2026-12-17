@@ -109,6 +109,34 @@ test('the table is a labelled table whose sorted heading says its direction', ()
   assert.equal(markup.match(/role="rowheader"/gu)?.length, rows.length)
 })
 
+test("a row's status at the end of its heading takes no column, says its change in words and keeps its room on every row", () => {
+  const markup = table({statusPlacement: 'heading', diff: true, emphasis: () => 1, onSelect: noop})
+  assert.doesNotMatch(markup, /pk-table-status/u)
+  assert.doesNotMatch(markup, />Change</u)
+  assert.doesNotMatch(markup, /grid-template-columns:[^;"]*max-content"/u)
+  assert.equal(markup.match(/role="columnheader"/gu)?.length, columns.length)
+  // Every row's heading holds the icon's room, inside the button that selects it; only a changed row's says its change.
+  assert.equal(markup.match(/data-status="heading"><button[^>]*>(?:(?!<\/button>).)*pk-table-glyph/gu)?.length, rows.length)
+  const row = id => markup.slice(markup.indexOf(`data-entity-id="${id}"`)).split('role="row"')[0]
+  assert.match(row('m'), /title="Modified"[^>]*>.*<span class="sr-only">Modified<\/span>/u)
+  assert.match(row('a'), /<span class="sr-only">Added<\/span>/u)
+  assert.doesNotMatch(row('b'), /sr-only/u)
+  // The default keeps the Change column, and no heading icon.
+  const column = table({diff: true, emphasis: () => 1})
+  assert.match(column, /pk-table-status/u)
+  assert.doesNotMatch(column, /pk-table-glyph|data-status="heading"/u)
+  // An extraction says no change anywhere.
+  assert.doesNotMatch(table({statusPlacement: 'heading', comparing: false}), /pk-table-glyph|pk-table-status/u)
+})
+
+test('a row presents its aliases to the host, and a row without them draws as before', () => {
+  const aliased = rows.map(row => (row.id === 'm' ? {...row, aliases: ['m->b', 'm->n']} : row))
+  const markup = table({rows: aliased})
+  assert.match(markup, /data-entity-id="m" data-entity-aliases="\[&quot;m-&gt;b&quot;,&quot;m-&gt;n&quot;\]"/u)
+  assert.equal(markup.match(/data-entity-aliases/gu)?.length, 1)
+  assert.equal(table({rows: rows.map(row => ({...row, aliases: []}))}), table())
+})
+
 test('the diff draws a changed cell as was and now, and marks only the innermost changes', () => {
   const markup = table({diff: true, emphasis: () => 1})
   const modified = markup.slice(markup.indexOf('data-entity-id="m"'), markup.indexOf('data-entity-id="n"'))

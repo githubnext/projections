@@ -48,8 +48,13 @@ export interface TableMode {
   grouped?: boolean
   /** An extraction, not a comparison: no Change column, each row as it is. */
   extraction?: boolean
-  /** The first column draws each name itself (`render`), as plain text in its font (`code` or `text`). */
-  rendered?: 'code' | 'text'
+  /**
+   * The first column draws each name itself (`render`): as plain text in its font (`code` or `text`), or as an element
+   * of the renderer's own holding the name (`element`), as a custom renderer wraps a name to give it a tooltip.
+   */
+  rendered?: 'code' | 'text' | 'element'
+  /** Each row says its change at the end of its heading (`statusPlacement: 'heading'`), not in a Change column. */
+  headingStatus?: boolean
   /** The table on the stage on its own, as a renderer of one table draws it, not in a `Group`. */
   bare?: boolean
   /** Nine columns whose headings are longer than their values, wider together than the frame. */
@@ -293,7 +298,11 @@ function columnsOf({
     // With the summary, it too is drawn by `render`, which returns nothing for a version without one.
     const [first, ...rest] = long ? longColumns : columns
     const drawn = rest.map(column => (column.id === 'summary' ? {...column, render: (item: Package) => item.summary} : column))
-    return first ? [{...first, font: rendered, render: item => item.name}, ...drawn] : drawn
+    if (!first) return drawn
+    if (rendered === 'element') {
+      return [{...first, font: 'code', render: item => h('span', {title: `${item.name} ${item.version}`}, item.name)}, ...drawn]
+    }
+    return [{...first, font: rendered, render: item => item.name}, ...drawn]
   }
   if (listed) return listedColumns
   if (headed) return [{id: 'summary', label: 'Summary', value: item => item.summary, wrap: true}, ...columns]
@@ -382,6 +391,7 @@ globalThis.showTable = mode => {
           .map(row => ({id: row.id, after: row.after, before: row.after, status: 'unchanged' as const}))
       : rowsOf(mode),
     comparing: !extraction,
+    ...(mode.headingStatus ? {statusPlacement: 'heading' as const} : {}),
     diff: diff && !extraction,
     progress,
     emphasis: () => (extraction ? 0 : emphasis),

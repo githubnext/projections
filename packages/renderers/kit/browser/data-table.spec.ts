@@ -77,6 +77,20 @@ const modes: TableMode[] = [
   {diff: true, progress: 1, emphasis: 1, rendered: 'code'},
   {diff: false, progress: 0.25, emphasis: 0.5, rendered: 'code'},
   {diff: false, progress: 1, emphasis: 0, rendered: 'text'},
+  // A first column that draws each name in an element of its own (`render`): its text is still centred on its
+  // capitals, in an extraction and in every comparison mode.
+  {diff: false, progress: 1, emphasis: 0, extraction: true, bare: true, rendered: 'element'},
+  {diff: true, progress: 1, emphasis: 1, rendered: 'element'},
+  {diff: false, progress: 0.25, emphasis: 0.5, rendered: 'element'},
+  {diff: false, progress: 1, emphasis: 0, rendered: 'element'},
+  // Each row's change at the end of its heading rather than in a Change column: its icon on whole pixels beside the
+  // heading's text, centred on its capitals, plain or drawn by `render`.
+  {diff: true, progress: 1, emphasis: 1, headingStatus: true},
+  {diff: false, progress: 0.25, emphasis: 0.5, headingStatus: true},
+  {diff: false, progress: 1, emphasis: 0, headingStatus: true},
+  {diff: true, progress: 1, emphasis: 1, headingStatus: true, long: true},
+  {diff: true, progress: 1, emphasis: 1, headingStatus: true, rendered: 'element'},
+  {diff: false, progress: 0.25, emphasis: 0.5, headingStatus: true, rendered: 'element'},
   // A summary drawn by `render` that one version lacks: nothing on one side, text on the other, still a label.
   {diff: false, progress: 1, emphasis: 0, rendered: 'text', long: true},
   // Headings longer than their values, wrapping so the table fits its frame.
@@ -149,16 +163,20 @@ test('a DataTable in a Group, and Tags, centre their labels on their capitals, s
     const words = await probe('statusText')
     const cut = Array.isArray(words) ? words.filter(entry => typeof entry === 'object' && entry !== null && 'outOfView' in entry) : words
     expect(cut, JSON.stringify(mode)).toEqual([])
-    // Each row's status (centred on whole pixels, `pk-pixel-centred`) is a whole number of pixels from its cell's top, at most a pixel above
-    // its centre: the gap below it is as large, and less than two pixels larger.
-    const statuses = await target.locator('.pk-change-status.pk-pixel-centred').evaluateAll(each =>
+    // Each row's status (centred on whole pixels, `pk-pixel-centred`), in the Change column or at the end of its heading,
+    // is a whole number of pixels from its holder's top, at most a pixel above its centre: the gap below it is as large,
+    // and less than two pixels larger.
+    const statuses = await target.locator(':is(.pk-change-status, .pk-table-glyph).pk-pixel-centred').evaluateAll(each =>
       each.map(status => {
         const [box, cell] = [status.getBoundingClientRect(), (status.parentElement ?? status).getBoundingClientRect()]
         return {above: box.top - cell.top, below: cell.bottom - box.bottom}
       }),
     )
-    // An extraction has no Change column.
+    // An extraction says no change.
     expect(statuses.length > 0, JSON.stringify(mode)).toBe(!mode.extraction)
+    // A table says its rows' changes in its Change column, or, with `statusPlacement: 'heading'`, in no column.
+    const changeColumn = (await target.locator('.pk-table-status').count()) > 0
+    expect(changeColumn, JSON.stringify(mode)).toBe(!mode.extraction && !mode.headingStatus)
     for (const {above, below} of statuses) {
       expect(Math.abs(above - Math.round(above)), JSON.stringify(mode)).toBeLessThan(0.02)
       expect(below - above, JSON.stringify(mode)).toBeGreaterThanOrEqual(-0.02)
@@ -709,4 +727,70 @@ test('a first column that wraps wraps a long change too, each pill inside its ce
     // Too long for one line beside each other at the column's least width: the new value takes a line of its own.
     if (width === 390) expect(measured.lines, `${width}px`).toBe(2)
   }
+})
+
+test("a row's status at the end of its heading: its icon at the cell's end, its room the same on every row, drawn or not", async ({
+  page: target,
+}) => {
+  await target.setContent(await tablePage())
+  await target.addScriptTag({path: probeScript})
+  const measure = () =>
+    target.evaluate(() => {
+      const box = (element: Element | null) => {
+        const rect = element?.getBoundingClientRect()
+        return rect ? {left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width} : undefined
+      }
+      return {
+        statusCells: document.querySelectorAll('.pk-table-status').length,
+        rows: [...document.querySelectorAll<HTMLElement>('.pk-table-row[data-entity-id]')].map(row => {
+          const cell = row.querySelector('.pk-table-first')
+          const glyph = cell?.querySelector('.pk-table-glyph')
+          const padding = cell ? Number.parseFloat(getComputedStyle(cell).paddingRight) : 0
+          return {
+            id: row.dataset.entityId,
+            height: row.getBoundingClientRect().height,
+            cell: box(cell ?? null),
+            glyph: box(glyph ?? null),
+            padding,
+            inButton: glyph?.closest('.pk-table-select') !== null,
+            icon: glyph?.querySelector('[data-icon]')?.getAttribute('data-icon') ?? null,
+          }
+        }),
+      }
+    })
+  const shown = async (mode: TableMode) => {
+    await target.evaluate(table => globalThis.showTable(table), mode)
+    await target.evaluate(() => document.fonts.ready)
+    return measure()
+  }
+  const on = await shown({diff: true, progress: 1, emphasis: 1, headingStatus: true})
+  expect(on.statusCells).toBe(0)
+  for (const row of on.rows) {
+    // At the cell's end, inside the button that selects the row, an even square.
+    const {cell, glyph} = row
+    if (!cell || !glyph) throw new Error(`${row.id} has no heading icon`)
+    expect(row.inButton, row.id).toBe(true)
+    expect(Math.abs(cell.right - row.padding - glyph.right), row.id).toBeLessThan(0.5)
+    expect(Math.abs(glyph.width / 2 - Math.round(glyph.width / 2)), row.id).toBeLessThan(0.02)
+  }
+  expect(Object.fromEntries(on.rows.map(row => [row.id, row.icon]))).toEqual({
+    engine: 'modified',
+    export: 'modified',
+    events: 'added',
+    edges: null,
+  })
+  // The words: what assistive technology hears and the status-text check reads.
+  const texts: unknown = await probeOn(target, 'statusText')
+  const textOf = (id: string): string =>
+    JSON.stringify(
+      Array.isArray(texts)
+        ? texts.find((text: unknown) => typeof text === 'object' && text !== null && 'id' in text && text.id === id)
+        : null,
+    )
+  expect(textOf('events')).toMatch(/\bAdded\b/u)
+  expect(textOf('engine')).toMatch(/\bModified\b/u)
+  // With highlighting off nothing moves: every row and its icon's room stay where they were.
+  const off = await shown({diff: true, progress: 1, emphasis: 0, headingStatus: true})
+  expect(off.rows.map(row => [row.height, row.glyph])).toEqual(on.rows.map(row => [row.height, row.glyph]))
+  expect(off.rows.every(row => row.icon === null)).toBe(true)
 })

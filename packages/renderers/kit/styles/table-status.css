@@ -1,0 +1,21 @@
+/*
+ * A data table's row status at the end of its heading (`DataTable` with `statusPlacement="heading"`): a row's change at the end of its heading (`statusPlacement: 'heading'`): its icon (`ChangeGlyph`) at the cell's end,
+ * a gap after the heading's content, in an even square as wide and tall as the icon on every row, so nothing moves as
+ * it fades in or out. The heading's button fills its cell, so the icon is inside the control that selects the row.
+ */
+.pk .pk-table-first[data-status='heading'],
+.pk .pk-table-first[data-status='heading'] > .pk-table-select {
+  column-gap: var(--projections-space-2);
+}
+.pk .pk-table-first[data-status='heading'] > .pk-table-select {
+  flex: 1 1 auto;
+}
+.pk .pk-table-glyph {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: round(nearest, 1em, 2px);
+  height: round(nearest, 1em, 2px);
+  margin-inline-start: auto;
+}

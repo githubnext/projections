@@ -32,7 +32,11 @@ export function View(props: RendererProps) {
 - **Rows** — Pass `model.entities` or any compatible `TableRow` list (`id`,
   `before`, `after`, `status`). Each row is a ring unit with `data-entity-id`,
   and its first cell serves as the select button. `tone(item)` gives a row a
-  [tone](renderer-kit-components.md#tones) from the version it shows.
+  [tone](renderer-kit-components.md#tones) from the version it shows. A row that
+  stands for more than one entity or relationship (one whose cells are
+  relationships, say) lists the other IDs in its `aliases`, its
+  `data-entity-aliases`: the host's hover, selection and filter of an alias find
+  the row, and the renderer checks count each alias as drawn by it.
 - **Sorting** — Every sortable column header is a button (with `aria-sort` on
   the active column) that toggles sort direction. Configure sorting with
   `sort: 'number' | 'string' | (a, b) => number | false`. Strings use natural
@@ -82,7 +86,19 @@ export function View(props: RendererProps) {
   text cut to a number of lines.
 - **Statuses** — A row's status of several parts (Renamed, Modified) wraps
   between its parts in the Change column, each part whole on its line. The
-  status is laid out even while it fades, so its row keeps its height.
+  status is laid out even while it fades, so its row keeps its height. A table
+  with no room for a column of words takes `statusPlacement="heading"`: each
+  row's change is its icon (`ChangeGlyph`) at the end of its heading cell,
+  inside the button that selects the row, and there is no Change column. The
+  icon's words are its tooltip and what assistive technology hears, so the
+  `status-text` check still reads them, and its room is reserved on every row,
+  so nothing moves as it fades. The default, `column`, is the Change column.
+- **Rendered content** — A cell's plain text (from `value`, or a string from
+  `render`) is a label, centred on its capitals and padded to whole line
+  heights. Content `render` draws itself (an element, a `ValueList`) keeps its
+  own lines; one line of it is still centred on its capitals in its row, in the
+  first column too, so a renderer that wraps a name in an element of its own
+  passes the `label-centring` check without CSS.
 - **Scrolling** — Tables wider than the frame scroll horizontally in their own
   container with the first column frozen (pass `frozen={false}` to let it scroll
   with the rest).

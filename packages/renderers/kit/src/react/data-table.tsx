@@ -60,8 +60,15 @@ export interface DataTableProps<T> {
   columns: readonly DataTableColumn<T>[]
   /** The rows, in their own order (kept while unsorted): the kit's model rows (`model.entities`) or rows like them. */
   rows: readonly TableRow<T>[]
-  /** A comparison: a status column says each row's change in words. */
+  /** A comparison: each row says its change, in a status column by default (`statusPlacement`). */
   comparing?: boolean
+  /**
+   * Where a comparison says each row's change: `column` (the default), in words, in a Change column at the table's
+   * right edge; `heading`, as its icon (`ChangeGlyph`) at the end of the row's heading cell, for a table with no room
+   * for a column of words. The icon's words are its tooltip and what assistive technology hears, and its room is
+   * reserved on every row, so nothing moves as it fades in or out.
+   */
+  statusPlacement?: TableStatusPlacement
   /** Diff mode: both versions at once, changed values as was/now pills and added and removed rows marked. */
   diff?: boolean
   /** The frame's progress, 0 (Before) to 1 (After), outside diff mode: each row shows the version it has reached. */
@@ -117,6 +124,9 @@ export interface DataTableProps<T> {
   group?: (row: TableRow<T>) => TableRowGroup | undefined
 }
 
+/** Where a `DataTable` says each row's change in a comparison (`statusPlacement`). */
+export type TableStatusPlacement = 'column' | 'heading'
+
 /** A row's group in a `DataTable` (`group`). */
 export interface TableRowGroup {
   /** Stable within the table: the rows with one key are one group. */
@@ -161,8 +171,8 @@ const entryKeys: Record<TableEntry<unknown>['type'], (key: string) => string> = 
   group: key => `group:${key}`,
 }
 
-/** The table's columns as assistive technology counts them: its own, and the Change column while comparing. */
-const columnCount = (columns: readonly unknown[], comparing: boolean) => columns.length + Number(comparing)
+/** The table's columns as assistive technology counts them: its own, and the Change column when it has one. */
+const columnCount = (columns: readonly unknown[], statusColumn: boolean) => columns.length + Number(statusColumn)
 
 /**
  * The widest a fitted column grows before its cells wrap between their words (`--pk-table-fit-max`, table.css): a long
@@ -247,6 +257,7 @@ export function DataTable<T>({
   columns,
   rows,
   comparing = false,
+  statusPlacement = 'column',
   diff = false,
   progress = 1,
   rowProgress,
@@ -284,7 +295,10 @@ export function DataTable<T>({
     return keptBeyondScope(listed, row => row.id, scope.shown)
   }, [entries, scope])
   useScopeKept(scope, kept)
-  const template = tableTracks(columns, comparing)
+  // A comparison says each row's change in the Change column, or at the end of the row's heading.
+  const statusColumn = comparing && statusPlacement === 'column'
+  const headingStatus = comparing && statusPlacement === 'heading'
+  const template = tableTracks(columns, statusColumn)
   const sorted = sort && columns.some(column => column.id === sort.column && isSortable(column)) ? sort : null
   return (
     <div className="pk-table-frame">
@@ -331,7 +345,7 @@ export function DataTable<T>({
                 </div>
               )
             })}
-            {comparing && (
+            {statusColumn && (
               <div role="columnheader" className="pk-table-cell pk-table-heading pk-table-status">
                 <span className="pk-table-text pk-label">Change</span>
               </div>
@@ -344,7 +358,7 @@ export function DataTable<T>({
                 <GroupHeading
                   key={entryKeys.group(entry.key)}
                   label={entry.label}
-                  span={columnCount(columns, comparing)}
+                  span={columnCount(columns, statusColumn)}
                   presence={presence}
                 />
               )
@@ -368,7 +382,8 @@ export function DataTable<T>({
                 key={entryKeys.item(entry.item.id)}
                 row={entry.item}
                 columns={columns}
-                comparing={comparing}
+                statusColumn={statusColumn}
+                headingStatus={headingStatus}
                 diff={diff}
                 progress={rowProgress ? rowProgress(entry.item) : progress}
                 emphasis={emphasis ? emphasis(entry.item) : 0}

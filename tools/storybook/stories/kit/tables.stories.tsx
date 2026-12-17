@@ -6,7 +6,8 @@ import {KitPanels, type KitView} from '../../src/kit-panels.js'
 /**
  * The renderer kit's `DataTable` as a renderer frame draws it, light and dark, in the diff and in each held pane of
  * side by side: a column of value lists that wraps within the width the table has to spare (`wrap`), so the columns
- * after it stay in view, and rows in groups (`group`), each group's heading once above its rows.
+ * after it stay in view; rows in groups (`group`), each group's heading once above its rows; and each row's status as
+ * an icon at the end of its heading (`statusPlacement="heading"`) in place of the Change column.
  */
 const meta = {
   title: 'Renderer kit/Tables',
@@ -140,6 +141,75 @@ export const RowGroups: Story = {
             emphasis={() => 1}
             group={grantOf}
             noun="clauses"
+          />
+        </Group>
+      )}
+    />
+  ),
+}
+
+interface Route {
+  method: string
+  path: string
+  handler: string
+  auth: string
+}
+
+/**
+ * Routes, each row standing for its route and the relationship to its handler (`aliases`), so the host's selection of
+ * either finds the row.
+ */
+const routeRows: TableRow<Route>[] = [
+  {
+    id: 'route:get-orders',
+    aliases: ['handles:get-orders'],
+    before: {method: 'GET', path: '/orders', handler: 'OrdersController#index', auth: 'Session'},
+    after: {method: 'GET', path: '/orders', handler: 'OrdersController#index', auth: 'Token'},
+    status: 'modified',
+  },
+  {
+    id: 'route:get-order',
+    aliases: ['handles:get-order'],
+    before: {method: 'GET', path: '/orders/{id}', handler: 'OrdersController#show', auth: 'Session'},
+    after: {method: 'GET', path: '/orders/{id}', handler: 'OrdersController#show', auth: 'Session'},
+    status: 'unchanged',
+  },
+  {
+    id: 'route:post-refund',
+    aliases: ['handles:post-refund'],
+    after: {method: 'POST', path: '/orders/{id}/refunds', handler: 'RefundsController#create', auth: 'Token'},
+    status: 'added',
+  },
+  {
+    id: 'route:delete-order',
+    aliases: ['handles:delete-order'],
+    before: {method: 'DELETE', path: '/orders/{id}', handler: 'OrdersController#destroy', auth: 'Session'},
+    status: 'removed',
+  },
+]
+const routeColumns: DataTableColumn<Route>[] = [
+  {id: 'route', label: 'Route', value: route => `${route.method} ${route.path}`, font: 'code'},
+  {id: 'handler', label: 'Handler', value: route => route.handler, font: 'code'},
+  {id: 'auth', label: 'Auth', value: route => route.auth},
+]
+
+export const HeadingStatus: Story = {
+  name: "Each row's status in its heading",
+  render: () => (
+    <KitPanels
+      views={views}
+      render={view => (
+        <Group title="Routes">
+          <DataTable
+            label="Routes"
+            columns={routeColumns}
+            rows={view === 'diff' ? routeRows : routeRows.filter(row => (view === 'before' ? row.before : row.after) !== undefined)}
+            comparing
+            statusPlacement="heading"
+            diff={view === 'diff'}
+            progress={progressOf[view]}
+            emphasis={() => 1}
+            onSelect={() => undefined}
           />
         </Group>
       )}

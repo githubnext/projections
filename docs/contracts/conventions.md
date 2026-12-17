@@ -44,9 +44,10 @@ definition that names one fails to load. Sections only ever gain fields.
 The schema is published at
 `https://schemas.projections.githubnext.com/conventions/v0.json`
 ([reference](../reference/schemas/conventions.md)). Its root is the union of the
-sections; each built-in's own sections are a `$defs` entry named for it, which
-the [definition schema](../reference/schemas/definition.md) applies to a
-definition that names the built-in, so an editor completes and checks them.
+sections. A built-in that adopts conventions adds its own sections as a `$defs`
+entry named for it, which the
+[definition schema](../reference/schemas/definition.md) applies to a definition
+that names the built-in, so an editor completes and checks them.
 
 ### When a definition loads
 

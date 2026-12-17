@@ -20,6 +20,15 @@ The two lists aligned item by item, in order: a longest common subsequence of eq
 removed (Before's) or added (After's), a stretch's removed items before its added ones. Lists longer than `limit`
 (`listDiffMaxItems` by default) are aligned only where they start and end alike.
 
+### `alignSplines`
+
+```ts
+alignSplines(before: Spline, after: Spline): [Spline, Spline]
+```
+
+Two chains split into the same number of segments that correspond by position along each route (see `align`), so
+each control point of one has its counterpart in the other: the same curves, ready to interpolate point by point.
+
 ### `architectureIcon`
 
 ```ts
@@ -360,6 +369,14 @@ boundedLegend(legend: RendererLegend): RendererLegend
 Fits a legend to the protocol's bounds: labels are clipped, and past
 `rendererLimits.legendItems` the remainder folds into one "N more" item.
 
+### `boxAround`
+
+```ts
+boxAround(a: FaceBox, b: FaceBox): FaceBox
+```
+
+The box around two boxes: what a box moving and resizing steadily from one to the other sweeps.
+
 ### `boxEdge`
 
 ```ts
@@ -426,6 +443,14 @@ The S a downward `boxEdge` arrow turns on (its band and middle, see
 `sTurn`), for spreading arrows that share a gap onto separate tracks
 (`routeTracks`) before routing them. Undefined unless the arrow leaves a
 card's bottom for another's top.
+
+### `boxTravel`
+
+```ts
+boxTravel(a: FaceBox, b: FaceBox): number
+```
+
+How far any edge of a box moves, both axes together, from `a` to `b`: its corner's move and its change of size.
 
 ### `busiestWindow`
 
@@ -3024,6 +3049,17 @@ A table's rows in groups (`DataTable`'s `group`): each group where its first row
 that order too, so a sort orders the rows within each group and never splits one. Rows of no group (`undefined`)
 form one group of their own, first.
 
+### `grownPoint`
+
+```ts
+grownPoint(point: Point, then: Point, now: Point, share: Point): Point
+```
+
+Where a point of a piece only one drawing has is drawn while that piece grows out of an end: its offset from the end
+in that drawing (`then`) kept from where the end is now (`now`), scaled by how far out it has grown on each axis
+(`share`, 0 collapsed onto the end and 1 full size). Every point of a grown piece scales alike, so a run along an
+axis stays along it.
+
 ### `hasIcon`
 
 ```ts
@@ -3282,6 +3318,14 @@ isFold(id: string): boolean
 ```
 
 Whether an item is a fold of left-out parts (`scopedModel` with `parts: 'fold'`), which opens with `ScopeView.expand`.
+
+### `isGrown`
+
+```ts
+isGrown<T>(slot: MorphSlot<T>): slot is "head" | "tail"
+```
+
+Whether a slot holds an end's placeholder rather than a piece of the drawing's own.
 
 ### `isIdenticalGroup`
 
@@ -3689,6 +3733,22 @@ type LegendShape = "circle" | "dashed" | "dotted" | "line" | "square"
 
 One of `legendShapes`: a filled `square` or `circle`, or a solid, `dashed` or `dotted` stroke for relationships.
 
+### `lerpBox`
+
+```ts
+lerpBox(a: FaceBox, b: FaceBox, mix: number): FaceBox
+```
+
+A box `mix` of the way from `a` to `b`.
+
+### `lerpPoint`
+
+```ts
+lerpPoint(a: Point, b: Point, mix: number): Point
+```
+
+A point `mix` of the way from `a` to `b`.
+
 ### `lineSpline`
 
 ```ts
@@ -3975,6 +4035,47 @@ Only unambiguous containment-only entities of the boundary kinds (default `modul
 names boundaries that stay boundaries with nothing left in them (a transition keeps its union's, so a module
 emptied by removals stays a boundary rather than turning into a card).
 
+### `MorphCard`
+
+```ts
+interface MorphCard
+```
+
+A card a morphing route must keep clear of.
+
+| Member | Signature | Description |
+|---|---|---|
+| `at` | `at: (mix: number) => FaceBox` | Its box `mix` of the way through the move. |
+| `own` | `own: boolean` | Whether the route runs from or to it: its ports sit on its edges, so it is checked without a margin, inset instead. |
+| `shown` | `shown?: (mix: number) => boolean` | Whether it is drawn `mix` of the way through the move (one that isn't is never in the way); drawn throughout if absent. |
+| `swept` | `swept: FaceBox` | The box its box sweeps over the whole move (moving and resizing steadily, the box around its two ends). |
+| `travel` | `travel: number` | How far any of its edges moves over the whole move, both axes together (`boxTravel`). |
+
+### `MorphSlot`
+
+```ts
+type MorphSlot<T> = "head" | "tail" | T
+```
+
+One drawing's piece in a morph: its own, or one only the other drawing has, at the route's start or its end.
+
+### `morphStaysClear`
+
+```ts
+morphStaysClear(route: (mix: number) => Spline, routeTravel: number, cards: Array<MorphCard>): boolean
+```
+
+Whether every frame of a morph (`route`, the drawing `mix` of the way through the move) keeps it out of every card
+drawn then.
+
+Frames are checked so closely that no point of the route moves more than `morphStep` relative to any card between
+two checks (`routeTravel` is how far any of its control points moves over the whole move, each moving steadily from
+one end to the other), and each checked route is sampled at most `morphStep` apart along its length. So every point
+the route passes through between two checks lies within `morphStep` of a sampled point; a check that keeps the
+sampled points that far from every card therefore keeps the whole move clear, corners included, however long it is.
+The route's own two cards are checked inset by `morphClearance` instead: its ports sit on their edges and move with
+them. Only cards the route's hull reaches are sampled against.
+
 ### `motionWindow`
 
 ```ts
@@ -4162,6 +4263,14 @@ otherToken: "color-border-emphasis"
 ```
 
 The neutral color of categories past the palette.
+
+### `padSlots`
+
+```ts
+padSlots<T>(items: Array<T>, head: number, tail: number): Array<MorphSlot<T>>
+```
+
+A drawing's pieces with `head` slots before them and `tail` slots after, for the pieces only the other drawing has.
 
 ### `pairRewords`
 
@@ -4401,6 +4510,14 @@ A point or a vector in drawing units, with y growing downward.
 | `x` | `x: number` | Distance rightward. |
 | `y` | `y: number` | Distance downward. |
 
+### `pointTravel`
+
+```ts
+pointTravel(a: Point, b: Point): number
+```
+
+How far apart two points are along both axes together: at least as far as the straight distance.
+
 ### `polylineCrossings`
 
 ```ts
@@ -4593,6 +4710,15 @@ changes need no reading part: an arrival fades in already emphasized and
 stays so through the hold after its step until the host's endpoint fade, and
 a change that stays is emphasized as it changes. This is the one place
 reading time is decided; renderers never add their own.
+
+### `redrawPresence`
+
+```ts
+redrawPresence(mix: number): number
+```
+
+A redrawn route fades out on its old course, is absent mid-move, and fades in on its new one: what a renderer draws
+for a route no morph carries clear of the cards (see `morphStaysClear`).
 
 ### `refinedNouns`
 

@@ -1,4 +1,4 @@
-import {useId, useState, type ReactNode, type RefObject} from 'react'
+import {useCallback, useId, useState, type ReactNode, type RefObject} from 'react'
 import {Info, X} from 'lucide-react'
 import type {ProjectionController} from '../../projection.js'
 import {noticeKind, shelveNotices, useDismissedNotices, type NoticeBand, type NoticeMemory, type ViewNotice} from '../../notice-memory.js'
@@ -47,7 +47,9 @@ export function useViewNoticeBands({
 }) {
   const {dismissed, dismiss} = useDismissedNotices(memory ?? {key: p.projection.id, storage: 'page'})
   // What assistive technology is told once a band is dismissed, said from inside the workspace (`NoticesMoved`).
-  const [moved, setMoved] = useState('')
+  const [moved, setMovedText] = useState('')
+  // A live region speaks only when its text changes, so the same sentence again gains a no-break space (or loses it).
+  const setMoved = useCallback((said: string) => setMovedText(previous => (previous === said ? `${said}\u00a0` : said)), [])
   const lead = viewAttributionLead(p)
   const informational = [...(canClose ? [] : about), ...viewNotices(p, Boolean(rendererNotice))]
   const all: ViewNotice[] = [

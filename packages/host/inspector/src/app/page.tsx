@@ -1,12 +1,6 @@
 import type {ComponentProps, ComponentType, ReactNode} from 'react'
 import type {Definition, ExtractionDocument, Verification} from '@githubnext/projections-schemas'
-import {
-  ComparisonError,
-  type ComparisonPair,
-  type LoadingStatusProps,
-  type NoticeMemory,
-  type ViewSubject,
-} from '@githubnext/projections-host'
+import {ComparisonError, type ComparisonPair, type LoadingStatusProps, type ViewSubject} from '@githubnext/projections-host'
 import type {ProjectionView} from '@githubnext/projections-host/ui'
 import {Alert, AlertDescription, AlertTitle, Button, cn} from '@githubnext/projections-host/ui/components'
 import {CircleAlert, Inbox, Info, Square, X} from 'lucide-react'
@@ -19,6 +13,7 @@ import type {Artifact} from './artifacts.js'
 import {TrustPrompt} from './cards.js'
 import {partPath} from './definitions.js'
 import {refName} from './revisions.js'
+import {noticeMemoryOf} from '../notices.js'
 import {keyed, presenceLabel, type SubjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
 
 const pathStart = /(?:^|[\s("'\x60])(?:\/|~\/|\.{1,2}\/|[A-Za-z]:\\)/u
@@ -178,6 +173,9 @@ export function presentedPaneLabels(bare: boolean): 'chips' | undefined {
   return bare ? undefined : 'chips'
 }
 
+/** Notices dismissed from a view of no known repository are remembered only while the page is open. */
+const pageOnly = {repository: '', storage: 'page'} as const
+
 /** The projection's view of the presented pair (or one extraction), its selection shown as its frame says (`selectionDetails`). */
 export function PresentedView({
   View,
@@ -192,7 +190,7 @@ export function PresentedView({
   themeTokens,
   notices,
   aboutNotices,
-  noticeMemory,
+  noticeScope = pageOnly,
   banner,
   rendererNotice,
   onOpen,
@@ -219,8 +217,8 @@ export function PresentedView({
   notices: readonly string[]
   /** Notices About this projection keeps from the start (`ProjectionViewProps.aboutNotices`). */
   aboutNotices?: readonly string[]
-  /** Where the view remembers the notices dismissed from it (`ProjectionViewProps.noticeMemory`). */
-  noticeMemory: NoticeMemory
+  /** The repository the view remembers dismissed notices in, and how long (`noticeMemoryOf`); by default none. */
+  noticeScope?: {repository: string; storage: 'local' | 'page'}
   /** A panel under the view's toolbar, such as a side that didn't extract while the other is shown. */
   banner?: ReactNode
   rendererNotice: ComparisonPair['resolution']['notice']
@@ -269,7 +267,7 @@ export function PresentedView({
         {...(themeTokens ? {themeTokens} : {})}
         {...(notices.length ? {notices} : {})}
         {...(aboutNotices && aboutNotices.length > 0 ? {aboutNotices} : {})}
-        noticeMemory={noticeMemory}
+        noticeMemory={noticeMemoryOf(noticeScope.repository, document.projection.id, noticeScope.storage)}
         {...(banner !== undefined ? {banner} : {})}
         {...(pair.outcome.status === 'compared' ? {comparator: pair.outcome.result.comparator} : {})}
         {...(onOpen ? {onOpen} : {})}

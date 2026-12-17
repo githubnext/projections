@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {failureMessage, missingInputNotice, missingInputNotices, noticesAbout, reported} from '../dist/ui/notices.js'
+import {failureMessage, missingInputNotice, missingInputNotices, noticeMemoryOf, noticesAbout, reported} from '../dist/ui/notices.js'
 import {FailureCard} from '../dist/ui/app/cards.js'
 import {subjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
 
@@ -130,4 +130,10 @@ test("a pull request's page keeps the notice naming the saved sides in About thi
   assert.deepEqual(noticesAbout([sides, other], true), {notices: [other], aboutNotices: [sides]})
   // Anywhere else it is a band, as every notice is.
   assert.deepEqual(noticesAbout([sides, other], false), {notices: [sides, other]})
+})
+
+test("dismissed notices are remembered under the shown document's projection, and a view without a repository shares none", () => {
+  assert.deepEqual(noticeMemoryOf('repo', 'deps', 'local'), {key: 'inspector:repo:deps', storage: 'local'})
+  assert.notDeepEqual(noticeMemoryOf('repo', 'deps', 'local'), noticeMemoryOf('repo', 'api', 'local'))
+  assert.equal(noticeMemoryOf('', 'deps', 'local').storage, 'page')
 })

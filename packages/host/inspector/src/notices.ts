@@ -1,4 +1,5 @@
 import {extractionPresence, presenceChange, type ExtractionDocument} from '@githubnext/projections-schemas'
+import type {NoticeMemory} from '@githubnext/projections-host'
 import {noticeNamed, shortCommit} from './constants.js'
 
 /**
@@ -194,5 +195,11 @@ export function noticesAbout(notices: readonly string[], revisionsNamed: boolean
   return {notices: notices.filter(notice => !about.includes(notice)), ...(about.length ? {aboutNotices: about} : {})}
 }
 
-/** Where a repository's projection remembers the notices dismissed from its view (`ProjectionViewProps.noticeMemory`). */
-export const noticeMemoryKey = (repository: string, projection: string) => `inspector:${repository}:${projection}`
+/**
+ * Where the view of a shown document remembers the notices dismissed from it (`ProjectionViewProps.noticeMemory`):
+ * under its repository and its own projection's ID, as `storage` says. A view whose repository is unknown (a saved
+ * document opened without a runner) remembers them only while the page is open, so it shares nothing with another.
+ */
+export function noticeMemoryOf(repository: string, projection: string, storage: 'local' | 'page'): NoticeMemory {
+  return {key: `inspector:${repository}:${projection}`, storage: repository ? storage : 'page'}
+}

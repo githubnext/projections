@@ -9,11 +9,14 @@ use std::time::{Duration, Instant};
 const ALLOCATE: &str = "PROJECTIONS_TEST_ALLOCATE";
 const MIB: u64 = 1024 * 1024;
 
-/// The child: with [`ALLOCATE`] set, it fills memory a chunk at a time, as a runaway hook would, then waits.
+/// The child: with [`ALLOCATE`] set, it fills memory a chunk at a time, as a runaway hook would, then waits; without,
+/// it holds little and exits after a few of the watch's samples.
 #[test]
 #[ignore = "the child the memory ceiling tests start"]
 fn allocates() {
     if std::env::var_os(ALLOCATE).is_none() {
+        // Alive for several of the watch's samples, so the test within its ceiling is measured too.
+        std::thread::sleep(Duration::from_millis(200));
         return;
     }
     let mut held: Vec<Vec<u8>> = Vec::new();

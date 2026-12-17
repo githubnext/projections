@@ -319,6 +319,7 @@ mod tests {
         assert_eq!(size("match(x, {'a': 1, 'b': 2}, 0)"), 2 * (1 + 2) + 5 + 1 + 1);
         // A method, or a `match` without its three arguments, isn't a macro.
         assert_eq!(size("x.cond({'a': 1}, 0)"), 6);
+        assert_eq!(size("x.match(y, {'a': 1}, 0)"), 7);
         assert_eq!(size("match(x, {'a': 1})"), 5);
         // A `cond` is a conditional per entry around its default (7 nodes here); a `collect` a conditional, a list and an
         // empty list per entry, joined by `+` (11). The estimate also counts the map each drops, as an upper bound.

@@ -389,7 +389,7 @@ test('the diff renders every change with its status footer and signature diff, a
 })
 
 test("a route's pill takes its own change in the diff, and a method alone changed is the kit's change pills", async () => {
-  const route = (id, label, signature) => ({id, kind: 'route', label, data: {signature}})
+  const route = (id, label, signature) => ({id, kind: 'route', label, data: {signature, verbs: [label.split(' ')[0]]}})
   const model = await comparison(
     api([
       route('root', 'GET /', 'storefront#index'),
@@ -411,6 +411,8 @@ test("a route's pill takes its own change in the diff, and a method alone change
   assert.match(rows.update, /<del class="pk-http-verb" data-method="PUT" data-change="removed">/u)
   assert.match(rows.update, /<ins class="pk-http-verb" data-method="PATCH" data-change="added">/u)
   assert.doesNotMatch(rows.update, /Previously/u)
+  // Nor is it said again among the row's other changes (Rails' `verbs: PUT → PATCH`).
+  assert.doesNotMatch(rows.update, /api-data-changes/u)
   // A held pane shows its own side as it is: no change on any pill, and the method that side has.
   const pane = rowsOf(render(props(model, {progress: 0})))
   assert.doesNotMatch(

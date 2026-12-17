@@ -1,5 +1,5 @@
 // A declaration's name as its row draws it: the button that selects it.
-import {useId, type CSSProperties, type HTMLAttributes} from 'react'
+import {useId, type HTMLAttributes} from 'react'
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import {BreakableText, HttpMethod} from '@githubnext/projections-renderer-kit/react'
 
@@ -17,9 +17,9 @@ import {BreakableText, HttpMethod} from '@githubnext/projections-renderer-kit/re
  * A route's name (`method`, `routeMethod`) leads with its method in the kit's pill (`HttpMethod`), beside the button
  * rather than in it, so a name cut at its start never cuts the method; the button shows its path, and is named by the
  * pill and its path together (`aria-labelledby`), so it is still the whole name it shows (`GET /pets`, not `/pets`).
- * In the diff the pill takes its row's change (`change`), as the kit's pill takes the card it stands on: green on an
- * added route, red and struck through on a removed one, fading with the row's `emphasis`. A route whose method alone
- * changed (`was`) shows the kit's change pills, the old method struck through, an arrow, then the new.
+ * In the diff the pill shows its route's own change (`change`) as the row's other changed values do: green on an added
+ * route, red and struck through on a removed one. A route whose method alone changed (`was`) shows the kit's change
+ * pills, the old method struck through, an arrow, then the new.
  */
 export function DeclarationName({
   label,
@@ -27,7 +27,6 @@ export function DeclarationName({
   shown,
   method,
   change,
-  emphasis,
   was,
   select,
   onClick,
@@ -39,8 +38,6 @@ export function DeclarationName({
   method?: string | undefined
   /** The route's own change in the diff, which its pill takes; none elsewhere. */
   change?: 'added' | 'removed' | undefined
-  /** How strongly its change shows, 0 to 1 (the row's emphasis). */
-  emphasis?: number | undefined
   /** The method it had, where its method alone changed: drawn as the kit's change pills (`HttpMethod`'s `was`). */
   was?: string | undefined
   /** The SDK's selection attributes (`useSelectControl`). */
@@ -55,9 +52,7 @@ export function DeclarationName({
         <span
           className="api-route-method"
           id={`${id}-method`}
-          {...(change
-            ? {'data-route-change': change, 'data-change-hue': change, style: {'--emphasis': emphasis ?? 1} as CSSProperties}
-            : {})}
+          {...(change ? {'data-route-change': change, 'data-change-hue': change} : {})}
         >
           <HttpMethod method={method} was={was} />
         </span>{' '}

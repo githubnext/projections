@@ -33,7 +33,8 @@ import {
 import {comparisonNames, comparisonRows, compactRows, declarationLimit, declarationNoun, limitEntries, revisionRows} from './model.js'
 import {apiSection, declarationSections, rowSection, sectionOrder, type SectionId} from './sections.js'
 import {sectionCount} from './section-count.js'
-import {routeMethod, routePill, sharedRoutePrefix} from './routes.js'
+import {routeMethod, sharedRoutePrefix} from './routes.js'
+import {plainPill, routePill, showsPreviousLabel, type RoutePill} from './route-pill.js'
 import {rowNames, type Names} from './row-names.js'
 import {breakingFirst, compatibilityOf, reasonText, type Compatibility} from './compatibility.js'
 import type {Side} from './signature.js'
@@ -105,6 +106,7 @@ function Declaration({
   row,
   entity,
   previous,
+  pill = plainPill,
   emphasis,
   comparing,
   selected,
@@ -122,6 +124,8 @@ function Declaration({
   row: EntityChange<Entity>
   entity: Entity
   previous?: Entity | undefined
+  /** What its route's method pill shows in the diff (`routePill`). */
+  pill?: RoutePill
   emphasis: number
   comparing: boolean
   selected: boolean
@@ -149,8 +153,7 @@ function Declaration({
   // A declaration is one thing the list draws, a change when it changed.
   useDrawnItem(isChanged(row))
   const classified = compatibility?.changes.get(row.id)
-  const pill = routes && diff ? routePill(row.status, entity, previous) : {}
-  const relabelled = previous && previous.label !== entity.label && pill.was === undefined
+  const relabelled = showsPreviousLabel(previous, entity, pill)
   const shown = previous ? [previous, entity] : [entity]
   const {ids, qualified, short} = rowNames({entity, previous, side, names, compactNames, compact, routePrefix})
   return (
@@ -178,7 +181,6 @@ function Declaration({
             shown={short}
             method={routes ? routeMethod(short ?? qualified ?? entity.label) : undefined}
             change={pill.change}
-            emphasis={emphasis}
             was={pill.was}
             select={selectControl(selected)}
             onClick={() => onSelect(row.id)}
@@ -386,19 +388,21 @@ export function ApiView(props: RendererProps<typeof accepts>) {
       compact,
     }
     if (diff) {
+      const pill = routePill(item, routes)
       return (
         <Declaration
           key={item.id}
           {...common}
           entity={(item.after ?? item.before)!}
           previous={item.after && item.before}
+          pill={pill}
           emphasis={emphasisOf(item)}
         >
           <div className="api-signature-line">
             <DiffSignature row={item} />
             <Attributes row={item} emphasized={emphasisOf(item) > 0} />
           </div>
-          <DataChanges row={item} emphasis={emphasisOf(item)} />
+          <DataChanges row={item} emphasis={emphasisOf(item)} methods={pill} />
         </Declaration>
       )
     }

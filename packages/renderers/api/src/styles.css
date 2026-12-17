@@ -168,19 +168,13 @@
   height: round(up, 1lh, 1px);
 }
 /*
- * In the diff, a route's pill takes its own change (`data-route-change`, its hue through `data-change-hue`), as the kit's
- * pill takes the card it stands on (surface-chips.css), fading with the row's `--emphasis`: green on an added route; red
- * on a removed one, lighter, its method muted and struck through.
+ * In the diff, a route's pill shows its own change (`data-route-change`, its hue through `data-change-hue`) as the row's
+ * other changed values do: the change region's fill and edge (`--pk-region-fill`, `--pk-region-edge`), as the signature
+ * beside it draws them while highlighting is on. A removed route's method is struck through.
  */
-.api-declaration-head .api-route-method[data-route-change] {
-  --pk-chip-hue: color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis) * 100%), var(--text));
-  --pk-chip-strength: calc(var(--pk-chip-neutral) + (var(--pk-chip-change) - var(--pk-chip-neutral)) * var(--emphasis));
-}
-.api-declaration-head .api-route-method[data-route-change='removed'] {
-  --pk-chip-strength: calc(var(--pk-chip-neutral) + (var(--pk-chip-struck) - var(--pk-chip-neutral)) * var(--emphasis));
-}
-.api-declaration-head .api-route-method[data-route-change='removed'] .pk-http-verb {
-  color: var(--muted);
+[data-highlighting='on'] .api-declaration-head .api-route-method[data-route-change] .pk-http-verb {
+  --pk-verb-fill: var(--pk-region-fill);
+  border-color: var(--pk-region-edge);
 }
 .api-declaration-head .api-route-method[data-route-change='removed'] .pk-http-verb-text {
   text-decoration: line-through;

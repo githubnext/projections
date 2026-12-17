@@ -233,6 +233,79 @@ fn a_hook_can_reach_nothing_beyond_its_values() {
     }
 }
 
+/// An environment that has compiled a hook can still declare helpers; the hook keeps the ones it was compiled with.
+#[test]
+fn an_environment_declares_helpers_after_it_compiles_a_hook() {
+    let model = json!({"name": "Customer", "dbName": "customers", "docs": [], "tags": {}});
+    let environment = Environment::new().helper("first", vec![Ty::String], Ty::String, |args| Ok(args[0].clone()));
+    let early = environment
+        .compile("first(model.name)", "/hook", &scopes()[..1], &Ty::String)
+        .unwrap();
+    let environment = environment.helper("second", vec![Ty::String], Ty::String, |_| Ok(json!("!")));
+    let late = environment
+        .compile("first(model.name) + second(model.name)", "/hook", &scopes()[..1], &Ty::String)
+        .unwrap();
+    let meter = Meter::new(DEFAULT_BUDGET);
+    assert_eq!(early.evaluate(&[("model", &model)], &meter), Ok(json!("Customer")));
+    assert_eq!(late.evaluate(&[("model", &model)], &meter), Ok(json!("Customer!")));
+}
+
+#[test]
+fn a_hook_checked_in_no_scope_doesnt_load() {
+    let failure = Environment::new().compile("1", "/hook", &[], &Ty::Dyn).err().unwrap();
+    assert_eq!((failure[0].code.as_str(), failure[0].path.as_str()), (INVALID, "/hook"));
+}
+
+/// The checker trusts the type a helper declares, so a value of another type fails the hook, naming the helper.
+#[test]
+fn a_helper_returns_the_type_it_declares() {
+    let model = json!({"name": "Customer", "dbName": "customers", "docs": [], "tags": {}});
+    let returning = |returns: Ty, value: Value| {
+        let environment = Environment::new().helper("given", vec![Ty::String], returns, move |_| Ok(value.clone()));
+        let hook = environment.compile("given(model.name)", "/hook", &scopes()[..1], &Ty::Dyn).unwrap();
+        hook.evaluate(&[("model", &model)], &Meter::new(DEFAULT_BUDGET))
+    };
+    for (returns, value) in [
+        (Ty::Int, json!(1)),
+        (Ty::Double, json!(1.5)),
+        (Ty::Null, Value::Null),
+        (list(Ty::Int), json!([1, 2])),
+        (map(Ty::String, Ty::Bool), json!({"a": true})),
+        (record(&[("name", Ty::String)]), json!({"name": "a"})),
+        (Ty::Object("Entity"), json!({"id": "a", "data": {}})),
+    ] {
+        assert_eq!(returning(returns.clone(), value.clone()), Ok(value), "{returns}");
+    }
+    for (returns, value, found) in [
+        (Ty::Int, json!("1"), "a string"),
+        (Ty::Double, json!(1), "an int"),
+        (Ty::String, Value::Null, "null"),
+        (Ty::UInt, json!(1), "an int"),
+        (list(Ty::Int), json!([1, "2"]), "a list"),
+        (map(Ty::String, Ty::Bool), json!({"a": 1}), "a map"),
+        (record(&[("name", Ty::String)]), json!({"name": "a", "more": 1}), "a map"),
+        (record(&[("name", Ty::String)]), json!({"other": "a"}), "a map"),
+        (Ty::Object("Entity"), json!({"id": 1}), "a map"),
+        (Ty::Object("Entity"), json!({"unknown": "a"}), "a map"),
+        (Ty::Object("nothing"), json!({}), "a map"),
+        (Ty::Bool, json!([true]), "a list"),
+    ] {
+        let failure = returning(returns.clone(), value).unwrap_err();
+        assert_eq!(failure[0].code, EVALUATION);
+        let expected = format!("The helper `given` returned {found}, not {returns}");
+        assert!(failure[0].message.contains(&expected), "{}", failure[0].message);
+    }
+    // JSON has no int keys: a hook may count such a map, but a helper can't give one.
+    let keyed = Environment::new().helper("given", vec![Ty::String], map(Ty::Int, Ty::Bool), |_| Ok(json!({})));
+    let hook = keyed.compile("size(given(model.name))", "/hook", &scopes()[..1], &Ty::Int).unwrap();
+    let failure = hook.evaluate(&[("model", &model)], &Meter::new(DEFAULT_BUDGET)).unwrap_err();
+    assert!(
+        failure[0].message.contains("returned a map, not map<int, bool>"),
+        "{}",
+        failure[0].message
+    );
+}
+
 #[test]
 fn a_helper_cant_be_named_for_a_macro() {
     for name in ["collect", "match", "cond", "template"] {

@@ -38,6 +38,7 @@ type Run = dyn Fn(&[Value]) -> Result<Value, String> + Send + Sync;
 
 /// A function an extractor's hooks can call besides CEL's and the standard library's: given its arguments as JSON,
 /// what it returns. It sees only its arguments.
+#[derive(Clone)]
 struct Helper {
     name: &'static str,
     params: Vec<Ty>,
@@ -66,7 +67,8 @@ impl Environment {
     }
 
     /// This environment with a helper named `name`, which takes `params` and returns `returns`: `run` given its
-    /// arguments as JSON. Its name must be an identifier that no CEL or library function has.
+    /// arguments as JSON, which must have the type it declares. Its name must be an identifier that no CEL or library
+    /// function has. Hooks this environment compiled before keep the helpers it had then.
     pub fn helper(
         mut self,
         name: &'static str,
@@ -81,8 +83,7 @@ impl Environment {
                 && !name.contains('.'),
             "a hook helper's name is an identifier no CEL function, library function or macro has: `{name}`"
         );
-        let helpers = Arc::get_mut(&mut self.helpers).expect("helpers are declared before any hook is compiled");
-        helpers.push(Helper {
+        Arc::make_mut(&mut self.helpers).push(Helper {
             name,
             params,
             returns,
@@ -94,8 +95,11 @@ impl Environment {
     /// Compiles the hook `source`, written at `path` (for messages), and checks it in each of `scopes`: the variables
     /// it sees for each kind of item it runs on, by that kind's name. It must return `returns` or null; with `dyn`, any
     /// value that has a JSON form. Every problem is an [`INVALID`] diagnostic at `path`; one that only some of the
-    /// scopes have names them.
+    /// scopes have names them, and a hook checked in none doesn't load.
     pub fn compile(&self, source: &str, path: &str, scopes: &[(&str, Scope)], returns: &Ty) -> Result<Hook, Failure> {
+        if scopes.is_empty() {
+            return Err(fail(INVALID, path, "This hook runs on no kind of item, so nothing can check it"));
+        }
         let expression = crate::rules::expression(source, path, &self.env).map_err(|failure| retag(failure, INVALID))?;
         let mut found: Vec<(String, Vec<&str>)> = Vec::new();
         let mut unreachable = Vec::new();
@@ -187,6 +191,49 @@ fn jsonless(ty: &Ty) -> Option<String> {
         Ty::Map(_, value) => jsonless(value),
         Ty::Record(fields) => fields.values().find_map(jsonless),
         _ => None,
+    }
+}
+
+/// Whether `value`, as a hook reads it, has the type `ty`: a JSON number is an int when it is a whole one that fits,
+/// and a double otherwise, so no helper's value is a uint, bytes, a type or an optional.
+fn conforms(value: &Value, ty: &Ty) -> bool {
+    match (ty, value) {
+        (Ty::Dyn, _) => true,
+        (Ty::Null, Value::Null) | (Ty::Bool, Value::Bool(_)) | (Ty::String, Value::String(_)) => true,
+        (Ty::Int, Value::Number(number)) => number.is_i64(),
+        (Ty::Double, Value::Number(number)) => !number.is_i64(),
+        (Ty::List(item), Value::Array(items)) => items.iter().all(|value| conforms(value, item)),
+        (Ty::Map(key, item), Value::Object(fields)) => {
+            matches!(**key, Ty::String | Ty::Dyn) && fields.values().all(|value| conforms(value, item))
+        }
+        (Ty::Record(declared), Value::Object(fields)) => {
+            declared.len() == fields.len()
+                && declared
+                    .iter()
+                    .all(|(name, ty)| fields.get(name).is_some_and(|value| conforms(value, ty)))
+        }
+        (Ty::Object(name), Value::Object(fields)) => crate::types::fields(name).is_some_and(|declared| {
+            fields.iter().all(|(field, value)| {
+                declared
+                    .iter()
+                    .find(|(name, _)| *name == field.as_str())
+                    .is_some_and(|(_, ty)| conforms(value, ty))
+            })
+        }),
+        _ => false,
+    }
+}
+
+/// What kind of value a hook reads `value` as, for messages.
+fn kind(value: &Value) -> &'static str {
+    match value {
+        Value::Null => "null",
+        Value::Bool(_) => "a bool",
+        Value::Number(number) if number.is_i64() => "an int",
+        Value::Number(_) => "a double",
+        Value::String(_) => "a string",
+        Value::Array(_) => "a list",
+        Value::Object(_) => "a map",
     }
 }
 
@@ -287,11 +334,16 @@ impl Hook {
             }
         }
         for helper in self.helpers.iter() {
-            let (run, meter) = (helper.run.clone(), meter.clone());
-            operator(&mut root, helper.name, move |args: &[Cel]| {
+            let (name, run, returns, meter) = (helper.name, helper.run.clone(), helper.returns.clone(), meter.clone());
+            operator(&mut root, name, move |args: &[Cel]| {
                 charged(&meter, args)?;
                 let args = args.iter().map(to_json).collect::<Result<Vec<_>, _>>()?;
-                run(&args).map(|value| to_cel(&value))
+                let value = run(&args)?;
+                // The checker trusted the type the helper declares: hold it to that.
+                if !conforms(&value, &returns) {
+                    return Err(format!("The helper `{name}` returned {}, not {returns}", kind(&value)));
+                }
+                Ok(to_cel(&value))
             });
         }
         cost::register(&mut root, meter.clone());

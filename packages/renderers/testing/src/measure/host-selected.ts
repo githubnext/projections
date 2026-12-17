@@ -28,12 +28,16 @@ function watch(send: (event: HostSelectionEvent) => void): () => void {
     if (id !== undefined) send({type: 'select', id})
   }
   addEventListener('message', onMessage)
+  let last: string | null | undefined
   const report = () => {
     const id = drawnSelection()
-    if (id !== undefined) send({type: 'drawn', id})
+    if (id === undefined || id === last) return
+    last = id
+    send({type: 'drawn', id})
   }
   const observer = new MutationObserver(report)
-  observer.observe(document.documentElement, {subtree: true, attributes: true, attributeFilter: [selectionAttribute]})
+  // Nodes added and removed too: a renderer can replace its root with one that already says what it shows.
+  observer.observe(document.documentElement, {subtree: true, childList: true, attributes: true, attributeFilter: [selectionAttribute]})
   report()
   return () => {
     removeEventListener('message', onMessage)

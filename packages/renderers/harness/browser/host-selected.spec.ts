@@ -11,7 +11,10 @@ const probe = () => readFileSync(new URL('../../testing/dist/probe.js', import.m
 /** How late the page's renderer draws a selection after it arrives, ms: past the frames that follow it. */
 const lateRender = 120
 
-/** A document with the probe connected (`window.probe`) whose renderer draws a selection `lateRender` ms after it arrives. */
+/**
+ * A document with the probe connected (`window.probe`) whose renderer draws a selection: `lateRender` ms after it arrives
+ * when it `reports` what it shows, else only once the test calls `window.release`.
+ */
 function page(reports: boolean): string {
   return `<!doctype html><html><body><div id="root"${reports ? ' data-projections-selection=""' : ''}></div><script type="module">
     await import('/probe.js')
@@ -27,12 +30,17 @@ function page(reports: boolean): string {
         channel.port1.postMessage({id, call, args})
       })
     window.drawn = null
+    const draw = id => {
+      window.drawn = id
+      if (${reports}) document.getElementById('root').setAttribute('data-projections-selection', id ?? '')
+    }
+    // A renderer that reports draws late; one that doesn't draws only when the test releases it, after the probe answers.
+    let held = null
+    window.release = () => held?.()
     addEventListener('message', ({data}) => {
       if (data?.projections !== 0 || data.type !== 'select') return
-      setTimeout(() => {
-        window.drawn = data.id
-        if (${reports}) document.getElementById('root').setAttribute('data-projections-selection', data.id ?? '')
-      }, ${lateRender})
+      if (${reports}) setTimeout(() => draw(data.id), ${lateRender})
+      else held = () => draw(data.id)
     })
     document.documentElement.dataset.ready = 'true'
   </script></body></html>`
@@ -41,6 +49,7 @@ function page(reports: boolean): string {
 declare global {
   var probe: <T = unknown>(call: string, args?: unknown) => Promise<T>
   var drawn: string | null
+  var release: () => void
 }
 
 async function open(target: Page, reports: boolean): Promise<void> {
@@ -71,7 +80,9 @@ test('a selection the renderer draws late is waited for', async ({page: target})
 
 test('a renderer that never says what it shows is waited for only until the selection arrives', async ({page: target}) => {
   await open(target, false)
-  expect(await selectAndWait(target, 'a'), 'answered before the late render').toBeNull()
+  expect(await selectAndWait(target, 'a'), 'answered before the renderer drew it').toBeNull()
+  await target.evaluate(() => globalThis.release())
+  expect(await target.evaluate(() => globalThis.drawn)).toBe('a')
 })
 
 test('a later call supersedes one still waiting', async ({page: target}) => {

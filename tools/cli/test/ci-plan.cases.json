@@ -89,7 +89,7 @@
       "expect": {
         "renderers": ["graph"],
         "suitesInclude": ["packages/renderers/harness"],
-        "harnessJobs": 13
+        "harnessJobs": 15
       }
     },
     {
@@ -107,7 +107,7 @@
       "expect": {
         "renderers": [],
         "suitesInclude": ["packages/renderers/harness"],
-        "harnessJobs": 13
+        "harnessJobs": 15
       }
     },
     {
@@ -367,7 +367,7 @@
       "files": ["packages/renderers/sdk/src/protocol.ts", "packages/schemas/src/domains.ts", "packages/engine/js/src/index.ts"],
       "expect": {
         "renderers": [],
-        "harnessJobs": 13
+        "harnessJobs": 15
       }
     },
     {

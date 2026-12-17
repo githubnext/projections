@@ -438,6 +438,17 @@
 .pk .pk-table-reserve > * {
   grid-area: 1 / 1;
 }
+/*
+ * A column's rendered content (its `render`, not plain text) is no label: its text is trimmed to its capitals
+ * (`pk-table-text`) but not padded back to whole line heights, so its box is as tall as the capitals, a fraction of a
+ * pixel. Moved to whole pixels as a label or pill is (`pk-pixel-centred`, status.css), it would sit off its centre by up
+ * to a pixel, its capitals low in its row (the label-centring check); it stays exactly centred down the cell instead,
+ * as in the diff. Text has no hard edge for a fraction of a pixel to blur.
+ */
+.pk .pk-table-reserve > .pk-table-text:not(.pk-label) {
+  top: 0;
+  translate: none;
+}
 .pk .pk-table-reserve-other {
   visibility: hidden;
 }

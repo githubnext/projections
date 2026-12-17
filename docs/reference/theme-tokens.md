@@ -277,6 +277,10 @@ never carries meaning alone: it always accompanies its word.
   (extract), two dots sit either side of a dashed divider (compare),
   strokes leave it (render), and three arcs ring it (the rules judge it).
 
+The change kinds, the version changes, the planned actions and `breaking`
+are drawn by Projections in three variants (`iconVariants`, `variantIconNames`):
+filled (a badge, by default), outline (in a ring) and bare (the glyph alone).
+
 The defaults are the default UI's icons, drawn in the text color beside them. Light and dark are the same image.
 
 | Token | Default |

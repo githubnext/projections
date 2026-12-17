@@ -120,7 +120,7 @@ fn helpers(destination: &Path) -> String {
             "../extractors/sdk-go",
             "The Go SDK module, the Go built-ins' programs",
         ),
-        ("helpers/python", "../extractors/django-schema/helper", "The Django helper"),
+        ("helpers/python", "../extractors/django-models/helper", "The Django helper"),
         (
             "helpers/python-public-api",
             "../extractors/python-api/helper",

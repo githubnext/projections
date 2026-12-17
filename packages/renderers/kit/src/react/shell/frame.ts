@@ -84,6 +84,12 @@ export function useSelectable(): boolean {
   return use(Selectable)
 }
 
+/**
+ * The medium the frame is drawn for (`RendererEnvironment.medium`), the SDK's one context, which the host's own views
+ * provide too: `useMedium` reads it, and `Interactive` draws a control or its static form by it.
+ */
+export {Interactive, Medium, useMedium} from '@githubnext/projections-renderer-sdk/react'
+
 export const DiffEmphasis = createContext<number | undefined>(undefined)
 
 /**

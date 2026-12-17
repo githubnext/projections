@@ -13,6 +13,16 @@ struct Location {
     suffix: String,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Comparator {
+    pub(super) since: u64,
+    pub(super) max_bytes: usize,
+    pub(super) max_path_length: usize,
+    pub(super) prefix: String,
+    pub(super) suffix: String,
+}
+
 /// How much one artifact may hold.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -40,6 +50,7 @@ struct Profiles {
 
 #[derive(Deserialize)]
 pub(super) struct Contract {
+    pub(super) comparator: Comparator,
     /// The manifest's path at an artifact's root.
     pub(super) manifest: String,
     /// What a projection ID may be, as an anchored regular expression.
@@ -99,7 +110,8 @@ mod tests {
         }
         assert_eq!(CONTRACT.readable(&serde_json::json!(0)), Some(0));
         assert_eq!(CONTRACT.readable(&serde_json::json!(1)), Some(1));
-        assert_eq!(CONTRACT.readable(&serde_json::json!(2)), None);
+        assert_eq!(CONTRACT.readable(&serde_json::json!(2)), Some(2));
+        assert_eq!(CONTRACT.readable(&serde_json::json!(3)), None);
         assert_eq!(CONTRACT.path("api", "extraction", 1), "projections/api.json");
         assert_eq!(CONTRACT.path("api", "verification", 1), "verifications/api.json");
         // Version 0's verification of `api` is version 0's extraction of `api.verification`: why version 1 exists.

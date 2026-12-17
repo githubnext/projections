@@ -111,6 +111,7 @@ pub fn extract_source(path: &str, source: &str, extensions: &[String]) -> Result
 /// The extraction `passes` make of the document whose text is `source`, read from `path`, and what reading it left
 /// out, with each declaration's evidence at the line of the key that declares it.
 pub fn extract_with(path: &str, source: &str, passes: Passes) -> Result<(Value, Vec<String>)> {
+    passes.check()?;
     let root = parse(path, source)?;
     let source = without_bom(source);
     let lines = if is_json(path, source) {
@@ -170,14 +171,16 @@ pub fn options(definition: &Value) -> Result<Options> {
 /// The extraction `compose(options)` makes of the document the definition names, at the revision `cx` examines: absent,
 /// without declarations, when the revision doesn't have it. What reading it left out is reported as diagnostics.
 pub fn collect(cx: &Context, compose: impl FnOnce(&Options) -> Passes) -> Result<Value> {
-    let path = input(cx.definition(), "document", None)?;
+    let options = options(cx.definition())?;
+    let passes = compose(&options);
+    passes.check()?;
+    let path = options.document.as_str();
     // A revision before the document was added (or after it was removed) has no API.
     if !cx.subject_exists(path)? {
         let metadata = json!({"document": path, "limitations": LIMITATIONS});
         return Ok(extraction("api/v0", vec![], vec![], Some(metadata)));
     }
-    let options = options(cx.definition())?;
-    let (extraction, notes) = extract_with(path, &cx.read_source(path)?, compose(&options))?;
+    let (extraction, notes) = extract_with(path, &cx.read_source(path)?, passes)?;
     for note in notes {
         cx.diagnose(&note);
     }

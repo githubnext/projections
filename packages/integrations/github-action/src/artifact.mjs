@@ -3,6 +3,17 @@
 // profile, its own (`writer`) or a destination's. Nothing here restates a path or a limit.
 import {readFileSync} from 'node:fs'
 import {artifactContract} from './artifact-contract.generated.mjs'
+import {builtinComparators} from './builtin-comparators.generated.mjs'
+
+export const comparatorLayout = artifactContract.comparator
+export const comparatorCopy = digest => `${comparatorLayout.prefix}${digest}${comparatorLayout.suffix}`
+
+/** The custom comparator as named in a saved definition, excluding built-ins. */
+export function comparatorFile(document) {
+  const comparator = document?.provenance?.definition?.comparator
+  if (typeof comparator === 'string') return builtinComparators.includes(comparator) ? undefined : comparator
+  return typeof comparator?.file === 'string' ? comparator.file : undefined
+}
 
 /** The manifest's path at the artifact's root. */
 export const artifactManifest = artifactContract.manifest
@@ -58,6 +69,9 @@ export function artifactProblems(manifest, files, profile) {
   over('The number of projections', manifest.projections.length, profile.projections)
   over('The number of files', files.size, profile.files)
   over(`The manifest, ${artifactManifest},`, files.get(artifactManifest)?.length ?? 0, profile.manifestBytes, size)
+  for (const entry of manifest.comparators ?? []) {
+    over(`The comparator ${entry.path}`, files.get(comparatorCopy(entry.sha256)).length, comparatorLayout.maxBytes, size)
+  }
   for (const entry of manifest.projections) {
     const paths = {extraction: entry.path, verification: entry.verification?.path}
     for (const role of roles) {

@@ -153,6 +153,38 @@ test('the card label wrap rule: a label that may wrap breaks at its own block, w
   assert.equal(cardLabelWrapRoom('x'.repeat(25), room, 26, 3), 26)
 })
 
+test('the card label wrap rule: a card wider than the widest keeps a label that fits on one line, in diff and every progress alike', async () => {
+  const {cardLinesLayout} = await import('../dist/react/graph-canvas/card-lines.js')
+  const {labelGrowth} = await import('../dist/react/graph-canvas/card-growth.js')
+  const room = labelRoom(cardWidthRange.max, false)
+  const flag = 'refund_ledger_keeps_history'
+  assert.ok(flag.length > room)
+  // On a card whose lines hold 39 characters (a graph's shared width, widened by another card's metrics), one line.
+  assert.equal(cardLabelWrapRoom(flag, room, 39, 3), 39)
+  // A label longer than that card holds balances on its width: two lines, not the three the widest card would take.
+  const name = 'Microsoft.Extensions.DependencyInjection.Abstractions'
+  assert.equal(cardLabelLines(name, cardLabelWrapRoom(name, room, 39, 3), 3).length, 2)
+  assert.equal(cardLabelLines(name, cardLabelWrapRoom(name, room, room, 3), 3).length, 3)
+  const drawing = {props: {textScale: 1}, kindOf: () => undefined}
+  for (const label of [flag, name, '@rspack/plugin-react-refresh']) {
+    const row = {id: 'a', after: {id: 'a', kind: 'flag', label}}
+    for (const width of [148, 216, 260, 330]) {
+      const diff = diffCardText({...row, kind: {text: 'Flag'}, width})
+        .lines.filter(line => line.className.startsWith('node-label'))
+        .map(line => line.spans.map(span => span.text).join(''))
+      const text = cardLinesLayout({...row, local: 1, width, height: 60}, row.after, drawing, false)
+      // A diff card wraps a label whole however many lines it takes; the other modes cut it after `titleLines`.
+      if (diff.length > titleLines) continue
+      // Diff and the other modes break the label alike, and the layout grows the card for exactly those lines.
+      assert.deepEqual(text.shown, diff, `${label} on a card ${width} wide`)
+      const grown = labelGrowth([row], {}, new Map([['a', width]]), 1, () => 0)?.get('a') ?? 0
+      assert.equal(grown, (diff.length - 1) * cardTextMetrics.labelLine)
+      // Where a card holds it, one line.
+      if (label.length <= labelRoom(width, false)) assert.deepEqual(diff, [label])
+    }
+  }
+})
+
 test('text cut short keeps its start, a kind line too', () => {
   assert.equal(cutText('payments', 20), 'payments')
   assert.equal(cutText('@typescript-eslint/eslint-plugin', 12), '@typescript…')
@@ -347,7 +379,46 @@ test('header metrics reserve stable slots and show a struck old value, arrow and
   const markup = renderToStaticMarkup(createElement(HeaderMetrics, {text, diff: true, local: 1}))
   assert.match(markup, /data-card-icon="flask-conical"/u)
   assert.match(markup, /pk-svg-was[^>]*>1200<\/tspan><tspan[^>]*>\s*→\s*<\/tspan><tspan class="pk-svg-now"[^>]*>8<\/tspan> lines/u)
-  assert.match(markup, /text-anchor="start">2 tests/u)
+  assert.match(markup, /text-anchor="end">2 tests/u)
+})
+
+test("the last header metric ends at the card's right text inset, with or without a glyph, in the diff and while scrubbing", async () => {
+  const {createElement} = await import('react')
+  const {renderToStaticMarkup} = await import('react-dom/server')
+  const {cardLinesLayout} = await import('../dist/react/graph-canvas/card-lines.js')
+  const {HeaderMetrics} = await import('../dist/react/graph-canvas/header-metrics.js')
+  const {placeMetrics} = await import('../dist/card-metrics.js')
+  const before = one({data: {lines: '1K', tests: 0}}).after
+  const after = one({data: {lines: '1.1K', tests: 0}}).after
+  const row = {before, after}
+  const glyphs = {lines: undefined, tests: 'flask-conical'}
+  for (const last of ['tests', 'lines']) {
+    const order = last === 'tests' ? ['lines', 'tests'] : ['tests', 'lines']
+    const metrics = item => order.map(field => ({value: item.data[field], unit: field, icon: glyphs[field]}))
+    const drawing = {props: {metrics, textScale: 1}, kindOf: () => undefined}
+    const width = 320
+    const inset = width / 2 - cardTextMetrics.inset
+    for (const [diff, local] of [
+      [true, 1],
+      [false, 0],
+      [false, 0.5],
+      [false, 1],
+    ]) {
+      const text = cardLinesLayout({...row, local, width, height: 60}, after, drawing, diff)
+      const markup = renderToStaticMarkup(createElement(HeaderMetrics, {text, diff, local}))
+      const groups = markup.split('<g data-card-metric=').slice(1)
+      const anchors = [...groups.at(-1).matchAll(/<text[^>]* x="([^"]+)"[^>]* text-anchor="([^"]+)"/gu)]
+      assert.ok(anchors.length > 0, `${last}: no text in ${groups.at(-1)}`)
+      for (const [, x, anchor] of anchors) assert.deepEqual([Number(x), anchor], [inset, 'end'], `${last} last, diff ${diff}, ${local}`)
+    }
+    // Measured widths place the slots, the glyph just before its text, each slot a detail gap from the next.
+    const {slots} = cardLinesLayout({...row, local: 0, width: 320, height: 60}, after, drawing, false).metrics
+    const placed = placeMetrics(slots, 100, [30, 40])
+    assert.equal(placed[1].textRight, 100)
+    assert.equal(placed[1].glyphX, 100 - (40 + (slots[1].glyph ? cardIconRoom : 0)))
+    assert.equal(placed[0].textRight, placed[1].glyphX - cardTextMetrics.detailGap)
+    assert.equal(placed[0].glyphX, placed[0].textRight - (30 + (slots[0].glyph ? cardIconRoom : 0)))
+  }
 })
 
 test('sparse metrics sharing a unit retain their field identity and tolerant changes stay neutral', async () => {

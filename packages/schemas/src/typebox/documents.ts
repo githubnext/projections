@@ -2,6 +2,7 @@ import {artifactPathPattern, artifactProjectionIdPattern} from '../artifact.js'
 import {
   attributionParts,
   comparisonSides,
+  maxArtifactComparatorBytes,
   maxArtifactProjections,
   maxBuildOutputFiles,
   maxConfigurationFiles,
@@ -465,12 +466,17 @@ export const ArtifactSubjectSchema = Type.Union([
  * verification at `verificationPath`); or, with no document, why there is none: `not-produced` when the projection's
  * build outputs weren't produced in the run, `error` when it failed.
  */
-function artifactProjection<E extends TSchema, V extends TSchema>(extractionPath: E, verificationPath: V) {
+function artifactProjection<E extends TSchema, V extends TSchema, C extends Record<string, TSchema>>(
+  extractionPath: E,
+  verificationPath: V,
+  extra: C,
+) {
   return Type.Union([
     Closed({
       id: ProjectionId,
       status: Type.Literal('extracted'),
       path: extractionPath,
+      ...extra,
       sha256: ArtifactSha256,
       notices: Type.Optional(Notices),
       verification: Type.Optional(
@@ -503,10 +509,10 @@ function artifactProjection<E extends TSchema, V extends TSchema>(extractionPath
  * The JSON Schema of an `ArtifactProjection` in a version 0 manifest: an extraction at `projections/<id>.json`, its
  * verification beside it; or, with no document, why there is none.
  */
-export const ArtifactProjectionV0Schema = artifactProjection(ArtifactPath, ArtifactPath)
+export const ArtifactProjectionV0Schema = artifactProjection(ArtifactPath, ArtifactPath, {})
 
 /** A manifest of `version`, whose projection entries are `projection`: the producer, repository, run, subject and `trust`. */
-function artifactManifest<V extends 0 | 1, P extends TSchema>(version: V, projection: P) {
+function artifactManifest<V extends 0 | 1 | 2, P extends TSchema, C extends Record<string, TSchema>>(version: V, projection: P, extra: C) {
   return Closed(
     {
       format: Type.Literal('projections.artifact'),
@@ -525,6 +531,7 @@ function artifactManifest<V extends 0 | 1, P extends TSchema>(version: V, projec
         description: 'Whether the workflow author passed `--trust`, allowing extractors that run repository code.',
       }),
       projections: Type.Array(projection, {maxItems: maxArtifactProjections}),
+      ...extra,
     },
     {
       description:
@@ -535,9 +542,9 @@ function artifactManifest<V extends 0 | 1, P extends TSchema>(version: V, projec
 
 /**
  * The JSON Schema of a version 0 `ArtifactManifest`, the root of the published `artifact/v0.json`: the producer,
- * repository, run, subject and `trust`, and at most 60 projections. Still read; writers write version 1.
+ * repository, run, subject and `trust`, and at most 60 projections. Still read for older runs.
  */
-export const ArtifactManifestV0Schema = define(artifact, undefined, artifactManifest(0, ArtifactProjectionV0Schema))
+export const ArtifactManifestV0Schema = define(artifact, undefined, artifactManifest(0, ArtifactProjectionV0Schema, {}))
 
 /** A version 1 manifest's definitions, the root's included, published as `artifact/v1.json`. */
 const defineV1 = <T extends TSchema>(name: string | undefined, schema: T) => define(artifact, name, schema, 1)
@@ -548,11 +555,37 @@ const VerificationPath = defineV1('verification-path', Type.String({pattern: art
  * The JSON Schema of an `ArtifactProjection`: an extraction at `projections/<id>.json`, its verification at
  * `verifications/<id>.json`; or, with no document, why there is none.
  */
-export const ArtifactProjectionSchema = artifactProjection(ExtractionPath, VerificationPath)
+const ArtifactProjectionV1Schema = artifactProjection(ExtractionPath, VerificationPath, {})
 
 /**
  * The JSON Schema of an `ArtifactManifest`, the root of the published `artifact/v1.json`: version 0's, with each
  * document role in its own directory (`projections/<id>.json`, `verifications/<id>.json`), so no two documents share
  * a path and every projection ID fits.
  */
-export const ArtifactManifestSchema = defineV1(undefined, artifactManifest(1, ArtifactProjectionSchema))
+export const ArtifactManifestV1Schema = defineV1(undefined, artifactManifest(1, ArtifactProjectionV1Schema, {}))
+
+const comparatorPath = Type.String({
+  maxLength: maxPathLength,
+  pattern: '^(?![A-Za-z]:)(?:(?!\\.{1,2}/)[^/\\\\\\u0000]+/)*(?:[^/\\\\\\u0000]*\\.)?comparator\\.ya?ml$',
+  description: 'Resolved repository-relative path, the key in comparators. Never used as an archive path.',
+})
+/** A version 2 extraction references its custom comparator by repository path. */
+export const ArtifactProjectionSchema = artifactProjection(ExtractionPath, VerificationPath, {comparator: Type.Optional(comparatorPath)})
+/** Version 2 stores one copy of each distinct comparator at comparators/<sha256>.yaml. */
+export const ArtifactManifestSchema = define(
+  artifact,
+  undefined,
+  artifactManifest(2, ArtifactProjectionSchema, {
+    project: Type.Optional(
+      Type.String({
+        maxLength: maxPathLength,
+        description: 'Nested project directory used in definition digests. Omitted at the repository root.',
+      }),
+    ),
+    comparators: Type.Array(
+      Closed({path: comparatorPath, sha256: ArtifactSha256, bytes: Type.Integer({minimum: 0, maximum: maxArtifactComparatorBytes})}),
+      {maxItems: maxArtifactProjections},
+    ),
+  }),
+  2,
+)

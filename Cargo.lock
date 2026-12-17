@@ -1791,10 +1791,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-django-models"
+version = "0.8.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-django-schema"
 version = "0.8.0"
 dependencies = [
  "anyhow",
+ "projections-extractor-django-models",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",

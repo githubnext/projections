@@ -3,7 +3,8 @@ description: >-
   Compare a pull request's Projections run with the base branch's, from their artifacts alone: find both runs'
   artifacts, check them, compare each projection's saved extractions and draw what the pull request changes, light and
   dark. Uploads the comparison, with its images, as an artifact for the comment and publish commands. Never extracts,
-  checks out or fetches a commit. Needs actions: read, contents: read and pull-requests: read.
+  checks out or fetches a commit. Needs actions: read and pull-requests: read. The base push artifact supplies custom
+  comparators. Allow contents: read for legacy custom comparators or to verify older merge commits and expected-base.
 author: GitHub Next
 branding:
   icon: git-pull-request
@@ -30,6 +31,14 @@ inputs:
       Also export each projection the pull request changes as a self-contained interactive viewer, <id>.html, drawn as
       the images are, and upload them as the <comparison-artifact-name>-html artifact. 'true' exports them.
     default: 'false'
+  apng:
+    description: >-
+      Also record each projection the pull request changes as it plays, from before to after and back, as a looping
+      animated PNG, light and dark (<id>.<theme>.animated.png), drawn as the images are, into the comparison: the
+      publish command commits them and the comment shows them in place of the still images. Off by default: recording
+      takes about a second a frame, a few minutes a projection, and none starts after 15 minutes; each is typically
+      tens to hundreds of KB, a very wide diagram's several MB. 'true' records them; it needs Projections 0.7.0 or later.
+    default: 'false'
   pr-artifacts:
     description: >-
       Also write each projection the pull request changes as a page for the pull request's Artifacts tab, in GitHub's
@@ -55,7 +64,9 @@ outputs:
     description: The pull request's number
     value: ${{ steps.resolve.outputs.number }}
   directory:
-    description: The comparison directory (comparison.json, snapshots.json and the images)
+    description: >-
+      The comparison directory (comparison.json, snapshots.json and the images; with apng, the animated images too,
+      listed in each as the images are)
     value: ${{ steps.render.outputs.directory }}
   notable:
     description: "'true' when the pull request affects a projection, or the base wasn't projected yet"
@@ -103,6 +114,7 @@ runs:
       env:
         PROJECTIONS_INPUTS: ${{ steps.resolve.outputs.directory }}
         INPUT_HTML: ${{ inputs.html }}
+        INPUT_APNG: ${{ inputs.apng }}
         INPUT_PR_ARTIFACTS: ${{ inputs.pr-artifacts }}
         INPUT_MAX_WIDTH: ${{ inputs.max-width }}
       run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/pull-request/render.mjs"

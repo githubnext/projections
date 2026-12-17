@@ -45,11 +45,12 @@ runs from the event and GitHub's API alone, at most 20 for one base branch run,
 the most recently updated first. Each comparison then runs three jobs, each with
 only the permissions it needs:
 
-1. **compare** (`actions: read`, `contents: read`, `pull-requests: read`) finds
-   the pull request run's artifact (its merge commit) and the base branch's push
-   run's artifact for the commit that merge commit merges into, checks each
-   manifest against the run, repository and commits GitHub reports, and skips a
-   run the pull request has moved on from. It compares each projection's saved
+1. **compare** (`actions: read`, `pull-requests: read`, plus `contents: read`
+   for the workflow's merge-parent checks and legacy comparators) finds the pull
+   request run's artifact (its merge commit) and the base branch's push run's
+   artifact for the commit that merge commit merges into, checks each manifest
+   against the run, repository and commits GitHub reports, and skips a run the
+   pull request has moved on from. It compares each projection's saved
    extractions with
    `projections compare --before-extraction … --after-extraction …`, using the
    newer of the two CLI releases that produced them, and draws each changed
@@ -60,9 +61,10 @@ only the permissions it needs:
    the `snapshots-branch` input's dedicated branch (by default
    `projections-snapshots`; empty skips it, and the comment links the comparison
    artifact instead).
-3. **comment** (`pull-requests: write`, and `actions: read` to read the compared
-   run) creates or updates the one sticky comment, or deletes it when the pull
-   request changes no projection.
+3. **comment** (`pull-requests: write`, `actions: read` to read the compared
+   run, and `contents: read` to load the workflow's own actions) creates or
+   updates the one sticky comment, or deletes it when the pull request changes
+   no projection.
 
 So the workflow that runs the Action must run on `push` to the base branch as
 well as on `pull_request`, as [the step](ci.md#the-step) does. When the base
@@ -72,15 +74,12 @@ again before then, the comment says the comparison is out of date: push to the
 pull request or re-run its workflow to compare it with the current base. A pull
 request that changes a projection's definition can't be compared from saved
 extractions, so the comment shows its head alone. A projection with a custom
-comparator is compared with its comparator file as the base commit has it, read
-from the repository through GitHub's API (`contents: read`), never from an
-artifact, which a pull request's run writes; the sandboxed rules interpreter
-runs it, as it does everywhere. So the base's comparator judges the pull
-request, which can't rewrite its own verdict: one that edits the comparator file
-changes the projection's definition, and is shown alone. The path is read from
-the repository's root, so the comment says a projection in a nested project
-(`working-directory`) couldn't be compared: its comparator file isn't in the
-base commit. Custom renderers, which are code, aren't in the artifacts, so each
+comparator uses the verified file from the base branch's push artifact, even for
+a nested project (`working-directory`). The sandboxed rules interpreter runs it.
+A pull request can't rewrite its own verdict: editing the comparator redefines
+the projection, so the comment shows the head alone. For v0/v1 bases only,
+compare reads the path from the repository root at the base commit through
+GitHub's API. Custom renderers, which are code, aren't in the artifacts, so each
 projection is drawn with the built-in renderer for its schema. Because
 `workflow_run` runs the default branch's workflow with the base repository's
 token, and nothing checks out or extracts the pull request, pull requests from
@@ -100,6 +99,41 @@ command's input of the same name. The workflow passes `html` and
 several pull requests, one comparison's), and compare's `cli-path` output names
 the CLI it installed, for later steps of its job.
 
+**Animated comparisons.** With `apng: true` (an input of the workflow and of the
+compare command), compare also records each projection the pull request changes
+as the viewer plays it, from before to after and back, as a looping animated
+PNG, light and dark (`<id>.<theme>.animated.png`), with the same built-in
+renderer, sandbox and `max-width` as the still images. They go where the stills
+go: into the comparison directory and artifact, listed in `comparison.json`
+(each projection's `animations`, `[{theme, path, sha256}]`, like its `images`)
+and in `snapshots.json` (marked `animated: true`), so publish commits them
+beside the stills and its `images` output maps their names to their URLs. The
+comment shows the animation in place of the still image, with a **Still image**
+link under it: one image a projection keeps the comment short, and a reader that
+doesn't play animated PNGs, such as an email client, shows the first frame, the
+before side. A reader who asks for reduced motion sees the light still image in
+place of the animation, whatever their theme. A projection drawn at the head
+alone (new, or redefined) doesn't play, so it stays still. It's off by default
+because it costs time: each theme is a recording of its own, about a second for
+each frame it records at 12 frames a second, so a few minutes a projection. The
+[saved comparison example](../../examples/saved-comparison/README.md), 111
+frames a theme, took four minutes for both on a busy machine. compare starts no
+recording after 15 minutes, so the job finishes with its stills well within its
+30-minute timeout; later projections stay still, with a note. The files are
+small, since each frame after the first holds only what changed: that example's
+are 79 KB and 76 KB, and a 22-job CI graph's 136 frames are 266 KB, though a
+very wide diagram's can be several MB. An animation over the 10 MB publish
+commits of one image, or past the 100 MB it commits at once, stays in the
+artifact, and the comment shows that projection still, saying why. It needs
+Projections 0.7.0 or later: with an older CLI, the comment notes it wasn't
+animated.
+
+**In the Artifacts tab.** With `pr-artifacts: true`, the workflow also publishes
+each projection the pull request changes as a
+[pull request artifact](pull-request-artifacts.md), an interactive viewer in the
+pull request's **Artifacts** tab, and the comment links each one. The comment
+and its images stay as they are.
+
 **Image width.** Each image hugs what it draws, up to the CLI's limit of 4000
 CSS pixels. `max-width` (an input of the workflow and of the compare command)
 caps it, in CSS pixels, scaling wider content down to fit; the workflow's
@@ -108,8 +142,9 @@ images at the comment column's width anyway, so lowering it mainly changes the
 full-size image you get when you click one.
 
 To arrange the jobs yourself, use the commands directly, for example
-`githubnext/projections/compare@v0` in a job with `actions: read`,
-`contents: read` and `pull-requests: read`, then
+`githubnext/projections/compare@v0` in a job with `actions: read`, and
+`pull-requests: read` for the current merge. Add `contents: read` for v0/v1
+custom comparators, historical merges or `expected-base`. Then use
 `githubnext/projections/comment@v0` in a job with `pull-requests: write` (and
 `actions: read` outside `workflow_run`, to read the compared run). Each binds
 the pull request an artifact names to the one GitHub associates with the run,

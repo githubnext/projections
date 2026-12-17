@@ -1,6 +1,6 @@
-import {test as base, expect, type Locator, type Page} from '@playwright/test'
+import {test as base, expect, type BrowserContext, type Locator, type Page} from '@playwright/test'
 import {execFileSync} from 'node:child_process'
-import {mkdtemp, mkdir, rename, writeFile, rm} from 'node:fs/promises'
+import {mkdtemp, mkdir, realpath, rename, writeFile, rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {cli, startHarness, type Harness} from './harness.js'
@@ -901,7 +901,8 @@ test('the snapshot page presents the served document chrome-free and marks when 
   await page.goto(snapshot('progress=0'))
   await expect(html).toHaveAttribute('data-projections-snapshot', 'ready')
   // The card, by its accessible name, shows the before revision's name (not a hidden tooltip with the same text).
-  await expect(page.frameLocator('iframe.ph-frame').getByRole('button', {name: /^Inspect (\S+ )?Legacy inventory,/u})).toBeVisible()
+  // A snapshot's cards aren't buttons: nothing in a picture can be selected, so neither is "Inspect" in their names.
+  await expect(page.frameLocator('iframe.ph-frame').getByLabel(/^(\S+ )?Legacy inventory,/u)).toBeVisible()
   // The graph renderer's diff, one static frame.
   await page.goto(snapshot('mode=diff'))
   await expect(html).toHaveAttribute('data-projections-snapshot', 'ready')
@@ -935,14 +936,107 @@ test("a hugging snapshot marks its content's own width and wraps its summary bar
   const figures = bar.locator('.ph-summary-figures > [data-summary-figure]')
   await expect(figures).toHaveCount(await bar.locator('[data-summary-measure] [data-summary-figure]').count())
   expect((await bar.boundingBox())?.height ?? 0).toBeGreaterThan(40)
-  // Without hugging, the bar keeps one line and moves what doesn't fit into "…".
+  // Without hugging too: an image's bar is drawn for its static medium, where nothing behind "…" could be opened.
   await page.goto(snapshot('mode=diff'))
   await expect(html).toHaveAttribute('data-projections-snapshot', 'ready')
-  await expect(bar.locator('.ph-summary-more')).toHaveCount(1)
+  await expect(bar).toHaveAttribute('data-wrap', '')
+  await expect(bar.locator('.ph-summary-more')).toHaveCount(0)
   // --frame none hugs as a card does: a bare box the capture crops to.
   await page.goto(snapshot('frame=none&hug=1'))
   await expect(html).toHaveAttribute('data-projections-snapshot', 'ready')
   await expect(page.locator('#snapshot[data-frame="none"] [data-snapshot-box] [data-requested-height]')).toHaveCount(1)
+})
+
+/**
+ * A comparison that leaves unchanged services out of the Changes scope, read as a saved document: the Inspector, in
+ * its interactive view and its snapshot page.
+ */
+async function hidingHarness(context: BrowserContext) {
+  // The CLI refuses artifact paths through a symlink, as a temporary directory's can be (macOS's /var).
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'projections-static-medium-')))
+  const service = (id: string, layer = 'Application') => ({id, kind: 'service', label: id, data: {layer}})
+  const unchanged = ['billing', 'catalog', 'search', 'shipping', 'reviews'].map(id => service(id))
+  const extraction = (entities: object[]) => ({protocolVersion: 0, schema: 'architecture/v0', entities, relationships: []})
+  await mkdir(join(directory, '.projections'))
+  await writeFile(
+    join(directory, '.projections/architecture.json'),
+    JSON.stringify({id: 'architecture', title: 'Shop architecture', renderer: 'architecture', extractor: {command: ['node', '-e', '']}}),
+  )
+  // The definition only names the renderer: the comparison is of the two extractions written here.
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...args], {
+      cwd: directory,
+      stdio: 'pipe',
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: 'Static fixture',
+        GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
+        GIT_COMMITTER_NAME: 'Static fixture',
+        GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
+      },
+    })
+  git('init', '--quiet')
+  git('add', '.')
+  git('commit', '--quiet', '-m', 'definition')
+  await writeFile(join(directory, 'before.json'), JSON.stringify(extraction([...unchanged, service('checkout')])))
+  await writeFile(join(directory, 'after.json'), JSON.stringify(extraction([...unchanged, service('checkout', 'Storage')])))
+  const comparison = execFileSync(
+    cli(),
+    [
+      '-C',
+      directory,
+      'compare',
+      '-p',
+      'architecture',
+      '--before-extraction',
+      join(directory, 'before.json'),
+      '--after-extraction',
+      join(directory, 'after.json'),
+      '--json',
+    ],
+    {encoding: 'utf8', env: {PATH: process.env.PATH, LANG: 'C.UTF-8'}, maxBuffer: 8 * 1024 * 1024},
+  )
+  const document = join(directory, 'comparison.json')
+  await writeFile(document, comparison)
+  const harness = await startHarness(context, ['--document', document])
+  return {
+    url: harness.url,
+    close: async () => {
+      await harness.close()
+      await rm(directory, {recursive: true, force: true})
+    },
+  }
+}
+
+test('a snapshot says what the Changes scope hides as one of its figures, with nothing to press; the live view keeps Show all', async ({
+  page,
+  context,
+}) => {
+  const hiding = await hidingHarness(context)
+  try {
+    const bar = page.getByRole('group', {name: 'Summary'})
+    // The interactive view: the words at the bar's end, and Show all beside them.
+    await page.goto(hiding.url)
+    await expect(bar.locator('[data-scope-hidden]')).toContainText('5 unchanged services hidden')
+    await expect(bar.getByRole('button', {name: 'Show all'})).toBeVisible()
+    // The snapshot, drawn for a static medium: the same words, as one more of the summary's figures, and no control at
+    // all, in the host's chrome or in the renderer's frame, which is told its medium and that nothing can be selected.
+    await page.goto(hiding.url.replace('/#', '/?view=snapshot&mode=diff#'))
+    await expect(page.locator('html')).toHaveAttribute('data-projections-snapshot', 'ready')
+    await expect(bar).toHaveAttribute('data-medium', 'static')
+    await expect(bar.locator('.ph-summary-figures > [data-scope-hidden]')).toHaveText('5 unchanged services hidden')
+    await expect(bar.locator('[data-summary-trail] [data-scope-hidden]')).toHaveCount(0)
+    await expect(page.getByRole('button')).toHaveCount(0)
+    await expect(page.getByText('Show all')).toHaveCount(0)
+    const frame = page.locator('iframe.ph-frame').first().contentFrame()
+    await expect(frame.locator('html')).toHaveAttribute('data-medium', 'static')
+    await expect(frame.locator('html')).toHaveAttribute('data-selectable', 'false')
+    // And the renderer takes it at its word: no item is drawn as a button that selects it.
+    await expect(frame.locator('[data-entity-id]').first()).toBeAttached()
+    await expect(frame.locator('button[data-entity-id], [role="button"][data-entity-id], [aria-pressed]')).toHaveCount(0)
+  } finally {
+    await hiding.close()
+  }
 })
 
 test('a renderer that never becomes ready is reported and the built-in views remain usable', async ({page, app}) => {

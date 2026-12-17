@@ -1,4 +1,4 @@
-import type {ColorMode} from '@githubnext/projections-renderer-sdk/protocol'
+import type {ColorMode, RendererMedium} from '@githubnext/projections-renderer-sdk/protocol'
 import {hostTheme, systemColorMode} from '../theme.js'
 import type {Memos} from './memo.js'
 import type {ProjectionOptions} from './types.js'
@@ -7,6 +7,19 @@ const noop = () => undefined
 
 export function locale(): string {
   return typeof navigator === 'undefined' ? 'en' : navigator.language || 'en'
+}
+
+/**
+ * Whether anything can be selected in the view: unless its options say not (`ProjectionOptions.selectable`), and never in
+ * a static medium, where nobody can point at anything (`ProjectionOptions.medium`).
+ */
+export function viewSelectable(options: Pick<ProjectionOptions, 'selectable' | 'medium'>): boolean {
+  return options.selectable !== false && options.medium !== 'static'
+}
+
+/** The medium the view is drawn for (`ProjectionOptions.medium`): interactive unless the host says static. */
+export function mediumOf(options: ProjectionOptions): RendererMedium {
+  return options.medium ?? 'interactive'
 }
 
 /** The person's preferences the host follows: a dark color scheme, and reduced motion. */

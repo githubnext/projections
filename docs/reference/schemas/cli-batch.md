@@ -29,6 +29,10 @@ One projection's (or bookmark's) result: its document, or why it failed.
 | `status` | `"extracted"` or `"changed"` or `"unchanged"` or `"head-only"` or `"base-only"` or `"error"` | Yes | `extracted` (show), `changed` or `unchanged` (compared), `head-only` or `base-only` (one revision defines it, shown alone), or `error`. |
 | `projectionId` | [`identifier`](definition.md#identifier) |  | A bookmark's projection, for `bookmark run`, whose `id` is the bookmark's. |
 | `extraction` | [Projections saved extraction](extraction-document.md) |  |  |
+| `comparator` | object |  |  |
+| `comparator.path` | string | Yes |  |
+| `comparator.project` | string |  |  |
+| `comparator.rules` | string | Yes | Base64 of the comparator at the projected revision. |
 | `comparison` | [Projections saved comparison](comparison-document.md) |  |  |
 | `notices` | array of string |  |  |
 | `review` | object |  | The engine's review counts of a comparison. |

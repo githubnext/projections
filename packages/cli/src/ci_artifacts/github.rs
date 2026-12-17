@@ -267,9 +267,14 @@ impl<'a> GitHub<'a> {
     /// says why. An artifact without its manifest fails.
     pub fn download(&self, commit: &str, base: &Path) -> Result<Download> {
         let mut lookups = vec![(commit.to_owned(), false)];
-        // The commit was captured, so it's in the checkout.
-        let parents = self.runner.git_text(&self.root, &["rev-list", "--parents", "-n", "1", commit])?;
-        if let [_, _, head] = parents.split_whitespace().collect::<Vec<_>>()[..] {
+        // An artifact-only comparison can name a commit absent from a shallow clone.
+        if self.runner.resolve(&self.root, commit).is_ok()
+            && let [_, _, head] = self
+                .runner
+                .git_text(&self.root, &["rev-list", "--parents", "-n", "1", commit])?
+                .split_whitespace()
+                .collect::<Vec<_>>()[..]
+        {
             lookups.push((head.to_owned(), true));
         }
         let mut pending = Vec::new();

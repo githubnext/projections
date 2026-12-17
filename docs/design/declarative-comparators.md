@@ -962,23 +962,12 @@ rendering an extraction — hosted views can run them safely, given four decisio
 
 ### Obtaining the comparator file
 
-Hosted views already rerun the default comparator instead of trusting saved
-comparisons. For custom comparators, there are two ways to get the comparator
-file:
-
-- **Fetch from GitHub at the recorded commit** via
-  `GET /repos/{owner}/{repo}/contents/{path}?ref={commit}` using the viewer's
-  token, where `{path}` is the definition's comparator file and `{commit}` is
-  the definition revision (merge base by default, or head under
-  `--definition head`).
-- **Embed a copy in the artifact's comparison document.**
-
-Recommendation: **always fetch, treating any embedded copy strictly as a
-cache.** A PR author controls workflow artifacts, not the merge base. Before
-running anything, the view verifies that the parsed file's canonical digest
-matches `comparator.digest` and both extractions reference the same comparator
-file — failing with `rules-mismatch` on any discrepancy, or `incompatible` if
-restricted YAML parsing or schema validation fails.
+Each run's [v2 artifact](../contracts/saved-documents.md#ci-artifacts) carries
+its comparator files as data. Verify the run and commit, then the file's size
+and full-byte SHA-256 before interpreting it. Only v0 and v1 require a
+repository read at that revision. A missing or damaged v2 copy is an error, not
+permission to substitute the other side's file. The canonical rules digest still
+identifies the comparator when verifying a saved comparison.
 
 ### Base versus head
 
@@ -986,7 +975,7 @@ Choosing whose rules judge a PR follows the same trust rule as definitions: by
 default, the **base** revision's comparator judges both revisions so a PR can't
 rewrite its own verdict:
 
-- The view fetches and runs the **base** rules from the merge base by default.
+- The view runs the **base** rules from the base branch push run by default.
 - If the head modifies, adds, or removes the comparator file, the view displays
   "This pull request changes the comparator file" — letting reviewers inspect
   the readable YAML diff directly — and offers an opt-in switch to view the

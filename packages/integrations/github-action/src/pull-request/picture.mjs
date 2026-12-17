@@ -8,7 +8,8 @@ const attribute = value => String(value).replaceAll('&', '&amp;').replaceAll('"'
  * A projection's images: light, switching to dark with the reader's theme, linked to the full-size light image. With
  * apng, a changed projection whose animated images were published shows them in place of its stills, and links the
  * still under them: one image a projection keeps the comment short, and a reader that doesn't play animated PNGs (an
- * email client, say) shows an animation's first frame, the before side.
+ * email client, say) shows an animation's first frame, the before side. A reader who prefers reduced motion sees the
+ * light still instead.
  */
 export function picture(projection, images) {
   const still = theme => images?.[imageName(projection.id, theme)]
@@ -18,10 +19,13 @@ export function picture(projection, images) {
   const url = animated ? animation : still
   const what = projection.status === 'changed' ? 'what this pull request changes' : 'at the head'
   const alt = `${projection.title ?? projection.id}: ${what}${animated ? ', played from before to after and back' : ''}`
+  // A reader who asks for reduced motion gets the light still in every theme. Its query names no colour scheme: GitHub
+  // turns a source whose query names one on or off by the site's theme alone, dropping the rest of the query.
+  const calm = animated ? `<source media="(prefers-reduced-motion: reduce)" srcset="${attribute(still('light'))}">` : ''
   const dark = url('dark') ? `<source media="(prefers-color-scheme: dark)" srcset="${attribute(url('dark'))}">` : ''
   const lines = [
     '',
-    `<a href="${attribute(still('light'))}"><picture>${dark}<img src="${attribute(url('light'))}" alt="${attribute(alt)}"></picture></a>`,
+    `<a href="${attribute(still('light'))}"><picture>${calm}${dark}<img src="${attribute(url('light'))}" alt="${attribute(alt)}"></picture></a>`,
   ]
   if (animated) lines.push('', `<sub>It plays from before to after and back. <a href="${attribute(still('light'))}">Still image</a></sub>`)
   return lines

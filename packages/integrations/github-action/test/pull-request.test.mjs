@@ -394,8 +394,9 @@ test('the comment shows each changed projection, theme-aware, with its changes, 
   assert.equal(comparisonComment(viewers, {images}), comparisonComment(index, {images}))
   // A URL but no viewers (the comparison exported none) links nothing.
   assert.equal(comparisonComment(index, {images, htmlArtifactUrl: 'https://viewers'}), comparisonComment(index, {images}))
-  // With apng, a changed projection's published animations show in place of its stills, linked to the still; one
-  // without them (unpublished, or not recorded) shows its stills as it did.
+  // With apng, a changed projection's published animations show in place of its stills, linked to the still, and a
+  // reader who prefers reduced motion sees the light still, by a source whose query names no colour scheme (which
+  // GitHub would rewrite by the site's theme); one without them (unpublished, or not recorded) shows its stills as it did.
   const animated = checkIndex({
     ...index,
     projections: index.projections.map(projection =>
@@ -419,7 +420,7 @@ test('the comment shows each changed projection, theme-aware, with its changes, 
   const playing = comparisonComment(animated, {images: animationUrls})
   assert.ok(
     playing.includes(
-      '<a href="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.dark.animated.png"><img src="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.light.animated.png" alt="Teams &lt;script&gt;@everyone: what this pull request changes, played from before to after and back"></picture></a>\n\n<sub>It plays from before to after and back. <a href="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.light.png">Still image</a></sub>',
+      '<a href="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.light.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.light.png"><source media="(prefers-color-scheme: dark)" srcset="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.dark.animated.png"><img src="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.light.animated.png" alt="Teams &lt;script&gt;@everyone: what this pull request changes, played from before to after and back"></picture></a>\n\n<sub>It plays from before to after and back. <a href="https://github.com/octo-org/delivery/raw/1/pull/4/compare/teams.light.png">Still image</a></sub>',
     ),
     playing,
   )

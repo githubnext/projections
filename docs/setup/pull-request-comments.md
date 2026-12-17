@@ -112,10 +112,11 @@ beside the stills and its `images` output maps their names to their URLs. The
 comment shows the animation in place of the still image, with a **Still image**
 link under it: one image a projection keeps the comment short, and a reader that
 doesn't play animated PNGs, such as an email client, shows the first frame, the
-before side. A projection drawn at the head alone (new, or redefined) doesn't
-play, so it stays still. It's off by default because it costs time: each theme
-is a recording of its own, about a second for each frame it records at 12 frames
-a second, so a few minutes a projection. The
+before side. A reader who asks for reduced motion sees the light still image in
+place of the animation, whatever their theme. A projection drawn at the head
+alone (new, or redefined) doesn't play, so it stays still. It's off by default
+because it costs time: each theme is a recording of its own, about a second for
+each frame it records at 12 frames a second, so a few minutes a projection. The
 [saved comparison example](../../examples/saved-comparison/README.md), 111
 frames a theme, took four minutes for both on a busy machine. compare starts no
 recording after 15 minutes, so the job finishes with its stills well within its

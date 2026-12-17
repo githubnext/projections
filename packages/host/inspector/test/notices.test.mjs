@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {failureMessage, missingInputNotice, missingInputNotices, reported} from '../dist/ui/notices.js'
+import {failureMessage, missingInputNotice, missingInputNotices, noticesAbout, reported} from '../dist/ui/notices.js'
 import {FailureCard} from '../dist/ui/app/cards.js'
 import {subjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
 
@@ -121,4 +121,13 @@ test('a failure reports the line that says what went wrong: Node, Python and Rus
     'Extractor prisma-schema: Invalid Prisma schema at schema.prisma:89',
   )
   assert.equal(reported('src/main.rs:3:5\n\n'), undefined)
+})
+
+test("a pull request's page keeps the notice naming the saved sides in About this projection, as it names them itself", () => {
+  const sides =
+    'Compared saved extractions: before is base.json (extracted from commit 3b7252bf9762), after is head.json (extracted from commit 4bc72458a380).'
+  const other = 'The compared revisions define this projection differently: the after revision adds an input.'
+  assert.deepEqual(noticesAbout([sides, other], true), {notices: [other], aboutNotices: [sides]})
+  // Anywhere else it is a band, as every notice is.
+  assert.deepEqual(noticesAbout([sides, other], false), {notices: [sides, other]})
 })

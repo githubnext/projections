@@ -9,7 +9,7 @@ import {HostViews} from './view/host-views.js'
 import {DetailCard} from './detail-card.js'
 import {ComparatorLine, featureOn, spaceTogglesPlayback, type ProjectionFeatures} from './blocks.js'
 import {useViewChoice} from '../view-choice.js'
-import {viewAttributionLead, viewControls, viewLabel, viewNotices} from '../view-model.js'
+import {viewControls, viewLabel} from '../view-model.js'
 import {Alert, AlertDescription} from './components/alert.js'
 import {Button} from './components/button.js'
 import {ScopedRoot} from './components/scoped-root.js'
@@ -20,8 +20,7 @@ import {viewOptions} from './view/options.js'
 import {RendererPaneStatus} from './view/pane-status.js'
 import type {ProjectionViewProps} from './view/props.js'
 import {ViewToolbar} from './view/toolbar.js'
-import {Notices} from './view/notices.js'
-import {AttributionLead} from './view/attribution-lead.js'
+import {NoticeBands, noticeBand, useViewNoticeBands} from './view/notice-bands.js'
 
 /**
  * The host's banner (`banner`), under the toolbar. Host chrome never shows without content: a banner that renders
@@ -29,8 +28,6 @@ import {AttributionLead} from './view/attribution-lead.js'
  * padding never shows as a strip of chrome between the toolbar and the stage.
  */
 const bannerBand = 'ph-banner pj:shrink-0 pj:p-2 pj:empty:hidden'
-/** A notice under the toolbar: a band of the raised surface, edge to edge, ruled off below by a hairline. */
-const band = 'pj:shrink-0 pj:rounded-none pj:border-0 pj:border-b pj:border-divider pj:bg-surface-raised pj:py-2'
 /**
  * The default host UI: one consumer of the headless core (`useProjection`
  * and `ProjectionStage`), built with shadcn/ui components inside a scoped
@@ -60,8 +57,13 @@ function DefaultView({projection: p, props}: {projection: ProjectionController; 
   const active = viewLabel(p, view)
   const controls = viewControls(p, {features, view, ...(props.playbackInViews ? {playbackInViews: props.playbackInViews} : {})})
   const showPlayback = controls.playback
-  const notices = viewNotices(p, Boolean(props.rendererNotice))
-  const attributionLead = viewAttributionLead(p)
+  const notices = useViewNoticeBands({
+    projection: p,
+    rendererNotice: props.rendererNotice,
+    about: props.aboutNotices,
+    memory: props.noticeMemory,
+    closable: on('info'),
+  })
   const workspace = useRef<HTMLDivElement>(null)
   const space = showPlayback ? spaceTogglesPlayback(p) : undefined
   // With a utility area, playback floats over the stage (or the table or text view) instead of taking a toolbar row.
@@ -113,6 +115,7 @@ function DefaultView({projection: p, props}: {projection: ProjectionController; 
         beforeLabel={beforeLabel}
         afterLabel={afterLabel}
         space={space}
+        notices={notices.shelved}
       />
       {Boolean(props.banner) && <div className={bannerBand}>{props.banner}</div>}
       {/* About this projection shows these visibly; they stay mounted for assistive technology and embedders. */}
@@ -124,25 +127,17 @@ function DefaultView({projection: p, props}: {projection: ProjectionController; 
           <ComparatorLine comparator={props.comparator} />
         </div>
       )}
-      {/* What produced the extractions changed besides the code: it qualifies every change, so it leads. */}
-      <AttributionLead lead={attributionLead} className={band} />
-      {props.rendererNotice && (
-        <Alert role="status" className={cn('ph-notice', band)}>
-          <Info className="pj:h-4 pj:w-4" />
-          <AlertDescription>{props.rendererNotice}</AlertDescription>
-        </Alert>
-      )}
-      {notices.length > 0 && (
-        <Alert role={undefined} className={band}>
-          <Info className="pj:h-4 pj:w-4" />
-          <AlertDescription>
-            <Notices notices={notices} />
-          </AlertDescription>
-        </Alert>
-      )}
+      {/*
+        What produced the extractions changed besides the code: it qualifies every change, so it leads. Each band can be
+        dismissed into About this projection, so only while the toolbar offers it.
+      */}
+      <NoticeBands shown={notices.shown} closable={on('info')} dismiss={notices.dismiss} root={root} />
       {comparing && p.scope === 'changes' && p.scopeCounts.changes === 0 && on('changesOnly') && (
         // The icon labels the row of text and its 28px button: centred on that row, not pinned to a text line's top.
-        <Alert role="status" className={cn('ph-no-changes', band, 'pj:*:[svg]:row-span-1 pj:*:[svg]:translate-y-0 pj:*:[svg]:self-center')}>
+        <Alert
+          role="status"
+          className={cn('ph-no-changes', noticeBand, 'pj:*:[svg]:row-span-1 pj:*:[svg]:translate-y-0 pj:*:[svg]:self-center')}
+        >
           <Info className="pj:h-4 pj:w-4" />
           <AlertDescription className="pj:flex pj:flex-wrap pj:items-center pj:gap-x-3 pj:gap-y-1">
             <span>{p.noChanges.sentence}</span>

@@ -1,6 +1,12 @@
 import type {ComponentProps, ComponentType, ReactNode} from 'react'
 import type {Definition, ExtractionDocument, Verification} from '@githubnext/projections-schemas'
-import {ComparisonError, type ComparisonPair, type LoadingStatusProps, type ViewSubject} from '@githubnext/projections-host'
+import {
+  ComparisonError,
+  type ComparisonPair,
+  type LoadingStatusProps,
+  type NoticeMemory,
+  type ViewSubject,
+} from '@githubnext/projections-host'
 import type {ProjectionView} from '@githubnext/projections-host/ui'
 import {Alert, AlertDescription, AlertTitle, Button, cn} from '@githubnext/projections-host/ui/components'
 import {CircleAlert, Inbox, Info, Square, X} from 'lucide-react'
@@ -185,6 +191,8 @@ export function PresentedView({
   colorMode,
   themeTokens,
   notices,
+  aboutNotices,
+  noticeMemory,
   banner,
   rendererNotice,
   onOpen,
@@ -209,6 +217,10 @@ export function PresentedView({
   themeTokens?: Record<string, string> | undefined
   /** The notices shown with the view: the artifact's, or the last job's. */
   notices: readonly string[]
+  /** Notices About this projection keeps from the start (`ProjectionViewProps.aboutNotices`). */
+  aboutNotices?: readonly string[]
+  /** Where the view remembers the notices dismissed from it (`ProjectionViewProps.noticeMemory`). */
+  noticeMemory: NoticeMemory
   /** A panel under the view's toolbar, such as a side that didn't extract while the other is shown. */
   banner?: ReactNode
   rendererNotice: ComparisonPair['resolution']['notice']
@@ -256,6 +268,8 @@ export function PresentedView({
         colorMode={colorMode}
         {...(themeTokens ? {themeTokens} : {})}
         {...(notices.length ? {notices} : {})}
+        {...(aboutNotices && aboutNotices.length > 0 ? {aboutNotices} : {})}
+        noticeMemory={noticeMemory}
         {...(banner !== undefined ? {banner} : {})}
         {...(pair.outcome.status === 'compared' ? {comparator: pair.outcome.result.comparator} : {})}
         {...(onOpen ? {onOpen} : {})}

@@ -119,6 +119,21 @@ and shows the table view instead.
 Both `ProjectionView` and `ComparisonExplorer` also render `notices`, such as
 those carried by a saved comparison document.
 
+Each notice band above the stage (the attribution lead, the renderer notice and
+the informational notices) has a close button while the toolbar offers About
+this projection. Dismissing a band moves its notices to the end of About this
+projection, in the order the bands had them, gives the stage their height and
+moves focus to About this projection's button (or to More, when it holds it). A
+dismissal is remembered by the notice's kind (`noticeKind`: its band and its
+words with commits, paths, file names, numbers and inline code taken out), so
+the same notice about another commit or file stays dismissed. `noticeMemory`
+says for how long: by default only while the page is open, under the
+projection's ID; `{key, storage: 'local'}` keeps it in `localStorage`, for a
+host with preference storage. `aboutNotices` lists notices that belong in About
+this projection from the start, ones that say what the host's own surface
+already says. A host with its own notice UI can use the same memory through
+`useDismissedNotices`, `shelveNotices` and `noticeKind`.
+
 ## Contracts with the native CLI
 
 The Inspector UI (`packages/host/inspector/`) talks to the CLI over the

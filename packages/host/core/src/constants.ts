@@ -214,6 +214,13 @@ export const keyProgressPrecision = 1e6
 export const arrowKeyStep = 0.01
 export const pageKeyStep = 0.1
 
+// notice-memory.ts
+
+/** The most dismissed notice kinds a projection remembers, the latest kept: enough for every band, few enough to stay small. */
+export const rememberedNoticeKinds = 24
+/** The longest a notice kind is, in characters: a notice's text with what varies taken out, cut short past this. */
+export const noticeKindLength = 240
+
 // projections-pane.ts
 
 /** The narrowest a page offers the projections pane at, CSS px: narrower, a pinned pane would crush the stage. */

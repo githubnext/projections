@@ -72,7 +72,7 @@ export function statusLineCounts(
   for (const row of rows) {
     if (classifyChange(row) === 'unchanged') continue
     const parts = props.describeStatus?.(statusNode(row)) ?? statusParts(row)
-    const lines = statusFitLines(parts, widths.get(row.id) ?? cardWidthRange.min, scale)
+    const lines = statusFitLines(parts, widths.get(row.id) ?? cardWidthRange.min, scale, row)
     if (lines > 1) counts.set(row.id, lines)
   }
   return counts.size ? counts : undefined

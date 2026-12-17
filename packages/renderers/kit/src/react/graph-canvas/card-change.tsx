@@ -8,6 +8,7 @@ import {pathPrecision, bandMetrics} from '../../constants.js'
 import {cardCornerRadius, statusBaselineLift} from '../../constants/react.js'
 import {isDrawn} from '../../policy/emphasis.js'
 import {statusExplanation} from '../../svg-status.js'
+import {statusFooterHeight} from './card-growth.js'
 export {cardCornerRadius} from '../../constants/react.js'
 
 /**
@@ -77,7 +78,8 @@ export function CardChangeMarks({
   const explains = !fitted && parts?.some(part => part.explainsChange) === true
   const room = explains ? Math.min(available, bandMetrics.width - 2 * cardTextMetrics.inset) : available
   const rule = bottom - footer
-  const reveal = footer < cardFooterHeight ? `${shape}-footer-${footer}` : undefined
+  // A footer shorter than its status needs (growing in, during playback) shows only what it has grown to.
+  const reveal = footer < statusFooterHeight(fitted ? lines : 1) ? `${shape}-footer-${footer}` : undefined
   const edge = {x: x + inset, y: y + inset, width: width - 2 * inset, height: height - 2 * inset, rx: Math.max(0, cardCornerRadius - inset)}
   return (
     <>

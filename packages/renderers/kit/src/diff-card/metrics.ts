@@ -4,6 +4,7 @@ import type {CardMetrics} from '../card-metrics.js'
 import {changedValueLines, diffCardSpacing} from '../constants.js'
 import type {FieldLine} from '../diff/lines.js'
 import type {StatusFit, StatusPart} from '../emphasis.js'
+import type {StatusChange} from '../svg-status.js'
 
 /**
  * A graph card's text in diff mode, laid out whole. The card is as wide as its
@@ -106,6 +107,8 @@ export interface DiffCardInput {
   status?: readonly StatusPart[] | undefined
   /** How the footer holds an explanation wider than the card (`StatusFit`); cut short by default. */
   statusFit?: StatusFit | undefined
+  /** The row's change, for the volatile marker a fitting footer makes room for (`markerRoom`). */
+  change?: StatusChange | undefined
   /** The theme's extra-small type size over the default 12 (see `GraphCardText.textScale`). */
   textScale?: number | undefined
   /** Room kept free at the right of the kind line, for an expander (see `EntityCard`). */

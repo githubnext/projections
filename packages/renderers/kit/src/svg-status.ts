@@ -118,17 +118,26 @@ export function statusExplanation(parts: readonly StatusPart[] | undefined): str
  * The card width a `fit` status asks for its explanation on one line (0 without one): the explanation and its icon
  * between the footer's insets, rounded up to `step`, at most `statusFitMetrics.widest`.
  */
-export function statusFitWidth(parts: readonly StatusPart[] | undefined, step: number, textScale = 1): number {
+export function statusFitWidth(parts: readonly StatusPart[] | undefined, step: number, textScale = 1, change?: StatusChange): number {
   const label = statusExplanation(parts)
   if (label === undefined) return 0
-  const need = 2 * cardTextMetrics.footerInset + svgIcon + svgIconGap + estimatedStatusWidth(textScale)(label)
+  const need = 2 * cardTextMetrics.footerInset + svgIcon + svgIconGap + markerRoom(change) + estimatedStatusWidth(textScale)(label)
   return Math.min(statusFitMetrics.widest, Math.ceil(need / step) * step)
 }
 
-/** The lines a `fit` status's explanation takes on a card `cardWidth` wide, at most `statusFitMetrics.lines`. */
-export function statusFitLines(parts: readonly StatusPart[] | undefined, cardWidth: number, textScale = 1): number {
+/**
+ * The lines a `fit` status's explanation takes on a card `cardWidth` wide, at most `statusFitMetrics.lines`: all of
+ * them when the estimate overflows them, so the drawn font, narrower than the estimate, has them to fit it whole.
+ */
+export function statusFitLines(parts: readonly StatusPart[] | undefined, cardWidth: number, textScale = 1, change?: StatusChange): number {
   const label = statusExplanation(parts)
   if (label === undefined) return 1
-  const room = cardWidth - 2 * cardTextMetrics.footerInset - svgIcon - svgIconGap
-  return wordLines(label, room, statusFitMetrics.lines, estimatedStatusWidth(textScale)).lines.length
+  const room = cardWidth - 2 * cardTextMetrics.footerInset - svgIcon - svgIconGap - markerRoom(change)
+  const fitted = wordLines(label, room, statusFitMetrics.lines, estimatedStatusWidth(textScale))
+  return fitted.cut ? statusFitMetrics.lines : fitted.lines.length
+}
+
+/** The room the volatile marker takes after a status (`variedBeyond`): none without one. */
+export function markerRoom(change: StatusChange | undefined): number {
+  return change && variedBeyond(change) ? svgIconGap * 2 + svgIcon : 0
 }

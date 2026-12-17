@@ -193,6 +193,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
         fields: fields?.get(row.id),
         status: describeStatus?.(statusNode(row)) ?? statusParts(row),
         statusFit: text.props.statusFit,
+        change: row,
         textScale,
         width,
         reserve: expanderRoom(text.props, row),

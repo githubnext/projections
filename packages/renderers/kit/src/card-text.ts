@@ -276,7 +276,7 @@ export function graphCardWidth(row: EntityChange<Entity>, text: GraphCardText = 
   if (text.comparing) {
     const parts = text.status?.(row) ?? statusParts(row)
     need = Math.max(need, 2 * m.inset + svgStatusWidth(parts, row, scale))
-    if (text.statusFit === 'fit') need = Math.max(need, statusFitWidth(parts, cardWidthStep, scale))
+    if (text.statusFit === 'fit') need = Math.max(need, statusFitWidth(parts, cardWidthStep, scale, row))
   }
   // An icon takes room of its own: the widest card is that much wider, so its text keeps the room it had.
   return Math.min(

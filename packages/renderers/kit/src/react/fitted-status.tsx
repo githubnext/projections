@@ -5,7 +5,7 @@ import type {StatusPart} from '../emphasis.js'
 import {SvgIcon} from './icons.js'
 import {surfaceMark} from '../surfaces.js'
 import {isAnnounced} from '../policy/emphasis.js'
-import {statusIconTop, svgIcon, svgIconGap, wordLines, type StatusChange} from '../svg-status.js'
+import {markerRoom, statusIconTop, svgIcon, svgIconGap, wordLines, type StatusChange} from '../svg-status.js'
 import {statusFitMetrics} from '../constants.js'
 import {textAnchorShare} from '../constants/react.js'
 
@@ -43,8 +43,8 @@ export function FittedStatus({
 }) {
   const lead = svgIcon + svgIconGap
   const marker = variedBeyond(change)
-  // Every line keeps the marker's room, so whichever line it follows, it fits.
-  const markerWidth = marker ? svgIconGap * 2 + svgIcon : 0
+  // Every line keeps the marker's room, as the card was laid out for (`markerRoom`).
+  const markerWidth = markerRoom(change)
   const drawn = room === undefined ? {lines: [part.label], cut: false} : wordLines(part.label, room - lead - markerWidth, lines, width)
   const first = y - (lines - 1) * statusFitMetrics.line + ((lines - drawn.lines.length) * statusFitMetrics.line) / 2
   const [firstLine = ''] = drawn.lines

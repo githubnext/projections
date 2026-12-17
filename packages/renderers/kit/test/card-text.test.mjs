@@ -576,4 +576,6 @@ test('a fitting status widens a diff card for its explanation on one line, then 
   assert.equal(long.statusLines, 2)
   // Its footer grows a line, the card with it.
   assert.equal(long.height - short.height, 14)
+  // A word too wide for the estimate's line still gets the second line, which the narrower drawn font may fit it on.
+  assert.equal(card('Modified · enable_bulk_processing_flag').statusLines, 2)
 })

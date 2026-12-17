@@ -18,7 +18,7 @@ import type {Entity} from '@githubnext/projections-schemas'
 import {defineControls, type SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
 import {FactGraph} from '../fact-graph.js'
 import {drawnKinds, withRelationships} from '../facts.js'
-import {architectureBoundaryKinds, architectureView, foldKey, isBoundaryRow} from './collapse.js'
+import {architectureBoundaryKinds, architectureView, boundaryRows, foldKey} from './collapse.js'
 import {collapseLimit} from './limits.js'
 import {loneAliases, standIn, withoutLoneBoundaries} from './lone-boundaries.js'
 import {aspireSubtitle, conditionFields} from './conditions.js'
@@ -168,8 +168,8 @@ export function ArchitectureRenderer(props: RendererProps) {
   const aspire = useMemo(() => model.entities.some(row => (row.after ?? row.before)?.kind === 'app-host'), [model])
   const leading = aspire ? conditionFields : undefined
   const describeStatus = useMemo(
-    () => architectureStatus(phrase, comparison, {diff: diffing, bodyless: isBoundaryRow, leading}),
-    [phrase, comparison, diffing, leading],
+    () => architectureStatus(phrase, comparison, {diff: diffing, bodyless: boundaryRows(view.model), leading}),
+    [phrase, comparison, diffing, leading, view.model],
   )
   const extraControls = useMemo(() => {
     const controls = [...(reach ? viewControls : []), ...(view.collapsible ? componentsControls : []), ...dossier.controls]

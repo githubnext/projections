@@ -121,7 +121,7 @@ export function diffCardText(input: DiffCardInput): DiffCardText {
   // A fitting footer widens the card for its explanation on one line, up to the widest it widens one.
   const natural = Math.max(
     naturalWidth(input, kind, labels, left, labelRoom, reserve),
-    input.statusFit === 'fit' ? statusFitWidth(input.status, cardWidthStep, scale) : 0,
+    input.statusFit === 'fit' ? statusFitWidth(input.status, cardWidthStep, scale, input.change) : 0,
   )
   const cardWidth = input.width ?? Math.min(widest, Math.max(cardWidthRange.min, Math.ceil(natural / cardWidthStep) * cardWidthStep))
   const width = cardWidth - m.textInset - left
@@ -176,7 +176,7 @@ export function diffCardText(input: DiffCardInput): DiffCardText {
   const fileDetail = file ? kindLine(input) : undefined
   if (fileDetail?.detail !== undefined) writeDetail(card, fileDetail, false)
   writeFields(card, fields)
-  const statusLines = input.statusFit === 'fit' ? statusFitLines(input.status, cardWidth, scale) : 1
+  const statusLines = input.statusFit === 'fit' ? statusFitLines(input.status, cardWidth, scale, input.change) : 1
   const footer = cardFooterHeight + (statusLines - 1) * statusFitMetrics.line
   return {
     lines: card.lines,

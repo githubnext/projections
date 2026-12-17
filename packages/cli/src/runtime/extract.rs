@@ -293,7 +293,7 @@ impl Runner {
         &self,
         definition: &Value,
         argv: &[String],
-        request: Value,
+        mut request: Value,
         root: &Path,
         program: &Path,
         overrides: std::collections::BTreeMap<String, String>,
@@ -369,7 +369,11 @@ impl Runner {
             // Removed once the extractor has ended, however it ended.
             let _temporary = super::temporary::Temporary::within(&parent, &mut environment);
             // Toolchains build into Projections' own caches, never the user's.
-            let _caches = crate::toolchain_caches::Lease::acquire(self.cache_base().ok().as_deref(), &mut environment);
+            let scope = self.cache_scope(definition, &request, root, program, custom);
+            let caches = crate::toolchain_caches::Lease::acquire(self.cache_base().ok().as_deref(), &scope, &mut environment);
+            if let Some(directory) = caches.extractor_cache() {
+                request["cache"] = json!({"directory": directory});
+            }
             self.run_bounded(
                 argv,
                 &directory,
@@ -393,6 +397,38 @@ impl Runner {
         let entities = extraction["entities"].as_array().map_or(0, Vec::len) as u64;
         super::sizes::record(self, definition, bytes, entities);
         Ok((extraction, warnings))
+    }
+
+    /// What decides which directories of the toolchain caches an extraction gets: its projection, for a custom
+    /// extractor's own cache, and the places it builds from, for Cargo's, unless one of them is a temporary copy. The
+    /// examined revision outlives the extraction in place and in a workspace, and the program's directory when it is
+    /// in the examined revision or the user's checkout. Nothing that can't be found fails an extraction: its caches
+    /// are then private to it.
+    fn cache_scope(
+        &self,
+        definition: &Value,
+        request: &Value,
+        root: &Path,
+        program: &Path,
+        custom: bool,
+    ) -> crate::toolchain_caches::Scope {
+        let Ok(projection) = self.common_directory().map(|common| {
+            crate::toolchain_caches::projection_key(&common, crate::project::prefix(), definition["id"].as_str().unwrap_or_default())
+        }) else {
+            return crate::toolchain_caches::Scope::default();
+        };
+        let canonical = |path: &Path| projections_extractor_sdk::canonical(path).ok();
+        let lasting = matches!(request["repository"]["mode"].as_str(), Some("in-place" | "workspace"));
+        let location = (|| {
+            let (root, program) = (canonical(root)?, canonical(program)?);
+            let checkout = self.repository_root().ok();
+            let program_lasts = program.starts_with(&root) || checkout.is_some_and(|checkout| program.starts_with(checkout));
+            (lasting && program_lasts).then(|| crate::toolchain_caches::location_key(&projection, &[&root, &program]))
+        })();
+        crate::toolchain_caches::Scope {
+            location,
+            projection: custom.then_some(projection),
+        }
     }
 
     /// The `projections` Python module's directory, unpacked in this runner's

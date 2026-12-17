@@ -91,6 +91,9 @@ example with tests.
   - `scope()`: the scope the runner enforces, if any;
   - `checkout()`: where the project's installed packages are for this run
     (absent under container isolation and for Git objects);
+  - `cache_directory()`: a custom extractor's own cache directory for its
+    projection, kept across runs and revisions for what it builds and downloads,
+    never its extractions (absent for built-ins and under container isolation);
   - `trusted()` and `require_trust()`: call `require_trust` immediately before
     running ecosystem tools or repository code;
   - `environment(names)`: the base tool environment plus the named variables

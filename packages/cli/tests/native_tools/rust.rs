@@ -1,6 +1,6 @@
 //! Cargo workspace dependencies and the Rust public API.
 
-use std::{fs, process::Command};
+use std::{fs, path::Path, process::Command};
 
 use projections_cli::engine;
 use serde_json::json;
@@ -469,4 +469,146 @@ fn native_rust_public_api_classifies_cargo_semver_changes() {
             );
         }
     }
+}
+
+/// A custom extractor that compiles a harness against each revision's own crate, as one that asks the system's own
+/// code would: the harness lives in the extractor's cache with its target directory, and depends on the revision's
+/// crate by its absolute path. It also runs the revision's own binary with `cargo run` in the revision, building in
+/// the target directory the runner gives it. A sweep over three commits, the last the checkout's `HEAD` extracted in
+/// place with files older than every copy's build, gives each revision its own crate's answer both ways, and keeps
+/// the harness's build for the next revision. So does a comparison that builds a copy of its base before `HEAD`.
+#[test]
+fn native_cargo_builds_a_harness_in_the_extractor_cache_and_never_takes_one_revisions_build_for_anothers() {
+    if !selected(&["PROJECTIONS_NATIVE_ECOSYSTEMS"]) {
+        return;
+    }
+    let scratch = Scratch::new();
+    let root = &scratch.0;
+    let write = |path: &str, text: &str| {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    let git = |args: &[&str]| {
+        let status = Command::new("git").args(args).current_dir(root).status().unwrap();
+        assert!(status.success(), "git {args:?}");
+    };
+    git(&["init", "--template=", "--quiet"]);
+    git(&["config", "user.email", "test@example.com"]);
+    git(&["config", "user.name", "Test"]);
+    let log = root.join(".git/seen.log");
+    let script = format!(
+        "set -e; r=$(tr -d '\\n' | sed -n 's/.*\"root\":\"\\([^\"]*\\)\".*/\\1/p'); h=\"$PROJECTIONS_EXTRACTOR_CACHE/harness\"; mkdir -p \"$h/src\"; \
+         printf '[package]\\nname = \"harness\"\\nversion = \"0.1.0\"\\nedition = \"2021\"\\n\\n[workspace]\\n\\n[dependencies]\\nprobe = {{ path = \"%s\" }}\\n' \"$r\" > \"$h/Cargo.toml.next\"; \
+         cmp -s \"$h/Cargo.toml.next\" \"$h/Cargo.toml\" || mv \"$h/Cargo.toml.next\" \"$h/Cargo.toml\"; \
+         [ -f \"$h/src/main.rs\" ] || echo 'fn main() {{ print!(\"{{}}\", probe::value()); }}' > \"$h/src/main.rs\"; \
+         fresh=$(ls \"$PROJECTIONS_EXTRACTOR_CACHE/target/debug/deps\" 2>/dev/null | wc -l | tr -d ' '); \
+         harness=$(cargo run -q --offline --manifest-path \"$h/Cargo.toml\" --target-dir \"$PROJECTIONS_EXTRACTOR_CACHE/target\"); \
+         own=$(cd \"$r\" && cargo run -q --offline --locked); \
+         expected=$(sed -n 's/.*{{ \\([0-9]*\\) }}.*/\\1/p' \"$r/src/lib.rs\"); \
+         echo \"$expected $harness $own $fresh $CARGO_TARGET_DIR\" >> '{}'; \
+         printf '%s' '{{\"protocolVersion\":0,\"schema\":\"graph/v0\",\"entities\":[],\"relationships\":[]}}'",
+        log.display()
+    );
+    write(
+        ".projections/harness.json",
+        &serde_json::to_string(&json!({"id":"harness","renderer":"graph",
+            "execution":{"environment":["HOME","RUSTUP_HOME","CARGO_HOME"],"timeoutMs":300000},
+            "extractor":{"command":["/bin/sh","-c",script]}}))
+        .unwrap(),
+    );
+    write(
+        "Cargo.toml",
+        "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n",
+    );
+    write("src/main.rs", "fn main() { print!(\"{}\", probe::value()); }\n");
+    write(".gitignore", "/target/\n");
+    for value in 1..=3 {
+        write("src/lib.rs", &format!("pub fn value() -> u32 {{ {value} }}\n"));
+        if value == 1 {
+            let status = Command::new(tool("PROJECTIONS_CARGO", "cargo"))
+                .args(["generate-lockfile", "--offline"])
+                .current_dir(root)
+                .status()
+                .unwrap();
+            assert!(status.success());
+        }
+        git(&["add", "-A"]);
+        git(&["commit", "--quiet", "-m", &format!("value {value}")]);
+    }
+    // The checkout's files are older than any build a copy makes, as a checkout's usually are.
+    for file in ["Cargo.toml", "Cargo.lock", "src/main.rs", "src/lib.rs"] {
+        let status = Command::new("touch")
+            .args(["-t", "202001010000"])
+            .arg(root.join(file))
+            .status()
+            .unwrap();
+        assert!(status.success());
+    }
+    let cache = root.join(".git/test-cache");
+    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args([
+            "explore",
+            "--sweep",
+            "--json",
+            "--trust",
+            "--last",
+            "2",
+            "--concurrency",
+            "1",
+            "-p",
+            "harness",
+        ])
+        .current_dir(root)
+        .env("PROJECTIONS_CACHE_DIR", &cache)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    // Again, without the extraction cache: a comparison extracts its base, a copy, first, then HEAD in place.
+    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args([
+            "compare",
+            "--json",
+            "--trust",
+            "--no-cache",
+            "--definition",
+            "head",
+            "-p",
+            "harness",
+            "HEAD~2..HEAD",
+        ])
+        .current_dir(root)
+        .env("PROJECTIONS_CACHE_DIR", &cache)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let seen: Vec<Vec<String>> = fs::read_to_string(&log)
+        .unwrap()
+        .lines()
+        .map(|line| line.split(' ').map(str::to_owned).collect())
+        .collect();
+    assert_eq!(seen.len(), 5, "{seen:?}");
+    assert_eq!((seen[3][0].as_str(), seen[4][0].as_str()), ("1", "3"), "{seen:?}");
+    for cell in &seen {
+        assert_eq!(
+            (&cell[1], &cell[2]),
+            (&cell[0], &cell[0]),
+            "each revision's own crate answers: {cell:?}"
+        );
+    }
+    let mut values: Vec<&str> = seen[..3].iter().map(|cell| cell[0].as_str()).collect();
+    values.sort_unstable();
+    assert_eq!(values, ["1", "2", "3"]);
+    // The harness's build outlives the first revision.
+    assert_eq!(seen[0][3], "0");
+    assert!(seen[1..].iter().all(|cell| cell[3] != "0"), "{seen:?}");
+    assert!(
+        Path::new(&seen[4][4]).starts_with(cache.join("toolchains/cargo-target")),
+        "{seen:?}"
+    );
+    // The checkout's HEAD builds its own binary in a target directory Projections keeps, never the checkout's.
+    let targets = cache.join("toolchains/cargo-target");
+    let head = seen.iter().find(|cell| cell[0] == "3").unwrap();
+    assert!(Path::new(&head[4]).starts_with(&targets), "{seen:?}");
+    assert!(!root.join("target").exists());
 }

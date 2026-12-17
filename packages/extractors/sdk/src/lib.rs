@@ -20,7 +20,8 @@ mod values;
 mod yaml;
 
 pub use context::{
-    ComparisonRequest, Context, Invocation, MAX_REQUEST_BYTES, MAX_UPSTREAM_BYTES, TOOLCHAIN_CACHES, execute, execute_reporting, run,
+    ComparisonRequest, Context, EXTRACTOR_CACHE, Invocation, MAX_REQUEST_BYTES, MAX_UPSTREAM_BYTES, TOOLCHAIN_CACHES, execute,
+    execute_reporting, run,
 };
 pub use descriptor::{Access, Descriptor, Determinism, Program, Trust};
 pub use entry::{main, serve};

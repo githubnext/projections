@@ -51,7 +51,7 @@ pub enum Workspace {
 
 #[derive(Subcommand)]
 pub enum Cache {
-    /// Trim the toolchain caches Projections keeps (Go's build cache) to their budgets, oldest files first
+    /// Trim the caches Projections keeps for extractors (Go's and Cargo's builds, extractors' own) to their budgets, least recently used first
     Prune {
         /// Print the projections.cache-prune document
         #[arg(long)]
@@ -227,13 +227,13 @@ pub fn cache(command: Cache) -> Result<()> {
             format!("{}: {}, within its {} budget\n", cache.title, gib(cache.before), gib(cache.budget))
         } else {
             format!(
-                "{}: {} to {} (its budget is {}), {} file{} removed\n",
+                "{}: {} to {} (its budget is {}), {} {} removed\n",
                 cache.title,
                 gib(cache.before),
                 gib(cache.after),
                 gib(cache.budget),
                 cache.removed,
-                if cache.removed == 1 { "" } else { "s" }
+                cache.entries()
             )
         });
     }

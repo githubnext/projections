@@ -2622,6 +2622,140 @@ fn a_sweep_builds_into_projections_go_cache_and_keeps_it_within_its_budget() {
     assert_eq!(fs::read_dir(&cache).unwrap().count(), 0);
 }
 
+/// A sweep over five revisions with a custom extractor that, as one compiling a harness against each revision would,
+/// notes what its cache holds, adds 400 bytes to it, and notes where the runner pointed it and Cargo. The definition
+/// grants `PROJECTIONS_EXTRACTOR_CACHE` and `CARGO_TARGET_DIR`, which the user set. Returns, per revision, the
+/// extractor cache in its variable and in the request, Cargo's target directory, the extraction's temporary
+/// directory, the toolchain caches listed and how many entries the cache held.
+fn extractor_cache_sweep(root: &Path, user: &Path, budget: &str) -> Vec<Vec<String>> {
+    git(root, &["init", "--template=", "--quiet"]);
+    let log = root.join(".git/seen.log");
+    let script = format!(
+        "c=$(tr -d '\\n' | sed -n 's/.*\"cache\":{{\"directory\":\"\\([^\"]*\\)\"}}.*/\\1/p') && mkdir -p \"$PROJECTIONS_EXTRACTOR_CACHE/builds\" && \
+         n=$(find \"$PROJECTIONS_EXTRACTOR_CACHE/builds\" -type f | wc -l | tr -d ' ') && \
+         echo \"$PROJECTIONS_EXTRACTOR_CACHE $c $CARGO_TARGET_DIR $TMPDIR ${{PROJECTIONS_TOOLCHAIN_CACHES:-none}} $n\" >> '{}' && \
+         head -c 400 /dev/zero > \"$PROJECTIONS_EXTRACTOR_CACHE/builds/$n\" && printf '%s' '{EXTRACTION}'",
+        log.display()
+    );
+    fs::create_dir_all(root.join(".projections")).unwrap();
+    fs::write(
+        root.join(".projections/harness.json"),
+        serde_json::to_vec(&json!({"id":"harness","renderer":"graph",
+            "execution":{"environment":["PROJECTIONS_EXTRACTOR_CACHE","CARGO_TARGET_DIR"]},
+            "extractor":{"command":["/bin/sh","-c",script]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    for number in 0..6 {
+        fs::write(root.join("file.txt"), number.to_string()).unwrap();
+        commit(root);
+    }
+    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args([
+            "explore",
+            "--sweep",
+            "--json",
+            "--trust",
+            "--last",
+            "5",
+            "--concurrency",
+            "1",
+            "-p",
+            "harness",
+        ])
+        .current_dir(root)
+        .env("PROJECTIONS_CACHE_DIR", root.join(".git/test-cache"))
+        .env("PROJECTIONS_EXTRACTOR_CACHE_BYTES", budget)
+        .env("PROJECTIONS_EXTRACTOR_CACHE", user.join("cache"))
+        .env("CARGO_TARGET_DIR", user.join("target"))
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    fs::read_to_string(&log)
+        .unwrap()
+        .lines()
+        .map(|line| line.split(' ').map(str::to_owned).collect())
+        .collect()
+}
+
+#[test]
+fn a_custom_extractor_keeps_its_cache_across_a_sweeps_revisions_and_cargo_never_shares_a_copys_builds() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    let user = tempfile::tempdir().unwrap();
+    let seen = extractor_cache_sweep(root, user.path(), "1000000");
+    assert_eq!(seen.len(), 6, "every revision is extracted: {seen:?}");
+    let caches = root.join(".git/test-cache/extractor-caches");
+    let cache = &seen[0][0];
+    assert_eq!(Path::new(cache).parent(), Some(caches.as_path()), "{seen:?}");
+    // One cache for the projection in every revision, in its variable and its request, holding what the revisions
+    // before it left.
+    assert!(seen.iter().all(|cell| &cell[0] == cache && &cell[1] == cache), "{seen:?}");
+    let counts: Vec<&str> = seen.iter().map(|cell| cell[5].as_str()).collect();
+    assert_eq!(counts, ["0", "1", "2", "3", "4", "5"]);
+    // A temporary copy builds with Cargo in a target directory of its own, in its temporary directory: Cargo would
+    // take a build of one copy's crates as fresh for another's. Projections' own, which the checkout's clean HEAD
+    // gets in place, is listed.
+    let targets = root.join(".git/test-cache/toolchains/cargo-target");
+    for cell in &seen {
+        if cell[2].starts_with(&cell[3]) {
+            assert_eq!(cell[4], "GOCACHE,GOMODCACHE", "{cell:?}");
+        } else {
+            assert_eq!(Path::new(&cell[2]).parent(), Some(targets.as_path()), "{cell:?}");
+            assert_eq!(cell[4], "GOCACHE,GOMODCACHE,CARGO_TARGET_DIR", "{cell:?}");
+        }
+    }
+    assert!(seen.iter().any(|cell| cell[2].starts_with(&cell[3])), "{seen:?}");
+    // What the user set and the definition granted never redirects them.
+    assert!(!user.path().join("cache").exists() && !user.path().join("target").exists());
+}
+
+#[test]
+fn a_sweep_keeps_extractor_caches_within_their_budget_and_pruning_trims_them() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    let user = tempfile::tempdir().unwrap();
+    // Over its 1000-byte budget (three entries) the projection's cache is removed whole before the next revision.
+    let seen = extractor_cache_sweep(root, user.path(), "1000");
+    let counts: Vec<&str> = seen.iter().map(|cell| cell[5].as_str()).collect();
+    assert_eq!(counts, ["0", "1", "2", "0", "1", "2"]);
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    extractor_cache_sweep(root, user.path(), "1000000");
+    let prune = |budget: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(["cache", "prune", "--json"])
+            .current_dir(root)
+            .env("PROJECTIONS_CACHE_DIR", root.join(".git/test-cache"))
+            .env("PROJECTIONS_EXTRACTOR_CACHE_BYTES", budget)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        let pruned: Value = serde_json::from_slice(&output.stdout).unwrap();
+        pruned["caches"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|cache| cache["id"] == "extractor")
+            .unwrap()
+            .clone()
+    };
+    let within = prune("1000000");
+    assert_eq!(
+        (within["before"].as_u64(), within["removed"].as_u64()),
+        (Some(2400), Some(0)),
+        "{within}"
+    );
+    let trimmed = prune("1000");
+    assert_eq!(
+        (trimmed["after"].as_u64(), trimmed["removed"].as_u64()),
+        (Some(0), Some(1)),
+        "{trimmed}"
+    );
+    let caches = fs::read_dir(root.join(".git/test-cache/extractor-caches")).unwrap();
+    assert_eq!(caches.filter_map(Result::ok).filter(|entry| entry.path().is_dir()).count(), 0);
+}
+
 /// A sweep over `revisions` revisions of a repository whose extractor acts as `go` does with a module cache: each
 /// revision (the commit its request names) downloads its own version of a module into `$GOMODCACHE`, read-only, and
 /// builds in its temporary directory. Returns, per revision, the module cache, the temporary directory, the toolchain
@@ -2679,6 +2813,11 @@ fn module_sweep(root: &Path, revisions: usize, environment: &[(&str, &Path)], gr
         .collect()
 }
 
+/// The toolchain caches the runner listed, without the Cargo target directory it lists for an extraction in place.
+fn without_cargo(listed: &str) -> &str {
+    listed.strip_suffix(",CARGO_TARGET_DIR").unwrap_or(listed)
+}
+
 /// Makes the read-only module versions a test left writable, so its temporary directory can be removed.
 fn writable(path: &Path) {
     Command::new("chmod").arg("-R").arg("u+w").arg(path).status().unwrap();
@@ -2690,10 +2829,11 @@ fn a_sweep_shares_one_module_cache_across_its_cells_and_keeps_it_within_its_budg
     let seen = module_sweep(root.path(), 6, &[], &["GOMODCACHE"]);
     assert_eq!(seen.len(), 6, "every revision is extracted: {seen:?}");
     let cache = root.path().join(".git/test-cache/toolchains/go-modules");
-    // One module cache for every cell, Projections' own, which the runner lists.
+    // One module cache for every cell, Projections' own, which the runner lists (with Cargo's target directory for the
+    // clean HEAD, extracted in place).
     assert!(
         seen.iter()
-            .all(|cell| cell[0] == cache.to_string_lossy() && cell[2] == "GOCACHE,GOMODCACHE"),
+            .all(|cell| cell[0] == cache.to_string_lossy() && without_cargo(&cell[2]) == "GOCACHE,GOMODCACHE"),
         "{seen:?}"
     );
     // Each cell builds in its own temporary directory, removed as it ends.
@@ -2715,7 +2855,8 @@ fn a_module_cache_the_user_set_and_granted_is_used_as_it_is_and_never_trimmed() 
     let modules = user.path().join("mod");
     let seen = module_sweep(root.path(), 4, &[("GOMODCACHE", &modules)], &["GOMODCACHE"]);
     assert!(
-        seen.iter().all(|cell| cell[0] == modules.to_string_lossy() && cell[2] == "GOCACHE"),
+        seen.iter()
+            .all(|cell| cell[0] == modules.to_string_lossy() && without_cargo(&cell[2]) == "GOCACHE"),
         "{seen:?}"
     );
     assert_eq!(

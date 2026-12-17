@@ -114,6 +114,19 @@
           "minLength": 1
         }
       }
+    },
+    "cache": {
+      "description": "A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under container isolation.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["directory"],
+      "properties": {
+        "directory": {
+          "description": "A directory the extractor may write, also named in `PROJECTIONS_EXTRACTOR_CACHE`: the projection's own, kept across runs and revisions and trimmed to a budget, or a private one removed when the run ends when there is none.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
     }
   }
 }

@@ -220,6 +220,11 @@ func accessor(r *Request, name string) (any, error) {
 			return checkout, nil
 		}
 		return nil, nil
+	case "cacheDirectory":
+		if directory, ok := r.CacheDirectory(); ok {
+			return directory, nil
+		}
+		return nil, nil
 	case "id":
 		return r.ID(), nil
 	case "definition":

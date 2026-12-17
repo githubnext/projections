@@ -88,25 +88,61 @@ downloads the versions each older revision required. So the toolchains
 extractors run use caches Projections keeps under `toolchains/` in the same
 per-user cache directory, never your own:
 
-| Cache           | Directory               | Variable     | Default budget | Budget variable                | Configuration key |
-| --------------- | ----------------------- | ------------ | -------------- | ------------------------------ | ----------------- |
-| Go build cache  | `toolchains/go-build`   | `GOCACHE`    | 2 GiB          | `PROJECTIONS_GO_CACHE_BYTES`   | `go`              |
-| Go module cache | `toolchains/go-modules` | `GOMODCACHE` | 4 GiB          | `PROJECTIONS_GO_MODULES_BYTES` | `goModules`       |
+<!-- prettier-ignore -->
+| Cache | Directory | Variable | Default budget | Budget variable | Configuration key |
+|---|---|---|---|---|---|
+| Go build cache | `toolchains/go-build` | `GOCACHE` | 2 GiB | `PROJECTIONS_GO_CACHE_BYTES` | `go` |
+| Go module cache | `toolchains/go-modules` | `GOMODCACHE` | 4 GiB | `PROJECTIONS_GO_MODULES_BYTES` | `goModules` |
+| Cargo target cache | `toolchains/cargo-target/<key>` | `CARGO_TARGET_DIR` | 8 GiB | `PROJECTIONS_CARGO_TARGET_BYTES` | `cargoTarget` |
+| [Extractor cache](#extractor-caches) | `extractor-caches/<key>` | `PROJECTIONS_EXTRACTOR_CACHE` | 4 GiB | `PROJECTIONS_EXTRACTOR_CACHE_BYTES` | `extractor` |
 
 Every extractor the runner starts on this machine gets the caches in their
 variables, so `go-public-api`, a Go starter and any other extractor that runs
 `go` build and download there rather than in `~/.cache/go-build` and
-`~/go/pkg/mod`. The runner lists the variables it set in
-`PROJECTIONS_TOOLCHAIN_CACHES` (`GOCACHE,GOMODCACHE`). The caches are shared by
-every extraction and every sweep, and by every revision a sweep extracts, so a
-repeat sweep stays warm.
+`~/go/pkg/mod`, and `cargo` builds there rather than in the checkout's
+`target/`. The runner lists the variables it set in
+`PROJECTIONS_TOOLCHAIN_CACHES` (`GOCACHE,GOMODCACHE,CARGO_TARGET_DIR`). The Go
+caches are shared by every extraction and every sweep, and by every revision a
+sweep extracts, so a repeat sweep stays warm.
 
-The build cache replaces any `GOCACHE` the definition grants, and when the
-per-user cache can't hold it, an extraction gets a private one in its temporary
-directory instead, removed when it ends. A `GOMODCACHE` you set and the
-definition grants is yours: Go uses it as it is, and Projections never trims it.
-Without one, and when the per-user cache can't hold the module cache, Go uses
-your own module cache as before. Containerized runs keep the container's own.
+Cargo's can't be shared that way. Go keys its build cache by the contents of
+what it builds, but Cargo takes a workspace's own crates as fresh when their
+files are older than its last build, and names them by their path within the
+workspace. So a target directory two checkouts share can take one checkout's
+build for the other's: build a temporary copy of another commit, then the
+checkout in place, whose files are older, and Cargo runs the copy's binary. So
+Cargo's target cache has a directory for each projection and the places it
+builds from, the examined revision's directory and the program's, when both
+outlast the extraction: the checkout in place, or a
+[workspace](environments.md#environments-and-workspaces) Projections keeps. Each
+directory is keyed by their paths and by what identifies each directory on its
+file system, so a workspace removed and made again in the same place never
+reuses the old one's builds. Within one, Cargo works as it does in your own
+checkout: a file that changes is newer than the last build. An extraction of a
+temporary copy gets a private target directory in its temporary directory
+instead, removed when it ends, as the copy's own `target/` would be. Projections
+never makes a target directory itself, so an extractor that doesn't build leaves
+nothing behind. Because a directory belongs to one projection and its places,
+two extractions that run at once only wait for each other's Cargo lock when they
+extract the same revision. Cargo already keeps builds made with other
+toolchains, dependency versions or features apart within a directory, so keying
+by toolchain or lockfile would only rebuild what a directory already holds.
+Cargo's registry and Git downloads stay in your `CARGO_HOME`, beside the
+configuration and credentials that say where they come from: they are named by
+version and checksum, safe to share, and Cargo removes those it hasn't used for
+months itself.
+
+The Go build cache and Cargo's target directories replace any `GOCACHE` or
+`CARGO_TARGET_DIR` the definition grants: a target directory of yours would get
+a copy's builds, which your own next `cargo build` could take as fresh. A
+`CARGO_BUILD_BUILD_DIR` the definition grants is removed for the same reason, so
+Cargo's intermediate files go where its target directory does (and where an
+extractor's own `--target-dir` sends them). When the per-user cache can't hold
+them, an extraction gets private ones in its temporary directory instead,
+removed when it ends. A `GOMODCACHE` you set and the definition grants is yours:
+Go uses it as it is, and Projections never trims it. Without one, and when the
+per-user cache can't hold the module cache, Go uses your own module cache as
+before. Containerized runs keep the container's own.
 
 Before each run, the Go extractors give Projections' module cache what yours
 (where `go env GOMODCACHE` puts it) already holds of the module versions the
@@ -135,12 +171,14 @@ module cache entry is a whole module version, its extracted directory with its
 download's `.zip` and `.ziphash` (its small `.mod` and `.info` stay), or a
 version control checkout Go fetched a module from directly, or a checksum
 database record or tile Go cached (it fetches one again when it needs it). The
-Go extractors mark the module versions they load. A trim first moves a module
-version's directory whole into `cache/evicting/`, out of Go's sight, so one
-stopped halfway never leaves Go a version missing files (the next trim removes
-what is left there), and makes it writable, as `go clean -modcache` does: Go
-makes module versions read-only. Its use stays near its budget during a sweep,
-not just after it. Because a tool may read what it cached a moment ago, trimming
+Go extractors mark the module versions they load. A Cargo target directory and a
+projection's extractor cache are each one entry, removed whole, last used when
+an extraction that had it last ended. A trim first moves a module version's
+directory whole into `cache/evicting/`, out of Go's sight, so one stopped
+halfway never leaves Go a version missing files (the next trim removes what is
+left there), and makes it writable, as `go clean -modcache` does: Go makes
+module versions read-only. Its use stays near its budget during a sweep, not
+just after it. Because a tool may read what it cached a moment ago, trimming
 waits for the extractions this process is running and holds new ones back until
 it's done, and it leaves a cache alone while another Projections process is
 extracting with it (`cache prune` reports it as busy).
@@ -149,13 +187,58 @@ Set a budget in bytes with the budget variable or in your
 [user configuration](environments.md) (`config.json`); the variable wins:
 
 ```json
-{"toolchainCaches": {"go": {"budgetBytes": 4294967296}, "goModules": {"budgetBytes": 8589934592}}}
+{"toolchainCaches": {"go": {"budgetBytes": 4294967296}, "goModules": {"budgetBytes": 8589934592}, "cargoTarget": {"budgetBytes": 17179869184}}}
 ```
 
 `projections doctor` shows each cache's size, budget and directory, and warns
-when one is over its budget. Deleting a toolchain cache is always safe: the
-toolchain rebuilds or downloads again what it needs (a module cache's
-directories are read-only: `chmod -R u+w` it first).
+when one is over its budget (the Go caches whenever a definition runs a
+toolchain, the others once an extractor has used them). Deleting a toolchain
+cache is always safe: the toolchain rebuilds or downloads again what it needs (a
+module cache's directories are read-only: `chmod -R u+w` it first).
+
+## Extractor caches
+
+A custom extractor may build or download things itself: a harness it compiles
+against the examined revision's own crates, a tool it fetches, a parsed index of
+a dependency. Its temporary directory is removed when it ends, and every
+revision other than the checkout runs in a copy of its own, so it would build
+them all again for every revision. So each custom extractor gets a directory of
+its own, for its projection, that lasts across runs and the revisions of a
+sweep: `extractor-caches/<key>` in the per-user cache, keyed by the repository,
+the definition's project and the projection's ID. The runner names it in
+`PROJECTIONS_EXTRACTOR_CACHE` and in the request's `cache.directory` (see
+[process](../contracts/extractors.md#process)), and the SDKs read it as
+`cacheDirectory` (`cache_directory` in Python and Rust, `CacheDirectory` in Go).
+It replaces any `PROJECTIONS_EXTRACTOR_CACHE` the definition grants. When the
+per-user cache can't hold it, the extractor gets a private one in its temporary
+directory, removed when it ends; built-in extractors and containerized runs get
+none.
+
+It holds what makes an extraction faster, never what it says: build output and
+downloads, not extractions or anything an extraction is read from. An extraction
+must come out the same with the cache empty, full, or trimmed between two runs,
+so nothing in it is part of an extraction's identity: the
+[extraction cache](#extraction-cache)'s key, the definition digest and
+provenance never include it, and `projections check` reruns the extractor with
+whatever it holds. A sweep may extract several revisions of a projection one
+after another with the same directory, and two processes may extract with it at
+once, so write to it as a cache does: name what you keep by what it was made
+from (a lockfile's digest, a version), write to a temporary name and rename it
+into place, and treat anything missing as a miss. Its whole directory is trimmed
+with the others, to 4 GiB across every projection by default
+(`PROJECTIONS_EXTRACTOR_CACHE_BYTES`, or `toolchainCaches.extractor.budgetBytes`
+in `config.json`), and deleting it is always safe.
+
+To build a harness with Cargo there, keep it in one place, such as
+`$PROJECTIONS_EXTRACTOR_CACHE/harness`, depend on the examined revision's crates
+by their absolute paths under `request.repository.root`, and give it a target
+directory beside it (`--target-dir "$PROJECTIONS_EXTRACTOR_CACHE/target"`).
+Cargo names a crate outside the harness's workspace by its absolute path, so
+each revision's crates build apart while the harness and its registry
+dependencies are reused. Never build the examined revision's own workspace in
+that target directory: its crates are named by their path within it, which every
+revision shares, so Cargo could take one revision's build as another's.
+`CARGO_TARGET_DIR`, which the runner already sets, is the place for that.
 
 ## Generation store
 

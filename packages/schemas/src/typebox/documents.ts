@@ -409,6 +409,21 @@ export const ExtractorRequestSchema = define(
           {description: 'Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.'},
         ),
       ),
+      cache: Type.Optional(
+        Closed(
+          {
+            directory: Type.String({
+              minLength: 1,
+              description:
+                "A directory the extractor may write, also named in `PROJECTIONS_EXTRACTOR_CACHE`: the projection's own, kept across runs and revisions and trimmed to a budget, or a private one removed when the run ends when there is none.",
+            }),
+          },
+          {
+            description:
+              "A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under container isolation.",
+          },
+        ),
+      ),
     },
     {description: 'The document an extractor receives on stdin.'},
   ),

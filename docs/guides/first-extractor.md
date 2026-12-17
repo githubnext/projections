@@ -298,6 +298,16 @@ accurate in both cases:
   `{"Replace": {"<root>/projectionsprobe/main.go": "/tmp/probe/main.go"}}`. Go
   compiles the probe as part of that revision's module, and nothing is written
   to `root`.
+- Keep what the extractor builds or downloads itself, such as a harness it
+  compiles against the examined revision's own crates, in its cache directory
+  (`request.cacheDirectory`, `request.cache_directory` in Python,
+  `$PROJECTIONS_EXTRACTOR_CACHE`), which lasts across runs and revisions, rather
+  than in its temporary directory, which is removed when it ends. Never keep its
+  extraction there, or anything it reads to make one: the extraction must come
+  out the same with the cache empty. For a Rust harness, keep it in one place in
+  the cache with its own target directory there, and depend on the revision's
+  crates by their absolute paths (see
+  [extractor caches](../runner/caches.md#extractor-caches)).
 - Never include the `root` path itself in your extraction.
 - Never read repository files relative to the current working directory or the
   extractor script's own path. During a comparison, those point to the

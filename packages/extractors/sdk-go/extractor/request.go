@@ -26,6 +26,8 @@ type Request struct {
 	Upstream map[string]Extraction `json:"upstream,omitempty"`
 	// Generations is the generation store's snapshot, when it holds values to reuse; see [LoadGenerations].
 	Generations *GenerationSnapshot `json:"generations,omitempty"`
+	// Cache is the custom extractor's own cache directory for its projection; see [Request.CacheDirectory].
+	Cache *ExtractorCache `json:"cache,omitempty"`
 
 	files    []string
 	subject  subject
@@ -103,6 +105,12 @@ type Capabilities struct {
 type GenerationSnapshot struct {
 	// File is a read-only JSON Lines file of {path, basis, value}; [LoadGenerations] reads it.
 	File string `json:"file"`
+}
+
+// ExtractorCache names a custom extractor's own cache directory.
+type ExtractorCache struct {
+	// Directory is the directory, also named in PROJECTIONS_EXTRACTOR_CACHE.
+	Directory string `json:"directory"`
 }
 
 // ReadRequest reads the extractor request from r (os.Stdin in an extractor), failing with a clear message when there is none (r is a
@@ -183,6 +191,16 @@ func (r *Request) Checkout() (string, bool) {
 		return "", false
 	}
 	return within(r.Repository.Checkout, r.Project()), true
+}
+
+// CacheDirectory is the custom extractor's own cache directory for its projection, and whether there is one: kept
+// across runs and revisions for what it builds and downloads, never its extractions. There is none for a built-in or
+// under container isolation.
+func (r *Request) CacheDirectory() (string, bool) {
+	if r.Cache == nil || r.Cache.Directory == "" {
+		return "", false
+	}
+	return r.Cache.Directory, true
 }
 
 // ID is the projection's ID.

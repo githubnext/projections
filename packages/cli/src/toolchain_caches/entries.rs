@@ -24,7 +24,28 @@ pub(super) fn entries(kind: &Kind, path: &Path) -> Vec<Entry> {
     match kind.layout {
         Layout::Files => files(path),
         Layout::Modules => modules(path),
+        Layout::Directories => directories(path),
     }
+}
+
+/// Each directory in the cache's own, with its marker ([`super::marker`]), last used when it was last marked.
+fn directories(path: &Path) -> Vec<Entry> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir(path).into_iter().flatten().flatten() {
+        let directory = entry.path();
+        let Ok(metadata) = fs::symlink_metadata(&directory) else { continue };
+        if !metadata.is_dir() {
+            continue;
+        }
+        let marker = super::marker(&directory);
+        let used = fs::symlink_metadata(&marker).map_or_else(|_| modified(&metadata), |marked| modified(&marked));
+        found.push(Entry {
+            bytes: tree_size(&directory),
+            used,
+            paths: vec![directory, marker],
+        });
+    }
+    found
 }
 
 /// Every file in a directory below the cache's own, where a toolchain keeps its
@@ -183,6 +204,12 @@ pub(super) fn remove(kind: &Kind, root: &Path, entry: &Entry) -> std::io::Result
         let Ok(metadata) = fs::symlink_metadata(path) else { continue };
         if !metadata.is_dir() {
             fs::remove_file(path)?;
+        } else if kind.layout == Layout::Directories {
+            // What a toolchain or an extractor left read-only, as Go leaves module versions, is removed too.
+            crate::runtime::remove_tree(path);
+            if fs::symlink_metadata(path).is_ok() {
+                return Err(std::io::Error::other("its directory could not be removed"));
+            }
         } else if kind.layout == Layout::Modules {
             let evicted = evict(root, path)?;
             crate::runtime::remove_tree(&evicted);

@@ -146,6 +146,40 @@ export const maxRendererHandles = 100
 export const maxRendererAccepts = 32
 /** The most kinds one renderer bundle declares nouns for (`nouns`). */
 export const maxRendererNouns = 256
+/**
+ * The shared runtimes a renderer's source declares (`runtime` in its source `renderer.json`): `sdk`, the
+ * framework-free renderer SDK and kit; `react`, React and the kit's React half on top of `sdk`; `none`, nothing, so its
+ * build bundles everything it imports.
+ */
+export const rendererRuntimes = ['react', 'sdk', 'none'] as const
+/** A shared runtime a renderer's source declares; see `rendererRuntimes`. */
+export type RendererRuntime = (typeof rendererRuntimes)[number]
+/** The capabilities a renderer's source declares as plain flags, as its `ready` message does. */
+export const rendererCapabilityFlags = [
+  'toggleableRelationships',
+  'drawsRelationships',
+  'ownTimeline',
+  'hover',
+  'anchors',
+  'scrollSync',
+  'filter',
+  'changesScope',
+  'context',
+  'annotations',
+  'annotationShapes',
+  'properties',
+] as const
+/** The shortest and longest step a renderer's `pace` declares, in milliseconds. */
+export const minRendererPaceStepMs = 300
+export const maxRendererPaceStepMs = 5000
+/** The longest npm package name (npm's own limit), as a renderer's `jsx.importSource` names one. */
+export const maxPackageNameLength = 214
+/** The longest JSX factory or fragment a renderer's source names (`jsx.factory`, `jsx.fragment`). */
+export const maxJsxNameLength = 128
+/** The most stylesheets a renderer's source lists (`styles`). */
+export const maxRendererStyles = 32
+/** The longest module path a renderer's source names (`view`, `entry`, `styles`), in characters. */
+export const maxRendererSourcePathLength = 512
 
 // Definitions
 

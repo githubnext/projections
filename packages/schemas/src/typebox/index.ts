@@ -62,6 +62,7 @@ export const schemaDocuments: SchemaDocument[] = [
   {name: 'verification', title: 'Projections verification', schema: verification.VerificationSchema},
   {name: 'bookmarks', title: 'Projections bookmarks', schema: bookmarks.BookmarksSchema},
   {name: 'renderer', title: 'Projections renderer manifest', schema: renderer.RendererManifestSchema},
+  {name: 'renderer-source', title: 'Projections renderer source', schema: renderer.RendererSourceSchema},
   ...domainSchemaDocuments,
   ...cliSchemaDocuments,
 ]

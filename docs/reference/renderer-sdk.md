@@ -3770,6 +3770,14 @@ The units' selector, for an entity attribute.
 
 ## Vite build (`@githubnext/projections-sdk/vite`)
 
+### `defaultRendererSource`
+
+```ts
+defaultRendererSource: "renderer.json"
+```
+
+Where `rendererConfig()` reads a renderer's source when given none: the package's own `renderer.json`.
+
 ### `lintRendererStyles`
 
 ```ts
@@ -3777,6 +3785,22 @@ lintRendererStyles(css: string, file?: string): StyleLintResult
 ```
 
 Lints one stylesheet's source. `file` names it in messages.
+
+### `parseRendererSource`
+
+```ts
+parseRendererSource(value: unknown): RendererSource
+```
+
+Validates a renderer package's source `renderer.json` strictly, as `renderer-source/v0.json` describes it.
+
+### `readRendererSource`
+
+```ts
+readRendererSource(file: string): RendererSource
+```
+
+Reads and validates the renderer source at `file` (relative to the current directory; see `parseRendererSource`).
 
 ### `RendererBuildOptions`
 
@@ -3801,10 +3825,12 @@ A renderer bundle's build. Give exactly one of `view` and `entry`:
 | `comparisonModes` | `comparisonModes?: Array<"animated" \| "diff" \| "side-by-side" \| "swipe">` | Comparison modes the bundle supports, written to `renderer.json` and, with `view`, to the generated entry's capabilities. With `entry`, declare the same list in its `mountRenderer` capabilities. Omit it for the default (`animated`, `side-by-side`, `swipe`). |
 | `entry` | `entry?: string` | Script entry of your own, for example `src/main.tsx`, in place of `view`. |
 | `handles` | `handles?: Array<string>` | Definition renderer names this bundle presents, for example `["graph", "dag"]`. |
+| `jsx` | `jsx?: RendererJsx` | How to compile JSX (see `RendererJsx`); absent, Vite reads `tsconfig.json`. |
 | `kit` | `kit?: string` | With `view`: the renderer kit the generated entry mounts with (default `@githubnext/projections-sdk/kit`): it imports `mountRenderer` from its `/react` entry and its styles from `/react.css`. |
 | `name` | `name: string` | Bundle name, a lowercase identifier; the host serves the bundle at `renderers/<name>/`. |
 | `nouns` | `nouns?: Readonly<Record<string, DeclaredNoun \| false>>` | The renderer's words for the kinds it draws (see `DeclaredNouns`), written to `renderer.json` and, with `view`, passed to `mountRenderer` unless the view's `options` give nouns of their own. With `entry`, pass the same object to `mountRenderer`, where function nouns may refine it. |
 | `outDir` | `outDir?: string` | Output directory (default `dist`). |
+| `styles` | `styles?: Array<string>` | Plain CSS stylesheets to include besides those the renderer's modules import, relative to the package. |
 | `title` | `title: string` | Human-readable title the host shows when this renderer is active. |
 | `view` | `view?: string` | The view module, for example `src/view.tsx`: the build generates the entry that mounts its `View` export. |
 
@@ -3823,7 +3849,7 @@ security policy) and writes `renderer.json` beside it, plus
 ### `rendererConfig`
 
 ```ts
-rendererConfig(options: RendererBuildOptions): UserConfig
+rendererConfig(options?: RendererBuildOptions | RendererSourceBuildOptions): UserConfig
 ```
 
 Vite configuration for a renderer bundle: `dist/index.html`, one
@@ -3834,6 +3860,10 @@ request anything, not even files from its own bundle. `vite` (development)
 serves the renderer with hot updates instead; see `rendererDevServerPlugin`.
 The capabilities are declared here once: `renderer.json` and, with `view`,
 the generated entry both take them from these options.
+
+Without build options, or with `{source}`, it reads them from the package's
+source `renderer.json` instead (see `RendererSource`), the same data the CLI
+builds from: `export default defineConfig(rendererConfig())`.
 
 ```ts
 // vite.config.ts
@@ -3907,6 +3937,15 @@ The entry module `rendererConfig` generates for the view module at `path` (absol
 React styles, the view's `View` (or default) export mounted with `mountRenderer`, the capabilities from the build
 options and the view's own `options` export (`ViewOptions`), and a hot update that remounts it in place.
 
+### `RendererJsx`
+
+```ts
+type RendererJsx = { factory: string; fragment?: string } | { importSource: string }
+```
+
+How a renderer's JSX compiles: `importSource`, the package whose automatic JSX runtime it uses (`react`, `preact`,
+…), or `factory` and an optional `fragment`, the functions classic JSX calls (`h`, `Fragment`).
+
 ### `rendererOwnConfigPlugin`
 
 ```ts
@@ -3920,6 +3959,69 @@ the renderer's root alone (its own configuration, else none), and `.env` files a
 renderer's Vite configuration says otherwise. The rest of what Vite reads is found from the renderer's own files:
 the tsconfig.json nearest each module (the scaffold has its own), and no browserslist or Babel configuration, since
 the build sets its target and transforms with esbuild.
+
+### `RendererSource`
+
+```ts
+interface RendererSource extends RendererManifest
+```
+
+A renderer package's source `renderer.json`: its manifest and its build, declared as data.
+
+| Member | Signature | Description |
+|---|---|---|
+| `accepts` | `accepts?: Array<RendererAccepts>` | The extractions the bundle presents; absent means any. See `RendererAccepts`. |
+| `capabilities` | `capabilities?: Partial<Omit<RendererCapabilities, "comparisonModes" \| "controls">>` | The capabilities the generated entry declares for a `view`. |
+| `comparisonModes` | `comparisonModes?: Array<"animated" \| "diff" \| "side-by-side" \| "swipe">` | Comparison modes the bundle supports (see `RendererCapabilities.comparisonModes`); absent means `defaultComparisonModes`. |
+| `entry` | `entry?: string` | The module that starts the renderer itself, in any framework or none. |
+| `format` | `format: "projections.renderer"` | Identifies the file as a renderer manifest. |
+| `handles` | `handles: Array<string>` | Definition renderer names this bundle presents, for example `["graph", "dag"]`. |
+| `jsx` | `jsx?: RendererJsx` | How to compile JSX; absent, the build reads `tsconfig.json`. |
+| `name` | `name: string` | Bundle directory name, for example `basic`. |
+| `nouns` | `nouns?: Readonly<Record<string, DeclaredNoun \| false>>` | The renderer's words for the kinds it draws; absent means it declares none. See `DeclaredNouns`. |
+| `runtime` | `runtime: "none" \| "react" \| "sdk"` | The shared runtime the host supplies: `react`, `sdk` or `none`. |
+| `styles` | `styles?: Array<string>` | Plain CSS stylesheets to include besides those its modules import. |
+| `title` | `title: string` | The renderer's human-readable name, which hosts show in their messages and menus; 1 to 200 characters. |
+| `version` | `version: 0` | The manifest format version; hosts reject any other. |
+| `view` | `view?: string` | A module exporting the renderer's React component as `View`, mounted with the kit; only with `runtime: "react"`. |
+
+### `rendererSourceBuildFields`
+
+```ts
+rendererSourceBuildFields: readonly ["runtime", "view", "entry", "jsx", "styles", "capabilities"]
+```
+
+The fields a source adds to the manifest; the build leaves them out of the manifest it writes.
+
+### `RendererSourceBuildOptions`
+
+```ts
+interface RendererSourceBuildOptions
+```
+
+A renderer build declared as data: the package's source `renderer.json` (see `RendererSource`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `outDir` | `outDir?: string` | Output directory (default `dist`). |
+| `source` | `source?: string` | The source `renderer.json`, relative to the current directory (default `renderer.json`). |
+
+### `RendererSourceCapabilities`
+
+```ts
+type RendererSourceCapabilities = Partial<Omit<RendererCapabilities, "comparisonModes" | "controls">>
+```
+
+The capabilities a source declares for its view's generated entry: `changeHighlighting` (default `supported`), `pace` and the flags.
+
+### `rendererSourceOptions`
+
+```ts
+rendererSourceOptions(source: RendererSource, file: string, outDir?: string): RendererBuildOptions
+```
+
+The build options a renderer source read from `file` declares. Its paths are relative to its own directory; the
+options' are absolute.
 
 ### `rendererStyleLintPlugin`
 

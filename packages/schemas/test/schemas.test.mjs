@@ -80,6 +80,7 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     'graph',
     'metrics',
     'renderer',
+    'renderer-source',
     'rule-tests',
     'rules',
     'scenarios',
@@ -706,6 +707,37 @@ test('the renderer manifest schema follows parseRendererManifest: names, handles
     {...valid, accepts: [{schema: 'graph/v0'}, {schema: 'graph/v0'}]},
   ]) {
     assert.equal(validate('renderer', invalid), false, JSON.stringify(invalid))
+  }
+})
+
+test('a renderer source is the manifest plus its build as data, and the manifest never takes the build fields', () => {
+  const manifest = {format: 'projections.renderer', version: 0, name: 'outline', title: 'Outline', handles: []}
+  const source = {...manifest, runtime: 'sdk', entry: 'src/main.tsx', jsx: {importSource: 'preact'}, styles: ['src/outline.css']}
+  assert.equal(validate('renderer-source', source), true)
+  assert.equal(validate('renderer-source', {...manifest, runtime: 'react', view: 'src/view.tsx', jsx: {factory: 'h', fragment: 'F'}}), true)
+  assert.equal(
+    validate('renderer-source', {
+      ...manifest,
+      runtime: 'react',
+      view: 'v.tsx',
+      capabilities: {changeHighlighting: 'none', hover: true, pace: {stepMs: 600}},
+    }),
+    true,
+  )
+  assert.equal(validate('renderer', source), false, 'a built manifest has no build fields')
+  for (const invalid of [
+    {...manifest, entry: 'src/main.tsx'},
+    {...source, runtime: 'vue'},
+    {...source, entry: '../main.tsx'},
+    {...source, entry: '/main.tsx'},
+    {...source, entry: 'src\\main.tsx'},
+    {...source, jsx: {importSource: 'preact', factory: 'h'}},
+    {...source, styles: []},
+    {...source, styles: ['a.css', 'a.css']},
+    {...source, capabilities: {controls: []}},
+    {...source, capabilities: {pace: {stepMs: 10}}},
+  ]) {
+    assert.equal(validate('renderer-source', invalid), false, JSON.stringify(invalid))
   }
 })
 

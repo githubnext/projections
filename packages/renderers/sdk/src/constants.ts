@@ -1,5 +1,6 @@
 // SDK-wide constants: named sizes, thresholds, limits and timings (docs/maintainers/linting.md#rules-of-our-own), grouped
 // by the module that uses them.
+import {maxRendererPaceStepMs, minRendererPaceStepMs} from '@githubnext/projections-schemas'
 
 /** Steps per CSS pixel that coordinates and sizes a renderer reports are rounded to: hundredths of a pixel. */
 export const pixelSteps = 100
@@ -115,7 +116,7 @@ export const stepPhases = {fadeOut: [0, 0.3], move: [0.3, 0.7], fadeIn: [0.7, 1]
 /** Bounds the host enforces on renderer-to-host messages. */
 export const rendererLimits = {
   /** Bounds of a declared `pace.stepMs`. */
-  paceStepMs: {min: 300, max: 5000},
+  paceStepMs: {min: minRendererPaceStepMs, max: maxRendererPaceStepMs},
   /** Largest renderer-to-host message, measured as UTF-16 code units of its JSON. */
   messageBytes: 64 * 1024,
   /** Sustained renderer-to-host messages per second; a burst of this size is allowed. */

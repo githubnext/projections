@@ -66,7 +66,8 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   them. Start with [structural verification](guides/structural-verification.md),
   and refer to [structural rules](contracts/structural-rules.md).
 - **Renderers** draw extractions and comparisons. Start with
-  [develop a renderer](guides/develop-a-renderer.md), the
+  [develop a renderer](guides/develop-a-renderer.md) (and
+  [declare its build as data](guides/renderer-source.md)), the
   [renderer kit guide](guides/renderer-kit.md) (including
   [graphs](guides/renderer-kit-graphs.md) and
   [components](guides/renderer-kit-components.md),

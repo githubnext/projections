@@ -2,13 +2,18 @@ schema { query: Query mutation: Changes }
 
 directive @cost(weight: Int!, max: Int) on FIELD_DEFINITION
 directive @rate(per: Int!, burst: Int) on FIELD_DEFINITION
+directive @audit repeatable on FIELD_DEFINITION
+directive @trace repeatable on FIELD_DEFINITION | OBJECT
 
 interface Node { id: ID! }
-interface Timestamped { createdAt: String! }
+interface Timestamped implements Node { id: ID! createdAt: String! }
+scalar Date @specifiedBy(url: "https://example.com/date")
 
 type Query {
   feed(first: Int, tag: [String!], sort: String @deprecated(reason: "Unused.")): [Post!]
-  post(id: ID!): Post @cost(weight: 2)
+  post(id: ID!, draft: Boolean): Post @cost(weight: 2)
+  search(text: String!): [Post]
+  byIds(ids: [Int]!): [Post]
   oldest: Post @deprecated(reason: "Sort the feed instead.")
   top(limit: Int!): [Post]
   recent(limit: Int): [Post]
@@ -22,6 +27,11 @@ type Post implements Node {
   body: String
   author: Author!
   createdAt: String!
+  score: Float
+  labels: [String!]!
+  summary: String
+  views: Int @deprecated(reason: "Use the stats API.")
+  likes: Float @deprecated(reason: "Unused.")
 }
 
 interface Author { id: ID! name: String }
@@ -35,7 +45,10 @@ type Video { url: String! }
 enum Visibility { PUBLIC PRIVATE }
 
 input PostInput {
+  "The headline."
   title: String!
+  topics: [String]!
+  draft: Boolean
   body: String
   visibility: Visibility = PRIVATE
   tags: [String]

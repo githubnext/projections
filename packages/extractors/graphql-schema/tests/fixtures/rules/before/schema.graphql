@@ -2,14 +2,20 @@ schema { query: Query mutation: Mutation }
 
 directive @cost(weight: Int!) repeatable on FIELD_DEFINITION | OBJECT
 directive @legacy on FIELD_DEFINITION
+directive @audit on FIELD_DEFINITION
+directive @trace repeatable on FIELD_DEFINITION
 directive @rate(per: Int! = 60, burst: Int = 10) on FIELD_DEFINITION
 
 interface Node { id: ID! }
 interface Timestamped { createdAt: String! }
+scalar Date
 
 type Query {
   feed(first: Int!, tag: String, sort: String): [Post]
-  post(id: ID!): Post @cost(weight: 1)
+  post(id: ID!, draft: Boolean @deprecated): Post @cost(weight: 1)
+  search(text: String): [Post]
+  byIds(ids: [Int!]! = []): [Post]
+  legacyFeed: [Post] @deprecated(reason: "Use feed.")
   oldest: Post @legacy
   top(limit: Int! = 10): [Post]
   recent(limit: Int = 5): [Post]
@@ -23,6 +29,11 @@ type Post implements Node & Timestamped {
   body: String
   author: Author
   createdAt: String!
+  score: Int
+  labels: [String!]
+  summary: String @deprecated
+  views: Int @deprecated(reason: "Counted elsewhere.")
+  likes: Int @deprecated(reason: "Unused.")
 }
 
 type Author { id: ID! name: String }
@@ -37,6 +48,8 @@ enum Visibility { PUBLIC PRIVATE INTERNAL }
 
 input PostInput {
   title: String!
+  excerpt: String
+  topics: [String!]! = []
   body: String!
   visibility: Visibility = PUBLIC
   tags: [String!]

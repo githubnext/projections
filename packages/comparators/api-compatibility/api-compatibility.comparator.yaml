@@ -1335,9 +1335,9 @@ functions:
         .map(p, graphqlArgument(p, variables.news.filter(n, n.name == p.name)[0])).flatten()
   graphqlArgument:
     description: >-
-      An argument both revisions have, a field's or a directive's: its type may only widen; a
-      non-null argument that lost its default is now required, so requests that leave it out fail;
-      any other changed default changes what requests that leave it out get.
+      An argument both revisions have, a field's or a directive's: its type may only widen; one that
+      lost its default and is non-null now, whatever its type was, is required, so requests that
+      leave it out fail; any other changed default changes what requests that leave it out get.
     params: ['old', 'new']
     variables:
       - name: fields
@@ -1349,7 +1349,8 @@ functions:
       - name: safe
         expression: graphqlSafe(old.type.text, new.type.text, false)
       - name: required
-        expression: '!variables.changed && old.optional && !new.optional'
+        expression: |-
+          old.?default.orValue(null) != null && new.?default.orValue(null) == null && !new.optional
     body: |-
       collect({
         variables.changed && variables.safe:
@@ -1363,13 +1364,14 @@ functions:
       })
   graphqlInputDefault:
     description: >-
-      An input field's default changed: a non-null one that lost it is now required, so requests
-      that leave it out fail; otherwise, what requests that leave it out get changed.
+      An input field's default changed: one that lost it and is non-null now, whatever its type
+      was, is required, so requests that leave it out fail; otherwise, what requests that leave
+      it out get changed.
     params: ['before', 'after']
     variables:
       - name: required
         expression: |-
-          typeText(before) == typeText(after) && is(before, 'optional') && !is(after, 'optional')
+          nativeText(before, 'default') != null && nativeText(after, 'default') == null && !is(after, 'optional')
     body: |-
       collect({
         variables.required: breaking('default-removed', fill(

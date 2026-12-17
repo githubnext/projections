@@ -298,3 +298,31 @@ fn extend_schema_adds_to_the_implicit_roots() {
         "schema { query: Query, mutation: Changes }"
     );
 }
+
+#[test]
+fn a_block_string_of_many_blank_lines_is_trimmed_at_once() {
+    let blank = "\n".repeat(200_000);
+    let tokens = lex(&format!("\"\"\"{blank}  text{blank}\"\"\"")).unwrap();
+    assert_eq!(tokens[0].token, Token::String("text".into()));
+    assert_eq!(lex("\"\"\"\n  \n\"\"\"").unwrap()[0].token, Token::String(String::new()));
+}
+
+#[test]
+fn a_directive_definition_keeps_its_description_for_passes() {
+    let (extraction, _) = extract(
+        &[source(
+            "schema.graphql",
+            "\"Who may read it.\"\ndirective @auth on FIELD_DEFINITION",
+        )],
+        defaults().after(
+            PASS_DIRECTIVES,
+            [Pass::new("check", |api| {
+                let declaration = api.declaration("directive:auth").unwrap();
+                anyhow::ensure!(declaration.description.as_deref() == Some("Who may read it."));
+                Ok(())
+            })],
+        ),
+    )
+    .unwrap();
+    assert_eq!(extraction["entities"][0]["data"]["description"], "Who may read it.");
+}

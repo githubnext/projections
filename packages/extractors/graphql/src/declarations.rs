@@ -336,7 +336,7 @@ pub fn directives(schema: &Schema) -> Vec<Declaration> {
                 "data": data,
                 "evidence": evidence(&directive.at),
             });
-            Declaration::new(entity)
+            declaration(entity, &[], directive.description.as_ref())
         })
         .collect()
 }

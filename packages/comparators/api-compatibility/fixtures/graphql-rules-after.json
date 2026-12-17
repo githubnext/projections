@@ -51,7 +51,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 29
+            "line": 39
           },
           "source": "schema.graphql"
         }
@@ -74,7 +74,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 27
+            "line": 37
           },
           "source": "schema.graphql"
         }
@@ -100,7 +100,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 27
+            "line": 37
           },
           "source": "schema.graphql"
         }
@@ -126,7 +126,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 27
+            "line": 37
           },
           "source": "schema.graphql"
         }
@@ -149,7 +149,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 17
+            "line": 22
           },
           "source": "schema.graphql"
         }
@@ -193,7 +193,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 17
+            "line": 22
           },
           "source": "schema.graphql"
         }
@@ -201,6 +201,35 @@
       "id": "type:Changes.publish",
       "kind": "field",
       "label": "publish"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "@specifiedBy",
+            "value": "url: \"https://example.com/date\""
+          }
+        ],
+        "contract": {
+          "declaration": "type",
+          "term": "scalar",
+          "visibility": "public"
+        },
+        "signature": "scalar Date"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 10
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Date",
+      "kind": "scalar",
+      "label": "Date"
     },
     {
       "confidence": "authoritative",
@@ -222,7 +251,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 30
+            "line": 40
           },
           "source": "schema.graphql"
         }
@@ -271,7 +300,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 31
+            "line": 41
           },
           "source": "schema.graphql"
         }
@@ -294,7 +323,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 6
+            "line": 8
           },
           "source": "schema.graphql"
         }
@@ -320,7 +349,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 6
+            "line": 8
           },
           "source": "schema.graphql"
         }
@@ -349,7 +378,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 19
+            "line": 24
           },
           "source": "schema.graphql"
         }
@@ -375,7 +404,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 20
+            "line": 25
           },
           "source": "schema.graphql"
         }
@@ -401,7 +430,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 21
+            "line": 26
           },
           "source": "schema.graphql"
         }
@@ -427,7 +456,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 22
+            "line": 27
           },
           "source": "schema.graphql"
         }
@@ -453,7 +482,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 23
+            "line": 28
           },
           "source": "schema.graphql"
         }
@@ -479,7 +508,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 24
+            "line": 29
           },
           "source": "schema.graphql"
         }
@@ -487,6 +516,148 @@
       "id": "type:Post.createdAt",
       "kind": "field",
       "label": "createdAt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "Float"
+          },
+          "visibility": "public"
+        },
+        "signature": "score: Float"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 30
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Post.score",
+      "kind": "field",
+      "label": "score"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "[String!]!"
+          },
+          "visibility": "public"
+        },
+        "signature": "labels: [String!]!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 31
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Post.labels",
+      "kind": "field",
+      "label": "labels"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "String"
+          },
+          "visibility": "public"
+        },
+        "signature": "summary: String"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 32
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Post.summary",
+      "kind": "field",
+      "label": "summary"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "deprecated",
+            "value": "Use the stats API."
+          }
+        ],
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "Int"
+          },
+          "visibility": "public"
+        },
+        "signature": "views: Int"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 33
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Post.views",
+      "kind": "field",
+      "label": "views"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "deprecated",
+            "value": "Unused."
+          }
+        ],
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "Float"
+          },
+          "visibility": "public"
+        },
+        "signature": "likes: Float"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 34
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Post.likes",
+      "kind": "field",
+      "label": "likes"
     },
     {
       "confidence": "authoritative",
@@ -502,7 +673,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 37
+            "line": 47
           },
           "source": "schema.graphql"
         }
@@ -522,13 +693,14 @@
           },
           "visibility": "public"
         },
+        "description": "The headline.",
         "signature": "title: String!"
       },
       "evidence": [
         {
           "kind": "graphql",
           "location": {
-            "line": 38
+            "line": 49
           },
           "source": "schema.graphql"
         }
@@ -536,6 +708,59 @@
       "id": "type:PostInput.title",
       "kind": "field",
       "label": "title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "input-field",
+          "type": {
+            "text": "[String]!"
+          },
+          "visibility": "public"
+        },
+        "signature": "topics: [String]!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 50
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:PostInput.topics",
+      "kind": "field",
+      "label": "topics"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "optional": true,
+          "term": "input-field",
+          "type": {
+            "text": "Boolean"
+          },
+          "visibility": "public"
+        },
+        "signature": "draft: Boolean"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 51
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:PostInput.draft",
+      "kind": "field",
+      "label": "draft"
     },
     {
       "confidence": "authoritative",
@@ -555,7 +780,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 39
+            "line": 52
           },
           "source": "schema.graphql"
         }
@@ -585,7 +810,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 40
+            "line": 53
           },
           "source": "schema.graphql"
         }
@@ -612,7 +837,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 41
+            "line": 54
           },
           "source": "schema.graphql"
         }
@@ -638,7 +863,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 42
+            "line": 55
           },
           "source": "schema.graphql"
         }
@@ -665,7 +890,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 43
+            "line": 56
           },
           "source": "schema.graphql"
         }
@@ -688,7 +913,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 9
+            "line": 12
           },
           "source": "schema.graphql"
         }
@@ -756,7 +981,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 10
+            "line": 13
           },
           "source": "schema.graphql"
         }
@@ -787,6 +1012,15 @@
                     "text": "ID!"
                   },
                   "variadic": false
+                },
+                {
+                  "name": "draft",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Boolean"
+                  },
+                  "variadic": false
                 }
               ],
               "returns": {
@@ -800,13 +1034,13 @@
           },
           "visibility": "public"
         },
-        "signature": "post(id: ID!): Post"
+        "signature": "post(id: ID!, draft: Boolean): Post"
       },
       "evidence": [
         {
           "kind": "graphql",
           "location": {
-            "line": 11
+            "line": 14
           },
           "source": "schema.graphql"
         }
@@ -814,6 +1048,94 @@
       "id": "type:Query.post",
       "kind": "field",
       "label": "post"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "text",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "String!"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "[Post]"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "[Post]"
+          },
+          "visibility": "public"
+        },
+        "signature": "search(text: String!): [Post]"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 15
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Query.search",
+      "kind": "field",
+      "label": "search"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "ids",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "[Int]!"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "[Post]"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "[Post]"
+          },
+          "visibility": "public"
+        },
+        "signature": "byIds(ids: [Int]!): [Post]"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 16
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Query.byIds",
+      "kind": "field",
+      "label": "byIds"
     },
     {
       "confidence": "authoritative",
@@ -838,7 +1160,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 12
+            "line": 17
           },
           "source": "schema.graphql"
         }
@@ -882,7 +1204,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 13
+            "line": 18
           },
           "source": "schema.graphql"
         }
@@ -926,7 +1248,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 14
+            "line": 19
           },
           "source": "schema.graphql"
         }
@@ -940,16 +1262,22 @@
       "data": {
         "contract": {
           "declaration": "interface",
+          "supertypes": [
+            {
+              "relation": "implements",
+              "type": "Node"
+            }
+          ],
           "term": "interface",
           "visibility": "public"
         },
-        "signature": "interface Timestamped"
+        "signature": "interface Timestamped implements Node"
       },
       "evidence": [
         {
           "kind": "graphql",
           "location": {
-            "line": 7
+            "line": 9
           },
           "source": "schema.graphql"
         }
@@ -957,6 +1285,32 @@
       "id": "type:Timestamped",
       "kind": "interface",
       "label": "Timestamped"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "ID!"
+          },
+          "visibility": "public"
+        },
+        "signature": "id: ID!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 9
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Timestamped.id",
+      "kind": "field",
+      "label": "id"
     },
     {
       "confidence": "authoritative",
@@ -975,7 +1329,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 7
+            "line": 9
           },
           "source": "schema.graphql"
         }
@@ -998,7 +1352,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 33
+            "line": 43
           },
           "source": "schema.graphql"
         }
@@ -1024,7 +1378,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 33
+            "line": 43
           },
           "source": "schema.graphql"
         }
@@ -1047,7 +1401,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 35
+            "line": 45
           },
           "source": "schema.graphql"
         }
@@ -1070,7 +1424,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 35
+            "line": 45
           },
           "source": "schema.graphql"
         }
@@ -1093,7 +1447,7 @@
         {
           "kind": "graphql",
           "location": {
-            "line": 35
+            "line": 45
           },
           "source": "schema.graphql"
         }
@@ -1101,6 +1455,35 @@
       "id": "type:Visibility.PRIVATE",
       "kind": "value",
       "label": "PRIVATE"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "macro",
+          "native": {
+            "locations": [
+              "FIELD_DEFINITION"
+            ],
+            "repeatable": true
+          },
+          "term": "directive",
+          "visibility": "public"
+        },
+        "signature": "@audit repeatable on FIELD_DEFINITION"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 5
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "directive:audit",
+      "kind": "directive",
+      "label": "@audit"
     },
     {
       "confidence": "authoritative",
@@ -1213,6 +1596,36 @@
       "id": "directive:rate",
       "kind": "directive",
       "label": "@rate"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "macro",
+          "native": {
+            "locations": [
+              "FIELD_DEFINITION",
+              "OBJECT"
+            ],
+            "repeatable": true
+          },
+          "term": "directive",
+          "visibility": "public"
+        },
+        "signature": "@trace repeatable on FIELD_DEFINITION | OBJECT"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 6
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "directive:trace",
+      "kind": "directive",
+      "label": "@trace"
     }
   ],
   "metadata": {
@@ -1301,10 +1714,59 @@
     },
     {
       "confidence": "authoritative",
+      "from": "type:Post",
+      "id": "contains:type%3APost:type%3APost.score",
+      "kind": "contains",
+      "to": "type:Post.score"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Post",
+      "id": "contains:type%3APost:type%3APost.labels",
+      "kind": "contains",
+      "to": "type:Post.labels"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Post",
+      "id": "contains:type%3APost:type%3APost.summary",
+      "kind": "contains",
+      "to": "type:Post.summary"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Post",
+      "id": "contains:type%3APost:type%3APost.views",
+      "kind": "contains",
+      "to": "type:Post.views"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Post",
+      "id": "contains:type%3APost:type%3APost.likes",
+      "kind": "contains",
+      "to": "type:Post.likes"
+    },
+    {
+      "confidence": "authoritative",
       "from": "type:PostInput",
       "id": "contains:type%3APostInput:type%3APostInput.title",
       "kind": "contains",
       "to": "type:PostInput.title"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:PostInput",
+      "id": "contains:type%3APostInput:type%3APostInput.topics",
+      "kind": "contains",
+      "to": "type:PostInput.topics"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:PostInput",
+      "id": "contains:type%3APostInput:type%3APostInput.draft",
+      "kind": "contains",
+      "to": "type:PostInput.draft"
     },
     {
       "confidence": "authoritative",
@@ -1358,6 +1820,20 @@
     {
       "confidence": "authoritative",
       "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.search",
+      "kind": "contains",
+      "to": "type:Query.search"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.byIds",
+      "kind": "contains",
+      "to": "type:Query.byIds"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Query",
       "id": "contains:type%3AQuery:type%3AQuery.oldest",
       "kind": "contains",
       "to": "type:Query.oldest"
@@ -1375,6 +1851,13 @@
       "id": "contains:type%3AQuery:type%3AQuery.recent",
       "kind": "contains",
       "to": "type:Query.recent"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Timestamped",
+      "id": "contains:type%3ATimestamped:type%3ATimestamped.id",
+      "kind": "contains",
+      "to": "type:Timestamped.id"
     },
     {
       "confidence": "authoritative",

@@ -244,7 +244,7 @@ fn block_value(raw: &str) -> String {
         .filter(|line| !line.trim_start_matches([' ', '\t']).is_empty())
         .map(|line| indent(line))
         .min();
-    let mut dedented: Vec<&str> = lines
+    let dedented: Vec<&str> = lines
         .iter()
         .enumerate()
         .map(|(index, line)| match common {
@@ -252,12 +252,11 @@ fn block_value(raw: &str) -> String {
             _ => line,
         })
         .collect();
+    // The leading and trailing blank lines are cut in one step each, never one line at a time.
     let blank = |line: &&str| line.trim_matches([' ', '\t']).is_empty();
-    while dedented.first().is_some_and(blank) {
-        dedented.remove(0);
-    }
-    while dedented.last().is_some_and(blank) {
-        dedented.pop();
-    }
-    dedented.join("\n")
+    let Some(first) = dedented.iter().position(|line| !blank(line)) else {
+        return String::new();
+    };
+    let last = dedented.iter().rposition(|line| !blank(line)).unwrap_or(first);
+    dedented[first..=last].join("\n")
 }

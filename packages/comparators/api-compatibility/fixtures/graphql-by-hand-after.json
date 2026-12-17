@@ -1,0 +1,77 @@
+{
+  "protocolVersion": 0,
+  "schema": "api/v0",
+  "metadata": {
+    "ecosystem": "graphql"
+  },
+  "entities": [
+    {
+      "id": "schema",
+      "kind": "schema",
+      "label": "schema",
+      "data": {
+        "signature": "schema",
+        "contract": {
+          "declaration": "module",
+          "visibility": "public",
+          "term": "schema",
+          "native": {
+            "roots": "Query"
+          }
+        }
+      }
+    },
+    {
+      "id": "schema:admin",
+      "kind": "schema",
+      "label": "admin",
+      "data": {
+        "signature": "schema { query: Admin }",
+        "contract": {
+          "declaration": "module",
+          "visibility": "public",
+          "term": "schema",
+          "native": {
+            "roots": {
+              "query": "Admin"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "type:Result",
+      "kind": "union",
+      "label": "Result",
+      "data": {
+        "signature": "union Result",
+        "contract": {
+          "declaration": "union",
+          "visibility": "public",
+          "term": "union"
+        }
+      }
+    },
+    {
+      "id": "directive:tag",
+      "kind": "directive",
+      "label": "@tag",
+      "data": {
+        "signature": "@tag on OBJECT | FIELD_DEFINITION",
+        "contract": {
+          "declaration": "macro",
+          "visibility": "public",
+          "term": "directive",
+          "native": {
+            "repeatable": false,
+            "locations": [
+              "OBJECT",
+              "FIELD_DEFINITION"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "relationships": []
+}

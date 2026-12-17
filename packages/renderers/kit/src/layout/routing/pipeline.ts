@@ -153,7 +153,7 @@ export function runPipeline(ctx: RoutingContext, {stop, after}: PipelineOptions 
     const walked = crossingWork.walked
     state = passes[entry.pass].run(state)
     if (routes) {
-      const changed = state.all().flatMap(segment => (routes.get(segment) === segment.route ? [] : [segment.key]))
+      const changed = state.all().flatMap(segment => (sameRoute(routes.get(segment), segment.route) ? [] : [segment.key]))
       routingTrace.log.push({pass: entry.pass, step, changed, walked: crossingWork.walked - walked, crowding: state.crowding})
     }
     after?.(entry.pass, state, step)
@@ -164,4 +164,13 @@ export function runPipeline(ctx: RoutingContext, {stop, after}: PipelineOptions 
 /** Each segment's route now. */
 function routesOf(ctx: RoutingContext): Map<Segment, Spline | undefined> {
   return new Map(ctx.all().map(segment => [segment, segment.route]))
+}
+
+/**
+ * Whether two routes run the same course, point for point: a move a pass tries and undoes builds the route again, a new
+ * spline on the old course, which it didn't change.
+ */
+function sameRoute(a: Spline | undefined, b: Spline | undefined): boolean {
+  if (a === b) return true
+  return !!a && !!b && a.length === b.length && a.every((point, index) => point.x === b.at(index)?.x && point.y === b.at(index)?.y)
 }

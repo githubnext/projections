@@ -39,9 +39,11 @@ export function View(props: RendererProps) {
   table with the stripes still showing through, under the rows' lines and the
   frame's edges; a row in a change's hue (added, removed, renamed) takes no
   tint, so hues never stack, while a row neutral around its changed cells keeps
-  it. `divider: true` draws a line at a column's leading edge in the frame's
-  edge color, twice the rules' weight, in every row and its heading; the first
-  column's leading edge is the frame's.
+  it, and is edged by a hairline on both sides, its heading included, quieter
+  than a divider, so the band never looks accidental. `divider: true` draws a
+  line at a column's leading edge in the frame's edge color, twice the rules'
+  weight, in every row and its heading; the first column's leading edge is the
+  frame's.
 - **Rows** — Pass `model.entities` or any compatible `TableRow` list (`id`,
   `before`, `after`, `status`). Each row is a ring unit with `data-entity-id`,
   and its first cell serves as the select button. `tone(item)` gives a row a

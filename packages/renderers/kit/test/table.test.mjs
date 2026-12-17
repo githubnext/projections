@@ -176,9 +176,10 @@ test("columns that share a width take the spare width between them; a column's a
   const heading = table({columns: layout, statusPlacement: 'heading'})
   assert.equal(heading.match(/role="columnheader"[^>]*data-align="center"[^>]*data-divider=""/gu)?.length, 1)
   assert.equal(heading.match(/role="cell" class="pk-table-cell" data-align="center" data-divider=""/gu)?.length, rows.length)
-  // The tint is the body cells' only; the column reaches the frame's right edge, with no Change column after it.
-  assert.equal(heading.match(/data-tint="" data-frame-end=""/gu)?.length, rows.length)
-  assert.doesNotMatch(heading, /role="columnheader"[^>]*data-tint/u)
+  // The tinted column's cells and heading are marked (its hairlines edge both; the tint itself is the body's, table-
+  // columns.css); it reaches the frame's right edge, with no Change column after it.
+  assert.equal(heading.match(/data-tint="" data-frame-end=""/gu)?.length, rows.length + 1)
+  assert.match(heading, /role="columnheader"[^>]*data-tint=""/u)
   assert.doesNotMatch(table({columns: layout}), /data-frame-end/u)
   // The first column's leading edge is the frame's: it draws no divider.
   assert.doesNotMatch(table({columns: [{...columns[0], divider: true}, columns[1]]}), /data-divider/u)

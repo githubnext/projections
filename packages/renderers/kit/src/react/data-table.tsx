@@ -6,7 +6,7 @@ import {drawnBeyondScope, rowsShown} from './data-table-scope.js'
 import {useScopeKept} from './shell/scope.js'
 import {tableSortOf, tableSortValue} from '../table-controls.js'
 import {Row} from './data-table-row.js'
-import {dividerMark} from './data-table-cell.js'
+import {columnMarks} from './data-table-cell.js'
 import {reachesFrameEnd, tableTracks} from './data-table-tracks.js'
 import {absentAt, groupPresence, rowPresence} from './data-table-presence.js'
 import {Fold, useFoldState} from './fold.js'
@@ -56,8 +56,9 @@ export interface DataTableColumn<T> extends SortableColumn<T> {
   /**
    * A quiet tint over the column's body cells, to set a column apart (the one a reader compares the others against,
    * say): the header band's surface, partly, over each row's own, so the column reads as one band down the table with
-   * the stripes still showing through it, drawn under the row's lines and the frame's edges. A row in a change's hue
-   * (added, removed, renamed) takes no tint, so hues never stack on it, and the tint returns as the hue fades; a row
+   * the stripes still showing through it, drawn under the row's lines and the frame's edges, and edged on both sides,
+   * its heading included, by a hairline quieter than a `divider`, so the band never looks accidental. A row in a change's
+   * hue (added, removed, renamed) takes no tint, so hues never stack on it, and the tint returns as the hue fades; a row
    * drawn neutral around its changed cells keeps it.
    */
   tint?: boolean
@@ -315,7 +316,7 @@ export function DataTable<T>({
                   className="pk-table-cell pk-table-heading"
                   data-align={align}
                   aria-sort={direction}
-                  {...dividerMark(column, index)}
+                  {...columnMarks(column, index, framed && index === columns.length - 1)}
                 >
                   {onSortChange && isSortable(column) ? (
                     <button type="button" className="pk-table-sort" onClick={() => onSortChange(nextSort(sorted, column))}>

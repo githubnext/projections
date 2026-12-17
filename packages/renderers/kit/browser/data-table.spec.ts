@@ -866,6 +866,8 @@ test("columns that share a width are as wide as each other, centred columns cent
     const leading = (shadow: string) => ` ${shadow}`.includes(' 2px 0px 0px 0px inset')
     expect(version.every(cell => leading(cell.shadow))).toBe(true)
     expect(files.some(cell => leading(cell.shadow))).toBe(false)
+    // The tinted column is edged by a hairline at its start, its heading's cell included.
+    expect(files.every(cell => ` ${cell.shadow}`.includes(' 1px 0px 0px 0px inset'))).toBe(true)
     expect(files.filter(cell => cell.id !== null).every(cell => cell.background !== 'none')).toBe(true)
     expect(version.filter(cell => cell.id !== null).every(cell => cell.background === 'none')).toBe(true)
   }

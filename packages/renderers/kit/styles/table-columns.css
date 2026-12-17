@@ -1,6 +1,6 @@
 /*
  * A data table column's own layout (`DataTableColumn`): centred cells and heading (`align: 'center'`), a quiet tint over
- * its cells (`tint`) and a line at its leading edge (`divider`).
+ * its cells edged by hairlines (`tint`) and a line at its leading edge (`divider`).
  */
 
 /*
@@ -31,12 +31,23 @@
  * under the row's lines and the frame's edges, which the row and the frame draw over it. A row in a change's hue keeps
  * its tint off, so no hue is drawn over it: the tint fades out as the hue comes in (`--emphasis`). A row drawn neutral
  * around its changed cells is no hued row, and keeps it.
+ *
+ * A hairline edges the column on both sides, its heading's cell included, so a quiet band never looks like an accident:
+ * a stroke in the emphasized border color, quieter than a `divider`. A divider at the column's start takes the start
+ * hairline's place, and the end hairline gives way where another tinted column or a divider follows (that column draws
+ * the line) or where the frame's edge does. In a row in a change's hue the hairlines take the row's hue, as its lines do.
  */
 .pk .pk-table {
   /* How much of the band's surface the tint lays over a row's. */
   --pk-table-tint-amount: 40%;
 }
 .pk .pk-table > .pk-table-row > .pk-table-cell[data-tint] {
+  --pk-table-hairline: var(--border-emphasis);
+  --pk-table-lead: inset var(--stroke) 0 0 var(--pk-table-hairline);
+  --pk-table-trail: inset calc(-1 * var(--stroke)) 0 0 var(--pk-table-hairline);
+  box-shadow: var(--pk-table-lead), var(--pk-table-trail);
+}
+.pk .pk-table > .pk-table-row:not(.pk-table-head) > .pk-table-cell[data-tint] {
   --pk-table-tint: color-mix(in srgb, var(--band) var(--pk-table-tint-amount), transparent);
   background:
     linear-gradient(var(--pk-table-fill), var(--pk-table-fill)), linear-gradient(var(--pk-table-tint), var(--pk-table-tint)),
@@ -44,17 +55,19 @@
 }
 .pk .pk-table > .pk-table-row.pk-region[data-change]:not(:has([data-change])) > .pk-table-cell[data-tint] {
   --pk-table-tint: color-mix(in srgb, var(--band) calc(var(--pk-table-tint-amount) * (1 - var(--emphasis, 1))), transparent);
+  --pk-table-hairline: color-mix(in srgb, var(--pk-region-edge) var(--pk-region-amount), var(--border-emphasis));
+}
+.pk .pk-table > .pk-table-row > .pk-table-cell[data-tint]:has(+ :is([data-tint], [data-divider])) {
+  --pk-table-trail: 0 0 transparent;
 }
 /*
  * A tinted column that reaches the frame's right edge (`data-frame-end`) draws that edge itself, over its tint, in
  * place of its row's (which it covers), and follows the frame's bottom right corner in the last row, as the frozen first
- * column does its left: so the frame's edge is drawn over what fills its corner.
+ * column does its left: so the frame's edge is drawn over what fills its corner, and is the column's end hairline.
  */
 .pk .pk-table > .pk-table-row > .pk-table-cell[data-tint][data-frame-end] {
+  --pk-table-trail: inset calc(-1 * var(--stroke)) 0 0 var(--pk-table-edge);
   margin-right: calc(-1 * var(--stroke));
-  box-shadow:
-    inset calc(-1 * var(--stroke)) 0 0 var(--pk-table-edge),
-    var(--pk-table-lead, 0 0 transparent);
 }
 .pk .pk-table > .pk-table-row:last-child > .pk-table-cell[data-tint][data-frame-end] {
   border-bottom-right-radius: var(--projections-radius);
@@ -63,14 +76,14 @@
 /*
  * A column's divider (`divider`): a line at its leading edge, in the frame's edge color and twice the rules' weight, in
  * every row and its heading, drawn inside the cell, so the row's lines and the frame's edges are drawn over its ends.
- * After the frozen first column, it takes the place of that column's own quieter line there, so the two never draw
- * one thick line of two colors.
+ * After the frozen first column, it takes the place of that column's own quieter line there, as a tinted column's
+ * hairline does, so the two never draw one thick line of two colors.
  */
 .pk .pk-table > .pk-table-row > .pk-table-cell[data-divider] {
   --pk-table-lead: inset var(--stroke-strong) 0 0 var(--pk-table-edge);
-  box-shadow: var(--pk-table-lead);
+  box-shadow: var(--pk-table-lead), var(--pk-table-trail, 0 0 transparent);
 }
-.pk .pk-table[data-frozen] > .pk-table-row > .pk-table-cell:first-child:has(+ [data-divider]) {
+.pk .pk-table[data-frozen] > .pk-table-row > .pk-table-cell:first-child:has(+ :is([data-divider], [data-tint])) {
   box-shadow: inset var(--stroke) 0 0 var(--pk-table-edge);
 }
 

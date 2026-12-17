@@ -8,12 +8,12 @@
 //! in the default composition, runs the definition's.
 
 use crate::extract::{column_id, enum_id, table_id};
-use crate::model::{Kind as FieldKind, Model, ModelField};
+use crate::model::{Kind as FieldKind, Model, ModelField, Schema};
 use crate::parse::{Arity, Span};
 use crate::{Database, Pass};
 use anyhow::{Result, anyhow};
 use projections_extractor_conventions::constants::FIELDS;
-use projections_extractor_conventions::fields::{self, Field, Kind, Spec};
+use projections_extractor_conventions::fields::{self, Field, Kind, Source, Spec};
 use projections_extractor_conventions::tags::{self, Tags};
 use projections_extractor_conventions::{Environment, Scope, Ty, Unread, list, map, pointer, root};
 
@@ -187,14 +187,22 @@ pub(crate) fn run(database: &mut Database) -> Result<()> {
     apply(&fields, database)
 }
 
-/// An item a convention is drawn on: its kind, ID, documentation, the values its hooks see and where it is written.
-struct Item {
+/// What an item a convention is drawn on is in the data model.
+#[derive(Clone, Copy)]
+enum Of {
+    Enum(usize),
+    Model(usize),
+    Field(usize, usize),
+}
+
+/// An item a convention is drawn on: its kind, ID, documentation tags, where it is in the model and in the files.
+struct Item<'s> {
     kind: &'static str,
     id: String,
     label: String,
     tags: Tags,
-    variables: Vec<(&'static str, Value)>,
-    span: Span,
+    of: Of,
+    span: &'s Span,
 }
 
 fn model_value(model: &Model) -> Value {
@@ -204,7 +212,12 @@ fn model_value(model: &Model) -> Value {
     })
 }
 
-fn field_value(model: &Model, field: &ModelField, type_name: &str) -> Value {
+fn field_value(schema: &Schema, model: &Model, field: &ModelField) -> Value {
+    let type_name = match &field.kind {
+        FieldKind::Enum(index) => schema.enums[*index].name.clone(),
+        FieldKind::Scalar(scalar) => scalar.clone(),
+        _ => String::new(),
+    };
     json!({
         "kind": FIELD_FACT, "id": format!("field:{}.{}", model.name, field.name), "model": format!("model:{}", model.name),
         "name": field.name, "dbName": field.database_name(), "type": type_name,
@@ -213,53 +226,86 @@ fn field_value(model: &Model, field: &ModelField, type_name: &str) -> Value {
     })
 }
 
-/// Every item a field convention can be drawn on, with what its hooks see.
-fn items(database: &Database) -> Vec<Item> {
-    let schema = &database.schema;
+fn enum_value(schema: &Schema, index: usize) -> Value {
+    let enumeration = &schema.enums[index];
+    json!({
+        "kind": ENUM_FACT, "id": format!("enum:{}", enumeration.name), "name": enumeration.name,
+        "dbName": enumeration.database_name(), "namespace": enumeration.namespace,
+        "values": enumeration.values.iter().map(|(name, db)| db.as_deref().unwrap_or(name)).collect::<Vec<_>>(),
+        "docs": enumeration.docs, "tags": tags::json(&tags::tags(&enumeration.docs)),
+    })
+}
+
+/// Every item of the kinds in `kinds` a field convention can be drawn on. What its hooks see is built only for a hook,
+/// when it runs ([`Values`]).
+fn items<'s>(schema: &'s Schema, kinds: &[&str]) -> Vec<Item<'s>> {
     let mut items = Vec::new();
-    for (index, enumeration) in schema.enums.iter().enumerate() {
-        let value = json!({
-            "kind": ENUM_FACT, "id": format!("enum:{}", enumeration.name), "name": enumeration.name,
-            "dbName": enumeration.database_name(), "namespace": enumeration.namespace,
-            "values": enumeration.values.iter().map(|(name, db)| db.as_deref().unwrap_or(name)).collect::<Vec<_>>(),
-            "docs": enumeration.docs, "tags": tags::json(&tags::tags(&enumeration.docs)),
-        });
-        items.push(Item {
-            kind: ENUM_KIND,
-            id: enum_id(schema, index),
-            label: enumeration.name.clone(),
-            tags: tags::tags(&enumeration.docs),
-            variables: vec![(ENUM, value)],
-            span: enumeration.span,
-        });
+    if kinds.contains(&ENUM_KIND) {
+        for (index, enumeration) in schema.enums.iter().enumerate() {
+            items.push(Item {
+                kind: ENUM_KIND,
+                id: enum_id(schema, index),
+                label: enumeration.name.clone(),
+                tags: tags::tags(&enumeration.docs),
+                of: Of::Enum(index),
+                span: &enumeration.span,
+            });
+        }
     }
-    for model in schema.models.iter().filter(|model| !model.ignored) {
+    for (index, model) in schema.models.iter().enumerate().filter(|(_, model)| !model.ignored) {
         let kind = if model.view { VIEW } else { TABLE };
-        items.push(Item {
-            kind,
-            id: table_id(model),
-            label: model.name.clone(),
-            tags: tags::tags(&model.docs),
-            variables: vec![(MODEL, model_value(model))],
-            span: model.span,
-        });
-        for field in model.fields.iter().filter(|field| field.is_column()) {
-            let type_name = match &field.kind {
-                FieldKind::Scalar(scalar) => scalar.clone(),
-                FieldKind::Enum(index) => schema.enums[*index].name.clone(),
-                _ => continue,
-            };
+        if kinds.contains(&kind) {
+            items.push(Item {
+                kind,
+                id: table_id(model),
+                label: model.name.clone(),
+                tags: tags::tags(&model.docs),
+                of: Of::Model(index),
+                span: &model.span,
+            });
+        }
+        if !kinds.contains(&COLUMN) {
+            continue;
+        }
+        for (field_index, field) in model.fields.iter().enumerate().filter(|(_, field)| field.is_column()) {
             items.push(Item {
                 kind: COLUMN,
                 id: column_id(model, &field.name),
                 label: format!("{}.{}", model.name, field.name),
                 tags: tags::tags(&field.docs),
-                variables: vec![(MODEL, model_value(model)), (FIELD, field_value(model, field, &type_name))],
-                span: field.span,
+                of: Of::Field(index, field_index),
+                span: &field.span,
             });
         }
     }
     items
+}
+
+/// What hooks see, built when one first needs it: a model's value once for all its columns.
+struct Values<'s> {
+    schema: &'s Schema,
+    models: HashMap<usize, Value>,
+}
+
+impl Values<'_> {
+    /// The variables a hook on `of` sees, without the entity.
+    fn of(&mut self, of: Of) -> Vec<(&'static str, Value)> {
+        let schema = self.schema;
+        let mut model = |index: usize| {
+            self.models
+                .entry(index)
+                .or_insert_with(|| model_value(&schema.models[index]))
+                .clone()
+        };
+        match of {
+            Of::Enum(index) => vec![(ENUM, enum_value(schema, index))],
+            Of::Model(index) => vec![(MODEL, model(index))],
+            Of::Field(index, field) => {
+                let value = field_value(schema, &schema.models[index], &schema.models[index].fields[field]);
+                vec![(MODEL, model(index)), (FIELD, value)]
+            }
+        }
+    }
 }
 
 /// Draws `fields` on the entities they apply to, their hooks charged to the extraction's budget.
@@ -274,15 +320,27 @@ fn apply(fields: &[&Field], database: &mut Database) -> Result<()> {
         .enumerate()
         .filter_map(|(index, entity)| Some((entity["id"].as_str()?.to_owned(), index)))
         .collect();
-    for item in items(database) {
+    let kinds: Vec<&str> = fields.iter().flat_map(|field| field.on.iter().map(String::as_str)).collect();
+    let mut values = Values {
+        schema: &database.schema,
+        models: HashMap::new(),
+    };
+    for item in items(&database.schema, &kinds) {
         let Some(&index) = at.get(&item.id) else {
             continue;
         };
         for field in fields.iter().filter(|field| field.applies(item.kind)) {
-            let entity = database.entities[index].clone();
-            let mut variables: Vec<(&str, &Value)> = item.variables.iter().map(|(name, value)| (*name, value)).collect();
-            variables.push((ENTITY, &entity));
-            let value = field.value(&item.tags, &variables, &meter).map_err(|problems| {
+            let value = match &field.source {
+                Source::Tag(_) => field.value(&item.tags, &[], &meter),
+                Source::Hook(_) => {
+                    let bound = values.of(item.of);
+                    let entity = &database.entities[index];
+                    let mut variables: Vec<(&str, &Value)> = bound.iter().map(|(name, value)| (*name, value)).collect();
+                    variables.push((ENTITY, entity));
+                    field.value(&item.tags, &variables, &meter)
+                }
+            };
+            let value = value.map_err(|problems| {
                 let file = database.sources.get(item.span.file).map_or("", |(path, _)| path.as_str());
                 anyhow!("{problems} (on {} `{}`, {file}:{})", item.kind, item.label, item.span.line)
             })?;

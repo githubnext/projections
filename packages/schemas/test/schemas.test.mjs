@@ -403,6 +403,14 @@ test("a definition's conventions are checked against its built-in's own sections
   assert.equal(validate('definition', prisma({fields: {pii: {on: ['column', 'enum'], tag: 'pii'}}})), true)
   assert.equal(validate('definition', prisma({fields: {pii: {on: ['index'], tag: 'pii'}}})), false)
   assert.equal(validate('definition', prisma({naming: {tables: {prefix: 'shop_'}}})), false)
+  // So are an upstream entry's.
+  const upstream = conventions => ({
+    id: 'database',
+    renderer: 'database',
+    extractor: {command: ['node', 'x.mjs'], upstream: {schema: {extractor: 'prisma-schema', inputs: {conventions}}}},
+  })
+  assert.equal(validate('definition', upstream({fields: {pii: {on: ['column'], tag: 'pii'}}})), true)
+  assert.equal(validate('definition', upstream({naming: {tables: {prefix: 'shop_'}}})), false)
   // Another extractor's inputs are its own.
   assert.equal(validate('definition', {...prisma({}), extractor: 'repository-map', inputs: {conventions: {anything: 1}}}), true)
 })

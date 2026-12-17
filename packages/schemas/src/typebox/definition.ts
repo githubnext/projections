@@ -73,6 +73,17 @@ export const DefaultComparatorOptionsSchema = define(
   }),
 )
 
+/** A built-in extractor's `inputs.conventions`, checked against its own sections where a definition names it. */
+function builtinConventions(extractor: string, conventions: TSchema) {
+  return {
+    if: {required: ['extractor'], properties: {extractor: {const: extractor}}},
+    then: {properties: {inputs: {properties: {conventions}}}},
+  }
+}
+
+/** The built-ins that read conventions, each with its own sections: for a definition and each upstream entry alike. */
+const builtinConventionChecks = [builtinConventions('prisma-schema', PrismaSchemaConventionsSchema)]
+
 /**
  * The JSON Schema of one of a command extractor's `upstream` entries, the definition schema's `$defs/upstream`: a
  * built-in extractor ID and its `inputs`.
@@ -85,7 +96,10 @@ export const UpstreamExtractorSchema = define(
       extractor: Identifier,
       inputs: Type.Optional(Data),
     },
-    {description: 'A built-in extractor, with its inputs, whose extraction of the same revision the command receives.'},
+    {
+      description: 'A built-in extractor, with its inputs, whose extraction of the same revision the command receives.',
+      allOf: builtinConventionChecks,
+    },
   ),
 )
 
@@ -386,14 +400,6 @@ export const ConfigurationGlobs = define(
   ),
 )
 
-/** A built-in extractor's `inputs.conventions`, checked against its own sections where a definition names it. */
-function builtinConventions(extractor: string, conventions: TSchema) {
-  return {
-    if: {required: ['extractor'], properties: {extractor: {const: extractor}}},
-    then: {properties: {inputs: {properties: {conventions}}}},
-  }
-}
-
 /**
  * The JSON Schema of a `Definition`, the root of the published `definition/v0.json`: `id`, `extractor` and `renderer`
  * required, the rest optional, unknown fields rejected.
@@ -513,7 +519,7 @@ export const DefinitionSchema = define(
     },
     {
       description: 'A projection: an extractor, an optional comparator and a renderer, with their configuration.',
-      allOf: [builtinConventions('prisma-schema', PrismaSchemaConventionsSchema)],
+      allOf: builtinConventionChecks,
     },
   ),
 )

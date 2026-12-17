@@ -212,7 +212,23 @@
       "properties": {
         "extractor": {"$ref": "#/$defs/identifier"},
         "inputs": {"$ref": "https://schemas.projections.githubnext.com/extraction/v0.json#/$defs/data"}
-      }
+      },
+      "allOf": [
+        {
+          "if": {"required": ["extractor"], "properties": {"extractor": {"const": "prisma-schema"}}},
+          "then": {
+            "properties": {
+              "inputs": {
+                "properties": {
+                  "conventions": {
+                    "$ref": "https://schemas.projections.githubnext.com/conventions/v0.json#/$defs/prismaSchema"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "comparatorFile": {
       "description": "A comparator file (`comparator.yaml` in the projection's folder, `.github/projections/<id>/comparator.yaml`, or any `<name>.comparator.yaml`; or `.yml`), relative to the definition's project: the custom comparator, run sandboxed over the default comparator.",

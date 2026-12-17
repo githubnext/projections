@@ -33,7 +33,7 @@ import {
 import {comparisonNames, comparisonRows, compactRows, declarationLimit, declarationNoun, limitEntries, revisionRows} from './model.js'
 import {apiSection, declarationSections, rowSection, sectionOrder, type SectionId} from './sections.js'
 import {sectionCount} from './section-count.js'
-import {routeMethod, sharedRoutePrefix} from './routes.js'
+import {routeMethod, routePill, sharedRoutePrefix} from './routes.js'
 import {rowNames, type Names} from './row-names.js'
 import {breakingFirst, compatibilityOf, reasonText, type Compatibility} from './compatibility.js'
 import type {Side} from './signature.js'
@@ -149,7 +149,8 @@ function Declaration({
   // A declaration is one thing the list draws, a change when it changed.
   useDrawnItem(isChanged(row))
   const classified = compatibility?.changes.get(row.id)
-  const relabelled = previous && previous.label !== entity.label
+  const pill = routes && diff ? routePill(row.status, entity, previous) : {}
+  const relabelled = previous && previous.label !== entity.label && pill.was === undefined
   const shown = previous ? [previous, entity] : [entity]
   const {ids, qualified, short} = rowNames({entity, previous, side, names, compactNames, compact, routePrefix})
   return (
@@ -176,6 +177,9 @@ function Declaration({
             qualified={qualified}
             shown={short}
             method={routes ? routeMethod(short ?? qualified ?? entity.label) : undefined}
+            change={pill.change}
+            emphasis={emphasis}
+            was={pill.was}
             select={selectControl(selected)}
             onClick={() => onSelect(row.id)}
           />

@@ -87,3 +87,16 @@ export function routeNameUnder(name: string, prefix: string | undefined): string
 export function routeMethod(name: string): string | undefined {
   return parseHttpRoute(name)?.method
 }
+
+/**
+ * What a route's method pill shows in the diff (`DeclarationName`): the route's own change, where it was added or
+ * removed, which the pill takes; and the method it had, where its method alone changed and its path didn't (`PUT /x`
+ * to `PATCH /x`), which the kit's change pills show in place of its previous label.
+ */
+export function routePill(status: string, entity: Entity, previous: Entity | undefined): {change?: 'added' | 'removed'; was?: string} {
+  if (status === 'added' || status === 'removed') return {change: status}
+  const now = routeMethod(entity.label)
+  const was = previous ? routeMethod(previous.label) : undefined
+  if (previous === undefined || now === undefined || was === undefined || now === was) return {}
+  return previous.label.slice(was.length) === entity.label.slice(now.length) ? {was} : {}
+}

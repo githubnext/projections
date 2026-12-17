@@ -49,10 +49,7 @@
   > :is(.pk-table-cell, .pk-table-fold-cell, .pk-table-group-cell):last-child {
   border-bottom-right-radius: var(--projections-radius);
 }
-.pk
-  .pk-table:has(> .pk-table-row > .pk-table-first[data-status='heading'])
-  > .pk-table-head
-  > .pk-table-cell:last-child {
+.pk .pk-table:has(> .pk-table-row > .pk-table-first[data-status='heading']) > .pk-table-head > .pk-table-cell:last-child {
   border-top-right-radius: var(--projections-radius);
 }
 /* A row of one cell across (a fold, a group's heading) draws both edges. */

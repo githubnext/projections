@@ -33,6 +33,8 @@ const (
 type Pass struct {
 	Name string
 	Run  func(*Flow) error
+	// failure is what's wrong with the composition, for the pass that reports it, which no name finds.
+	failure error
 }
 
 // Passes is an ordered composition.
@@ -41,7 +43,7 @@ type Passes []Pass
 // index is the position of the pass named name, or -1.
 func (p Passes) index(name string) int {
 	for i, pass := range p {
-		if pass.Name == name {
+		if pass.failure == nil && pass.Name == name {
 			return i
 		}
 	}
@@ -53,7 +55,7 @@ func (p Passes) index(name string) int {
 func (p Passes) Before(name string, add ...Pass) Passes {
 	at := p.index(name)
 	if at < 0 {
-		return append(slices.Clone(p), p.missing("before", name))
+		return p.missing("before", name)
 	}
 	return slices.Concat(p[:at], add, p[at:])
 }
@@ -62,7 +64,7 @@ func (p Passes) Before(name string, add ...Pass) Passes {
 func (p Passes) After(name string, add ...Pass) Passes {
 	at := p.index(name)
 	if at < 0 {
-		return append(slices.Clone(p), p.missing("after", name))
+		return p.missing("after", name)
 	}
 	return slices.Concat(p[:at+1], add, p[at+1:])
 }
@@ -71,7 +73,7 @@ func (p Passes) After(name string, add ...Pass) Passes {
 func (p Passes) Replace(name string, with Pass) Passes {
 	at := p.index(name)
 	if at < 0 {
-		return append(slices.Clone(p), p.missing("in place of", name))
+		return p.missing("in place of", name)
 	}
 	out := slices.Clone(p)
 	out[at] = with
@@ -82,22 +84,37 @@ func (p Passes) Replace(name string, with Pass) Passes {
 func (p Passes) Without(name string) Passes {
 	at := p.index(name)
 	if at < 0 {
-		return append(slices.Clone(p), p.missing("without", name))
+		return p.missing("without", name)
 	}
 	return slices.Concat(p[:at], p[at+1:])
 }
 
-// missing is a pass that fails the composition: it was to put a pass where (before, after, …) one named name it
-// doesn't have.
-func (p Passes) missing(where, name string) Pass {
+// missing is p with a pass first that fails the composition before any other runs: it was to put a pass where (before,
+// after, …) one named name it doesn't have, so no other pass's failure comes first. The first such failure stands: a
+// later one doesn't replace it.
+func (p Passes) missing(where, name string) Passes {
+	if p.Check() != nil {
+		return slices.Clone(p)
+	}
 	var names []string
 	for _, pass := range p {
 		names = append(names, pass.Name)
 	}
-	return Pass{Name: "missing " + name, Run: func(*Flow) error {
-		return fmt.Errorf("the composition was to run a pass %s %q, which it doesn't have; its passes are %s", where, name,
-			strings.Join(names, ", "))
-	}}
+	failure := fmt.Errorf("the composition was to run a pass %s %q, which it doesn't have; its passes are %s", where, name,
+		strings.Join(names, ", "))
+	fails := Pass{Name: "missing " + name, Run: func(*Flow) error { return failure }, failure: failure}
+	return slices.Concat(Passes{fails}, p)
+}
+
+// Check fails, saying what's wrong, when the composition names a pass it doesn't have: an extraction checks it before
+// it reads anything, so no other failure comes first.
+func (p Passes) Check() error {
+	for _, pass := range p {
+		if pass.failure != nil {
+			return pass.failure
+		}
+	}
+	return nil
 }
 
 // Default is the go-request-flows built-in: the passes its inputs (options) describe.

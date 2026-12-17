@@ -18,6 +18,12 @@ inputs:
       rustfmt, Clippy). browser: the CLI's browser suite in Chromium. Jobs run them in parallel, one or two parts each,
       so no one job is the run's long pole.
     default: checks node rust
+  nextest-partition:
+    description: >-
+      With part rust, run only this nextest partition of the Rust suites (`slice:m/n`,
+      https://nexte.st/docs/ci-features/partitioning/); the doctests, rules coverage, rustfmt and Clippy run with slice 1
+      alone. Empty runs every suite.
+    default: ''
 runs:
   using: composite
   steps:
@@ -104,13 +110,14 @@ runs:
       env:
         PROJECTIONS_CHECK_NATIVE: ${{ inputs.native }}
         PART: ${{ inputs.part }}
+        NEXTEST_PARTITION: ${{ inputs.nextest-partition }}
         # npm run lint prints each workspace's ten slowest rules, so a slow type-aware rule shows in the log.
         TIMING: '10'
       run: |
         if [ "$PROJECTIONS_CHECK_NATIVE" = true ]; then
           python -m venv "$RUNNER_TEMP/projections-public-django"
           "$RUNNER_TEMP/projections-public-django/bin/python" -m pip install \
-            -r packages/extractors/django-schema/helper/requirements.txt
+            -r packages/extractors/django-models/helper/requirements.txt
           # The build must publish the prebuilt .NET helper rather than omit it.
           export PROJECTIONS_REQUIRE_HELPERS=1
           # The SCIP suite runs the project's indexer. The fixture was written with 0.6.1, which the package proxy
@@ -151,7 +158,15 @@ runs:
           rustup toolchain install "$PROJECTIONS_RUST_NIGHTLY" --profile minimal
         fi
         if part rust; then
-          npm run test:rust:nextest
+          if [ -n "$NEXTEST_PARTITION" ]; then
+            cargo nextest run --locked --workspace --no-fail-fast --partition "$NEXTEST_PARTITION"
+            # What isn't partitioned runs once, with the first slice.
+            if [[ "$NEXTEST_PARTITION" == slice:1/* ]]; then
+              npm run test:rust:nextest:after
+            fi
+          else
+            npm run test:rust:nextest
+          fi
         fi
         if part browser; then
           tools/scripts/install-browsers.sh chromium

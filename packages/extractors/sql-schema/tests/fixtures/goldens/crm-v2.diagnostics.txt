@@ -1,0 +1,1 @@
+db/migration/V2__orders.sql:21: not a schema statement Projections reads (CREATE PROCEDURE): CREATE PROCEDURE dbo.ArchiveOrders AS

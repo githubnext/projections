@@ -101,6 +101,9 @@ declares, with evidence.
   - `Inputs()` and `DecodeInputs(&v)`: the definition's inputs, as a map or
     decoded into your own type; `Definition()` and `ID()`;
   - `Checkout()`: where the project's dependencies are installed, if anywhere;
+  - `CacheDirectory()`: the extractor's own cache directory for its projection,
+    kept across runs and revisions for what it builds and downloads, never its
+    extractions;
   - `Trusted()`: whether the run is trusted (`--trust`); check it before running
     repository code or ecosystem tools;
   - `Upstream`: the upstream built-in extractions the definition names.

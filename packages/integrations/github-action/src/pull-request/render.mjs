@@ -5,17 +5,19 @@
 // request changes, laid out once and drawn light and dark, in the browser's sandbox, with the built-in renderer for its
 // schema (a custom renderer is code the artifacts don't carry). It extracts nothing and needs no repository. It writes the images, each
 // comparison, comparison.json for the comment command and snapshots.json, which lists the images for the publish
-// command.
+// command. With apng, it also records each changed projection's comparison as it plays, one animated PNG a theme.
 import {spawn, spawnSync} from 'node:child_process'
 import {appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
-import {drawThemes, predatesBothThemes, projectionId, sha256, snapshotIndex, snapshotNotes} from '../lib.mjs'
+import {drawThemes, projectionId, refusedOption, sha256, snapshotIndex} from '../lib.mjs'
 import {maxWidthInput} from '../max-width.mjs'
+import {animateProjection, publishedAnimations} from './animations.mjs'
 import {
   annotation,
   artifactManifest,
+  keepNotes,
   changeCounts,
   comparisonIndex,
   htmlName,
@@ -47,6 +49,9 @@ const out = path.join(temporary, 'projections-pull-request')
 // With html, each drawn projection's interactive viewer, apart from the comparison so its artifact stays as it is.
 const htmlOut = path.join(temporary, 'projections-pull-request-html')
 const exportsHtml = environment.INPUT_HTML === 'true'
+// With apng, each changed projection's playback too, as animated PNGs beside its images; a CLI from before --apng
+// turns it off for the rest of the run.
+let animates = environment.INPUT_APNG === 'true'
 // With pr-artifacts, each drawn projection's page for the pull request's Artifacts tab, in the comparison itself, for the
 // artifact command to publish.
 const exportsPrArtifacts = environment.INPUT_PR_ARTIFACTS === 'true'
@@ -86,7 +91,7 @@ function documentFile(side, entry) {
   return file
 }
 
-const judge = comparatorJudge(plan, inputs)
+const judge = comparatorJudge(plan, inputs, headManifest)
 
 /**
  * A saved document (`{document}`), or why it couldn't be read (`{problem}`): it isn't JSON, which the CLI then
@@ -142,13 +147,16 @@ function runBounded(args, options) {
   })
 }
 
-/** Runs the CLI's `show` on `document` with `drawing`, the options saying what to draw where, logging what it says. */
-async function show(document, drawing) {
+/**
+ * Runs the CLI's `show` on `document` with `drawing`, the options saying what to draw where, logging what it says.
+ * With a `timeout` in milliseconds, the run is stopped once it passes it.
+ */
+async function show(document, drawing, {timeout} = {}) {
   // Never --trust or --browser-no-sandbox: renderer code draws in the browser's sandbox.
   const args = ['show', '--from', document, ...drawing]
   console.log(`projections ${args.join(' ')}`)
-  const result = await runBounded(args, {cwd: work, env: {...environment, NO_COLOR: '1'}})
-  if (result.stderr && !predatesBothThemes(result)) printUntrusted(result.stderr)
+  const result = await runBounded(args, {cwd: work, env: {...environment, NO_COLOR: '1'}, timeout})
+  if (result.stderr && !refusedOption(result)) printUntrusted(result.stderr)
   return result
 }
 
@@ -170,16 +178,19 @@ async function draw(id, document) {
       notes.push(`Couldn't draw it: ${message}`)
       break
     }
-    for (const note of snapshotNotes(result.stderr)) {
-      if (note.severity === 'warning') console.log(annotation('warning', `Projection ${id}`, note.message))
-      // The sandbox is the runner's own business.
-      if (!/sandbox is off/u.test(note.message) && !notes.includes(note.message)) notes.push(note.message)
-    }
+    keepNotes(id, result.stderr, notes)
     images.push(
       ...run.themes.map(theme => ({theme, path: imageName(id, theme), sha256: sha256(readFileSync(path.join(out, imageName(id, theme))))})),
     )
   }
   return {images, text, notes}
+}
+
+/** A CLI from before --apng: it animates nothing for the rest of the run, which the comment's notes say. */
+function refuseAnimation() {
+  animates = false
+  console.log(annotation('warning', 'Projections compare', `Projections ${plan.cli} can't draw animated PNGs; apng needs 0.7.0 or later`))
+  plan.notes = [...(plan.notes ?? []), `Not animated: apng needs Projections 0.7.0 or later, and this comparison used ${plan.cli}.`]
 }
 
 /**
@@ -221,6 +232,7 @@ function changeList(text) {
 const projections = []
 const ids = plan.base.missing ? [] : [...new Set([...heads.keys(), ...bases.keys()])].toSorted()
 let drawn = 0
+let animationSeconds = 0
 for (const id of ids) {
   const head = heads.get(id)
   const base = bases.get(id)
@@ -276,6 +288,16 @@ for (const id of ids) {
     const {images, text, notes} = await draw(id, drawing)
     if (images.length) projection.images = images
     if (text && projection.status === 'changed') projection.text = changeList(text).slice(0, maxChangeText)
+    if (animates) {
+      const recorded = await animateProjection(out, projection, (options, limits) => show(drawing, options, limits), {
+        maxWidth,
+        notes,
+        failure,
+        spent: animationSeconds,
+      })
+      if (recorded.refused) refuseAnimation()
+      animationSeconds += recorded.seconds
+    }
     if (notes.length) projection.notes = notes
     if (exportsHtml) {
       const viewer = await exportHtml(id, drawing)
@@ -285,6 +307,8 @@ for (const id of ids) {
   } else if (drawing) projection.notes = [`Not drawn: at most ${maxDrawn} projections are.`]
   projections.push(projection)
 }
+
+const animated = publishedAnimations(out, projections, animationSeconds)
 
 const index = {
   format: 'projections.pull-request-comparison',
@@ -300,7 +324,10 @@ const index = {
 writeFileSync(path.join(out, comparisonIndex), `${JSON.stringify(index, null, 2)}\n`)
 // The images as snapshots of the pull request, for the publish command to commit under pull/<number>/compare/.
 const subject = {kind: 'pull-request', number: plan.number, base: plan.base.revision, head: plan.head.head, revision: plan.head.revision}
-const snapshots = projections.flatMap(projection => (projection.images ?? []).map(image => ({id: projection.id, ...image})))
+const snapshots = [
+  ...projections.flatMap(projection => (projection.images ?? []).map(image => ({id: projection.id, ...image}))),
+  ...animated,
+]
 writeFileSync(
   path.join(out, snapshotIndex),
   `${JSON.stringify({format: 'projections.snapshots', version: 0, of: 'comparison', subject, snapshots}, null, 2)}\n`,

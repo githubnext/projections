@@ -1,4 +1,5 @@
 import type {PointerEvent, ReactNode, RefObject} from 'react'
+import {Interactive} from '@githubnext/projections-renderer-sdk/react'
 import {accent} from './layout.js'
 
 /** The swipe divider's line and thumb outline: one color, the accent unless a host sets `--ph-swipe-edge`. */
@@ -26,8 +27,39 @@ function keyedPosition(key: string, shift: boolean, position: number): number | 
   return key === 'End' ? 1 : undefined
 }
 
-/** Swipe's divider: a slider whose line and thumb follow the pointer and the keyboard. */
-export function SwipeHandle({
+/** The swipe divider's line at `percent` across the stage, where the before revision gives way to the after. */
+function SwipeLine({percent}: {percent: string}) {
+  return (
+    <span
+      className="ph-swipe-line"
+      aria-hidden="true"
+      style={{position: 'absolute', top: 0, bottom: 0, left: percent, width: 1, transform: 'translateX(-50%)', background: swipeEdge}}
+    />
+  )
+}
+
+/** Where the swipe divider sits across the stage, as a CSS percentage. */
+const swipePercent = (position: number) => `${Math.round(position * 1000) / 10}%`
+
+/**
+ * Swipe's divider: a slider whose line and thumb follow the pointer and the keyboard. A picture (a static medium) keeps
+ * the line, which says where the revisions meet, and leaves out the thumb, which only drags it.
+ */
+export function SwipeHandle(props: SwipeHandleProps) {
+  const still = (
+    <div className="ph-swipe-handle" style={{position: 'absolute', zIndex: 2, inset: 0, pointerEvents: 'none'}}>
+      <SwipeLine percent={swipePercent(props.position)} />
+    </div>
+  )
+  return (
+    <Interactive still={still}>
+      <SwipeSlider {...props} />
+    </Interactive>
+  )
+}
+
+/** The divider a person drags: its line, its grab area and its thumb. */
+function SwipeSlider({
   container,
   position,
   onChange: set,
@@ -37,7 +69,7 @@ export function SwipeHandle({
   dragging,
   onDraggingChange: setDragging,
 }: SwipeHandleProps) {
-  const percent = `${Math.round(position * 1000) / 10}%`
+  const percent = swipePercent(position)
   function fromPointer(event: PointerEvent<HTMLElement>) {
     const bounds = container.current?.getBoundingClientRect()
     if (bounds?.width !== undefined && bounds.width !== 0) set((event.clientX - bounds.left) / bounds.width)
@@ -77,11 +109,7 @@ export function SwipeHandle({
         set(Math.round(next * 100) / 100)
       }}
     >
-      <span
-        className="ph-swipe-line"
-        aria-hidden="true"
-        style={{position: 'absolute', top: 0, bottom: 0, left: percent, width: 1, transform: 'translateX(-50%)', background: swipeEdge}}
-      />
+      <SwipeLine percent={percent} />
       <span
         className="ph-swipe-grab"
         aria-hidden="true"

@@ -252,16 +252,6 @@ impl Runner {
     /// comparator's declared sources (not its renderer's: see
     /// [`artifact::extraction_sources`]).
     pub(super) fn definition_digest(&self, definition: &Value, revision: &Revision) -> Result<String> {
-        let mut hasher = Sha256::new();
-        hasher.update(
-            projections_engine::canonical(&projections_engine::extraction_definition(definition))
-                .map_err(|failure| anyhow!("Cannot canonicalize the definition: {}", failure[0]))?,
-        );
-        let project = crate::project::prefix();
-        if !project.is_empty() {
-            hasher.update(b"\0project\0");
-            hasher.update(project.as_bytes());
-        }
         let mut files = BTreeSet::new();
         for source in artifact::extraction_sources(definition) {
             revision.require_materialized(&source, "Declared source")?;
@@ -279,12 +269,33 @@ impl Runner {
         }
         let files: Vec<String> = files.into_iter().collect();
         let contents = self.read_entries(revision, &files)?;
-        for (filename, bytes) in files.iter().zip(contents) {
+        Self::digest_sources(
+            definition,
+            crate::project::prefix(),
+            files.iter().map(String::as_str).zip(contents.iter().map(Vec::as_slice)),
+        )
+    }
+
+    pub(super) fn digest_sources<'a>(
+        definition: &Value,
+        project: &str,
+        sources: impl IntoIterator<Item = (&'a str, &'a [u8])>,
+    ) -> Result<String> {
+        let mut hasher = Sha256::new();
+        hasher.update(
+            projections_engine::canonical(&projections_engine::extraction_definition(definition))
+                .map_err(|failure| anyhow!("Cannot canonicalize the definition: {}", failure[0]))?,
+        );
+        if !project.is_empty() {
+            hasher.update(b"\0project\0");
+            hasher.update(project.as_bytes());
+        }
+        for (filename, bytes) in sources {
             hasher.update(b"\0");
             hasher.update(filename.as_bytes());
             hasher.update(b"\0");
             hasher.update((bytes.len() as u64).to_be_bytes());
-            hasher.update(&bytes);
+            hasher.update(bytes);
         }
         Ok(format!("sha256:{:x}", hasher.finalize()))
     }

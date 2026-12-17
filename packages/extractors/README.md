@@ -49,7 +49,7 @@ verifies it on every use (see
 | --- | --- |
 | `helpers/go` | `sdk-go`, the Go SDK module, whose programs the Go built-ins run; it uses only the Go standard library |
 | `helpers/dotnet` | The slim prebuilt `dotnet-support/helper` (`Projections.Dotnet.dll`, `.deps.json` and `.runtimeconfig.json`, first-party code only), published by `dotnet-support/scripts/publish.mjs` |
-| `helpers/python` | `django-schema/helper` |
+| `helpers/python` | `django-models/helper`, the `django-schema` helper |
 | `helpers/python-public-api` | `python-public-api/helper`, which uses only Python's standard library |
 | `helpers/spring` | `spring-beans/helper`, first-party Java source compiled with the project's own JDK |
 | `helpers/node/extractor.mjs` | `typescript-support/dist/extractor.mjs` (one bundled file) |
@@ -142,9 +142,10 @@ Configure these keys inside a projection's `inputs`. Paths to executable tools
 can be absolute, including portable SDK installations. SDK environment variables
 must be listed in `execution.environment` (for example `RUSTUP_HOME`,
 `CARGO_HOME`, `GOMODCACHE`, `GOOS`, `GOARCH`, `GOFLAGS`); the runner gives every
-extractor Projections' own Go build cache in `GOCACHE`. Tool execution can
-compile repository code and download dependencies; only trust reviewed
-repositories. Normal fixture tests do not execute ecosystem tools.
+extractor Projections' own Go build cache in `GOCACHE` and a Cargo target
+directory in `CARGO_TARGET_DIR`. Tool execution can compile repository code and
+download dependencies; only trust reviewed repositories. Normal fixture tests do
+not execute ecosystem tools.
 
 ### Verification and CI
 

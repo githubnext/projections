@@ -1,0 +1,922 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "values": [
+          "draft",
+          "open",
+          "paid",
+          "void"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "id": "enum:invoice_status",
+      "kind": "enum",
+      "label": "invoice_status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migrations/000001_create_customers.up.sql"
+        }
+      ],
+      "id": "table:customers",
+      "kind": "table",
+      "label": "customers"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:customers",
+        "type": "bigserial"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/migrations/000001_create_customers.up.sql"
+        }
+      ],
+      "id": "column:table%3Acustomers/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:customers",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/000001_create_customers.up.sql"
+        }
+      ],
+      "id": "column:table%3Acustomers/email",
+      "kind": "column",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:customers",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/000001_create_customers.up.sql"
+        }
+      ],
+      "id": "column:table%3Acustomers/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": "now()",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:customers",
+        "type": "timestamptz"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migrations/000001_create_customers.up.sql"
+        }
+      ],
+      "id": "column:table%3Acustomers/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:customers",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migrations/000001_create_customers.up.sql"
+        }
+      ],
+      "id": "constraint:table%3Acustomers/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "email"
+        ],
+        "databaseName": null,
+        "table": "table:customers",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/000001_create_customers.up.sql"
+        }
+      ],
+      "id": "constraint:table%3Acustomers/unique/%5B%22email%22%5D",
+      "kind": "constraint",
+      "label": "unique (email)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "id": "table:invoices",
+      "kind": "table",
+      "label": "invoices"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:invoices",
+        "type": "bigserial"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "id": "column:table%3Ainvoices/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:invoices",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "id": "column:table%3Ainvoices/customer_id",
+      "kind": "column",
+      "label": "customer_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:invoices",
+        "type": "varchar(32)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "id": "column:table%3Ainvoices/number",
+      "kind": "column",
+      "label": "number"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": "'draft'",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:invoices",
+        "type": "invoice_status"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "id": "column:table%3Ainvoices/status",
+      "kind": "column",
+      "label": "status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:invoices",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "id": "column:table%3Ainvoices/total_cents",
+      "kind": "column",
+      "label": "total_cents"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:invoices",
+        "type": "date"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "id": "column:table%3Ainvoices/issued_on",
+      "kind": "column",
+      "label": "issued_on"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:invoices",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "id": "constraint:table%3Ainvoices/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": null,
+        "expression": "total_cents >= 0",
+        "table": "table:invoices",
+        "type": "check"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "id": "constraint:table%3Ainvoices/check/total_cents%20%3E%3D%200",
+      "kind": "constraint",
+      "label": "check (total_cents >= 0)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "number"
+        ],
+        "databaseName": "invoices_number_key",
+        "table": "table:invoices",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "id": "constraint:table%3Ainvoices/unique/invoices_number_key",
+      "kind": "constraint",
+      "label": "invoices_number_key"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "customer_id"
+        ],
+        "databaseName": "invoices_customer_id_idx",
+        "table": "table:invoices",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "id": "constraint:table%3Ainvoices/index/invoices_customer_id_idx",
+      "kind": "constraint",
+      "label": "invoices_customer_id_idx"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "customer_id"
+        ],
+        "databaseName": null,
+        "onDelete": "cascade",
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:invoices",
+        "target": "table:customers",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "id": "constraint:table%3Ainvoices/foreign-key/%5B%22customer_id%22%5D%2Ftable%3Acustomers",
+      "kind": "constraint",
+      "label": "foreign-key (customer_id)"
+    }
+  ],
+  "metadata": {
+    "authority": "SQL DDL, read by Projections with sqlparser",
+    "dialect": {
+      "detected": true,
+      "name": "postgresql",
+      "signals": [
+        "BIGSERIAL",
+        "TIMESTAMPTZ",
+        "AS ENUM"
+      ]
+    },
+    "extensions": [],
+    "ignored": [],
+    "layout": "golang-migrate",
+    "limitations": [
+      "The schema the SQL files declare, applied in order without a database: not a live database's, and nothing is executed.",
+      "Functions, procedures, packages, triggers, policies, grants and statements that change rows are listed in metadata.skipped, not interpreted; so are statements the dialect's parser doesn't read. Sequences are listed in metadata.sequences.",
+      "Column types and defaults are shown as the SQL writes them, types lower-cased; a type a domain or another statement defines isn't resolved.",
+      "A migration tool's own bookkeeping tables (flyway_schema_history, schema_migrations, goose_db_version and the like) are left out."
+    ],
+    "migrations": [
+      {
+        "source": "db/migrations/000001_create_customers.up.sql",
+        "version": "000001"
+      },
+      {
+        "source": "db/migrations/000002_create_invoices.up.sql",
+        "version": "000002"
+      }
+    ],
+    "notes": [],
+    "sequences": [],
+    "skipped": [],
+    "skippedCount": 0,
+    "sources": []
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/migrations/000001_create_customers.up.sql"
+        }
+      ],
+      "from": "table:customers",
+      "id": "contains:table%3Acustomers/column%3Atable%253Acustomers%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Acustomers/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/000001_create_customers.up.sql"
+        }
+      ],
+      "from": "table:customers",
+      "id": "contains:table%3Acustomers/column%3Atable%253Acustomers%2Femail/",
+      "kind": "contains",
+      "to": "column:table%3Acustomers/email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/000001_create_customers.up.sql"
+        }
+      ],
+      "from": "table:customers",
+      "id": "contains:table%3Acustomers/column%3Atable%253Acustomers%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3Acustomers/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migrations/000001_create_customers.up.sql"
+        }
+      ],
+      "from": "table:customers",
+      "id": "contains:table%3Acustomers/column%3Atable%253Acustomers%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3Acustomers/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migrations/000001_create_customers.up.sql"
+        }
+      ],
+      "from": "table:customers",
+      "id": "contains:table%3Acustomers/constraint%3Atable%253Acustomers%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Acustomers/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migrations/000001_create_customers.up.sql"
+        }
+      ],
+      "from": "constraint:table%3Acustomers/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Acustomers%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Acustomers%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Acustomers/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/000001_create_customers.up.sql"
+        }
+      ],
+      "from": "table:customers",
+      "id": "contains:table%3Acustomers/constraint%3Atable%253Acustomers%2Funique%2F%255B%2522email%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Acustomers/unique/%5B%22email%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/000001_create_customers.up.sql"
+        }
+      ],
+      "from": "constraint:table%3Acustomers/unique/%5B%22email%22%5D",
+      "id": "constrains:constraint%3Atable%253Acustomers%2Funique%2F%255B%2522email%2522%255D/column%3Atable%253Acustomers%2Femail/",
+      "kind": "constrains",
+      "to": "column:table%3Acustomers/email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "from": "table:invoices",
+      "id": "contains:table%3Ainvoices/column%3Atable%253Ainvoices%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Ainvoices/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "from": "table:invoices",
+      "id": "contains:table%3Ainvoices/column%3Atable%253Ainvoices%2Fcustomer_id/",
+      "kind": "contains",
+      "to": "column:table%3Ainvoices/customer_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "from": "table:invoices",
+      "id": "contains:table%3Ainvoices/column%3Atable%253Ainvoices%2Fnumber/",
+      "kind": "contains",
+      "to": "column:table%3Ainvoices/number"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "from": "table:invoices",
+      "id": "contains:table%3Ainvoices/column%3Atable%253Ainvoices%2Fstatus/",
+      "kind": "contains",
+      "to": "column:table%3Ainvoices/status"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "from": "column:table%3Ainvoices/status",
+      "id": "enum-type:column%3Atable%253Ainvoices%2Fstatus/enum%3Ainvoice_status/",
+      "kind": "enum-type",
+      "to": "enum:invoice_status"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "from": "table:invoices",
+      "id": "contains:table%3Ainvoices/column%3Atable%253Ainvoices%2Ftotal_cents/",
+      "kind": "contains",
+      "to": "column:table%3Ainvoices/total_cents"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "from": "table:invoices",
+      "id": "contains:table%3Ainvoices/column%3Atable%253Ainvoices%2Fissued_on/",
+      "kind": "contains",
+      "to": "column:table%3Ainvoices/issued_on"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "from": "table:invoices",
+      "id": "contains:table%3Ainvoices/constraint%3Atable%253Ainvoices%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Ainvoices/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "from": "constraint:table%3Ainvoices/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Ainvoices%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Ainvoices%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Ainvoices/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "from": "table:invoices",
+      "id": "contains:table%3Ainvoices/constraint%3Atable%253Ainvoices%2Fcheck%2Ftotal_cents%2520%253E%253D%25200/",
+      "kind": "contains",
+      "to": "constraint:table%3Ainvoices/check/total_cents%20%3E%3D%200"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "from": "table:invoices",
+      "id": "contains:table%3Ainvoices/constraint%3Atable%253Ainvoices%2Funique%2Finvoices_number_key/",
+      "kind": "contains",
+      "to": "constraint:table%3Ainvoices/unique/invoices_number_key"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "from": "constraint:table%3Ainvoices/unique/invoices_number_key",
+      "id": "constrains:constraint%3Atable%253Ainvoices%2Funique%2Finvoices_number_key/column%3Atable%253Ainvoices%2Fnumber/",
+      "kind": "constrains",
+      "to": "column:table%3Ainvoices/number"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "from": "table:invoices",
+      "id": "contains:table%3Ainvoices/constraint%3Atable%253Ainvoices%2Findex%2Finvoices_customer_id_idx/",
+      "kind": "contains",
+      "to": "constraint:table%3Ainvoices/index/invoices_customer_id_idx"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "from": "constraint:table%3Ainvoices/index/invoices_customer_id_idx",
+      "id": "constrains:constraint%3Atable%253Ainvoices%2Findex%2Finvoices_customer_id_idx/column%3Atable%253Ainvoices%2Fcustomer_id/",
+      "kind": "constrains",
+      "to": "column:table%3Ainvoices/customer_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "from": "table:invoices",
+      "id": "contains:table%3Ainvoices/constraint%3Atable%253Ainvoices%2Fforeign-key%2F%255B%2522customer_id%2522%255D%252Ftable%253Acustomers/",
+      "kind": "contains",
+      "to": "constraint:table%3Ainvoices/foreign-key/%5B%22customer_id%22%5D%2Ftable%3Acustomers"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "from": "constraint:table%3Ainvoices/foreign-key/%5B%22customer_id%22%5D%2Ftable%3Acustomers",
+      "id": "constrains:constraint%3Atable%253Ainvoices%2Fforeign-key%2F%255B%2522customer_id%2522%255D%252Ftable%253Acustomers/column%3Atable%253Ainvoices%2Fcustomer_id/",
+      "kind": "constrains",
+      "to": "column:table%3Ainvoices/customer_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "from": "constraint:table%3Ainvoices/foreign-key/%5B%22customer_id%22%5D%2Ftable%3Acustomers",
+      "id": "references:constraint%3Atable%253Ainvoices%2Fforeign-key%2F%255B%2522customer_id%2522%255D%252Ftable%253Acustomers/table%3Acustomers/",
+      "kind": "references",
+      "to": "table:customers"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/000002_create_invoices.up.sql"
+        }
+      ],
+      "from": "column:table%3Ainvoices/customer_id",
+      "id": "foreign-key:column%3Atable%253Ainvoices%2Fcustomer_id/column%3Atable%253Acustomers%2Fid/constraint%3Atable%253Ainvoices%2Fforeign-key%2F%255B%2522customer_id%2522%255D%252Ftable%253Acustomers",
+      "kind": "foreign-key",
+      "to": "column:table%3Acustomers/id"
+    }
+  ],
+  "schema": "database/v0"
+}

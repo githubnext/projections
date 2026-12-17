@@ -456,11 +456,15 @@ come from tokens, `stage-surface` checks that the stage background uses
 tables share a uniform inset from all four frame edges, and `stage-frame` that
 the host's frame stays the stage's only edge and the document its only vertical
 scroller: no border, outline or ring around the whole stage, and no fixed-height
-root scrolling inside the document (see
+root scrolling inside the document, and `foot-clear` that content scrolls clear
+of what the host overlays at the frame's foot (`stage-inset-bottom`): a
+document's end, a fitted drawing's last row and a revealed item (see
 [renderer testing](../../packages/renderers/testing/README.md)). When the host
 selects an item, the SDK scrolls it into view: centred when it fits, from its
 start when it is taller than the frame (at the document's `scroll-padding-top`,
-the stage's top padding in the kit), so a long group opens on its header.
+the stage's top padding in the kit), so a long group opens on its header, and
+clear of the foot (at its `scroll-padding-bottom`, which the kit sets to the
+stage's bottom padding).
 
 Hosts can pass up to 256 tokens, with lowercase kebab-case names and values of
 at most 512 characters. Future token set versions will only add new names.
@@ -533,6 +537,16 @@ properties—referencing the icon token, and for badges combining the disc
 (`--projections-icon-badge`, defaulting to `badgeDiscValue`) with the cut-out
 glyph. Give the element explicit dimensions and a `currentColor` background;
 unknown icon names render nothing.
+
+Icons the SDK draws itself (`variantIconNames`: change kinds, version changes,
+planned actions, `breaking`) come in three variants (`iconVariants`): `filled`,
+the default badge; `outline`, the glyph in a ring at the outline icons' stroke;
+and `bare`, a second glyph set on Lucide's grid (`bareIconValues`) that matches
+the Lucide icons beside it. Ask with `data-icon-variant="bare"`, the kit's
+`<Icon variant>` and `<SvgIcon variant>`, or `iconMaskStyle(name, variant)`;
+other icons ignore it. Hosts can replace the ring (`--projections-icon-ring`)
+and bare glyphs (`--projections-icon-<name>-bare`). Summary bars draw their
+facts' icons bare; a card's status keeps its filled badge.
 
 By default, the SDK ships Lucide icons (ISC) alongside its badge glyphs. Hosts
 with their own icon set swap in their outline icons—VS Code supplies codicons—so

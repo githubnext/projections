@@ -4,8 +4,8 @@ import type {PlacedEdgeLabel} from '../../graph-canvas/edge-label-placement.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {edgeLabelMetrics} from '../../constants/react.js'
 import {changeTextFill} from '../../emphasis.js'
-import {useLayoutEffect, useRef, type RefObject} from 'react'
-import {filteredAttribute} from '@githubnext/projections-renderer-sdk/interactions'
+import {useRef} from 'react'
+import {useFilteredWith} from './filtered-with.js'
 
 /** A part's paint: muted text by its class, or its change hue blended in by its emphasis (`changeTextFill`). */
 function partFill(part: EdgeLabelPart): {fill: string} | undefined {
@@ -30,7 +30,10 @@ export function EdgeLabelLayer({
   recedes: (key: string) => boolean
 }) {
   const layer = useRef<SVGGElement>(null)
-  useFilteredWithArrows(layer)
+  // Each pill recedes with its arrow, which the host's filter and find mark while any relationship it draws matches.
+  useFilteredWith(layer, '[data-edge-label-of]', (pill, svg) =>
+    svg.querySelector(`.graph-link[data-edge-key="${CSS.escape(pill.getAttribute('data-edge-label-of') ?? '')}"]`),
+  )
   if (!placed.length) return null
   return (
     <g ref={layer} className="pk-edge-labels" aria-hidden="true">
@@ -60,30 +63,6 @@ export function EdgeLabelLayer({
       ))}
     </g>
   )
-}
-
-/**
- * Each pill recedes with its arrow: the host's filter and find mark the arrow (`data-projections-filtered`, which the
- * SDK sets on entity elements, the arrow kept while any relationship it draws matches), and its pill, which isn't one,
- * takes the same mark, kept in step as the marks change.
- */
-function useFilteredWithArrows(layer: RefObject<SVGGElement | null>): void {
-  useLayoutEffect(() => {
-    const element = layer.current
-    const svg = element?.ownerSVGElement
-    if (!element || !svg) return undefined
-    const sync = () => {
-      for (const pill of element.querySelectorAll('[data-edge-label-of]')) {
-        const arrow = svg.querySelector(`.graph-link[data-edge-key="${CSS.escape(pill.getAttribute('data-edge-label-of') ?? '')}"]`)
-        const filtered = arrow?.hasAttribute(filteredAttribute) ?? false
-        if (filtered !== pill.hasAttribute(filteredAttribute)) pill.toggleAttribute(filteredAttribute, filtered)
-      }
-    }
-    sync()
-    const observer = new MutationObserver(sync)
-    observer.observe(svg, {subtree: true, attributes: true, attributeFilter: [filteredAttribute]})
-    return () => observer.disconnect()
-  })
 }
 
 /**

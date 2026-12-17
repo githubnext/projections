@@ -1,0 +1,677 @@
+{
+  "apps": null,
+  "backend": "django.db.backends.sqlite3",
+  "django": "<django>",
+  "facts": "django-models/v0",
+  "limitations": [],
+  "models": [
+    {
+      "app": "ledger",
+      "attributes": [
+        "retention_days"
+      ],
+      "autoCreated": false,
+      "bases": [
+        "ledger.models.SoftDeleteModel",
+        "django.db.models.base.Model",
+        "django.db.models.utils.AltersData"
+      ],
+      "class": "ledger.models.Account",
+      "comment": null,
+      "constraints": [],
+      "declared": [
+        "db_table"
+      ],
+      "fields": [
+        {
+          "bases": [
+            "django.db.models.fields.AutoFieldMixin",
+            "django.db.models.fields.BigIntegerField",
+            "django.db.models.fields.IntegerField",
+            "django.db.models.fields.Field",
+            "django.db.models.query_utils.RegisterLookupMixin"
+          ],
+          "class": "django.db.models.fields.BigAutoField",
+          "column": "id",
+          "data": {
+            "autoCreated": true,
+            "autoNow": false,
+            "autoNowAdd": false,
+            "check": null,
+            "collation": null,
+            "comment": null,
+            "databaseType": "integer",
+            "dbDefault": null,
+            "default": null,
+            "generated": null,
+            "hasDefault": false,
+            "maxLength": null,
+            "nullable": false,
+            "persisted": null,
+            "precision": null,
+            "primaryKey": true,
+            "scale": null,
+            "tablespace": null,
+            "type": "BigAutoField",
+            "unique": true
+          },
+          "dbIndex": false,
+          "deconstructed": {
+            "options": [
+              "auto_created",
+              "primary_key",
+              "serialize",
+              "verbose_name"
+            ],
+            "path": "django.db.models.BigAutoField"
+          },
+          "name": "id",
+          "primaryKey": true,
+          "unique": true
+        },
+        {
+          "bases": [
+            "django.db.models.fields.DateField",
+            "django.db.models.fields.DateTimeCheckMixin",
+            "django.db.models.fields.Field",
+            "django.db.models.query_utils.RegisterLookupMixin"
+          ],
+          "class": "django.db.models.fields.DateTimeField",
+          "column": "deleted_at",
+          "data": {
+            "autoCreated": false,
+            "autoNow": false,
+            "autoNowAdd": false,
+            "check": null,
+            "collation": null,
+            "comment": null,
+            "databaseType": "datetime",
+            "dbDefault": null,
+            "default": null,
+            "generated": null,
+            "hasDefault": false,
+            "maxLength": null,
+            "nullable": true,
+            "persisted": null,
+            "precision": null,
+            "primaryKey": false,
+            "scale": null,
+            "tablespace": null,
+            "type": "DateTimeField",
+            "unique": false
+          },
+          "dbIndex": false,
+          "deconstructed": {
+            "options": [
+              "blank",
+              "null"
+            ],
+            "path": "django.db.models.DateTimeField"
+          },
+          "name": "deleted_at",
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "bases": [
+            "django.db.models.fields.Field",
+            "django.db.models.query_utils.RegisterLookupMixin"
+          ],
+          "class": "django.db.models.fields.CharField",
+          "column": "name",
+          "data": {
+            "autoCreated": false,
+            "autoNow": false,
+            "autoNowAdd": false,
+            "check": null,
+            "collation": null,
+            "comment": null,
+            "databaseType": "varchar(120)",
+            "dbDefault": null,
+            "default": null,
+            "generated": null,
+            "hasDefault": false,
+            "maxLength": 120,
+            "nullable": false,
+            "persisted": null,
+            "precision": null,
+            "primaryKey": false,
+            "scale": null,
+            "tablespace": null,
+            "type": "CharField",
+            "unique": false
+          },
+          "dbIndex": false,
+          "deconstructed": {
+            "options": [
+              "max_length"
+            ],
+            "path": "django.db.models.CharField"
+          },
+          "name": "name",
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "bases": [
+            "django.db.models.fields.TextField",
+            "django.db.models.fields.Field",
+            "django.db.models.query_utils.RegisterLookupMixin"
+          ],
+          "class": "ledger.fields.EncryptedTextField",
+          "column": "tax_id",
+          "data": {
+            "autoCreated": false,
+            "autoNow": false,
+            "autoNowAdd": false,
+            "check": null,
+            "collation": null,
+            "comment": null,
+            "databaseType": "text",
+            "dbDefault": null,
+            "default": null,
+            "generated": null,
+            "hasDefault": false,
+            "maxLength": null,
+            "nullable": false,
+            "persisted": null,
+            "precision": null,
+            "primaryKey": false,
+            "scale": null,
+            "tablespace": null,
+            "type": "TextField",
+            "unique": false
+          },
+          "dbIndex": false,
+          "deconstructed": {
+            "options": [
+              "key_id"
+            ],
+            "path": "ledger.fields.EncryptedTextField"
+          },
+          "name": "tax_id",
+          "primaryKey": false,
+          "unique": false
+        }
+      ],
+      "indexTogether": [],
+      "indexes": [],
+      "label": "ledger.Account",
+      "managed": true,
+      "managers": {
+        "objects": "django.db.models.manager.Manager"
+      },
+      "name": "Account",
+      "primaryKey": null,
+      "relations": [],
+      "table": "ledger_accounts",
+      "tablespace": null,
+      "uniqueTogether": []
+    },
+    {
+      "app": "ledger",
+      "attributes": [
+        "retention_days"
+      ],
+      "autoCreated": false,
+      "bases": [
+        "ledger.models.SoftDeleteModel",
+        "django.db.models.base.Model",
+        "django.db.models.utils.AltersData"
+      ],
+      "class": "ledger.models.Invoice",
+      "comment": null,
+      "constraints": [],
+      "declared": [],
+      "fields": [
+        {
+          "bases": [
+            "django.db.models.fields.AutoFieldMixin",
+            "django.db.models.fields.BigIntegerField",
+            "django.db.models.fields.IntegerField",
+            "django.db.models.fields.Field",
+            "django.db.models.query_utils.RegisterLookupMixin"
+          ],
+          "class": "django.db.models.fields.BigAutoField",
+          "column": "id",
+          "data": {
+            "autoCreated": true,
+            "autoNow": false,
+            "autoNowAdd": false,
+            "check": null,
+            "collation": null,
+            "comment": null,
+            "databaseType": "integer",
+            "dbDefault": null,
+            "default": null,
+            "generated": null,
+            "hasDefault": false,
+            "maxLength": null,
+            "nullable": false,
+            "persisted": null,
+            "precision": null,
+            "primaryKey": true,
+            "scale": null,
+            "tablespace": null,
+            "type": "BigAutoField",
+            "unique": true
+          },
+          "dbIndex": false,
+          "deconstructed": {
+            "options": [
+              "auto_created",
+              "primary_key",
+              "serialize",
+              "verbose_name"
+            ],
+            "path": "django.db.models.BigAutoField"
+          },
+          "name": "id",
+          "primaryKey": true,
+          "unique": true
+        },
+        {
+          "bases": [
+            "django.db.models.fields.DateField",
+            "django.db.models.fields.DateTimeCheckMixin",
+            "django.db.models.fields.Field",
+            "django.db.models.query_utils.RegisterLookupMixin"
+          ],
+          "class": "django.db.models.fields.DateTimeField",
+          "column": "deleted_at",
+          "data": {
+            "autoCreated": false,
+            "autoNow": false,
+            "autoNowAdd": false,
+            "check": null,
+            "collation": null,
+            "comment": null,
+            "databaseType": "datetime",
+            "dbDefault": null,
+            "default": null,
+            "generated": null,
+            "hasDefault": false,
+            "maxLength": null,
+            "nullable": true,
+            "persisted": null,
+            "precision": null,
+            "primaryKey": false,
+            "scale": null,
+            "tablespace": null,
+            "type": "DateTimeField",
+            "unique": false
+          },
+          "dbIndex": false,
+          "deconstructed": {
+            "options": [
+              "blank",
+              "null"
+            ],
+            "path": "django.db.models.DateTimeField"
+          },
+          "name": "deleted_at",
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "bases": [
+            "django.db.models.fields.related.ForeignObject",
+            "django.db.models.fields.related.RelatedField",
+            "django.db.models.fields.mixins.FieldCacheMixin",
+            "django.db.models.fields.Field",
+            "django.db.models.query_utils.RegisterLookupMixin"
+          ],
+          "class": "django.db.models.fields.related.ForeignKey",
+          "column": "account_id",
+          "data": {
+            "autoCreated": false,
+            "autoNow": false,
+            "autoNowAdd": false,
+            "check": null,
+            "collation": null,
+            "comment": null,
+            "databaseType": "bigint",
+            "dbDefault": null,
+            "default": null,
+            "generated": null,
+            "hasDefault": false,
+            "maxLength": null,
+            "nullable": false,
+            "persisted": null,
+            "precision": null,
+            "primaryKey": false,
+            "scale": null,
+            "tablespace": null,
+            "type": "ForeignKey",
+            "unique": false
+          },
+          "dbIndex": true,
+          "deconstructed": {
+            "options": [
+              "on_delete",
+              "to"
+            ],
+            "path": "django.db.models.ForeignKey"
+          },
+          "name": "account",
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "bases": [
+            "django.db.models.fields.Field",
+            "django.db.models.query_utils.RegisterLookupMixin"
+          ],
+          "class": "django.db.models.fields.DecimalField",
+          "column": "total",
+          "data": {
+            "autoCreated": false,
+            "autoNow": false,
+            "autoNowAdd": false,
+            "check": null,
+            "collation": null,
+            "comment": null,
+            "databaseType": "decimal",
+            "dbDefault": null,
+            "default": null,
+            "generated": null,
+            "hasDefault": false,
+            "maxLength": null,
+            "nullable": false,
+            "persisted": null,
+            "precision": 12,
+            "primaryKey": false,
+            "scale": 2,
+            "tablespace": null,
+            "type": "DecimalField",
+            "unique": false
+          },
+          "dbIndex": false,
+          "deconstructed": {
+            "options": [
+              "decimal_places",
+              "max_digits"
+            ],
+            "path": "django.db.models.DecimalField"
+          },
+          "name": "total",
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "bases": [
+            "django.db.models.fields.TextField",
+            "django.db.models.fields.Field",
+            "django.db.models.query_utils.RegisterLookupMixin"
+          ],
+          "class": "ledger.fields.EncryptedTextField",
+          "column": "memo",
+          "data": {
+            "autoCreated": false,
+            "autoNow": false,
+            "autoNowAdd": false,
+            "check": null,
+            "collation": null,
+            "comment": null,
+            "databaseType": "text",
+            "dbDefault": null,
+            "default": null,
+            "generated": null,
+            "hasDefault": false,
+            "maxLength": null,
+            "nullable": false,
+            "persisted": null,
+            "precision": null,
+            "primaryKey": false,
+            "scale": null,
+            "tablespace": null,
+            "type": "TextField",
+            "unique": false
+          },
+          "dbIndex": false,
+          "deconstructed": {
+            "options": [
+              "blank",
+              "key_id"
+            ],
+            "path": "ledger.fields.EncryptedTextField"
+          },
+          "name": "memo",
+          "primaryKey": false,
+          "unique": false
+        }
+      ],
+      "indexTogether": [],
+      "indexes": [],
+      "label": "ledger.Invoice",
+      "managed": true,
+      "managers": {
+        "objects": "django.db.models.manager.Manager"
+      },
+      "name": "Invoice",
+      "primaryKey": null,
+      "relations": [
+        {
+          "columns": [
+            "account_id"
+          ],
+          "databaseConstraint": true,
+          "field": "account",
+          "onDelete": {
+            "callable": "django.db.models.deletion.PROTECT"
+          },
+          "pairs": [
+            {
+              "column": "account_id",
+              "table": "ledger_invoice",
+              "targetColumn": "id",
+              "targetTable": "ledger_accounts"
+            }
+          ],
+          "references": [
+            "id"
+          ],
+          "target": {
+            "model": "ledger.Account",
+            "selected": true,
+            "table": "ledger_accounts"
+          }
+        }
+      ],
+      "table": "ledger_invoice",
+      "tablespace": null,
+      "uniqueTogether": []
+    },
+    {
+      "app": "ledger",
+      "attributes": [],
+      "autoCreated": false,
+      "bases": [
+        "django.db.models.base.Model",
+        "django.db.models.utils.AltersData"
+      ],
+      "class": "ledger.models.AuditEntry",
+      "comment": null,
+      "constraints": [],
+      "declared": [
+        "db_table"
+      ],
+      "fields": [
+        {
+          "bases": [
+            "django.db.models.fields.AutoFieldMixin",
+            "django.db.models.fields.BigIntegerField",
+            "django.db.models.fields.IntegerField",
+            "django.db.models.fields.Field",
+            "django.db.models.query_utils.RegisterLookupMixin"
+          ],
+          "class": "django.db.models.fields.BigAutoField",
+          "column": "id",
+          "data": {
+            "autoCreated": true,
+            "autoNow": false,
+            "autoNowAdd": false,
+            "check": null,
+            "collation": null,
+            "comment": null,
+            "databaseType": "integer",
+            "dbDefault": null,
+            "default": null,
+            "generated": null,
+            "hasDefault": false,
+            "maxLength": null,
+            "nullable": false,
+            "persisted": null,
+            "precision": null,
+            "primaryKey": true,
+            "scale": null,
+            "tablespace": null,
+            "type": "BigAutoField",
+            "unique": true
+          },
+          "dbIndex": false,
+          "deconstructed": {
+            "options": [
+              "auto_created",
+              "primary_key",
+              "serialize",
+              "verbose_name"
+            ],
+            "path": "django.db.models.BigAutoField"
+          },
+          "name": "id",
+          "primaryKey": true,
+          "unique": true
+        },
+        {
+          "bases": [
+            "django.db.models.fields.Field",
+            "django.db.models.query_utils.RegisterLookupMixin"
+          ],
+          "class": "django.db.models.fields.CharField",
+          "column": "action",
+          "data": {
+            "autoCreated": false,
+            "autoNow": false,
+            "autoNowAdd": false,
+            "check": null,
+            "collation": null,
+            "comment": null,
+            "databaseType": "varchar(40)",
+            "dbDefault": null,
+            "default": null,
+            "generated": null,
+            "hasDefault": false,
+            "maxLength": 40,
+            "nullable": false,
+            "persisted": null,
+            "precision": null,
+            "primaryKey": false,
+            "scale": null,
+            "tablespace": null,
+            "type": "CharField",
+            "unique": false
+          },
+          "dbIndex": false,
+          "deconstructed": {
+            "options": [
+              "max_length"
+            ],
+            "path": "django.db.models.CharField"
+          },
+          "name": "action",
+          "primaryKey": false,
+          "unique": false
+        },
+        {
+          "bases": [
+            "django.db.models.fields.related.ForeignObject",
+            "django.db.models.fields.related.RelatedField",
+            "django.db.models.fields.mixins.FieldCacheMixin",
+            "django.db.models.fields.Field",
+            "django.db.models.query_utils.RegisterLookupMixin"
+          ],
+          "class": "django.db.models.fields.related.ForeignKey",
+          "column": "invoice_id",
+          "data": {
+            "autoCreated": false,
+            "autoNow": false,
+            "autoNowAdd": false,
+            "check": null,
+            "collation": null,
+            "comment": null,
+            "databaseType": "bigint",
+            "dbDefault": null,
+            "default": null,
+            "generated": null,
+            "hasDefault": false,
+            "maxLength": null,
+            "nullable": true,
+            "persisted": null,
+            "precision": null,
+            "primaryKey": false,
+            "scale": null,
+            "tablespace": null,
+            "type": "ForeignKey",
+            "unique": false
+          },
+          "dbIndex": true,
+          "deconstructed": {
+            "options": [
+              "null",
+              "on_delete",
+              "to"
+            ],
+            "path": "django.db.models.ForeignKey"
+          },
+          "name": "invoice",
+          "primaryKey": false,
+          "unique": false
+        }
+      ],
+      "indexTogether": [],
+      "indexes": [],
+      "label": "ledger.AuditEntry",
+      "managed": true,
+      "managers": {
+        "objects": "django.db.models.manager.Manager"
+      },
+      "name": "AuditEntry",
+      "primaryKey": null,
+      "relations": [
+        {
+          "columns": [
+            "invoice_id"
+          ],
+          "databaseConstraint": true,
+          "field": "invoice",
+          "onDelete": {
+            "callable": "django.db.models.deletion.SET_NULL"
+          },
+          "pairs": [
+            {
+              "column": "invoice_id",
+              "table": "audit",
+              "targetColumn": "id",
+              "targetTable": "ledger_invoice"
+            }
+          ],
+          "references": [
+            "id"
+          ],
+          "target": {
+            "model": "ledger.Invoice",
+            "selected": true,
+            "table": "ledger_invoice"
+          }
+        }
+      ],
+      "table": "audit",
+      "tablespace": null,
+      "uniqueTogether": []
+    }
+  ],
+  "protocolVersion": 0,
+  "python": "<python>",
+  "settings": "settings"
+}

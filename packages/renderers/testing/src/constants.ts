@@ -458,6 +458,22 @@ export const stageFrameHeight = 650
 /** ms the host's selection takes to reach a renderer and be revealed: the SDK reveals it on the next frame. */
 export const revealWait = 100
 
+// checks/frame/foot-clear.ts and measure/foot-clear.ts
+
+/**
+ * The floating summary bar a host lays over the frame's foot, CSS px, as the Inspector viewer and the gallery do
+ * (`StageFoot`): its height and how far it floats above the frame's bottom edge. The host sends the band from its top,
+ * less as much again as it floats, to the frame's bottom edge as `stage-inset-bottom` (its height and twice its lift).
+ */
+export const footBar = {height: 40, lift: 8}
+/**
+ * The frames `foot-clear` measures in, CSS px: a desktop window's width by a pane's height, and at phone width a
+ * phone's height (as `opens-fitted` opens in).
+ */
+export const footFrame = {width: 1280, height: 650, phoneHeight: 700}
+/** Most times `foot-clear` zooms a fitted drawing in for it to scroll down. */
+export const footZoomSteps = 8
+
 /**
  * How far, CSS px, a grid's tracks and every gutter between them may run past its content box and still count as
  * fitting it (`columnEnd` in measure/stage-insets.ts): tracks resolve to fractions of a pixel.

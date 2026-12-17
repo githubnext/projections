@@ -6,7 +6,9 @@ import type {RoutingContext, Segment} from './context.js'
 import {build} from './build.js'
 import {restoreRun, type Run} from './runs.js'
 import {bundleCrossings, relatedCrossings} from './bundle-crossings.js'
-import {bundleSwaps, pixelTolerance, positionTolerance} from '../../constants.js'
+import {drawnAs, samePort, trunkKey} from './keys.js'
+import {acceptance, accepts, spotless} from './objective.js'
+import {bundleSwaps, positionTolerance} from '../../constants.js'
 
 /**
  * Puts each bundle of a group of overlapping runs on its own track, `trackSpacing` apart, in the order that crosses
@@ -17,7 +19,7 @@ export function separateBundles(ctx: RoutingContext, all: readonly Segment[], ru
   // Routes leaving one port the same way are one bundle: a trunk on one track, parting as each turns to its target.
   const bundles = new Map<string, Segment[]>()
   for (const segment of group) {
-    const id = `${segment.start.x.toFixed(1)},${segment.start.y.toFixed(1)},${runs.get(segment)!.sign}`
+    const id = trunkKey(segment.start, runs.get(segment)!.sign)
     bundles.set(id, [...(bundles.get(id) ?? []), segment])
   }
   if (bundles.size < 2) return
@@ -74,13 +76,13 @@ export function separateBundles(ctx: RoutingContext, all: readonly Segment[], ru
   let best = bundleCrossings(ctx, order)
   if (best === undefined) return
   // Neighbouring swaps until none helps; a very large bundle of runs keeps the rule's order.
-  for (let round = 0; round < Math.min(order.length, bundleSwaps.rounds) && best > 0 && order.length <= bundleSwaps.most; round++) {
+  for (let round = 0; round < Math.min(order.length, bundleSwaps.rounds) && !spotless(best) && order.length <= bundleSwaps.most; round++) {
     let improved = false
     for (let index = 0; index + 1 < order.length; index++) {
       ;[order[index], order[index + 1]] = [order[index + 1]!, order[index]!]
       place()
       const count = bundleCrossings(ctx, order)
-      if (count !== undefined && count < best) {
+      if (count !== undefined && accepts(acceptance.bundleOrder, best, count)) {
         best = count
         improved = true
       } else {
@@ -93,20 +95,17 @@ export function separateBundles(ctx: RoutingContext, all: readonly Segment[], ru
   }
   // Runs drawn differently (a removed route and a plain one) stay apart even across a crossing: on one another, the
   // one painted under is hidden. Runs drawn alike go back if parting them crosses more.
-  const drawnAlike = new Set(group.map(segment => segment.bundle ?? '')).size < 2
+  const drawnAlike = new Set(group.map(drawnAs)).size < 2
   const relatedAfter = drawnAlike ? related() : undefined
-  if (relatedAfter !== undefined && relatedAfter > relatedBefore) for (const [segment, run] of saved) restoreRun(ctx, segment, run)
+  const placed = relatedAfter === undefined || accepts(acceptance.bundlePlacing, {converging: relatedBefore}, {converging: relatedAfter})
+  if (!placed) for (const [segment, run] of saved) restoreRun(ctx, segment, run)
 }
 
 /** Where a route through a corridor from the same port as `segment` first runs across: the jog its trunk keeps. */
 function anchorOf(ctx: RoutingContext, all: readonly Segment[], segment: Segment): number | undefined {
   const heading = (route: Segment) => (route.end ? Math.sign(ctx.across(route.end) - ctx.across(route.start)) : NaN)
   const corridor = all.find(
-    other =>
-      other !== segment &&
-      !other.band &&
-      Math.hypot(other.start.x - segment.start.x, other.start.y - segment.start.y) < pixelTolerance &&
-      heading(other) === heading(segment),
+    other => other !== segment && !other.band && samePort(other.start, segment.start) && heading(other) === heading(segment),
   )
   return corridor?.route ? ctx.crossRuns(corridor.route)[0]?.along : undefined
 }

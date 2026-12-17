@@ -191,6 +191,7 @@ test('extractor list/init work without execution; invalid flags, duplicate outpu
       'laravel-schema',
       'laravel-routes',
       'go-orm-schema',
+      'sql-schema',
       'openapi-spec',
       'renderer-scenarios',
       'scip-file-references',

@@ -22,6 +22,9 @@ const MAX_DIAGNOSTIC_BYTES: usize = 32 * 1024;
 /// The variable in which the runner lists, comma-separated, the toolchain cache variables it pointed at caches
 /// Projections keeps (`GOCACHE,GOMODCACHE`), so an extractor can tell them from a cache the user set and granted.
 pub const TOOLCHAIN_CACHES: &str = "PROJECTIONS_TOOLCHAIN_CACHES";
+/// The variable naming a custom extractor's own cache directory for its projection, the request's
+/// `cache.directory`: kept across runs and revisions for what it builds and downloads, never its extractions.
+pub const EXTRACTOR_CACHE: &str = "PROJECTIONS_EXTRACTOR_CACHE";
 
 /// The revision's own files the runner listed in `listing`: a JSON array of
 /// repository-relative paths. Sorted by bytes, as [`Reader::list`] sorts them.
@@ -519,6 +522,17 @@ impl Context {
         Ok(())
     }
 
+    /// The custom extractor's own cache directory for its projection
+    /// (`cache.directory`, also in [`EXTRACTOR_CACHE`]): kept across runs and
+    /// revisions for what it builds and downloads, never its extractions. `None`
+    /// for a built-in and under container isolation.
+    pub fn cache_directory(&self) -> Option<PathBuf> {
+        self.request["cache"]["directory"]
+            .as_str()
+            .filter(|directory| !directory.is_empty())
+            .map(PathBuf::from)
+    }
+
     /// Where the project's dependencies (such as `node_modules`) are installed
     /// for this run: the project's directory in the root itself in place or in
     /// a prepared workspace, or in the user's working checkout when a
@@ -544,8 +558,18 @@ impl Context {
         ]);
         // The toolchain caches the runner gives every extractor (Projections' own, kept to
         // a budget) are part of the base too: Go's build cache, `GOCACHE`, and module cache,
-        // `GOMODCACHE`, and the list of those the runner set ([`TOOLCHAIN_CACHES`]).
-        let base = ["PATH", "SystemRoot", "TMPDIR", "TMP", "TEMP", "GOCACHE", "GOMODCACHE"];
+        // `GOMODCACHE`, Cargo's target directory, `CARGO_TARGET_DIR`, and the list of those
+        // the runner set ([`TOOLCHAIN_CACHES`]).
+        let base = [
+            "PATH",
+            "SystemRoot",
+            "TMPDIR",
+            "TMP",
+            "TEMP",
+            "GOCACHE",
+            "GOMODCACHE",
+            "CARGO_TARGET_DIR",
+        ];
         for name in base.into_iter().chain([TOOLCHAIN_CACHES]).chain(names.iter().map(String::as_str)) {
             if let Some(value) = self.environment.get(name) {
                 environment.insert(name.into(), value.clone());

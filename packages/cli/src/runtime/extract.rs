@@ -87,7 +87,14 @@ impl Runner {
                 definition["id"].as_str().unwrap_or_default(),
                 &definition_digest,
             )? {
-                crate::ci_artifacts::Lookup::Found(mut document) => {
+                crate::ci_artifacts::Lookup::Found(mut document, comparator) => {
+                    if let Some(copy) = comparator {
+                        ensure!(
+                            self.comparator_bytes(definition, program)?.as_deref() == Some(copy.bytes.as_ref()),
+                            "CI comparator for {} disagrees with the definition revision",
+                            definition["id"]
+                        );
+                    }
                     Self::restamp(&mut document, examined, definition);
                     // Restamped with this definition, whose configuration may differ from the one CI recorded.
                     self.rerecord_configuration(&mut document, examined, definition)?;
@@ -293,7 +300,7 @@ impl Runner {
         &self,
         definition: &Value,
         argv: &[String],
-        request: Value,
+        mut request: Value,
         root: &Path,
         program: &Path,
         overrides: std::collections::BTreeMap<String, String>,
@@ -369,7 +376,7 @@ impl Runner {
             // Removed once the extractor has ended, however it ended.
             let _temporary = super::temporary::Temporary::within(&parent, &mut environment);
             // Toolchains build into Projections' own caches, never the user's.
-            let _caches = crate::toolchain_caches::Lease::acquire(self.cache_base().ok().as_deref(), &mut environment);
+            let _caches = self.lease_caches(definition, &mut request, root, program, custom, &mut environment);
             self.run_bounded(
                 argv,
                 &directory,

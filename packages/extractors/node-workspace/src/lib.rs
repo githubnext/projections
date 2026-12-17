@@ -222,6 +222,7 @@ impl<'c> Dependencies<'c> {
 
 /// The extraction `passes` build from the revision `cx` examines.
 pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
+    passes.check()?;
     let mut dependencies = Dependencies::new(cx);
     for pass in &passes.0 {
         pass.run(&mut dependencies)?;

@@ -10,8 +10,8 @@ rust-version.workspace = true
 anyhow = "1"
 projections-extractor-ruby-support = { path = "../ruby-support" }
 projections-extractor-sdk = { path = "../sdk" }
+projections-extractor-sql-ddl = { path = "../sql-ddl" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
-sqlparser = { version = "0.64", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 projections-extractor-sdk = { path = "../sdk", features = ["testing"] }

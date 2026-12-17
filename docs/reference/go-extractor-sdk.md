@@ -372,6 +372,18 @@ write it with `Result` or `Write`, which check it and sort its items in the Engi
 | `Volatile` | `Volatile []Volatile` | Volatile declares data that may vary between runs at the same revision, and how much. |
 | `Warnings` | `Warnings []Diagnostic` | Warnings are what the extractor reported about the revision without failing (`Request.Warn`), written beside the extraction; the runner takes them off before it reads it. `Request.Finish` fills them in. |
 
+### `ExtractorCache`
+
+```go
+type ExtractorCache struct
+```
+
+ExtractorCache names a custom extractor's own cache directory.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Directory` | `Directory string` | Directory is the directory, also named in PROJECTIONS_EXTRACTOR_CACHE. |
+
 ### `Failed`
 
 ```go
@@ -523,6 +535,8 @@ extractors usually read. Its fields are the protocol's; the accessors answer for
 
 | Member | Signature | Description |
 |---|---|---|
+| `Cache` | `Cache *ExtractorCache` | Cache is the custom extractor's own cache directory for its projection; see `Request.CacheDirectory`. |
+| `CacheDirectory` | `func (*Request) CacheDirectory() (string, bool)` | CacheDirectory is the custom extractor's own cache directory for its projection, and whether there is one: kept across runs and revisions for what it builds and downloads, never its extractions. There is none for a built-in or under container isolation. |
 | `Capabilities` | `Capabilities Capabilities` | Capabilities are whether the run is trusted and may use the network. |
 | `Checkout` | `func (*Request) Checkout() (string, bool)` | Checkout is the project's directory where its dependencies (node_modules, a virtualenv, a module cache) are installed, and whether there is one. |
 | `DecodeInputs` | `func (*Request) DecodeInputs(v any) error` | DecodeInputs decodes the definition's inputs into v, a pointer to a struct or map, as encoding/json does. |

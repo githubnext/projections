@@ -128,6 +128,11 @@ The decision is made from the fit without the cover, so it can't oscillate.
 Renderers that only know `stage-inset-top` keep working: a host that sends
 `stage-cover` sends both.
 
+The renderer checks hold renderers to it: `content-top` and `stage-insets` at
+the top, and `foot-clear` at the foot, where a document scrolled to its end, a
+fitted drawing (fitted, and zoomed in and scrolled to its end) and an item the
+host reveals all end above `stage-inset-bottom`.
+
 ## Motion
 
 When the cover changes (switching mode, or the area's height changing), the

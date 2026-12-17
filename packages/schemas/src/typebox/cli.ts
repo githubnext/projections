@@ -98,6 +98,13 @@ export const BatchResultSchema = define(
         annotated(Identifier, {description: "A bookmark's projection, for `bookmark run`, whose `id` is the bookmark's."}),
       ),
       extraction: Type.Optional(ExtractionDocumentSchema),
+      comparator: Type.Optional(
+        Closed({
+          path: Type.String(),
+          project: Type.Optional(Type.String()),
+          rules: Type.String({description: 'Base64 of the comparator at the projected revision.'}),
+        }),
+      ),
       comparison: Type.Optional(ComparisonDocumentSchema),
       notices: Type.Optional(Type.Array(Type.String())),
       review: Type.Optional(

@@ -9,6 +9,7 @@ import {
   chromiumSwitches,
   frameWidth,
   knownFadesFile,
+  knownFadesViewport,
   midway,
   routedRenderers,
   sampleSpacing,
@@ -204,8 +205,9 @@ export async function drawScenarios(root, {filter, estimate = false, builtOnly =
 }
 
 /**
- * The known fades (`knownFadesFile`) of the revision at `root`, by scenario key then edge key: each one's reason. None
- * when the revision has no such file.
+ * The known fades (`knownFadesFile`) of the revision at `root` that apply at this viewport, by scenario key then edge
+ * key: each one's reason. None when the revision has no such file. Scenarios this projection doesn't draw (the kit's
+ * own scrub pairs, `kit/<name>`) are never read.
  */
 export function knownFades(root) {
   let document
@@ -215,10 +217,16 @@ export function knownFades(root) {
     if (error.code === 'ENOENT') return new Map()
     throw error
   }
+  // An entry measured at other viewports only (`viewports`) doesn't apply to a drawing at this one.
+  const applies = entry => !Array.isArray(entry.viewports) || entry.viewports.includes(knownFadesViewport)
   return new Map(
     Object.entries(document.scenarios ?? {}).map(([scenario, edges]) => [
       scenario,
-      new Map(Object.entries(edges).map(([key, entry]) => [key, entry.reason])),
+      new Map(
+        Object.entries(edges)
+          .filter(([, entry]) => applies(entry))
+          .map(([key, entry]) => [key, entry.reason]),
+      ),
     ]),
   )
 }

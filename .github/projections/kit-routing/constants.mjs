@@ -49,3 +49,8 @@ export const workers = 2
  * list, which this projection's edges-continuous rule reads too, so a fix shrinks both.
  */
 export const knownFadesFile = 'packages/renderers/kit/browser/invariants/known-fades.json'
+/**
+ * The scrub suite's name for the viewport scenarios are drawn at here (`frameWidth`): a known fade that names its
+ * viewports applies here only when it names this one.
+ */
+export const knownFadesViewport = 'desktop'

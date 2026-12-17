@@ -1,20 +1,10 @@
 //! A declaration's arguments as written, with the values Projections never copies replaced.
 
-use crate::expressions::{literal_string, text};
+use crate::expressions::literal_string;
+use crate::urls;
 use hcl::edit::expr::Expression;
-use hcl::edit::parser::parse_expr;
 use hcl::edit::structure::{Block, Body, Structure};
-use hcl::edit::visit_mut::{VisitMut, visit_expr_mut};
-use projections_extractor_sdk::redaction::{template_value_without_credentials, template_without_credentials};
-use std::borrow::Cow;
 use std::collections::BTreeMap;
-
-/// What an escaped quote (`\"`) in a quoted string is read as while a URL in it is cleaned: a private-use character,
-/// which no URL reading stops at.
-const ESCAPED_QUOTE: char = '\u{E002}';
-
-/// What the backslash of any other escape (`\n`) is read as then.
-const ESCAPE: char = '\u{E000}';
 
 /// What a value Projections never copies reads.
 pub const SENSITIVE: &str = "(sensitive value)";
@@ -62,100 +52,14 @@ pub fn values(body: &Body, prefix: &str, out: &mut BTreeMap<String, String>, sec
 
 /// An argument's expression as written, or `(sensitive value)` for a string
 /// written out in full under a `name` that holds a `secret`. A URL in it loses its
-/// credentials (a module's `git::https://user:token@…` source): each string,
-/// template or heredoc whose value is one URL is cleaned as one, so a space in its
-/// password is removed with it, and then any other URL in the text.
+/// credentials (a module's `git::https://user:token@…` source), or the value reads
+/// `(sensitive value)` when they can't be removed safely (see [`urls::without_credentials`]).
 pub fn written(name: &str, value: &Expression, secret: &Secret) -> String {
     if literal_string(value) && secret(name) {
         SENSITIVE.to_owned()
     } else {
-        let mut value = value.clone();
-        UrlStrings.visit_expr_mut(&mut value);
-        template_without_credentials(&text(&value)).into_owned()
+        urls::without_credentials(name, value).unwrap_or_else(|| SENSITIVE.to_owned())
     }
-}
-
-/// Replaces each string, string template or heredoc in an expression with its value without credentials, read as one
-/// URL when it is one (see [`template_value_without_credentials`]). Strings inside one, such as a function's argument
-/// in an interpolation, are cleaned first.
-struct UrlStrings;
-
-impl VisitMut for UrlStrings {
-    fn visit_expr_mut(&mut self, expr: &mut Expression) {
-        visit_expr_mut(self, expr);
-        if !matches!(
-            expr,
-            Expression::String(_) | Expression::StringTemplate(_) | Expression::HeredocTemplate(_)
-        ) {
-            return;
-        }
-        let written = text(expr);
-        let heredoc = matches!(expr, Expression::HeredocTemplate(_));
-        // The value between a quoted string's quotes, or between a heredoc's opening and closing lines.
-        let value = if heredoc {
-            written
-                .split_once('\n')
-                .and_then(|(_, rest)| rest.rsplit_once('\n'))
-                .map(|(body, _)| body.trim())
-        } else {
-            written.get(1..written.len() - 1)
-        };
-        let Some(value) = value else {
-            return;
-        };
-        // A quoted string's escapes are read as what they stand for, so an escaped quote in a password never passes
-        // for the end of an authority; a heredoc has none.
-        let view = if heredoc { Some(value.to_owned()) } else { unescaped(value) };
-        let Some(view) = view else {
-            return;
-        };
-        // Only whole interpolations and literal text go, so what's left still parses; if it somehow doesn't, the
-        // running-text pass in `written` still cleans it.
-        if let Cow::Owned(cleaned) = template_value_without_credentials(&view) {
-            let cleaned = if heredoc { cleaned } else { escaped(&cleaned) };
-            if let Ok(parsed) = parse_expr(&written.replacen(value, &cleaned, 1)) {
-                *expr = parsed;
-            }
-        }
-    }
-}
-
-/// A quoted string's text, as HCL writes it, read for cleaning: `\\` as a backslash, `\"` as [`ESCAPED_QUOTE`] and any
-/// other escape's backslash (`\n`) as [`ESCAPE`], none of which ends a URL's authority. `None` when the text already
-/// holds either stand-in, so it couldn't be written back as it was.
-fn unescaped(text: &str) -> Option<String> {
-    if text.contains([ESCAPED_QUOTE, ESCAPE]) {
-        return None;
-    }
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars();
-    while let Some(c) = chars.next() {
-        if c != '\\' {
-            out.push(c);
-            continue;
-        }
-        match chars.next() {
-            Some('\\') => out.push('\\'),
-            Some('"') => out.push(ESCAPED_QUOTE),
-            Some(next) => out.extend([ESCAPE, next]),
-            None => out.push(ESCAPE),
-        }
-    }
-    Some(out)
-}
-
-/// [`unescaped`]'s text written back as HCL quotes it.
-fn escaped(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        match c {
-            '\\' => out.push_str("\\\\"),
-            ESCAPED_QUOTE => out.push_str("\\\""),
-            ESCAPE => out.push('\\'),
-            c => out.push(c),
-        }
-    }
-    out
 }
 
 /// Whether an argument's name says it holds a secret (`password`, `client_secret`,

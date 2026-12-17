@@ -138,6 +138,38 @@ fn a_url_s_password_goes_whole_wherever_the_url_is_written() {
 }
 
 #[test]
+fn a_value_that_can_t_be_cleaned_safely_is_withheld() {
+    for source in [
+        // The format string's credentials are its arguments.
+        r#"url = format("https://%s:%s@example.test/x", "alice", "dummy-password")"#,
+        // Without its credentials, the template's directive is left unmatched.
+        r#"url = "https://u:dummy pass%{ if var.a }@x%{ endif }.example.test/y""#,
+    ] {
+        let values = block_values(&format!("{source}\n"));
+        assert_eq!(values.values().next().unwrap(), "(sensitive value)", "{source}");
+    }
+    // A format string whose credentials hold no verb keeps its arguments.
+    let values = block_values("url = format(\"https://u:dummy-password@example.test/%s\", var.path)\n");
+    assert_eq!(values.values().next().unwrap(), "format(\"https://example.test/%s\", var.path)");
+}
+
+#[test]
+fn an_argument_that_holds_a_url_is_cleaned_as_one_whatever_it_holds() {
+    let values = block_values("source = \"git::https://user:dummy pass@example.test/a b.git\"\n");
+    assert_eq!(values.values().next().unwrap(), "\"git::https://example.test/a b.git\"");
+    // The same text under another name may be prose, which keeps its words.
+    let values = block_values("description = \"https://docs.example.test:443 contact ops@example.test\"\n");
+    assert!(values.values().next().unwrap().contains("contact ops"));
+}
+
+#[test]
+fn a_string_holding_a_private_use_character_is_cleaned_all_the_same() {
+    let values = block_values("url = \"https://user:dummy pass@example.test/\u{E000}\u{E002}\"\n");
+    let written = values.values().next().unwrap();
+    assert!(!written.contains("dummy"), "{written}");
+}
+
+#[test]
 fn a_heredoc_that_is_one_url_loses_its_whole_password() {
     let values = block_values("url = <<EOT\nhttps://user:dummy pass@example.test/repo\nEOT\n");
     let written = values.values().next().unwrap();

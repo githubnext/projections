@@ -80,18 +80,17 @@ pub fn template_url_without_credentials(url: &str) -> Cow<'_, str> {
 /// ([`template_url_without_credentials`]), so the whole password goes. Otherwise it is running text, so text that only
 /// starts with a link (`https://docs.example.test contact ops@example.test`) keeps its other words.
 pub fn template_value_without_credentials(value: &str) -> Cow<'_, str> {
-    let url = template_url_without_credentials(value);
-    if one_url(value, &url) {
-        url
+    if one_url(value) {
+        template_url_without_credentials(value)
     } else {
         template_without_credentials(value)
     }
 }
 
-/// Whether `value` is one URL, given `cleaned`, it cleaned as one: it starts with a URL (after at most a transport,
-/// `git::`), and its first whitespace outside a template element, if any, is in that URL's password, and `cleaned` has
-/// none.
-fn one_url(value: &str, cleaned: &str) -> bool {
+/// Whether `value` is one URL: it starts with a URL (after at most a transport, `git::`), and its first whitespace
+/// outside a template element, if any, is in that URL's password: after a `:` in its user information, and not after
+/// an already complete host and port (`docs.example.test:443`), which ends a link in prose.
+fn one_url(value: &str) -> bool {
     let reading = Reading {
         running: false,
         templates: true,
@@ -109,9 +108,17 @@ fn one_url(value: &str, cleaned: &str) -> bool {
         None => transport,
         Some(space) => {
             let user = bare[host..space.max(host)].split(AUTHORITY_ENDS).next().unwrap_or_default();
-            transport && space > host && user.contains(':') && !masked(cleaned, true).contains(char::is_whitespace)
+            transport && space > host && user.contains(':') && !host_and_port(user)
         }
     }
+}
+
+/// Whether `authority` is a complete host and port (`docs.example.test:443`): no user information, and a port of
+/// digits.
+fn host_and_port(authority: &str) -> bool {
+    authority
+        .rsplit_once(':')
+        .is_some_and(|(host, port)| !host.contains('@') && !port.is_empty() && port.chars().all(|c| c.is_ascii_digit()))
 }
 
 /// A URL found in a text: where its scheme starts, where its authority starts, and whether it is HTTP(S).
@@ -433,6 +440,7 @@ mod tests {
                 "https://example.test/x",
             ),
             ("https://${ var.user }:dummy pass@example.test/x", "https://example.test/x"),
+            ("https://user:dummy pass@example.test/a b", "https://example.test/a b"),
         ] {
             assert_eq!(template_value_without_credentials(text), expected, "{text}");
         }
@@ -440,6 +448,7 @@ mod tests {
             "https://docs.example.test contact ops@example.test",
             "see https://user:dummy pass@example.test/x",
             "https://example.test/a b@c",
+            "https://docs.example.test:443 contact ops@example.test",
         ] {
             assert!(template_value_without_credentials(text).contains(' '), "{text}");
         }

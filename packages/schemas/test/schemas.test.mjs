@@ -383,6 +383,12 @@ test('the conventions schema takes the shared sections, and rejects an unknown o
   assert.equal(validate('conventions', {naming: {tables: {name: "logical + '_x'"}}}), true)
   assert.equal(validate('conventions', {naming: {views: {prefix: 'v_'}}}), false)
   assert.equal(validate('conventions', {fiedls: {}}), false)
+  // Lengths are in characters, as the built-ins count them.
+  const hook = length => ({fields: {x: {on: ['column'], value: `'${'é'.repeat(length - 2)}'`}}})
+  assert.equal(validate('conventions', hook(4096)), true)
+  assert.equal(validate('conventions', hook(4097)), false)
+  assert.equal(validate('conventions', {naming: {tables: {prefix: 'é'.repeat(128)}}}), true)
+  assert.equal(validate('conventions', {naming: {tables: {prefix: 'é'.repeat(129)}}}), false)
   assert.equal(validate('conventions', {naming: {tables: {prefix: 'a_', name: 'name'}}}), false)
   assert.equal(validate('conventions', {naming: {tables: {case: 'kebab'}}}), false)
   assert.equal(validate('conventions', {naming: {tables: {}}}), false)

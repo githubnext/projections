@@ -1,5 +1,5 @@
 import Type from 'typebox'
-import {maxConventionFields, maxConventionHookBytes, maxConventionNameLength} from '../constants.js'
+import {maxConventionFields, maxConventionHookLength, maxConventionNameLength} from '../constants.js'
 import {annotated, Closed, define, Dictionary} from './support.js'
 
 const document = 'conventions'
@@ -18,7 +18,7 @@ export const ConventionHookSchema = define(
   'hook',
   Type.String({
     minLength: 1,
-    maxLength: maxConventionHookBytes,
+    maxLength: maxConventionHookLength,
     pattern: '\\S',
     description:
       'A CEL expression, checked against the declared types of what it sees when the definition loads and run under a deterministic cost budget. It reads nothing but its values: no files, programs or network.',

@@ -133,16 +133,16 @@ pub(crate) fn identifier(name: &str) -> bool {
         && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
 }
 
-/// A hook's source at `at`: a string of at most [`constants::MAX_HOOK_BYTES`] bytes.
+/// A hook's source at `at`: a string of at most [`constants::MAX_HOOK_LENGTH`] characters.
 pub(crate) fn hook_source<'a>(value: &'a Value, at: &str, problems: &mut Problems) -> Option<&'a str> {
     match value.as_str() {
-        Some(source) if source.len() <= constants::MAX_HOOK_BYTES && !source.trim().is_empty() => Some(source),
+        Some(source) if source.chars().count() <= constants::MAX_HOOK_LENGTH && !source.trim().is_empty() => Some(source),
         Some(source) if source.trim().is_empty() => {
             problems.push(at, "Expected a CEL expression, not an empty string");
             None
         }
         Some(_) => {
-            problems.push(at, format!("A hook is at most {} bytes", constants::MAX_HOOK_BYTES));
+            problems.push(at, format!("A hook is at most {} characters", constants::MAX_HOOK_LENGTH));
             None
         }
         None => {

@@ -225,9 +225,9 @@ fn rule(value: &Value, at: &str, environment: &Environment, problems: &mut Probl
     let before = problems.0.len();
     let mut text = |key: &str| match fields.get(key) {
         None => String::new(),
-        Some(Value::String(text)) if text.len() <= MAX_NAME_LENGTH => text.clone(),
+        Some(Value::String(text)) if text.chars().count() <= MAX_NAME_LENGTH => text.clone(),
         Some(_) => {
-            problems.push(&pointer(at, key), format!("Expected text of at most {MAX_NAME_LENGTH} bytes"));
+            problems.push(&pointer(at, key), format!("Expected text of at most {MAX_NAME_LENGTH} characters"));
             String::new()
         }
     };
@@ -290,6 +290,18 @@ mod tests {
         let naming = read(&json!({"tables": {"name": "''"}}), "/naming", &ALL, &environment, &mut problems);
         let failure = naming.tables.unwrap().apply("Order", "orders", &meter).unwrap_err();
         assert_eq!(failure.0[0].pointer, "/naming/tables/name");
+    }
+
+    #[test]
+    fn a_prefix_is_measured_in_characters_as_the_schema_counts_it() {
+        let environment = Environment::new();
+        let mut problems = Problems::default();
+        let fits = "é".repeat(crate::constants::MAX_NAME_LENGTH);
+        read(&json!({"tables": {"prefix": fits}}), "/naming", &ALL, &environment, &mut problems);
+        assert!(problems.is_empty(), "{problems}");
+        let over = "é".repeat(crate::constants::MAX_NAME_LENGTH + 1);
+        read(&json!({"tables": {"suffix": over}}), "/naming", &ALL, &environment, &mut problems);
+        assert_eq!(problems.0[0].pointer, "/naming/tables/suffix");
     }
 
     #[test]

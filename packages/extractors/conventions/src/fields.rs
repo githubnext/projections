@@ -65,6 +65,19 @@ impl Field {
     pub fn hook(key: &str, on: &[&str], source: &str, spec: &Spec) -> Result<Self, Problems> {
         let at = format!("fields.{key}.value");
         let mut problems = Problems::default();
+        let known = spec
+            .kinds
+            .iter()
+            .map(|kind| format!("`{}`", kind.name))
+            .collect::<Vec<_>>()
+            .join(", ");
+        if on.is_empty() {
+            problems.push(&at, format!("A field is drawn on at least one kind: {known}"));
+        }
+        for name in on.iter().filter(|name| spec.kind(name).is_none()) {
+            problems.push(&at, format!("No data fields are drawn on `{name}`; the kinds are {known}"));
+        }
+        problems.clone().or(())?;
         let scopes = scopes(on.iter().copied(), spec);
         let hook = spec.environment.compile(source, &at, &scopes, &Ty::Dyn);
         let hook = hook.map_err(|failure| problems.diagnostics(failure)).ok();
@@ -223,4 +236,43 @@ fn tag_name(tag: &Value, at: &str, problems: &mut Problems) -> Option<String> {
         return None;
     }
     Some(name.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::constants::MAX_HOOK_LENGTH;
+    use serde_json::json;
+
+    fn spec(environment: &Environment) -> Spec<'_> {
+        Spec {
+            kinds: vec![Kind {
+                name: "column",
+                drawn: &["type"],
+                scope: Scope::default().with("name", Ty::String),
+            }],
+            environment,
+        }
+    }
+
+    #[test]
+    fn a_hook_field_on_no_known_kind_isnt_compiled_unchecked() {
+        let environment = Environment::new();
+        let failure = Field::hook("x", &["colum"], "missing.variable", &spec(&environment)).err().unwrap();
+        assert!(failure.0[0].message.contains("No data fields are drawn on `colum`"), "{failure}");
+        let failure = Field::hook("x", &[], "name", &spec(&environment)).err().unwrap();
+        assert!(failure.0[0].message.contains("at least one kind"), "{failure}");
+        assert!(Field::hook("x", &["column"], "name", &spec(&environment)).is_ok());
+    }
+
+    #[test]
+    fn a_hooks_length_is_in_characters_as_the_schema_counts_it() {
+        let environment = Environment::new();
+        let hook = |length: usize| json!({"x": {"on": ["column"], "value": format!("'{}'", "é".repeat(length - 2))}});
+        let mut problems = Problems::default();
+        assert_eq!(read(&hook(MAX_HOOK_LENGTH), "/fields", &spec(&environment), &mut problems).len(), 1);
+        assert!(problems.is_empty(), "{problems}");
+        read(&hook(MAX_HOOK_LENGTH + 1), "/fields", &spec(&environment), &mut problems);
+        assert!(problems.0[0].message.contains("characters"), "{problems}");
+    }
 }

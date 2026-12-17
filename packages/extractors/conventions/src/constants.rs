@@ -37,9 +37,9 @@ pub const PASCAL: &str = "pascal";
 pub const LOGICAL_VARIABLE: &str = "logical";
 pub const NAME_VARIABLE: &str = "name";
 
-/// The longest data key, tag, prefix or suffix a convention may name.
+/// The longest data key, tag, prefix or suffix a convention may name, in characters, as the schema counts them.
 pub const MAX_NAME_LENGTH: usize = 128;
-/// The longest hook a convention may hold, in bytes.
-pub const MAX_HOOK_BYTES: usize = 4096;
+/// The longest hook a convention may hold, in characters, as the schema counts them.
+pub const MAX_HOOK_LENGTH: usize = 4096;
 /// The most entries a `fields` section may hold.
 pub const MAX_FIELDS: usize = 256;

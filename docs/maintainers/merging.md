@@ -32,9 +32,10 @@ December 2026. It was turned off, and its triggers, job and rules removed
   an hour.
 - Pull requests were dropped from the queue over flaky tests, infrastructure
   failures and conflicts, and had to be queued again.
-- To keep the queue moving, its run was a fast subset (#406) that skipped the
-  browser suites. A change that broke them merged that way and broke `main`
-  (#482).
+- To keep the queue moving, its run was a fast subset (#406): five Linux jobs,
+  whose only browser suite was the CLI's in Chromium. It left out the renderer
+  harness, the other browser suites, WebKit, macOS and Windows. A graph renderer
+  change whose browser tests failed merged that way and broke `main` (#482).
 
 ## When to revisit
 

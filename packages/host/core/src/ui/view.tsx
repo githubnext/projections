@@ -20,7 +20,7 @@ import {viewOptions} from './view/options.js'
 import {RendererPaneStatus} from './view/pane-status.js'
 import type {ProjectionViewProps} from './view/props.js'
 import {ViewToolbar} from './view/toolbar.js'
-import {NoticeBands, noticeBand, useViewNoticeBands} from './view/notice-bands.js'
+import {NoticeBands, NoticesMoved, noticeBand, useViewNoticeBands} from './view/notice-bands.js'
 
 /**
  * The host's banner (`banner`), under the toolbar. Host chrome never shows without content: a banner that renders
@@ -131,7 +131,7 @@ function DefaultView({projection: p, props}: {projection: ProjectionController; 
         What produced the extractions changed besides the code: it qualifies every change, so it leads. Each band can be
         dismissed into About this projection, so only while the toolbar offers it.
       */}
-      <NoticeBands shown={notices.shown} closable={on('info')} dismiss={notices.dismiss} root={root} />
+      <NoticeBands shown={notices.shown} closable={on('info')} dismiss={notices.dismiss} root={root} onMoved={notices.setMoved} />
       {comparing && p.scope === 'changes' && p.scopeCounts.changes === 0 && on('changesOnly') && (
         // The icon labels the row of text and its 28px button: centred on that row, not pinned to a text line's top.
         <Alert
@@ -206,6 +206,7 @@ function DefaultView({projection: p, props}: {projection: ProjectionController; 
           )}
         </div>
         <UpdatingChip projection={p} running={props.running} rendererShown={view === 'renderer'} />
+        <NoticesMoved said={notices.moved} />
         {props.details !== 'none' && (
           <DetailCard
             projection={p}

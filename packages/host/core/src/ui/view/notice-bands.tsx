@@ -46,6 +46,8 @@ export function useViewNoticeBands({
   closable: boolean
 }) {
   const {dismissed, dismiss} = useDismissedNotices(memory ?? {key: p.projection.id, storage: 'page'})
+  // What assistive technology is told once a band is dismissed, said from inside the workspace (`NoticesMoved`).
+  const [moved, setMoved] = useState('')
   const lead = viewAttributionLead(p)
   const informational = [...(canClose ? [] : about), ...viewNotices(p, Boolean(rendererNotice))]
   const all: ViewNotice[] = [
@@ -53,10 +55,22 @@ export function useViewNoticeBands({
     ...(rendererNotice ? [{band: 'renderer' as const, text: rendererNotice}] : []),
     ...informational.map(text => ({band: 'notices' as const, text})),
   ]
-  if (!canClose) return {shown: all, shelved: [], dismiss}
+  if (!canClose) return {shown: all, shelved: [], dismiss, moved, setMoved}
   const {shown, dismissed: gone} = shelveNotices(all, dismissed)
   const shelved: ViewNotice[] = [...about.map(text => ({band: 'notices' as const, text})), ...gone]
-  return {shown, shelved, dismiss}
+  return {shown, shelved, dismiss, moved, setMoved}
+}
+
+/**
+ * Where the view says a dismissed band's notices went, for assistive technology: inside the workspace rather than a
+ * band of its own, since an empty band would take room above the stage.
+ */
+export function NoticesMoved({said}: {said: string}) {
+  return (
+    <p className="pj:sr-only" aria-live="polite">
+      {said}
+    </p>
+  )
 }
 
 /**
@@ -69,13 +83,15 @@ export function NoticeBands({
   closable: canClose,
   dismiss,
   root,
+  onMoved,
 }: {
   shown: readonly ViewNotice[]
   closable: boolean
   dismiss: (kinds: readonly string[]) => void
   root: RefObject<HTMLElement | null>
+  /** Says where the dismissed notices went (`NoticesMoved`). */
+  onMoved: (said: string) => void
 }) {
-  const [said, setSaid] = useState('')
   const leadId = useId()
   const close = (band: NoticeBand, notices: readonly ViewNotice[]) => {
     // The toolbar's own button, not one in an open More menu's popover, which closes as the band's button is pressed.
@@ -83,7 +99,7 @@ export function NoticeBands({
     const about = toolbar?.querySelector<HTMLElement>('button.ph-info') ?? toolbar?.querySelector<HTMLElement>('button.ph-more')
     about?.focus()
     dismiss(notices.map(notice => noticeKind(band, notice.text)))
-    setSaid(movedSentence(notices.length))
+    onMoved(movedSentence(notices.length))
   }
   const of = (band: NoticeBand) => shown.filter(notice => notice.band === band)
   const lead = of('attribution')[0]
@@ -91,9 +107,6 @@ export function NoticeBands({
   const informational = of('notices')
   return (
     <>
-      <p className="pj:sr-only" aria-live="polite">
-        {said}
-      </p>
       {lead && (
         <AttributionLead
           lead={lead.text}

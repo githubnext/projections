@@ -8,7 +8,7 @@ import type {
 } from '@githubnext/projections-renderer-sdk/protocol'
 import type {ComparisonMode, Side} from '../modes.js'
 import type {RendererEntry} from '../registry.js'
-import {locale} from './environment.js'
+import {locale, viewSelectable} from './environment.js'
 import {selector, type Selector} from './memo.js'
 import type {Highlighting, ProjectionOptions} from './types.js'
 
@@ -128,7 +128,8 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
       const endpointHighlighting = comparing && highlighting !== 'off' ? 1 : 0
       const touched = mode === 'diff' && (!endpointHighlighting || diffHighlightingChanged.read())
       diffHighlightingChanged.write(touched)
-      const selectable = options.selectable !== false
+      // A picture is never selectable (`viewSelectable`).
+      const selectable = viewSelectable(options)
       const staticMedium = options.medium === 'static'
       environment = {
         theme,

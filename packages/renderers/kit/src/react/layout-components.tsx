@@ -27,6 +27,7 @@ import {flushClass, GroupBody} from './group-body.js'
 import type {TextFont} from './type.js'
 import {titleClass} from './card-title.js'
 import {foldedRowHeightEm} from '../constants/react.js'
+import {aliasesMark} from './aliases-mark.js'
 
 /** The status a member's region says: renamed where it was renamed, else its change's status. */
 const statusOf = (change: {renamed?: boolean | undefined; status: Status}) => (change.renamed ? 'renamed' : change.status)
@@ -235,6 +236,13 @@ export interface EntityCardProps {
   /** The selection ID: the card's `data-entity-id`. */
   id: string
   /**
+   * The other selection IDs the card presents besides its own (its `data-entity-aliases`, the SDK's
+   * `entityAliasesAttribute`), as a graph card's `aliases` does: a card that stands for more than one entity or
+   * relationship. The host's hover, selection and filter of an alias find the card, and the renderer checks count the
+   * aliases as drawn by it; what the card reports (a click) is still its own `id`.
+   */
+  aliases?: readonly string[] | undefined
+  /**
    * The entity's name, as text or as a `ValueChange` in the diff: the card's `title`, which leads it. Text wraps only
    * between its words (`BreakableText`), a word too long for the card cut with an ellipsis.
    */
@@ -300,6 +308,7 @@ export interface EntityCardProps {
  */
 export function EntityCard({
   id,
+  aliases,
   label,
   titleFont = 'text',
   kind,
@@ -349,6 +358,7 @@ export function EntityCard({
         holdsChanges && 'pk-holds-changes',
       )}
       data-entity-id={id}
+      {...aliasesMark(aliases)}
       data-projections-unit=""
       {...surfaceMark('card')}
       {...listedMark()}

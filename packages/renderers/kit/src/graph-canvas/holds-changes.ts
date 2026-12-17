@@ -3,20 +3,20 @@ import {classifyChange} from '../emphasis.js'
 import type {TransitionEdge, TransitionNode} from '../graph-transition.js'
 import {isDrawn} from '../policy/emphasis.js'
 
-interface Box {
+export interface Box {
   left: number
   top: number
   right: number
   bottom: number
 }
 
-const boxOf = (node: TransitionNode): Box => ({
+export const boxOf = (node: TransitionNode): Box => ({
   left: node.x - node.width / 2,
   top: node.y - node.height / 2,
   right: node.x + node.width / 2,
   bottom: node.y + node.height / 2,
 })
-const inside = (inner: Box, outer: Box) =>
+export const inside = (inner: Box, outer: Box) =>
   inner.left >= outer.left && inner.top >= outer.top && inner.right <= outer.right && inner.bottom <= outer.bottom
 
 /**

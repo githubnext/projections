@@ -7,6 +7,10 @@
 //   (a pull request that has moved on is left to its newer run), when its merge commit, as GitHub has it, merges into
 //   the pushed commit and GitHub doesn't record that run's base as another commit. The cap applies only to those.
 //   compare's expected-base checks again: it never compares with another ancestor.
+// - A pull request's run from this repository completed, and no push run of its head branch at that commit will: in a
+//   stack, the pull requests into its head branch may be waiting on its artifact (compare takes it as their base only
+//   when it projected exactly that commit's files). Compare that run, and those pull requests as a push run's
+//   completion would, each with that commit as its expected base. A fork's run compares only itself.
 import {appendFileSync, readFileSync} from 'node:fs'
 import {gitHub} from '../github.mjs'
 import {commitSha} from '../lib.mjs'
@@ -24,7 +28,10 @@ const triggering = event.workflow_run
 if (!triggering) throw new Error('The pull request workflow plans on workflow_run events')
 if (triggering.repository?.full_name !== repository) throw new Error(`Run ${triggering.id} isn't ${repository}'s`)
 
-/** Plans `runs` ({run, number}) to compare, each only if its merge commit merges into `base` when there is one. */
+/**
+ * Plans `runs` ({run, number, base}) to compare, each only if its merge commit merges into its own `base`, else into
+ * `base`, when there is one.
+ */
 function plan(runs, base = '') {
   output('runs', JSON.stringify(runs))
   output('expected-base', base)
@@ -33,16 +40,15 @@ function plan(runs, base = '') {
   process.exit(0)
 }
 
-if (triggering.event === 'pull_request') plan([{run: triggering.id}])
-// A fork's push never triggers this repository's workflow_run; only this repository's branches are bases.
-if (triggering.event !== 'push' || triggering.head_repository?.full_name !== repository) plan([])
+const own = triggering.head_repository?.full_name === repository
+if (triggering.event === 'pull_request' && !own) plan([{run: triggering.id}])
+if (!['push', 'pull_request'].includes(triggering.event) || !own) plan([])
 
 const branch = triggering.head_branch
 const base = triggering.head_sha
 const pulls = await client.list(`/pulls?state=open&base=${encodeURIComponent(branch)}&sort=updated&direction=desc`, {
   limit: openPullPages,
 })
-const planned = []
 
 /** Whether `pull`'s merge commit, as GitHub has it now, merges its head into `commit`. */
 async function mergesInto(pull, commit) {
@@ -56,46 +62,75 @@ async function mergesInto(pull, commit) {
   }
 }
 
-for (const pull of pulls) {
-  if (planned.length === maxFanOut) {
-    console.log(
-      annotation(
-        'notice',
-        'Projections pull request comparison',
-        `Comparing the ${maxFanOut} most recently updated of ${pulls.length} open pull requests into ${branch}; the rest compare on their next run.`,
-      ),
-    )
-    break
-  }
-  const head = pull.head?.sha
-  // Only a pull request whose merge commit merges into the pushed commit, as GitHub has it, is waiting on this run:
-  // the rest, from forks too, never take a place in the plan.
-  if (!(await mergesInto(pull, base))) continue
-  // This workflow's runs alone, so others' can't crowd them out of the page.
-  const runs = await client.list(`/actions/workflows/${triggering.workflow_id}/runs?head_sha=${head}&event=pull_request&status=completed`, {
+/** Whether a push run of this workflow projects `branch` at `commit`: its completion compares what waits on it. */
+async function pushRun() {
+  const runs = await client.list(`/actions/workflows/${triggering.workflow_id}/runs?head_sha=${base}&event=push`, {
     key: 'workflow_runs',
     limit: 1,
   })
-  // This pull request's: its head repository and branch, and its number where the run lists its pull requests (a run
-  // from a fork lists none), so two pull requests at one commit never share a run.
-  const [newest] = runs
-    .filter(
-      run =>
-        run.workflow_id === triggering.workflow_id &&
-        run.event === 'pull_request' &&
-        run.status === 'completed' &&
-        run.head_sha === head &&
-        run.head_branch === pull.head?.ref &&
-        run.head_repository?.full_name === pull.head?.repo?.full_name &&
-        (!run.pull_requests?.length || run.pull_requests.some(value => value.number === pull.number)),
-    )
-    .toSorted((a, b) => b.id - a.id)
-  // No completed run at its head: that run compares when it completes.
-  if (!newest) continue
-  // GitHub's record of the base the run merged into, when it has one: a run that merged into another commit isn't
-  // waiting on this one.
-  const recorded = newest.pull_requests?.find(value => value.number === pull.number)?.base?.sha
-  if (recorded && recorded !== base) continue
-  planned.push({run: newest.id, number: pull.number})
+  return runs.some(
+    run =>
+      run.event === 'push' &&
+      run.workflow_id === triggering.workflow_id &&
+      run.head_sha === base &&
+      run.head_branch === branch &&
+      run.head_repository?.full_name === repository,
+  )
 }
-plan(planned, base)
+
+/** The open pull requests into the branch whose newest run at their head is waiting on `base`'s artifact. */
+async function waiting() {
+  const planned = []
+  for (const pull of pulls) {
+    if (planned.length === maxFanOut) {
+      console.log(
+        annotation(
+          'notice',
+          'Projections pull request comparison',
+          `Comparing the ${maxFanOut} most recently updated of ${pulls.length} open pull requests into ${branch}; the rest compare on their next run.`,
+        ),
+      )
+      break
+    }
+    const head = pull.head?.sha
+    // Only a pull request whose merge commit merges into the pushed commit, as GitHub has it, is waiting on this run:
+    // the rest, from forks too, never take a place in the plan.
+    if (!(await mergesInto(pull, base))) continue
+    // This workflow's runs alone, so others' can't crowd them out of the page.
+    const runs = await client.list(
+      `/actions/workflows/${triggering.workflow_id}/runs?head_sha=${head}&event=pull_request&status=completed`,
+      {
+        key: 'workflow_runs',
+        limit: 1,
+      },
+    )
+    // This pull request's: its head repository and branch, and its number where the run lists its pull requests (a run
+    // from a fork lists none), so two pull requests at one commit never share a run.
+    const [newest] = runs
+      .filter(
+        run =>
+          run.workflow_id === triggering.workflow_id &&
+          run.event === 'pull_request' &&
+          run.status === 'completed' &&
+          run.head_sha === head &&
+          run.head_branch === pull.head?.ref &&
+          run.head_repository?.full_name === pull.head?.repo?.full_name &&
+          (!run.pull_requests?.length || run.pull_requests.some(value => value.number === pull.number)),
+      )
+      .toSorted((a, b) => b.id - a.id)
+    // No completed run at its head: that run compares when it completes.
+    if (!newest) continue
+    // GitHub's record of the base the run merged into, when it has one: a run that merged into another commit isn't
+    // waiting on this one.
+    const recorded = newest.pull_requests?.find(value => value.number === pull.number)?.base?.sha
+    if (recorded && recorded !== base) continue
+    planned.push({run: newest.id, number: pull.number})
+  }
+  return planned
+}
+
+if (triggering.event === 'push') plan(await waiting(), base)
+// A pull request's run: with no pull request into its head branch, or a push run of that branch at its commit, whose
+// completion compares them, it compares only itself.
+if (!pulls.length || (await pushRun())) plan([{run: triggering.id}])
+plan([{run: triggering.id}, ...(await waiting()).map(entry => ({...entry, base}))])

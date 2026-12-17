@@ -1,5 +1,5 @@
-// What a comparison's base adds when it wasn't compared, checked before the comment command trusts it: the index comes
-// from an artifact. No dependencies.
+// What a comparison's base adds when it wasn't compared, checked before the comment command trusts it (the index comes
+// from an artifact), and why it wasn't compared. No dependencies.
 import {commitSha} from '../lib.mjs'
 import {maxBaseRuns} from './lib.mjs'
 
@@ -11,9 +11,30 @@ const baseFields = {
   pending: value => value === true,
   finished: value => Array.isArray(value) && value.length <= maxBaseRuns && value.every(runId),
   moved: (value, base) => commitSha.test(String(value)) && Boolean(base.missing),
+  // The pull request below in a stack, whose head is the base branch: a number the comment prints as it is.
+  stacked: runId,
 }
 
 /** The first of a base's optional fields that isn't as it should be, or undefined when each is. */
 export function invalidBaseField(base) {
   return Object.keys(baseFields).find(field => base[field] !== undefined && !baseFields[field](base[field], base))
+}
+
+/**
+ * Why a comparison has no base artifact, for its comment: the base branch moved on to `movedTo` since the compared run
+ * (`run`) merged into `base`, the base branch's push run is still going (`pending`), the stacked base's `reason`
+ * (stacked-base.mjs), or no run uploaded one.
+ * @param {{branch: string, base: string, movedTo?: string, run: number, pending: boolean, stacked: {reason?: string},
+ *   artifactName: string}} state
+ */
+export function missingReason({branch, base, movedTo, run, pending, stacked, artifactName}) {
+  const short = base.slice(0, 7)
+  if (movedTo) {
+    return `the base branch (${branch}) has moved on to ${movedTo.slice(0, 7)} since run ${run} merged the pull request into ${short}, and this comment won't update. Push to the pull request or re-run its workflow to compare it with the current base.`
+  }
+  if (pending) return `the base branch's run for its commit ${short} hasn't finished. This comment updates when it does.`
+  return (
+    stacked.reason ??
+    `no run of the base branch (${branch}) has uploaded a ${artifactName} artifact for its commit ${short} yet. This comment updates when one does.`
+  )
 }

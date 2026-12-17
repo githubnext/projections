@@ -294,6 +294,276 @@ test("a base branch run's completion plans each open pull request waiting on its
   }
 })
 
+/**
+ * A stack of two pull requests in the fake API: #3 (lower → main, its head the commit `lower`) and #4 (upper → lower),
+ * each with a completed pull_request run (100 and 200) that uploaded a hand-made artifact of its merge commit. The lower
+ * pull request's merge commit has the same tree as its head: it is up to date with main.
+ */
+function stackedPullRequests(api, directory) {
+  const own = {full_name: repository}
+  const [trunk, lower, lowerMerge, upper, upperMerge] = [sha('a'), sha('1'), sha('2'), sha('4'), sha('5')]
+  const artifact = (id, subject) => {
+    const folder = path.join(directory, `artifact-${id}`)
+    mkdirSync(folder, {recursive: true})
+    const manifest = {
+      format: 'projections.artifact',
+      version: 1,
+      repository: {owner: 'octo-org', name: 'delivery'},
+      run: {id},
+      subject: {kind: 'pull-request', ...subject},
+      projections: [],
+    }
+    writeFileSync(path.join(folder, 'projections.artifact.json'), JSON.stringify(manifest))
+    return [{id, name: 'projections', directory: folder}]
+  }
+  const pullRun = (id, head, branch, number, extra = {}) => ({
+    id,
+    event: 'pull_request',
+    head_sha: head,
+    head_branch: branch,
+    head_repository: own,
+    status: 'completed',
+    workflow_id: 7,
+    pull_requests: [{number}],
+    ...extra,
+  })
+  api.state.commits.set(lowerMerge, [trunk, lower])
+  api.state.commits.set(upperMerge, [lower, upper])
+  api.state.trees.set(lower, 'tree-lower')
+  api.state.trees.set(lowerMerge, 'tree-lower')
+  const pulls = {
+    3: {number: 3, head: {sha: lower, ref: 'lower', repo: own}, base: {ref: 'main', sha: trunk}, merge_commit_sha: lowerMerge},
+    4: {number: 4, head: {sha: upper, ref: 'upper', repo: own}, base: {ref: 'lower', sha: lower}, merge_commit_sha: upperMerge},
+  }
+  for (const pull of Object.values(pulls)) api.state.pulls.set(pull.number, pull)
+  const runs = {
+    lower: pullRun(100, lower, 'lower', 3, {artifacts: artifact(100, {number: 3, head: lower, revision: lowerMerge, base: trunk})}),
+    upper: pullRun(200, upper, 'upper', 4, {artifacts: artifact(200, {number: 4, head: upper, revision: upperMerge, base: lower})}),
+  }
+  api.state.runs.push(runs.lower, runs.upper)
+  return {own, trunk, lower, lowerMerge, upper, upperMerge, pulls, runs, artifact, pullRun}
+}
+
+test(
+  "a stacked pull request's base is the run below when its merge commit has exactly the base commit's files",
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
+  async () => {
+    const api = await fakeGitHub(repository)
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-stack-'))
+    try {
+      const stack = stackedPullRequests(api, directory)
+      const standIn = path.join(directory, 'projections')
+      writeFileSync(standIn, `#!${process.execPath}\nconsole.log('projections 0.8.0')\n`, {mode: 0o755})
+      const blobs = () => api.state.requests.filter(request => request.path.startsWith('/blobs/')).length
+      const resolve = async (env = {}) => {
+        const resolved = await script('pull-request/resolve.mjs', {
+          GITHUB_API_URL: api.url,
+          GITHUB_REPOSITORY: repository,
+          GH_TOKEN: 'read-token',
+          INPUT_RUN_ID: '200',
+          RUNNER_TEMP: mkdtempSync(path.join(directory, 'resolve-')),
+          PROJECTIONS_TEST_CLI: standIn,
+          ...env,
+        })
+        assert.equal(resolved.status, 0, resolved.stderr + resolved.stdout)
+        assert.equal(resolved.outputs.skip, 'false', resolved.stdout)
+        return JSON.parse(readFileSync(path.join(resolved.outputs.directory, planFile), 'utf8')).base
+      }
+
+      // The base branch is the head of pull request #3, which gets pull_request runs but never push runs. Its run's merge
+      // commit has the base commit's tree, so its artifact is the base's.
+      assert.deepEqual(await resolve(), {revision: stack.lower, ref: 'lower', stacked: 3, run: 100})
+
+      // Pull request #3 isn't up to date with main: its merge commit's files aren't the base commit's. Nothing is
+      // compared, and the comment names it and says how to compare.
+      api.state.trees.set(stack.lowerMerge, 'tree-merged')
+      const outdated = await resolve()
+      assert.equal(outdated.run, undefined)
+      assert.equal(outdated.stacked, 3)
+      assert.deepEqual(outdated.finished, [100])
+      assert.match(
+        outdated.missing,
+        /^pull request #3 below it, whose head is the base branch \(lower\), isn't up to date with main: its run 100 projected the merge commit 2222222, whose files aren't those of lower's commit 1111111, so its artifact isn't the base's\. Rebase the stack onto main \(or update #3 with it\), then push to this pull request or re-run its workflow to compare it\.$/u,
+      )
+      // A merge commit GitHub no longer has proves nothing either way.
+      api.state.trees.delete(stack.lowerMerge)
+      assert.match(
+        (await resolve()).missing,
+        /^no run of the base branch \(lower\), nor of pull request #3 whose head it is, has uploaded/u,
+      )
+      api.state.trees.set(stack.lowerMerge, 'tree-lower')
+
+      // Its run hasn't finished: the comment says so and updates when it does.
+      stack.runs.lower.status = 'in_progress'
+      const running = await resolve()
+      assert.equal(running.pending, true)
+      assert.deepEqual(running.finished, [])
+      assert.match(
+        running.missing,
+        /^the run of pull request #3 below it, whose head is the base branch \(lower\), hasn't finished for its commit 1111111\. This comment updates when it does\.$/u,
+      )
+      stack.runs.lower.status = 'completed'
+
+      // A fork's run at the base commit, from a branch of the same name, is never the base, whatever its artifact says:
+      // anyone could have written it. It isn't even downloaded.
+      const forkRun = stack.pullRun(101, stack.lower, 'lower', 3, {
+        head_repository: {full_name: 'fork/delivery'},
+        pull_requests: [],
+        artifacts: stack.artifact(101, {number: 3, head: stack.lower, revision: stack.lowerMerge, base: stack.trunk}),
+      })
+      api.state.runs.splice(api.state.runs.indexOf(stack.runs.lower), 1, forkRun)
+      let before = blobs()
+      assert.match(
+        (await resolve()).missing,
+        /^no run of the base branch \(lower\), nor of pull request #3 whose head it is, has uploaded a projections artifact for its commit 1111111 yet/u,
+      )
+      assert.equal(blobs(), before + 1, 'only the pull request run is downloaded')
+      api.state.runs.splice(api.state.runs.indexOf(forkRun), 1, stack.runs.lower)
+      // Nor is a fork's pull request from a branch of the same name the pull request below.
+      api.state.pulls.set(3, {...stack.pulls[3], head: {...stack.pulls[3].head, repo: {full_name: 'octo-org/delivery-fork'}}})
+      before = blobs()
+      const forked = await resolve()
+      assert.equal(forked.stacked, undefined)
+      assert.match(forked.missing, /^no run of the base branch \(lower\) has uploaded a projections artifact for its commit 1111111 yet/u)
+      assert.equal(blobs(), before + 1)
+
+      // No pull request has the base branch as its head: nothing changes.
+      api.state.pulls.delete(3)
+      const alone = await resolve()
+      assert.equal(alone.stacked, undefined)
+      assert.match(alone.missing, /^no run of the base branch \(lower\) has uploaded/u)
+
+      // Two open pull requests from the base branch: which run is the base's is ambiguous, and none is taken.
+      api.state.pulls.set(3, stack.pulls[3])
+      api.state.pulls.set(6, {...stack.pulls[3], number: 6, base: {ref: 'release', sha: sha('6')}})
+      before = blobs()
+      const ambiguous = await resolve()
+      assert.equal(ambiguous.stacked, undefined)
+      assert.match(
+        ambiguous.missing,
+        /^the base branch \(lower\) is the head of 2 open pull requests \(#3, #6\), so none of their runs is taken/u,
+      )
+      assert.equal(blobs(), before + 1)
+      api.state.pulls.delete(6)
+
+      // A push run of the base branch still comes first, and then no pull request is looked for.
+      api.state.runs.push({
+        ...stack.runs.lower,
+        id: 102,
+        event: 'push',
+        pull_requests: [],
+        artifacts: (() => {
+          const [entry] = stack.artifact(102, {})
+          const file = path.join(entry.directory, 'projections.artifact.json')
+          const manifest = JSON.parse(readFileSync(file, 'utf8'))
+          writeFileSync(file, JSON.stringify({...manifest, subject: {kind: 'push', revision: stack.lower, ref: 'refs/heads/lower'}}))
+          return [entry]
+        })(),
+      })
+      const requests = api.state.requests.length
+      assert.deepEqual(await resolve(), {revision: stack.lower, ref: 'lower', run: 102})
+      assert.ok(!api.state.requests.slice(requests).some(request => request.path.endsWith('/pulls') && request.search.includes('head=')))
+    } finally {
+      api.close()
+      rmSync(directory, {recursive: true, force: true})
+    }
+  },
+)
+
+test("a pull request run's completion also plans the pull requests stacked on it, unless a push run of its branch will", async () => {
+  const api = await fakeGitHub(repository)
+  const directory = mkdtempSync(path.join(tmpdir(), 'projections-stack-plan-'))
+  try {
+    const stack = stackedPullRequests(api, directory)
+    const planFor = async workflowRun => {
+      const eventPath = path.join(directory, `event-${workflowRun.id}-${api.state.requests.length}.json`)
+      const {artifacts: _artifacts, ...run} = workflowRun
+      writeFileSync(eventPath, JSON.stringify({workflow_run: {repository: stack.own, ...run}}))
+      const planned = await script('pull-request/plan.mjs', {
+        GITHUB_API_URL: api.url,
+        GITHUB_REPOSITORY: repository,
+        GITHUB_EVENT_PATH: eventPath,
+        GH_TOKEN: 'read-token',
+        RUNNER_TEMP: directory,
+      })
+      assert.equal(planned.status, 0, planned.stderr)
+      return planned.outputs
+    }
+    // The lower pull request's run: it, and the upper pull request's newest run, whose merge commit merges into it.
+    const lowerPlan = await planFor(stack.runs.lower)
+    assert.deepEqual(JSON.parse(lowerPlan.runs), [{run: 100}, {run: 200, number: 4, base: stack.lower}])
+    assert.equal(lowerPlan['expected-base'], '')
+    // The upper pull request's run: nothing is stacked on it.
+    assert.deepEqual(JSON.parse((await planFor(stack.runs.upper)).runs), [{run: 200}])
+    // A fork's run compares only itself.
+    assert.deepEqual(JSON.parse((await planFor({...stack.runs.lower, head_repository: {full_name: 'fork/delivery'}})).runs), [{run: 100}])
+    // A push run of the lower branch at that commit compares the upper pull request when it completes.
+    api.state.runs.push({...stack.runs.lower, id: 102, event: 'push', status: 'in_progress', pull_requests: []})
+    assert.deepEqual(JSON.parse((await planFor(stack.runs.lower)).runs), [{run: 100}])
+  } finally {
+    api.close()
+    rmSync(directory, {recursive: true, force: true})
+  }
+})
+
+test("the comment command takes a stacked comparison from the run below's completion, and leaves a waiting one to it", async () => {
+  const api = await fakeGitHub(repository)
+  const directory = mkdtempSync(path.join(tmpdir(), 'projections-stack-comment-'))
+  try {
+    const stack = stackedPullRequests(api, directory)
+    const post = async (triggering, base) => {
+      const comparisonDirectory = mkdtempSync(path.join(directory, 'comparison-'))
+      const index = {
+        format: 'projections.pull-request-comparison',
+        version: 0,
+        repository,
+        number: 4,
+        head: {revision: stack.upperMerge, head: stack.upper, run: 200},
+        base: {revision: stack.lower, ref: 'lower', stacked: 3, ...base},
+        projections: base.missing ? [] : [{id: 'teams', status: 'changed', notable: true, counts: {added: 1, removed: 0, modified: 0}}],
+        notes: [],
+      }
+      writeFileSync(path.join(comparisonDirectory, comparisonIndex), JSON.stringify(index))
+      const eventPath = path.join(comparisonDirectory, 'event.json')
+      const {artifacts: _artifacts, ...run} = triggering
+      writeFileSync(eventPath, JSON.stringify({workflow_run: {repository: stack.own, ...run}}))
+      return script('pull-request/post.mjs', {
+        GITHUB_API_URL: api.url,
+        GITHUB_REPOSITORY: repository,
+        GITHUB_EVENT_PATH: eventPath,
+        GITHUB_RUN_ID: '300',
+        GH_TOKEN: 'write-token',
+        RUNNER_TEMP: comparisonDirectory,
+        PROJECTIONS_COMPARISON: comparisonDirectory,
+      })
+    }
+    // Compared when the lower pull request's run completed: the comment says which run projected the base.
+    const compared = await post(stack.runs.lower, {run: 100})
+    assert.equal(compared.status, 0, compared.stderr + compared.stdout)
+    assert.match(
+      api.state.comments[0].body,
+      /the base branch commit \(projected by pull request #3's run, whose merge commit has its files\)/u,
+    )
+    // A fork's run triggers the comparison of its own run alone.
+    const fromFork = await post({...stack.runs.lower, head_repository: {full_name: 'fork/delivery'}}, {run: 100})
+    assert.notEqual(fromFork.status, 0)
+    assert.match(fromFork.stderr, /it is not of the run that triggered this one/u)
+    // The upper pull request's own comparison, waiting on a run below that has finished since, leaves the comment to
+    // that run's comparison, even after one that found no change deleted it.
+    api.state.comments.splice(0)
+    const waiting = await post(stack.runs.upper, {missing: 'waiting', finished: []})
+    assert.equal(waiting.status, 0, waiting.stderr)
+    assert.match(waiting.stdout, /has finished since; its comparison comments/u)
+    assert.equal(api.state.comments.length, 0)
+    // One that had seen that run finish comments.
+    assert.equal((await post(stack.runs.upper, {missing: 'waiting', finished: [100]})).status, 0)
+    assert.equal(api.state.comments.length, 1)
+  } finally {
+    api.close()
+    rmSync(directory, {recursive: true, force: true})
+  }
+})
+
 test('each projection is compared, drawn at the head or only reported, by what both sides hold', () => {
   const extracted = {status: 'extracted'}
   assert.deepEqual(projectionPlan(extracted, extracted), {status: 'compare'})

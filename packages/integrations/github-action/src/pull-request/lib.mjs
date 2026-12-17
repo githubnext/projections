@@ -21,8 +21,11 @@ export const savedDocumentPath = /^projections\/[a-zA-Z0-9][\w.-]{0,99}\.json$/u
 export const maxArtifactBytes = 1024 * 1024 * 1024
 /** Pages of a base branch commit's push runs, of the compared run's workflow, read: there is one, but for re-runs. */
 export const baseRunPages = 1
-/** The most finished base runs a comparison records: every run on those pages. */
-export const maxBaseRuns = baseRunPages * pageSize
+/**
+ * The most finished base runs a comparison records: every run on those pages, of the base branch's push runs and of the
+ * pull request runs of the pull request below in a stack (stackedRuns).
+ */
+export const maxBaseRuns = 2 * baseRunPages * pageSize
 /**
  * Pages of open pull requests into the pushed branch a base branch run's completion reads, most recently updated first:
  * room for maxFanOut once those that don't merge into the pushed commit, or have no completed run at their head, are
@@ -134,6 +137,26 @@ export function baseRuns(runs, {revision, branch, repository, workflowId}) {
         run.status === 'completed',
     )
     .toSorted((a, b) => Number(b.workflow_id === workflowId) - Number(a.workflow_id === workflowId) || b.id - a.id)
+}
+
+/**
+ * In a stack, where the base branch is the head of the pull request below (`number`): that pull request's runs that may
+ * have projected the base commit, newest first. Only pull_request runs of `workflowId` at `revision` from the base
+ * branch in this repository (never a fork's) that list `number` when they list any pull request. Whether one projected
+ * the base commit's files is for its merge commit's tree to say.
+ */
+export function stackedRuns(runs, {revision, branch, repository, workflowId, number}) {
+  return runs
+    .filter(
+      run =>
+        run.event === 'pull_request' &&
+        run.head_sha === revision &&
+        run.head_branch === branch &&
+        run.head_repository?.full_name === repository &&
+        run.workflow_id === workflowId &&
+        (!run.pull_requests?.length || run.pull_requests.some(value => value.number === number)),
+    )
+    .toSorted((a, b) => b.id - a.id)
 }
 
 /** The comparison's base: the base branch commit the merge commit merges into, its first parent; it must merge `head`. */

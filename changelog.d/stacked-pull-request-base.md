@@ -1,0 +1,5 @@
+---
+section: fixes
+---
+
+- **Pull request comments compare stacked pull requests** (#1277). In a stack, a pull request's base branch is the head of the pull request below it, which gets `pull_request` runs but never `push` runs, so its comment stayed at "can't be compared yet" until everything below merged. When the base branch has no push run for the base commit and is the head of exactly one open pull request from the repository, the pull request workflow now takes that pull request's run as the base, only when the merge commit it projected has exactly the base commit's files (the same Git tree), and that run's completion compares the pull requests waiting on it. Otherwise the comment names the pull request below and says to rebase the stack. A fork's run is never taken as another pull request's base, and you no longer need to run the workflow on `push` to every branch (see [Pull request comments](docs/setup/pull-request-comments.md)). Thanks to @BartInTheField for the report and the proposed fix.

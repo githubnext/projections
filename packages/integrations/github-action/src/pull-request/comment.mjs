@@ -197,10 +197,15 @@ export function comparisonComment(
     : []
   // Bounded, like everything outside the projections' sections, so the comment fits GitHub's limit.
   const notes = (index.notes ?? []).slice(0, maxNotes).map(note => `> ${markdownText(String(note).slice(0, maxNoteText))}`)
+  // In a stack, the pull request below's run projected the base commit's files: its merge commit has the same tree.
+  const stackedBy =
+    index.base.stacked && index.base.run
+      ? ` (projected by pull request #${index.base.stacked}'s run, whose merge commit has its files)`
+      : ''
   const tail = [
     ...(notes.length ? ['', ...notes] : []),
     '',
-    `<sub>Compared ${commit(index.base.revision)}${run(index.base.run)}, the base branch commit, with ${commit(index.head.revision)}${run(index.head.run)}, the merge commit of head ${short(index.head.head)}${index.cli ? `, using Projections ${markdownText(String(index.cli).slice(0, maxVersionText))}` : ''}.${runUrl ? ` [Comparison run](${runUrl}).` : ''}</sub>`,
+    `<sub>Compared ${commit(index.base.revision)}${run(index.base.run)}, the base branch commit${stackedBy}, with ${commit(index.head.revision)}${run(index.head.run)}, the merge commit of head ${short(index.head.head)}${index.cli ? `, using Projections ${markdownText(String(index.cli).slice(0, maxVersionText))}` : ''}.${runUrl ? ` [Comparison run](${runUrl}).` : ''}</sub>`,
   ]
   // A projection's change list goes first when the comment would be too long, then whole projections.
   const size = lines => lines.join('\n').length + 1

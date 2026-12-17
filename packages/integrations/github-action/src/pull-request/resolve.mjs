@@ -1,11 +1,13 @@
 // The compare command's first step (compare/action.yml): given a pull request's Projections run (run-id; on a
 // workflow_run event, the run that triggered it), it finds that run's artifact (the merge commit's extractions) and
-// the artifact of the base branch's push run of the commit the merge commit merges into, downloads both, checks they
-// are what those runs should have uploaded, reads the custom comparator files the base's projections compare with
-// from the base artifact (the repository for legacy runs), and installs the CLI: the newer of the releases that
-// produced them. It extracts nothing, fetches no commit and runs nothing from the pull request; its token reads
-// Actions artifacts, the pull request and those files, and the install, which takes none, never gets it. render.mjs,
-// which gets no token, finds everything it needs in one directory (plan.json, head/, base/, comparators/ and the CLI).
+// the artifact of the base branch's push run of the commit the merge commit merges into (in a stack, where the base
+// branch is the head of the pull request below, that pull request's run when it projected exactly the base commit's
+// files), downloads both, checks they are what those runs should have uploaded, reads the custom comparator files the
+// base's projections compare with from the base artifact (the repository for legacy runs), and installs the CLI: the
+// newer of the releases that produced them. It extracts nothing, fetches no commit and runs nothing from the pull
+// request; its token reads Actions artifacts, the pull request and those files, and the install, which takes none,
+// never gets it. render.mjs, which gets no token, finds everything it needs in one directory (plan.json, head/, base/,
+// comparators/ and the CLI).
 import {spawnSync} from 'node:child_process'
 import {appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
@@ -34,6 +36,8 @@ import {
   shown,
   skippedSummary,
 } from './lib.mjs'
+import {missingReason} from './base-state.mjs'
+import {stackedBase} from './stacked-base.mjs'
 
 const environment = process.env
 const output = (name, value) => {
@@ -180,15 +184,17 @@ const finished = runs
       value.head_repository?.full_name === repository,
   )
   .map(value => value.id)
-/** Why there is no base artifact to compare with: the base moved on, its run is still going, or no run uploaded one. */
-function missingReason() {
-  if (movedTo) {
-    return `the base branch (${branch}) has moved on to ${movedTo.slice(0, 7)} since run ${run.id} merged the pull request into ${base.slice(0, 7)}, and this comment won't update. Push to the pull request or re-run its workflow to compare it with the current base.`
-  }
-  if (pending) return `the base branch's run for its commit ${base.slice(0, 7)} hasn't finished. This comment updates when it does.`
-  return `no run of the base branch (${branch}) has uploaded a ${artifactName} artifact for its commit ${base.slice(0, 7)} yet. This comment updates when one does.`
+
+const stacked =
+  baseManifest || movedTo
+    ? {finished: []}
+    : await stackedBase({client, download, directory: path.join(inputs, 'base'), repository, artifactName, run, branch, base})
+if (stacked.manifest) {
+  baseManifest = stacked.manifest
+  baseRun = stacked.run
 }
-const missing = baseManifest ? undefined : missingReason()
+
+const missing = baseManifest ? undefined : missingReason({branch, base, movedTo, run: run.id, pending, stacked, artifactName})
 if (!baseManifest) rmSync(path.join(inputs, 'base'), {recursive: true, force: true})
 
 /**
@@ -221,7 +227,7 @@ function stageComparator(file, bytes) {
 }
 
 /**
- * Only the base push run supplies judges. Legacy bases need one Contents request per file;
+ * Only the base artifact supplies judges. Legacy bases need one Contents request per file;
  * a pull request that changes one redefines its projection, which is then shown alone.
  */
 async function baseComparators(manifest) {
@@ -297,9 +303,16 @@ const plan = {
   base: {
     revision: base,
     ref: branch,
+    // Left out of plan.json when there is no pull request below.
+    stacked: stacked.lower,
     ...(baseRun
       ? {run: baseRun, cli: producerTag(baseManifest)}
-      : {missing, finished, ...(pending ? {pending: true} : {}), ...(movedTo ? {moved: movedTo} : {})}),
+      : {
+          missing,
+          finished: [...finished, ...stacked.finished],
+          ...(pending || stacked.pending ? {pending: true} : {}),
+          ...(movedTo ? {moved: movedTo} : {}),
+        }),
   },
   cli: used,
   notes,

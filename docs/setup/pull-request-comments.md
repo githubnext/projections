@@ -46,11 +46,12 @@ the most recently updated first. Each comparison then runs three jobs, each with
 only the permissions it needs:
 
 1. **compare** (`actions: read`, `pull-requests: read`, plus `contents: read`
-   for the workflow's merge-parent checks and legacy comparators) finds the pull
-   request run's artifact (its merge commit) and the base branch's push run's
-   artifact for the commit that merge commit merges into, checks each manifest
-   against the run, repository and commits GitHub reports, and skips a run the
-   pull request has moved on from. It compares each projection's saved
+   for the workflow's merge-parent checks, stacked trees and legacy comparators)
+   finds the pull request run's artifact (its merge commit) and the base
+   branch's push run's artifact for the commit that merge commit merges into (in
+   a stack, the run of the pull request below, as described below), checks each
+   manifest against the run, repository and commits GitHub reports, and skips a
+   run the pull request has moved on from. It compares each projection's saved
    extractions with
    `projections compare --before-extraction … --after-extraction …`, using the
    newer of the two CLI releases that produced them, and draws each changed
@@ -71,14 +72,30 @@ well as on `pull_request`, as [the step](ci.md#the-step) does. When the base
 branch's run hasn't projected its commit yet, the comment says so and never
 extracts it; it updates when that run finishes. If the base branch moves on
 again before then, the comment says the comparison is out of date: push to the
-pull request or re-run its workflow to compare it with the current base. A pull
-request that changes a projection's definition can't be compared from saved
-extractions, so the comment shows its head alone. A projection with a custom
-comparator uses the verified file from the base branch's push artifact, even for
-a nested project (`working-directory`). The sandboxed rules interpreter runs it.
-A pull request can't rewrite its own verdict: editing the comparator redefines
-the projection, so the comment shows the head alone. For v0/v1 bases only,
-compare reads the path from the repository root at the base commit through
+pull request or re-run its workflow to compare it with the current base.
+
+**Stacked pull requests.** In a stack, each pull request above the bottom one
+targets the head branch of the pull request below it. That branch gets
+`pull_request` runs, never `push` runs, so you don't need to run the workflow on
+`push` to every branch. When the base branch has no push run for the base commit
+and is the head of exactly one open pull request from this repository, compare
+uses that pull request's run instead, but only when the merge commit it
+projected has exactly the base commit's files: the same Git tree, which means
+the pull request below is up to date with its own base. Then the two artifacts
+project the same files, and the comparison is exact. Otherwise the comment keeps
+waiting and names the pull request below: rebase the stack (or update that pull
+request with its base), then push to this pull request or re-run its workflow.
+Its run's completion also compares the pull requests stacked on it that wait on
+its artifact. A fork's run is never taken as another pull request's base, and
+neither is any run when more than one open pull request has the base branch as
+its head; a push run of the base branch, when there is one, always comes first.
+A pull request that changes a projection's definition can't be compared from
+saved extractions, so the comment shows its head alone. A projection with a
+custom comparator uses the verified file from the base branch's push artifact,
+even for a nested project (`working-directory`). The sandboxed rules interpreter
+runs it. A pull request can't rewrite its own verdict: editing the comparator
+redefines the projection, so the comment shows the head alone. For v0/v1 bases
+only, compare reads the path from the repository root at the base commit through
 GitHub's API. Custom renderers, which are code, aren't in the artifacts, so each
 projection is drawn with the built-in renderer for its schema. Because
 `workflow_run` runs the default branch's workflow with the base repository's

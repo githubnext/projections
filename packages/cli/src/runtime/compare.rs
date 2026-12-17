@@ -52,6 +52,9 @@ impl Runner {
     }
 
     pub fn compare_with(&self, id: &str, before: &str, after: &str, source: DefinitionSource) -> Result<Compared> {
+        if let Some(compared) = self.compare_imports(id, before, after, source)? {
+            return Ok(compared);
+        }
         let before = self.capture(before)?;
         let after = self.capture(after)?;
         self.compare_from(id, &before, &after, source)
@@ -64,6 +67,9 @@ impl Runner {
     /// so a committed definition applies as before. Also returns whether the
     /// working tree's definition applied.
     pub fn compare_by_default(&self, id: &str, before: &str, after: &str) -> Result<(Compared, bool)> {
+        if let Some(compared) = self.compare_imports(id, before, after, DefinitionSource::Base)? {
+            return Ok((compared, false));
+        }
         let before = self.capture(before)?;
         let after = self.capture(after)?;
         if let Some(program) = self.fallback_definition(id, &[&before, &after])? {
@@ -74,6 +80,88 @@ impl Runner {
             ));
         }
         Ok((self.compare_from(id, &before, &after, DefinitionSource::Base)?, false))
+    }
+
+    /// Only full object names can identify missing commits without Git. Never
+    /// run extractors or infer a definition from the other side in this case.
+    pub(crate) fn artifact_range(&self, before: &str, after: &str) -> bool {
+        self.artifacts.names_commits(before, after)
+            && [before, after]
+                .iter()
+                .any(|name| self.repository_root().and_then(|root| self.resolve(&root, name)).is_err())
+    }
+
+    pub(crate) fn artifact_ids(&self, before: &str, after: &str) -> Result<Vec<String>> {
+        let mut ids = self.artifacts.ids(self, before)?;
+        ids.extend(self.artifacts.ids(self, after)?);
+        ensure!(!ids.is_empty(), "No projections in CI artifacts for {before}..{after}");
+        Ok(ids.into_iter().collect())
+    }
+
+    fn compare_imports(&self, id: &str, before: &str, after: &str, source: DefinitionSource) -> Result<Option<Compared>> {
+        if !self.artifact_range(before, after) {
+            return Ok(None);
+        }
+        let side = |commit| match self.artifacts.lookup(self, commit, id, None)? {
+            crate::ci_artifacts::Lookup::Found(document, comparator) => Ok((document, comparator)),
+            crate::ci_artifacts::Lookup::Missing(reason) => anyhow::bail!("{}", reason.context("Missing CI artifact")?),
+        };
+        let (mut base, base_rules) = side(before)?;
+        let (mut head, head_rules) = side(after)?;
+        let changed = matches!((&base_rules, &head_rules), (Some(old), Some(new)) if old.bytes != new.bytes);
+        // A comparator edit changes the definition digest, but not the extraction.
+        // Only re-pair when both digests are reproducible from the comparator alone:
+        // a change to extractor sources must still prevent a saved comparison.
+        if let (Some(old), Some(new)) = (&base_rules, &head_rules)
+            && changed
+            && base["provenance"]["definitionDigest"] != head["provenance"]["definitionDigest"]
+        {
+            ensure!(
+                old.project == new.project && old.path == new.path,
+                "Different comparator locations for {id}"
+            );
+            for (document, copy) in [(&base, old), (&head, new)] {
+                let definition = &document["provenance"]["definition"];
+                ensure!(
+                    Self::digest_sources(definition, &copy.project, [(copy.path.as_str(), copy.bytes.as_ref())])?
+                        == document["provenance"]["definitionDigest"],
+                    "Cannot verify that only the comparator file changed for {id}; compare with a checkout"
+                );
+            }
+            let (selected, other) = match source {
+                DefinitionSource::Base => (&base, &mut head),
+                DefinitionSource::Head => (&head, &mut base),
+            };
+            other["provenance"]["definitionDigest"] = selected["provenance"]["definitionDigest"].clone();
+        }
+        let (reference, document, copy) = match source {
+            DefinitionSource::Base => (before, &base, base_rules.map(|copy| copy.bytes)),
+            DefinitionSource::Head => (after, &head, head_rules.map(|copy| copy.bytes)),
+        };
+        let rules = if self.repository_root().and_then(|root| self.resolve(&root, reference)).is_ok() {
+            let program = self.capture(reference)?;
+            let definition = self.definition(&program, id)?;
+            ensure!(
+                self.definition_digest(&definition, &program)? == document["provenance"]["definitionDigest"],
+                "CI definition disagrees with {reference}"
+            );
+            let rules = self.comparator_bytes(&definition, &program)?;
+            ensure!(
+                copy.is_none() || copy.as_deref() == rules.as_deref(),
+                "CI comparator disagrees with {reference}"
+            );
+            rules.map(std::sync::Arc::from)
+        } else {
+            copy
+        };
+        let mut compared = artifact::compare_extractions_with(&base, &head, rules.as_deref())?;
+        let mut notices = artifact::notices(&compared);
+        if changed {
+            notices.push(format!("The head changes the comparator file for {id}."));
+        }
+        notices.push(format!("Compared CI artifacts with the definition at {reference}."));
+        artifact::set_notices(&mut compared, &notices);
+        Ok(Some(Compared::new(compared)))
     }
 
     /// [`Runner::show`], except that without `definition_reference` a

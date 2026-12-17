@@ -1,5 +1,4 @@
 import type {Static} from 'typebox'
-import type {ArtifactVersion} from './artifact.js'
 import type {DomainSchema, Json, Vocabulary} from './constants.js'
 import type {DataOf, TypedKind} from './domains.js'
 import type {PresenceChange, PresenceSide} from './presence.js'
@@ -20,6 +19,8 @@ import type {
 } from './typebox/definition.js'
 import type {
   ArtifactManifestSchema,
+  ArtifactManifestV0Schema,
+  ArtifactManifestV1Schema,
   ArtifactProjectionSchema,
   ArtifactSubjectSchema,
   AttributionDifferenceSchema,
@@ -401,11 +402,10 @@ export type ArtifactProjection = Static<typeof ArtifactProjectionSchema>
  * `version` is any a reader accepts (`artifactVersions`): writers write `artifactVersion`, whose layout
  * (`artifactLayouts`) says where each document is.
  */
-export interface ArtifactManifest extends Omit<Static<typeof ArtifactManifestSchema>, 'version' | 'subject' | 'projections'> {
-  version: ArtifactVersion
-  subject: ArtifactSubject
-  projections: ArtifactProjection[]
-}
+export type ArtifactManifest =
+  | Static<typeof ArtifactManifestSchema>
+  | Static<typeof ArtifactManifestV1Schema>
+  | Static<typeof ArtifactManifestV0Schema>
 /**
  * A saved comparison (`format: "projections.comparison"`): both saved extractions, the comparison between them, the
  * comparator that produced it (`default` or a comparator file's path, with its `sha256:` digest) and informational
@@ -704,6 +704,7 @@ export type {
   EnvironmentReport,
   ExtractorDescriptor,
   InvalidDefinition,
+  RulesProblem,
   SweepCell,
   SweepChange,
   SweepProjection,

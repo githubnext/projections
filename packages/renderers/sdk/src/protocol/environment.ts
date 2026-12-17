@@ -17,7 +17,7 @@ const themeTokens = (tokens: Fields) =>
 
 /**
  * Whether a message carries a well-formed renderer environment: its theme, motion preference, locale, pane, sizing and
- * whether its view is selectable.
+ * whether its view is selectable, and the medium it is drawn for.
  */
 export const environment = (input: Fields) =>
   record(input.theme) &&
@@ -29,4 +29,5 @@ export const environment = (input: Fields) =>
   typeof input.locale === 'string' &&
   (input.pane === undefined || input.pane === 'before' || input.pane === 'after') &&
   (input.sizing === undefined || input.sizing === 'content' || input.sizing === 'fill') &&
-  (input.selectable === undefined || typeof input.selectable === 'boolean')
+  (input.selectable === undefined || typeof input.selectable === 'boolean') &&
+  (input.medium === undefined || input.medium === 'interactive' || input.medium === 'static')

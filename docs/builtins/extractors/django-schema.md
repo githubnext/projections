@@ -131,6 +131,20 @@ in `execution.environment` (such as a variable your settings module reads to
 select a configuration). `inputs.env` is rejected so secret values never end up
 committed in a definition.
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`django-models`](../../../packages/extractors/django-models/README.md) library.
+When your models follow conventions Django knows nothing about (a custom field
+type that stores ciphertext, a soft-delete mixin whose tables keep deleted rows,
+a rule for naming tables), encode each one as a pass that reads the facts the
+helper records: each model's class and mixins, the names of its class attributes
+and of the `Meta` options it declares, and each field's class and the names of
+its options (never their values). You write this in a small typed program, run
+as a custom extractor, without forking the built-in; it keeps every table,
+column and key the built-in draws, under the same IDs. See
+[Extending](../../../packages/extractors/django-schema/README.md#extending).
+
 ## What a comparison shows
 
 The [`database`](../renderers/database.md) renderer draws each table as a card

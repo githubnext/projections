@@ -1,4 +1,4 @@
-// What the summary and the comment report: the run's manifest, each projection's document from the artifact
+// What the summary reports: the run's manifest, each projection's document from the artifact
 // directory, and any snapshots the workflow rendered.
 import {existsSync, readFileSync} from 'node:fs'
 import path from 'node:path'
@@ -23,7 +23,6 @@ export function loadReport(environment) {
     indexPath && existsSync(indexPath)
       ? {
           index: JSON.parse(readFileSync(indexPath, 'utf8')),
-          images: environment.PROJECTIONS_SNAPSHOT_IMAGES ? JSON.parse(environment.PROJECTIONS_SNAPSHOT_IMAGES) : undefined,
           artifactUrl: environment.PROJECTIONS_SNAPSHOTS_ARTIFACT_URL || undefined,
         }
       : undefined

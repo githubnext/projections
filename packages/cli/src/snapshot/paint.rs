@@ -234,15 +234,12 @@ mod tests {
 
     /// A page whose sandboxed frame (out of process, as a renderer's is) paints nothing at first, then a sheet of cards
     /// as large as itself, as a renderer that lays its drawing out once it knows its size does, and only then tells the
-    /// page it painted (`painted`), as a renderer acknowledges painting; or as `kind` says.
+    /// page it painted (`painted`) at the size it drew at, as a renderer acknowledges painting; or as `kind` says. It
+    /// paints again whenever it is resized, and the page takes it as painted only at the size its `<iframe>` has, as the
+    /// capture readiness rule takes a renderer's painting only at the size its frame has now (`readiness`): an
+    /// out-of-process frame learns its size from the page only later, and on a busy machine it painted at the
+    /// `<iframe>`'s default size first, which drew no card where the capture's rows are, and was captured as painted.
     fn page(kind: Kind) -> String {
-        // Beside frames off the viewport, the frame on it draws a line, cheap to rasterize however slow the machine, so
-        // settling it again measures what the frames off it add.
-        let light = "<body><script>\
-            const frame = () => new Promise(resolve => requestAnimationFrame(resolve));\
-            frame().then(frame).then(() => { document.body.textContent = 'On the viewport'; return frame().then(frame) })\
-            .then(() => parent.postMessage('painted', '*'));\
-            </script></body>";
         let draw = "const draw = () => {\
               let cards = '';\
               for (let y = 16; y < innerHeight - 64; y += 40) for (let x = 16; x < innerWidth - 96; x += 60)\
@@ -252,32 +249,48 @@ mod tests {
               document.body.innerHTML = `<svg width='${innerWidth}' height='${innerHeight}'>\
                 <defs><filter id='soft'><feGaussianBlur stdDeviation='1'/></filter></defs>${cards}</svg>`;\
             };";
-        let sheet = format!(
-            "<body style='margin:0;background:#efeee9'><script>{draw}\
-            const frame = () => new Promise(resolve => requestAnimationFrame(resolve));\
-            frame().then(frame).then(() => {{ draw(); return frame().then(frame) }}).then(() => parent.postMessage('painted', '*'));\
-            </script></body>"
-        );
-        // Says it painted, then the next animation frame anything asks for runs `LATE` ms on, a frame after it draws the
-        // sheet: as the frame of a drawing still being rasterized runs only once it shows.
-        let late = format!(
-            "<body style='margin:0;background:#efeee9'><script>{draw}\
-            const real = requestAnimationFrame.bind(window);\
-            const frame = () => new Promise(resolve => real(resolve));\
-            frame().then(frame).then(() => {{\
-              let first = true;\
-              window.requestAnimationFrame = callback => {{\
-                if (!first) return real(callback);\
-                first = false;\
-                return setTimeout(() => {{ draw(); real(() => real(callback)) }}, {LATE});\
-              }};\
-              parent.postMessage('painted', '*');\
-            }});\
-            </script></body>"
+        // Each frame (its `body` tag, then a script) paints (`painting`) two animation frames on, then tells the page the
+        // size it painted at two more on (after `acknowledging`), and paints again whenever it is resized; then runs
+        // `rest`.
+        let frame = |body: &str, painting: &str, acknowledging: &str, rest: &str| {
+            format!(
+                "{body}<script>{draw}\
+                const real = requestAnimationFrame.bind(window);\
+                const frame = () => new Promise(resolve => real(resolve));\
+                const paint = () => frame().then(frame).then(() => {{\
+                  const size = {{width: innerWidth, height: innerHeight}};\
+                  {painting}\
+                  return frame().then(frame).then(() => {{ {acknowledging} parent.postMessage(size, '*') }});\
+                }});\
+                paint();\
+                addEventListener('resize', paint);\
+                {rest}\
+                </script></body>"
+            )
+        };
+        let background = "<body style='margin:0;background:#efeee9'>";
+        // Beside frames off the viewport, the frame on it draws a line, cheap to rasterize however slow the machine, so
+        // settling it again measures what the frames off it add.
+        let light = frame("<body>", "document.body.textContent = 'On the viewport';", "", "");
+        let sheet = frame(background, "draw();", "", "");
+        // Says it painted with nothing drawn, then the next animation frame anything else asks for runs `LATE` ms on, a
+        // frame after it draws the sheet: as the frame of a drawing still being rasterized runs only once it shows.
+        let late = frame(
+            background,
+            "",
+            "first = true;",
+            &format!(
+                "let first = false;\
+                window.requestAnimationFrame = callback => {{\
+                  if (!first) return real(callback);\
+                  first = false;\
+                  return setTimeout(() => {{ draw(); real(() => real(callback)) }}, {LATE});\
+                }};"
+            ),
         );
         let frame = match kind {
             Kind::Sheet => sheet,
-            Kind::Offscreen => light.to_owned(),
+            Kind::Offscreen => light,
             Kind::Late => late,
         };
         let offscreen = kind == Kind::Offscreen;
@@ -294,7 +307,9 @@ mod tests {
         let page = format!(
             "<body style='margin:0;background:#efeee9'><iframe sandbox='allow-scripts' \
              style='border:0;display:block;width:100vw;height:100vh' srcdoc=\"{frame}\"></iframe>{below}<script>\
-             addEventListener('message', event => {{ if (event.data === 'painted') window.painted = true }})</script></body>"
+             addEventListener('message', event => {{ const shown = document.querySelector('iframe'); \
+               if (event.data.width === shown.clientWidth && event.data.height === shown.clientHeight) window.painted = true }})\
+             </script></body>"
         );
         format!("data:text/html;base64,{}", browser::base64_encode(page.as_bytes()))
     }

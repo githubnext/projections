@@ -22,7 +22,7 @@ import {
   type ScrollPosition,
 } from './protocol.js'
 import {documentRings} from './rings.js'
-import {markHandled, markSelectable, setData} from './client/dataset.js'
+import {markHandled, markMedium, markSelectable, setData} from './client/dataset.js'
 import {optionalThemeTokenNames, resolveThemeTokens} from './tokens.js'
 import {dispatch, echoedGeneration, replayed, resumeSession, type RendererHandlers} from './client/host-messages.js'
 import {documentRequests} from './client/documents.js'
@@ -243,6 +243,7 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
     if (message.type === 'hover') rings?.controller.set({hovered: message.id})
     if (message.type === 'init') rings?.controller.set({hovered: null, selected: null})
     markSelectable(view, message)
+    markMedium(view, message)
     dispatch(handlers, message)
     for (const subscriber of subscribers) subscriber(message)
     markHandled(view, message)

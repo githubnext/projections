@@ -3,7 +3,8 @@ description: >-
   Compare a pull request's Projections run with the base branch's, from their artifacts alone: find both runs'
   artifacts, check them, compare each projection's saved extractions and draw what the pull request changes, light and
   dark. Uploads the comparison, with its images, as an artifact for the comment and publish commands. Never extracts,
-  checks out or fetches a commit. Needs actions: read, contents: read and pull-requests: read.
+  checks out or fetches a commit. Needs actions: read and pull-requests: read. The base push artifact supplies custom
+  comparators. Allow contents: read for legacy custom comparators or to verify older merge commits and expected-base.
 author: GitHub Next
 branding:
   icon: git-pull-request
@@ -29,6 +30,12 @@ inputs:
     description: >-
       Also export each projection the pull request changes as a self-contained interactive viewer, <id>.html, drawn as
       the images are, and upload them as the <comparison-artifact-name>-html artifact. 'true' exports them.
+    default: 'false'
+  pr-artifacts:
+    description: >-
+      Also write each projection the pull request changes as a page for the pull request's Artifacts tab, in GitHub's
+      look and with its images and change list first, into the comparison (pr-artifacts/<id>.html) for the artifact
+      command to publish. 'true' writes them. Needs a CLI that has --pr-artifact.
     default: 'false'
   max-width:
     description: >-
@@ -97,6 +104,7 @@ runs:
       env:
         PROJECTIONS_INPUTS: ${{ steps.resolve.outputs.directory }}
         INPUT_HTML: ${{ inputs.html }}
+        INPUT_PR_ARTIFACTS: ${{ inputs.pr-artifacts }}
         INPUT_MAX_WIDTH: ${{ inputs.max-width }}
       run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/pull-request/render.mjs"
     - id: upload

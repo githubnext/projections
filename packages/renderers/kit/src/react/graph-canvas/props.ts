@@ -10,7 +10,7 @@ import type {FieldLine} from '../../diff/lines.js'
 import {zoomControls} from '../../zoom.js'
 import type {CardAccent, CardBadge} from '../../graph-canvas/badges.js'
 import type {CardBand} from '../../graph-canvas/band.js'
-export {graphCanvasPace, graphEntityLimit} from '../../constants.js'
+export {graphCanvasPace, graphEntityLimit} from '../../constants/react.js'
 
 /**
  * Zoom actions the host draws for a `GraphCanvas` (the kit's `zoomControls`);
@@ -54,8 +54,8 @@ export interface GraphCanvasProps extends RendererProps {
   metrics?: CardMetrics | undefined
   /**
    * Most lines a card's label takes (`titleLines`, 3, by default), by the wrap-before-truncating rule. A label longer
-   * than the widest card holds on one line wraps between its words, after its dots, slashes and other separators, onto
-   * up to this many lines (see `cardLabelLines`), and only a label that needs more is cut, keeping its end
+   * than its card holds on one line wraps between its words, after its dots, slashes and other separators, onto a
+   * balanced block of up to this many lines (see `cardLabelWrapRoom`, `cardLabelLines`), and only a label that needs more is cut, keeping its end
    * (`cutKeepingEnd`); the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either
    * revision needs, and the layout places it at that height. The graph's shared card width holds only its labels'
    * widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and

@@ -38,7 +38,7 @@ handshake by sending `ready`.
   (`{status, reviewable, content, identity, variation}`; a malformed one refuses
   the `init`). It also includes `projection {id, title, renderer}`,
   `theme {colorMode, tokens}`, `reducedMotion`, `locale`, and optional `pane`
-  (`before` or `after`), `sizing` (`content` or `fill`), `selectable`,
+  (`before` or `after`), `sizing` (`content` or `fill`), `selectable`, `medium`,
   `generation`, a number the host gives each `init` it sends, and `paintSize`
   (`true` when the host reads the size each paint was made at; see `rendered`).
 - `progress` drives animated playback with `progress` (0–1), `highlighting`
@@ -49,10 +49,16 @@ handshake by sending `ready`.
   settings.
 - `viewport` reports the frame's `width` and `height`.
 - `environment` updates `theme`, `reducedMotion`, `locale`, and optional `pane`,
-  `sizing` and `selectable`. `selectable: false` disables selection for
-  read-only views such as embeds or static images. The host sets it for the
+  `sizing`, `selectable` and `medium`. `selectable: false` disables selection
+  for read-only views such as embeds or static images. The host sets it for the
   whole view so every pane receives the same value, and sends no `select` or
-  `hover` messages.
+  `hover` messages. `medium: 'static'` says the frame is drawn as a static image
+  or recording (the CLI's `--png`, `--apng` and `--frames`) rather than shown to
+  a person: nothing can be clicked, zoomed or scrolled. It changes nothing by
+  itself; a renderer can use it to leave out controls that only act, or to open
+  at a readable size rather than fitted. Absent or `interactive`, the view is
+  live. The SDK marks a static frame's document root `data-medium="static"`, and
+  kit renderers read it with `useMedium()`.
 - `hover` * relays the hovered entity (`id` or `null`) from any pane.
 - `scroll` * asks a container to scroll to `x`, `y` (CSS px), with an optional
   `key`, to mirror another pane.

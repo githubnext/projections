@@ -341,6 +341,14 @@ test('parseHostMessage validates structure and envelope', () => {
   assert.equal(handled.selectable, false)
   assert.equal(parseHostMessage(envelope({...sized, selectable: false}), channel)?.selectable, false)
   assert.equal(parseHostMessage(envelope({...sized, selectable: 0}), channel), undefined)
+  // So does a frame drawn as a static image or recording; a medium the protocol doesn't name is refused.
+  assert.equal(parseHostMessage(envelope({type: 'environment', ...environment, medium: 'static'}), channel)?.medium, 'static')
+  assert.equal(parseHostMessage(envelope({...sized, medium: 'static'}), channel)?.medium, 'static')
+  assert.equal(parseHostMessage(envelope({...sized, medium: 'interactive'}), channel)?.medium, 'interactive')
+  assert.equal(parseHostMessage(envelope({...sized, medium: 'print'}), channel), undefined)
+  assert.equal(parseHostMessage(envelope({type: 'environment', ...environment, medium: true}), channel), undefined)
+  dispatch({environment: message => (handled = message)}, {type: 'environment', ...environment, medium: 'static'})
+  assert.equal(handled.medium, 'static')
   assert.equal(
     parseHostMessage(envelope({type: 'progress', progress: 1, highlighting: 0, direction: 1}), 'zyxwvutsrqponmlk9876'),
     undefined,
@@ -1668,6 +1676,27 @@ test('a read-only view marks the document root, from init and environment alike,
   // A window without a document is left alone.
   markSelectable({}, {type: 'init', selectable: false})
   assert.equal(attributes.has('data-selectable'), false)
+})
+
+test('a static frame marks the document root, from init and environment alike, and only from them', async () => {
+  const {markMedium} = await import('../dist/client/dataset.js')
+  const attributes = new Map()
+  const view = {
+    document: {
+      documentElement: {setAttribute: (name, value) => attributes.set(name, value), removeAttribute: name => attributes.delete(name)},
+    },
+  }
+  markMedium(view, {type: 'init', medium: 'static'})
+  assert.equal(attributes.get('data-medium'), 'static')
+  markMedium(view, {type: 'select', id: null})
+  assert.equal(attributes.get('data-medium'), 'static')
+  markMedium(view, {type: 'environment', medium: 'interactive'})
+  assert.equal(attributes.has('data-medium'), false)
+  markMedium(view, {type: 'environment', medium: 'static'})
+  markMedium(view, {type: 'environment'})
+  assert.equal(attributes.has('data-medium'), false)
+  // A window without a document is left alone.
+  markMedium({}, {type: 'init', medium: 'static'})
 })
 
 test('the document root says the color mode of the last init or environment the renderer handled', async () => {

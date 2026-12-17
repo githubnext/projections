@@ -13,7 +13,7 @@ import type {DiffCardText} from '../../diff-card/metrics.js'
 import type {FieldLine} from '../../diff/lines.js'
 import {relationshipFieldLines} from '../../graph-canvas/relationship-fields.js'
 import {graphEntityLimit, type GraphCanvasProps} from './props.js'
-import {bandMetrics, focusedEntityLimit} from '../../constants.js'
+import {bandMetrics, cssPrecision, defaultTextSize, focusedEntityLimit, expanderGap} from '../../constants.js'
 import {graphCap, type GraphCap} from '../../graph-canvas/cap.js'
 import {LaidOutGraph} from './laid-out-graph.js'
 import {sameItems} from './same-items.js'
@@ -39,7 +39,7 @@ function expanderRoom(props: GraphCanvasProps, row: EntityChange<Entity>): numbe
   const expands =
     ((props.synthetic?.(row.id) ?? false) || isMassFold(row.id) || isIdenticalGroup(row.id)) &&
     props.syntheticAction?.((row.after ?? row.before)!)?.expanded !== undefined
-  return expands ? expanderMetrics.size + 4 : 0
+  return expands ? expanderMetrics.size + expanderGap : 0
 }
 
 /**
@@ -50,7 +50,7 @@ function useCardTextScale(): number {
   const [scale] = useState(() => {
     if (typeof document === 'undefined') return 1
     const size = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--projections-font-size-xs'))
-    return size > 0 ? Math.round((size / 12) * 1000) / 1000 : 1
+    return size > 0 ? Math.round((size / defaultTextSize) * cssPrecision) / cssPrecision : 1
   })
   return scale
 }
@@ -105,7 +105,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     !comparing && model.schema === 'dag/v0' && model.entities.every(row => ['job', 'trigger'].includes((row.after ?? row.before)!.kind))
   // Diff mode lays out one union, with modified cards grown for their field changes.
   const diff = props.diff && comparing
-  // A held pane of side by side or swipe draws one revision, so it lays out only that one.
+  // A held pane of side by side or swipe lays out only the revision it draws, framed to the larger revision.
   const held = comparing && !diff ? props.pane : undefined
   const {changedFields, changedRelationshipFields} = props
   // A relationship's changed field reads in the phrase its kind declares for it, where it declares one.

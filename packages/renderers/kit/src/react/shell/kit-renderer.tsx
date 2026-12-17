@@ -1,3 +1,4 @@
+import {presentedEnvironment} from './environment.js'
 import {useCallback, useEffect, useMemo, useRef, type ComponentProps, type ComponentType, type KeyboardEvent, type ReactNode} from 'react'
 import {interactionCapabilities} from '@githubnext/projections-renderer-sdk/interactions'
 import {useRenderer} from '@githubnext/projections-renderer-sdk/react'
@@ -20,6 +21,7 @@ import {
   FrameViewport,
   PaintGate,
   Selectable,
+  Medium,
   Comparing,
   HeldPane,
   DiffEmphasis,
@@ -53,7 +55,7 @@ import {useSelection} from './selection.js'
 import {useSummaryReport} from './summary.js'
 import {useDetailsReport} from './details.js'
 import {uncheckedSurfacesAttribute} from '../../surfaces.js'
-import {stateHeight} from '../../constants.js'
+import {stateHeight} from '../../constants/react.js'
 
 const ignoreSelect = () => undefined
 
@@ -155,19 +157,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     }
     return rows
   }, [resolved])
-  const environment = useMemo(() => {
-    const source = renderer.environment ?? init
-    if (!source) return undefined
-    const {theme, reducedMotion, locale, pane: sourcePane, sizing, selectable: sourceSelectable} = source
-    return {
-      theme,
-      reducedMotion,
-      locale,
-      ...(sourcePane ? {pane: sourcePane} : {}),
-      ...(sizing ? {sizing} : {}),
-      ...(sourceSelectable === false ? {selectable: false} : {}),
-    }
-  }, [renderer.environment, init])
+  const environment = useMemo(() => presentedEnvironment(renderer.environment ?? init), [renderer.environment, init])
   const sizing = renderer.environment ? renderer.environment.sizing : init?.sizing
   const tokens = (renderer.environment ?? init)?.theme.tokens
   const stageInset = stageInsetOf(tokens)
@@ -176,6 +166,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   const stageMaxHeight = tokens?.['stage-max-height']
   const stageCover = useStageCoverOf(tokens?.['stage-cover'])
   const automatic = (options.steps ?? 'schedule') === 'schedule'
+  const stepSlots = useMemo(() => (options.stepSlots ? {of: options.stepSlots, controls} : undefined), [options.stepSlots, controls])
   const filter = useHostFilter(renderer.filter)
   const {scope, document} = useScopeView(resolved, filter, model, options.scope, init?.projection.renderer, nouns)
   const reportKept = useScopeContextReport(client, resolved, options.scope, init?.projection.renderer)
@@ -185,6 +176,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     {progress: renderer.progress, pane},
     automatic,
     reportSteps,
+    stepSlots,
   )
   // A held pane is a static comparison of its own revision: the kit's change marks draw it so (`HeldPane`).
   const held = comparing && !diff ? pane : undefined
@@ -336,15 +328,17 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       <StageInsetTop value={stageInsetTop}>
         <StageInsetBottom value={stageInsetBottom}>
           <Selectable value={selectable}>
-            <Comparing value={comparing}>
-              <HeldPane value={held}>
-                <DiffEmphasis value={diff || held ? highlighting : undefined}>
-                  <DrawnContext value={reportDrawn}>
-                    <ScopeKeptContext value={reportKept}>{content()}</ScopeKeptContext>
-                  </DrawnContext>
-                </DiffEmphasis>
-              </HeldPane>
-            </Comparing>
+            <Medium value={environment?.medium ?? 'interactive'}>
+              <Comparing value={comparing}>
+                <HeldPane value={held}>
+                  <DiffEmphasis value={diff || held ? highlighting : undefined}>
+                    <DrawnContext value={reportDrawn}>
+                      <ScopeKeptContext value={reportKept}>{content()}</ScopeKeptContext>
+                    </DrawnContext>
+                  </DiffEmphasis>
+                </HeldPane>
+              </Comparing>
+            </Medium>
           </Selectable>
         </StageInsetBottom>
       </StageInsetTop>

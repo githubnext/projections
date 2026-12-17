@@ -64,15 +64,18 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
       after: {progress: 1, highlighting: endpointHighlighting, direction: 1},
     }))
     // Whether the view is selectable is the view's, not a pane's: every frame is sent the same environment.
-    const environmentOf = memo((theme: RendererTheme, reducedMotion: boolean, selectable: boolean): RendererEnvironment => ({
-      theme,
-      reducedMotion,
-      locale: locale(),
-      ...(selectable ? {} : {selectable: false}),
-    }))
+    const environmentOf = memo(
+      (theme: RendererTheme, reducedMotion: boolean, selectable: boolean, staticMedium: boolean): RendererEnvironment => ({
+        theme,
+        reducedMotion,
+        locale: locale(),
+        ...(selectable ? {} : {selectable: false}),
+        ...(staticMedium ? {medium: 'static' as const} : {}),
+      }),
+    )
     // Theme and motion changes reach renderers as environment messages, not a new init: the init takes the environment
     // of the call that makes it, and isn't remade when only the environment changes.
-    let environment: {theme: RendererTheme; reducedMotion: boolean; selectable?: false}
+    let environment: {theme: RendererTheme; reducedMotion: boolean; selectable?: false; medium?: 'static'}
     const initOf = (
       subject: ProjectionOptions['subject'],
       id: string,
@@ -126,7 +129,13 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
       const touched = mode === 'diff' && (!endpointHighlighting || diffHighlightingChanged.read())
       diffHighlightingChanged.write(touched)
       const selectable = options.selectable !== false
-      environment = {theme, reducedMotion, ...(selectable ? {} : {selectable: false as const})}
+      const staticMedium = options.medium === 'static'
+      environment = {
+        theme,
+        reducedMotion,
+        ...(selectable ? {} : {selectable: false as const}),
+        ...(staticMedium ? {medium: 'static' as const} : {}),
+      }
       const document = [
         subject,
         projection.id,
@@ -142,7 +151,7 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
         progressOf(progress, comparing, highlighting, direction),
         diffProgressOf(touched, endpointHighlighting),
         endpointsOf(endpointHighlighting),
-        environmentOf(theme, reducedMotion, selectable),
+        environmentOf(theme, reducedMotion, selectable, staticMedium),
         mode === 'diff' ? diffInitOf(...document, true) : pairedInit,
         pairedInit,
       )

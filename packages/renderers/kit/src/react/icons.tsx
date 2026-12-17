@@ -1,5 +1,6 @@
 import {useLayoutEffect, useState} from 'react'
 import {iconGlyphScale, resolveIconVariant, type IconName, type IconVariant} from '@githubnext/projections-renderer-sdk/protocol'
+import {resolvedLayersLimit} from '../constants/react.js'
 
 /**
  * An icon from the host's icon vocabulary (the SDK's `iconNames`): a
@@ -68,7 +69,7 @@ function iconLayers(name: IconName, variant: IconVariant | undefined): string[] 
   const value = style.getPropertyValue('mask-image') || style.getPropertyValue('-webkit-mask-image')
   probe.remove()
   const layers = maskLayers(value).map(layerImage)
-  if (resolvedLayers.size > 200) resolvedLayers.clear()
+  if (resolvedLayers.size > resolvedLayersLimit) resolvedLayers.clear()
   resolvedLayers.set(key, layers)
   return layers
 }

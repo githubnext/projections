@@ -11,6 +11,7 @@ import type {
   RendererControl,
   RendererEnvironment,
   RendererFocus,
+  RendererMedium,
   RendererOptions,
   RendererTheme,
   ScrollPosition,
@@ -129,6 +130,12 @@ export type ProjectionOptions = {
    * show and neither select nor report hover, and the frames pass no selection or hover either way. On by default.
    */
   selectable?: boolean | undefined
+  /**
+   * The medium the view is drawn for: `static` while it is drawn as a static image or recording rather than shown to a
+   * person (the snapshot page). Every renderer frame is told so (`RendererEnvironment.medium`), and the controller
+   * reports it (`ProjectionController.medium`) for the host's own chrome. Interactive by default.
+   */
+  medium?: RendererMedium | undefined
   /**
    * The playback direction, for an embedder that moves `position` or `progress` itself (for example to record
    * playback): renderers draw the motion of that direction and report its step ends. Omitted, the core's own, which
@@ -353,6 +360,11 @@ export interface ProjectionController {
   connector: boolean
   /** Whether anything can be selected in the view (`ProjectionOptions.selectable`): `false`, `select` and `hover` do nothing. */
   selectable: boolean
+  /**
+   * The medium the view is drawn for (`ProjectionOptions.medium`), `interactive` unless set: the host's own chrome (the
+   * summary bar's controls) reads it the way renderers read `RendererEnvironment.medium`.
+   */
+  medium: RendererMedium
   search: string
   selectedId: string | null
   /** The selected row with the targets it presents, and the specific target when one was chosen. */

@@ -50,6 +50,7 @@ export type {
   RendererKind,
   RendererField,
   RendererEnvironment,
+  RendererMedium,
 } from './protocol/frame.js'
 export {
   comparisonModes,

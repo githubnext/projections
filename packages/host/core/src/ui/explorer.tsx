@@ -67,6 +67,7 @@ export interface ComparisonExplorerProps
       | 'features'
       | 'actions'
       | 'utilityArea'
+      | 'paneLabels'
       | 'utility'
       | 'fill'
       | 'className'
@@ -184,6 +185,7 @@ export function ComparisonExplorer(props: ComparisonExplorerProps) {
           {...(props.features ? {features: props.features} : {})}
           {...(props.actions !== undefined ? {actions: props.actions} : {})}
           {...(props.utilityArea !== undefined ? {utilityArea: props.utilityArea} : {})}
+          {...(props.paneLabels !== undefined ? {paneLabels: props.paneLabels} : {})}
           {...(props.utility !== undefined ? {utility: props.utility} : {})}
           {...(props.controlValues ? {controlValues: props.controlValues} : {})}
           {...(props.onControlChange ? {onControlChange: props.onControlChange} : {})}

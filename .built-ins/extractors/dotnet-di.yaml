@@ -1,2 +1,7 @@
-decomposed: {}
-pending: [extractors/dotnet-di]
+decomposed:
+  extractors/dotnet-di:
+    library: [packages/extractors/dotnet-services]
+    entry: [packages/extractors/dotnet-di/src/lib.rs]
+    composition: defaults
+    conformance: packages/extractors/dotnet-services/tests/extend.rs
+pending: []

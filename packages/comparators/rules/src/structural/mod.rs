@@ -20,10 +20,13 @@ mod read;
 pub mod recording;
 mod suite;
 
+pub use cel::callable;
 pub use evaluate::{Completeness, MAX_VIOLATIONS};
 pub use except::Options;
 pub use model::Recorded;
 pub use read::FORMAT;
+#[cfg(feature = "editing")]
+pub use read::{Site, Sites};
 pub use suite::FORMAT as TESTS_FORMAT;
 
 use crate::yaml;
@@ -46,6 +49,17 @@ pub fn is_rules_file(path: &str) -> bool {
 /// A structural rules file, read and checked.
 pub struct Rules {
     file: model::RulesFile,
+}
+
+/// Checks a rule tests file on its own, without its rules file: everything but the rules its cases name.
+pub fn check_tests(tests: &str) -> Result<(), Failure> {
+    suite::check(None, &yaml::parse(tests)?)
+}
+
+/// A rules file's CEL expressions for an editor (`Sites`), however much of the file is wrong; none when it isn't YAML.
+#[cfg(feature = "editing")]
+pub fn sites(text: &str) -> Option<Sites> {
+    yaml::parse(text).ok().map(|document| read::sites(&document))
 }
 
 impl Rules {
@@ -82,7 +96,19 @@ impl Rules {
     /// Runs the rules' tests, the text of a `projections.rule-tests` file.
     pub fn test(&self, tests: &str) -> Result<Value, Failure> {
         let document = yaml::parse(tests)?;
-        suite::run(&self.file, &document)
+        suite::run(&self.file, &document, None)
+    }
+
+    /// Checks a rule tests file against these rules without running it, as loading it for a run does.
+    pub fn check_tests(&self, tests: &str) -> Result<(), Failure> {
+        suite::check(Some(&self.file), &yaml::parse(tests)?)
+    }
+
+    /// Runs only the cases at `only` (indices into the file's `cases`): the others are reported `skipped`, in their
+    /// places, and the report says nothing of the rules' coverage (its `rules` is empty), which takes every case.
+    pub fn test_cases(&self, tests: &str, only: &[usize]) -> Result<Value, Failure> {
+        let document = yaml::parse(tests)?;
+        suite::run(&self.file, &document, Some(only))
     }
 }
 
@@ -197,15 +223,38 @@ pub fn record(input: &[u8]) -> Vec<u8> {
 
 /// `projections_rules_test`: the input is
 /// `{"protocolVersion": 0, "rules": "<YAML>", "tests": "<YAML>"}`, the output
-/// `{"report"}` (a `projections.rule-test-report`), `{"diagnostics"}` or `{"error"}`.
+/// `{"report"}` (a `projections.rule-test-report`), `{"diagnostics", "file"}`,
+/// where `file` says which file doesn't load (`rules` or `tests`), or `{"error"}`.
 pub fn test(input: &[u8]) -> Vec<u8> {
+    let invalid = |file: &str, failure: &Failure| json!({"diagnostics": diagnostics(failure), "file": file});
     respond((|| {
         let request = request(input).map_err(|failure| (false, failure))?;
-        let rules = Rules::from_yaml(rules_text(&request).map_err(|failure| (false, failure))?).map_err(|failure| (true, failure))?;
+        let rules = match Rules::from_yaml(rules_text(&request).map_err(|failure| (false, failure))?) {
+            Ok(rules) => rules,
+            Err(failure) => return Ok(invalid("rules", &failure)),
+        };
         let tests = request["tests"]
             .as_str()
             .ok_or_else(|| (false, fail("invalid-input", "/tests", "Expected the tests file's text")))?;
-        let report = rules.test(tests).map_err(|failure| (true, failure))?;
-        Ok(json!({"report": report}))
+        // `cases`, when given, the indices of the cases to run.
+        let only = match &request["cases"] {
+            Value::Null => None,
+            Value::Array(items) => Some(
+                items
+                    .iter()
+                    .map(|item| item.as_u64().map(|index| index as usize))
+                    .collect::<Option<Vec<_>>>()
+                    .ok_or_else(|| (false, fail("invalid-input", "/cases", "Expected the indices of the cases to run")))?,
+            ),
+            _ => return Err((false, fail("invalid-input", "/cases", "Expected the indices of the cases to run"))),
+        };
+        let report = match &only {
+            Some(only) => rules.test_cases(tests, only),
+            None => rules.test(tests),
+        };
+        match report {
+            Ok(report) => Ok(json!({"report": report})),
+            Err(failure) => Ok(invalid("tests", &failure)),
+        }
     })())
 }

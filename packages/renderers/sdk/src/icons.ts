@@ -88,10 +88,11 @@ export {iconTokenLength} from './constants.js'
  *   step), `symbol` (a function, type or other API member), `page` (a UI page
  *   or view), `plugin` (a plugin or adapter), `setting` (a config key or
  *   flag; the same gear as `settings`, the note) and `other`.
- * - Projection parts: `extractor`, `comparator`, `renderer`. Their own
- *   drawings, not Lucide's: a dot is the extraction, the same size in all
- *   three; strokes converge on it (extract), two dots sit either side of a
- *   dashed divider (compare), and strokes leave it (render).
+ * - Projection parts: `extractor`, `comparator`, `renderer`, and a
+ *   projection's structural `rules`. Their own drawings, not Lucide's: a dot
+ *   is the extraction, the same size in all four; strokes converge on it
+ *   (extract), two dots sit either side of a dashed divider (compare),
+ *   strokes leave it (render), and three arcs ring it (the rules judge it).
  *
  * The change kinds, the version changes, the planned actions and `breaking`
  * are drawn by Projections in three variants (`iconVariants`, `variantIconNames`):
@@ -157,6 +158,7 @@ export const iconNames = [
   'extractor',
   'comparator',
   'renderer',
+  'rules',
 ] as const
 
 /** A name in the icon vocabulary (`iconNames`); validate untrusted input with `isIconName`. */

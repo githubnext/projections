@@ -1,0 +1,39 @@
+{
+  "entities": [
+    {
+      "data": {
+        "key": "unkeyed"
+      },
+      "id": "service:Fixture:IMessage:unkeyed",
+      "kind": "service",
+      "label": "IMessage"
+    },
+    {
+      "data": {
+        "implementation": "Fixture:Message",
+        "lifetime": "Singleton",
+        "registrationKind": "type"
+      },
+      "id": "service:Fixture:IMessage:unkeyed:registration:Fixture:Message",
+      "kind": "registration",
+      "label": "IMessage: Message"
+    }
+  ],
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "data": {
+        "ordinal": 0
+      },
+      "from": "service:Fixture:IMessage:unkeyed",
+      "id": "registration:IMessage:Message",
+      "kind": "registration",
+      "to": "service:Fixture:IMessage:unkeyed:registration:Fixture:Message"
+    }
+  ],
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "dependency-injection/v0"
+  ]
+}

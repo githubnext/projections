@@ -6,7 +6,7 @@ using static Projections.Dotnet.Program;
 namespace Projections.Dotnet;
 
 /// <summary>
-/// Service composition (`dotnet-di`) and relational models (`efcore-schema`) produced by
+/// Service facts (`dotnet-di`) and relational models (`efcore-schema`) produced by
 /// an application factory. Microsoft.Extensions.DependencyInjection and EF Core are the
 /// application's own versions, loaded from its build output and shared frameworks; they
 /// are read by reflection, so no version is pinned or shipped here.
@@ -16,7 +16,7 @@ internal static partial class Composition
     private const string Di = "Microsoft.Extensions.DependencyInjection.";
     private const string Metadata = "Microsoft.EntityFrameworkCore.Metadata.";
 
-    public static async Task<Graph> Collect(string extractor, string root, JsonElement options, JsonElement input)
+    public static async Task<object> Collect(string extractor, string root, JsonElement options, JsonElement input)
     {
         var build = ProjectBuild.FromEnvironment();
         string assemblyPath;
@@ -49,7 +49,7 @@ internal static partial class Composition
             }
             owned.Add(value);
             return extractor == "dotnet-di"
-                ? DependencyInjection(Implements(value, Di + "IServiceCollection")
+                ? Services(Implements(value, Di + "IServiceCollection")
                     ? (IEnumerable)value : throw new InvalidOperationException("Factory must return IServiceCollection"))
                 : Schema(value);
         }

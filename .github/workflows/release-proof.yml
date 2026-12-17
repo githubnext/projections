@@ -146,7 +146,7 @@ jobs:
       - name: Build and pack the package
         shell: bash
         run: |
-          for workspace in packages/schemas packages/renderers/sdk packages/renderers/kit packages/renderers/testing packages/sdk; do
+          for workspace in packages/schemas packages/machine packages/renderers/sdk packages/renderers/kit packages/renderers/testing packages/sdk; do
             npm run build --workspace "$workspace"
           done
           node packages/sdk/scripts/release-asset.mjs release

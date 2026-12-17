@@ -828,6 +828,72 @@ test('request flow header metrics keep the glyph beside its unit and show both v
   await expect(card.locator('.node-section')).toBeVisible()
 })
 
+for (const last of ['glyph', 'plain'] as const) {
+  test(`the last header metric ends at the card's right text inset (${last} last), in the diff and while scrubbing`, async ({page}) => {
+    const revision = (lines: number) => {
+      const document = fixture('go-request-flows-after')
+      const entities = document.entities.map(entity => {
+        if (!entity.id.startsWith('func:')) return entity
+        return {...entity, data: {...entity.data, lines: entity.id.endsWith('.createOrder') ? lines : 13, tests: 0}}
+      })
+      return {...document, entities}
+    }
+    const lines = {field: '/data/lines', unit: 'lines'}
+    const tests = {field: '/data/tests', unit: 'test files', icon: 'flask-conical'}
+    const open = (comparisonMode: 'animated' | 'diff') =>
+      openRenderer(page, {
+        renderer: 'architecture',
+        before: revision(1000),
+        after: revision(1100),
+        progress: comparisonMode === 'diff' ? 1 : 0,
+        comparisonMode,
+        options: {reaches: true, metrics: last === 'glyph' ? [lines, tests] : [tests, lines]},
+      })
+    let renderer = await open('animated')
+    // In each card's own units: how far its last metric ends from its right edge, against its label's left inset.
+    const insets = () =>
+      renderer.frame.locator('.pk').evaluate(root =>
+        [...root.querySelectorAll<SVGGElement>('.graph-node:has([data-card-metric])')].map(card => {
+          const surface = card.querySelector<SVGRectElement>('.node-surface')?.getBBox()
+          const label = card.querySelector<SVGTextElement>('.node-label')?.getBBox()
+          const metric = [...card.querySelectorAll('[data-card-metric]')].at(-1)
+          if (!surface || !label || !metric) throw new Error(`Card ${card.dataset.entityId} has no surface, label or metric`)
+          const ends = [...metric.querySelectorAll<SVGTextElement>('text')].map(text => text.getBBox().x + text.getBBox().width)
+          return {left: label.x - surface.x, right: ends.map(end => surface.x + surface.width - end)}
+        }),
+      )
+    const flush = async () => {
+      const cards = await insets()
+      expect(cards.length).toBeGreaterThan(0)
+      for (const card of cards) for (const right of card.right) expect(Math.abs(right - card.left)).toBeLessThanOrEqual(1)
+    }
+    await renderer.scrub([0, 0.5, 1], flush)
+    renderer = await open('diff')
+    await expect(renderer.frame.locator('[data-card-metric="lines"] .pk-svg-now').first()).toHaveText('1.1K')
+    await flush()
+    // Larger type with no new render (an environment change) is measured again: each glyph stays clear of its text.
+    await renderer.frame.locator('.pk').evaluate(root => {
+      const style = root.ownerDocument.createElement('style')
+      style.textContent = '[data-card-metric] .node-detail { font-size: 18px; }'
+      root.ownerDocument.head.append(style)
+    })
+    await expect
+      .poll(() =>
+        renderer.frame.locator('.pk').evaluate(root =>
+          Math.min(
+            ...[...root.querySelectorAll<SVGGElement>('[data-card-metric]:has([data-card-icon])')].map(metric => {
+              const glyph = metric.querySelector<SVGGElement>('[data-card-icon]')?.getBoundingClientRect()
+              const text = metric.querySelector<SVGTextElement>('text')?.getBoundingClientRect()
+              return glyph && text ? text.left - glyph.right : Number.NaN
+            }),
+          ),
+        ),
+      )
+      .toBeGreaterThanOrEqual(0)
+    await flush()
+  })
+}
+
 test("a label its card holds stays on one line in the diff when another card's metrics widen every card", async ({page}) => {
   const label = 'GET /api/forecast/{region}/daily'
   const revision = () => {

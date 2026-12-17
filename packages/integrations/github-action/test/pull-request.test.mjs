@@ -1037,7 +1037,8 @@ test('a CLI run stopped at its timeout says so, and one that ends otherwise says
   assert.equal(stuck.status, null)
   assert.equal(cliFailure(stuck), `stopped by ${stuck.signal}`)
   // Fails at once, well inside its timeout: the CLI's own error line, and not timed out.
-  const source = "process.stderr.write('projections: note: drawing\\nprojections: the renderer did not finish painting\\n'); process.exit(3)"
+  const source =
+    "process.stderr.write('projections: note: drawing\\nprojections: the renderer did not finish painting\\n'); process.exit(3)"
   const failed = await runBounded(process.execPath, ['-e', source], {timeout: 60_000})
   assert.deepEqual({status: failed.status, timedOut: failed.timedOut}, {status: 3, timedOut: false})
   assert.equal(cliFailure(failed), 'the renderer did not finish painting')

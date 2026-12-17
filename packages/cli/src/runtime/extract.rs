@@ -87,7 +87,14 @@ impl Runner {
                 definition["id"].as_str().unwrap_or_default(),
                 &definition_digest,
             )? {
-                crate::ci_artifacts::Lookup::Found(mut document) => {
+                crate::ci_artifacts::Lookup::Found(mut document, comparator) => {
+                    if let Some(copy) = comparator {
+                        ensure!(
+                            self.comparator_bytes(definition, program)?.as_deref() == Some(copy.bytes.as_ref()),
+                            "CI comparator for {} disagrees with the definition revision",
+                            definition["id"]
+                        );
+                    }
                     Self::restamp(&mut document, examined, definition);
                     // Restamped with this definition, whose configuration may differ from the one CI recorded.
                     self.rerecord_configuration(&mut document, examined, definition)?;

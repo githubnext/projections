@@ -9,6 +9,7 @@
 @import './styles/generated.css';
 @import './styles/graph.css';
 @import './styles/section.css';
+@import './styles/group-labels.css';
 @import './styles/diff.css';
 @import './styles/chips.css';
 @import './styles/http-route.css';

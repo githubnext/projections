@@ -32,6 +32,7 @@ release of the Projections that runs it:
 [dependencies]
 projections-extractor-active-record = { git = "https://github.com/githubnext/projections", tag = "v<version>" }
 projections-extractor-sdk = { git = "https://github.com/githubnext/projections", tag = "v<version>" }
+serde_json = "1"
 ```
 
 ## The core

@@ -10,8 +10,15 @@ import {selectMessage} from './replay.js'
 
 /** The environment an init carries, to send again on its own. */
 export function environmentOf(init: InitPayload): RendererEnvironment {
-  const {theme, reducedMotion, locale, pane, selectable} = init
-  return {theme, reducedMotion, locale, ...(pane ? {pane} : {}), ...(selectable === undefined ? {} : {selectable})}
+  const {theme, reducedMotion, locale, pane, selectable, medium} = init
+  return {
+    theme,
+    reducedMotion,
+    locale,
+    ...(pane ? {pane} : {}),
+    ...(selectable === undefined ? {} : {selectable}),
+    ...(medium === undefined ? {} : {medium}),
+  }
 }
 
 const selecting = new Set<string>(['select', 'hover'])
@@ -41,9 +48,12 @@ export interface HeldSelection {
   capabilities: RendererCapabilities | undefined
 }
 
-/** The environment a frame keeps for later inits: one without `selectable` keeps the view selectable through them. */
+/**
+ * The environment a frame keeps for later inits: one without `selectable` keeps the view selectable through them, and
+ * one without `medium` keeps it interactive, so neither a later init nor a resize sends back what an earlier one said.
+ */
 export function keptEnvironment(environment: RendererEnvironment): RendererEnvironment {
-  return {...environment, selectable: environment.selectable !== false}
+  return {...environment, selectable: environment.selectable !== false, medium: environment.medium ?? 'interactive'}
 }
 
 /**

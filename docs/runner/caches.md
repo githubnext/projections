@@ -295,6 +295,15 @@ let the CLI download the artifact from this repository's newest completed GitHub
 Actions run for that commit that published one, using `gh` (targeting the
 `origin` remote; set `PROJECTIONS_GH` to use a different `gh` binary).
 
+The CLI reads a custom comparator from Git at the definition revision when
+available and reports a disagreement with a v2 artifact's copy. To compare
+without local commits, use
+`projections compare -p ID --artifact BASE_DIR --artifact HEAD_DIR BASE_SHA..HEAD_SHA`
+with full commit IDs. Both extractions must be compatible. The base artifact
+supplies the verified comparator unless you explicitly choose
+`--definition head`. A v0 or v1 judge requires its Git revision locally. An
+imported file does not authenticate its run.
+
 Downloaded artifacts are cached under `artifacts/<repository>/<run>/` in the
 per-user cache, alongside a `<run>.json` record of the run. Downloading
 artifacts and verifying attestations are the only network requests this feature

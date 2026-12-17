@@ -15,7 +15,7 @@ import {EntityCard} from './entity-card.js'
 import {GraphFooter, noStrip, useFocusBackOnClose, type StripRoom} from './graph-footer.js'
 import {EdgeOrigins} from './edge-origins.js'
 import {Arrowheads, drawnLinks, GraphLink, linkRecedes, RaisedLink, raisedLinks} from './graph-link.js'
-import {GroupNode} from './group-node.js'
+import {GroupLabels, GroupNode} from './group-node.js'
 import {BlockTray} from './block-tray.js'
 import type {TransitionEdge} from '../../graph-transition.js'
 import {foldsOf, provisional, useViewChange, type Drawn} from './moving-view.js'
@@ -239,6 +239,8 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
               {keyed(inView.junctions, point => `${point.x},${point.y}`).map(([key, point]) => (
                 <circle key={key} className="graph-junction" cx={point.x} cy={point.y} r="2.5" aria-hidden="true" />
               ))}
+              {/* Boundaries' headings over the relationships that cross them, whose outlines are under them. */}
+              <GroupLabels groups={inView.nodes.filter(node => node.group)} drawing={draw} holding={holding} />
               {inView.nodes
                 .filter(node => !node.group)
                 .map(node => (

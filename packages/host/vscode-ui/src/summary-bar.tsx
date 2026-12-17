@@ -16,8 +16,10 @@ import {
   useSummaryFit,
   scopeHiddenShort,
   scopeHiddenText,
+  summaryFactIconVariant,
   verificationFigureKey,
   verificationToggle,
+  type IconVariant,
   type ProjectionController,
   type SummaryDelta,
   type SummaryFigure,
@@ -29,15 +31,16 @@ import {runningText, type Running} from './running.js'
 import {VerificationFigure} from './verification.js'
 
 /**
- * A fact's icon: its theme icon token drawn in the text color, a badge (`badgeIconNames`: a change kind, a planned
- * action or breaking) as its disc with the glyph cut out, as in the renderer; nothing for a name the theme lacks.
+ * A fact's icon: its theme icon token drawn in the text color, a drawn icon (`variantIconNames`: a change kind, a
+ * planned action or breaking) in `variant` (by default filled, its disc with the glyph cut out), as in the renderer;
+ * nothing for a name the theme lacks.
  */
-const factIcon = (icon: string): CSSProperties => ({
+const factIcon = (icon: string, variant: IconVariant | undefined): CSSProperties => ({
   width: 12,
   height: 12,
   flex: 'none',
   backgroundColor: 'currentColor',
-  ...iconMaskStyle(icon),
+  ...iconMaskStyle(icon, variant),
 })
 
 /** Between two figures: a small muted dot, drawn by controls.css (`.phv-summary-separator`), not part of either. */
@@ -52,17 +55,22 @@ function Fact({
   figure,
   first,
   measure,
+  iconVariant,
 }: {
   projection: ProjectionController
   figure: SummaryFigure
   first: boolean
   measure?: boolean
+  /** The variant of its icon (the SDK's `iconVariants`); by default the icon's own. */
+  iconVariant?: IconVariant | undefined
 }) {
   const {pressed, next} = summaryToggle(p.summaryFilter, figure)
   const descriptionId = useId()
   const content = (
     <>
-      {figure.icon && <span aria-hidden="true" data-icon={figure.icon} style={factIcon(figure.icon)} />}
+      {figure.icon && (
+        <span aria-hidden="true" data-icon={figure.icon} data-icon-variant={iconVariant} style={factIcon(figure.icon, iconVariant)} />
+      )}
       <span className="phv-cap">{figureText(figure, figure.count)}</span>
     </>
   )
@@ -121,7 +129,9 @@ function Figure({
   first: boolean
   measure?: boolean
 }) {
-  if (figure.type === 'fact') return <Fact projection={p} figure={figure} first={first} {...(measure ? {measure} : {})} />
+  if (figure.type === 'fact') {
+    return <Fact projection={p} figure={figure} first={first} iconVariant={summaryFactIconVariant} {...(measure ? {measure} : {})} />
+  }
   const pressed = (status?: SummaryDelta) => summaryToggle(p.summaryFilter, figure, status).pressed
   const toggle = (status?: SummaryDelta) => p.setSummaryFilter(summaryToggle(p.summaryFilter, figure, status).next)
   const tab = measure ? -1 : undefined

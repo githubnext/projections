@@ -143,3 +143,34 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
     assert!(error.contains("a pass after `packages`, which it doesn't have"), "{error}");
     assert!(error.contains("metadata, graph"), "{error}");
 }
+
+#[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let error = format!(
+        "{:#}",
+        extraction(
+            defaults()
+                .before("metadata", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+                .without(PASS_PACKAGES)
+                .after(PASS_PACKAGES, [house()])
+        )
+        .unwrap_err()
+    );
+    assert!(error.contains("a pass after `packages`, which it doesn't have"), "{error}");
+}
+
+#[test]
+fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+    let composition = || {
+        defaults()
+            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .without("missing nope")
+            .before("also-nope", vec![])
+    };
+    let checked = format!("{:#}", composition().check().unwrap_err());
+    let error = format!("{:#}", extraction(composition()).unwrap_err());
+    for error in [checked, error] {
+        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(!error.contains("missing nope"), "{error}");
+    }
+}

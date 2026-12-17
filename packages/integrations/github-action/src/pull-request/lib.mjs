@@ -2,12 +2,13 @@
 // whether the pull request changed each projection (comment.mjs writes the comment command's comment). It compares
 // saved extractions only: CI runs project their own commits, and nothing here extracts or checks out the pull
 // request. No dependencies; Node 20 or later.
-import {builtinComparators} from '../builtin-comparators.generated.mjs'
+import {artifactContract} from '../artifact-contract.generated.mjs'
 import {pageSize} from '../github.mjs'
-import {artifactManifest, commitSha, markdownText} from '../lib.mjs'
+import {artifactManifest, commitSha, markdownText, snapshotNotes} from '../lib.mjs'
 import {compareTags} from '../release.mjs'
 
 export {artifactManifest, compareTags}
+export {comparatorFile} from '../artifact.mjs'
 /** The comparison's index, beside its images in the artifact the compare command uploads. */
 export const comparisonIndex = 'comparison.json'
 /** What resolve.mjs hands render.mjs, beside the two artifacts and the CLI. */
@@ -38,11 +39,15 @@ export const maxCliOutput = 4 * 1024 * 1024
 export const maxChangeText = 4000
 /** The most bytes of one image the comment shows; a larger one stays in the artifact. */
 export const maxImageBytes = 10 * 1024 * 1024
+/**
+ * The most seconds the compare command spends recording animations (apng), about a second a recorded frame: none starts
+ * after it, so the comparison finishes with its stills well within the pull request workflow's 30-minute compare job.
+ */
+export const maxAnimationSeconds = 15 * 60
 /** The themes each changed projection is drawn in, the comment showing the reader's. */
 export const themes = ['light', 'dark']
 
-/** The artifact manifest versions the compare command reads: what the Action writes, and before it, version 0. */
-const artifactVersions = new Set([0, 1])
+const artifactVersions = new Set(artifactContract.versions)
 
 const releaseVersion = /^projections (\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]{1,50})?$/u
 
@@ -159,21 +164,10 @@ export function changeCounts(comparison) {
   return counts
 }
 
-/**
- * The custom comparator a saved extraction's definition compares with: its comparator file's path, as the definition
- * writes it, or undefined for the default or a built-in comparator. A string that is a built-in comparator's ID
- * (`"comparator": "api-compatibility"`) names a comparator that ships with the CLI, as the CLI reads it.
- */
-export function comparatorFile(document) {
-  const comparator = document?.provenance?.definition?.comparator
-  if (typeof comparator === 'string') return builtinComparators.includes(comparator) ? undefined : comparator
-  return typeof comparator?.file === 'string' ? comparator.file : undefined
-}
-
 /** The most bytes of a comparator file the compare command reads: every host's limit (docs/contracts/comparisons.md). */
-export const maxComparatorBytes = 1024 * 1024
+export const maxComparatorBytes = artifactContract.comparator.maxBytes
 /** The longest comparator file path, from the repository's root, the compare command reads: a definition's longest path. */
-const maxComparatorPath = 1024
+const maxComparatorPath = artifactContract.comparator.maxPathLength
 /** What a comparator file is named: `comparator.yaml`, or `<name>.comparator.yaml` (or `.yml`), as the schema says. */
 const comparatorName = /(?:^|[/.])comparator\.ya?ml$/u
 
@@ -184,7 +178,7 @@ const comparatorName = /(?:^|[/.])comparator\.ya?ml$/u
  * project (`working-directory`) names a file the repository's root doesn't have.
  */
 export function comparatorPath(file) {
-  if (typeof file !== 'string' || file.length > maxComparatorPath || /[\\\0]/u.test(file)) return undefined
+  if (typeof file !== 'string' || [...file].length > maxComparatorPath || /[\\\0]/u.test(file) || /^[A-Za-z]:/u.test(file)) return undefined
   const segments = file.split('/').filter(segment => segment !== '.')
   if (segments.some(segment => segment === '' || segment === '..')) return undefined
   const joined = segments.join('/')
@@ -221,3 +215,24 @@ export const maxPrArtifactBytes = 16 * 1024 * 1024
 
 /** A projection's image in the artifact and on the snapshots branch: a snapshot's own name. */
 export {snapshotName as imageName} from '../lib.mjs'
+
+/** A changed projection's animated image, with apng, in the artifact and on the snapshots branch. */
+export {animationName} from '../lib.mjs'
+
+/**
+ * Whether `files` (a projection's images, or its animations with apng) are absent, or a list whose every entry names a
+ * theme, its file at `name` and a SHA-256.
+ */
+export function listsImages(id, files, name) {
+  const valid = file => themes.includes(file?.theme) && file.path === name(id, file.theme) && /^[0-9a-f]{64}$/u.test(file.sha256 ?? '')
+  return files === undefined || (Array.isArray(files) && files.every(valid))
+}
+
+/** Adds the notes and warnings the CLI printed drawing `id` to `notes`, once each, warning of its warnings. */
+export function keepNotes(id, stderr, notes) {
+  for (const note of snapshotNotes(stderr)) {
+    if (note.severity === 'warning') console.log(annotation('warning', `Projection ${id}`, note.message))
+    // The sandbox is the runner's own business.
+    if (!/sandbox is off/u.test(note.message) && !notes.includes(note.message)) notes.push(note.message)
+  }
+}

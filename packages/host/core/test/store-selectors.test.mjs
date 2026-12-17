@@ -110,6 +110,14 @@ test('a view that is not selectable says so in the environment and the init ever
   assert.equal(fixed.init.selectable, false)
 })
 
+test('a static view says so in the environment every pane is sent; an interactive one says nothing', () => {
+  const interactive = createRendererPayloads()(input())
+  assert.equal('medium' in interactive.environment, false)
+  assert.equal(createRendererPayloads()(input({options: options({medium: 'interactive'})})).environment.medium, undefined)
+  const fixed = createRendererPayloads()(input({options: options({medium: 'static'})}))
+  assert.equal(fixed.environment.medium, 'static')
+})
+
 test('a static diff gets a progress only once highlighting was turned off in it', () => {
   const select = createRendererPayloads()
   // A host commits each read it shows.

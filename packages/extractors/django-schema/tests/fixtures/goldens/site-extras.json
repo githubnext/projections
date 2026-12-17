@@ -1,0 +1,238 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "bigint",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:extras_badge",
+        "tablespace": null,
+        "type": "ForeignKey",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "extras.Badge"
+        }
+      ],
+      "id": "column:table%3Aextras_badge/author_id",
+      "kind": "column",
+      "label": "author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": true,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "check": null,
+        "collation": null,
+        "comment": null,
+        "databaseType": "integer",
+        "dbDefault": null,
+        "default": null,
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": true,
+        "scale": null,
+        "table": "table:extras_badge",
+        "tablespace": null,
+        "type": "BigAutoField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "extras.Badge"
+        }
+      ],
+      "id": "column:table%3Aextras_badge/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "author_id"
+        ],
+        "databaseConstraint": true,
+        "databaseName": null,
+        "onDelete": {
+          "callable": "django.db.models.deletion.CASCADE"
+        },
+        "references": [
+          "id"
+        ],
+        "table": "table:extras_badge",
+        "target": "table:authors",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "extras.Badge"
+        }
+      ],
+      "id": "constraint:table%3Aextras_badge/foreign-key/%5B%22author_id%22%5D",
+      "kind": "constraint",
+      "label": "foreign-key (author_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "author_id"
+        ],
+        "databaseName": null,
+        "table": "table:extras_badge",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "extras.Badge"
+        }
+      ],
+      "id": "constraint:table%3Aextras_badge/index/%5B%22author_id%22%5D",
+      "kind": "constraint",
+      "label": "index (author_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:extras_badge",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "extras.Badge"
+        }
+      ],
+      "id": "constraint:table%3Aextras_badge/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "comment": null,
+        "managed": true,
+        "tablespace": null
+      },
+      "evidence": [
+        {
+          "kind": "django-meta",
+          "source": "extras.Badge"
+        }
+      ],
+      "id": "table:extras_badge",
+      "kind": "table",
+      "label": "extras_badge"
+    }
+  ],
+  "metadata": {
+    "authority": "django.setup / apps.get_models / Model._meta",
+    "backend": "django.db.backends.sqlite3",
+    "framework": "django",
+    "frameworkVersion": "<django>",
+    "limitations": [
+      "Desired initialized model registry, not live database state or migration history; no SQL is executed.",
+      "ORM connection/cursor access is blocked, including startup hooks. Trusted repository code can still perform arbitrary non-ORM side effects.",
+      "Abstract/proxy/swapped models have no separate table; unmanaged and auto-created many-to-many tables are included.",
+      "Database types are backend field metadata; routers, backend feature support, generated SQL names, and migration-only objects are not inferred.",
+      "onDelete describes Django ORM behavior, not a database ON DELETE action. Defaults are serialized, never evaluated.",
+      "Constraint expressions use Django deconstruction, retaining framework field references; values with no stable serialization are recorded as null, never as a memory-address repr.",
+      "Only the apps inputs.apps names (extras); keys to other apps' tables name their table but link to none."
+    ],
+    "pythonVersion": "<python>",
+    "settings": "settings"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aextras_badge/foreign-key/%5B%22author_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aextras_badge%2Fforeign-key%2F%255B%2522author_id%2522%255D/column%3Atable%253Aextras_badge%2Fauthor_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aextras_badge/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aextras_badge/index/%5B%22author_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aextras_badge%2Findex%2F%255B%2522author_id%2522%255D/column%3Atable%253Aextras_badge%2Fauthor_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aextras_badge/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "constraint:table%3Aextras_badge/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aextras_badge%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aextras_badge%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aextras_badge/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:extras_badge",
+      "id": "contains:table%3Aextras_badge/column%3Atable%253Aextras_badge%2Fauthor_id/",
+      "kind": "contains",
+      "to": "column:table%3Aextras_badge/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:extras_badge",
+      "id": "contains:table%3Aextras_badge/column%3Atable%253Aextras_badge%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aextras_badge/id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:extras_badge",
+      "id": "contains:table%3Aextras_badge/constraint%3Atable%253Aextras_badge%2Fforeign-key%2F%255B%2522author_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aextras_badge/foreign-key/%5B%22author_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:extras_badge",
+      "id": "contains:table%3Aextras_badge/constraint%3Atable%253Aextras_badge%2Findex%2F%255B%2522author_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aextras_badge/index/%5B%22author_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "table:extras_badge",
+      "id": "contains:table%3Aextras_badge/constraint%3Atable%253Aextras_badge%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aextras_badge/primary-key/%5B%22id%22%5D"
+    }
+  ],
+  "schema": "database/v0"
+}

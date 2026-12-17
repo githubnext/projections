@@ -90,6 +90,7 @@ export {
 } from './verification.js'
 export type {ExceptionProblem, RuleViolation, UnjudgedRule, VerificationView, ViolationItem} from './verification.js'
 export type {SummaryFigure, SummaryFilter, SummaryKind} from './summary.js'
+export {summaryFactIconVariant} from './constants.js'
 export {chooseFitPlan, fitWidth, toolbarHysteresis, useFitPlan} from './fit-plan.js'
 export type {FitChoice, FitHysteresis, FitPlanOptions} from './fit-plan.js'
 export {
@@ -228,10 +229,13 @@ export {
   badgeIconNames,
   controlIcons,
   controlValues,
+  defaultIconVariant,
   defaultThemeTokens,
   iconMaskStyle,
   iconNames,
   iconToken,
+  iconVariants,
+  variantIconNames,
   isControlValue,
   isIconValue,
   isPropertyPath,
@@ -271,6 +275,8 @@ export type {
   ThemeTokenName,
   IconName,
   IconTokenName,
+  IconVariant,
+  VariantIconName,
 } from '@githubnext/projections-renderer-sdk/protocol'
 export {
   kindCountText,

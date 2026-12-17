@@ -80,6 +80,7 @@ pub fn requires_trust(inputs: &Value) -> bool {
 /// The extraction `passes` draw from `facts`, for a definition with `inputs`: its entities and relationships in ID
 /// order, and the vocabulary it declares.
 pub fn build(facts: Facts, inputs: Value, passes: &Passes) -> Result<Value> {
+    passes.check()?;
     let mut collection = Collection::new(facts, inputs);
     passes.run(&mut collection)?;
     let mut extraction = exported(collection.into_extraction(), SCHEMA)?;
@@ -91,6 +92,7 @@ pub fn build(facts: Facts, inputs: Value, passes: &Passes) -> Result<Value> {
 /// examines, as the built-in reads it: a pre-exported snapshot (`inputs.snapshot`) as it is, and an empty extraction
 /// for a revision without the project, assembly or snapshot the inputs name.
 pub fn collect(cx: &Context, passes: Passes) -> Result<Value> {
+    passes.check()?;
     if let Some(configuration) = cx.definition()["inputs"].get(APP_CONFIGURATION) {
         app_configuration(configuration)?;
     }

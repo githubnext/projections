@@ -266,6 +266,7 @@ fn a_helper_returns_the_type_it_declares() {
         hook.evaluate(&[("model", &model)], &Meter::new(DEFAULT_BUDGET))
     };
     for (returns, value) in [
+        (Ty::Dyn, json!({"any": [1, "a", null]})),
         (Ty::Int, json!(1)),
         (Ty::Double, json!(1.5)),
         (Ty::Null, Value::Null),

@@ -151,24 +151,12 @@ cases:
           summary: 'Breaking: `old` was removed.'
     snapshot: snapshots/graphql-by-hand.json
 
-  - name: MCP changes are judged as a client calls the server
-    # The mcp-server built-in's fixture server: a tool added and one removed, a required input
-    # and an optional one added, and a prompt and a resource reworded.
+  - name: MCP changes are judged as a client calls the server (the mcp-server fixture server)
     before: ../../renderers/api/fixtures/mcp-before.json
     after: ../../renderers/api/fixtures/mcp-after.json
     expect:
-      metadata:
-        compatibility:
-          ecosystem: mcp
-          rules: MCP clients' calls by name, with JSON Schema types compared by assignability
-          notices: []
-      changes:
-        - {id: 'tool:list_tags', status: removed, summary: 'Breaking: `list_tags` was removed.'}
-        - {id: 'tool:create_note', status: added, summary: 'Additive: `create_note` was added.'}
-        - id: tool:get_note
-          summary: 'Breaking: Input `format` is now required; calls without it fail.'
-        - id: tool:search_notes
-          summary: 'Additive: Optional input `tag` was added.'
+      metadata: {compatibility: {ecosystem: mcp, counts: {breaking: 2, additive: 3, compatible: 1, unknown: 0}}}
+      changes: [{id: 'tool:get_note', summary: 'Breaking: Input `format` is now required; calls without it fail.'}]
     snapshot: snapshots/mcp.json
 
   - name: without an ecosystem, only the shared rules apply
@@ -547,18 +535,6 @@ cases:
     before: fixtures/mcp-rules-before.json
     after: fixtures/mcp-rules-after.json
     expect:
-      metadata:
-        compatibility:
-          ecosystem: mcp
-          counts: {breaking: 1, additive: 2, compatible: 0, unknown: 1}
-      changes:
-        - id: tool:search
-          summary: 'Additive: Input `limit` now also accepts `number`.'
-        - id: tool:sort
-          summary: >-
-            Breaking: Input `order` no longer accepts `string` (now `"asc" | "desc"`); It no longer declares
-            structured output (`{count: integer}`); clients reading it fail.
-        - id: prompt:review
-          summary: 'Additive: Argument `style` is now optional; calls may omit it.'
-        - id: resource:notes://index
-          summary: 'Unknown: Its MIME type changed from `text/markdown` to `text/plain`.'
+      metadata: {compatibility: {ecosystem: mcp, counts: {breaking: 1, additive: 2, compatible: 0, unknown: 1}}}
+      changes: [{id: 'tool:search', summary: 'Additive: Input `limit` now also accepts `number`.'}]
+    snapshot: snapshots/mcp-rules.json

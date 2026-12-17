@@ -106,6 +106,7 @@ single renderer and comparator can work for all of them:
 - [One model for Aspire app models](models/aspire-model.md)
 - [One model for renderer scenarios](models/scenarios-model.md)
 - [API compatibility](models/api-compatibility.md)
+  - [MCP servers](models/api-compatibility-mcp.md)
 
 ## Contribute and maintain
 

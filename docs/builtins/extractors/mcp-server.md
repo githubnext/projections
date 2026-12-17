@@ -129,7 +129,8 @@ under the same IDs. See
   input that no longer accepts what it did are breaking; a new one or a new
   optional input is additive; a reworded description, title or annotation is
   compatible. The summary bar counts each level, and **Breaking only** lists
-  just the breaking changes.
+  just the breaking changes. Every rule is in
+  [API compatibility: MCP servers](../../models/api-compatibility-mcp.md).
 
 ## Start from this definition
 

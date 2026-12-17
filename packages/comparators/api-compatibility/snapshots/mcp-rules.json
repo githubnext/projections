@@ -1,0 +1,141 @@
+{
+  "changes": [
+    {
+      "after": [
+        "prompt:review"
+      ],
+      "before": [
+        "prompt:review"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "prompt:review",
+      "status": "modified",
+      "summary": "Additive: Argument `style` is now optional; calls may omit it."
+    },
+    {
+      "after": [
+        "resource:notes://index"
+      ],
+      "before": [
+        "resource:notes://index"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "resource:notes://index",
+      "status": "modified",
+      "summary": "Unknown: Its MIME type changed from `text/markdown` to `text/plain`."
+    },
+    {
+      "after": [
+        "tool:search"
+      ],
+      "before": [
+        "tool:search"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:search",
+      "status": "modified",
+      "summary": "Additive: Input `limit` now also accepts `number`."
+    },
+    {
+      "after": [
+        "tool:sort"
+      ],
+      "before": [
+        "tool:sort"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:sort",
+      "status": "modified",
+      "summary": "Breaking: Input `order` no longer accepts `string` (now `\"asc\" | \"desc\"`); It no longer declares structured output (`{count: integer}`); clients reading it fail."
+    }
+  ],
+  "metadata": {
+    "compatibility": {
+      "changes": {
+        "prompt:review": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Argument `style` is now optional; calls may omit it",
+              "rule": "parameter-optional"
+            }
+          ],
+          "level": "additive",
+          "reason": "Argument `style` is now optional; calls may omit it"
+        },
+        "resource:notes://index": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Its MIME type changed from `text/markdown` to `text/plain`",
+              "rule": "mime-type"
+            },
+            {
+              "level": "compatible",
+              "reason": "Its description changed",
+              "rule": "description"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Its MIME type changed from `text/markdown` to `text/plain`"
+        },
+        "tool:search": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Input `limit` now also accepts `number`",
+              "rule": "parameter-widened"
+            }
+          ],
+          "level": "additive",
+          "reason": "Input `limit` now also accepts `number`"
+        },
+        "tool:sort": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Input `order` no longer accepts `string` (now `\"asc\" | \"desc\"`)",
+              "rule": "parameter-narrowed"
+            },
+            {
+              "level": "breaking",
+              "reason": "It no longer declares structured output (`{count: integer}`); clients reading it fail",
+              "rule": "output-schema"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Input `order` no longer accepts `string` (now `\"asc\" | \"desc\"`); It no longer declares structured output (`{count: integer}`); clients reading it fail"
+        }
+      },
+      "counts": {
+        "additive": 2,
+        "breaking": 1,
+        "compatible": 0,
+        "unknown": 1
+      },
+      "ecosystem": "mcp",
+      "notices": [],
+      "rules": "MCP clients' calls by name, with JSON Schema types compared by assignability",
+      "version": 0
+    }
+  },
+  "order": {
+    "reverse": "mirror"
+  },
+  "protocolVersion": 0,
+  "steps": [
+    {
+      "changes": [
+        "prompt:review",
+        "resource:notes://index",
+        "tool:search",
+        "tool:sort"
+      ],
+      "kind": "restructure"
+    }
+  ]
+}

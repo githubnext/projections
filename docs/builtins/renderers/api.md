@@ -135,11 +135,11 @@ input or argument added (`+`), removed (`−`) or changed (old struck through, a
 arrow, the new one), a word diff of its description, a line for each other field
 of its definition that changed (its title, annotations or output, old and new)
 and its estimated tokens old and new. With the `api-compatibility` comparator,
-the diff adds a **Compatibility** column: the change's level, its icon and word,
-with the reason under it. Breaking changes come first, and **Breaking only**
-narrows each table to them. The summary bar counts the tools, prompts, resources
-and templates, and the estimated tokens of every definition, with how much they
-grew or shrank.
+the diff says each change's compatibility under its description: its level, as
+an icon and a word, and the reason. Breaking changes come first, and **Breaking
+only** narrows each table to them. The summary bar counts the tools, prompts,
+resources and templates, and the estimated tokens of every definition, with how
+much they grew or shrank.
 
 ## Options
 

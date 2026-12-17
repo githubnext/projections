@@ -557,7 +557,7 @@
   ],
   "metadata": {
     "ecosystem": "mcp",
-    "instructions": "Search before reading a note.",
+    "instructions": "Search before reading a note. Notes are kept in notes.",
     "launch": {
       "configuration": ".vscode/mcp.json",
       "server": "notes"

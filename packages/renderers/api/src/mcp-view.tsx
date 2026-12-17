@@ -8,7 +8,6 @@ import {
   Group,
   Icon,
   Prose,
-  Replacement,
   useTableProps,
   ValueList,
   type DataTableColumn,
@@ -124,7 +123,10 @@ function changedParameters(row: EntityChange<Entity>, side: Side | undefined): C
   return side ? paneParameterChanges(row.before, row.after, side) : parameterChanges(row.before, row.after)
 }
 
-/** A section's columns: the declaration, its parameters or address, its description, its estimated tokens and, in a classified diff, its compatibility. */
+/**
+ * A section's columns: the declaration, its parameters or address, its description (with, in a classified diff, its
+ * compatibility) and its estimated tokens.
+ */
 function columnsOf(
   section: McpSection,
   comparing: boolean,
@@ -147,7 +149,8 @@ function columnsOf(
         return <Parameters items={items} label={label} />
       },
       changed: () => false,
-      wrap: true,
+      // Code that fits its content, narrowing to its longest word where the frame is narrow; the description wraps.
+      font: 'code',
       sort: false,
     })
   }
@@ -160,23 +163,18 @@ function columnsOf(
     id: 'description',
     label: 'Description',
     value: item => descriptionOf(item.entity),
-    render: item => <Description item={item} comparing={comparing} />,
+    // In a classified diff, the change's compatibility under it: the same columns whether or not the comparison is classified.
+    render: item => (
+      <>
+        <Description item={item} comparing={comparing} />
+        {compatibility && <Classification compatibility={compatibility} id={item.row.id} />}
+      </>
+    ),
     changed: () => false,
     wrap: true,
     sort: false,
   })
   columns.push({id: 'tokens', label: 'Estimated tokens', value: item => tokensOf(item.entity), sort: 'number'})
-  if (compatibility) {
-    columns.push({
-      id: 'compatibility',
-      label: 'Compatibility',
-      value: item => compatibility.changes.get(item.row.id)?.level,
-      render: item => <Classification compatibility={compatibility} id={item.row.id} />,
-      changed: () => false,
-      wrap: true,
-      sort: false,
-    })
-  }
   return columns
 }
 
@@ -198,21 +196,8 @@ function TokenTotal({
   const now = total('after')
   if (!comparing || was === now) return <>{`${format.format(side === 'before' ? was : now)} ${tokenUnit}`}</>
   if (side) return <>{`${format.format(side === 'before' ? was : now)} ${tokenUnit}`}</>
-  return (
-    <>
-      <Replacement
-        text
-        was={<del>{format.format(was)}</del>}
-        now={
-          <span>
-            <span className="sr-only"> now </span>
-            {format.format(now)}
-          </span>
-        }
-      />{' '}
-      {tokenUnit}
-    </>
-  )
+  // Plain text, old and new: the band's meta wraps as words, on whole line heights.
+  return <>{`${format.format(was)} → ${format.format(now)} ${tokenUnit}`}</>
 }
 
 /** One kind of declaration as a table: a row each, its change status at the end of its name (placement A). */

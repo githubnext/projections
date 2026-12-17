@@ -505,12 +505,13 @@ del.api-attribute-change .api-attribute-value,
   background: linear-gradient(to top, var(--canvas) var(--api-section-foot), transparent var(--api-section-foot)), var(--raised);
 }
 /*
- * An MCP server's surface (mcp-view.tsx): kit tables, one per kind of declaration. A row's compatibility is its
- * level's icon and word with the reason under them, in the type of the declarations' reasons.
+ * An MCP server's surface (mcp-view.tsx): kit tables, one per kind of declaration. A row's compatibility, under its
+ * description, is its level's icon and word with the reason under them, in the type of the declarations' reasons.
  */
 .api-mcp-compatibility {
   display: grid;
   gap: calc(var(--projections-space-1) / 2);
+  margin-top: var(--projections-space-1);
 }
 .api-mcp-reason {
   color: var(--muted);

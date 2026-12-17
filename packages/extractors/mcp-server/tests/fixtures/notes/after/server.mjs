@@ -91,7 +91,7 @@ function answer(method, params) {
         protocolVersion: '2025-06-18',
         capabilities: {tools: {}, prompts: {}, resources: {}},
         serverInfo: {name: 'notes', version: '1.1.0'},
-        instructions: 'Search before reading a note.',
+        instructions: `Search before reading a note. Notes are kept in ${process.cwd()}/notes.`,
       }
     case 'ping':
       return {}

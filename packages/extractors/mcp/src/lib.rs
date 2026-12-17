@@ -148,8 +148,37 @@ impl<'c> Results<'c> {
                 self.timeouts.shutdown.as_secs()
             )));
         }
-        self.surface = surface;
+        self.surface = relative(surface, &self.host_directories());
         Ok(())
+    }
+
+    /// The host directories this run examines the revision in: the project's, the repository's and the checkout's
+    /// whose dependencies it borrows, each as given and canonical, longest first. An extraction never names them.
+    pub fn host_directories(&self) -> Vec<(String, String)> {
+        let project = self.cx.root().to_path_buf();
+        let mut directories: Vec<(std::path::PathBuf, String)> = vec![(project.clone(), String::new())];
+        if let Some(root) = self.cx.repository_root() {
+            let up = project
+                .strip_prefix(root)
+                .map(|inside| inside.components().map(|_| "..").collect::<Vec<_>>().join("/"));
+            directories.push((root.to_path_buf(), up.unwrap_or_default()));
+        }
+        if let Ok(checkout) = self.cx.checkout() {
+            directories.push((checkout, String::new()));
+        }
+        let mut named: Vec<(String, String)> = directories
+            .iter()
+            .flat_map(|(path, relative)| {
+                let canonical = projections_extractor_sdk::canonical(path).ok();
+                std::iter::once(path.clone())
+                    .chain(canonical)
+                    .map(move |path| (path.to_string_lossy().into_owned(), relative.clone()))
+            })
+            .filter(|(path, _)| std::path::Path::new(path).parent().is_some())
+            .collect();
+        named.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then(a.0.cmp(&b.0)));
+        named.dedup();
+        named
     }
 
     /// Estimates the tokens of `text` with the definition's estimator ([`TOKEN_ESTIMATOR`] when it names none).
@@ -201,6 +230,80 @@ impl<'c> Results<'c> {
     }
 }
 
+/// `surface` with every host directory it names (`directories`, each with the project-relative path it stands for, `""`
+/// for the project) written relative to the project: a server that says where it runs (`Notes in
+/// /home/me/notes/docs`) reads the same in every checkout (`Notes in docs`), and an extraction never names a host
+/// directory, which the runner refuses.
+pub fn relative(mut surface: Surface, directories: &[(String, String)]) -> Surface {
+    let rewrite = |value: &mut Value| relative_value(value, directories);
+    for list in [
+        &mut surface.tools,
+        &mut surface.resources,
+        &mut surface.resource_templates,
+        &mut surface.prompts,
+    ] {
+        list.iter_mut().for_each(rewrite);
+    }
+    rewrite(&mut surface.server);
+    if let Some(instructions) = &mut surface.instructions {
+        *instructions = relative_text(instructions, directories);
+    }
+    surface
+}
+
+fn relative_value(value: &mut Value, directories: &[(String, String)]) {
+    match value {
+        Value::String(text) => *text = relative_text(text, directories),
+        Value::Array(items) => items.iter_mut().for_each(|item| relative_value(item, directories)),
+        Value::Object(map) => {
+            let entries = std::mem::take(map);
+            for (key, mut item) in entries {
+                relative_value(&mut item, directories);
+                map.insert(relative_text(&key, directories), item);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `text` with each directory replaced by its project-relative path: `<dir>/x` by `x` (or `<relative>/x`), and `<dir>`
+/// alone by `.` (or `<relative>`).
+fn relative_text(text: &str, directories: &[(String, String)]) -> String {
+    let mut text = text.to_owned();
+    for (directory, relative) in directories {
+        if !text.contains(directory.as_str()) {
+            continue;
+        }
+        let inside = if relative.is_empty() {
+            String::new()
+        } else {
+            format!("{relative}/")
+        };
+        let itself = if relative.is_empty() { ".".to_owned() } else { relative.clone() };
+        text = text.replace(&format!("{directory}/"), &inside);
+        text = replace_whole(&text, directory, &itself);
+    }
+    text
+}
+
+/// `text` with each `directory` not followed by more of a name (`/work/repo`, but not `/work/repo2`) replaced.
+fn replace_whole(text: &str, directory: &str, with: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find(directory) {
+        let after = &rest[at + directory.len()..];
+        let whole = after
+            .chars()
+            .next()
+            .is_none_or(|c| !(c.is_alphanumeric() || matches!(c, '_' | '-' | '.')));
+        out.push_str(&rest[..at]);
+        out.push_str(if whole { with } else { directory });
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
+
 /// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
 pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
     passes.check()?;
@@ -215,4 +318,30 @@ pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
 /// [`projections_extractor_sdk::main`]).
 pub fn main(passes: Passes) -> ExitCode {
     projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn host_directories_read_relative_to_the_project() {
+        // A project in `servers/notes` of a repository at `/work/repo`; the longest directory is replaced first.
+        let directories = [
+            ("/work/repo/servers/notes".to_owned(), String::new()),
+            ("/work/repo".to_owned(), "../..".to_owned()),
+        ];
+        let surface = Surface {
+            tools: vec![json!({"name": "read", "description": "Reads /work/repo/servers/notes/docs and /work/repo/README.md"})],
+            instructions: Some("Runs in /work/repo/servers/notes".to_owned()),
+            server: json!({"name": "notes", "/work/repo": "key"}),
+            ..Surface::default()
+        };
+        let relative = relative(surface, &directories);
+        assert_eq!(relative.tools[0]["description"], "Reads docs and ../../README.md");
+        assert_eq!(relative.instructions.as_deref(), Some("Runs in ."));
+        assert_eq!(relative.server, json!({"name": "notes", "../..": "key"}));
+        // A sibling that only begins with the directory's name is another directory, and stays.
+        assert_eq!(relative_text("/work/repo2/x", &directories), "/work/repo2/x");
+    }
 }

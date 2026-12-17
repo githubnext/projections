@@ -35,10 +35,10 @@ entities) is drawn by [`mcp-view.tsx`](src/mcp-view.tsx) instead: a kit
 a prompt's arguments (its contract's parameters, `name?: type`, a `ValueList` of
 their changes in a comparison), a resource's or template's URI and MIME type,
 the description (a `ValueList` of lines in a comparison: a word diff of it and
-each other changed field, old and new), the estimated tokens and, in a
-classified diff, the compatibility and its reason ([`mcp.ts`](src/mcp.ts) reads
-the fields). The summary bar counts each kind by its own noun and adds the
-estimated tokens of every definition.
+each other changed field, old and new; in a classified diff, the compatibility
+and its reason under it) and the estimated tokens ([`mcp.ts`](src/mcp.ts) and
+[`mcp-fields.ts`](src/mcp-fields.ts) read the fields). The summary bar counts
+each kind by its own noun and adds the estimated tokens of every definition.
 
 ## Extraction shape
 

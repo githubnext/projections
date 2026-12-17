@@ -241,6 +241,20 @@
               }
             }
           }
+        },
+        {
+          "if": {"required": ["extractor"], "properties": {"extractor": {"const": "go-orm-schema"}}},
+          "then": {
+            "properties": {
+              "inputs": {
+                "properties": {
+                  "conventions": {
+                    "$ref": "https://schemas.projections.githubnext.com/conventions/v0.json#/$defs/goOrmSchema"
+                  }
+                }
+              }
+            }
+          }
         }
       ]
     },

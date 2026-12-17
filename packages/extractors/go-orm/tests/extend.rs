@@ -303,3 +303,30 @@ fn a_renamed_table_doesnt_take_another_tables_inferred_foreign_keys() {
         .collect();
     assert_eq!(targets, [&table("shop_shop_users")]);
 }
+
+#[test]
+fn a_renamed_table_doesnt_take_another_tables_plural_name() {
+    // A hook renames `User` to `shop_user`, the singular of the name `ShopUser` was given: `shop_user_id` is still
+    // `ShopUser`'s, whose given name is its plural.
+    let main = "package main\n\nimport (\n\t\"example.com/shop/models\"\n\t\"gorm.io/gorm\"\n)\n\nfunc migrate(db *gorm.DB) error {\n\treturn db.AutoMigrate(&models.User{}, &models.ShopUser{}, &models.Post{})\n}\n";
+    let models = "package models\n\ntype User struct {\n\tID uint `gorm:\"primaryKey\"`\n}\n\ntype ShopUser struct {\n\tID uint `gorm:\"primaryKey\"`\n}\n\ntype Post struct {\n\tID         uint `gorm:\"primaryKey\"`\n\tShopUserID uint\n}\n";
+    let files = [("go.mod", GO_MOD), ("cmd/server/main.go", main), ("models/models.go", models)];
+    let inputs = json!({"conventions": {"naming": {"tables": {"name": "logical == 'User' ? 'shop_user' : null"}}}});
+    let extraction = extraction_with(&files, defaults(), inputs);
+    let entities = extraction["entities"].as_array().unwrap();
+    let table = |label: &str| {
+        entities
+            .iter()
+            .find(|entity| entity["kind"] == "table" && entity["label"] == label)
+            .unwrap()["id"]
+            .clone()
+    };
+    let targets: Vec<&Value> = extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|relationship| relationship["kind"] == "references")
+        .map(|relationship| &relationship["to"])
+        .collect();
+    assert_eq!(targets, [&table("shop_users")]);
+}

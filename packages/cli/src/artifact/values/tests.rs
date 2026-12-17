@@ -223,3 +223,12 @@ fn a_kinds_field_phrases_are_validated() {
         assert!(format!("{error:#}").contains(message), "{fields}: {error:#}");
     }
 }
+
+#[test]
+fn a_built_ins_conventions_are_checked_when_its_definition_loads() {
+    let error = validate_definition(&json!({"id": "x", "extractor": "repository-map", "renderer": "graph",
+        "inputs": {"conventions": {}}}))
+    .unwrap_err();
+    assert_eq!(error_pointer(&error).as_deref(), Some("/inputs/conventions"));
+    assert!(error.to_string().contains("`repository-map` reads no conventions yet"), "{error}");
+}

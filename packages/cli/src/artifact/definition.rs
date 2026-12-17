@@ -122,6 +122,9 @@ pub fn validate_definition(value: &Value) -> Result<Value> {
     if let Some(inputs) = value.get("inputs") {
         let inputs = parse(&serde_json::to_string(inputs)?)?;
         object(&inputs, "inputs")?;
+        if let Some(id) = result["extractor"].as_str() {
+            super::builtin_inputs::check(id, &inputs)?;
+        }
         result["inputs"] = inputs;
     }
     if let Some(correspondence) = value.get("correspondence") {

@@ -4,6 +4,7 @@ import {cliSchemaDocuments} from './cli.js'
 import * as comparison from './comparison.js'
 import * as comparatorFile from './comparator.js'
 import * as comparatorTests from './comparator-tests.js'
+import * as conventions from './conventions.js'
 import * as definition from './definition.js'
 import {domainSchemaDocuments} from './domains.js'
 import * as documents from './documents.js'
@@ -19,6 +20,7 @@ export * from './cli.js'
 export * from './comparison.js'
 export * from './comparator.js'
 export * from './comparator-tests.js'
+export * from './conventions.js'
 export * from './definition.js'
 export * from './documents.js'
 export * from './environment.js'
@@ -45,6 +47,7 @@ export const schemaDocuments: SchemaDocument[] = [
   {name: 'extraction', title: 'Projections extraction', schema: extraction.ExtractionSchema},
   {name: 'comparison', title: 'Projections comparison', schema: comparison.ComparisonSchema},
   {name: 'definition', title: 'Projections projection definition', schema: definition.DefinitionSchema},
+  {name: 'conventions', title: "Projections built-in extractors' conventions", schema: conventions.ConventionsSchema},
   {name: 'extraction-document', title: 'Projections saved extraction', schema: documents.ExtractionDocumentSchema},
   {name: 'comparison-document', title: 'Projections saved comparison', schema: documents.ComparisonDocumentSchema},
   {name: 'extractor-request', title: 'Projections extractor stdin', schema: documents.ExtractorRequestSchema},

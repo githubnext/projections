@@ -1,0 +1,176 @@
+# Conventions
+
+A team's conventions are what it means by its own code: an annotation that names
+an owner, a documentation tag that marks personal data, a prefix its ORM puts on
+every table. A built-in extractor reads them from its definition's
+`inputs.conventions`, in three tiers. A team uses the lowest one that can say
+what it means:
+
+1. **Data** (tier 1): a table of what the convention is. No code, no `--trust`.
+2. **CEL hooks** (tier 2): an expression for what a table can't say, such as a
+   value computed from a tag or a name built from two others. No code, no
+   `--trust`.
+3. **A library** (tier 3): passes of the team's own in a custom extractor, on
+   top of the built-in's library, for what needs joins, other files or state. It
+   is code, and needs `--trust`. See
+   [decomposable built-ins](../design/decomposable-built-ins.md).
+
+Tiers 1 and 2 are sugar over tier 3: each convention builds a named pass that
+the built-in's library also exports, and each built-in's conformance test checks
+that a convention and the pass it stands for give the same extraction. A team
+that outgrows a convention moves it into code without changing what is drawn.
+
+Built-ins adopt conventions one at a time; the table in
+[Every built-in by tier](../design/proposals/extractor-sdks.md#every-built-in-by-tier)
+says which each needs.
+
+A built-in that reads no conventions rejects `inputs.conventions` when its
+definition loads.
+
+## The shape
+
+`inputs.conventions` is an object of sections. A section means the same in every
+built-in that reads it, so a team that uses two built-ins writes one vocabulary:
+
+- **Shared sections** every built-in can read: `fields`, data a built-in draws
+  on its items.
+- **Per-format sections**, shared by the built-ins whose model has them:
+  `naming`, for the database built-ins whose ORM derives names.
+
+More shared sections (`groups`, `references`, `exclude`, `mark`) and per-format
+ones (`workloads`, `macros`) are added as built-ins adopt them; until then, a
+definition that names one fails to load. Sections only ever gain fields.
+
+The schema is published at
+`https://schemas.projections.githubnext.com/conventions/v0.json`
+([reference](../reference/schemas/conventions.md)). Its root is the union of the
+sections; each built-in's own sections are a `$defs` entry named for it, which
+the [definition schema](../reference/schemas/definition.md) applies to a
+definition that names the built-in, so an editor completes and checks them.
+
+### When a definition loads
+
+The CLI checks a built-in's conventions when it loads the definition, before it
+extracts anything: in `projections check`, `view`, CI and every other command.
+Each problem names where it is, as a JSON pointer into the definition:
+
+- a section the built-in doesn't read (`/inputs/conventions/columns`), and for a
+  shared one it declines, why;
+- an unknown field, a missing or second source, or a kind the built-in draws no
+  data on;
+- a data key the built-in already draws on that kind (`type` on a column);
+- a hook that doesn't parse, names a variable or field it can't see, calls a
+  function that doesn't exist, has the wrong type, or returns a value with no
+  JSON form (bytes, a type, an optional).
+
+Conventions are part of the definition, so its digest covers them: changing one
+makes the extractions it produced incomparable, as changing any input does.
+
+## `fields`
+
+Data a built-in draws on its items. Each entry's key is the data key it sets;
+`on` lists the kinds of item it is drawn on, as the extraction names them; and
+exactly one source gives its value:
+
+```json
+{
+  "fields": {
+    "pii": { "on": ["column"], "tag": "pii" },
+    "owner": { "on": ["table", "view"], "tag": "owner" },
+    "retentionDays": {
+      "on": ["column"],
+      "value": "has(field.tags.retention) ? int(field.tags.retention) : null"
+    }
+  }
+}
+```
+
+- `tag` (tier 1): a documentation tag, written without its `@`. A documentation
+  line that starts with `@` and the tag's name carries it: the field is `true`
+  for the tag alone (`/// @pii`) and the tag's text when it has some
+  (`/// @owner payments` is `"payments"`). Without the tag, the item has no such
+  field. A tag written twice keeps its first.
+- `value` (tier 2): a CEL hook, which returns the field's value, or `null` to
+  leave it out. What it sees depends on the kind; see the built-in's page.
+
+A data key is a letter followed by letters, digits, `_`, `-` or `.`. It can't be
+one the built-in already draws on that kind. A section holds at most 256 fields.
+
+## `naming`
+
+For the database built-ins whose ORM derives table and column names from names
+in code (a GORM `NamingStrategy`, a JPA physical naming strategy, Drizzle's
+`casing`). A rule applies only to a name the ORM derives, never to one the
+schema states, and after the ORM's own default:
+
+```json
+{
+  "naming": {
+    "tables": { "prefix": "shop_" },
+    "columns": { "case": "snake" }
+  }
+}
+```
+
+A rule is either tier 1 or tier 2:
+
+- `prefix`, `suffix` and `case` (tier 1): the ORM's name, put in `case`
+  (`snake`, `camel` or `pascal`) if given, between the prefix and the suffix.
+  Words split at `_`, `-`, spaces and case changes, and a run of capitals is one
+  word (`HTTPServer` is `http_server` in snake case).
+- `name` (tier 2): a CEL hook that sees `logical`, the name in code, and `name`,
+  the ORM's name, both strings, and returns the name, or `null` for the ORM's.
+
+```json
+{ "tables": { "name": "logical.endsWith('Audit') ? 'audit_' + name : null" } }
+```
+
+## CEL hooks
+
+Hooks are [CEL](https://cel.dev) expressions, the language of
+[custom comparators](comparisons.md#comparator-files) and
+[structural rules](structural-rules.md). A hook sees one item at a time, as
+named variables the built-in declares with their types. It can call:
+
+- CEL's own functions, its `strings`, `lists` and `math` extensions, and
+  `optional`;
+- the standard library's pure functions, which see only their arguments (`json`,
+  `ids.*`, `lists.*`, `maps.*`, `prose.*`, `findings.classify`,
+  `generated.because`, `graph.depths` and `graph.components`; see
+  [the standard library](../design/declarative-comparators.md)), and the
+  `match`, `cond`, `collect` and `template` macros;
+- the helpers its built-in declares, if any.
+
+A hook can't call the functions that read a comparison (`graph.entity`,
+`graph.relationship`, `graph.parents`, `graph.children` and `generated.only`),
+and nothing it can call reads a file, runs a program, reads the environment or
+reaches the network. It reads only the values it is given, so it needs no
+`--trust`.
+
+Hooks run on the rules interpreter: the same interpreter, checker, standard
+library and cost meter as comparator files. A built-in links it natively,
+through the Rust extractor SDK's `hooks` feature, which a custom extractor can
+use too, where comparators run it as `rules.wasm` in a WebAssembly sandbox; a
+test holds the two to the same results. A comparator is sandboxed because a pull
+request's base judges its head in the reviewer's process. A convention is the
+extracted commit's own configuration, read by the extractor that reads that
+commit, so it runs where the extractor does, and keeps working inside a tier 3
+library that composes the built-in's defaults.
+
+- **When the definition loads**, each hook is type-checked against what each
+  kind it runs on sees. A problem only some kinds have names them: a hook on
+  tables and columns that reads `field` fails "For table".
+- **Bounded before it runs.** A hook whose nested `match`es would expand to more
+  than 100,000 nodes fails to load, and a hook's result is charged to its budget
+  by size (a value and a byte of text a unit) before it becomes data, so a hook
+  that names one large value many times fails its budget rather than the
+  extraction's memory.
+- **When it runs**, every hook in an extraction shares one deterministic cost
+  budget (200,000,000 units, as a comparison's). A hook that fails, or exceeds
+  the budget, fails the extraction, naming the convention, the item and its file
+  and line. A hook never fails silently.
+
+The values a hook sees are flat and refer to each other by ID, like an
+extraction's items, with a namespaced `kind` (such as `prisma.field`). Unknown
+fields are absent to `has()`, never an error. Built-ins may later let hooks
+query their other facts by kind and ID; that is additive.

@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/conventions/v0.json",
+  "title": "Projections built-in extractors' conventions",
+  "description": "A built-in extractor's conventions (`inputs.conventions`): tier 1 data and tier 2 CEL hooks, with no code and no `--trust`. Sections mean the same in every built-in that reads them; each built-in's own `$defs` entry lists the ones it reads.",
+  "type": "object",
+  "properties": {"fields": {"$ref": "#/$defs/fields"}, "naming": {"$ref": "#/$defs/naming"}},
+  "$defs": {
+    "hook": {
+      "description": "A CEL expression, checked against the declared types of what it sees when the definition loads and run under a deterministic cost budget. It reads nothing but its values: no files, programs or network.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "pattern": "\\S"
+    },
+    "documentationTag": {
+      "description": "A documentation tag, without its `@`: `pii` for a `/// @pii` line. The field is `true` for the tag alone and its text for a tag with text (`/// @owner payments` is `\"payments\"`), and absent without the tag.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$"
+    },
+    "namingRule": {
+      "description": "How the names the ORM derives are named.",
+      "anyOf": [
+        {
+          "description": "Tier 1: the ORM's name, in a case, between a prefix and a suffix.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "prefix": {"description": "Text before the name.", "type": "string", "maxLength": 128},
+            "suffix": {"description": "Text after the name.", "type": "string", "maxLength": 128},
+            "case": {
+              "description": "The case the ORM's name is put in, before the prefix and suffix.",
+              "enum": ["snake", "camel", "pascal"]
+            }
+          },
+          "minProperties": 1
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name"],
+          "properties": {
+            "name": {
+              "$ref": "#/$defs/hook",
+              "description": "Tier 2: a CEL hook that sees `logical` (the name in code) and `name` (the ORM's name) and returns the name, or null for the ORM's."
+            }
+          }
+        }
+      ]
+    },
+    "naming": {
+      "description": "How the ORM names the tables and columns it derives from names in code, after its own default and never where the schema states a name. Shared by the database built-ins whose ORM has a naming layer.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"tables": {"$ref": "#/$defs/namingRule"}, "columns": {"$ref": "#/$defs/namingRule"}}
+    },
+    "fields": {
+      "description": "Data fields the built-in draws on its items, each by its data key, which must not be one the built-in draws itself.",
+      "type": "object",
+      "additionalProperties": {
+        "description": "A data field: the kinds of item it is drawn on, and one source.",
+        "anyOf": [
+          {
+            "description": "Tier 1: the value of a documentation tag.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["on", "tag"],
+            "properties": {
+              "on": {
+                "description": "The kinds of item it is drawn on, as the extraction names them.",
+                "type": "array",
+                "items": {"type": "string", "minLength": 1},
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "tag": {"$ref": "#/$defs/documentationTag"}
+            }
+          },
+          {
+            "description": "Tier 2: a CEL hook's value.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["on", "value"],
+            "properties": {
+              "on": {
+                "description": "The kinds of item it is drawn on, as the extraction names them.",
+                "type": "array",
+                "items": {"type": "string", "minLength": 1},
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "value": {
+                "$ref": "#/$defs/hook",
+                "description": "Tier 2: a CEL hook that returns the field's value, or null to leave it out."
+              }
+            }
+          }
+        ]
+      },
+      "maxProperties": 256,
+      "propertyNames": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$"}
+    }
+  }
+}

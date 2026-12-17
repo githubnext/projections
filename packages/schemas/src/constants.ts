@@ -268,3 +268,12 @@ export const maxArtifactManifestBytes = mebibyte
 export const maxArtifactExtractionBytes = 320 * mebibyte
 /** The largest verification document in an artifact, in bytes: what enforcing rules found is far smaller than its extraction. */
 export const maxArtifactVerificationBytes = 32 * mebibyte
+
+/**
+ * The bounds of a definition's `inputs.conventions` (docs/contracts/conventions.md), as the built-ins check them
+ * (`packages/extractors/conventions/src/constants.rs`): the most `fields` entries, the longest hook in bytes, and the
+ * longest data key, tag, prefix or suffix.
+ */
+export const maxConventionFields = 256
+export const maxConventionHookBytes = 4096
+export const maxConventionNameLength = 128

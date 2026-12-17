@@ -4,8 +4,10 @@ use anyhow::{Context as _, Result};
 use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
+pub use inputs::{Problems, check_inputs};
 pub use projections_extractor_sdk::{Program, Trust};
 
+mod inputs;
 mod phrases;
 pub use phrases::{FIELD_PHRASES, FieldPhrase, field_phrases};
 

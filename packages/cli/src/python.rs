@@ -28,6 +28,7 @@ pub const CONTAINER_DIRECTORY: &str = "/projections/python";
 
 const FILES: &[crate::cache::Entry] = &[
     ("projections/__init__.py", include_bytes!("../python/projections/__init__.py")),
+    ("projections/_contract.py", include_bytes!("../python/projections/_contract.py")),
     ("projections/_messages.py", include_bytes!("../python/projections/_messages.py")),
     ("projections/_report.py", include_bytes!("../python/projections/_report.py")),
     ("projections/_tokens.py", include_bytes!("../python/projections/_tokens.py")),

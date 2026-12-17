@@ -29,8 +29,9 @@ import subprocess
 import sys
 from collections.abc import Iterable, Mapping
 
-from ._messages import _article, _described, _quoted
-from ._report import MAX_WARNINGS, _warnings, fail, warn
+from ._contract import DEFAULT_SCHEMA, MAX_WARNINGS, PROTOCOL_VERSION
+from ._messages import _article, _described, _quoted, _say
+from ._report import _warnings, fail, warn
 from ._tokens import TOKEN_ESTIMATORS, estimate_tokens
 
 __all__ = [
@@ -47,11 +48,6 @@ __all__ = [
     "result",
     "warn",
 ]
-
-#: The extractor protocol's version, of requests and extractions.
-PROTOCOL_VERSION = 0
-#: The domain schema `result()` writes unless told otherwise: the general one.
-DEFAULT_SCHEMA = "graph/v0"
 
 # An extraction's optional fields, besides its entities and relationships.
 _OPTIONAL = ("metadata", "missingInputs", "presence", "vocabularies", "volatile")
@@ -83,7 +79,7 @@ class Request(dict):
         """The examined revision's root directory (`repository.root`)."""
         root = self.repository.get("root")
         if not isinstance(root, str) or not root:
-            raise RuntimeError("This request has no repository.root, so the extractor can't read the examined revision")
+            raise RuntimeError(_say("no_root"))
         return root
 
     @property
@@ -133,10 +129,7 @@ class Request(dict):
         scope = self.repository.get("scope")
         repository_path = f"{self.project}/{name}" if self.project else name
         if name and scope is not None and not any(repository_path == entry or repository_path.startswith(entry + "/") for entry in scope):
-            raise ValueError(
-                f"The anchor {_quoted(repository_path)} is outside the declared scope ({', '.join(scope)}); "
-                "declare it in the definition's scope"
-            )
+            raise ValueError(_say("anchor_outside_scope", anchor=_quoted(repository_path), scope=", ".join(scope)))
         files = self._listing()
         exists = not name or any(file == name or file.startswith(name + "/") for file in files)
         _anchor(name, exists)
@@ -193,7 +186,7 @@ class Request(dict):
         version is never implicit, so an extraction's estimates are the same in every release."""
         settings = self.definition.get("tokens")
         if not settings:
-            raise ValueError('estimate_tokens needs the definition to name a token estimator: add "tokens": {"estimator": "1"} to it')
+            raise ValueError(_say("tokens_need_estimator", function="estimate_tokens"))
         return estimate_tokens(text, estimator=settings["estimator"], family=family or settings.get("family"))
 
 
@@ -202,7 +195,7 @@ def _listed_before(file):
     with open(file, encoding="utf-8") as listing:
         names = json.load(listing)
     if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
-        raise RuntimeError(f"The revision's file list {file} is not an array of paths")
+        raise RuntimeError(_say("file_list_not_paths", file=file))
     return names
 
 
@@ -244,11 +237,11 @@ _subject = {"checked": False, "found": False, "missing": set()}
 
 def _anchor_name(anchor, glob=False):
     # Without a leading `./` or a trailing `/`; "" for the project itself, which only a path anchor may name.
-    invalid = f"An anchor of the subject is a nonempty project-relative path or glob, not {_quoted(anchor)}"
+    invalid = _say("anchor_invalid", anchor=_quoted(anchor))
     if not isinstance(anchor, str) or not anchor.strip():
         raise TypeError(invalid)
     if anchor.startswith("/") or ".." in anchor.split("/"):
-        raise ValueError(f"The anchor {_quoted(anchor)} isn't within the project; name it relative to the project")
+        raise ValueError(_say("anchor_outside_project", anchor=_quoted(anchor)))
     name = anchor
     while name.startswith("./"):
         name = name[2:]
@@ -302,10 +295,7 @@ def _with_subject(document):
     if _subject["checked"] and "presence" not in document:
         if not _subject["found"] and (document["entities"] or document["relationships"]):
             missing = ", ".join(sorted(_subject["missing"], key=_by_bytes))
-            raise ValueError(
-                f"None of the extractor's subject exists at the revision ({missing}), "
-                "but its extraction has items; return none when its subject is absent"
-            )
+            raise ValueError(_say("subject_absent_with_items", missing=missing))
         document["presence"] = "present" if _subject["found"] else "absent"
     return document
 
@@ -318,26 +308,21 @@ def read_request(stream=None):
     """Reads the extractor request from `stream` (default: stdin) and returns it as a `Request`."""
     stream = sys.stdin if stream is None else stream
     if stream.isatty():
-        raise RuntimeError(
-            "No extractor request on stdin. Projections sends one when it runs this extractor "
-            "(projections show -p <id> --trust); to run it by hand, pipe a request in"
-        )
+        raise RuntimeError(_say("no_request"))
     data = stream.buffer.read() if hasattr(stream, "buffer") else stream.read()
     if isinstance(data, bytes):
         data = data.decode("utf-8")
     try:
         value = json.loads(data)
     except ValueError as error:
-        raise ValueError(f"The extractor request on stdin is not JSON: {error}") from None
+        raise ValueError(_say("request_not_json", error=error)) from None
     if not isinstance(value, dict):
-        raise ValueError("The extractor request on stdin is not a JSON object")
+        raise ValueError(_say("request_not_object"))
     version = value.get("protocolVersion")
     if isinstance(version, bool) or version != PROTOCOL_VERSION:
-        has = f"protocolVersion {_quoted(version)}" if "protocolVersion" in value else "no protocolVersion"
-        raise ValueError(
-            f"The extractor request has {has}; this module speaks {PROTOCOL_VERSION}. "
-            "Use the module of the Projections that runs the extractor"
-        )
+        if "protocolVersion" not in value:
+            raise ValueError(_say("request_no_protocol_version", protocolVersion=PROTOCOL_VERSION))
+        raise ValueError(_say("request_protocol_version", version=_quoted(version), protocolVersion=PROTOCOL_VERSION))
     return Request(value)
 
 
@@ -365,26 +350,26 @@ def _items(items, field):
     if isinstance(items, Mapping):
         for key, item in items.items():
             if not isinstance(item, Mapping):
-                raise TypeError(f"{field}[{_quoted(key)}] is {_described(item)}, not an object")
+                raise TypeError(_say("item_not_object", field=field, key=_quoted(key), kind=_described(item)))
             if "id" in item and item["id"] != key:
-                raise ValueError(f"{field}[{_quoted(key)}] has the id {_quoted(item['id'])}; give it its key's, or none")
+                raise ValueError(_say("item_key_mismatch", field=field, key=_quoted(key), id=_quoted(item["id"])))
             listed.append({"id": key, **item})
     elif isinstance(items, (str, bytes)) or not isinstance(items, Iterable):
-        raise TypeError(f"{field} must be an array of objects, or an object of them keyed by ID, not {_described(items)}")
+        raise TypeError(_say("items_not_collection", field=field, kind=_described(items)))
     else:
         for index, item in enumerate(items):
             if not isinstance(item, Mapping):
-                raise TypeError(f"{field}[{index}] is {_described(item)}, not an object")
+                raise TypeError(_say("item_not_object", field=field, key=index, kind=_described(item)))
             if "id" not in item:
-                raise ValueError(f"{field}[{index}] has no id")
+                raise ValueError(_say("item_no_id", field=field, index=index))
             listed.append(dict(item))
     for item in listed:
         identifier = item["id"]
         if not isinstance(identifier, str) or not identifier:
-            raise ValueError(f"{_article(singular).capitalize()}'s id must be a nonempty string, not {_quoted(identifier)}")
+            raise ValueError(_say("item_id_not_string", item=_article(singular).capitalize(), id=_quoted(identifier)))
         for name in required:
             if not isinstance(item.get(name), str):
-                raise ValueError(f"The {singular} {_quoted(identifier)} needs {name}, a string")
+                raise ValueError(_say("item_needs_field", item=singular, id=_quoted(identifier), field=name))
     return sorted(listed, key=lambda item: _sort_key(item["id"]))
 
 
@@ -403,7 +388,7 @@ def extraction(entities=(), relationships=(), *, schema=None, **fields):
     """
     schema = DEFAULT_SCHEMA if schema is None else schema
     if not isinstance(schema, str) or "/" not in schema:
-        raise ValueError(f"schema must name a domain schema, such as {_quoted(DEFAULT_SCHEMA)}, not {_quoted(schema)}")
+        raise ValueError(_say("schema_not_domain", defaultSchema=_quoted(DEFAULT_SCHEMA), schema=_quoted(schema)))
     document = {
         "protocolVersion": PROTOCOL_VERSION,
         "schema": schema,
@@ -413,15 +398,12 @@ def extraction(entities=(), relationships=(), *, schema=None, **fields):
     seen = set()
     for item in document["entities"] + document["relationships"]:
         if item["id"] in seen:
-            raise ValueError(f"Two items have the id {_quoted(item['id'])}; entities and relationships share one set of IDs")
+            raise ValueError(_say("duplicate_id", id=_quoted(item["id"])))
         seen.add(item["id"])
     for name, value in fields.items():
         name = _PYTHONIC.get(name, name)
         if name not in _OPTIONAL:
-            raise TypeError(
-                f"An extraction has no field {_quoted(name)}; besides its entities and relationships it may have "
-                + ", ".join(_OPTIONAL)
-            )
+            raise TypeError(_say("extraction_unknown_field", field=_quoted(name), fields=", ".join(_OPTIONAL)))
         if value is not None:
             document[name] = value
     return _with_subject(document)
@@ -435,7 +417,7 @@ def result(entities=(), relationships=(), *, schema=None, **fields):
     everything; see `extraction()`."""
     global _written
     if _written:
-        raise RuntimeError("result() already wrote this extractor's extraction; call it once, with everything")
+        raise RuntimeError(_say("result_written_twice", function="result()"))
     document = extraction(entities, relationships, schema=schema, **fields)
     # The warnings travel beside the extraction; Projections takes them off before reading it.
     text = _json(dict(document, warnings=_warnings) if _warnings else document)

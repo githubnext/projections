@@ -1,5 +1,5 @@
 use crate::source::{FileEntry, GitObjects, Reader, scope_path, within};
-use crate::{DEFAULT_STDOUT, MAX_STDOUT, Output, parse_json, strings, tool_failure};
+use crate::{DEFAULT_STDOUT, MAX_STDOUT, Output, PROTOCOL_VERSION, parse_json, strings, tool_failure};
 use anyhow::{Context as _, Result, bail, ensure};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -12,11 +12,7 @@ mod missing;
 mod subject;
 mod tokens;
 
-/// The largest request an extractor reads, apart from its upstream extractions.
-pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;
-/// Room for upstream extractions: up to eight, together twice the 128 MiB the
-/// largest extractor output may be.
-pub const MAX_UPSTREAM_BYTES: usize = 2 * 128 * 1024 * 1024;
+pub use crate::contract::{MAX_REQUEST_BYTES, MAX_UPSTREAM_BYTES};
 /// Diagnostics stay short: the runner shows the start and end of a longer stderr.
 const MAX_DIAGNOSTIC_BYTES: usize = 32 * 1024;
 /// The variable in which the runner lists, comma-separated, the toolchain cache variables it pointed at caches
@@ -105,7 +101,10 @@ impl Context {
     /// this process's environment, running tools as child processes and with no
     /// helper directory.
     pub fn new(extractor: &str, mut request: Value) -> Result<Self> {
-        ensure!(request["protocolVersion"] == 0, "Unsupported extractor request version");
+        ensure!(
+            request["protocolVersion"] == PROTOCOL_VERSION,
+            "Unsupported extractor request version"
+        );
         ensure!(
             request["projection"]["definition"].is_object(),
             "Extractor request has no projection definition"

@@ -876,7 +876,16 @@ React, as the SDK's pack check confirms for Vite builds today
 3. **Renderers in CI artifacts:** artifact version 3, the producer's builds,
    compare drawing the base's renderer for the comment's images, `--html` and
    `--pr-artifact`, the `custom-renderers` switch, the constrained check
-   profile, and the trust contract's new wording for consumers.
+   profile, and the trust contract's new wording for consumers. The same pull
+   request updates the pull request artifacts page,
+   `docs/setup/pull-request-artifacts.md`
+   ([#1242](https://github.com/githubnext/projections/pull/1242)), which says
+   every page draws with the built-in renderer because custom renderer code
+   isn't published in an artifact: its "Custom renderers" bullet under "What's
+   left out" and the matching sentence in "What a reader sees" (drawn with the
+   same built-in renderer as the comment's images) change to say the page draws
+   with the base's renderer when the base run granted trust, and with the
+   built-in one otherwise, with the label and switch.
 4. **Hosted views:** the requirements above, the sandbox-gap tests, and the
    contract's Layer 6 rewrite.
 5. **Later:** built-in renderers on the shared runtime (the CLI embeds about a

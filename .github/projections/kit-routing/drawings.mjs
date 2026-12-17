@@ -135,13 +135,18 @@ function scenarioKeys(fixtures, scenarioKeysOf, stress, filter) {
 /**
  * Draws every routed scenario of the checkout at `root` and resolves with what each draws. `estimate` measures edge
  * label text with the kit's estimate outside a browser instead of the page's font (`estimateText`), to compare the two.
- * `cli` serves the Inspector instead of the checkout's own CLI, as `tools visual-diff` draws a base revision's bundles.
+ * `cli` serves the Inspector instead of the checkout's own CLI, as `tools visual-diff` draws a base revision's bundles;
+ * `builtOnly` draws only the scenarios of renderers built in the checkout, to compare a partly built one.
  */
-export async function drawScenarios(root, {filter, estimate = false, cli: inspectorCli, log = () => undefined} = {}) {
+export async function drawScenarios(root, {filter, estimate = false, builtOnly = false, cli: inspectorCli, log = () => undefined} = {}) {
   const harness = join(root, 'packages/renderers/harness/scripts/inspector.mjs')
   const {cli, inspectorArguments, stressScenarios} = await import(pathToFileURL(harness).href)
-  const {fixtures, bundles, unbuilt} = inspectorArguments(join(root, 'packages/renderers'))
-  if (unbuilt.length) throw new Error(`Build the renderers first (npm run tools -- build packages/cli): ${unbuilt.join(', ')} unbuilt`)
+  const {fixtures: all, bundles, unbuilt} = inspectorArguments(join(root, 'packages/renderers'))
+  if (unbuilt.length && !builtOnly) {
+    throw new Error(`Build the renderers first (npm run tools -- build packages/cli): ${unbuilt.join(', ')} unbuilt`)
+  }
+  // With `builtOnly`, only the scenarios of renderers whose bundle is built.
+  const fixtures = builtOnly ? all.filter(path => bundles.includes(join(dirname(path), 'dist'))) : all
   // The checkout's own stage helpers and the Playwright its harness installs, which they share: one copy of each.
   const testing = join(root, 'packages/renderers/testing/dist/playwright/index.js')
   const {openStage, scenarioKeys: scenarioKeysOf, startInspector} = await import(pathToFileURL(testing).href)

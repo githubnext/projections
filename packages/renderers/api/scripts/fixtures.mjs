@@ -4,7 +4,7 @@
 // `projections compare --trust`. Requires the CLI (`cargo build -p projections-cli`),
 // the built comparator module and the ecosystem's toolchain.
 //
-//   node packages/renderers/api/scripts/fixtures.mjs dotnet typescript rust go graphql
+//   node packages/renderers/api/scripts/fixtures.mjs dotnet typescript rust go graphql mcp
 import {spawnSync} from 'node:child_process'
 import {cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -48,6 +48,14 @@ const ecosystems = {
     inputs: {paths: ['schema/*.graphql']},
     environment: [],
   },
+  // The mcp-server built-in's fixture server, started with Node as each revision's VS Code configuration says.
+  mcp: {
+    source: 'packages/extractors/mcp-server/tests/fixtures/notes',
+    extractor: 'mcp-server',
+    inputs: {configuration: {file: '.vscode/mcp.json', server: 'notes'}},
+    environment: [],
+    tokens: {estimator: '1'},
+  },
 }
 
 function run(command, args, cwd) {
@@ -75,6 +83,7 @@ for (const name of process.argv.slice(2)) {
       inputs: ecosystem.inputs,
       comparator: '.projections/api/comparator.yaml',
       execution: {timeoutMs: 300000, environment: ecosystem.environment},
+      ...(ecosystem.tokens ? {tokens: ecosystem.tokens} : {}),
     }
     writeFileSync(path.join(root, '.projections/api/projection.json'), `${JSON.stringify(definition, null, 2)}\n`)
     ecosystem.prepare?.(root)

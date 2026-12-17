@@ -1,0 +1,129 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {createElement} from 'react'
+import {renderToStaticMarkup} from 'react-dom/server'
+import {createNativeEngine} from '@githubnext/projections-engine/native'
+import {comparisonModel, extractionModel, stepEmphasis} from '@githubnext/projections-renderer-kit'
+import {fieldChanges, isMcpSurface, parameterChanges} from '../node_modules/.cache/test/mcp.js'
+import {apiFacts, apiNouns} from '../node_modules/.cache/test/summary.js'
+import {ApiView} from '../node_modules/.cache/test/view.js'
+
+const noop = () => undefined
+const engine = createNativeEngine()
+const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
+const before = fixture('mcp-before')
+const after = fixture('mcp-after')
+const byId = (extraction, id) => extraction.entities.find(entity => entity.id === id)
+
+const props = (model, init, {diff = true} = {}) => ({
+  init,
+  model,
+  comparing: model.mode === 'comparison',
+  diff: diff && model.mode === 'comparison',
+  comparisonMode: diff ? 'diff' : 'side-by-side',
+  progress: 1,
+  highlighting: 1,
+  direction: 1,
+  schedule: [],
+  rendererName: 'api',
+  selectedId: null,
+  hoveredId: null,
+  emphasis: stepEmphasis([], 1, 1),
+  onSelect: noop,
+  onOpen: noop,
+  reportSteps: noop,
+  controls: {},
+  declareControls: noop,
+  onAction: () => noop,
+  options: {},
+  viewport: undefined,
+  reducedMotion: false,
+  locale: 'en',
+})
+
+test('an MCP server is known by its metadata, or by declarations that are all what a server lists', () => {
+  assert.equal(isMcpSurface({before, after}), true)
+  const listed = {protocolVersion: 0, schema: 'api/v0', entities: [byId(after, 'tool:get_note')], relationships: []}
+  assert.equal(isMcpSurface({before: listed, after: listed}), true)
+  const library = {protocolVersion: 0, schema: 'api/v0', entities: [{id: 'f', kind: 'function', label: 'f', data: {}}], relationships: []}
+  assert.equal(isMcpSurface({before: library, after: library}), false)
+})
+
+test('a changed declaration states each parameter and each other field it changed, old and new', () => {
+  const get = parameterChanges(byId(before, 'tool:get_note'), byId(after, 'tool:get_note'))
+  assert.deepEqual(get, [
+    {key: 'format', label: 'format: "markdown" | "text"', change: 'added'},
+    {key: 'id', label: 'id: string'},
+  ])
+  const search = parameterChanges(byId(before, 'tool:search_notes'), byId(after, 'tool:search_notes'))
+  assert.deepEqual(
+    search.filter(item => item.change),
+    [{key: 'tag', label: 'tag?: string', change: 'added'}],
+  )
+  const removed = parameterChanges(
+    {
+      id: 'x',
+      kind: 'tool',
+      label: 'x',
+      data: {
+        contract: {
+          signatures: [
+            {
+              parameters: [
+                {name: 'a', type: {text: 'string'}, optional: false},
+                {name: 'b', type: {text: 'integer'}, optional: true},
+              ],
+            },
+          ],
+        },
+      },
+    },
+    {
+      id: 'x',
+      kind: 'tool',
+      label: 'x',
+      data: {contract: {signatures: [{parameters: [{name: 'b', type: {text: 'number'}, optional: true}]}]}},
+    },
+  )
+  assert.deepEqual(removed, [
+    {key: 'b', label: 'b?: number', was: 'b?: integer', change: 'modified'},
+    {key: 'a', label: 'a: string', change: 'removed'},
+  ])
+  assert.deepEqual(fieldChanges(byId(before, 'resource:notes://index'), byId(after, 'resource:notes://index')), [
+    {key: 'Title', label: 'Title: `Note index`', was: 'Title: none', change: 'modified'},
+  ])
+})
+
+test('an MCP surface is a table per kind, each row its status in its heading and its estimated tokens', async () => {
+  const model = comparisonModel(before, after, await engine.compare(before, after))
+  const markup = renderToStaticMarkup(createElement(ApiView, props(model, {mode: 'comparison', before, after, comparison: {}})))
+  for (const title of ['Tools', 'Prompts', 'Resources', 'Resource templates']) assert.ok(markup.includes(`title="${title}"`), title)
+  assert.match(markup, />Estimated tokens</u)
+  assert.doesNotMatch(markup, /likely range/iu)
+  // No Change column: each row's status is its heading's.
+  assert.doesNotMatch(markup, />Change</u)
+  assert.match(markup, /data-entity-id="tool:get_note"[^>]*data-change="modified"[^>]*><div role="rowheader"[^>]*data-status="heading"/u)
+  // Changes inline: an added input, and a word diff of the description.
+  assert.match(markup, /<ins [^>]*data-change="added"[^>]*>(?:<[^>]+>|Added: |\+)*<span class="pk-breakable">format: /u)
+  assert.match(markup, /newest first/u)
+  // One revision lists without change marks.
+  const one = renderToStaticMarkup(
+    createElement(ApiView, props(extractionModel(after), {mode: 'extraction', extraction: after}, {diff: false})),
+  )
+  assert.match(one, /data-entity-id="tool:create_note"/u)
+  assert.doesNotMatch(one, /data-entity-id="tool:list_tags"/u)
+})
+
+test('the summary bar counts each kind by its own noun and the estimated tokens of every definition', () => {
+  assert.deepEqual(apiNouns('tool', 'entities'), {singular: 'tool', plural: 'tools'})
+  assert.deepEqual(apiNouns('resource-template', 'entities'), {singular: 'resource template', plural: 'resource templates'})
+  assert.deepEqual(apiNouns('function', 'entities'), {singular: 'declaration', plural: 'declarations'})
+  const total = extraction => extraction.entities.reduce((sum, entity) => sum + entity.data.tokens.estimate, 0)
+  const [tokens] = apiFacts({init: {mode: 'comparison', before, after, comparison: {}}})
+  assert.equal(tokens.id, 'tokens')
+  assert.equal(tokens.count, total(after))
+  assert.match(tokens.description, /token estimator 1 \(typical\)/u)
+  // The fixture's server grows: a new tool's definition outweighs the removed one's.
+  assert.equal(tokens.added, total(after) - total(before))
+})

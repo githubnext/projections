@@ -1,0 +1,362 @@
+//! Which servers a repository can be projected for without asking anyone: what `projections explore` proposes. A
+//! project is an MCP server when it depends on an MCP SDK or publishes a server manifest (`server.json`), and it is
+//! proposed only where a stdio entry point that runs the repository's own code can be identified: a server its MCP
+//! client configuration starts from the repository, a Node package's committed `bin`, or a Python package's script run
+//! with uv.
+
+mod packages;
+
+use crate::launch::{CONFIGURATION_FILES, parse_jsonc, servers, stdio_entry};
+use packages::{node_bin, python_script};
+use regex::Regex;
+use serde_json::{Value, json};
+use std::sync::LazyLock;
+
+/// A dependency on an MCP SDK, or a server manifest, that says a project is an MCP server.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Signal {
+    /// The manifest it was found in, project-relative.
+    pub file: String,
+    /// What it is: an SDK's package, or `server.json`.
+    pub what: String,
+}
+
+/// A stdio server explore can propose.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EntryPoint {
+    /// The server's name: its configuration's, or its package's.
+    pub name: String,
+    /// The definition's inputs that start it.
+    pub inputs: Value,
+    /// The file it was identified from, project-relative.
+    pub file: String,
+}
+
+/// The TypeScript packages that make a Node package an MCP server.
+pub const NODE_SDKS: [&str; 4] = [
+    "@modelcontextprotocol/sdk",
+    "@modelcontextprotocol/server",
+    "fastmcp",
+    "mcp-framework",
+];
+
+/// A kind of manifest, by its file name, and what in it names an MCP SDK.
+struct Manifest {
+    named: fn(&str) -> bool,
+    sdk: Regex,
+    what: &'static str,
+}
+
+fn python_manifest(name: &str) -> bool {
+    name == "pyproject.toml" || name == "Pipfile" || (name.starts_with("requirements") && name.ends_with(".txt"))
+}
+
+/// Each other ecosystem's manifests, the Python one first.
+static MANIFESTS: LazyLock<[Manifest; 6]> = LazyLock::new(|| {
+    let pattern = |expression: &str| Regex::new(expression).expect("valid pattern");
+    [
+        Manifest {
+            named: python_manifest,
+            sdk: pattern(r#"(?m)(^|["'\s])(mcp|fastmcp)(\[[^\]]*\])?\s*([<>=!~;,"']|$)"#),
+            what: "the Python MCP SDK",
+        },
+        Manifest {
+            named: |name| name == "go.mod",
+            sdk: pattern(r"github\.com/(modelcontextprotocol/go-sdk|mark3labs/mcp-go)\b"),
+            what: "a Go MCP SDK",
+        },
+        Manifest {
+            named: |name| name == "Cargo.toml",
+            sdk: pattern(r"(?m)^\s*(rmcp\s*=|\[(dev-)?dependencies\.rmcp\])"),
+            what: "the Rust MCP SDK (rmcp)",
+        },
+        Manifest {
+            named: |name| name.ends_with(".csproj"),
+            sdk: pattern(r#"Include="ModelContextProtocol(\.[A-Za-z.]+)?""#),
+            what: "the C# MCP SDK",
+        },
+        Manifest {
+            named: |name| name == "pom.xml" || name == "build.gradle" || name == "build.gradle.kts",
+            sdk: pattern(r"io\.modelcontextprotocol"),
+            what: "the Java MCP SDK",
+        },
+        Manifest {
+            named: |name| name == "server.json",
+            sdk: pattern(r"modelcontextprotocol\.io/schemas/"),
+            what: "an MCP server manifest (server.json)",
+        },
+    ]
+});
+
+/// The file name of a project-relative path.
+fn name_of(file: &str) -> &str {
+    file.rsplit('/').next().unwrap_or(file)
+}
+
+/// The directory of a project-relative path: `""` or ending in `/`.
+fn directory_of(file: &str) -> &str {
+    file.rfind('/').map_or("", |at| &file[..=at])
+}
+
+/// The Node SDK a package.json depends on, if any.
+fn node_sdk(manifest: &Value) -> Option<&'static str> {
+    ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]
+        .iter()
+        .filter_map(|field| manifest.get(*field).and_then(Value::as_object))
+        .find_map(|dependencies| NODE_SDKS.into_iter().find(|sdk| dependencies.contains_key(*sdk)))
+}
+
+/// The MCP SDKs and server manifests among `files` (project-relative, sorted), whose text `read` gives.
+pub fn signals(files: &[String], read: &dyn Fn(&str) -> Option<String>) -> Vec<Signal> {
+    let mut found = Vec::new();
+    for file in files {
+        let name = name_of(file);
+        if name == "package.json" {
+            let sdk = read(file)
+                .and_then(|text| projections_extractor_sdk::parse_json(&text).ok())
+                .and_then(|manifest| node_sdk(&manifest));
+            if let Some(sdk) = sdk {
+                found.push(Signal {
+                    file: file.clone(),
+                    what: sdk.to_owned(),
+                });
+            }
+            continue;
+        }
+        let Some(manifest) = MANIFESTS.iter().find(|manifest| (manifest.named)(name)) else {
+            continue;
+        };
+        if read(file).is_some_and(|text| manifest.sdk.is_match(&text)) {
+            found.push(Signal {
+                file: file.clone(),
+                what: manifest.what.to_owned(),
+            });
+        }
+    }
+    found
+}
+
+/// The stdio servers among `files` that run the repository's own code: those the project's MCP client configurations
+/// start from it, else each Node package's committed `bin` and each uv-managed Python package's script, of a package
+/// that depends on an MCP SDK. Nothing when the project has no [`signals`].
+pub fn entry_points(files: &[String], read: &dyn Fn(&str) -> Option<String>) -> Vec<EntryPoint> {
+    if signals(files, read).is_empty() {
+        return vec![];
+    }
+    let configured = configured(files, read);
+    if !configured.is_empty() {
+        return configured;
+    }
+    let mut found = Vec::new();
+    for file in files {
+        let entry = match name_of(file) {
+            "package.json" => node_bin(file, files, read),
+            "pyproject.toml" => python_script(file, files, read),
+            _ => None,
+        };
+        found.extend(entry);
+    }
+    found
+}
+
+/// The stdio servers the project's own MCP client configurations start from the repository.
+fn configured(files: &[String], read: &dyn Fn(&str) -> Option<String>) -> Vec<EntryPoint> {
+    let mut found: Vec<EntryPoint> = Vec::new();
+    for (file, _) in CONFIGURATION_FILES {
+        if !files.iter().any(|listed| listed == file) {
+            continue;
+        }
+        let Some(configuration) = read(file).and_then(|text| parse_jsonc(&text).ok()) else {
+            continue;
+        };
+        for (name, entry) in servers(&configuration).into_iter().flatten() {
+            let Ok(entry) = stdio_entry(entry) else {
+                continue;
+            };
+            let runs_here = std::iter::once(entry.command)
+                .chain(entry.arguments.iter().copied())
+                .any(|part| names_a_path(part, files))
+                || runs_a_project(entry.command, &entry.arguments, files);
+            // The same server in two clients' configurations is proposed once, from the first.
+            if runs_here && !found.iter().any(|known| &known.name == name) {
+                found.push(EntryPoint {
+                    name: name.clone(),
+                    inputs: json!({"configuration": {"file": file, "server": name}}),
+                    file: file.to_owned(),
+                });
+            }
+        }
+    }
+    found
+}
+
+/// Whether a command's part names a file or directory of the project: `${workspaceFolder}/server.mjs`,
+/// `./cmd/server`, `dist/index.js`.
+fn names_a_path(part: &str, files: &[String]) -> bool {
+    let path = part
+        .strip_prefix("${workspaceFolder}")
+        .map_or(part, |rest| rest.trim_start_matches(['/', '\\']));
+    let path = path.trim_start_matches("./").trim_end_matches('/');
+    if path.is_empty() || path.starts_with('-') || path.contains("${") || path.starts_with("..") || path.starts_with('/') {
+        return false;
+    }
+    let directory = format!("{path}/");
+    files.iter().any(|file| file == path || file.starts_with(&directory))
+}
+
+/// Whether a command runs the project's own package with its toolchain: `cargo run`, `uv run`, `dotnet run`, or a
+/// script of the project's package.json.
+fn runs_a_project(command: &str, arguments: &[&str], files: &[String]) -> bool {
+    let has = |manifest: &str| files.iter().any(|file| file == manifest);
+    let first = arguments.first().copied();
+    match command {
+        "cargo" => first == Some("run") && has("Cargo.toml"),
+        "uv" => first == Some("run") && has("pyproject.toml"),
+        "dotnet" => first == Some("run") && files.iter().any(|file| !file.contains('/') && file.ends_with(".csproj")),
+        "npm" | "pnpm" | "yarn" | "bun" => matches!(first, Some("run" | "start")) && has("package.json"),
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    fn project(files: &[(&str, &str)]) -> (Vec<String>, BTreeMap<String, String>) {
+        let texts: BTreeMap<String, String> = files.iter().map(|(file, text)| ((*file).to_owned(), (*text).to_owned())).collect();
+        (texts.keys().cloned().collect(), texts)
+    }
+
+    fn found(files: &[(&str, &str)]) -> Vec<EntryPoint> {
+        let (listed, texts) = project(files);
+        entry_points(&listed, &|file| texts.get(file).cloned())
+    }
+
+    #[test]
+    fn a_configured_server_that_runs_the_repository_is_proposed() {
+        let found = found(&[
+            (
+                "package.json",
+                r#"{"dependencies": {"@modelcontextprotocol/sdk": "^1"}, "bin": "dist/index.js"}"#,
+            ),
+            ("src/server.ts", ""),
+            (
+                ".vscode/mcp.json",
+                r#"{
+                    // Ours, and someone else's.
+                    "servers": {
+                        "notes": {"type": "stdio", "command": "npx", "args": ["tsx", "${workspaceFolder}/src/server.ts"]},
+                        "fetch": {"command": "npx", "args": ["-y", "@example/fetch-server"]},
+                        "remote": {"type": "http", "url": "https://example.com/mcp"},
+                    },
+                }"#,
+            ),
+            (
+                ".mcp.json",
+                r#"{"mcpServers": {"notes": {"command": "npx", "args": ["tsx", "src/server.ts"]}}}"#,
+            ),
+        ]);
+        assert_eq!(
+            found,
+            [EntryPoint {
+                name: "notes".into(),
+                inputs: json!({"configuration": {"file": ".vscode/mcp.json", "server": "notes"}}),
+                file: ".vscode/mcp.json".into(),
+            }]
+        );
+    }
+
+    #[test]
+    fn without_a_configuration_a_committed_bin_or_a_uv_script_is_proposed() {
+        let node = found(&[
+            (
+                "servers/notes/package.json",
+                r#"{"name": "@acme/notes", "dependencies": {"@modelcontextprotocol/sdk": "^1"},
+                "bin": {"notes-cli": "./cli.js", "notes": "./server.js"}}"#,
+            ),
+            ("servers/notes/server.js", ""),
+            ("servers/notes/cli.js", ""),
+            ("web/package.json", r#"{"dependencies": {"react": "^19"}, "bin": "x.js"}"#),
+            ("web/x.js", ""),
+        ]);
+        assert_eq!(node.len(), 1);
+        assert_eq!(
+            node[0].inputs,
+            json!({"command": ["node", "server.js"], "directory": "servers/notes"})
+        );
+        let python = found(&[
+            (
+                "pyproject.toml",
+                "[project]\ndependencies = [\"mcp[cli]>=1.2\"]\n[project.scripts]\nnotes-server = \"notes:main\"\n",
+            ),
+            ("uv.lock", ""),
+        ]);
+        assert_eq!(python[0].inputs, json!({"command": ["uv", "run", "notes-server"]}));
+    }
+
+    #[test]
+    fn nothing_is_proposed_without_an_sdk_or_a_runnable_entry_point() {
+        // A client configuration alone isn't a server of the repository's.
+        assert!(
+            found(&[
+                (".vscode/mcp.json", r#"{"servers": {"a": {"command": "node", "args": ["a.js"]}}}"#),
+                ("a.js", "")
+            ])
+            .is_empty()
+        );
+        // A bin that a build makes isn't committed, so nothing runs it.
+        assert!(
+            found(&[(
+                "package.json",
+                r#"{"dependencies": {"@modelcontextprotocol/sdk": "1"}, "bin": "dist/index.js"}"#
+            )])
+            .is_empty()
+        );
+        // `mcp-server-git` isn't the SDK.
+        assert!(
+            found(&[
+                (
+                    "pyproject.toml",
+                    "dependencies = [\"mcp-server-git\"]\n[project.scripts]\na = \"a:main\"\n"
+                ),
+                ("uv.lock", "")
+            ])
+            .is_empty()
+        );
+    }
+
+    #[test]
+    fn each_ecosystems_sdk_and_the_server_manifest_are_signals() {
+        let (files, texts) = project(&[
+            ("go.mod", "require github.com/modelcontextprotocol/go-sdk v1.0.0\n"),
+            ("Cargo.toml", "[dependencies]\nrmcp = { version = \"0.8\" }\n"),
+            (
+                "Server/Server.csproj",
+                r#"<PackageReference Include="ModelContextProtocol" Version="0.4.0" />"#,
+            ),
+            ("pom.xml", "<groupId>io.modelcontextprotocol.sdk</groupId>"),
+            (
+                "server.json",
+                r#"{"$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json"}"#,
+            ),
+            ("requirements.txt", "fastmcp==2.3\n"),
+            ("other/go.mod", "require github.com/example/mcp v1\n"),
+        ]);
+        let found: Vec<String> = signals(&files, &|file| texts.get(file).cloned())
+            .into_iter()
+            .map(|signal| signal.file)
+            .collect();
+        assert_eq!(
+            found,
+            [
+                "Cargo.toml",
+                "Server/Server.csproj",
+                "go.mod",
+                "pom.xml",
+                "requirements.txt",
+                "server.json"
+            ]
+        );
+    }
+}

@@ -151,6 +151,26 @@ cases:
           summary: 'Breaking: `old` was removed.'
     snapshot: snapshots/graphql-by-hand.json
 
+  - name: MCP changes are judged as a client calls the server
+    # The mcp-server built-in's fixture server: a tool added and one removed, a required input
+    # and an optional one added, and a prompt and a resource reworded.
+    before: ../../renderers/api/fixtures/mcp-before.json
+    after: ../../renderers/api/fixtures/mcp-after.json
+    expect:
+      metadata:
+        compatibility:
+          ecosystem: mcp
+          rules: MCP clients' calls by name, with JSON Schema types compared by assignability
+          notices: []
+      changes:
+        - {id: 'tool:list_tags', status: removed, summary: 'Breaking: `list_tags` was removed.'}
+        - {id: 'tool:create_note', status: added, summary: 'Additive: `create_note` was added.'}
+        - id: tool:get_note
+          summary: 'Breaking: Input `format` is now required; calls without it fail.'
+        - id: tool:search_notes
+          summary: 'Additive: Optional input `tag` was added.'
+    snapshot: snapshots/mcp.json
+
   - name: without an ecosystem, only the shared rules apply
     before: ../../renderers/api/fixtures/http-client-v1.json
     after: ../../renderers/api/fixtures/http-client-v2.json
@@ -521,3 +541,24 @@ cases:
           summary: 'Unknown: The declaration changed, and it has no contract facts to classify the change.'
         - id: rust:kit::stop
           summary: 'Unknown: The declaration changed, and it has no contract facts to classify the change.'
+
+  - name: MCP inputs are compared by name, their types by assignability
+    # Inputs are a JSON object, so reordering them changes nothing; an integer is a number.
+    before: fixtures/mcp-rules-before.json
+    after: fixtures/mcp-rules-after.json
+    expect:
+      metadata:
+        compatibility:
+          ecosystem: mcp
+          counts: {breaking: 1, additive: 2, compatible: 0, unknown: 1}
+      changes:
+        - id: tool:search
+          summary: 'Additive: Input `limit` now also accepts `number`.'
+        - id: tool:sort
+          summary: >-
+            Breaking: Input `order` no longer accepts `string` (now `"asc" | "desc"`); It no longer declares
+            structured output (`{count: integer}`); clients reading it fail.
+        - id: prompt:review
+          summary: 'Additive: Argument `style` is now optional; calls may omit it.'
+        - id: resource:notes://index
+          summary: 'Unknown: Its MIME type changed from `text/markdown` to `text/plain`.'

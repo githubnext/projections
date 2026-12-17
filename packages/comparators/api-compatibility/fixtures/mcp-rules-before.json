@@ -1,0 +1,168 @@
+{
+  "protocolVersion": 0,
+  "schema": "api/v0",
+  "metadata": {
+    "ecosystem": "mcp"
+  },
+  "entities": [
+    {
+      "id": "tool:search",
+      "kind": "tool",
+      "label": "search",
+      "data": {
+        "signature": "search(limit?: integer, query: string)",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "limit",
+                  "optional": true,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "integer",
+                    "union": [
+                      {
+                        "text": "integer",
+                        "primitive": "number"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "query",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tool:sort",
+      "kind": "tool",
+      "label": "sort",
+      "data": {
+        "signature": "sort(order: string)",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "order",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "{count: integer}"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "prompt:review",
+      "kind": "prompt",
+      "label": "review",
+      "data": {
+        "signature": "review(diff: string, style: string)",
+        "contract": {
+          "declaration": "function",
+          "term": "prompt",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "diff",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "style",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "messages"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "resource:notes://index",
+      "kind": "resource",
+      "label": "index",
+      "data": {
+        "signature": "notes://index",
+        "description": "Every note.",
+        "contract": {
+          "declaration": "constant",
+          "term": "resource",
+          "visibility": "public",
+          "type": {
+            "text": "text/markdown"
+          }
+        }
+      }
+    }
+  ],
+  "relationships": []
+}

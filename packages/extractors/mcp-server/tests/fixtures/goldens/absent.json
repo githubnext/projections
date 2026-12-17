@@ -1,0 +1,19 @@
+{
+  "entities": [],
+  "metadata": {
+    "ecosystem": "mcp",
+    "limitations": [
+      "The surface is what the server lists when started as the definition says, in the extractor's environment: a server that lists other tools for other settings, users or clients shows only these.",
+      "Only stdio servers are started; a server reached over HTTP isn't.",
+      "Token estimates are of each definition as listed, as compact JSON; a client's own framing of the definitions isn't counted."
+    ],
+    "source": "The server's tools/list, resources/list, resources/templates/list and prompts/list answers"
+  },
+  "missingInputs": [
+    ".mcp.json"
+  ],
+  "presence": "absent",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

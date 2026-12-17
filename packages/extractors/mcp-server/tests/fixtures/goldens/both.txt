@@ -1,0 +1,1 @@
+inputs.command and inputs.configuration both name a server; name one

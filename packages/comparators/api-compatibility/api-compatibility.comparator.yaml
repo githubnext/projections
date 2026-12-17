@@ -26,9 +26,9 @@ checks:
     message: |-
       template('`api-compatibility` compares `api/v0` extractions, not {schema} ones', {'schema': prose.code(before.schema)})
   - assert: |-
-      !has(options.ecosystem) || options.ecosystem == null || options.ecosystem in ['dotnet', 'typescript', 'rust', 'go', 'graphql']
+      !has(options.ecosystem) || options.ecosystem == null || options.ecosystem in ['dotnet', 'typescript', 'rust', 'go', 'graphql', 'mcp']
     message: |-
-      '`options.ecosystem` must be one of `dotnet`, `typescript`, `rust`, `go`, `graphql`, not '
+      '`options.ecosystem` must be one of `dotnet`, `typescript`, `rust`, `go`, `graphql`, `mcp`, not '
       + prose.code(options.ecosystem)
 variables:
   - name: requested
@@ -46,7 +46,7 @@ variables:
       }, declared(after))
   - name: ecosystem
     expression: |-
-      variables.named in ['dotnet', 'typescript', 'rust', 'go', 'graphql'] ? variables.named : null
+      variables.named in ['dotnet', 'typescript', 'rust', 'go', 'graphql', 'mcp'] ? variables.named : null
   - name: notices
     expression: |-
       cond({
@@ -775,7 +775,7 @@ functions:
           dotnetReplaced(before, dotnetNowGenerated(before), 'The compiler now generates it instead of the record writing it by hand'),
       }, [breaks(ecosystem, sharedRemoved(before))])
   changed:
-    params: [{name: ecosystem, values: [dotnet, typescript, rust, go, graphql]}, 'before', 'after']
+    params: [{name: ecosystem, values: [dotnet, typescript, rust, go, graphql, mcp]}, 'before', 'after']
     body: |-
       match(ecosystem, {
         'dotnet': dotnetChanged(before, after),
@@ -783,6 +783,7 @@ functions:
         'rust': rustChanged(before, after),
         'go': goChanged(before, after),
         'graphql': graphqlChanged(before, after),
+        'mcp': mcpChanged(before, after),
       }, [])
   presentation:
     description: |-
@@ -796,7 +797,7 @@ functions:
       : ecosystem == 'dotnet' ? compatible('annotations', 'Only nullable annotations or formatting changed')
       : compatible('presentation', 'Only the presentation of the signature changed')
   rulesName:
-    params: [{name: ecosystem, values: [dotnet, typescript, rust, go, graphql]}]
+    params: [{name: ecosystem, values: [dotnet, typescript, rust, go, graphql, mcp]}]
     body: |-
       match(ecosystem, {
         'dotnet': 'ApiCompat (default mode), reproduced',
@@ -804,6 +805,7 @@ functions:
         'rust': 'Cargo SemVer reference, reproduced',
         'go': 'apidiff, reproduced',
         'graphql': 'graphql-js findBreakingChanges, reproduced',
+        'mcp': "MCP clients' calls by name, with JSON Schema types compared by assignability",
       }, 'Shared rules')
   declared:
     params: ['extraction']
@@ -2007,6 +2009,170 @@ functions:
         narrowed == 'no' || widened == 'no': breaking('property-type',
           typescriptChange(oldType, newType) + '; it is both read and written, so it must stay the same'),
       }, unknown('property-type', typescriptChange(oldType, newType)))
+  # MCP: what a change to a server's surface means for a client that calls it. A tool's inputs, a prompt's
+  # arguments and a resource template's variables are passed by name, never by position, so they are
+  # compared by name; their JSON Schema types compare by assignability over their constituents, as
+  # TypeScript's do. A removed tool, prompt or resource is the shared `removed` rule.
+  mcpChanged:
+    description: >-
+      Findings for a changed tool, prompt, resource or resource template: its inputs and what it
+      returns (or, when they don't explain a change to its schemas, that they changed), its MIME
+      type, its annotations, and its documentation.
+    params: ['before', 'after']
+    body: |-
+      mcpSchemas(before, after, mcpInputs(mcpNoun(after), orElse(parameters(before), []), orElse(parameters(after), []))
+          + mcpReturns(returnsOf(before), returnsOf(after)))
+        + collect({
+          typeText(before) != typeText(after): unknown('mime-type',
+            template('Its MIME type changed from {old} to {new}', {'old': codeOr(typeText(before)), 'new': codeOr(typeText(after))})),
+          listed(before, 'attributes') != listed(after, 'attributes'): compatible('annotations',
+            template('Its annotations changed from {old} to {new}',
+              {'old': mcpList(listed(before, 'attributes')), 'new': mcpList(listed(after, 'attributes'))})),
+        })
+        + mcpDocumentation(before, after)
+  mcpNoun:
+    description: "What a declaration's parameters are called: a tool's inputs, a prompt's arguments, a template's variables."
+    params: ['d']
+    body: "cond({term(d) == 'prompt': 'Argument', term(d) == 'resource-template': 'Variable'}, 'Input')"
+  mcpList:
+    description: 'A list of facts as code spans, or none.'
+    params: ['items']
+    body: "size(items) == 0 ? 'none' : codes(items)"
+  mcpAssignable:
+    description: >-
+      `source ⊑ target` for JSON Schema types as far as their constituents tell, as TypeScript's
+      rules decide it: an integer is a number, and a literal its primitive.
+    params: ['source', 'target']
+    body: 'typescriptAssignable(source, target)'
+  mcpInputs:
+    description: >-
+      Inputs (or arguments, or variables) by name: one now required, removed, added as optional or
+      made optional, and each kept one's type, constraints and default.
+    params: ['noun', 'olds', 'news']
+    variables:
+      - name: oldNames
+        expression: olds.map(p, p.name)
+      - name: newNames
+        expression: news.map(p, p.name)
+      - name: wasRequired
+        expression: olds.filter(p, !p.optional).map(p, p.name)
+      - name: required
+        expression: news.filter(p, !p.optional && !(p.name in variables.wasRequired)).map(p, p.name)
+      - name: removed
+        expression: missing(variables.oldNames, variables.newNames)
+      - name: added
+        expression: news.filter(p, p.optional && !(p.name in variables.oldNames)).map(p, p.name)
+      - name: optionalized
+        expression: news.filter(p, p.optional && p.name in variables.wasRequired).map(p, p.name)
+    body: |-
+      collect({
+        size(variables.required) > 0: breaking('required-parameter-added', template('{noun} {names} {verb} now required; calls without {them} fail',
+          {'noun': noun, 'names': codes(variables.required), 'verb': size(variables.required) == 1 ? 'is' : 'are',
+           'them': size(variables.required) == 1 ? 'it' : 'them'})),
+        size(variables.removed) > 0: breaking('parameter-removed', template('{noun} {names} was removed; calls passing it may fail',
+          {'noun': noun, 'names': codes(variables.removed)})),
+        size(variables.added) > 0: additive('parameter-added', template('Optional {noun} {names} was added',
+          {'noun': noun.lowerAscii(), 'names': codes(variables.added)})),
+        size(variables.optionalized) > 0: additive('parameter-optional', template('{noun} {names} is now optional; calls may omit it',
+          {'noun': noun, 'names': codes(variables.optionalized)})),
+      })
+      + olds.filter(p, p.name in variables.newNames)
+        .map(p, mcpInput(noun, p, news.filter(q, q.name == p.name)[0])).flatten()
+  mcpInput:
+    description: 'One input kept by name: its type, constraints (such as `maximum`) and default.'
+    params: ['noun', 'old', 'new']
+    variables:
+      - name: oldConstraints
+        expression: 'old.?attributes.orValue([])'
+      - name: newConstraints
+        expression: 'new.?attributes.orValue([])'
+      - name: oldDefault
+        expression: 'old.?default.orValue(null)'
+      - name: newDefault
+        expression: 'new.?default.orValue(null)'
+    body: |-
+      (old.type == new.type ? [] : [mcpInputType(mcpAssignable(old.type, new.type), noun, new.name, old.type, new.type)])
+      + collect({
+        variables.oldConstraints != variables.newConstraints: unknown('parameter-constraints',
+          template("{noun} {name}'s constraints changed from {old} to {new}", {'noun': noun, 'name': prose.code(new.name),
+            'old': mcpList(variables.oldConstraints), 'new': mcpList(variables.newConstraints)})),
+        variables.oldDefault != variables.newDefault: compatible('parameter-default',
+          template("{noun} {name}'s default changed from {old} to {new}", {'noun': noun, 'name': prose.code(new.name),
+            'old': shown(variables.oldDefault), 'new': shown(variables.newDefault)})),
+      })
+  mcpInputType:
+    params: ['verdict', 'noun', 'label', 'oldType', 'newType']
+    variables:
+      - name: subject
+        expression: noun + ' ' + prose.code(label)
+      - name: old
+        expression: typeCode(oldType)
+      - name: new
+        expression: typeCode(newType)
+    body: |-
+      match(verdict, {
+        'no': breaking('parameter-narrowed', template('{subject} no longer accepts {old} (now {new})')),
+        'undecided': unknown('parameter-type', template('{subject} changed from {old} to {new}')),
+      }, mcpAssignable(newType, oldType) == 'yes'
+        ? compatible('parameter-type', template('{subject} changed from {old} to {new}, which accept the same values'))
+        : additive('parameter-widened', template('{subject} now also accepts {new}')))
+  mcpReturns:
+    description: >-
+      What a tool returns: content blocks, or the structured output its output schema types. A
+      template returns its MIME type and a prompt messages.
+    params: ['oldReturns', 'newReturns']
+    variables:
+      - name: old
+        expression: typeCode(oldReturns)
+      - name: new
+        expression: typeCode(newReturns)
+    body: |-
+      oldReturns == newReturns ? [] : [cond({
+        textOf(oldReturns) == 'content': additive('output-schema', template('It now declares structured output, {new}')),
+        textOf(newReturns) == 'content': breaking('output-schema',
+          template('It no longer declares structured output ({old}); clients reading it fail')),
+      }, unknown('return-type', template('What it returns changed from {old} to {new}')))]
+  mcpSchemas:
+    description: >-
+      The findings about its inputs and output, or, when there are none though a schema's shape
+      (its schema without its documentation) changed, that it changed in a way the rules don't classify.
+    params: ['before', 'after', 'found']
+    body: |-
+      found + collect({
+        size(found) == 0 && nativeText(before, 'inputShape') != nativeText(after, 'inputShape'):
+          unknown('input-schema', "Its input schema changed in a way the rules don't classify"),
+        size(found) == 0 && nativeText(before, 'outputShape') != nativeText(after, 'outputShape'):
+          unknown('output-schema', "Its output schema changed in a way the rules don't classify"),
+      })
+  mcpDocumentation:
+    description: >-
+      What only informs a client's model: its title, name, description, and the descriptions of
+      its inputs when nothing else about them changed.
+    params: ['before', 'after']
+    variables:
+      - name: old
+        expression: before.item.data
+      - name: new
+        expression: after.item.data
+      - name: inputs
+        expression: |-
+          (variables.old.?inputSchema.orValue(null) != variables.new.?inputSchema.orValue(null)
+            && nativeText(before, 'inputShape') == nativeText(after, 'inputShape'))
+          || (variables.old.?arguments.orValue(null) != variables.new.?arguments.orValue(null)
+            && parameters(before) == parameters(after))
+    body: |-
+      collect({
+        variables.old.?title.orValue(null) != variables.new.?title.orValue(null): compatible('title',
+          template('Its title changed from {old} to {new}',
+            {'old': shown(variables.old.?title.orValue(null)), 'new': shown(variables.new.?title.orValue(null))})),
+        variables.old.?name.orValue(null) != variables.new.?name.orValue(null): compatible('name',
+          template('Its name changed from {old} to {new}',
+            {'old': shown(variables.old.?name.orValue(null)), 'new': shown(variables.new.?name.orValue(null))})),
+        variables.old.?description.orValue(null) != variables.new.?description.orValue(null):
+          compatible('description', 'Its description changed'),
+        variables.inputs: compatible('documentation', template('The descriptions of its {inputs} changed',
+          {'inputs': mcpNoun(after).lowerAscii() + 's'})),
+      })
 classify:
   where: "change.collection == 'entities'"
   variables:

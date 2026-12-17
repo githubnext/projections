@@ -26,6 +26,20 @@ it draws of how many the section holds (`500 of 600`). A section exists only
 when it has declarations. The Changes scope folds within a section, never across
 two, and the 500-row limit and the compact density apply to the whole list.
 
+An MCP server's surface (`metadata.ecosystem: "mcp"`, from `mcp-server`, or
+declarations that are all `tool`, `prompt`, `resource` and `resource-template`
+entities) is drawn by [`mcp-view.tsx`](src/mcp-view.tsx) instead: a kit
+`DataTable` per kind, in a `Group` whose meta totals its estimated tokens
+(`data.tokens.estimate`). Each row's change status is the table's heading status
+(`statusPlacement: 'heading'`), and its columns are the name, a tool's inputs or
+a prompt's arguments (its contract's parameters, `name?: type`, a `ValueList` of
+their changes in a comparison), a resource's or template's URI and MIME type,
+the description (a `ValueList` of lines in a comparison: a word diff of it and
+each other changed field, old and new), the estimated tokens and, in a
+classified diff, the compatibility and its reason ([`mcp.ts`](src/mcp.ts) reads
+the fields). The summary bar counts each kind by its own noun and adds the
+estimated tokens of every definition.
+
 ## Extraction shape
 
 `api/v0` entities, one per declaration. Declaration kinds (`function`, `class`,

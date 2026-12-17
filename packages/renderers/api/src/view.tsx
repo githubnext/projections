@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, stripeAttribute, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import type {RendererControl, RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
+import type {RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
 import {
   changeMark,
   type ChangesScope,
@@ -45,17 +45,11 @@ import type {accepts} from './accepts.js'
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import {useNameCuts} from './name-fit.js'
 import {DeclarationName} from './name-view.js'
+import {apiControls} from './controls.js'
+import {isMcpSurface} from './mcp.js'
+import {McpView} from './mcp-view.js'
 
-/** Offered when the comparison is classified: list only its breaking changes. */
-export const apiControls = [
-  {
-    id: 'breakingOnly',
-    label: 'Breaking only',
-    description: 'Show only declarations whose change breaks consumers',
-    type: 'toggle',
-    default: false,
-  },
-] as const satisfies RendererControl[]
+export {apiControls} from './controls.js'
 
 /** A section's title, with the path prefix its routes share when its compact rows leave it out: `Routes under /api`. */
 function sectionTitle(title: string, prefix: string | undefined): ReactNode {
@@ -241,6 +235,11 @@ function useSectionFolds(
   return {entries, expand, collapse}
 }
 
+/** The API: an MCP server's surface as tables of what it lists (`McpView`), any other API as its declarations. */
+export function ApiView(props: RendererProps<typeof accepts>) {
+  return isMcpSurface(props.model) ? <McpView {...props} /> : <DeclarationsView {...props} />
+}
+
 /**
  * Exported declarations, one row each. In `diff` mode every declaration of
  * both revisions is listed once, in ID order (past the limit, drawing its
@@ -249,7 +248,7 @@ function useSectionFolds(
  * listed, and with highlighting each pane marks its side of the changes. In a
  * comparison every row reserves its status, so status never moves a row.
  */
-export function ApiView(props: RendererProps<typeof accepts>) {
+function DeclarationsView(props: RendererProps<typeof accepts>) {
   const {
     model,
     init,

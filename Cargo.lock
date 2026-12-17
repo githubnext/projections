@@ -1671,6 +1671,8 @@ dependencies = [
  "projections-extractor-kubernetes-resources",
  "projections-extractor-laravel-routes",
  "projections-extractor-laravel-schema",
+ "projections-extractor-mcp",
+ "projections-extractor-mcp-server",
  "projections-extractor-mix-dependencies",
  "projections-extractor-nestjs-di",
  "projections-extractor-nuget-dependencies",
@@ -2128,6 +2130,28 @@ dependencies = [
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-mcp"
+version = "0.8.0"
+dependencies = [
+ "anyhow",
+ "libc",
+ "projections-extractor-sdk",
+ "regex",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-mcp-server"
+version = "0.8.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-mcp",
+ "projections-extractor-sdk",
+ "serde_json",
 ]
 
 [[package]]

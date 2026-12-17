@@ -24,8 +24,9 @@ same way for TypeScript, Rust, Go, Swift, and .NET public APIs, as well as
 Rails, Phoenix and Laravel routes
 ([`rails-routes`](../extractors/rails-routes.md),
 [`phoenix-routes`](../extractors/phoenix-routes.md),
-[`laravel-routes`](../extractors/laravel-routes.md)) and OpenAPI documents
-([`openapi-spec`](../extractors/openapi-spec.md)). Name the built-in
+[`laravel-routes`](../extractors/laravel-routes.md)), OpenAPI documents
+([`openapi-spec`](../extractors/openapi-spec.md)) and the surface of an MCP
+server ([`mcp-server`](../extractors/mcp-server.md)). Name the built-in
 [`api-compatibility`](../../../packages/comparators/api-compatibility/README.md)
 comparator (`"comparator": "api-compatibility"`) to classify each change using
 that ecosystem's compatibility rules.
@@ -51,6 +52,7 @@ Built-in extractors that use it by default:
 | [`laravel-routes`](../extractors/laravel-routes.md)               | `api`                  |
 | [`openapi-spec`](../extractors/openapi-spec.md)                   | `api`                  |
 | [`graphql-schema`](../extractors/graphql-schema.md)               | `api`                  |
+| [`mcp-server`](../extractors/mcp-server.md)                       | `api`                  |
 
 <!-- end generated: extractors -->
 
@@ -115,6 +117,29 @@ in the renderer kit's pill (`HttpMethod`), then its path; a cut name never cuts
 the method. The list caps at 500 declarations with a notice, but always draws
 every change with the declarations containing it, so truncation only drops
 unchanged rows.
+
+### An MCP server's surface
+
+An extraction whose metadata says it is an MCP server's (`ecosystem: "mcp"`, as
+[`mcp-server`](../extractors/mcp-server.md) writes it), or whose declarations
+are all tools, prompts, resources and resource templates, is drawn as a table
+per kind instead: **Tools**, **Prompts**, **Resources** and **Resource
+templates**, in that order, each a titled panel whose header totals the
+estimated tokens of its definitions. A row is a declaration: its name, in
+monospace, with its change at the end of the name's cell (an icon, its words in
+the tooltip, right-aligned so every row's icon forms one column); a tool's
+inputs or a prompt's arguments, one per line as `name?: type`; a resource's or
+template's URI and MIME type; its description; and its **Estimated tokens**. In
+a comparison, a declaration changed in place states every change inline: each
+input or argument added (`+`), removed (`−`) or changed (old struck through, an
+arrow, the new one), a word diff of its description, a line for each other field
+of its definition that changed (its title, annotations or output, old and new)
+and its estimated tokens old and new. With the `api-compatibility` comparator,
+the diff adds a **Compatibility** column: the change's level, its icon and word,
+with the reason under it. Breaking changes come first, and **Breaking only**
+narrows each table to them. The summary bar counts the tools, prompts, resources
+and templates, and the estimated tokens of every definition, with how much they
+grew or shrank.
 
 ## Options
 

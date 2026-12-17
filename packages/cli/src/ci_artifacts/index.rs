@@ -1,11 +1,14 @@
 //! What CI artifacts hold: each verified extraction, and each projection a
 //! run recorded without a document.
 
-use super::{CONTRACT, Origin};
+use super::{CONTRACT, ComparatorCopy, Origin};
 use crate::artifact;
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
-use std::path::Path;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 /// One extraction an artifact holds.
 #[derive(Clone)]
@@ -14,6 +17,7 @@ pub(super) struct Held {
     pub(super) id: String,
     pub(super) digest: String,
     pub(super) document: Value,
+    pub(super) comparator: Option<ComparatorCopy>,
     pub(super) origin: Origin,
 }
 
@@ -31,12 +35,17 @@ pub(super) struct Unproduced {
 /// What the artifacts hold.
 #[derive(Default)]
 pub(super) struct Index {
+    /// Keep failed and unverifiable entries distinct from projections the revision never defined.
+    pub(super) listed: BTreeMap<String, BTreeSet<String>>,
     pub(super) held: Vec<Held>,
     pub(super) unproduced: Vec<Unproduced>,
 }
 
 impl Index {
     pub(super) fn extend(&mut self, other: Index) {
+        for (commit, ids) in other.listed {
+            self.listed.entry(commit).or_default().extend(ids);
+        }
         self.held.extend(other.held);
         self.unproduced.extend(other.unproduced);
     }
@@ -74,10 +83,22 @@ pub(super) fn extractions(directory: &Path, manifest: &Value, origin: &Origin) -
         )
     })?;
     let limit = CONTRACT.import().document_bytes("extraction");
+    let comparators = super::comparators::read(directory, manifest, version)?;
     let mut held = Vec::new();
     let mut unproduced = Vec::new();
     // The commit a run projected; an earlier version's comparison names two, and records no failure by commit.
     let projected = manifest["subject"]["revision"].as_str();
+    if version >= CONTRACT.comparator.since {
+        projected.context("Missing artifact revision")?;
+    }
+    let mut listed = BTreeMap::new();
+    if let Some(commit) = projected {
+        let entries = manifest["projections"].as_array().context("Missing artifact projections")?;
+        listed.insert(
+            commit.to_owned(),
+            entries.iter().filter_map(|entry| entry["id"].as_str().map(str::to_owned)).collect(),
+        );
+    }
     for entry in manifest["projections"].as_array().into_iter().flatten() {
         if let (Some(commit), Some(id), Some(status @ ("not-produced" | "error"))) =
             (projected, entry["id"].as_str(), entry["status"].as_str())
@@ -103,6 +124,19 @@ pub(super) fn extractions(directory: &Path, manifest: &Value, origin: &Origin) -
             continue;
         };
         ensure!(CONTRACT.identifier(id), "Invalid projection ID {id} in {}", manifest_path.display());
+        let comparator = if version >= CONTRACT.comparator.since && entry.get("comparator").is_some() {
+            let path = entry["comparator"].as_str().context("Invalid comparator reference")?;
+            Some(ComparatorCopy {
+                project: manifest["project"].as_str().unwrap_or_default().to_owned(),
+                path: path.to_owned(),
+                bytes: comparators
+                    .get(path)
+                    .with_context(|| format!("Unlisted comparator {path}"))?
+                    .clone(),
+            })
+        } else {
+            None
+        };
         ensure!(
             file == CONTRACT.path(id, "extraction", version),
             "Invalid document path {file} in {}",
@@ -128,6 +162,15 @@ pub(super) fn extractions(directory: &Path, manifest: &Value, origin: &Origin) -
                 continue;
             };
             let revision = &side["provenance"]["revision"];
+            if version >= CONTRACT.comparator.since {
+                if projected != revision["commit"].as_str() {
+                    continue;
+                }
+                ensure!(
+                    artifact::custom_comparator(&side["provenance"]["definition"]).is_some() == comparator.is_some(),
+                    "Invalid comparator reference for {id}"
+                );
+            }
             if revision["kind"] != "commit" || revision["dirty"] != false || side["projection"]["id"] != id {
                 continue;
             }
@@ -136,9 +179,10 @@ pub(super) fn extractions(directory: &Path, manifest: &Value, origin: &Origin) -
                 id: id.to_owned(),
                 digest: side["provenance"]["definitionDigest"].as_str().unwrap_or_default().to_owned(),
                 document: side,
+                comparator: comparator.clone(),
                 origin: origin.clone(),
             });
         }
     }
-    Ok(Index { held, unproduced })
+    Ok(Index { listed, held, unproduced })
 }

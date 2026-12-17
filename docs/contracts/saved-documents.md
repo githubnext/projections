@@ -111,20 +111,22 @@ a single envelope format, the [CI artifact](#ci-artifacts).
 
 The GitHub Action uploads an Actions artifact named `projections` with the
 extractions of the one commit its run projected: `projections.artifact.json`
-(`format: "projections.artifact"`, `version: 1`,
-[schema](../../packages/schemas/schemas/artifact/v1.json)) at its root and one
+(`format: "projections.artifact"`, `version: 2`,
+[schema](../../packages/schemas/schemas/artifact/v2.json)) at its root and one
 saved document per projection at `projections/<id>.json`:
 
 ```json
 {
-  "format": "projections.artifact", "version": 1, "protocolVersion": 0,
-  "producer": {"cli": "projections 0.1.0", "action": "githubnext/projections@v0"},
+  "format": "projections.artifact", "version": 2, "protocolVersion": 0,
+  "producer": {"cli": "projections <version>", "action": "githubnext/projections@v0"},
   "repository": {"provider": "github", "id": 123, "owner": "octo-org", "name": "delivery"},
   "run": {"id": 456, "attempt": 1},
   "subject": {"kind": "pull-request", "number": 42, "base": "<sha>", "head": "<sha>", "revision": "<sha>"},
   "trust": false,
+  "project": "app",
+  "comparators": [{"path": "app/deps.comparator.yaml", "sha256": "<rules-hex>", "bytes": 341}],
   "projections": [
-    {"id": "dependencies", "status": "extracted", "path": "projections/dependencies.json", "sha256": "<hex>"},
+    {"id": "dependencies", "status": "extracted", "path": "projections/dependencies.json", "sha256": "<hex>", "comparator": "app/deps.comparator.yaml"},
     {"id": "test-api-usage", "status": "not-produced", "diagnostics": [{"severity": "error", "code": "BUILD_OUTPUTS_UNAVAILABLE", "path": "", "message": "..."}]},
     {"id": "flags", "status": "error", "title": "Feature flags", "diagnostics": [{"severity": "error", "code": "TRUST_REQUIRED", "path": "", "message": "..."}]}
   ]
@@ -137,9 +139,19 @@ verification document, at `verifications/<id>.json`, and its entry records it:
 or `{"enforcement": "fail", "diagnostics": [...]}` when its rules couldn't be
 enforced.
 
-Each kind of document has its own directory, so no two documents share a path
-whatever the projections' IDs, and every path's file name is an ID and `.json`.
-Where each kind goes, and the limits below, are one contract
+For a custom comparator, `comparator` references a `comparators` entry by
+resolved repository path, even in a nested project. For a nested project,
+`project` records the repository-relative directory used in the definition
+digest so an offline reader can reproduce it. The archive path is
+`comparators/<sha256>.yaml`, derived only from the lowercase SHA-256 of the
+original bytes, not the canonical rules digest. Store each distinct path in the
+list once and each distinct byte sequence on disk once. The list is empty when
+no custom files are used. Only regular files from the projected revision
+qualify; an unreadable file fails its projection. Built-ins need no copy.
+
+Each kind of JSON document has its own directory, so no two documents share a
+path whatever the projections' IDs, and every path's file name is an ID and
+`.json`. Where each kind goes, and the limits below, are one contract
 ([`packages/schemas/src/artifact.ts`](../../packages/schemas/src/artifact.ts),
 also generated as
 [`fixtures/artifact-contract.json`](../../packages/schemas/fixtures/artifact-contract.json))
@@ -156,7 +168,8 @@ commit, as `revision`, with the pull request's `base` and `head` as the event
 reported them, as in the example above. Each projection entry is either a saved
 extraction of `revision` or a projection without a document:
 
-- `extracted`: `{id, status, path, sha256, notices?, verification?}`, the
+- `extracted`:
+  `{id, status, path, sha256, comparator?, notices?, verification?}`, the
   projected commit's saved extraction. `sha256` hashes the document file's
   bytes.
 - `not-produced`: `{id, status, title?, diagnostics, notices?}`, a projection
@@ -187,7 +200,10 @@ Actions wrote, is the same but for where a verification went: beside its
 extraction, at `projections/<id>.verification.json`. That path is also the
 extraction of a projection whose ID ends in `.verification`, and is too long for
 an ID of more than 87 characters, so version 1 gave verifications their own
-directory. Readers still accept version 0 artifacts.
+directory. Readers still accept versions 0 and
+[1](../../packages/schemas/schemas/artifact/v1.json). Neither carries comparator
+files: read those at the corresponding repository revision. Upgrade pinned
+readers before the producer; pre-v2 readers reject v2 manifests.
 
 ### Limits and profiles
 
@@ -195,9 +211,11 @@ How much an artifact may hold is a named profile: the most projections its
 manifest lists, the most files, the largest manifest, the largest document of
 each kind and, optionally, the largest total. The Action checks what it is about
 to upload against its own profile, `writer`, which is everything the CLI imports
-(`cliImport`): at most 60 projections, 121 files, a 1 MiB manifest, a 320 MiB
-extraction and a 32 MiB verification. A destination that accepts less, a hosted
-view say, publishes its own profile as JSON:
+(`cliImport`): at most 60 projections, 181 files including the manifest, a 1 MiB
+manifest, a 320 MiB extraction, a 32 MiB verification and a 1 MiB comparator per
+projection. Each distinct comparator copy counts once toward `files` and
+`totalBytes`. A destination that accepts less, a hosted view say, publishes its
+own profile as JSON:
 
 ```json
 {"projections": 60, "files": 64, "manifestBytes": 262144, "documentBytes": {"extraction": 8388608, "verification": 8388608}, "totalBytes": 25165824}
@@ -224,6 +242,9 @@ part of its identity:
   parent is `head`.
 - Every file in the archive is listed in the manifest with a matching SHA-256,
   and no unlisted files are present.
+- Each custom comparator reference resolves to a listed file of the stated
+  length and digest. The base push run supplies the judge; the pull request's
+  copy is for detecting edits and an explicitly requested head comparison.
 - Every document passes the shared loader (which recomputes extraction digests)
   and describes the manifest's exact clean commit.
 

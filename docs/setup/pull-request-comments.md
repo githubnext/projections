@@ -45,11 +45,12 @@ runs from the event and GitHub's API alone, at most 20 for one base branch run,
 the most recently updated first. Each comparison then runs three jobs, each with
 only the permissions it needs:
 
-1. **compare** (`actions: read`, `contents: read`, `pull-requests: read`) finds
-   the pull request run's artifact (its merge commit) and the base branch's push
-   run's artifact for the commit that merge commit merges into, checks each
-   manifest against the run, repository and commits GitHub reports, and skips a
-   run the pull request has moved on from. It compares each projection's saved
+1. **compare** (`actions: read`, `pull-requests: read`, plus `contents: read`
+   for the workflow's merge-parent checks and legacy comparators) finds the pull
+   request run's artifact (its merge commit) and the base branch's push run's
+   artifact for the commit that merge commit merges into, checks each manifest
+   against the run, repository and commits GitHub reports, and skips a run the
+   pull request has moved on from. It compares each projection's saved
    extractions with
    `projections compare --before-extraction … --after-extraction …`, using the
    newer of the two CLI releases that produced them, and draws each changed
@@ -72,15 +73,12 @@ again before then, the comment says the comparison is out of date: push to the
 pull request or re-run its workflow to compare it with the current base. A pull
 request that changes a projection's definition can't be compared from saved
 extractions, so the comment shows its head alone. A projection with a custom
-comparator is compared with its comparator file as the base commit has it, read
-from the repository through GitHub's API (`contents: read`), never from an
-artifact, which a pull request's run writes; the sandboxed rules interpreter
-runs it, as it does everywhere. So the base's comparator judges the pull
-request, which can't rewrite its own verdict: one that edits the comparator file
-changes the projection's definition, and is shown alone. The path is read from
-the repository's root, so the comment says a projection in a nested project
-(`working-directory`) couldn't be compared: its comparator file isn't in the
-base commit. Custom renderers, which are code, aren't in the artifacts, so each
+comparator uses the verified file from the base branch's push artifact, even for
+a nested project (`working-directory`). The sandboxed rules interpreter runs it.
+A pull request can't rewrite its own verdict: editing the comparator redefines
+the projection, so the comment shows the head alone. For v0/v1 bases only,
+compare reads the path from the repository root at the base commit through
+GitHub's API. Custom renderers, which are code, aren't in the artifacts, so each
 projection is drawn with the built-in renderer for its schema. Because
 `workflow_run` runs the default branch's workflow with the base repository's
 token, and nothing checks out or extracts the pull request, pull requests from
@@ -108,8 +106,9 @@ images at the comment column's width anyway, so lowering it mainly changes the
 full-size image you get when you click one.
 
 To arrange the jobs yourself, use the commands directly, for example
-`githubnext/projections/compare@v0` in a job with `actions: read`,
-`contents: read` and `pull-requests: read`, then
+`githubnext/projections/compare@v0` in a job with `actions: read`, and
+`pull-requests: read` for the current merge. Add `contents: read` for v0/v1
+custom comparators, historical merges or `expected-base`. Then use
 `githubnext/projections/comment@v0` in a job with `pull-requests: write` (and
 `actions: read` outside `workflow_run`, to read the compared run). Each binds
 the pull request an artifact names to the one GitHub associates with the run,

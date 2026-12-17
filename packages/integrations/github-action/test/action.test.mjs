@@ -61,12 +61,12 @@ const cliVersion = existsSync(cli)
       .stdout.trim()
       .replace(/^projections /u, '')
   : JSON.parse(readFileSync(path.join(root, 'packages/cli/package.json'), 'utf8')).version
-// The manifest the Action writes is version 1's, which refers to version 0's shared definitions.
+// The current manifest refers to earlier versions' shared definitions.
 const artifactSchemas = new Ajv2020({strict: true, strictTuples: false})
-for (const version of [0, 1]) {
+for (const version of [0, 1, 2]) {
   artifactSchemas.addSchema(JSON.parse(readFileSync(path.join(root, `packages/schemas/schemas/artifact/v${version}.json`), 'utf8')))
 }
-const validateManifest = artifactSchemas.getSchema('https://schemas.projections.githubnext.com/artifact/v1.json')
+const validateManifest = artifactSchemas.getSchema('https://schemas.projections.githubnext.com/artifact/v2.json')
 const validateVerification = new Ajv2020({strict: true, strictTuples: false}).compile(
   JSON.parse(readFileSync(path.join(root, 'packages/schemas/schemas/verification/v0.json'), 'utf8')),
 )
@@ -426,6 +426,35 @@ const splitOptions = {
   trust: false,
 }
 
+test('shared custom comparators are stored once and counted against both destination limits', () => {
+  const batch = verifiedBatch(['one', 'two'])
+  const resolved = 'nested/shared.comparator.yaml'
+  const bytes = Buffer.from('version: 0\n')
+  for (const item of batch.results) {
+    item.extraction.provenance = {definition: {comparator: '../shared.comparator.yaml'}}
+    item.comparator = {path: resolved, project: 'nested/app', rules: bytes.toString('base64')}
+  }
+  const {manifest, files} = splitBatch(batch, splitOptions)
+  assert.ok(validateManifest(manifest), JSON.stringify(validateManifest.errors))
+  assert.deepEqual(manifest.comparators, [{path: resolved, sha256: sha256(bytes), bytes: bytes.length}])
+  assert.equal(manifest.project, 'nested/app')
+  assert.deepEqual(
+    manifest.projections.map(entry => entry.comparator),
+    [resolved, resolved],
+  )
+  assert.deepEqual(files.get(`comparators/${sha256(bytes)}.yaml`), bytes)
+  assert.equal(files.size, 6)
+  const total = [...files.values()].reduce((sum, file) => sum + file.length, 0)
+  for (const limits of [{files: 5}, {totalBytes: total - 1}]) {
+    assert.throws(
+      () => splitBatch(batch, {...splitOptions, profile: {name: 'small', limits: {...writerProfile, ...limits}}}),
+      /exceeds the artifact profile/u,
+    )
+  }
+  for (const item of batch.results) delete item.comparator
+  assert.equal(splitBatch(batch, splitOptions).manifest.version, 1)
+})
+
 test("every document has its role's own path, whatever the IDs, in either order, within the manifest grammar", () => {
   const long = ['x'.repeat(87), 'y'.repeat(88), 'z'.repeat(100)]
   for (const ids of [
@@ -434,7 +463,7 @@ test("every document has its role's own path, whatever the IDs, in either order,
   ]) {
     const {manifest, files} = splitBatch(verifiedBatch(ids), splitOptions)
     assert.equal(validateManifest(manifest), true, JSON.stringify(validateManifest.errors))
-    assert.equal(manifest.version, 1)
+    assert.equal(manifest.version, 2)
     // A manifest and two documents per projection, none replacing another.
     assert.equal(files.size, 1 + ids.length * 2)
     for (const entry of manifest.projections) {

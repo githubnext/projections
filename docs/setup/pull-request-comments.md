@@ -98,6 +98,12 @@ command's input of the same name. The workflow passes `html` and
 several pull requests, one comparison's), and compare's `cli-path` output names
 the CLI it installed, for later steps of its job.
 
+**In the Artifacts tab.** With `pr-artifacts: true`, the workflow also publishes
+each projection the pull request changes as a
+[pull request artifact](pull-request-artifacts.md), an interactive viewer in the
+pull request's **Artifacts** tab, and the comment links each one. The comment
+and its images stay as they are.
+
 **Image width.** Each image hugs what it draws, up to the CLI's limit of 4000
 CSS pixels. `max-width` (an input of the workflow and of the compare command)
 caps it, in CSS pixels, scaling wider content down to fit; the workflow's

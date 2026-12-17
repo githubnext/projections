@@ -1,0 +1,176 @@
+# Pull request artifacts
+
+A pull request artifact is a Markdown or HTML document attached to a pull
+request. GitHub lists a pull request's artifacts in its **Artifacts** tab, so
+reports, diagrams and other evidence for reviewers stay together instead of
+spreading across comments. Artifacts are new: GitHub's
+[pull request artifacts reference](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts)
+explains them and the ways to publish one.
+
+Pull request artifacts are in public preview. A reader sees the **Artifacts**
+tab only after turning on the preview for their own account: in the upper-right
+corner of any page, click your profile picture, then **Feature preview**, then
+**Pull Request Artifacts** and **Enable**.
+
+Projections can publish each projection a pull request changes as an artifact:
+an interactive viewer of what changed, in the **Artifacts** tab, as well as the
+[pull request comment](pull-request-comments.md). It's off by default. Turned
+on, the comment and its images stay as they are, so a reviewer who hasn't turned
+on the preview sees what they saw before.
+
+## What a reader sees
+
+Each projection the pull request changes gets one artifact, named
+`projections.<id>` (`projections.api-routes`, say). The comment links each one
+under its projection's images: **Open in the Artifacts tab** to explore it
+interactively.
+
+The artifact is the Projections viewer, in GitHub's look, light or dark with the
+reader's system, with the selected item's details docked beside the view. It's
+drawn with the same built-in renderer as the comment's images. It opens in one
+step: a still of the view, drawn when the comparison was made, holds the place
+where the view will draw and fades into it, with no loading screen between.
+Where the page's scripts can't run, that still and the list of changes show
+instead.
+
+The page presents the comparison as the workflow saved it. It carries no
+comparator and compares nothing again in the browser, so it shows exactly what
+the comment reports. When the pull request changes a projection's definition,
+the page shows the head alone, as the comment does.
+
+Each artifact is tied to the head commit it compares, so readers can tell which
+version of the pull request it describes. As the pull request changes, each run
+updates the artifacts. Once a projection stops changing, its artifact is
+removed.
+
+## Turn it on
+
+Start from the workflow in [Pull request comments](pull-request-comments.md) and
+give the pull request workflow `pr-artifacts: true`:
+
+```yaml
+# .github/workflows/projections-pull-request.yml
+name: Projections pull request
+on:
+  workflow_run:
+    workflows: [Projections] # the name of the workflow that runs the Action
+    types: [completed]
+concurrency:
+  # A pull request's newer run supersedes its older one; each base branch commit's run is compared on its own.
+  group: projections-pull-request-${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.head_sha || format('{0}-{1}', github.event.workflow_run.head_repository.full_name, github.event.workflow_run.head_branch) }}
+  cancel-in-progress: ${{ github.event.workflow_run.event == 'pull_request' }}
+permissions: {}
+jobs:
+  pull-request:
+    uses: githubnext/projections/.github/workflows/pull-request.yml@v0
+    permissions:
+      actions: read # compare: the runs and their artifacts
+      contents: write # publish: the images, on projections-snapshots
+      pull-requests: write # comment and artifacts
+    with:
+      pr-artifacts: true
+```
+
+It needs no permission the comment doesn't already have. The compare job writes
+a page for each projection it draws into the comparison, and the comment job
+publishes them with the artifact command, which needs only
+`pull-requests: write`, before it comments, so the comment links them.
+
+The pages need the CLI's `--pr-artifact`, from Projections 0.8.0. Compare uses
+the newer of the two releases that projected the pull request and its base, so
+the Action at `@v0` is enough. With an older CLI, compare warns that it couldn't
+write the pages, and the comment comes without them.
+
+## Arrange the jobs yourself
+
+Without the pull request workflow, wire the three commands in your own
+`workflow_run` workflow:
+
+1. Give the compare command `pr-artifacts: true`.
+2. Run the artifact command, `githubnext/projections/artifact@v0`, in a job with
+   `pull-requests: write`. It downloads the comparison artifact from the run,
+   publishes its pages, and lists what it published in its `artifacts` output.
+3. Give that output to the comment command's `pr-artifacts` input, so the
+   comment links each artifact.
+
+For example:
+
+```yaml
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pull-requests: read
+    outputs:
+      skip: ${{ steps.compare.outputs.skip }}
+      artifact-url: ${{ steps.compare.outputs.artifact-url }}
+    steps:
+      - id: compare
+        uses: githubnext/projections/compare@v0
+        with:
+          pr-artifacts: true
+  comment:
+    needs: compare
+    if: needs.compare.outputs.skip == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - id: artifact
+        uses: githubnext/projections/artifact@v0
+      - uses: githubnext/projections/comment@v0
+        with:
+          artifact-url: ${{ needs.compare.outputs.artifact-url }}
+          pr-artifacts: ${{ steps.artifact.outputs.artifacts }}
+```
+
+Keep compare in a job of its own, without write permissions, as here: only the
+job that publishes needs `pull-requests: write`. The artifact command also needs
+`actions: read` when the run it compared isn't the one that triggered the
+workflow (a base branch run's completion, say), to read that run, as the comment
+command does.
+
+The artifact command only updates and removes artifacts whose names start with
+its `prefix` (by default `projections`) and that its `creator` published (by
+default `github-actions[bot]`, the workflow's own token). Give each Projections
+workflow that publishes to the same pull requests a prefix of its own. Each
+input is in the
+[GitHub Action reference](../reference/github-action.md#artifact).
+
+## What's left out
+
+- **Custom renderers.** A custom renderer is repository code, and code isn't
+  published in an artifact, so the page draws each projection with the built-in
+  renderer for its schema, as the comment's images are.
+- **Large pages.** GitHub takes an artifact of up to 16 MiB. A page larger than
+  that isn't published, and the compare and artifact commands warn which one;
+  the comment still shows that projection's images.
+- **Projections the comment doesn't draw.** Pages are written for the
+  projections compare draws, at most 20 a comparison, the same ones the comment
+  shows.
+- **Pull requests that change nothing.** A pull request that changes no
+  projection gets no artifacts.
+
+The artifact command only removes an artifact after a complete comparison of the
+pull request's current head. A failed, partial or superseded run, or one still
+waiting for its base branch's run, leaves the artifacts as they are.
+
+## Security
+
+Make the comparison where the pull request's code can't reach it. A pull request
+controls its own `pull_request` workflow, a fork's included, so whatever that
+run uploads, the pull request chose: a comparison made there could be any HTML
+at all, and the artifact command would publish it under the workflow's account.
+So run compare in the `workflow_run` workflow, from the default branch, as the
+pull request workflow does, and never in the pull request's own run. The pages
+are then the CLI's own, made from the pull request's extractions. The pull
+request's code (its custom extractors) runs only in its `pull_request` run,
+which has no write token.
+
+The artifact command still checks what it reads from the comparison. The
+comparison must be of the run that triggered it, at the head the pull request is
+still at. Each name must use only the characters GitHub allows, with the
+command's prefix. Each page must match the SHA-256 the comparison's index lists
+and fit GitHub's size limit. GitHub previews each page in a sandboxed frame with
+no network access.

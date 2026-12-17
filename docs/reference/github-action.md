@@ -159,7 +159,7 @@ Every input is optional.
 
 ## artifact
 
-Publish each projection the compare command's comparison changes as a pull request artifact, in the pull request's Artifacts tab: its pr-artifacts page (compare with pr-artifacts), named <prefix>.<id> and tied to the compared head, updated on each run, and removed once the pull request no longer changes that projection. Skips a run the pull request has moved on from. Needs pull-requests: write, and nothing else.
+Publish each projection the compare command's comparison changes as a pull request artifact, in the pull request's Artifacts tab: its pr-artifacts page (compare with pr-artifacts), named <prefix>.<id> and tied to the compared head, updated on each run, and removed once the pull request no longer changes that projection. Skips a run the pull request has moved on from. Needs pull-requests: write, and nothing else. See [Pull request artifacts](../setup/pull-request-artifacts.md).
 
 ```yaml
 - uses: githubnext/projections/artifact@v0

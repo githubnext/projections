@@ -17,6 +17,8 @@ the comment's job, which has that permission already; give comment its
 `artifacts` output (`pr-artifacts`) so the comment links each artifact. Readers
 see the Artifacts tab once they turn on the Pull Request Artifacts feature
 preview; the comment and its images stay the default.
+[Pull request artifacts](../docs/setup/pull-request-artifacts.md) explains what
+readers see and how to turn it on.
 
 ## Security
 

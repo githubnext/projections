@@ -15,7 +15,10 @@ to the next page you're likely to need.
    see [the VS Code extension](setup/install.md#the-vs-code-extension).
 2. [Build your first projection](setup/first-projection.md) for something unique
    to your codebase, then [add Projections to CI](setup/ci.md) using the GitHub
-   Action.
+   Action. To show reviewers what a pull request changes, add
+   [pull request comments](setup/pull-request-comments.md), and
+   [pull request artifacts](setup/pull-request-artifacts.md) for an interactive
+   viewer in the pull request's **Artifacts** tab.
 3. [Run projections locally](runner.md) to learn every CLI workflow, including
    `explore`, `show`, `compare`, `check`, image export, and the GitHub CLI
    extension.

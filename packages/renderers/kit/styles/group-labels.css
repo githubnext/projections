@@ -9,19 +9,23 @@
   pointer-events: none;
 }
 /*
- * Its halo: the heading again, its letters stroked and its icon spread, in the ground its boundary draws there: the
- * stage, then each boundary's tint round it, in its change's soft hue at its emphasis.
+ * Its halo: the ground its boundary draws there (the stage, then each boundary's tint round it, in its change's soft
+ * hue at its emphasis), each painted through one mask in the heading's shape, its letters stroked and its icon spread.
  */
 .pk-group-halo {
   --pk-halo: var(--stage);
+  fill: var(--pk-halo);
+}
+.pk-group-halo-shape {
+  --pk-halo: #fff;
   color: var(--pk-halo);
 }
-/* Its letters take the halo inline (`GroupHeading`), over a removed heading's muted paint. */
-.pk-group-halo tspan {
+/* Its letters take the mask's paint inline (`GroupHeading`), over a removed heading's muted paint. */
+.pk-group-halo-shape tspan {
   fill: inherit;
   stroke: inherit;
 }
-.pk-group-halo .node-icon {
+.pk-group-halo-shape .node-icon {
   color: inherit;
 }
 .pk-group-halo.added {

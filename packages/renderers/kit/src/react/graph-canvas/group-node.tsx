@@ -11,7 +11,7 @@ import {cardIconRoom, hasIcon} from '../../card-icons.js'
 import {groupCard, groupLabelHalo} from '../../constants/react.js'
 import {labelGrounds} from '../../graph-canvas/label-grounds.js'
 import {useFilteredWith} from './filtered-with.js'
-import {useRef, type CSSProperties} from 'react'
+import {useId, useRef, type CSSProperties} from 'react'
 import type {Drawing} from './drawing.js'
 import {surfaceMark} from '../../surfaces.js'
 import {isDrawn} from '../../policy/emphasis.js'
@@ -88,7 +88,7 @@ const haloFilter = 'pk-group-label-halo'
 function groundStyle(emphasis: number): CSSProperties & Record<'--pk-ground-emphasis', number> {
   return {'--pk-ground-emphasis': emphasis}
 }
-/** A halo's letters: filled and stroked in its layer's ground (`--pk-halo`), inline, so no text style paints over it. */
+/** A halo's letters: filled and stroked in its mask's paint (`--pk-halo`), inline, so no text style paints over it. */
 const haloText = {
   strokeWidth: 2 * groupLabelHalo,
   strokeLinejoin: 'round',
@@ -97,7 +97,7 @@ const haloText = {
 
 /**
  * A boundary's heading at its top-left: its icon, then its kind and name. As a `halo`, its letters are stroked and its
- * icon spread `groupLabelHalo` past their edges, in the color of the layer it is drawn in.
+ * icon spread `groupLabelHalo` past their edges, to be the shape of its mask (`GroupLabels`).
  */
 function GroupHeading({node, drawing, halo = false}: {node: TransitionNode; drawing: Drawing; halo?: boolean}) {
   const {props, diff, kindOf} = drawing
@@ -121,7 +121,9 @@ function GroupHeading({node, drawing, halo = false}: {node: TransitionNode; draw
 /**
  * The boundaries' headings, drawn over the relationships and under the cards, so a line crosses a boundary's dotted
  * outline but passes behind its words: each heading stands on a halo of the ground its boundary draws there (the
- * stage, then the tint of each boundary round it and its own, `labelGrounds`), so there is no box round it. Each moves
+ * stage, then the tint of each boundary round it and its own, `labelGrounds`), so there is no box round it. The halo's
+ * shape (its letters stroked, its icon spread) is drawn once, as a mask, and each ground painted through it once, so a
+ * translucent tint (a dark theme's) isn't laid twice where the letters' strokes overlap. Each moves
  * and fades with its boundary, takes its change mark and recedes with it under the host's filter. The layer takes no
  * pointer events: the heading under it (`pk-group-heading-hit`), unseen, is the boundary's to point at and select.
  */
@@ -135,6 +137,8 @@ export function GroupLabels({
   holding: ReadonlySet<string>
 }) {
   const layer = useRef<SVGGElement>(null)
+  // Each canvas's masks are its own: a page may draw several canvases (a side-by-side comparison's panes).
+  const masks = useId().replaceAll(/[^\w-]/gu, '')
   // Each heading recedes with its boundary, and each tint under it with the boundary it is drawn in.
   useFilteredWith(layer, '[data-label-of], [data-ground-of]', (piece, svg) => {
     const id = piece.getAttribute('data-ground-of') ?? piece.getAttribute('data-label-of') ?? ''
@@ -150,23 +154,34 @@ export function GroupLabels({
           <feMorphology operator="dilate" radius={groupLabelHalo} />
         </filter>
       </defs>
-      {groups.map(node => {
+      {groups.map((node, index) => {
         const emphasis = props.emphasis(node)
+        const shape = `${haloFilter}-${masks}-${index}`
+        // The halo's grounds cover the boundary, painted only through its heading's halo.
+        const ground = {
+          x: node.x - node.width / 2,
+          y: node.y - node.height / 2,
+          width: node.width,
+          height: node.height,
+          mask: `url(#${shape})`,
+        }
         return (
           <g key={node.id} className="pk-group-label" data-label-of={node.id} opacity={node.opacity} {...mark(node, emphasis)}>
-            <g className="pk-group-halo">
-              <GroupHeading node={node} drawing={drawing} halo />
-            </g>
-            {labelGrounds(node, groups, props.emphasis, holding).map(ground => (
-              <g
-                key={ground.of}
-                className={`pk-group-halo ${ground.change}`}
-                data-ground-of={ground.of}
-                opacity={ground.opacity}
-                style={groundStyle(ground.emphasis)}
-              >
+            <defs>
+              <mask id={shape} className="pk-group-halo-shape" style={{maskType: 'alpha'}}>
                 <GroupHeading node={node} drawing={drawing} halo />
-              </g>
+              </mask>
+            </defs>
+            <rect className="pk-group-halo" {...ground} />
+            {labelGrounds(node, groups, props.emphasis, holding).map(tint => (
+              <rect
+                key={tint.of}
+                className={`pk-group-halo ${tint.change}`}
+                data-ground-of={tint.of}
+                opacity={tint.opacity}
+                style={groundStyle(tint.emphasis)}
+                {...ground}
+              />
             ))}
             <GroupHeading node={node} drawing={drawing} />
           </g>

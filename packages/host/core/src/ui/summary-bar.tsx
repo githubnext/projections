@@ -430,19 +430,15 @@ function SummaryBarContent({
   const sentence = figuresSentence(figures, p.comparing, undefined, p.presence)
   const lead = presenceLabel(p.presence)
   const rules = verificationFitKey(p)
-  const fitted = useSummaryFit(
-    bar,
-    figures.length,
-    `${sentence}|${within}|${regenerated}|${rules}|${p.comparing}|${p.scope === 'changes' ? (scopeHiddenShort(p.scopeHidden) ?? '') : ''}`,
-    room,
-  )
+  const hiding = p.scope === 'changes' ? (scopeHiddenShort(p.scopeHidden) ?? '') : ''
+  const fitted = useSummaryFit(bar, figures.length, `${sentence}|${within}|${regenerated}|${rules}|${p.comparing}|${hiding}`, room)
   // A static medium (an image) can't open the "…" popover: its bar wraps, showing every figure.
   const still = p.medium === 'static'
   const wrapping = wrap || still
   const shown = wrapping ? figures.length : fitted
   const list = useRef<HTMLUListElement>(null)
   // Wrapping, the figures that start a row drop their separators, after a break that keeps them there.
-  const rowStarts = useSummaryRowStarts(list, room ?? bar, wrapping, `${sentence}|${p.scope}|${scopeHiddenShort(p.scopeHidden)}`)
+  const rowStarts = useSummaryRowStarts(list, room ?? bar, wrapping, `${sentence}|${p.comparing}|${hiding}`)
   const hidden = figures.slice(shown)
   // Without a foot to open against, the popover opens above the "…" and the legend's band (`bandAnchor`), read when placed.
   const band = useRef({getBoundingClientRect: () => bandAnchor(bar.current)})

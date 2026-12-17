@@ -249,7 +249,7 @@ const deploymentColumns: DataTableColumn<Deployment>[] = [
 ]
 
 export const ColumnLayout: Story = {
-  name: 'Columns that share a width, centred, on a surface and after a divider',
+  name: 'Columns that share a width, centred, tinted and after a divider',
   render: () => (
     <KitPanels
       views={views}

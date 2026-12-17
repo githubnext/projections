@@ -14,10 +14,17 @@ scrubSuite([
   emptiedBoundaries(),
   capabilityUnits(),
   // aspire-app-model's goldens: an AppHost boundary that gains ordering, with references and waits across it.
-  {name: 'aspire app model', renderer: 'architecture', before: fixture('aspire-before'), after: fixture('aspire-after')},
+  {
+    name: 'aspire app model',
+    scenario: 'aspire-ordering',
+    renderer: 'architecture',
+    before: fixture('aspire-before'),
+    after: fixture('aspire-after'),
+  },
   // go-request-flows's goldens: a new route, and an order handler that newly calls a payments client.
   {
     name: 'go request flows',
+    scenario: 'go-request-flows',
     renderer: 'architecture',
     before: fixture('go-request-flows-before'),
     after: fixture('go-request-flows-after'),

@@ -1,8 +1,62 @@
+import type {EdgeMeasurement} from './edges.js'
 import type {FrameMeasurement} from './frame.js'
+
+/** An edge drawn at least this opaque is drawn in full. */
+const fullyDrawn = 0.999
+
+/**
+ * Relationships a scenario is known to drop mid-move, by scenario name then edge key, each with its reason
+ * (`known-fades.json`): a card's own move carries it across the route's course, so no route between the same ports
+ * stays clear of it and the transition fades the route instead. The list only shrinks: a listed edge that is drawn in
+ * full throughout fails the check, so a fix must take it off.
+ */
+export type KnownFades = Readonly<Record<string, string>>
+
+/**
+ * A relationship drawn in full between the same two cards at progress 0 and 1 is drawn in full in every frame in
+ * between, however its route changes as the cards move: it never fades out on one route and in on another. One whose
+ * cards or presence change is exempt. Edges are matched by their key (`data-edge-key`, or a database's
+ * `data-link-key`) and their two cards. An edge in `known` may drop; one that no longer does is reported, so the list
+ * only shrinks.
+ */
+/** A scrubbed frame's progress and the relationships it draws (`measureEdges`). */
+export interface EdgeFrame {
+  progress: number
+  edges: readonly EdgeMeasurement[]
+}
+
+export function droppedEdges(frames: readonly EdgeFrame[], known: KnownFades = {}): string[] {
+  const identity = (edge: EdgeMeasurement) => JSON.stringify([edge.id, edge.from, edge.to])
+  const full = (frame: EdgeFrame | undefined) => new Set((frame?.edges ?? []).filter(edge => edge.opacity >= fullyDrawn).map(identity))
+  const start = full(frames.find(frame => frame.progress === 0)),
+    end = full(frames.find(frame => frame.progress === 1))
+  const drawnAtStart = new Map((frames.find(frame => frame.progress === 0)?.edges ?? []).map(edge => [identity(edge), edge]))
+  const kept = [...start].flatMap(key => {
+    const edge = drawnAtStart.get(key)
+    return edge && end.has(key) ? [{key, edge}] : []
+  })
+  const failures: string[] = []
+  const dropping = new Set<string>()
+  for (const frame of frames) {
+    const drawn = new Map(frame.edges.map(edge => [identity(edge), edge.opacity]))
+    for (const {key, edge} of kept) {
+      const opacity = drawn.get(key) ?? 0
+      if (opacity >= fullyDrawn) continue
+      dropping.add(edge.id)
+      if (!Object.hasOwn(known, edge.id)) {
+        failures.push(`${frame.progress}: dropped edge ${edge.id} (${edge.from} → ${edge.to}) at opacity ${opacity.toFixed(3)}`)
+      }
+    }
+  }
+  for (const id of Object.keys(known)) {
+    if (!dropping.has(id)) failures.push(`known drop ${id} is drawn in full throughout: take it off known-fades.json`)
+  }
+  return failures
+}
 
 /**
  * Checks a dense scrub (forward then backward over the same values): no
- * per-frame issues, the same framing throughout, neutral endpoints, and the
+ * per-frame issues, the same framing throughout, neutral endpoints, the
  * same frame at a progress whichever way it was reached.
  */
 export function scrubFailures(frames: readonly FrameMeasurement[]): string[] {

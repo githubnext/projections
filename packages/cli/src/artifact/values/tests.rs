@@ -231,4 +231,9 @@ fn a_built_ins_conventions_are_checked_when_its_definition_loads() {
     .unwrap_err();
     assert_eq!(error_pointer(&error).as_deref(), Some("/inputs/conventions"));
     assert!(error.to_string().contains("`repository-map` reads no conventions yet"), "{error}");
+    // An upstream built-in's too, at its place in the definition.
+    let error = validate_definition(&json!({"id": "x", "renderer": "graph",
+        "extractor": {"command": ["node", "x.mjs"], "upstream": {"map": {"extractor": "repository-map", "inputs": {"conventions": {}}}}}}))
+    .unwrap_err();
+    assert_eq!(error_pointer(&error).as_deref(), Some("/extractor/upstream/map/inputs/conventions"));
 }

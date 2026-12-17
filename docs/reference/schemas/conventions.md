@@ -12,6 +12,8 @@ definitions into [`packages/schemas/schemas/conventions/v0.json`](../../../packa
 | `fields` | [`fields`](#fields) |  |  |
 | `naming` | [`naming`](#naming) |  |  |
 
+No other properties are allowed.
+
 ## Definitions
 
 ### `hook`

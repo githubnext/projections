@@ -123,7 +123,7 @@ pub fn validate_definition(value: &Value) -> Result<Value> {
         let inputs = parse(&serde_json::to_string(inputs)?)?;
         object(&inputs, "inputs")?;
         if let Some(id) = result["extractor"].as_str() {
-            super::builtin_inputs::check(id, &inputs)?;
+            super::builtin_inputs::check(id, &inputs, "")?;
         }
         result["inputs"] = inputs;
     }

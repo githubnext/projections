@@ -117,7 +117,7 @@ impl Rule {
                     Ok(Value::Null) => Ok(name.as_str().unwrap_or_default().to_owned()),
                     Ok(other) => {
                         let mut problems = Problems::default();
-                        problems.push(NAME, format!("A naming hook returns a nonempty string or null, not {other}"));
+                        problems.push(hook.path(), format!("A naming hook returns a nonempty string or null, not {other}"));
                         Err(problems)
                     }
                     Err(failure) => {
@@ -285,6 +285,11 @@ mod tests {
         let hook = Rule::hook("logical.endsWith('Audit') ? 'audit_' + name : null", &environment).unwrap();
         assert_eq!(hook.apply("OrderAudit", "order_audits", &meter).unwrap(), "audit_order_audits");
         assert_eq!(hook.apply("Order", "orders", &meter).unwrap(), "orders");
+        // A hook that returns an empty name fails where it is written.
+        let mut problems = Problems::default();
+        let naming = read(&json!({"tables": {"name": "''"}}), "/naming", &ALL, &environment, &mut problems);
+        let failure = naming.tables.unwrap().apply("Order", "orders", &meter).unwrap_err();
+        assert_eq!(failure.0[0].pointer, "/naming/tables/name");
     }
 
     #[test]

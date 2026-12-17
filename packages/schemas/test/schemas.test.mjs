@@ -382,6 +382,7 @@ test('the conventions schema takes the shared sections, and rejects an unknown o
   assert.equal(validate('conventions', {fields, naming: {tables: {prefix: 'shop_'}, columns: {case: 'snake'}}}), true)
   assert.equal(validate('conventions', {naming: {tables: {name: "logical + '_x'"}}}), true)
   assert.equal(validate('conventions', {naming: {views: {prefix: 'v_'}}}), false)
+  assert.equal(validate('conventions', {fiedls: {}}), false)
   assert.equal(validate('conventions', {naming: {tables: {prefix: 'a_', name: 'name'}}}), false)
   assert.equal(validate('conventions', {naming: {tables: {case: 'kebab'}}}), false)
   assert.equal(validate('conventions', {naming: {tables: {}}}), false)

@@ -126,7 +126,7 @@ export const NamingSchema = define(
 export const ConventionsSchema = define(
   document,
   undefined,
-  Type.Object(
+  Closed(
     {fields: Type.Optional(fields('fields')), naming: Type.Optional(NamingSchema)},
     {
       description:

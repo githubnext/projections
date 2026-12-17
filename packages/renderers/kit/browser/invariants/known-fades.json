@@ -1,4 +1,5 @@
 {
+  "$schema": "./known-fades.schema.json",
   "$comment": [
     "Relationships known to fade mid-move: drawn in full between the same two cards at both ends of an animation but not in every frame between (droppedEdges in scrub.ts). Keyed by scenario (`<renderer",
     "package directory>/<scenario id>`, the id in that package's scenarios.json, or `kit/<name in kebab case>` for one of the kit's own scrubSuite pairs) then the edge key as drawn (`data-edge-key`, or a",

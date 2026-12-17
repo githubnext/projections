@@ -477,6 +477,8 @@ The shared vocabulary (`iconNames`) covers:
   `settings`, `agent`, `replace`, `redeploy`, `import`, `read`, `blocked`, and
   `varied` (drawn in neutral text color beside a change status when a volatile
   value shifted beyond tolerance).
+- **Marks**, answers in a table's cells and legend, drawn bare beside a word:
+  `check` (yes), `search` (found by searching) and `x` (no).
 - **Subjects** (`subjectIconNames`: what kind of thing a section holds or a card
   is, shown before a section's title or a card's kind word, never in its place):
   `host` (a service, app or server, or the nodes a system runs on), `policy`,
@@ -499,11 +501,11 @@ percent-encoded SVG data URL (`url("data:image/svg+xml,…")`, up to
 Lucide glyphs; the subjects follow the metaphors of GitHub's Octicons in
 Lucide's drawing, so a GitHub-styled host can send Octicons in their place.
 
-Change kinds, planned actions, and `breaking` (`badgeIconNames`) are rendered as
-badges—a solid disc with the glyph cut out—while every other icon is an outline
-glyph. Because of that distinction, a secondary note after a change status (such
-as a comparator's "Scope changed" note) should always use an outline icon rather
-than a change-kind badge.
+Change kinds, planned actions, `breaking` and the marks (`badgeIconNames`) are
+rendered as badges—a solid disc with the glyph cut out—while every other icon is
+an outline glyph. Because of that distinction, a secondary note after a change
+status (such as a comparator's "Scope changed" note) should always use an
+outline icon rather than a change-kind badge.
 
 Badge glyphs are authored directly by the SDK and stay identical across hosts
 (both the default UI and VS Code pass them through untouched), because scaling
@@ -535,14 +537,16 @@ glyph. Give the element explicit dimensions and a `currentColor` background;
 unknown icon names render nothing.
 
 Icons the SDK draws itself (`variantIconNames`: change kinds, version changes,
-planned actions, `breaking`) come in three variants (`iconVariants`): `filled`,
-the default badge; `outline`, the glyph in a ring at the outline icons' stroke;
-and `bare`, a second glyph set on Lucide's grid (`bareIconValues`) that matches
-the Lucide icons beside it. Ask with `data-icon-variant="bare"`, the kit's
-`<Icon variant>` and `<SvgIcon variant>`, or `iconMaskStyle(name, variant)`;
-other icons ignore it. Hosts can replace the ring (`--projections-icon-ring`)
-and bare glyphs (`--projections-icon-<name>-bare`). Summary bars draw their
-facts' icons bare; a card's status keeps its filled badge.
+planned actions, `breaking` and the marks) come in three variants
+(`iconVariants`): `filled`, the default badge; `outline`, the glyph in a ring at
+the outline icons' stroke (`outlineIconValues`); and `bare`, a second glyph set
+on Lucide's grid (`bareIconValues`) that matches the Lucide icons beside it. Ask
+with `data-icon-variant="bare"`, the kit's `<Icon variant>` and
+`<SvgIcon variant>`, or `iconMaskStyle(name, variant)`; other icons ignore it.
+Hosts can replace the ring (`--projections-icon-ring`), outline glyphs
+(`--projections-icon-<name>-outline`) and bare glyphs
+(`--projections-icon-<name>-bare`). Summary bars draw their facts' icons bare; a
+card's status keeps its filled badge.
 
 By default, the SDK ships Lucide icons (ISC) alongside its badge glyphs. Hosts
 with their own icon set swap in their outline icons—VS Code supplies codicons—so

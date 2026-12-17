@@ -243,6 +243,8 @@ export const hexRadix = 16
 
 /** The badges' box, in its own units: 24 square, its disc's centre at (12, 12). */
 export const badgeBox = 24
+/** A computed view box's numbers are rounded to this fraction of a unit, so the SVG stays short and the same everywhere. */
+export const viewBoxPrecision = 10_000
 /** The one arrow, pointing right: a shaft 9 long and a head whose legs reach 3.5 back and out. */
 export const arrowRight: readonly (readonly (readonly [number, number])[])[] = [
   [

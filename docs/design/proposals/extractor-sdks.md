@@ -614,7 +614,8 @@ gatherer:
   relationships refer to its entities. A property names its entity, and a
   location names what it locates, so a new kind can say more about an existing
   fact without changing that fact's kind.
-- The gatherer writes facts in a stable order (by kind, then ID), so the same
+- The gatherer writes facts in a stable order (by kind, then ID, then each
+  fact's canonical JSON text, which orders facts without an ID), so the same
   commit gives the same bytes.
 
 Each SDK's generated types are a **tagged union** over the kinds a library

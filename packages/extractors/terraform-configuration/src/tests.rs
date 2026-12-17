@@ -115,10 +115,34 @@ fn a_url_s_password_goes_whole_wherever_the_url_is_written() {
             r#""https://example.test/path""#,
         ),
         (r#"url = "https://${var.host}/path""#, r#""https://${var.host}/path""#),
+        (
+            r#"url = "https://${ var.user }:dummy pass@example.test/x""#,
+            r#""https://example.test/x""#,
+        ),
     ] {
         let values = block_values(&format!("{source}\n"));
         let written = values.values().next().unwrap();
         assert_eq!(written, expected, "{source}");
+    }
+}
+
+#[test]
+fn a_heredoc_that_is_one_url_loses_its_whole_password() {
+    let values = block_values("url = <<EOT\nhttps://user:dummy pass@example.test/repo\nEOT\n");
+    let written = values.values().next().unwrap();
+    assert!(!written.contains("dummy"), "{written}");
+    assert!(written.contains("https://example.test/repo"), "{written}");
+}
+
+#[test]
+fn text_that_only_starts_with_a_link_keeps_its_other_words() {
+    for source in [
+        r#"description = "https://docs.example.test contact ops@example.test""#,
+        "description = <<EOT\nhttps://docs.example.test contact ops@example.test\nEOT",
+    ] {
+        let values = block_values(&format!("{source}\n"));
+        let written = values.values().next().unwrap();
+        assert!(written.contains("https://docs.example.test contact ops@example.test"), "{written}");
     }
 }
 

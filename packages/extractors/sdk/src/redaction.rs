@@ -11,9 +11,9 @@ const AUTHORITY_ENDS: &[char] = &['/', '?', '#'];
 /// its authority (`https:\\host`).
 const WEB_SLASHES: &[char] = &['/', '\\'];
 
-/// The opening of a template interpolation or directive (`${var.user}`, `%{ if … }`), which a Terraform value or a
-/// requirements file can write in a URL. It runs to its closing brace, whatever it holds, so it never ends an
-/// authority, and an `@` in it never ends user information.
+/// The opening of a template interpolation or directive (`${var.user}`, `%{ if … }`), which a template language such
+/// as HCL can write in a URL. Read as one ([`template_without_credentials`]), it runs to its closing brace, whatever it
+/// holds, so it never ends an authority, and an `@` in it never ends user information.
 const TEMPLATES: [&str; 2] = ["${", "%{"];
 
 /// `text` with the credentials of every URL in it removed: a password (`https://user:password@host`) always, and a
@@ -21,9 +21,16 @@ const TEMPLATES: [&str; 2] = ["${", "%{"];
 /// another scheme only names an account (`ssh://git@github.com`) and stays. An HTTP(S) URL, alone or carried by
 /// another transport (`git+https:`, `git::https:`), is read as web URL parsers read it, with any slashes or
 /// backslashes before its authority. In running text whitespace ends a URL; for a value that is one URL, such as a
-/// lockfile's source, use [`url_without_credentials`]. Text without credentials is borrowed.
+/// lockfile's source, use [`url_without_credentials`]. `${` and `%{` are plain text here; for a template language's
+/// text, use [`template_without_credentials`]. Text without credentials is borrowed.
 pub fn without_credentials(text: &str) -> Cow<'_, str> {
-    clean(text, true)
+    clean(
+        text,
+        Reading {
+            running: true,
+            templates: false,
+        },
+    )
 }
 
 /// `url`, a value that is a single URL (a lockfile's source, a manifest's location), with its credentials removed as
@@ -31,10 +38,49 @@ pub fn without_credentials(text: &str) -> Cow<'_, str> {
 /// across whitespace, as a URL parser reads it, so a password with a space in it is removed whole. A value without
 /// credentials is borrowed.
 pub fn url_without_credentials(url: &str) -> Cow<'_, str> {
-    clean(url, false)
+    clean(
+        url,
+        Reading {
+            running: false,
+            templates: false,
+        },
+    )
 }
 
-fn clean(text: &str, running: bool) -> Cow<'_, str> {
+/// [`without_credentials`] for the text of a template language such as HCL, where a URL can hold an interpolation or
+/// directive (`https://${var.user}:${var.password}@host`): each is read whole, an `@` in it never ends user information,
+/// and a URL's password after one is removed all the same. A `${` that never closes is plain text.
+pub fn template_without_credentials(text: &str) -> Cow<'_, str> {
+    clean(
+        text,
+        Reading {
+            running: true,
+            templates: true,
+        },
+    )
+}
+
+/// [`url_without_credentials`] for a template language's value that is a single URL, reading interpolations as
+/// [`template_without_credentials`] does.
+pub fn template_url_without_credentials(url: &str) -> Cow<'_, str> {
+    clean(
+        url,
+        Reading {
+            running: false,
+            templates: true,
+        },
+    )
+}
+
+/// How a text is read: whether whitespace ends a URL in it (running text), and whether `${…}` and `%{…}` in it are
+/// template elements.
+#[derive(Clone, Copy)]
+struct Reading {
+    running: bool,
+    templates: bool,
+}
+
+fn clean(text: &str, reading: Reading) -> Cow<'_, str> {
     let mut out = String::new();
     let mut copied = 0;
     let mut from = 0;
@@ -57,7 +103,7 @@ fn clean(text: &str, running: bool) -> Cow<'_, str> {
         if host < copied {
             continue;
         }
-        if let Some(at) = user_end(text, host, running, web)
+        if let Some(at) = user_end(text, host, reading, web)
             && (web || text[host..at].contains(':'))
         {
             out.push_str(&text[copied..host]);
@@ -75,16 +121,19 @@ fn clean(text: &str, running: bool) -> Cow<'_, str> {
 /// one. The authority ends at a `/`, `?` or `#`, at a `\` over HTTP(S) after a well-formed host and port, at
 /// whitespace in running text, or where the scheme of a URL that follows it directly starts. A template in it is skipped
 /// whole.
-fn user_end(text: &str, host: usize, running: bool, web: bool) -> Option<usize> {
+fn user_end(text: &str, host: usize, reading: Reading, web: bool) -> Option<usize> {
     let mut at = host;
     let mut user = None;
     while let Some(c) = text[at..].chars().next() {
-        if TEMPLATES.iter().any(|open| text[at..].starts_with(open)) {
-            at = template_end(text, at);
+        if reading.templates
+            && TEMPLATES.iter().any(|open| text[at..].starts_with(open))
+            && let Some(end) = template_end(text, at)
+        {
+            at = end;
             continue;
         }
         let web_end = web && WEB_SLASHES.contains(&c) && !malformed(&text[host..at]);
-        if AUTHORITY_ENDS.contains(&c) || web_end || (running && c.is_whitespace()) {
+        if AUTHORITY_ENDS.contains(&c) || web_end || (reading.running && c.is_whitespace()) {
             // `…@one.test,https://…`: the authority ends before the next URL's scheme.
             if text[..at].ends_with(':')
                 && let Some(next) = scheme(&text[..at - 1])
@@ -112,9 +161,10 @@ fn malformed(authority: &str) -> bool {
             .is_some_and(|(_, port)| !port.chars().all(|c| c.is_ascii_digit()))
 }
 
-/// The end of the template interpolation or directive that opens at `start`: just after its closing brace, or the
-/// text's end when it never closes. A brace in a quoted string in it (`${replace(var.a, "}", "")}`) doesn't count.
-fn template_end(text: &str, start: usize) -> usize {
+/// The end of the template interpolation or directive that opens at `start`: just after its closing brace, or `None`
+/// when it never closes, so it is plain text. A brace in a quoted string in it (`${replace(var.a, "}", "")}`) doesn't
+/// count.
+fn template_end(text: &str, start: usize) -> Option<usize> {
     let mut depth = 0usize;
     let mut quoted = false;
     let mut escaped = false;
@@ -134,13 +184,13 @@ fn template_end(text: &str, start: usize) -> usize {
             '}' => {
                 depth -= 1;
                 if depth == 0 {
-                    return start + offset + 1;
+                    return Some(start + offset + 1);
                 }
             }
             _ => {}
         }
     }
-    text.len()
+    None
 }
 
 /// The scheme that `before` ends with: the run of letters, digits, `+`, `.` and `-` before its end, from its first
@@ -164,7 +214,7 @@ fn web_scheme(scheme: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{url_without_credentials, without_credentials};
+    use super::{template_url_without_credentials, template_without_credentials, url_without_credentials, without_credentials};
     use std::borrow::Cow;
 
     #[test]
@@ -270,7 +320,7 @@ mod tests {
             ("\"https://${join(\"/\", [a, b])}@example.test\"", "\"https://example.test\""),
             ("\"https://${var.host}/path\"", "\"https://${var.host}/path\""),
         ] {
-            assert_eq!(without_credentials(text), expected, "{text}");
+            assert_eq!(template_without_credentials(text), expected, "{text}");
         }
     }
 
@@ -297,11 +347,27 @@ mod tests {
             r#""https://${replace(var.host, "@", "")}/x""#,
             r#""https://${var.host}${local.at == "@" ? "" : ""}""#,
         ] {
-            assert!(matches!(without_credentials(text), Cow::Borrowed(_)), "{text}");
+            assert!(matches!(template_without_credentials(text), Cow::Borrowed(_)), "{text}");
         }
         assert_eq!(
-            without_credentials(r#""https://${replace(var.username, "} ", "")}:dummy-password@example.test/path""#),
+            template_without_credentials(r#""https://${replace(var.username, "} ", "")}:dummy-password@example.test/path""#),
             r#""https://example.test/path""#
+        );
+    }
+
+    #[test]
+    fn an_unclosed_template_opening_is_plain_text() {
+        for password in ["a${b", "a%{b", "a${b}c"] {
+            let url = format!("https://user:{password}@example.test/x");
+            assert_eq!(url_without_credentials(&url), "https://example.test/x", "{password}");
+            assert_eq!(without_credentials(&url), "https://example.test/x", "{password}");
+            assert_eq!(template_url_without_credentials(&url), "https://example.test/x", "{password}");
+            assert_eq!(template_without_credentials(&url), "https://example.test/x", "{password}");
+        }
+        // Outside a template language, `${` is no template, so an `@` after it still ends user information.
+        assert_eq!(
+            url_without_credentials("https://user:a${@example.test/x}"),
+            "https://example.test/x}"
         );
     }
 

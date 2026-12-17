@@ -53,9 +53,10 @@ impl Graph {
             for target in &package.manifest.targets {
                 let from = target_id(package, &target.name);
                 for dependency in &target.dependencies {
+                    let name = shown_name(package, dependency);
                     match resolve(package, dependency, &locals, &mut externals) {
-                        Destination::Node(to) => graph.depends(&from, &to, dependency),
-                        Destination::Unresolved => graph.unresolved.push(json!([from, dependency.name])),
+                        Destination::Node(to) => graph.depends(&from, &to, dependency, name),
+                        Destination::Unresolved => graph.unresolved.push(json!([from, name])),
                     }
                 }
             }
@@ -98,16 +99,29 @@ impl Graph {
         }
     }
 
-    fn depends(&mut self, from: &str, to: &str, dependency: &TargetDependency) {
+    /// Adds `dependency` of the target `from` on `to`, shown by `name` ([`shown_name`]).
+    fn depends(&mut self, from: &str, to: &str, dependency: &TargetDependency, name: &str) {
         let mut data = json!({});
         if let DependencyKind::Product { .. } = dependency.kind {
-            data["product"] = json!(dependency.name);
+            data["product"] = json!(name);
         }
         condition(&mut data, &dependency.condition);
-        let id = key(&[DEPENDS_ON, from, to, &dependency.name]);
+        let id = key(&[DEPENDS_ON, from, to, name]);
         self.relationships
             .push(json!({"id": id, "kind": DEPENDS_ON, "from": from, "to": to, "data": data, "confidence": AUTHORITATIVE}));
     }
+}
+
+/// The name a target's `dependency` is shown by: the package's identity when it names a package of `package` by the
+/// identity SwiftPM takes from its location's credentials (see `Dependency::alias`), else its own.
+fn shown_name<'a>(package: &'a Package, dependency: &'a TargetDependency) -> &'a str {
+    let name = dependency.name.to_lowercase();
+    package
+        .manifest
+        .dependencies
+        .iter()
+        .find(|declared| declared.alias.as_ref() == Some(&name))
+        .map_or(&dependency.name, |declared| &declared.identity)
 }
 
 /// The local packages `package` depends on that declare a product `name`.

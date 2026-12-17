@@ -83,4 +83,15 @@ mod tests {
             assert_eq!(identities, ["bare.example.test", "kit"], "version {version}");
         }
     }
+
+    #[test]
+    fn pathless_locations_on_one_port_keep_their_hosts_apart() {
+        let pin = |host: &str| {
+            json!({"identity": format!("canary-swift@{host}:8443"), "kind": "remoteSourceControl",
+                "location": format!("https://canary-swift@{host}:8443"), "state": {"version": "1.0.0"}})
+        };
+        let document = json!({"version": 3, "pins": [pin("one.example.test"), pin("two.example.test")]});
+        let identities: Vec<String> = read(&document).unwrap().into_iter().map(|pin| pin.identity).collect();
+        assert_eq!(identities, ["one.example.test:8443", "two.example.test:8443"]);
+    }
 }

@@ -58,7 +58,7 @@ fn a_target_finds_a_package_by_the_identity_swiftpm_takes_from_its_credentials()
         dir: "".into(),
         place: ".".into(),
         manifest: statics::read(
-            "let package = Package(name: \"App\", dependencies: [.package(url: \"https://canary-swift@bare.example.test\", from: \"1.0.0\")], targets: [.target(name: \"App\", dependencies: [.product(name: \"Kit\", package: \"canary-swift@bare.example.test\")])])",
+            "let package = Package(name: \"App\", dependencies: [.package(url: \"https://canary-swift@bare.example.test\", from: \"1.0.0\")], targets: [.target(name: \"App\", dependencies: [.product(name: \"Kit\", package: \"canary-swift@bare.example.test\"), \"canary-swift@bare.example.test\", .product(name: \"canary-swift@bare.example.test\")])])",
         )
         .unwrap(),
         how: Read::Static,
@@ -68,4 +68,7 @@ fn a_target_finds_a_package_by_the_identity_swiftpm_takes_from_its_credentials()
     let written = serde_json::to_string(&graph.relationships).unwrap();
     assert!(!written.contains("canary-swift"), "{written}");
     assert!(written.contains("bare.example.test"), "{written}");
+    // The product, and the by-name dependency and product named without its package (one edge, as they share a
+    // name), all reach the package.
+    assert_eq!(graph.relationships.len(), 2, "{written}");
 }

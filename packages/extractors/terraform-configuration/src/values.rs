@@ -5,7 +5,7 @@ use hcl::edit::expr::Expression;
 use hcl::edit::parser::parse_expr;
 use hcl::edit::structure::{Block, Body, Structure};
 use hcl::edit::visit_mut::{VisitMut, visit_expr_mut};
-use projections_extractor_sdk::redaction::{url_without_credentials, without_credentials};
+use projections_extractor_sdk::redaction::{template_url_without_credentials, template_without_credentials};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
@@ -55,51 +55,88 @@ pub fn values(body: &Body, prefix: &str, out: &mut BTreeMap<String, String>, sec
 
 /// An argument's expression as written, or `(sensitive value)` for a string
 /// written out in full under a `name` that holds a `secret`. A URL in it loses its
-/// credentials (a module's `git::https://user:token@…` source): each string or
-/// template that is a URL is cleaned as one, so a space in a quoted password is
-/// removed with it, and then any other URL in the text.
+/// credentials (a module's `git::https://user:token@…` source): each string,
+/// template or heredoc whose value is one URL is cleaned as one, so a space in its
+/// password is removed with it, and then any other URL in the text.
 pub fn written(name: &str, value: &Expression, secret: &Secret) -> String {
     if literal_string(value) && secret(name) {
         SENSITIVE.to_owned()
     } else {
         let mut value = value.clone();
         UrlStrings.visit_expr_mut(&mut value);
-        without_credentials(&text(&value)).into_owned()
+        template_without_credentials(&text(&value)).into_owned()
     }
 }
 
-/// Replaces each string or string template in an expression that is a URL with the URL without its credentials.
+/// Replaces each string, string template or heredoc in an expression whose value is one URL ([`single_url`]) with
+/// that URL without its credentials.
 struct UrlStrings;
 
 impl VisitMut for UrlStrings {
     fn visit_expr_mut(&mut self, expr: &mut Expression) {
-        if !matches!(expr, Expression::String(_) | Expression::StringTemplate(_)) {
-            visit_expr_mut(self, expr);
-            return;
-        }
         let written = text(expr);
-        if !url_valued(&written) {
+        // The value between a quoted string's quotes, or between a heredoc's opening and closing lines.
+        let value = match expr {
+            Expression::String(_) | Expression::StringTemplate(_) => written.get(1..written.len() - 1),
+            Expression::HeredocTemplate(_) => written
+                .split_once('\n')
+                .and_then(|(_, rest)| rest.rsplit_once('\n'))
+                .map(|(body, _)| body.trim()),
+            _ => {
+                visit_expr_mut(self, expr);
+                return;
+            }
+        };
+        let Some(value) = value.filter(|value| single_url(value)) else {
             return;
-        }
+        };
         // Only whole interpolations and literal text go, so what's left still parses; if it somehow doesn't, the
         // running-text pass in `written` still cleans it.
-        if let Cow::Owned(cleaned) = url_without_credentials(&written)
-            && let Ok(parsed) = parse_expr(&cleaned)
+        if let Cow::Owned(cleaned) = template_url_without_credentials(value)
+            && let Ok(parsed) = parse_expr(&written.replacen(value, &cleaned, 1))
         {
             *expr = parsed;
         }
     }
 }
 
-/// Whether a quoted string or template, as written, is a URL: it starts with a scheme (`https:/`), maybe carried by
-/// another (`git::https:/`, `git+ssh:/`).
-fn url_valued(written: &str) -> bool {
-    let inner = written.strip_prefix('"').unwrap_or(written);
-    let Some(colon) = inner.find(":/").into_iter().chain(inner.find(":\\")).min() else {
+/// Whether `value` is one URL: it starts with a scheme (`https:/`), maybe carried by another (`git::https:/`), and any
+/// whitespace in it outside a template element is in a password (after the user information's `:`, before its `@`),
+/// the one place a URL parser reads past one. Text that only starts with a link (`https://docs.example.test, or ask
+/// ops@example.test`) isn't one, so its other words stay.
+fn single_url(value: &str) -> bool {
+    let Some(colon) = value.find(":/").into_iter().chain(value.find(":\\")).min() else {
         return false;
     };
-    let scheme = &inner[..colon];
-    scheme.starts_with(|c: char| c.is_ascii_alphabetic()) && scheme.chars().all(|c| c.is_ascii_alphanumeric() || "+.-:".contains(c))
+    let scheme = &value[..colon];
+    let scheme_ok =
+        scheme.starts_with(|c: char| c.is_ascii_alphabetic()) && scheme.chars().all(|c| c.is_ascii_alphanumeric() || "+.-:".contains(c));
+    let Some(space) = outer_space(value) else {
+        return scheme_ok;
+    };
+    let before = &value[..space];
+    let in_password = before[before.rfind(['/', '\\']).map_or(0, |at| at + 1)..].contains(':');
+    scheme_ok && in_password && outer_space(&template_url_without_credentials(value)).is_none()
+}
+
+/// Where `value`'s first whitespace outside a template element (`${ var.user }`, `%{ if … }`) is, if it has one.
+fn outer_space(value: &str) -> Option<usize> {
+    let mut depth = 0usize;
+    let mut chars = value.char_indices().peekable();
+    while let Some((at, c)) = chars.next() {
+        let opens = matches!(c, '$' | '%') && chars.peek().is_some_and(|(_, next)| *next == '{');
+        match c {
+            _ if opens => {
+                chars.next();
+                depth += 1;
+            }
+            '{' if depth > 0 => depth += 1,
+            '}' if depth > 0 => depth -= 1,
+            _ if depth == 0 && c.is_whitespace() => return Some(at),
+            _ => {}
+        }
+    }
+    None
 }
 
 /// Whether an argument's name says it holds a secret (`password`, `client_secret`,

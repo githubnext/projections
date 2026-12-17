@@ -153,6 +153,38 @@ test('the card label wrap rule: a label that may wrap breaks at its own block, w
   assert.equal(cardLabelWrapRoom('x'.repeat(25), room, 26, 3), 26)
 })
 
+test('the card label wrap rule: a card wider than the widest keeps a label that fits on one line, in diff and every progress alike', async () => {
+  const {cardLinesLayout} = await import('../dist/react/graph-canvas/card-lines.js')
+  const {labelGrowth} = await import('../dist/react/graph-canvas/card-growth.js')
+  const room = labelRoom(cardWidthRange.max, false)
+  const flag = 'refund_ledger_keeps_history'
+  assert.ok(flag.length > room)
+  // On a card whose lines hold 39 characters (a graph's shared width, widened by another card's metrics), one line.
+  assert.equal(cardLabelWrapRoom(flag, room, 39, 3), 39)
+  // A label longer than that card holds balances on its width: two lines, not the three the widest card would take.
+  const name = 'Microsoft.Extensions.DependencyInjection.Abstractions'
+  assert.equal(cardLabelLines(name, cardLabelWrapRoom(name, room, 39, 3), 3).length, 2)
+  assert.equal(cardLabelLines(name, cardLabelWrapRoom(name, room, room, 3), 3).length, 3)
+  const drawing = {props: {textScale: 1}, kindOf: () => undefined}
+  for (const label of [flag, name, '@rspack/plugin-react-refresh']) {
+    const row = {id: 'a', after: {id: 'a', kind: 'flag', label}}
+    for (const width of [148, 216, 260, 330]) {
+      const diff = diffCardText({...row, kind: {text: 'Flag'}, width})
+        .lines.filter(line => line.className.startsWith('node-label'))
+        .map(line => line.spans.map(span => span.text).join(''))
+      const text = cardLinesLayout({...row, local: 1, width, height: 60}, row.after, drawing, false)
+      // A diff card wraps a label whole however many lines it takes; the other modes cut it after `titleLines`.
+      if (diff.length > titleLines) continue
+      // Diff and the other modes break the label alike, and the layout grows the card for exactly those lines.
+      assert.deepEqual(text.shown, diff, `${label} on a card ${width} wide`)
+      const grown = labelGrowth([row], {}, new Map([['a', width]]), 1, () => 0)?.get('a') ?? 0
+      assert.equal(grown, (diff.length - 1) * cardTextMetrics.labelLine)
+      // Where a card holds it, one line.
+      if (label.length <= labelRoom(width, false)) assert.deepEqual(diff, [label])
+    }
+  }
+})
+
 test('text cut short keeps its start, a kind line too', () => {
   assert.equal(cutText('payments', 20), 'payments')
   assert.equal(cutText('@typescript-eslint/eslint-plugin', 12), '@typescript…')

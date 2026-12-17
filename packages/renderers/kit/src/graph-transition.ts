@@ -103,8 +103,8 @@ export interface GraphTransitionOptions {
   diffOnly?: {heights?: ReadonlyMap<string, number>}
   /**
    * Lay out only the revision a held pane shows (`RendererEnvironment.pane`): every frame is that revision, placed in
-   * the union's order as the full transition places it, at the cost of two layouts instead of three. Its `layouts` hold
-   * that revision's alone, so a pane frames what it draws.
+   * the union's order as the full transition places it. Its `layouts` hold that revision's alone, and its `paired` both
+   * revisions', so both panes are framed alike.
    */
   held?: 'before' | 'after'
   /**
@@ -150,6 +150,12 @@ export interface GraphTransition {
    * them never changes while scrubbing.
    */
   layouts: readonly GraphLayout[]
+  /**
+   * A held pane's (`GraphTransitionOptions.held`): both revisions' own layouts, Before first. The pane is framed to
+   * the larger of them, its own drawing centred across, so side by side's and swipe's panes, each drawing one
+   * revision, fit at one scale and line up at the top.
+   */
+  paired?: readonly GraphLayout[]
   /**
    * Diff mode's static frame: the union layout with every entity and
    * relationship of both revisions at full presence, survivors in their After

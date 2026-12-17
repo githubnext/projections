@@ -189,6 +189,7 @@ export function useRenderer<const A extends readonly RendererAccepts[] | undefin
                 ...(init.pane === undefined ? {} : {pane: init.pane}),
                 ...(init.sizing === undefined ? {} : {sizing: init.sizing}),
                 ...(init.selectable === undefined ? {} : {selectable: init.selectable}),
+                ...(init.medium === undefined ? {} : {medium: init.medium}),
               },
               progress: progressFor(init, previous.progress),
             }))

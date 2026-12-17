@@ -843,7 +843,8 @@ test("columns that share a width are as wide as each other, centred columns cent
             width: box.width,
             offCentre: content ? content.left + content.width / 2 - (box.left + box.width / 2) : 0,
             background: style.backgroundImage,
-            shadow: style.boxShadow,
+            // A column's own lines are drawn over its cell, by its `::before` (table-columns.css).
+            shadow: getComputedStyle(cell, '::before').boxShadow,
           }
         })
       return {version: column(1), files: column(2)}
@@ -988,13 +989,72 @@ test("a tinted first column keeps the frame's left edge, as an untinted one draw
     return target
       .locator('.pk-table-row[data-entity-id="edges"] > .pk-table-cell')
       .first()
-      .evaluate(cell => getComputedStyle(cell).boxShadow)
+      .evaluate(cell => [getComputedStyle(cell).boxShadow, getComputedStyle(cell, '::before').boxShadow])
   }
   for (const frozen of [false, true]) {
-    const plain = await firstShadow({diff: false, progress: 1, emphasis: 0, frozen})
+    const [plain = ''] = await firstShadow({diff: false, progress: 1, emphasis: 0, frozen})
     const tinted = await firstShadow({diff: false, progress: 1, emphasis: 0, frozen, tintFirst: true})
     const edge = plain.split(', rgb')[0] ?? ''
     expect(edge, `frozen ${frozen}`).toContain('1px 0px 0px 0px inset')
-    expect(tinted.startsWith(edge), `frozen ${frozen}: ${tinted}`).toBe(true)
+    // Drawn by the cell, or by the layer over it that draws a tinted column's lines.
+    expect(
+      tinted.some(shadow => shadow.startsWith(edge)),
+      `frozen ${frozen}: ${tinted.join(' | ')}`,
+    ).toBe(true)
   }
+})
+
+test("where lines cross, the one that stands out more is drawn on top: a column's lines over the rules between rows, the heading's rule, the frame's edge and a change's hue over them", async ({
+  page: target,
+}) => {
+  await target.setContent(await tablePage())
+  await target.evaluate(shown => globalThis.showTable(shown), {diff: true, progress: 1, emphasis: 1, columnar: true} satisfies TableMode)
+  await target.evaluate(() => document.fonts.ready)
+  // The layer that draws the tinted column's lines reaches over its row's rules in a neutral row; it stops at the
+  // heading's rule, at a changed row's hued rules and at the frame's bottom edge.
+  const reach = await target.locator('.pk-table-row').evaluateAll(rows =>
+    rows.map(row => {
+      const lines = getComputedStyle(row.children.item(2) ?? row, '::before')
+      return {
+        id: row.getAttribute('data-entity-id'),
+        top: lines.top,
+        bottom: lines.bottom,
+        last: row === row.parentElement?.lastElementChild,
+      }
+    }),
+  )
+  const of = (id: string | null) => reach.find(row => row.id === id)
+  // The unchanged row (the last): over the rule above it, not the frame's bottom edge below it.
+  expect(of('edges')).toMatchObject({top: '-1px', bottom: '0px', last: true})
+  // The heading: within its own rules.
+  expect(of(null)).toMatchObject({top: '0px', bottom: '0px'})
+  // An added row: within its green rules, which are drawn over the lines of the rows beside it.
+  expect(of('events')).toMatchObject({top: '0px', bottom: '0px'})
+  // Painted: at an endpoint, where the rule between two unchanged-looking rows meets the tinted column's start, the
+  // hairline's color shows, not the rule's, so the hairline runs unbroken.
+  await target.evaluate(shown => globalThis.showTable(shown), {diff: false, progress: 1, emphasis: 0, columnar: true} satisfies TableMode)
+  const point = await target.locator('.pk-table-row[data-entity-id="export"]').evaluate(row => {
+    const cell = row.children.item(2)?.getBoundingClientRect()
+    const box = row.getBoundingClientRect()
+    return cell ? {x: Math.floor(cell.left), crossing: Math.floor(box.top), inside: Math.floor(cell.top + cell.height / 2)} : undefined
+  })
+  if (!point) throw new Error('No tinted cell')
+  const shot = await target.screenshot({fullPage: true, scale: 'css'})
+  const [crossing, inside] = await target.evaluate(
+    async ([url, at]) => {
+      const image = new Image()
+      image.src = url
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = image.naturalWidth
+      canvas.height = image.naturalHeight
+      const context = canvas.getContext('2d', {willReadFrequently: true})
+      if (!context) throw new Error('No canvas')
+      context.drawImage(image, 0, 0)
+      const read = (y: number) => [...context.getImageData(at.x, y, 1, 1).data].slice(0, 3).join(',')
+      return [read(at.crossing), read(at.inside)]
+    },
+    [`data:image/png;base64,${shot.toString('base64')}`, point] as const,
+  )
+  expect(crossing).toBe(inside)
 })

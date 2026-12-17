@@ -41,11 +41,17 @@
   /* How much of the band's surface the tint lays over a row's. */
   --pk-table-tint-amount: 40%;
 }
+/*
+ * A dark theme's band is closer to its rows than a light one's (about 1.06:1 against 1.09:1 at 40%), so a dark theme
+ * lays on more of it, to about the same contrast as a light one (the SDK marks the document's `data-color-mode`).
+ */
+[data-color-mode='dark'] .pk .pk-table {
+  --pk-table-tint-amount: 70%;
+}
 .pk .pk-table > .pk-table-row > .pk-table-cell[data-tint] {
   --pk-table-hairline: var(--border-emphasis);
   --pk-table-lead: inset var(--stroke) 0 0 var(--pk-table-hairline);
   --pk-table-trail: inset calc(-1 * var(--stroke)) 0 0 var(--pk-table-hairline);
-  box-shadow: var(--pk-table-lead), var(--pk-table-trail);
 }
 .pk .pk-table > .pk-table-row:not(.pk-table-head) > .pk-table-cell[data-tint] {
   --pk-table-tint: color-mix(in srgb, var(--band) var(--pk-table-tint-amount), transparent);
@@ -79,13 +85,12 @@
 
 /*
  * A column's divider (`divider`): a line at its leading edge, in the frame's edge color and twice the rules' weight, in
- * every row and its heading, drawn inside the cell, so the row's lines and the frame's edges are drawn over its ends.
+ * every row and its heading, crossing the rules between rows (below).
  * After the frozen first column, it takes the place of that column's own quieter line there, as a tinted column's
  * hairline does, so the two never draw one thick line of two colors.
  */
 .pk .pk-table > .pk-table-row > .pk-table-cell[data-divider] {
   --pk-table-lead: inset var(--stroke-strong) 0 0 var(--pk-table-edge);
-  box-shadow: var(--pk-table-lead), var(--pk-table-trail, 0 0 transparent);
 }
 .pk .pk-table[data-frozen] > .pk-table-row > .pk-table-cell:first-child:has(+ :is([data-divider], [data-tint])) {
   box-shadow: inset var(--stroke) 0 0 var(--pk-table-edge);
@@ -111,4 +116,53 @@
 }
 .pk .pk-table-first[data-status='heading'][data-align='center'] .pk-table-glyph {
   margin-inline-start: 0;
+}
+
+/*
+ * Where lines cross, the one that stands out more is drawn on top, so it runs unbroken. A column's own lines (a tinted
+ * column's hairlines, a divider) are drawn by a layer over its cell (`::before`) that reaches over its row's top and
+ * bottom lines, the quiet rules between rows, so they cross those rules unbroken. Lines that stand out more than they
+ * do are drawn over them instead: the heading's rule and the frame's edges (the heading and the table's foot are layered
+ * above the rows, and the column's lines stop at them), and a changed row's lines in its change's hue (its row is
+ * layered above its neighbours, and its own lines stop at its hued rules).
+ */
+.pk .pk-table > .pk-table-row > .pk-table-cell:is([data-tint], [data-divider]) {
+  position: relative;
+  box-shadow: none;
+}
+.pk .pk-table > .pk-table-row > .pk-table-cell:is([data-tint], [data-divider])::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--stroke)) 0;
+  border-radius: inherit;
+  box-shadow: var(--pk-table-lead, 0 0 transparent), var(--pk-table-trail, 0 0 transparent);
+  pointer-events: none;
+}
+.pk .pk-table > :is(.pk-table-head, .pk-table-row.pk-region[data-change]) > .pk-table-cell:is([data-tint], [data-divider])::before {
+  inset: 0;
+}
+.pk .pk-table > .pk-table-row:last-child > .pk-table-cell:is([data-tint], [data-divider])::before {
+  bottom: 0;
+}
+/*
+ * The frame's own edges stay on the cell that reaches them (a first column's left, a column at the frame's right end), as
+ * on any first cell: they are the darkest lines there, and the rounded corners they follow are drawn over the cell.
+ */
+.pk .pk-table > .pk-table-row > .pk-table-cell[data-tint]:first-child {
+  box-shadow: var(--pk-table-lead);
+}
+.pk .pk-table > .pk-table-row > .pk-table-cell[data-tint]:first-child::before {
+  box-shadow: var(--pk-table-trail, 0 0 transparent);
+}
+.pk .pk-table > .pk-table-row > .pk-table-cell[data-tint][data-frame-end] {
+  box-shadow: var(--pk-table-trail);
+}
+.pk .pk-table > .pk-table-row > .pk-table-cell[data-tint][data-frame-end]::before {
+  box-shadow: var(--pk-table-lead, 0 0 transparent);
+}
+.pk .pk-table > .pk-table-row > .pk-table-cell[data-tint][data-frame-end]:first-child {
+  box-shadow: var(--pk-table-lead), var(--pk-table-trail);
+}
+.pk .pk-table > .pk-table-row > .pk-table-cell[data-tint][data-frame-end]:first-child::before {
+  box-shadow: none;
 }

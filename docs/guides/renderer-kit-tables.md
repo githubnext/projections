@@ -36,15 +36,18 @@ export function View(props: RendererProps) {
   narrow for them, they stay one width and the table scrolls sideways. A table
   has one set of them. `align: 'center'` centres a column's cells and heading,
   for short marks read down the column. `tint: true` sets a column apart with a
-  quiet tint of the header band over each row's own surface, so it reads as one
-  band down the table with the stripes still showing through, under the rows'
-  lines and the frame's edges; a row in a change's hue (added, removed, renamed)
-  takes no tint, so hues never stack, while a row neutral around its changed
-  cells keeps it, and is edged by a hairline on both sides, its heading
-  included, quieter than a divider, so the band never looks accidental.
-  `divider: true` draws a line at a column's leading edge in the frame's edge
-  color, twice the rules' weight, in every row and its heading; the first
-  column's leading edge is the frame's.
+  quiet tint of the header band over each row's own surface (more of it in a
+  dark theme, whose band is closer to its rows), so it reads as one band down
+  the table with the stripes still showing through; a row in a change's hue
+  (added, removed, renamed) takes no tint, so hues never stack, while a row
+  neutral around its changed cells keeps it. It is edged by a hairline on both
+  sides, its heading included, quieter than a divider, so the band never looks
+  accidental. `divider: true` draws a line at a column's leading edge in the
+  frame's edge color, twice the rules' weight, in every row and its heading.
+  Where lines cross, the one that stands out more is drawn on top: a column's
+  hairlines and divider run unbroken over the quieter rules between rows, while
+  the heading's rule, the frame's edges and a changed row's hued lines are drawn
+  over them. The first column's leading edge is the frame's.
 - **Rows** — Pass `model.entities` or any compatible `TableRow` list (`id`,
   `before`, `after`, `status`). Each row is a ring unit with `data-entity-id`,
   and its first cell serves as the select button. `tone(item)` gives a row a

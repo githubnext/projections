@@ -2756,11 +2756,7 @@ them in: diff, side by side, animated, then swipe (`comparisonModes`).
 outlineIconValues: Readonly<Record<"added" | "blocked" | "breaking" | "changed" | "check" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "search" | "upgraded" | "x", string>>
 ```
 
-Each drawn icon's outline glyph as an icon image: its badge's glyph, at the badge's stroke, in a view box grown about
-the centre, so inside its ring it draws smaller, at the ring's stroke (`outlineIconStrokeWidth`), in an image the
-icon's own size. Scaled in its image rather than by a mask smaller than the icon, which browsers snap to whole pixels
-(Chromium to CSS pixels, a glyph half a pixel off its ring's centre at any density). The default of
-`--projections-icon-<name>-outline`, which a host sets to draw its own, as it sets the bare glyph.
+Each drawn icon's outline glyph as an icon image (`outlineIconValue`).
 
 ### `parseAccepts`
 

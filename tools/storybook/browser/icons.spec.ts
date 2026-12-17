@@ -196,14 +196,14 @@ for (const ui of ['default-ui', 'vs-code-ui']) {
 }
 
 /**
- * A host may set a drawn icon's token to `none`. Its outline `SvgIcon` then draws only the ring, at full size as
- * icons.css does, never the ring taken for the glyph and scaled.
+ * A host may set a drawn icon's outline glyph (`--projections-icon-<name>-outline`) to `none`. Its outline `SvgIcon`
+ * then draws only the ring, at full size as icons.css does, never the ring taken for the glyph.
  */
-test('an outline SvgIcon whose glyph token is none draws its ring at full size', async ({page, theme}) => {
+test('an outline SvgIcon whose outline glyph is none draws its ring at full size', async ({page, theme}) => {
   await page.addInitScript(() =>
     document.addEventListener('DOMContentLoaded', () => {
       const style = document.createElement('style')
-      style.textContent = ':root { --projections-icon-added: none !important; }'
+      style.textContent = ':root { --projections-icon-added-outline: none !important; }'
       document.head.append(style)
     }),
   )

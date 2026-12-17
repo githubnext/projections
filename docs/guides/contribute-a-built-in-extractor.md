@@ -345,9 +345,13 @@ run on a cold cache.
 `projections explore` proposes built-ins for a repository. Give yours:
 
 - `detects` globs in its descriptor;
-- an explore policy in `packages/cli/src/explore/`, registered in `policies.rs`,
-  when matching a glob isn't enough to know it applies (as `graphql.rs` keeps
-  only files that define a schema);
+- exactly one explore policy in
+  [`policies.rs`](../../packages/cli/src/explore/policies.rs), which every
+  catalogued built-in needs or the CLI doesn't compile:
+  `Policy::template("<id>")` proposes it wherever its `detects` globs match,
+  `Policy::undiscoverable` never proposes it, and a module of its own in
+  `packages/cli/src/explore/` decides when matching a glob isn't enough (as
+  `graphql.rs` keeps only files that define a schema);
 - candidacy rules exported from its crate and listed in
   [`candidacy.rs`](../../packages/extractors/catalog/src/candidacy.rs), so
   explore calls the extractor's own rules rather than restating them;

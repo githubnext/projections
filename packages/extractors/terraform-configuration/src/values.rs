@@ -9,6 +9,13 @@ use projections_extractor_sdk::redaction::{template_value_without_credentials, t
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
+/// What an escaped quote (`\"`) in a quoted string is read as while a URL in it is cleaned: a private-use character,
+/// which no URL reading stops at.
+const ESCAPED_QUOTE: char = '\u{E002}';
+
+/// What the backslash of any other escape (`\n`) is read as then.
+const ESCAPE: char = '\u{E000}';
+
 /// What a value Projections never copies reads.
 pub const SENSITIVE: &str = "(sensitive value)";
 
@@ -83,8 +90,9 @@ impl VisitMut for UrlStrings {
             return;
         }
         let written = text(expr);
+        let heredoc = matches!(expr, Expression::HeredocTemplate(_));
         // The value between a quoted string's quotes, or between a heredoc's opening and closing lines.
-        let value = if matches!(expr, Expression::HeredocTemplate(_)) {
+        let value = if heredoc {
             written
                 .split_once('\n')
                 .and_then(|(_, rest)| rest.rsplit_once('\n'))
@@ -92,15 +100,62 @@ impl VisitMut for UrlStrings {
         } else {
             written.get(1..written.len() - 1)
         };
+        let Some(value) = value else {
+            return;
+        };
+        // A quoted string's escapes are read as what they stand for, so an escaped quote in a password never passes
+        // for the end of an authority; a heredoc has none.
+        let view = if heredoc { Some(value.to_owned()) } else { unescaped(value) };
+        let Some(view) = view else {
+            return;
+        };
         // Only whole interpolations and literal text go, so what's left still parses; if it somehow doesn't, the
         // running-text pass in `written` still cleans it.
-        if let Some(value) = value
-            && let Cow::Owned(cleaned) = template_value_without_credentials(value)
-            && let Ok(parsed) = parse_expr(&written.replacen(value, &cleaned, 1))
-        {
-            *expr = parsed;
+        if let Cow::Owned(cleaned) = template_value_without_credentials(&view) {
+            let cleaned = if heredoc { cleaned } else { escaped(&cleaned) };
+            if let Ok(parsed) = parse_expr(&written.replacen(value, &cleaned, 1)) {
+                *expr = parsed;
+            }
         }
     }
+}
+
+/// A quoted string's text, as HCL writes it, read for cleaning: `\\` as a backslash, `\"` as [`ESCAPED_QUOTE`] and any
+/// other escape's backslash (`\n`) as [`ESCAPE`], none of which ends a URL's authority. `None` when the text already
+/// holds either stand-in, so it couldn't be written back as it was.
+fn unescaped(text: &str) -> Option<String> {
+    if text.contains([ESCAPED_QUOTE, ESCAPE]) {
+        return None;
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('\\') => out.push('\\'),
+            Some('"') => out.push(ESCAPED_QUOTE),
+            Some(next) => out.extend([ESCAPE, next]),
+            None => out.push(ESCAPE),
+        }
+    }
+    Some(out)
+}
+
+/// [`unescaped`]'s text written back as HCL quotes it.
+fn escaped(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            ESCAPED_QUOTE => out.push_str("\\\""),
+            ESCAPE => out.push('\\'),
+            c => out.push(c),
+        }
+    }
+    out
 }
 
 /// Whether an argument's name says it holds a secret (`password`, `client_secret`,

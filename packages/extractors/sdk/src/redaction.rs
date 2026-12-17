@@ -2,6 +2,10 @@
 
 use std::borrow::Cow;
 
+mod templates;
+
+use templates::{TEMPLATES, masked, template_end};
+
 /// What ends a URL's authority (`user:password@host:port`) in any URL: the delimiters the WHATWG URL Standard and
 /// RFC 3986 end it with. Anything else, a caret, a brace or a quote among them, can be part of a password, so the
 /// user information runs to the authority's last `@`, as a URL parser reads it.
@@ -11,10 +15,8 @@ const AUTHORITY_ENDS: &[char] = &['/', '?', '#'];
 /// its authority (`https:\\host`).
 const WEB_SLASHES: &[char] = &['/', '\\'];
 
-/// The opening of a template interpolation or directive (`${var.user}`, `%{ if … }`), which a template language such
-/// as HCL can write in a URL. Read as one ([`template_without_credentials`]), it runs to its closing brace, whatever it
-/// holds, so it never ends an authority, and an `@` in it never ends user information.
-const TEMPLATES: [&str; 2] = ["${", "%{"];
+/// What web URL parsers remove from anywhere in a URL: tabs and line breaks.
+const LINE_BREAKS: &[char] = &['\t', '\n', '\r'];
 
 /// `text` with the credentials of every URL in it removed: a password (`https://user:password@host`) always, and a
 /// user alone over HTTP(S), where a token often stands in for one (`https://ghp_…@github.com`). A user alone over
@@ -102,31 +104,14 @@ fn one_url(value: &str, cleaned: &str) -> bool {
         return false;
     };
     let transport = value[..scheme].chars().all(|c| c.is_ascii_alphanumeric() || "+.-:".contains(c));
-    match outer_space(value) {
+    let bare = masked(value, true);
+    match bare.find(char::is_whitespace) {
         None => transport,
         Some(space) => {
-            let user = value[host..space.max(host)].split(AUTHORITY_ENDS).next().unwrap_or_default();
-            transport && space > host && user.contains(':') && outer_space(cleaned).is_none()
+            let user = bare[host..space.max(host)].split(AUTHORITY_ENDS).next().unwrap_or_default();
+            transport && space > host && user.contains(':') && !masked(cleaned, true).contains(char::is_whitespace)
         }
     }
-}
-
-/// Where `text`'s first whitespace outside a template element is, if it has one.
-fn outer_space(text: &str) -> Option<usize> {
-    let mut at = 0;
-    while let Some(c) = text[at..].chars().next() {
-        if TEMPLATES.iter().any(|open| text[at..].starts_with(open))
-            && let Some(end) = template_end(text, at)
-        {
-            at = end;
-            continue;
-        }
-        if c.is_whitespace() {
-            return Some(at);
-        }
-        at += c.len_utf8();
-    }
-    None
 }
 
 /// A URL found in a text: where its scheme starts, where its authority starts, and whether it is HTTP(S).
@@ -139,9 +124,9 @@ struct Authority {
 /// The URL whose scheme ends at the `:` at `colon`, if one does. Web URL parsers skip any slashes or backslashes before
 /// an HTTP(S) authority, and in a value that is one URL they ignore tabs and line breaks, so these do too.
 fn authority(text: &str, colon: usize, reading: Reading) -> Option<Authority> {
-    let scheme = scheme(&text[..colon])?;
+    let scheme = scheme(&text[..colon], !reading.running)?;
     let web = web_scheme(scheme);
-    let ignored = |c: char| !reading.running && matches!(c, '\t' | '\n' | '\r');
+    let ignored = |c: char| !reading.running && LINE_BREAKS.contains(&c);
     let after = &text[colon + 1..];
     let rest = if web {
         after.trim_start_matches(|c: char| WEB_SLASHES.contains(&c) || ignored(c))
@@ -179,7 +164,7 @@ fn clean(text: &str, reading: Reading) -> Cow<'_, str> {
             continue;
         }
         if let Some(at) = user_end(text, host, reading, web)
-            && (web || text[host..at].contains(':'))
+            && (web || masked(&text[host..at], reading.templates).contains(':'))
         {
             out.push_str(&text[copied..host]);
             copied = at + 1;
@@ -211,7 +196,7 @@ fn user_end(text: &str, host: usize, reading: Reading, web: bool) -> Option<usiz
         if AUTHORITY_ENDS.contains(&c) || web_end || (reading.running && c.is_whitespace()) {
             // `…@one.test,https://…`: the authority ends before the next URL's scheme.
             if text[..at].ends_with(':')
-                && let Some(next) = scheme(&text[..at - 1])
+                && let Some(next) = scheme(&text[..at - 1], !reading.running)
             {
                 let next = at - 1 - next.len();
                 return user.filter(|user| *user < next);
@@ -236,53 +221,24 @@ fn malformed(authority: &str) -> bool {
             .is_some_and(|(_, port)| !port.chars().all(|c| c.is_ascii_digit()))
 }
 
-/// The end of the template interpolation or directive that opens at `start`: just after its closing brace, or `None`
-/// when it never closes, so it is plain text. A brace in a quoted string in it (`${replace(var.a, "}", "")}`) doesn't
-/// count.
-fn template_end(text: &str, start: usize) -> Option<usize> {
-    let mut depth = 0usize;
-    let mut quoted = false;
-    let mut escaped = false;
-    for (offset, c) in text[start..].char_indices() {
-        if quoted {
-            match (escaped, c) {
-                (true, _) => escaped = false,
-                (false, '\\') => escaped = true,
-                (false, '"') => quoted = false,
-                _ => {}
-            }
-            continue;
-        }
-        match c {
-            '"' => quoted = true,
-            '{' => depth += 1,
-            '}' => {
-                depth -= 1;
-                if depth == 0 {
-                    return Some(start + offset + 1);
-                }
-            }
-            _ => {}
-        }
-    }
-    None
-}
-
 /// The scheme that `before` ends with: the run of letters, digits, `+`, `.` and `-` before its end, from its first
-/// letter, as a scheme starts with one. `None` when there is none.
-fn scheme(before: &str) -> Option<&str> {
+/// letter, as a scheme starts with one, and with any tabs and line breaks in it when they are `breaks` URL parsers
+/// ignore (in a value that is one URL). `None` when there is none.
+fn scheme(before: &str, breaks: bool) -> Option<&str> {
+    let part = |c: char| c.is_ascii_alphanumeric() || "+.-".contains(c) || (breaks && LINE_BREAKS.contains(&c));
     let start = before
         .char_indices()
         .rev()
-        .find(|(_, c)| !(c.is_ascii_alphanumeric() || "+.-".contains(*c)))
+        .find(|(_, c)| !part(*c))
         .map_or(0, |(at, c)| at + c.len_utf8());
     let run = &before[start..];
     let letter = run.find(|c: char| c.is_ascii_alphabetic())?;
     Some(&run[letter..])
 }
 
-/// Whether `scheme` is HTTP or HTTPS, alone or after a `+` (`git+https`).
+/// Whether `scheme` is HTTP or HTTPS, alone or after a `+` (`git+https`), read without tabs and line breaks.
 fn web_scheme(scheme: &str) -> bool {
+    let scheme: String = scheme.chars().filter(|c| !LINE_BREAKS.contains(c)).collect();
     let scheme = scheme.rsplit('+').next().unwrap_or_default().to_ascii_lowercase();
     scheme == "http" || scheme == "https"
 }
@@ -487,6 +443,31 @@ mod tests {
         ] {
             assert!(template_value_without_credentials(text).contains(' '), "{text}");
         }
+    }
+
+    #[test]
+    fn a_single_url_ignores_tabs_and_line_breaks_in_its_scheme() {
+        assert_eq!(
+            url_without_credentials("ht\ttps://fixture@registry.example.test/pkg"),
+            "ht\ttps://registry.example.test/pkg"
+        );
+        assert_eq!(
+            url_without_credentials("git+ht\ntp://fixture@registry.example.test/pkg"),
+            "git+ht\ntp://registry.example.test/pkg"
+        );
+    }
+
+    #[test]
+    fn what_a_template_element_holds_never_passes_for_a_url_s_own() {
+        // A `/` in the user's interpolation doesn't end the authority before its password.
+        assert_eq!(
+            template_value_without_credentials(r#"https://${split("/", var.u)[0]}:dummy pass@example.test/x"#),
+            "https://example.test/x"
+        );
+        // A `:` in it is no password, so a user alone over SSH stays.
+        let ssh = r#"ssh://${lookup(var.users, "a:b")}@example.test/repo"#;
+        assert!(matches!(template_without_credentials(ssh), Cow::Borrowed(_)));
+        assert!(matches!(template_url_without_credentials(ssh), Cow::Borrowed(_)));
     }
 
     #[test]

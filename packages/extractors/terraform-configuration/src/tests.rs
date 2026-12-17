@@ -128,6 +128,8 @@ fn a_url_s_password_goes_whole_wherever_the_url_is_written() {
             r#"url = "${lower("https://user:dummy pass@example.test/x")}""#,
             r#""${lower("https://example.test/x")}""#,
         ),
+        (r#"url = "https://user:80\"b@example.test/x""#, r#""https://example.test/x""#),
+        (r#"url = "https://user:a\\b c@example.test/x\\y""#, r#""https://example.test/x\\y""#),
     ] {
         let values = block_values(&format!("{source}\n"));
         let written = values.values().next().unwrap();

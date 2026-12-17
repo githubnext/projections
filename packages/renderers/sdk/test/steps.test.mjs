@@ -91,6 +91,25 @@ test('frames follow the comparison steps and hold still between them', () => {
   }
 })
 
+test('a step of 0 slots never moves the shared layout clock: staged holds still through every hold', () => {
+  for (const slots of [
+    [0, 1],
+    [1, 0],
+  ]) {
+    const presented = presentComparison(before, after, comparison)
+    const weighted = {...presented, steps: presented.steps.map((step, index) => ({...step, slots: slots[index]}))}
+    const schedule = scheduleSteps(weighted)
+    const staged = t => createFrame(after, weighted, t).staged
+    assert.deepEqual([staged(0), staged(1)], [0, 1])
+    for (const {start, end} of stepHolds(schedule)) {
+      const reference = staged((start + end) / 2)
+      for (let index = 0; index <= 20; index++) {
+        assert.equal(staged(start + ((end - start) * index) / 20), reference, `slots ${slots}: staged moves inside ${start}..${end}`)
+      }
+    }
+  }
+})
+
 /**
  * Samples `presented` densely and returns, for an item, the progress at which its emphasis first reaches full
  * strength and the progress at which its opacity first drops, travelling forward from 0.

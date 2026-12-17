@@ -25,36 +25,78 @@ rules:
   - id: labels-kept
     description: >-
       Every edge label is placed in every view that draws its relationships: the canvas never leaves one out for want
-      of room. A label that loses its room is a regression to fix, not an exception to add; one that finds it again
-      means removing its exception.
+      of room. Each view a label is left out in is a violation of its own, so an exception covers one view: a label
+      that loses its room in another is a regression to fix, not an exception to add; one that finds it again means
+      removing the exception.
     enforcement: required
-    must:
+    values:
       select: labelled
-      expression: size(item.data.label.?hidden.orValue([])) == 0
+      field: data.label.hidden
+      none-of: [drawn, before, after, diff, animated]
       message: >-
         'The edge label ' + prose.code(item.data.label.text) + ' of ' + prose.code(item.data.signature) + ' in '
-        + prose.code(item.data.scenario) + ' is left out in ' + item.data.label.hidden.join(', ') + ' (labels-kept).'
+        + prose.code(item.data.scenario) + ' is left out in ' + violation.value + ' (labels-kept).'
     exceptions:
       - entity: graph/aspire-branches/references:src%2FAppHost%3Aweb:src%2FAppHost%3AAppDb%20%5Belse%5D
+        field: data.label.hidden
+        value: before
         reason: >-
-          Left out in every view on main when this rule was adopted: the canvas finds no place for the pill on web's
-          route to the `else` branch's database.
+          Main left it out here when this rule was adopted: the canvas finds no place for the pill on web's route to
+          the `else` branch's database.
+      - entity: graph/aspire-branches/references:src%2FAppHost%3Aweb:src%2FAppHost%3AAppDb%20%5Belse%5D
+        field: data.label.hidden
+        value: after
+        reason: >-
+          Main left it out here when this rule was adopted: the canvas finds no place for the pill on web's route to
+          the `else` branch's database.
+      - entity: graph/aspire-branches/references:src%2FAppHost%3Aweb:src%2FAppHost%3AAppDb%20%5Belse%5D
+        field: data.label.hidden
+        value: diff
+        reason: >-
+          Main left it out here when this rule was adopted: the canvas finds no place for the pill on web's route to
+          the `else` branch's database.
+      - entity: graph/aspire-branches/references:src%2FAppHost%3Aweb:src%2FAppHost%3AAppDb%20%5Belse%5D
+        field: data.label.hidden
+        value: animated
+        reason: >-
+          Main left it out here when this rule was adopted: the canvas finds no place for the pill on web's route to
+          the `else` branch's database.
       - entity: graph/aspire-ordering/references:src%2FShop.AppHost%3Acatalog-migrations:src%2FShop.AppHost%3Acatalogdb:after
+        field: data.label.hidden
+        value: after
         reason: >-
-          Left out in the after pane on main when this rule was adopted (the diff places it): no place for the pill on
+          Main left it out of the after pane when this rule was adopted (the diff places it): no place for the pill on
           catalog-migrations' route to catalogdb.
       - entity: graph/aspire-ordering/references:src%2FShop.AppHost%3Aordering-api:src%2FShop.AppHost%3Aorderingdb:after
+        field: data.label.hidden
+        value: after
         reason: >-
-          Left out in the after pane on main when this rule was adopted (the diff places it): no place for the pill on
+          Main left it out of the after pane when this rule was adopted (the diff places it): no place for the pill on
           ordering-api's route to orderingdb.
       - entity: graph/aspire-ordering/waits-for:src%2FShop.AppHost%3Abasket-api:src%2FShop.AppHost%3Acache:after
+        field: data.label.hidden
+        value: after
         reason: >-
-          Left out in every view that draws it on main when this rule was adopted: basket-api's second label onto cache
-          finds no place beside the first.
+          Main left it out here when this rule was adopted: basket-api's second label onto cache finds no place beside
+          the first.
+      - entity: graph/aspire-ordering/waits-for:src%2FShop.AppHost%3Abasket-api:src%2FShop.AppHost%3Acache:after
+        field: data.label.hidden
+        value: diff
+        reason: >-
+          Main left it out here when this rule was adopted: basket-api's second label onto cache finds no place beside
+          the first.
+      - entity: graph/aspire-ordering/waits-for:src%2FShop.AppHost%3Abasket-api:src%2FShop.AppHost%3Acache:after
+        field: data.label.hidden
+        value: animated
+        reason: >-
+          Main left it out here when this rule was adopted: basket-api's second label onto cache finds no place beside
+          the first.
       - entity: graph/aspire-ordering/waits-for:src%2FShop.AppHost%3Acatalog-api:src%2FShop.AppHost%3Acatalogdb:before
+        field: data.label.hidden
+        value: before
         reason: >-
-          Left out in the before pane on main when this rule was adopted (the diff places it): no place for the pill on
-          catalog-api's route to catalogdb.
+          Main left it out of the before pane when this rule was adopted (the diff places it): no place for the pill
+          on catalog-api's route to catalogdb.
 
   - id: edges-continuous
     description: >-

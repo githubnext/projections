@@ -42,7 +42,18 @@ async function drawn(stage) {
   for (const {frame, name} of await documents(stage)) {
     const prefix = name ? `${name}/` : ''
     const read = await frame.evaluate(readDrawing, sampleSpacing)
-    result.routes.push(...read.routes.map(route => ({...route, key: prefix + route.key, drawing: `${name}#${route.drawing}`})))
+    // A nested document's keys and card IDs are its own: two examples may both draw `web → orders`.
+    const scoped = id => (id === undefined ? undefined : prefix + id)
+    result.routes.push(
+      ...read.routes.map(route => ({
+        ...route,
+        key: prefix + route.key,
+        from: scoped(route.from),
+        to: scoped(route.to),
+        mergedInto: scoped(route.mergedInto),
+        drawing: `${name}#${route.drawing}`,
+      })),
+    )
     result.placed.push(...read.placed.map(label => ({...label, key: prefix + label.key})))
     result.hidden.push(...read.hidden.map(key => prefix + key))
   }
@@ -203,8 +214,8 @@ export function knownFades(root) {
 }
 
 /**
- * Each scenario's renderer and its relationships' kinds by ID, by scenario key, from the routed renderers' scenarios
- * files and their fixtures.
+ * Each scenario's renderer and its relationships (`{kind, from, to}`) by ID, by scenario key, from the routed renderers'
+ * scenarios files and their fixtures.
  */
 export function scenarioSources(root) {
   const sources = new Map()
@@ -212,13 +223,13 @@ export function scenarioSources(root) {
     const folder = join(root, 'packages/renderers', directory)
     const document = JSON.parse(readFileSync(join(folder, 'scenarios.json'), 'utf8'))
     for (const scenario of document.scenarios ?? []) {
-      const kinds = new Map()
+      const relationships = new Map()
       for (const source of [scenario.extraction, scenario.before, scenario.after].filter(Boolean)) {
         // A scenario names a fixture file, or holds its extraction inline.
         const extraction = typeof source === 'string' ? JSON.parse(readFileSync(join(folder, source), 'utf8')) : source
-        for (const relationship of extraction.relationships ?? []) kinds.set(relationship.id, relationship.kind)
+        for (const {id, kind, from, to} of extraction.relationships ?? []) relationships.set(id, {kind, from, to})
       }
-      sources.set(`${directory}/${scenario.id}`, {renderer: scenario.renderer ?? document.renderer ?? directory, kinds})
+      sources.set(`${directory}/${scenario.id}`, {renderer: scenario.renderer ?? document.renderer ?? directory, relationships})
     }
   }
   return sources

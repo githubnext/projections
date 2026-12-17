@@ -69,7 +69,8 @@ cases:
       labels-kept:
         outcome: violation
         violations:
-          - {entity: graph/demo/api-db}
+          - {entity: graph/demo/api-db, field: data.label.hidden, value: after}
+          - {entity: graph/demo/api-db, field: data.label.hidden, value: diff}
       edges-continuous:
         outcome: violation
         violations:

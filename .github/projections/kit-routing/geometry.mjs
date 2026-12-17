@@ -22,7 +22,9 @@ function turnBetween(a, b) {
 
 /**
  * How many quarter turns a route makes: its total turning, the heading's changes added up whichever way they turn, in
- * quarter turns. An S-bend is two; a straight route none. Changes under `headingNoise` are the samples' noise.
+ * quarter turns. An S-bend is two; a straight route none. Consecutive changes the same way are one bend, however
+ * gradual (a broad curve turns a little at every sample); a bend that turns less than `headingNoise` in all is the
+ * samples' noise.
  */
 export function turns(points) {
   const headings = []
@@ -32,10 +34,16 @@ export function turns(points) {
     if (Math.hypot(dx, dy) > 0) headings.push(Math.atan2(dy, dx))
   }
   let turning = 0
+  let bend = 0
   for (let index = 1; index < headings.length; index++) {
-    const change = Math.abs(turnBetween(headings[index - 1], headings[index]))
-    if (change >= headingNoise) turning += change
+    const change = turnBetween(headings[index - 1], headings[index])
+    if (change !== 0 && Math.sign(change) !== Math.sign(bend)) {
+      if (Math.abs(bend) >= headingNoise) turning += Math.abs(bend)
+      bend = 0
+    }
+    bend += change
   }
+  if (Math.abs(bend) >= headingNoise) turning += Math.abs(bend)
   return Math.round(turning / quarterTurn)
 }
 

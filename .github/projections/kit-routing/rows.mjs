@@ -37,9 +37,19 @@ function arrowsBetween(routes) {
   return arrows
 }
 
+/**
+ * A route with its cards: as its element names them, else (a renderer whose routes don't name their ends) its
+ * relationship's in the scenario's fixtures.
+ */
+function withEnds(route, relationships) {
+  if (route.from !== undefined && route.to !== undefined) return route
+  const relationship = relationships.get(route.relationship ?? route.key)
+  return relationship ? {...route, from: route.from ?? relationship.from, to: route.to ?? relationship.to} : route
+}
+
 /** Records one view's drawing: each shown route's facts, and the labels it places and leaves out. */
-function readView(rows, view, drawing, {geometry = true} = {}) {
-  const shown = drawing.routes.filter(route => route.opacity > 0)
+function readView(rows, view, drawing, relationships, {geometry = true} = {}) {
+  const shown = drawing.routes.filter(route => route.opacity > 0).map(route => withEnds(route, relationships))
   if (geometry) {
     const crossed = crossings(shown)
     const arrows = arrowsBetween(shown)
@@ -87,17 +97,17 @@ function leastOpacities(steps) {
 }
 
 /** The text of a label no view placed: the kinds of the relationships between its two cards, as the label names them. */
-function hiddenText(row, rows, kinds) {
+function hiddenText(row, rows, relationships) {
   const between = [...rows.values()].filter(other => other.from === row.from && other.to === row.to)
-  const names = between.flatMap(other => kinds.get(other.relationship ?? other.key) ?? [])
+  const names = between.flatMap(other => relationships.get(other.relationship ?? other.key)?.kind ?? [])
   return [...new Set(names)].toSorted().join(' · ')
 }
 
 /** One scenario's rows: the scenario's, then each relationship's. `fades` are its known fades' reasons, by edge key. */
 function scenarioRows(scenario, source, fades) {
   const rows = new Map()
-  for (const [view, drawing] of Object.entries(scenario.views)) readView(rows, view, drawing)
-  if (scenario.midway) readView(rows, 'animated', scenario.midway, {geometry: false})
+  for (const [view, drawing] of Object.entries(scenario.views)) readView(rows, view, drawing, source.relationships)
+  if (scenario.midway) readView(rows, 'animated', scenario.midway, source.relationships, {geometry: false})
   const least = scenario.steps ? leastOpacities(scenario.steps) : new Map()
   const hiddenLabels = Object.fromEntries(
     [...Object.entries(scenario.views), ...(scenario.midway ? [['animated', scenario.midway]] : [])].map(([view, drawing]) => [
@@ -123,9 +133,9 @@ function scenarioRows(scenario, source, fades) {
   const relationships = []
   for (const row of [...rows.values()].toSorted((a, b) => (a.key < b.key ? -1 : 1))) {
     const id = `${scenario.key}/${row.key}`
-    const kind = source.kinds.get(row.relationship ?? row.key)
+    const kind = source.relationships.get(row.relationship ?? row.key)?.kind
     const label = row.label && {
-      text: row.label.text ?? hiddenText(row, rows, source.kinds),
+      text: row.label.text ?? hiddenText(row, rows, source.relationships),
       placed: row.label.placed,
       hidden: row.label.hidden,
     }
@@ -148,14 +158,14 @@ function scenarioRows(scenario, source, fades) {
 }
 
 /**
- * The extraction of every scenario's drawing, with each scenario's renderer and relationship kinds (`sources`) and its
+ * The extraction of every scenario's drawing, with each scenario's renderer and relationships (`sources`) and its
  * known fades (`fades`, `knownFades`).
  */
 export function extraction(scenarios, sources, fades = new Map()) {
   const entities = [],
     relationships = []
   for (const scenario of scenarios) {
-    const source = sources.get(scenario.key) ?? {renderer: scenario.key.split('/')[0], kinds: new Map()}
+    const source = sources.get(scenario.key) ?? {renderer: scenario.key.split('/')[0], relationships: new Map()}
     const rows = scenarioRows(scenario, source, fades.get(scenario.key) ?? new Map())
     entities.push(...rows.entities)
     relationships.push(...rows.relationships)

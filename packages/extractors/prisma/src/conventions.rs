@@ -321,7 +321,8 @@ fn apply(fields: &[&Field], database: &mut Database) -> Result<()> {
         .filter_map(|(index, entity)| Some((entity["id"].as_str()?.to_owned(), index)))
         .collect();
     let kinds: Vec<&str> = fields.iter().flat_map(|field| field.on.iter().map(String::as_str)).collect();
-    if database.drawn.is_none() && fields.iter().any(|field| matches!(field.source, Source::Hook(_))) {
+    // Before any convention writes, whichever comes first, so a hook never sees another's data.
+    if database.drawn.is_none() {
         database.drawn = Some(database.entities.clone());
     }
     let drawn: HashMap<&str, &Value> = database

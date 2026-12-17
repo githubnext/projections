@@ -131,7 +131,7 @@ pub struct Database<'c> {
     /// The cost budget the extraction's convention hooks share, whether the definition's or passes of the library's.
     pub budget: std::sync::Arc<conventions::Meter>,
     /// The entities as the passes before the conventions drew them, which every hook sees as `entity`, so one
-    /// convention's data never changes another's: kept by the first convention whose hook runs.
+    /// convention's data never changes another's: kept by the first convention that runs.
     pub drawn: Option<Vec<Value>>,
 }
 

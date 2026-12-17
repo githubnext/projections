@@ -302,4 +302,17 @@ fn a_hook_sees_the_entity_as_the_built_in_drew_it_whatever_other_conventions_add
         ],
     );
     assert_eq!(entities(composed)["table:/Customer"]["data"], *customer);
+    // A tag composed before a hook changes nothing the hook sees, as when both are declared.
+    let declared = entities_with(
+        defaults(),
+        json!({"conventions": {"fields": {"owner": {"on": ["table"], "tag": "owner"}, "size": {"on": ["table"], "value": hook}}}}),
+    );
+    let composed = defaults().after(
+        PASS_ENTITIES,
+        [
+            convention::tag("owner", &["table"], "owner"),
+            convention::hook("size", &["table"], hook).unwrap(),
+        ],
+    );
+    assert_eq!(entities(composed)["table:/Customer"]["data"], declared["table:/Customer"]["data"]);
 }

@@ -13,8 +13,8 @@ and never decide whether CI passes.
 
 The rules are each ecosystem's official ones, reproduced over the contract facts
 the `dotnet-public-api`, `typescript-public-api`, `rust-public-api` and
-`go-public-api` extractors read from the compiler, `graphql-schema` reads from
-a GraphQL schema, and, for an MCP server's surface (`mcp-server`), how a client
+`go-public-api` extractors read from the compiler, `graphql-schema` reads from a
+GraphQL schema, and, for an MCP server's surface (`mcp-server`), how a client
 calls it. The facts are language-neutral (`data.contract`, defined by the
 [`api/v0` schema](../../../docs/reference/schemas/api.md#contract) and checked
 by the Engine); each ecosystem's rules also read the few facts only they need,

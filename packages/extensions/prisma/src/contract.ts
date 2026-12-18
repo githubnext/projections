@@ -21,8 +21,10 @@ export interface EntityRef {
 /** A table's column: its codec and database type, nullability, default and the value set its values come from. */
 export interface Column {
   readonly codecId: string
-  /** The database type, prefixed by its target (`pg/varchar`); `[]` ends a list's. */
+  /** The database type of the column, or of each element of a list column, prefixed by its target (`pg/varchar`). */
   readonly dataType?: string
+  /** Present for a list column (a PostgreSQL array): whether its elements may be null. */
+  readonly many?: {readonly elementNullable?: boolean}
   readonly nullable: boolean
   readonly typeParams?: Readonly<Record<string, ContractJson>>
   readonly default?: ColumnDefault

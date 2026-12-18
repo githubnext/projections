@@ -85,6 +85,37 @@ test('a contract emitted from a Prisma 7 schema keeps every item prisma-schema g
   assert.ok(kept.has('table:/_TagToUser'))
 })
 
+test('a list column is a list, and a default with a quoted comma stays one expression', async () => {
+  const extraction = await extract(context('prisma7', ['prisma/contract.json', 'prisma/schema.prisma']))
+  const root = await mkdtemp(path.join(tmpdir(), 'prisma-contract-'))
+  try {
+    const contract = parseContract(await readFile(path.join(fixtures, 'prisma7/prisma/contract.json'), 'utf8'), 'contract.json')
+    const namespace = contract.storage.namespaces.public
+    const users = namespace?.entries.table?.users
+    assert.ok(namespace && users)
+    const {name, email_address: email} = users.columns
+    assert.ok(name && email)
+    const columns = {
+      ...users.columns,
+      name: {...name, many: {elementNullable: true}},
+      email_address: {...email, default: {kind: 'function', expression: "concat('a,b', 'c')"}},
+    }
+    const entries = {...namespace.entries, table: {...namespace.entries.table, users: {...users, columns}}}
+    const changedContract = {...contract, storage: {...contract.storage, namespaces: {public: {...namespace, entries}}}}
+    await mkdir(path.join(root, 'prisma'))
+    await writeFile(path.join(root, 'prisma/contract.json'), JSON.stringify(changedContract))
+    const changed = await extract({root, files: ['prisma/contract.json'], inputs: {}, trusted: false})
+    assert.equal(entity(extraction, 'column:table%3A%2Fusers/name')?.data?.list, false)
+    assert.equal(entity(changed, 'column:table%3A%2Fusers/name')?.data?.list, true)
+    assert.deepEqual(entity(changed, 'column:table%3A%2Fusers/email_address')?.data?.default, {
+      name: 'dbgenerated',
+      args: ["concat('a,b', 'c')"],
+    })
+  } finally {
+    await rm(root, {recursive: true, force: true})
+  }
+})
+
 test('a revision without the named contract is absent, and one with two unnamed contracts names them', async () => {
   const missing = await extract(context('shop', ['prisma.config.ts'], {contract: 'prisma/contract.json'}))
   assert.equal(missing.presence, 'absent')

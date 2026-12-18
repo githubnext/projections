@@ -62,8 +62,9 @@ Everything the default extractor runs is exported, so a team's own extension
 imports it and adds its conventions, without forking it:
 
 - **The reader.** `read(context)` reads the revision's contract (or emits it),
-  typed as `Contract`, and records where it came from. `parseContract(text)`
-  checks and types one. `tables(contract)` lists each table with its namespace.
+  typed as `Contract`, and records where it came from.
+  `parseContract(text, source)` checks and types one, naming `source` (its path)
+  in what it reports. `tables(contract)` lists each table with its namespace.
 - **The default build.** `defaults(options)` is the named passes `enums`,
   `tables`, `keys`, `foreign-keys` and `many-to-many` (`PASS_ENUMS` and the
   rest), whose bodies are `addEnums(flow)`, `addTables(flow)` and so on.

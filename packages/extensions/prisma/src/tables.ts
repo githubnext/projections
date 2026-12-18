@@ -70,7 +70,8 @@ export function databaseType(column: Column): string | null {
 /** `name(args)`, read as prisma-schema writes a function default: `{name, args}`; any other expression as `dbgenerated`. */
 function functionDefault(expression: string): ContractJson {
   const [, name, inside] = /^([A-Za-z_]\w*)\((.*)\)$/su.exec(expression.trim()) ?? []
-  if (name !== undefined && inside !== undefined && /^[^()]*$/u.test(inside)) {
+  // Arguments are split on commas only when none is quoted: any other expression is kept whole.
+  if (name !== undefined && inside !== undefined && /^[^()'"\x60]*$/u.test(inside)) {
     const args = inside.trim() ? inside.split(',').map(argument => argument.trim()) : []
     return {name, args}
   }
@@ -121,7 +122,7 @@ export function addTables(flow: ContractFlow): void {
           nativeType: null,
           databaseType: enumeration === undefined ? databaseType(column) : null,
           nullable: column.nullable,
-          list: 'many' in column,
+          list: column.many !== undefined,
           hasDefault: column.default !== undefined || client?.onCreate !== undefined,
           default: value,
           updatedAt: client?.onUpdate !== undefined,

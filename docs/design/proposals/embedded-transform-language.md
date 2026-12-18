@@ -11,19 +11,19 @@ GitHub Actions, Terraform and the others) with a short
 [Starlark](https://github.com/bazelbuild/starlark/blob/master/spec.md) script
 that the CLI evaluates with
 [starlark-rust](https://github.com/facebook/starlark-rust), the evaluator Buck2
-uses. The script composes the extension's named steps exactly as a TypeScript or
-Rust local extension does:
+uses. The script adds stages to the extension's pipeline exactly as a TypeScript
+or Rust local extension does:
 
 ```python
 load("@projections/openapi", "openapi")
 
-def compose(options, inputs):
+def pipeline(options, inputs):
     return openapi.defaults(options).after(openapi.OPERATIONS, house_rules(inputs))
 ```
 
-It has no I/O, is deterministic, runs under a step budget, and reports errors
-with the script's line and column. It adds about 3.9 MB to the CLI's binary
-(about 1 MB to the release archive). Rhai is the fallback if that size is
+It has no I/O, is deterministic, runs under an execution budget, and reports
+errors with the script's line and column. It adds about 3.9 MB to the CLI's
+binary (about 1 MB to the release archive). Rhai is the fallback if that size is
 unacceptable. A custom language isn't justified now.
 
 How claims are marked: **measured** results come from spikes run for this
@@ -41,9 +41,9 @@ customizes an extension in
 
 1. **Options** that the extension declares and core validates.
 2. **CEL rules** over the finished extraction, which core evaluates.
-3. **A local extension** that composes the published extension's named steps
-   with its own, in the extension's language: for Prisma, TypeScript's
-   `defaults(options).after(PASS_TABLES, softDelete)`, as the draft
+3. **A local extension** that adds its own stages to the published extension's
+   pipeline, in the extension's language: for Prisma, TypeScript's
+   `defaults(options).after(…, softDelete)`, as the draft
    [`prisma-soft-delete`](https://github.com/githubnext/projections/pull/1312)
    example does.
 
@@ -62,17 +62,17 @@ a language the team already uses").
 #1309 expects tier 3 to be rare for these formats ("rarely" in most rows of its
 [table](extractor-sdks.md#what-would-move-built-in-by-built-in)), and options
 and rules cover most conventions. Rare isn't never: a convention that needs a
-loop, a lookup table, state across items or several outputs from one pass is
+loop, a lookup table, state across items or several outputs from one stage is
 tier 3, and today it's Rust or nothing.
 
 ### The idea
 
 A small, hermetic language that the CLI evaluates itself, so tier 3 for a
 bundled extension needs no toolchain, no build and no process of the team's own.
-It keeps the composition model the SDKs share: the script calls the extension's
+It keeps the pipeline model the SDKs share: the script calls the extension's
 `defaults(options)`, then `.before`, `.after`, `.replace` and `.without` with
-the extension's exported, namespaced step names (`openapi.OPERATIONS` is
-`"openapi/operations"`), and adds steps of its own. The definition names the
+the extension's exported, namespaced stage names (`openapi.OPERATIONS` is
+`"openapi/operations"`), and adds stages of its own. The definition names the
 script as its extractor's entry.
 
 It's not a fourth tier. It's tier 3 for bundled extensions, in a language core
@@ -81,9 +81,9 @@ runs, rather than tier 3 in Rust.
 It's also not
 [option B](extractor-sdks.md#option-b-post-processing-in-any-language), which
 #1309 holds. Option B transforms a finished extraction. A script runs between
-the extension's steps, on the state they share, so it can do what the
-extension's own steps can: read the parsed document, remove a declaration with
-its members, or add an item before a later step relates it.
+the extension's stages, on the state they share, so it can do what the
+extension's own stages can: read the parsed document, remove a declaration with
+its members, or add an item before a later stage relates it.
 
 ### Expressions inside an extension
 
@@ -93,12 +93,12 @@ depend on its arguments), or must leave those to tier 3.
 
 For bundled extensions, this proposal answers it: **no CEL in options.** An
 expression an extension needs while it reads becomes a function the script
-passes to a step factory, or a step of the script's own. A naming strategy is
+passes to a stage factory, or a stage of the script's own. A naming strategy is
 `openapi.defaults(options, naming = my_naming)`, where `my_naming` is a Starlark
 function. That's one way to customize, not two: an option with an expression in
 it would be a second, weaker language inside the first, with its own types,
 error positions and versioning. CEL keeps its role in tier 2, over the finished
-extraction, where it's checked when the file loads and needs no composition.
+extraction, where it's checked when the file loads and needs no stages.
 
 For extensions in code ecosystems, the question stays open in #1309, and this
 proposal doesn't change it: their tier 3 is already in the team's language.
@@ -110,7 +110,7 @@ proposal doesn't change it: their tier 3 is already in the team's language.
   `openapi-spec`, `kubernetes-resources`, `github-actions-jobs`,
   `terraform-infrastructure`, `terraform-modules`, `azure-what-if` and
   `tetragon-policies`. OpenAPI and Kubernetes go first: their libraries already
-  have named passes and documented shared state (`Api`, `Cluster`), so their
+  have named stages and documented shared state (`Api`, `Cluster`), so their
   script surface is mostly a binding. `aspire-app-model` doesn't offer it,
   because it moves out to C#.
 - **Bundled readers of dependencies and lockfiles**, if #1309 bundles them (its
@@ -133,16 +133,16 @@ customization, then the rest):
    environment, and no unordered iteration that leaks into the output. Then a
    script adds nothing to an extraction's inputs, and the same script, options
    and revision give the same extraction on every machine.
-2. **Composition as data and functions.** A step factory is a function that
-   captures its options and returns a step; a composition is a value with
+2. **Pipelines as data and functions.** A stage factory is a function that
+   captures its options and returns a stage; a pipeline is a value with
    `before`, `after`, `replace` and `without`. That needs first-class functions
-   and closures, or at least a way to name a function as a step.
+   and closures, or at least a way to name a function as a stage.
 3. **Assignments, loops and conditionals over JSON-shaped values**, and calls to
    the extension's methods on its shared state.
 4. **Errors with the script's line and column**, readable without knowing the
    evaluator.
-5. **Bounded**: a step or operation budget, a recursion limit, and memory and
-   time limits, so a runaway script fails its extraction, never the CLI.
+5. **Bounded**: an execution budget, a recursion limit, and memory and time
+   limits, so a runaway script fails its extraction, never the CLI.
 6. **Small and fast enough to bundle**: added binary size, build time and
    evaluation time on a large document.
 7. **Tooling and familiarity**: highlighting on GitHub, an editor, a formatter,
@@ -271,13 +271,14 @@ Each candidate's facts, with sources. Versions and dates are as of 2026-12-18.
   its garbage-collector crate); pinning every crate to pre97 does.
 - **Disable.** Imports fail without a resolver (measured: "imports are not
   supported"); `std.native` and external variables are the host's to supply.
-- **Limits.** A stack depth limit; no step budget or memory limit we could find.
+- **Limits.** A stack depth limit; no execution budget or memory limit we could
+  find.
 - **Errors.** Line and column ranges, with suggestions such as "There is a field
   with similar name present: path" (measured).
-- **Fit.** A lazy, functional template language with no assignment: a step can't
-  change the shared state, so it returns the edits it wants and core applies
-  them ([example](#a-openapi-house-conventions)). That's a second contract, the
-  edits, beside the steps.
+- **Fit.** A lazy, functional template language with no assignment: a stage
+  can't change the shared state, so it returns the edits it wants and core
+  applies them ([example](#a-openapi-house-conventions)). That's a second
+  contract, the edits, beside the stages.
 - **Tooling and familiarity.** Linguist knows it; a
   [language server](https://github.com/grafana/jsonnet-language-server) and a
   formatter exist. Known from Grafana dashboards and older Kubernetes tooling,
@@ -293,15 +294,15 @@ Each candidate's facts, with sources. Versions and dates are as of 2026-12-18.
   exhaustion ([security](https://github.com/01mf02/jaq#security)).
 - **Fit.** A filter language: a script is one expression from input to output.
   It has named filters but no function values, so `defaults(options).after(...)`
-  has no natural form, and a step would return edits as Jsonnet's does.
+  has no natural form, and a stage would return edits as Jsonnet's does.
 - **Familiarity.** Most developers have written a jq one-liner; few have written
   a hundred-line jq program (inferred).
 
 ### Nickel, Pkl, CUE and KCL
 
 Configuration languages: their model is merging, constraints or amending a
-value, not editing shared state between named steps. Each would return edits, as
-Jsonnet does, with a younger or heavier embedding:
+value, not editing shared state between named stages. Each would return edits,
+as Jsonnet does, with a younger or heavier embedding:
 
 - **Nickel**: Rust, with an embeddable
   [`nickel-lang`](https://docs.rs/nickel-lang/latest/nickel_lang/) crate (2.2.0,
@@ -338,7 +339,7 @@ in the [rules interpreter](../../../packages/comparators/rules/README.md). But
 it's
 [designed to terminate and to have no side effects](https://github.com/cel-expr/cel-spec/blob/master/doc/langdef.md):
 no assignment, no loops beyond its comprehension macros and no user-defined
-functions, so a script can't define a step. Adding `let`, loops and functions
+functions, so a script can't define a stage. Adding `let`, loops and functions
 would make it a different language under CEL's name, losing what makes CEL right
 for tier 2 (checkable and cost-bounded before it runs) while giving none of a
 general language's familiarity. Tier 2 stays CEL; tier 3 needs something else.
@@ -350,7 +351,7 @@ See [a custom language](#a-custom-language).
 ### Comparison
 
 <!-- prettier-ignore -->
-| Candidate | Composes named steps | Hermetic once configured | Step or operation budget | Line and column | Added binary (measured) | Familiarity |
+| Candidate | Adds named stages | Hermetic once configured | Execution budget | Line and column | Added binary (measured) | Familiarity |
 | --- | --- | --- | --- | --- | --- | --- |
 | Starlark | yes, functions and closures | yes | ticks, call stack, heap (best effort) | yes, with excerpt | +3.87 MB | Python syntax; build files |
 | Rhai | yes, closures | yes, with `new_raw` and `no_time` | operations, depth, sizes | line and position | +1.70 MB | low |
@@ -390,10 +391,10 @@ medians of five runs.
   running other jobs, so take them as rough. Starlark adds about a minute to a
   clean build; CI's cached dependencies and the local compile cache absorb it
   after the first build (inferred).
-- **Records into values** is converting the 5,000 plain operation records a step
-  would hand a script into the language's values. jaq's figure goes through JSON
-  text, Jsonnet's is folded into its convention time (the spike passes the data
-  as source).
+- **Records into values** is converting the 5,000 plain operation records a
+  stage would hand a script into the language's values. jaq's figure goes
+  through JSON text, Jsonnet's is folded into its convention time (the spike
+  passes the data as source).
 - **Convention** is the script itself. Starlark compiles to bytecode and runs
   this convention as fast as the Rust baseline does over `serde_json` values.
   Rhai walks its syntax tree
@@ -402,11 +403,11 @@ medians of five runs.
   magnitude slower.
 - **Whole document into values** is converting the entire parsed document. It's
   cheap in Starlark, so the case for opaque handles is invariants and
-  versioning, not speed ([the contract](#the-step-boundary-contract)).
-- **The composition model in Starlark.** A third Starlark spike runs both
-  customizations below, unchanged, through `compose`, `defaults` and `after`,
+  versioning, not speed ([the contract](#the-stage-boundary-contract)).
+- **The pipeline model in Starlark.** A third Starlark spike runs both
+  customizations below, unchanged, through `pipeline`, `defaults` and `after`,
   with the host's handle emulated in Starlark. Over the 5,000 operations with
-  internal operations kept, the whole composition took 4.4 ms and 76,225 ticks.
+  internal operations kept, the whole pipeline took 4.4 ms and 76,225 ticks.
   With them dropped, it took 39 ms and 2.47 million ticks, because the emulated
   `remove` rescans every declaration in Starlark for each of 504 removals; a
   native `remove` doesn't run in ticks at all.
@@ -416,14 +417,14 @@ medians of five runs.
 The top candidates are Starlark, Rhai and Luau; Jsonnet is shown once for the
 model its family would need. The handle methods (`declarations`, `object`,
 `remove`, `add`, `relate`, `set`, `warn`) are the proposed script surface,
-described in [the contract](#the-step-boundary-contract). **Measured:** the
+described in [the contract](#the-stage-boundary-contract). **Measured:** the
 Starlark versions run as written, against the emulated host, and produce the
 groups, warnings and fields described. The Rhai, Luau and Jsonnet versions
 compile in their evaluators; they weren't run against a host.
 
 The definition names the script as its extractor's entry. Its `inputs` are the
 extension's options, validated against its schema, plus the team's own, which
-pass through to `compose` untouched, as in #1309:
+pass through to `pipeline` untouched, as in #1309:
 
 ```json
 {
@@ -445,9 +446,9 @@ warn on a `DELETE` without security.
 
 ```python
 load("@projections/openapi", "openapi")
-load("@projections/sdk", "step")
+load("@projections/sdk/extractor", "stage")
 
-def compose(options, inputs):
+def pipeline(options, inputs):
     rules = house_rules(
         include_internal = inputs.get("includeInternal", False),
         team_prefix = inputs.get("teamPrefix", "team:"),
@@ -455,26 +456,26 @@ def compose(options, inputs):
     return openapi.defaults(options).after(openapi.OPERATIONS, rules)
 
 def house_rules(include_internal, team_prefix):
-    def run(api):
+    def run(context):
         teams = {}
-        for op in api.declarations(kind = "operation"):
-            if not include_internal and is_internal(api, op):
-                api.remove(op["id"])
+        for op in context.declarations(kind = "operation"):
+            if not include_internal and is_internal(context, op):
+                context.remove(op["id"])
                 continue
             for tag in op["data"].get("tags", []):
                 if tag.startswith(team_prefix):
                     teams.setdefault(tag.removeprefix(team_prefix), []).append(op["id"])
             if op["data"]["method"] == "DELETE" and not is_secured(op):
-                api.warn("{} deletes without security".format(op["label"]), at = op["id"])
+                context.warn("{} deletes without security".format(op["label"]), at = op["id"])
         for team, operations in sorted(teams.items()):
-            api.add({"id": "team:" + team, "kind": "group", "label": team}, evidence_from = operations)
+            context.add({"id": "team:" + team, "kind": "group", "label": team}, evidence_from = operations)
             for id in operations:
-                api.relate("contains", "team:" + team, id)
+                context.relate("contains", "team:" + team, id)
 
-    return step("acme/house-rules", run)
+    return stage("acme/house-rules", run)
 
-def is_internal(api, op):
-    return api.object(op["id"]).get("x-internal") == True or op["data"]["path"].startswith("/admin")
+def is_internal(context, op):
+    return context.object(op["id"]).get("x-internal") == True or op["data"]["path"].startswith("/admin")
 
 def is_secured(op):
     for attribute in op["data"].get("attributes", []):
@@ -488,22 +489,22 @@ for an empty requirement list, `anonymous` for an empty alternative, and no
 attribute when nothing declares security
 ([`security.rs`](../../../packages/extractors/openapi/src/security.rs)).
 
-**Rhai.** The host registers `openapi` and `step` as a static module and a
+**Rhai.** The host registers `openapi` and `stage` as a static module and a
 function (an `import` with a resolver that serves only bundled modules would
 work too):
 
 ```rust
-fn compose(options, inputs) {
+fn pipeline(options, inputs) {
     let rules = house_rules(inputs.includeInternal ?? false, inputs.teamPrefix ?? "team:");
     openapi::defaults(options).after(openapi::OPERATIONS, rules)
 }
 
 fn house_rules(include_internal, team_prefix) {
-    step("acme/house-rules", |api| {
+    stage("acme/house-rules", |context| {
         let teams = #{};
-        for op in api.declarations("operation") {
-            if !include_internal && is_internal(api, op) {
-                api.remove(op.id);
+        for op in context.declarations("operation") {
+            if !include_internal && is_internal(context, op) {
+                context.remove(op.id);
                 continue;
             }
             for tag in op.data.tags ?? [] {
@@ -514,18 +515,18 @@ fn house_rules(include_internal, team_prefix) {
                 }
             }
             if op.data.method == "DELETE" && !is_secured(op) {
-                api.warn(`${op.label} deletes without security`, op.id);
+                context.warn(`${op.label} deletes without security`, op.id);
             }
         }
         for team in teams.keys() {
-            api.add(#{ id: `team:${team}`, kind: "group", label: team }, teams[team]);
-            for id in teams[team] { api.relate("contains", `team:${team}`, id); }
+            context.add(#{ id: `team:${team}`, kind: "group", label: team }, teams[team]);
+            for id in teams[team] { context.relate("contains", `team:${team}`, id); }
         }
     })
 }
 
-fn is_internal(api, op) {
-    api.object(op.id)["x-internal"] == true || op.data.path.starts_with("/admin")
+fn is_internal(context, op) {
+    context.object(op.id)["x-internal"] == true || op.data.path.starts_with("/admin")
 }
 
 fn is_secured(op) {
@@ -536,20 +537,20 @@ fn is_secured(op) {
 }
 ```
 
-**Luau.** The host provides `openapi` and `step` as read-only globals:
+**Luau.** The host provides `openapi` and `stage` as read-only globals:
 
 ```lua
-function compose(options, inputs)
+function pipeline(options, inputs)
     local rules = houseRules(inputs.includeInternal == true, inputs.teamPrefix or "team:")
     return openapi.defaults(options):after(openapi.OPERATIONS, rules)
 end
 
 function houseRules(includeInternal: boolean, teamPrefix: string)
-    return step("acme/house-rules", function(api)
+    return stage("acme/house-rules", function(context)
         local teams = {}
-        for _, op in api:declarations("operation") do
-            if not includeInternal and isInternal(api, op) then
-                api:remove(op.id)
+        for _, op in context:declarations("operation") do
+            if not includeInternal and isInternal(context, op) then
+                context:remove(op.id)
                 continue
             end
             for _, tag in op.data.tags or {} do
@@ -560,7 +561,7 @@ function houseRules(includeInternal: boolean, teamPrefix: string)
                 end
             end
             if op.data.method == "DELETE" and not isSecured(op) then
-                api:warn(`{op.label} deletes without security`, op.id)
+                context:warn(`{op.label} deletes without security`, op.id)
             end
         end
         -- A table's iteration order is unspecified, so sort before adding items.
@@ -568,14 +569,14 @@ function houseRules(includeInternal: boolean, teamPrefix: string)
         for team in teams do table.insert(names, team) end
         table.sort(names)
         for _, team in names do
-            api:add({ id = `team:{team}`, kind = "group", label = team }, teams[team])
-            for _, id in teams[team] do api:relate("contains", `team:{team}`, id) end
+            context:add({ id = `team:{team}`, kind = "group", label = team }, teams[team])
+            for _, id in teams[team] do context:relate("contains", `team:{team}`, id) end
         end
     end)
 end
 
-function isInternal(api, op): boolean
-    return api:object(op.id)["x-internal"] == true or op.data.path:sub(1, 6) == "/admin"
+function isInternal(context, op): boolean
+    return context:object(op.id)["x-internal"] == true or op.data.path:sub(1, 6) == "/admin"
 end
 
 function isSecured(op): boolean
@@ -588,19 +589,19 @@ function isSecured(op): boolean
 end
 ```
 
-**Jsonnet.** A step can't change the state, so it returns its edits:
+**Jsonnet.** A stage can't change the state, so it returns its edits:
 
 ```jsonnet
 local openapi = import 'projections/openapi.libsonnet';
 
-local isInternal(api, op) = std.get(api.object(op.id), 'x-internal', false) || std.startsWith(op.data.path, '/admin');
+local isInternal(context, op) = std.get(context.object(op.id), 'x-internal', false) || std.startsWith(op.data.path, '/admin');
 local isSecured(op) = std.length([
   a for a in std.get(op.data, 'attributes', []) if a.name == 'security' && !std.member(['none', 'anonymous'], a.value)
 ]) > 0;
 
-local houseRules(includeInternal, teamPrefix) = openapi.step('acme/house-rules', function(api)
-  local ops = api.declarations('operation');
-  local dropped = [op for op in ops if !includeInternal && isInternal(api, op)];
+local houseRules(includeInternal, teamPrefix) = openapi.stage('acme/house-rules', function(context)
+  local ops = context.declarations('operation');
+  local dropped = [op for op in ops if !includeInternal && isInternal(context, op)];
   local kept = [op for op in ops if !std.member([d.id for d in dropped], op.id)];
   local pairs = [
     { team: std.substr(tag, std.length(teamPrefix), std.length(tag)), id: op.id }
@@ -632,41 +633,41 @@ kind.
 
 ```python
 load("@projections/kubernetes", "kubernetes")
-load("@projections/sdk", "step")
+load("@projections/sdk/extractor", "stage")
 
 PART_OF = "app.kubernetes.io/part-of"
 WORKLOADS = ["Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob"]
 
-def compose(options, inputs):
+def pipeline(options, inputs):
     return kubernetes.defaults(options).after(kubernetes.WORKLOADS, part_of(), resource_limits())
 
 def part_of():
-    def run(cluster):
+    def run(context):
         systems = {}
-        for resource in cluster.resources(kind = "resource"):
-            labels = cluster.object(resource["id"]).get("metadata", {}).get("labels", {})
+        for resource in context.resources(kind = "resource"):
+            labels = context.object(resource["id"]).get("metadata", {}).get("labels", {})
             if PART_OF in labels:
                 systems.setdefault(labels[PART_OF], []).append(resource["id"])
         for system, members in sorted(systems.items()):
             group = "part-of:" + system
-            cluster.add({"id": group, "kind": "resource-group", "label": system}, evidence_from = members)
+            context.add({"id": group, "kind": "resource-group", "label": system}, evidence_from = members)
             for id in members:
-                cluster.relate("contains", group, id)
+                context.relate("contains", group, id)
 
-    return step("acme/part-of", run)
+    return stage("acme/part-of", run)
 
 def resource_limits():
-    def run(cluster):
-        for resource in cluster.resources(kind = "resource"):
-            manifest = cluster.object(resource["id"])
+    def run(context):
+        for resource in context.resources(kind = "resource"):
+            manifest = context.object(resource["id"])
             if manifest["kind"] not in WORKLOADS:
                 continue
             unlimited = [c["name"] for c in containers(manifest) if not c.get("resources", {}).get("limits")]
             if unlimited:
-                cluster.set(resource["id"], "unlimited", ", ".join(unlimited))
-                cluster.warn("{} has containers without resource limits: {}".format(resource["label"], ", ".join(unlimited)), at = resource["id"])
+                context.set(resource["id"], "unlimited", ", ".join(unlimited))
+                context.warn("{} has containers without resource limits: {}".format(resource["label"], ", ".join(unlimited)), at = resource["id"])
 
-    return step("acme/resource-limits", run)
+    return stage("acme/resource-limits", run)
 
 def containers(manifest):
     spec = manifest.get("spec", {})
@@ -682,15 +683,15 @@ def containers(manifest):
 const PART_OF = "app.kubernetes.io/part-of";
 const WORKLOADS = ["Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob"];
 
-fn compose(options, inputs) {
+fn pipeline(options, inputs) {
     kubernetes::defaults(options).after(kubernetes::WORKLOADS, [part_of(), resource_limits()])
 }
 
 fn part_of() {
-    step("acme/part-of", |cluster| {
+    stage("acme/part-of", |context| {
         let systems = #{};
-        for resource in cluster.resources("resource") {
-            let labels = cluster.object(resource.id).metadata?.labels ?? #{};
+        for resource in context.resources("resource") {
+            let labels = context.object(resource.id).metadata?.labels ?? #{};
             let system = labels[global::PART_OF];
             if system != () {
                 if system !in systems { systems[system] = []; }
@@ -699,21 +700,21 @@ fn part_of() {
         }
         for system in systems.keys() {
             let group = `part-of:${system}`;
-            cluster.add(#{ id: group, kind: "resource-group", label: system }, systems[system]);
-            for id in systems[system] { cluster.relate("contains", group, id); }
+            context.add(#{ id: group, kind: "resource-group", label: system }, systems[system]);
+            for id in systems[system] { context.relate("contains", group, id); }
         }
     })
 }
 
 fn resource_limits() {
-    step("acme/resource-limits", |cluster| {
-        for resource in cluster.resources("resource") {
-            let manifest = cluster.object(resource.id);
+    stage("acme/resource-limits", |context| {
+        for resource in context.resources("resource") {
+            let manifest = context.object(resource.id);
             if manifest.kind !in global::WORKLOADS { continue; }
             let unlimited = containers(manifest).filter(|c| (c.resources?.limits ?? ()) == ()).map(|c| c.name);
             if unlimited.len() > 0 {
-                cluster.set(resource.id, "unlimited", unlimited.reduce(|a, b| `${a}, ${b}`));
-                cluster.warn(`${resource.label} has containers without resource limits: ${unlimited}`, resource.id);
+                context.set(resource.id, "unlimited", unlimited.reduce(|a, b| `${a}, ${b}`));
+                context.warn(`${resource.label} has containers without resource limits: ${unlimited}`, resource.id);
             }
         }
     })
@@ -733,15 +734,15 @@ fn containers(manifest) {
 local PART_OF = "app.kubernetes.io/part-of"
 local WORKLOADS = { Deployment = true, StatefulSet = true, DaemonSet = true, Job = true, CronJob = true }
 
-function compose(options, inputs)
+function pipeline(options, inputs)
     return kubernetes.defaults(options):after(kubernetes.WORKLOADS, partOf(), resourceLimits())
 end
 
 function partOf()
-    return step("acme/part-of", function(cluster)
+    return stage("acme/part-of", function(context)
         local systems, names = {}, {}
-        for _, resource in cluster:resources("resource") do
-            local metadata = cluster:object(resource.id).metadata or {}
+        for _, resource in context:resources("resource") do
+            local metadata = context:object(resource.id).metadata or {}
             local system = (metadata.labels or {})[PART_OF]
             if system then
                 if not systems[system] then systems[system] = {}; table.insert(names, system) end
@@ -751,8 +752,8 @@ function partOf()
         table.sort(names)
         for _, system in names do
             local group = `part-of:{system}`
-            cluster:add({ id = group, kind = "resource-group", label = system }, systems[system])
-            for _, id in systems[system] do cluster:relate("contains", group, id) end
+            context:add({ id = group, kind = "resource-group", label = system }, systems[system])
+            for _, id in systems[system] do context:relate("contains", group, id) end
         end
     end)
 end
@@ -767,17 +768,17 @@ local function containers(manifest)
 end
 
 function resourceLimits()
-    return step("acme/resource-limits", function(cluster)
-        for _, resource in cluster:resources("resource") do
-            local manifest = cluster:object(resource.id)
+    return stage("acme/resource-limits", function(context)
+        for _, resource in context:resources("resource") do
+            local manifest = context:object(resource.id)
             if WORKLOADS[manifest.kind] then
                 local unlimited = {}
                 for _, c in containers(manifest) do
                     if not (c.resources and c.resources.limits) then table.insert(unlimited, c.name) end
                 end
                 if #unlimited > 0 then
-                    cluster:set(resource.id, "unlimited", table.concat(unlimited, ", "))
-                    cluster:warn(`{resource.label} has containers without resource limits: {table.concat(unlimited, ", ")}`, resource.id)
+                    context:set(resource.id, "unlimited", table.concat(unlimited, ", "))
+                    context:warn(`{resource.label} has containers without resource limits: {table.concat(unlimited, ", ")}`, resource.id)
                 end
             end
         end
@@ -787,30 +788,30 @@ end
 
 ### What the examples show
 
-- **Starlark reads like the Rust and TypeScript compositions**, with
-  `defaults(options).after(NAME, step)` and a step factory that captures its
+- **Starlark reads like the Rust and TypeScript pipelines**, with
+  `defaults(options).after(NAME, stage)` and a stage factory that captures its
   options in a closure, as #1309's
   [options rule](https://github.com/githubnext/projections/pull/1309) asks.
 - **Rhai is close**, but missing keys are `()` rather than errors, and its
   constants need `global::` inside functions.
 - **Luau needs care for determinism**: every map iteration is sorted by hand,
   and forgetting to is a nondeterministic extraction, not an error.
-- **Jsonnet and its family need an edits contract**: each step returns `remove`,
-  `add`, `relate` and `warn` lists that core applies. It works, but it's a
-  second contract beside the steps, and a later step in the same script can't
-  see an earlier one's edits until core applies them.
+- **Jsonnet and its family need an edits contract**: each stage returns
+  `remove`, `add`, `relate` and `warn` lists that core applies. It works, but
+  it's a second contract beside the stages, and a later stage in the same script
+  can't see an earlier one's edits until core applies them.
 
-## The step-boundary contract
+## The stage-boundary contract
 
-What a step hands a script, and how that's versioned.
+What a stage hands a script, and how that's versioned.
 
-- **A handle over the state the extension's steps share.** A script step gets
-  the same state the Rust steps do, `Api` for OpenAPI and `Cluster` for
+- **A handle over the state the extension's stages share.** A script stage gets
+  the same state the Rust stages do, `Api` for OpenAPI and `Cluster` for
   Kubernetes ([`api.rs`](../../../packages/extractors/openapi/src/api.rs),
   [`cluster.rs`](../../../packages/extractors/kubernetes/src/cluster.rs)),
-  behind a `StarlarkValue` handle (`api`, `cluster`). It's the same seam a Rust
-  or TypeScript step gets, bound to Starlark, not a new one.
-- **Reads return plain values.** `api.declarations(kind = ...)` returns the
+  behind a `StarlarkValue` handle, the stage's `context`. It's the same seam a
+  Rust or TypeScript stage gets, bound to Starlark, not a new one.
+- **Reads return plain values.** `context.declarations(kind = ...)` returns the
   extraction's own items as Starlark dicts and lists, in the shape of core's
   domain schemas (`api/v0`, `architecture/v0`): copies, so changing one does
   nothing until it's written back through a method. Plain values are what agents
@@ -822,9 +823,9 @@ What a step hands a script, and how that's versioned.
   can't leave a relationship pointing at a removed item.
 - **Heavy or internal state stays behind the handle.** The parsed document, an
   object's raw manifest and the reference index aren't values the script holds;
-  `api.object(id)` copies out only the object asked for. That's not for speed
-  (the whole document converts in 2.5 ms, measured), but so the extension can
-  change how it stores them, and so it controls what leaves: the Kubernetes
+  `context.object(id)` copies out only the object asked for. That's not for
+  speed (the whole document converts in 2.5 ms, measured), but so the extension
+  can change how it stores them, and so it controls what leaves: the Kubernetes
   handle returns an object with its secrets replaced, as the library's `values`
   already does, so a script never sees a Secret's data.
 - **Typed handles, plain records.** Each handle type and its methods are
@@ -840,8 +841,8 @@ What a step hands a script, and how that's versioned.
   optional in starlark-rust; turning it on is part of the
   [decisions](#decisions-for-the-owner).
 - **Versioned under the extension's own semantic version.** The handle's
-  methods, the record fields it adds beyond core's domain schemas, and the step
-  names are the extension's public API, like its Rust step signatures. A
+  methods, the record fields it adds beyond core's domain schemas, and the stage
+  names are the extension's public API, like its Rust stage signatures. A
   breaking change is a major version of the extension. A script names the major
   version it was written for, `load("@projections/openapi@1", ...)`, and a CLI
   whose bundled OpenAPI extension is another major version fails the script
@@ -849,10 +850,11 @@ What a step hands a script, and how that's versioned.
   changed. Without a version, `@projections/openapi` means the bundled one.
 - **Per extension, not core-wide.** This isn't the facts layer #1309 rejected.
   That was one document that core carried and versioned for every ecosystem.
-  Here core owns only the evaluator, `step`, the composition methods, `warn` and
-  evidence; each extension owns its handle and versions it with itself, and core
-  never reads it. Two extensions' handles have nothing in common but the domain
-  schemas their items already follow.
+  Here core owns only the evaluator, `stage`, the pipeline methods, `warn` and
+  evidence, loaded from `@projections/sdk/extractor`, the script's counterpart
+  of `@githubnext/projections-sdk/extractor`; each extension owns its handle and
+  versions it with itself, and core never reads it. Two extensions' handles have
+  nothing in common but the domain schemas their items already follow.
 
 ## Errors and evidence
 
@@ -862,9 +864,9 @@ A script that doesn't parse, fails a check, raises at run time or exceeds a
 limit fails its extraction, with the extension protocol's failure report. Its
 diagnostic uses the fields the Rust SDK's `Diagnostic` already has (`message`,
 `path`, `line`, `column`, `code`): the path is the script's, the line and column
-are where it failed, and the message names the step it was in. Codes tell the
+are where it failed, and the message names the stage it was in. Codes tell the
 kinds apart: `script/syntax`, `script/runtime`, `script/limit` and
-`script/composition` (an unknown or duplicate step name). These are
+`script/pipeline` (an unknown or duplicate stage name). These are
 starlark-rust's own messages, measured, before any wrapping:
 
 ```text
@@ -884,7 +886,7 @@ error: Key `"verb"` was not found
 ```
 
 ```text
-error: fail: no step is named `openapi/operation`; the steps are openapi/extensions, openapi/operations, openapi/shared, openapi/schemas, openapi/security
+error: fail: no stage is named `openapi/operation`; the stages are openapi/extensions, openapi/operations, openapi/shared, openapi/schemas, openapi/security
 ```
 
 In the spike, that last error points at the emulated host's `fail`, with the
@@ -901,10 +903,10 @@ two orders of magnitude.
 
 ### Warnings
 
-`api.warn(message, at = id)` is the extension context's `warn`: one of the
+`context.warn(message, at = id)` is the extension's `warn`: one of the
 extraction's warnings, capped at the SDK's `MAX_WARNINGS`, with the location of
 the item it's about (the document's file and line), since that's what a reader
-fixes. Its code names the step that warned.
+fixes. Its code names the stage that warned.
 
 ### Evidence on items a script adds
 
@@ -919,7 +921,7 @@ from:
   this needs no schema change.
 - Its confidence is `derived` unless the script says otherwise.
 - An item a script adds can't take an existing ID, so a script's items use a
-  prefix of their own (`team:`), as a Rust extension's steps already do beside
+  prefix of their own (`team:`), as a Rust extension's stages already do beside
   the library's.
 
 ### Caching and provenance
@@ -943,23 +945,23 @@ from:
 - **Where.** A bundled extension with a script runs in a worker process, the CLI
   running itself, under an extractor's memory ceiling and timeout, as #1309
   decides for tier 2 rules. starlark-rust's own limits are best effort, so the
-  process is the hard bound on resources; the extension's reader, its steps and
+  process is the hard bound on resources; the extension's reader, its stages and
   the script run together in that worker, so nothing crosses a process boundary
-  between steps.
+  between stages.
 - **Trust.** A script is the repository's code, so it runs only with `--trust`,
   like a custom extractor or a local extension in any language. Projections runs
   code as a test runner does, and keeps its conservative trust model rather than
-  adding machinery to avoid it. Hermeticity (no I/O, a step budget, memory and
-  time limits) is there for determinism and robustness: the same script gives
-  the same extraction everywhere, and a runaway one fails its extraction, not
-  the CLI. It isn't a trust exemption, and starlark-rust's maintainers
+  adding machinery to avoid it. Hermeticity (no I/O, an execution budget, memory
+  and time limits) is there for determinism and robustness: the same script
+  gives the same extraction everywhere, and a runaway one fails its extraction,
+  not the CLI. It isn't a trust exemption, and starlark-rust's maintainers
   [say plainly](https://github.com/meta/starlark-rust/blob/1a230c6a80d68965592546414d70028bfbd786e8/starlark/src/eval/runtime/evaluator.rs#L982-L988)
   it shouldn't be considered secure against malicious code. A mode that runs a
   script without `--trust`, in an OS-sandboxed worker with no filesystem or
   network access, is a possible later refinement, as #1309 says of trust by
   declared access; nothing here depends on it.
 - **Checking.** `projections check` parses and type-checks a definition's script
-  and resolves its step names without extracting, so an agent setting a
+  and resolves its stage names without extracting, so an agent setting a
   repository up gets the error before a run.
 
 ## A custom language
@@ -1002,23 +1004,23 @@ terminate and typed against its handle before it runs, and Starlark's dialect
 options and type checker couldn't get close; or if starlark-rust stopped being
 maintained and nothing replaced it. A restricted dialect of Starlark (no
 recursion, types required) gets most of a custom language's control at none of
-its cost, so that's the step to try first.
+its cost, so that's what to try first.
 
 ## Recommendation
 
 **Starlark, embedded with starlark-rust, as tier 3 for bundled extensions.**
 
 - It meets every requirement: hermetic and deterministic by design, functions
-  and closures for step factories, a deterministic step budget, line and column
+  and closures for stage factories, a deterministic tick budget, line and column
   errors with excerpts, and the fastest evaluation of the spikes.
 - It's the most familiar option: Python syntax that developers and agents
   already write, and already used for builds (Bazel, Buck2) and Kubernetes
   tooling (Tilt, Isopod).
 - Its tooling exists: GitHub highlighting, a formatter, an LSP library and a
   linter.
-- It keeps one composition model: the script's
-  `defaults(options).after(NAME, step)` is the TypeScript and Rust SDKs'
-  composition, with the same step names.
+- It keeps one pipeline model: the script's
+  `defaults(options).after(NAME, stage)` is the TypeScript and Rust SDKs'
+  pipeline, with the same stage names.
 
 Its costs, plainly:
 
@@ -1053,17 +1055,17 @@ One at a time, in order; each later one assumes the earlier ones.
    is a blocker.
 3. **The answer to #1309's "expressions inside an extension", for bundled
    extensions.** Proposed: no CEL in options; an expression an extension needs
-   while reading is a function a script passes to a step factory, or a script
-   step.
+   while reading is a function a script passes to a stage factory, or a script
+   stage.
 4. **Extensions in code ecosystems don't offer scripts.** Proposed: they don't,
    until demand shows otherwise.
 5. **Trust.** Proposed: a script is repository code and runs only with
    `--trust`, in a worker process under an extractor's limits; its hermeticity
    is for determinism and robustness, not a trust exemption. A sandboxed mode
    without `--trust` is at most a later refinement.
-6. **Versioning.** Proposed: the handle and step names are under the extension's
-   semantic version, and a script may name a major version in its `load`, which
-   fails before running on a mismatch.
+6. **Versioning.** Proposed: the handle and stage names are under the
+   extension's semantic version, and a script may name a major version in its
+   `load`, which fails before running on a mismatch.
 7. **Checking at load.** Proposed: starlark-rust's static type checking is on
    for scripts, so a script calling a changed or removed handle method fails in
    `projections check`; a record's missing key still fails only when the script
@@ -1086,7 +1088,7 @@ program with no evaluator.
   paths, a `team:` tag on each, every 17th operation `x-internal`, every 23rd
   base path under `/admin`, a third of `DELETE`s with `security: []`, and a
   global OAuth requirement.
-- **The records.** What the `openapi/operations` step would hand a script: per
+- **The records.** What the `openapi/operations` stage would hand a script: per
   operation, its ID, method, path, tags, effective security schemes and `x-`
   fields.
 - **Timing.** Medians of five runs of each phase, in one process, after the
@@ -1099,7 +1101,7 @@ program with no evaluator.
 - **Errors and limits.** Small programs ran each evaluator on a syntax error, a
   missing key, a type error, an infinite loop, unbounded recursion, a print and
   an import, with the limits set as an embedding would.
-- **The composition.** For Starlark, a host emulated in Starlark (`step`,
+- **The pipeline.** For Starlark, a host emulated in Starlark (`stage`,
   `defaults`, `before`, `after`, `replace`, `without` and the handle's methods)
   loaded through a loader that resolves only `@projections/...` modules, running
   the two customizations above unchanged over the 5,000-operation document and a

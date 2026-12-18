@@ -231,9 +231,11 @@ PostgreSQL) at two revisions, `catalog` (Flyway, MySQL), `notes` (dbmate,
 SQLite), `inventory` (a hand-written PostgreSQL `schema.sql`), `sqlc` (goose
 migrations an sqlc configuration names), `crm` (Flyway, SQL Server) and
 `library` (Liquibase formatted SQL, Oracle) at two revisions each, `warehouse`
-(an SSDT project) and `renames` (constraint and index renames that share a
-name). The `database` renderer's `sql-billing` scenario fixtures are the billing
-extractions; regenerate them with
+(an SSDT project), `renames` (constraint and index renames that share a name)
+and `circulation` (a hand-written PostgreSQL `schema.sql` in two schemas, whose
+keys reach across them) at two revisions. The `database` renderer's
+`sql-billing` and `sql-circulation` scenario fixtures are the billing and
+circulation extractions; regenerate them with
 `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-sql-schema`.
 `tests/output.rs` pins the extraction (or failure) and diagnostics for each
 fixture and input in `tests/fixtures/goldens`, byte for byte.

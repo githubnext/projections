@@ -82,6 +82,13 @@
       "after": "fixtures/sql-billing-after.json"
     },
     {
+      "id": "sql-circulation",
+      "title": "SQL schemas: a second schema's keys reach across",
+      "description": "A library's PostgreSQL schema.sql in two schemas, read by sql-schema: circulation.checkouts references public books and patrons, and now requires its patron, deleting a patron's checkouts with them; ratings arrive with keys to the same books and patrons, renewals with a key to checkouts; and the columns are typed in PostgreSQL's words (timestamp with time zone, double precision, character varying(255)).",
+      "before": "fixtures/sql-circulation-before.json",
+      "after": "fixtures/sql-circulation-after.json"
+    },
+    {
       "id": "prisma-licensing",
       "title": "Prisma: tables that reference each other",
       "description": "Users, licenses and stores reference each other (a user's current license and the license's user, a store's owner and the user's home store), as licensing schemas often do; a refunds table arrives. Every link still runs between ranks or in the left lanes, never behind a card.",

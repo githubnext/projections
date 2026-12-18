@@ -1,28 +1,42 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {checkedJson} from '../src/extractor/json.ts'
-import {Context, Graph, Namespace, Pipeline, type Data, type Node, type Stage} from '../src/extractor/pipeline.ts'
+import {
+  Context,
+  Graph,
+  Namespace,
+  Pipeline,
+  stageNames,
+  type Data,
+  type Node,
+  type Stage,
+  type StageName,
+} from '../src/extractor/pipeline.ts'
 import {compose} from '../src/extractor/testing.ts'
 import {extraction} from '../src/extractor/result.ts'
 import {recordAnchor} from '../src/extractor/subject.ts'
 
 test('named stages compose without mutating their source and report failures', async () => {
   const seen: string[] = []
-  const stage = (name: string): Stage<object> => ({name, run: () => void seen.push(name)})
-  const defaults = new Pipeline([stage('one'), stage('two')])
-  const extended = defaults.before('two', stage('middle')).after('two', stage('last')).replace('one', stage('first')).without('last')
+  const stage = (name: StageName): Stage<object> => ({name, run: () => void seen.push(name)})
+  const defaults = new Pipeline([stage('x/one'), stage('x/two')])
+  const extended = defaults
+    .before('x/two', stage('x/middle'))
+    .after('x/two', stage('x/last'))
+    .replace('x/one', stage('x/first'))
+    .without('x/last')
   await extended.run(new Context({}, []))
-  assert.deepEqual(seen, ['first', 'middle', 'two'])
+  assert.deepEqual(seen, ['x/first', 'x/middle', 'x/two'])
   assert.deepEqual(
     defaults.stages.map(item => item.name),
-    ['one', 'two'],
+    ['x/one', 'x/two'],
   )
-  assert.throws(() => defaults.before('missing', stage('extra')), /missing.*one, two/u)
-  assert.throws(() => defaults.after('one', stage('two')), /the pipeline has two stages named/u)
+  assert.throws(() => defaults.before('x/missing', stage('x/extra')), /missing.*x\/one, x\/two/u)
+  assert.throws(() => defaults.after('x/one', stage('x/two')), /the pipeline has two stages named/u)
   await assert.rejects(
     new Pipeline([
       {
-        name: 'broken',
+        name: 'x/broken',
         run: () => {
           throw new Error('reason')
         },
@@ -30,7 +44,7 @@ test('named stages compose without mutating their source and report failures', a
     ]).run(new Context({}, [])),
     error => {
       assert.ok(error instanceof Error)
-      assert.equal(error.message, 'Stage "broken" failed')
+      assert.equal(error.message, 'Stage "x/broken" failed')
       assert.ok(error.cause instanceof Error)
       assert.equal(error.cause.message, 'reason')
       return true
@@ -38,13 +52,23 @@ test('named stages compose without mutating their source and report failures', a
   )
 })
 
+test('stage names are an extractor namespace and its own names, checked when made', () => {
+  const names = stageNames('shop', {AUDIT: 'audit', SOFT_DELETE: 'soft-delete'})
+  const audit: 'shop/audit' = names.AUDIT
+  assert.equal(audit, 'shop/audit')
+  assert.deepEqual(names, {AUDIT: 'shop/audit', SOFT_DELETE: 'shop/soft-delete'})
+  assert.ok(Object.isFrozen(names))
+  assert.throws(() => stageNames('Shop', {AUDIT: 'audit'}), /Invalid stage namespace "Shop"/u)
+  assert.throws(() => stageNames('shop', {AUDIT: 'audit trail'}), /Invalid stage name "audit trail" for AUDIT/u)
+})
+
 test('stage descriptors snapshot their name and callback', async () => {
   const seen: string[] = []
-  const mutable = {name: 'original', run: () => void seen.push('original')}
+  const mutable: {name: StageName; run: () => void} = {name: 'x/original', run: () => void seen.push('original')}
   const pipeline = new Pipeline([mutable])
-  mutable.name = 'changed'
+  mutable.name = 'x/changed'
   mutable.run = () => void seen.push('changed')
-  await pipeline.after('original', {name: 'next', run: () => void seen.push('next')}).run(new Context({}, []))
+  await pipeline.after('x/original', {name: 'x/next', run: () => void seen.push('next')}).run(new Context({}, []))
   assert.deepEqual(seen, ['original', 'next'])
 })
 
@@ -210,9 +234,9 @@ test('a library and an additive convention compose through the public primitives
     readonly widgets: readonly string[]
   }
   const defaults = new Pipeline<Facts, string>([
-    {name: 'routes', run: context => void context.entry({id: 'route:home', kind: 'route', label: 'Home'}, [])},
+    {name: 'library/routes', run: context => void context.entry({id: 'route:home', kind: 'route', label: 'Home'}, [])},
     {
-      name: 'reach',
+      name: 'library/reach',
       run(context) {
         context.sealEntries()
         for (const entry of context.entries()) {
@@ -222,7 +246,7 @@ test('a library and an additive convention compose through the public primitives
     },
   ])
   const widgets: Stage<Facts, string> = {
-    name: 'widgets',
+    name: 'shop/widgets',
     run(context) {
       for (const name of context.analysis.widgets) context.addEntry('widget', name, name, {}, [name])
     },
@@ -232,7 +256,7 @@ test('a library and an additive convention compose through the public primitives
     await pipeline.run(context)
     return extraction({entities: context.graph.entities(), relationships: context.graph.relationships(), metadata: context.metadata})
   }
-  const result = await compose({builtIn: () => run(defaults), extend: () => run(defaults.before('reach', widgets))})
+  const result = await compose({builtIn: () => run(defaults), extend: () => run(defaults.before('library/reach', widgets))})
   assert.deepEqual(result.added, ['links:widget:alpha->route:home', 'widget:alpha'])
 })
 

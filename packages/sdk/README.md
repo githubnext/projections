@@ -38,7 +38,8 @@ npm test             # builds, then runs the renderer checks on every scenario
 | `@githubnext/projections-sdk/testing` | Playwright fixtures and the built-in renderer checks in the real host frame (`expectScenarioToPass`, `checkScenario`, `openStage`), driving the fixtures workbench, `projections serve --stdio --fixtures` behind a loopback page (Node, test time) |
 | `@githubnext/projections-sdk/schemas` | Types of every Projections document (`Extraction`, `Comparison`, `Definition`, …) and the constants and helpers that go with them |
 | `@githubnext/projections-sdk/extractor` | For extractors (Node; Projections provides it to those it runs with `node`): `request`, with accessors such as `root` and `inputs`; `result` writes the extraction, items sorted; for [generated values](../../docs/design/generated-values.md), `basis`, `basisDigest` and `generations`; and `Pipeline`, `Stage`, `Context` and `Graph` for a pipeline of stages |
-| `@githubnext/projections-sdk/extractor/testing` | Conformance checks for a pipeline composed on top of a built-in's (Node, test time) |
+| `@githubnext/projections-sdk/extractor/options` | `parseOptions(schema, request.inputs)`: an extractor's options, read once against a schema written with TypeBox's `Type` (re-exported), which is JSON Schema, into a typed value |
+| `@githubnext/projections-sdk/extractor/testing` | `fixtureRequest` (a request for a fixture directory), `isolated`, `matchGolden` (golden files), and `compose`, the conformance check for a pipeline composed on top of a built-in's (Node, test time) |
 | `@githubnext/projections-sdk/extractors/effect-di` | The `effect-di` built-in's library: its analysis, stages, default pipeline and `main`, to compose a convention of your own on top (Node; [Extending](../extractors/effect-di/README.md#extending)) |
 | `@githubnext/projections-sdk/extractors/nestjs-di` | The `nestjs-di` built-in's library: its analysis of the container Nest composes, stages, default pipeline and `main`, to compose a convention of your own on top (Node; [Extending](../extractors/nestjs-di/README.md#extending)) |
 | `@githubnext/projections-sdk/extractors/typescript-public-api` | The `typescript-public-api` built-in's library: its analysis, its model of the public API, convention utilities (JSDoc tags, generated files, re-exports), stages, default pipeline and `main`, to compose a convention of your own on top (Node; [Extending](../extractors/typescript-public-api/README.md#extending)) |
@@ -91,30 +92,33 @@ import {Pipeline, type Stage} from '@githubnext/projections-sdk/extractor'
 
 interface Facts { readonly widgetNames: readonly string[] }
 const classifyWidgets: Stage<Facts, string> = {
-  name: 'classify-widgets',
+  name: 'shop/classify-widgets',
   run(context) {
     for (const name of context.analysis.widgetNames) context.addEntry('widget', name, name, {}, [name])
   },
 }
 
-// `defaults` and `STAGE_REACH` are supplied by the future library.
+// The library supplies `defaults` and its stage names, such as `LIBRARY.REACH`.
 declare const defaults: Pipeline<Facts, string>
-declare const STAGE_REACH: string
-const extended = defaults.before(STAGE_REACH, classifyWidgets)
+declare const LIBRARY: {readonly REACH: 'library/reach'}
+const extended = defaults.before(LIBRARY.REACH, classifyWidgets)
 ```
 
-`Pipeline` operations return new pipelines and reject missing or duplicate
-names. `run` awaits each stage, reports failures with their name, and draws
-entries at the end. Use `Graph.draw` for IDs in your own namespace, and
-`Graph.connect` for relationships. `Graph.entity` is the lower-level built-in
-escape hatch; it does not enforce namespace ownership. `Context.entry` likewise
-lets a built-in add an entry in its reserved namespace; `addEntry` checks the
-namespace for extensions. Repeated entries keep their first data and add new
-steps. Each graph keeps the first item of a given ID within the same item type
-and emits items sorted by ID. Entity and relationship IDs cannot collide;
-relationship IDs cannot identify different endpoints or kinds. `Graph.connect`
-accepts an explicit ID for parallel relationships, otherwise it derives one.
-Data must be JSON objects.
+A stage's name is its extractor's namespace, a slash and its own name
+(`shop/classify-widgets`), and the type checks it. An extractor exports its
+names as constants: `stageNames('library', {REACH: 'reach'})` makes
+`{REACH: 'library/reach'}`. `Pipeline` operations return new pipelines and
+reject missing or duplicate names. `run` awaits each stage, reports failures
+with their name, and draws entries at the end. Use `Graph.draw` for IDs in your
+own namespace, and `Graph.connect` for relationships. `Graph.entity` is the
+lower-level built-in escape hatch; it does not enforce namespace ownership.
+`Context.entry` likewise lets a built-in add an entry in its reserved namespace;
+`addEntry` checks the namespace for extensions. Repeated entries keep their
+first data and add new steps. Each graph keeps the first item of a given ID
+within the same item type and emits items sorted by ID. Entity and relationship
+IDs cannot collide; relationship IDs cannot identify different endpoints or
+kinds. `Graph.connect` accepts an explicit ID for parallel relationships,
+otherwise it derives one. Data must be JSON objects.
 
 `compose` from `/extractor/testing` takes `builtIn` and `extend` callbacks that
 each perform a fresh analysis and run. It validates extraction structure and

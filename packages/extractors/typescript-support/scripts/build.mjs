@@ -18,6 +18,7 @@ const bundled = [
   path.join(sdk, 'extractors/turns.ts'),
   path.join(sdk, 'extractor/pipeline.ts'),
   path.join(sdk, 'extractor/json.ts'),
+  path.join(sdk, 'extractor/names.ts'),
   // The shared messages the pipeline primitives say, and the contract they come from.
   path.join(sdk, 'extractor/messages.ts'),
   path.join(sdk, 'extractor/constants/contract.generated.ts'),

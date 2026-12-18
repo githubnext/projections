@@ -128,10 +128,11 @@ without forking or patching the built-in.
   and `extract` run the stages before the application's environment is put back
   (`withAnalysis`): its working directory is current and what it prints goes to
   stderr.
-- **Stages.** `defaults(options)` is `modules` (`STAGE_MODULES`), then
-  `registrations` (`STAGE_REGISTRATIONS`), then `dependencies`
-  (`STAGE_DEPENDENCIES`). Put a stage of your own before or after one of them,
-  or replace or remove one, with `before`, `after`, `replace` and `without`.
+- **Stages.** `defaults(options)` is `nestjs-di/modules` (`NESTJS_DI.MODULES`),
+  then `nestjs-di/registrations` (`NESTJS_DI.REGISTRATIONS`), then
+  `dependencies` (`NESTJS_DI.DEPENDENCIES`). Put a stage of your own before or
+  after one of them, or replace or remove one, with `before`, `after`, `replace`
+  and `without`.
 - **Helpers.** `drawModule(context, module)`, `register(context, registration)`
   and `depend(context, link)` draw what the built-in draws for one module,
   registration or injection; `moduleId`, `implementationOf` and `dependencyOf`
@@ -146,10 +147,10 @@ own, `@Consumes('orders')` (Nest's `SetMetadata('shop:queue', 'orders')`), and
 the extension draws each queue beside the built-in's items:
 
 ```ts
-import {defaults, getMetadata, main, STAGE_REGISTRATIONS, type NestStage} from '@githubnext/projections-sdk/extractors/nestjs-di'
+import {defaults, getMetadata, main, NESTJS_DI, type NestStage} from '@githubnext/projections-sdk/extractors/nestjs-di'
 
 const queues: NestStage = {
-  name: 'queues',
+  name: 'shop/queues',
   run(context) {
     for (const registration of context.analysis.kept.registrations) {
       const worker = registration.wrapper.metatype
@@ -162,7 +163,7 @@ const queues: NestStage = {
   },
 }
 
-await main(options => defaults(options).after(STAGE_REGISTRATIONS, queues))
+await main(options => defaults(options).after(NESTJS_DI.REGISTRATIONS, queues))
 ```
 
 Declare the script and its sources as a custom extractor run with `node`, with

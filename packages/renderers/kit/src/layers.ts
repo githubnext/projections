@@ -1,21 +1,23 @@
-// How a data table (`DataTable`) layers what it draws: the one place each decision is made. Each list is ordered top to
-// bottom, and every z-index in the table's CSS is derived from it (scripts/table-layers.mjs writes
-// styles/table-layers.generated.css and the table guide's "How table lines layer"): to change a decision, reorder a list
-// and run `npm run tools -- fix`. This module imports nothing, so the script reads it as it is.
+// How the kit layers what it draws: the one place each decision is made. Each list is ordered top to bottom, and every
+// z-index in the kit's CSS is derived from one (scripts/layers.mjs writes the generated stylesheets and the guides'
+// lists): to change a decision, reorder a list and run `npm run tools -- fix`. A data table's lists set
+// `--pk-table-layer-<name>` (styles/table-layers.generated.css, the table guide's "How table lines layer"); the rest
+// set `--pk-layer-<name>` (styles/layers.generated.css, the frames guide's "How frames layer"). This module imports
+// nothing, so the script reads it as it is.
 
-/** One layer: its name (its custom property is `--pk-table-layer-<name>`) and why it sits where it does. */
-export interface TableLayer {
+/** One layer: its name (its custom property is its family's prefix and the name) and why it sits where it does. */
+export interface Layer {
   name: string
   why: string
 }
 
 /** An ordered list of layers in one stacking context, top to bottom, and the layer at z-index 0 there. */
-export interface TableLayerList {
+export interface LayerList {
   /** What the list layers, in a few words. */
   title: string
   /** The context's own paint, at z-index 0: the layers above it are positive, those below it negative. */
   base: string
-  layers: readonly TableLayer[]
+  layers: readonly Layer[]
 }
 
 /**
@@ -24,7 +26,7 @@ export interface TableLayerList {
  * a row's rules only where they rank above them. A row's sides are the frame's sides there, drawn in the row's own
  * kind, so a changed row's sides take its hue.
  */
-export const tableLinePrecedence: TableLayerList = {
+export const tableLinePrecedence: LayerList = {
   title: 'Where lines meet, which is on top',
   base: 'row-rule',
   layers: [
@@ -72,7 +74,7 @@ export const tableLinePrecedence: TableLayerList = {
 }
 
 /** The parts of one row, top to bottom, in the row's own stacking context. */
-export const tableRowLayers: TableLayerList = {
+export const tableRowLayers: LayerList = {
   title: "A row's parts",
   base: 'row-content',
   layers: [
@@ -90,7 +92,7 @@ export const tableRowLayers: TableLayerList = {
 }
 
 /** A `Group` that holds a table, top to bottom. */
-export const tableGroupLayers: TableLayerList = {
+export const tableGroupLayers: LayerList = {
   title: 'A group holding a table',
   base: 'group-paint',
   layers: [
@@ -110,8 +112,8 @@ export const tableColumnLineKinds: readonly string[] = ['divider', 'column-hairl
  * its row's stacking context, so they can reach over that row's own rules (the `base` kind) but never over a line drawn
  * by another row or the frame. Each column kind must rank below every kind but the base and the other column kinds.
  */
-export function unhonoredOrders(list: TableLayerList = tableLinePrecedence): string[] {
-  const depths = tableLayerDepths(list)
+export function unhonoredOrders(list: LayerList = tableLinePrecedence): string[] {
+  const depths = layerDepths(list)
   const columns = depths.filter(({name}) => tableColumnLineKinds.includes(name))
   const others = depths.filter(({name}) => name !== list.base && !tableColumnLineKinds.includes(name))
   return columns.flatMap(column =>
@@ -122,10 +124,69 @@ export function unhonoredOrders(list: TableLayerList = tableLinePrecedence): str
 }
 
 /** Every list, in the order the generated CSS and the guide set them out. */
-export const tableLayerLists: readonly TableLayerList[] = [tableLinePrecedence, tableRowLayers, tableGroupLayers]
+export const tableLayerLists: readonly LayerList[] = [tableLinePrecedence, tableRowLayers, tableGroupLayers]
+
+/**
+ * Inside a frame (`pk-frame`, and every `Group`), which isolates its own stacking context: its edge is drawn again over
+ * everything it holds, so no fill thins it at its corners, and a change run's edge over that, so a boundary is one line
+ * in the change's hue (see the frame in layout.css and the runs in regions.css).
+ */
+export const frameLayers: LayerList = {
+  title: 'Inside a frame',
+  base: 'frame-content',
+  layers: [
+    {
+      name: 'change-edge',
+      why: "A change run's edges, over the frame's edge where they share it, so the boundary is in the change's hue.",
+    },
+    {
+      name: 'frame',
+      why: "The frame's edge, drawn again over everything it holds, so no fill inside it covers or thins it at its corners.",
+    },
+    {
+      name: 'status-tab',
+      why: "A pill's status tab, hanging over what comes after it, under the frame's edge.",
+    },
+    {name: 'frame-content', why: 'What the frame holds, in document order: its fills, rows and cards.'},
+    {
+      name: 'under-frame',
+      why: "Under the frame's paint, so its ring is never covered: a group in another's body, and while the SDK rings a frame, its change runs and a database table's rows (an outline paints under positioned descendants).",
+    },
+  ],
+}
+
+/** A graph canvas's stage: its footer strip floats over the foot of the drawing that scrolls under it. */
+export const graphLayers: LayerList = {
+  title: "A graph's stage",
+  base: 'graph-drawing',
+  layers: [
+    {
+      name: 'shared-routes',
+      why: 'The shared dependencies list, opened from the footer, over the rest of the footer and the drawing.',
+    },
+    {name: 'graph-footer', why: "The footer strip, over the stage's foot, where the drawing scrolls under it."},
+    {name: 'graph-drawing', why: 'The drawing.'},
+  ],
+}
+
+/** The kit's lists other than a data table's, in the order the generated CSS and the guide set them out. */
+export const kitLayerLists: readonly LayerList[] = [frameLayers, graphLayers]
+
+/** A family of lists: the custom property prefix their layers set, and the lists. */
+export interface LayerFamily {
+  name: 'table' | 'kit'
+  property: string
+  lists: readonly LayerList[]
+}
+
+/** Every family of the kit's lists: each layer's custom property is its family's prefix and its name. */
+export const layerFamilies: readonly LayerFamily[] = [
+  {name: 'table', property: '--pk-table-layer-', lists: tableLayerLists},
+  {name: 'kit', property: '--pk-layer-', lists: kitLayerLists},
+]
 
 /** Each layer's z-index in its list: its distance above the list's base (negative below it). */
-export function tableLayerDepths(list: TableLayerList): {name: string; z: number; why: string}[] {
+export function layerDepths(list: LayerList): {name: string; z: number; why: string}[] {
   const base = list.layers.findIndex(layer => layer.name === list.base)
   if (base < 0) throw new Error(`${list.title}: its base, ${list.base}, isn't one of its layers`)
   return list.layers.map((layer, index) => ({name: layer.name, z: base - index, why: layer.why}))

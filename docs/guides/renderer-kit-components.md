@@ -162,31 +162,11 @@ to it. A changed `EntityCard` acting as a change region colors its own border,
 and a pill containing a `ValueChange` draws no outer frame around its two inner
 pills.
 
-## Frames: borders drawn over their contents
+## Frames
 
-`Group` is the kit's frame: a bordered, rounded box with filled contents. A fill
-that meets the border's curve, even one concentric with it, dilutes the border's
-antialiased pixels, so the arc comes out thinner than the sides (runtime
-policy's header band did this). So a group draws its border a second time over
-everything it holds, as an overlay on `--pk-layer-frame`, and change runs draw
-their edges above that on `--pk-layer-change-edge`, so the change color still
-wins the boundary. Two rules keep this working:
-
-- Nothing between a group and the runs inside it may form a stacking context
-  (`isolation`, a `z-index` on a positioned wrapper, `opacity` below 1,
-  `transform`, `filter`), or the runs' edges sink under the group's.
-- While the SDK rings a group, the ring is its edge: the overlay steps aside and
-  the runs inside drop under the group's paint, since an outline paints under
-  positioned descendants. The SDK publishes the state as `--projections-ringed`
-  (1 on a ringed HTML unit, never inherited). A unit with positioned rows can
-  query it with `@container style(--projections-ringed: 1)`, as runtime policy's
-  hook lanes do.
-
-`DataTable` draws its frame's top again outside its scroll box, from a box that
-never scrolls, because the scroll box's rounded clip thins any line inside it
-that follows the same curve. The harness `frames` spec checks every scenario's
-groups and tables in pixels, light and dark: each corner's arc stays within 93%
-to 160% of its sides, and no stacking context sits between a group and its runs.
+`Group` is the kit's frame. Its border is drawn over everything it holds, and a
+change run's edge over that; see [frames](renderer-kit-frames.md) for why, the
+rules that keep it working, and how the kit layers what a frame holds.
 
 ## Item rings
 

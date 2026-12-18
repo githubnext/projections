@@ -8,7 +8,7 @@
  * it (`pk-table-frame`, which never scrolls): a line clipped to the curve it follows is thinned by the clip's
  * antialiasing, and the top is always the heading's. The foot stays with the last row, above any scrollbar.
  *
- * Where two lines meet, which is drawn on top is decided in one place, `tableLinePrecedence` (src/table-layers.ts),
+ * Where two lines meet, which is drawn on top is decided in one place, `tableLinePrecedence` (src/layers.ts),
  * from which every z-index here is derived (`--pk-table-layer-*`, styles/table-layers.generated.css): rows are layered
  * by the kind of line they draw (table-line-kinds.css). Every hue is mixed with its line's neutral color by `--emphasis`, so nothing
  * looks changed at the endpoints. The database renderer's rows follow the same rule.

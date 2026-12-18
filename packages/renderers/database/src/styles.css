@@ -92,7 +92,7 @@
 }
 @container pk-frame style(--projections-ringed: 1) {
   .database-table > :is(.database-column, .database-fold, .database-empty) {
-    z-index: -1;
+    z-index: var(--pk-layer-under-frame);
   }
 }
 .database-table header + .database-column {

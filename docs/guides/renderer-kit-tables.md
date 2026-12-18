@@ -151,8 +151,8 @@ export function View(props: RendererProps) {
 
 Where two of a table's lines meet or cross, one is drawn on top. The kit makes
 every such decision in one place, the ordered lists in
-`packages/renderers/kit/src/table-layers.ts`, and derives every z-index in the
-table's CSS from them. To change which line wins, reorder a list and run
+`packages/renderers/kit/src/layers.ts`, and derives every z-index in the table's
+CSS from them. To change which line wins, reorder a list and run
 `npm run tools -- fix`. It regenerates the layers
 (`styles/table-layers.generated.css`) and the lists below, and a kit test fails
 on a z-index the lists don't name.

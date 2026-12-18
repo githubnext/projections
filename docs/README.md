@@ -71,6 +71,7 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [renderer kit guide](guides/renderer-kit.md) (including
   [graphs](guides/renderer-kit-graphs.md) and
   [components](guides/renderer-kit-components.md),
+  [frames](guides/renderer-kit-frames.md),
   [type and values](guides/renderer-kit-type.md),
   [tables](guides/renderer-kit-tables.md),
   [identical changes](guides/renderer-kit-change-groups.md),

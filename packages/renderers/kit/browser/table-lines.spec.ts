@@ -3,7 +3,7 @@ import {build} from 'vite'
 import {fileURLToPath} from 'node:url'
 import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
 import {ringStylesheet} from '@githubnext/projections-renderer-sdk/rings'
-import {tableLayerDepths, tableLinePrecedence} from '../src/table-layers.js'
+import {layerDepths, tableLinePrecedence} from '../src/layers.js'
 
 /**
  * Where two of a table's lines meet or cross, the one drawn on top is the one `tableLinePrecedence` ranks higher, in
@@ -193,7 +193,7 @@ async function pixelsAt({png, points, scale}: {png: string; points: {x: number; 
 }
 
 /** The kind of each layer of the lines' list, by its z-index. */
-const kinds = new Map(tableLayerDepths(tableLinePrecedence).map(({name, z}) => [z, name]))
+const kinds = new Map(layerDepths(tableLinePrecedence).map(({name, z}) => [z, name]))
 
 /** Colors closer than this are the same line to the eye: which one is on top says nothing. */
 const sameColor = 24
@@ -278,7 +278,7 @@ function boundary() {
   }
 }
 
-const depth = (name: string) => tableLayerDepths(tableLinePrecedence).find(layer => layer.name === name)?.z ?? Number.NaN
+const depth = (name: string) => layerDepths(tableLinePrecedence).find(layer => layer.name === name)?.z ?? Number.NaN
 
 // One line draws the edge a tinted column shares with a divider: the kind that ranks higher. Swapping their ranks on
 // the page swaps which one it is, so the CSS follows the list there rather than a fixed choice.

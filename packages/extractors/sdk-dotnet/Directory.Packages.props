@@ -1,0 +1,7 @@
+<Project>
+  <!-- The packages the SDK's tests use; the SDK's own libraries use the base class library alone. Every package restores
+       through the repository's nuget.config (the package proxy). -->
+  <ItemGroup>
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+</Project>

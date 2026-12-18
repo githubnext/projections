@@ -23,7 +23,7 @@ import {
   type SummaryFigure,
 } from '../summary.js'
 import {Popover, PopoverAnchor, PopoverContent, PopoverTrigger} from './components/popover.js'
-import {scopeHiddenFigure, scopeHiddenShort, scopeHiddenText} from '../scope.js'
+import {scopeHiddenShort, scopeHiddenText} from '../scope.js'
 import {cn} from './lib/utils.js'
 import {figureButton, figureButtonBase, figureStill, figureStillLabel, fixedFigure} from './summary-button.js'
 import {VerificationFigure, verificationFitKey} from './verification.js'
@@ -323,12 +323,12 @@ function ScopeHiddenFigure({projection: p}: {projection: ProjectionController}) 
 }
 
 /**
- * What the Changes scope leaves out, in a static medium: one more of the summary's figures, after the others, naming each
- * kind it hides when it hides several (`scopeHiddenFigure`), with nothing to press, measured with them
- * (`summaryBarWidth`). Nothing while another scope shows, or when Changes hides nothing.
+ * What the Changes scope leaves out, in a static medium: one more of the summary's figures, after the others, in the
+ * live bar's words (`scopeHiddenShort`), with nothing to press, measured with them (`summaryBarWidth`). Nothing while
+ * another scope shows, or when Changes hides nothing.
  */
 function ScopeHiddenSegment({projection: p, first}: {projection: ProjectionController; first: boolean}) {
-  const words = p.comparing && p.scope === 'changes' ? scopeHiddenFigure(p.scopeHidden) : undefined
+  const words = p.comparing && p.scope === 'changes' ? scopeHiddenShort(p.scopeHidden) : undefined
   if (!words) return null
   return (
     // It may wrap its own words, when narrower than them, rather than be cut (`summaryBarLeast` reads it so).

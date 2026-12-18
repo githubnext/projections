@@ -44,6 +44,7 @@ jobs:
       docs: ${{ steps.plan.outputs.docs }}
       public-product: ${{ steps.plan.outputs.public-product }}
       verus: ${{ steps.plan.outputs.verus }}
+      dotnet: ${{ steps.plan.outputs.dotnet }}
       windows: ${{ steps.plan.outputs.windows }}
       windows-node: ${{ steps.plan.outputs.windows-node }}
       windows-integration: ${{ steps.plan.outputs.windows-integration }}
@@ -260,6 +261,17 @@ jobs:
         with:
           persist-credentials: false
       - uses: $/.github/actions/verus
+  # The .NET solutions (the .NET extractor SDK): built with warnings as errors, held to dotnet format and tested.
+  dotnet:
+    needs: changes
+    if: needs.changes.outputs.dotnet == 'true'
+    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/dotnet
   # The browser suites: native Chromium and WebKit, desktop and mobile. The jobs, and how the large suites are sharded,
   # are the plan's (tools/cli/src/lib/ci-browser.ts): each affected suite, and `rest` for every other affected browser
   # suite. A change to renderers alone leaves the other renderers' tests out of the renderer harness. The harness's shards
@@ -552,6 +564,7 @@ jobs:
       - actions-lock
       - advisories
       - verus
+      - dotnet
       - browser
       - package
       - release-config
@@ -594,6 +607,7 @@ jobs:
       - actions-lock
       - advisories
       - verus
+      - dotnet
       - browser
       - package
       - release-config

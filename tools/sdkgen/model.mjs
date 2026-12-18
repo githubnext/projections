@@ -37,6 +37,8 @@ const validationOnly = new Set([
   'not',
   'pattern',
   'propertyNames',
+  // A fact kind's promise (docs/contracts/facts.md), which emitters read from the kind's schema themselves.
+  'stability',
   'title',
   'uniqueItems',
 ])

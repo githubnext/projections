@@ -4,12 +4,14 @@ import {cliSchemaDocuments} from './cli.js'
 import * as comparison from './comparison.js'
 import * as comparatorFile from './comparator.js'
 import * as comparatorTests from './comparator-tests.js'
+import * as conventions from './conventions.js'
 import * as definition from './definition.js'
 import {domainSchemaDocuments} from './domains.js'
 import * as documents from './documents.js'
 import * as extractorRequest from './extractor-request.js'
 import * as environment from './environment.js'
 import * as extraction from './extraction.js'
+import {factsSchemaDocuments} from './facts.js'
 import * as renderer from './renderer.js'
 import * as rules from './rules.js'
 import * as verification from './verification.js'
@@ -20,12 +22,14 @@ export * from './cli.js'
 export * from './comparison.js'
 export * from './comparator.js'
 export * from './comparator-tests.js'
+export * from './conventions.js'
 export * from './definition.js'
 export * from './documents.js'
 export * from './extractor-request.js'
 export * from './environment.js'
 export * from './domains.js'
 export * from './extraction.js'
+export * from './facts.js'
 export * from './renderer.js'
 export * from './rules.js'
 export * from './verification.js'
@@ -47,6 +51,7 @@ export const schemaDocuments: SchemaDocument[] = [
   {name: 'extraction', title: 'Projections extraction', schema: extraction.ExtractionSchema},
   {name: 'comparison', title: 'Projections comparison', schema: comparison.ComparisonSchema},
   {name: 'definition', title: 'Projections projection definition', schema: definition.DefinitionSchema},
+  {name: 'conventions', title: "Projections built-in extractors' conventions", schema: conventions.ConventionsSchema},
   {name: 'extraction-document', title: 'Projections saved extraction', schema: documents.ExtractionDocumentSchema},
   {name: 'comparison-document', title: 'Projections saved comparison', schema: documents.ComparisonDocumentSchema},
   {name: 'extractor-request', title: 'Projections extractor stdin', schema: extractorRequest.ExtractorRequestSchema},
@@ -63,5 +68,6 @@ export const schemaDocuments: SchemaDocument[] = [
   {name: 'bookmarks', title: 'Projections bookmarks', schema: bookmarks.BookmarksSchema},
   {name: 'renderer', title: 'Projections renderer manifest', schema: renderer.RendererManifestSchema},
   ...domainSchemaDocuments,
+  ...factsSchemaDocuments,
   ...cliSchemaDocuments,
 ]

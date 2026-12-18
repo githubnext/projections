@@ -54,3 +54,55 @@ test('a pipeline stops at the checkpoint it is told to, and calls back after eac
   assert.equal(stopped, 'widest')
   assert.deepEqual(seen, ['ports', 'build', 'separate'])
 })
+
+test('each pass polishes within a budget of its own: one that overspends never starves the next', async () => {
+  const {crossingWork} = await import('../dist/routes/crossing-work.js')
+  const polishing = {}
+  runPipeline(routingContext(converging()), {
+    after: (pass, state) => {
+      polishing[pass] ??= state.polishing()
+      // The build pass spends far past every budget routing once shared.
+      if (pass === 'build') crossingWork.walked += 1e12
+    },
+  })
+  assert.equal(polishing.build, true)
+  assert.equal(polishing.untangle, true)
+  assert.equal(polishing.unhide, true)
+})
+
+test('the passes’ budgets, each counted for every run, come to the budget routing has outside the pipeline', async () => {
+  const {passPolishSamples, routePolishSamples} = await import('../dist/constants.js')
+  const total = pipeline.reduce((sum, step) => sum + ('pass' in step ? passPolishSamples[step.pass] : 0), 0)
+  assert.equal(total, routePolishSamples)
+})
+
+test('a pass that spends its budget stops polishing, is reported, and the next pass starts with a budget of its own', async () => {
+  const {crossingWork} = await import('../dist/routes/crossing-work.js')
+  const {routingWork} = await import('../dist/layout/routing-work.js')
+  const build = passes.build
+  const seen = {}
+  // The build pass spends past its budget before it builds, as a pass around a large hub would part way through.
+  passes.build = {
+    ...build,
+    run: ctx => {
+      crossingWork.walked += build.budget
+      seen.buildPolishing = ctx.polishing()
+      return build.run(ctx)
+    },
+  }
+  const before = routingWork.exhausted.build
+  routingTrace.enabled = true
+  routingTrace.log = []
+  try {
+    runPipeline(routingContext(converging()), {after: (pass, ctx) => (seen[pass] ??= ctx.polishing())})
+    assert.equal(seen.buildPolishing, false)
+    assert.equal(routingTrace.log.find(entry => entry.pass === 'build')?.exhausted, true)
+    assert.equal(routingWork.exhausted.build - before, 1)
+    assert.equal(routingTrace.log.find(entry => entry.pass === 'separate')?.exhausted, false)
+    assert.equal(seen.separate, true)
+  } finally {
+    passes.build = build
+    routingTrace.enabled = false
+    routingTrace.log = []
+  }
+})

@@ -1001,6 +1001,65 @@ fn native_nuget_restores_a_windows_only_project_on_any_operating_system() {
 /// A Windows-only WPF project's public API is read on every operating system, its
 /// build retried with EnableWindowsTargeting where the SDK refuses it (NETSDK1100).
 #[test]
+fn native_dotnet_function_pointer_overloads_keep_stable_ids() {
+    if !selected(&["PROJECTIONS_NATIVE_DOTNET", "PROJECTIONS_NATIVE_TESTS"]) {
+        return;
+    }
+    let dotnet = tool("PROJECTIONS_DOTNET_EXECUTABLE", "dotnet");
+    publish_dotnet_helper(&dotnet);
+    let scratch = Scratch::new();
+    let root = &scratch.0.join("repository");
+    fs::create_dir_all(root).unwrap();
+    fs::write(
+        root.join("Pointers.csproj"),
+        r#"<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup></Project>"#,
+    ).unwrap();
+    let packages = prime_nuget_packages(&dotnet, &scratch.0, root, &["Pointers.csproj"]);
+    let mut values = std::collections::BTreeMap::new();
+    for name in ["HOME", "TMPDIR", "DOTNET_ROOT", "DOTNET_ROLL_FORWARD"] {
+        if let Ok(value) = std::env::var(name) {
+            values.insert(name.to_owned(), value);
+        }
+    }
+    values.insert("NUGET_PACKAGES".to_owned(), packages.display().to_string());
+    let runner = Runner::new(root.to_owned(), true)
+        .with_executable(env!("CARGO_BIN_EXE_projections"))
+        .with_variables(values);
+    let d = definition(
+        "dotnet-public-api",
+        json!({"project":"Pointers.csproj","dotnet":dotnet}),
+        json!({"timeoutMs":300000,"network":false,"environment":["HOME","TMPDIR","NUGET_PACKAGES","DOTNET_ROOT","DOTNET_ROLL_FORWARD"]}),
+    );
+    let read = |methods: &str| {
+        fs::write(root.join("Api.cs"), format!("public static unsafe class Api {{ {methods} }}")).unwrap();
+        let api = extractors::collect(root, &d, &runner).unwrap();
+        for field in ["entities", "relationships"] {
+            let rows = items(&api, field);
+            let ids = rows
+                .iter()
+                .map(|row| row["id"].as_str().unwrap())
+                .collect::<std::collections::BTreeSet<_>>();
+            assert_eq!(rows.len(), ids.len());
+        }
+        items(&api, "entities")
+            .iter()
+            .filter(|row| row["label"] == "Invoke")
+            .map(|row| (row["data"]["signature"].to_string(), row["id"].to_string()))
+            .collect::<std::collections::BTreeMap<_, _>>()
+    };
+    let c = "public static void Invoke(delegate* unmanaged[Cdecl]<int> p) {}";
+    let s = "public static void Invoke(delegate* unmanaged[Stdcall]<int> p) {}";
+    let both = read(&format!("{c} {s}"));
+    assert_eq!(both.len(), 2);
+    assert_eq!(both, read(&format!("{s} {c}")));
+    let single = read(c);
+    assert_eq!(single.len(), 1);
+    for (signature, id) in single {
+        assert_eq!(both.get(&signature), Some(&id));
+    }
+}
+
+#[test]
 fn native_dotnet_public_api_of_a_windows_only_project_on_any_operating_system() {
     if !selected(&["PROJECTIONS_NATIVE_DOTNET", "PROJECTIONS_NATIVE_TESTS"]) {
         return;

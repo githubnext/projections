@@ -200,14 +200,20 @@ Applied to the inventory:
   clone"). Under `--offline`, set `GIT_NO_LAZY_FETCH=1` and skip the prefetch,
   so a missing file fails saying the clone doesn't have it.
 - **The runner's installs (rows 7 and 8).** These need `--remote` as well as
-  `--trust`. Without it, the runner borrows the working tree's packages and
-  marks the side approximate, as it does today when an install fails. The
-  limitation names `--remote` as the way to get the revision's own. With it, the
-  install is announced and recorded ("Installing b41c0de's Node packages with
-  npm ci (may download from your registry)"). Hosts that turn
-  `projections.remote` on get faithful comparisons by default and show the
-  install. Under `--offline`, the runner tries the package manager's offline
-  mode and falls back to borrowing.
+  `--trust`. A side that can't be pinned to its own revision's packages is never
+  silently compared with someone else's (decided as D2 in
+  [#1309](https://github.com/githubnext/projections/pull/1309)). Without
+  `--remote`, a comparison that needs an install fails, naming the side, the
+  cause (its lockfile differs and installing needs the network) and the
+  remedies: pass `--remote` (or turn on `projections.remote`), or hold the
+  extractor fixed. Interactive hosts offer "Hold the extractor fixed" as an
+  explicit action. Today's fallback, which borrows the working tree's packages
+  and marks the side approximate, goes away. With `--remote`, the install is
+  announced and recorded ("Installing b41c0de's Node packages with npm ci (may
+  download from your registry)"). Hosts that turn `projections.remote` on get
+  faithful comparisons by default and show the install. Under `--offline`, the
+  runner tries the package manager's offline mode, and when that fails, the
+  comparison fails the same way, naming `--offline` as the cause.
 - **Declared prepare steps (row 9)** are repository code: the repository wrote
   the step, as it writes an extractor's command. They fall under rule 2. They
   run with `--trust`, a comparison that runs them says so, and `--offline` runs
@@ -326,8 +332,9 @@ someone offline sees why a side is missing rather than an error alone.
   `programs(inputs)` names a tool doesn't also say whether those inputs need the
   network (rule 2).
 - **A test per surprise.** VS Code with `projections.remote` off asks for no
-  pull requests. A comparison without `--remote` installs nothing and marks the
-  side approximate. A partial clone under `--offline` sets `GIT_NO_LAZY_FETCH`.
+  pull requests. A comparison that needs an install fails without `--remote`,
+  installs nothing, and lists `--remote` and holding the extractor fixed as
+  remedies. A partial clone under `--offline` sets `GIT_NO_LAZY_FETCH`.
 
 ## Not decided here
 

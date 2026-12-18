@@ -137,7 +137,7 @@ fn a_teams_conventions_compose_on_the_built_in() {
 }
 
 #[test]
-fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
+fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let error = collect(defaults().after("permissions", [owners()])).unwrap_err().to_string();
     assert!(
         error.contains("a stage after `permissions`") && error.contains("files, workflows, locks, capabilities, groups, graph"),
@@ -146,7 +146,7 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
         defaults()
             .before("files", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
@@ -158,7 +158,7 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
             .replace("nope", Stage::new("mine", |_| Ok(())))

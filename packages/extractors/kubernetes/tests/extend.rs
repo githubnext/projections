@@ -107,7 +107,7 @@ fn removing_a_namespace_removes_what_is_in_it() {
 }
 
 #[test]
-fn a_composition_naming_a_pass_it_lacks_fails() {
+fn a_composition_naming_a_stage_it_lacks_fails() {
     let manifests = [Manifest::selected("shop.yaml", MANIFESTS.to_owned())];
     let error = extract(&manifests, None, defaults().before("services", [conventions()]))
         .unwrap_err()
@@ -127,7 +127,7 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
 }
 
 #[test]
-fn a_composition_naming_a_pass_it_lacks_fails_before_a_manifest_is_read() {
+fn a_composition_naming_a_stage_it_lacks_fails_before_a_manifest_is_read() {
     // A rendered manifest that isn't UTF-8, which reading fails on.
     let root = Scratch::temporary("kubernetes-compose").unwrap();
     std::fs::write(root.0.join("rendered.yaml"), [0xff, 0xfe, b'\n']).unwrap();

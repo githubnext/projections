@@ -104,7 +104,7 @@ fn find<'a>(extraction: &'a Value, key: &str, id: &str) -> &'a Value {
 }
 
 #[test]
-fn a_pass_after_graph_draws_layers_and_marks_a_requirement_that_reaches_up() {
+fn a_stage_after_graph_draws_layers_and_marks_a_requirement_that_reaches_up() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     monorepo(root);
@@ -151,7 +151,7 @@ fn a_pass_after_graph_draws_layers_and_marks_a_requirement_that_reaches_up() {
 }
 
 #[test]
-fn a_pass_before_graph_may_remove_locked_packages() {
+fn a_stage_before_graph_may_remove_locked_packages() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     monorepo(root);
@@ -170,7 +170,7 @@ fn a_pass_before_graph_may_remove_locked_packages() {
 }
 
 #[test]
-fn a_composition_naming_a_missing_pass_fails() {
+fn a_composition_naming_a_missing_stage_fails() {
     let directory = tempfile::tempdir().unwrap();
     monorepo(directory.path());
     let error = run(directory.path(), defaults().after("resolve", [layering()])).unwrap_err();
@@ -180,7 +180,7 @@ fn a_composition_naming_a_missing_pass_fails() {
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let directory = tempfile::tempdir().unwrap();
     monorepo(directory.path());
     let error = run(
@@ -197,7 +197,7 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
             .replace("nope", Stage::new("mine", |_| Ok(())))

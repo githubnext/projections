@@ -33,7 +33,7 @@ fn ids_are_ordered_by_their_utf16_code_units_as_dotnet_orders_them() {
 }
 
 #[test]
-fn a_composition_that_names_a_pass_it_lacks_fails_naming_those_it_has() {
+fn a_composition_that_names_a_stage_it_lacks_fails_naming_those_it_has() {
     let pipeline = defaults().after("conventions", [Stage::new("mine", |_| Ok(()))]);
     let error = build(Facts::default(), json!({}), &pipeline).unwrap_err();
     assert_eq!(
@@ -43,7 +43,7 @@ fn a_composition_that_names_a_pass_it_lacks_fails_naming_those_it_has() {
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let pipeline = defaults()
         .before("registrations", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
         .after("conventions", [Stage::new("mine", |_| Ok(()))]);
@@ -55,7 +55,7 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
             .replace("nope", Stage::new("mine", |_| Ok(())))
@@ -71,7 +71,7 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
 }
 
 #[test]
-fn running_a_composition_reports_its_missing_pass_before_a_pass_an_extension_put_first() {
+fn running_a_composition_reports_its_missing_stage_before_a_stage_an_extension_put_first() {
     let mut pipeline = defaults().after("conventions", [Stage::new("mine", |_| Ok(()))]);
     pipeline
         .0
@@ -81,7 +81,7 @@ fn running_a_composition_reports_its_missing_pass_before_a_pass_an_extension_put
 }
 
 #[test]
-fn a_missing_pass_fails_before_the_facts_load() {
+fn a_missing_stage_fails_before_the_facts_load() {
     // The snapshot is the crate's manifest, which isn't JSON: loading it fails, but the composition's failure comes first.
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let definition = json!({"id": "services", "extractor": "dotnet-services", "inputs": {"snapshot": "Cargo.toml"}});
@@ -159,7 +159,7 @@ fn relationships(extraction: &Value, kind: &str) -> Vec<String> {
 }
 
 #[test]
-fn what_a_pass_removes_serves_and_draws_nothing_after_it() {
+fn what_a_stage_removes_serves_and_draws_nothing_after_it() {
     let clock = service_id("A:A.IClock", UNKEYED);
     let built_in = build(greeter(), json!({}), &defaults()).unwrap();
     assert_eq!(relationships(&built_in, DEPENDS_ON).len(), 1);

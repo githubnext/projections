@@ -108,7 +108,7 @@ fn a_teams_package_conventions_compose_on_the_default() {
 }
 
 #[test]
-fn a_composition_naming_a_pass_it_lacks_fails() {
+fn a_composition_naming_a_stage_it_lacks_fails() {
     let error = format!(
         "{:#}",
         extraction(defaults().without(STAGE_PINS).after(STAGE_PINS, [layers()])).unwrap_err()
@@ -118,7 +118,7 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = format!(
         "{:#}",
         extraction(
@@ -133,7 +133,7 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
             .replace("nope", Stage::new("mine", |_| Ok(())))

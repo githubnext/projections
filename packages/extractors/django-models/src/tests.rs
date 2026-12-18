@@ -74,7 +74,7 @@ fn two_models_with_one_table_fail_naming_it() {
 }
 
 #[test]
-fn a_composition_naming_a_missing_pass_fails_listing_its_passes() {
+fn a_composition_naming_a_missing_stage_fails_listing_its_stages() {
     let pipeline = defaults().after("views", [Stage::new("noop", |_| Ok(()))]);
     let error = build(facts(json!([model("shop.Order", "orders")])), &pipeline).unwrap_err();
     assert_eq!(
@@ -84,7 +84,7 @@ fn a_composition_naming_a_missing_pass_fails_listing_its_passes() {
 }
 
 #[test]
-fn a_missing_pass_fails_before_the_snapshot_loads() {
+fn a_missing_stage_fails_before_the_snapshot_loads() {
     // The snapshot is the crate's manifest, which isn't JSON: loading it fails, but the composition's failure comes first.
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let definition = json!({"id": "schema", "extractor": EXTRACTOR, "inputs": {"snapshot": "Cargo.toml"}});

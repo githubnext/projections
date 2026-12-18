@@ -137,7 +137,7 @@ fn a_teams_conventions_compose_on_the_built_in() {
 }
 
 #[test]
-fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
+fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let error = collect(defaults().before("owners", [without_generated()])).unwrap_err().to_string();
     assert!(
         error.contains("a stage before `owners`") && error.contains("options, files, lines, tree"),
@@ -146,7 +146,7 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
         defaults()
             .before("options", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
@@ -158,7 +158,7 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
             .replace("nope", Stage::new("mine", |_| Ok(())))
@@ -174,7 +174,7 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
 }
 
 #[test]
-fn a_pass_can_check_the_entity_limit_before_any_file_is_read() {
+fn a_stage_can_check_the_entity_limit_before_any_file_is_read() {
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join("a.txt"), "a\n").unwrap();
     fs::write(root.path().join("b.txt"), "b\n").unwrap();
@@ -192,7 +192,7 @@ fn a_pass_can_check_the_entity_limit_before_any_file_is_read() {
 }
 
 #[test]
-fn lines_are_read_only_up_to_the_file_that_passes_the_entity_limit() {
+fn lines_are_read_only_up_to_the_file_that_stages_the_entity_limit() {
     let root = tempfile::tempdir().unwrap();
     for name in ["a.txt", "b.txt", "c.txt", "d.txt"] {
         fs::write(root.path().join(name), "line\n").unwrap();

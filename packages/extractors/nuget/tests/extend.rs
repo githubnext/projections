@@ -125,7 +125,7 @@ fn a_teams_conventions_compose_on_top_of_the_built_in() {
 }
 
 #[test]
-fn a_composition_that_names_a_missing_pass_fails_naming_the_passes_it_has() {
+fn a_composition_that_names_a_missing_stage_fails_naming_the_stages_it_has() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "nuget", "extractor": "nuget-dependencies", "inputs": {"assetsPaths": ["obj/project.assets.json"]}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
@@ -137,7 +137,7 @@ fn a_composition_that_names_a_missing_pass_fails_naming_the_passes_it_has() {
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "nuget", "extractor": "nuget-dependencies", "inputs": {"assetsPaths": ["obj/project.assets.json"]}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
@@ -155,7 +155,7 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
             .replace("nope", Stage::new("mine", |_| Ok(())))

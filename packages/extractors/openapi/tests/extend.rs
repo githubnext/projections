@@ -139,7 +139,7 @@ fn an_attribute_goes_before_the_quiet_details() {
 }
 
 #[test]
-fn a_composition_naming_a_pass_it_lacks_fails() {
+fn a_composition_naming_a_stage_it_lacks_fails() {
     let error = extract_with("openapi.json", &document(), defaults(&[]).before("paths", [conventions()]))
         .unwrap_err()
         .to_string();
@@ -150,7 +150,7 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = extract_with(
         "openapi.json",
         &document(),
@@ -164,7 +164,7 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults(&[])
             .replace("nope", Stage::new("mine", |_| Ok(())))
@@ -195,7 +195,7 @@ fn an_extension_writes_its_own_declarations_as_the_built_in_does() {
 }
 
 #[test]
-fn a_missing_pass_fails_before_the_document_is_read_or_parsed() {
+fn a_missing_stage_fails_before_the_document_is_read_or_parsed() {
     let missing = |options: &Options| defaults(&options.extensions).before("paths", [conventions()]);
     // The document isn't JSON, so parsing it fails, but the composition's failure comes first.
     let parsed = format!("{:#}", extract_with("openapi.json", "{ not json", defaults(&[])).unwrap_err());

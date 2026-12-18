@@ -308,7 +308,7 @@ fn a_block_string_of_many_blank_lines_is_trimmed_at_once() {
 }
 
 #[test]
-fn a_directive_definition_keeps_its_description_for_passes() {
+fn a_directive_definition_keeps_its_description_for_stages() {
     let (extraction, _) = extract(
         &[source(
             "schema.graphql",

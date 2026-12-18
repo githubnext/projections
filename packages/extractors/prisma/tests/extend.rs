@@ -122,7 +122,7 @@ fn a_teams_documented_conventions_compose_on_the_default() {
 }
 
 #[test]
-fn a_composition_naming_a_pass_it_lacks_fails() {
+fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "database", "extractor": "prisma-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
@@ -134,7 +134,7 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "database", "extractor": "prisma-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
@@ -150,7 +150,7 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
             .replace("nope", Stage::new("mine", |_| Ok(())))
@@ -169,7 +169,7 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
 }
 
 #[test]
-fn a_missing_pass_fails_before_a_snapshot_is_read() {
+fn a_missing_stage_fails_before_a_snapshot_is_read() {
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join("snapshot.json"), "not json").unwrap();
     let definition = json!({"id": "schema", "extractor": "prisma-schema", "inputs": {"snapshot": "snapshot.json"}});
@@ -205,7 +205,7 @@ fn tag_conventions() -> Value {
 }
 
 #[test]
-fn a_tag_convention_gives_the_extraction_of_the_pass_it_stands_for() {
+fn a_tag_convention_gives_the_extraction_of_the_stage_it_stands_for() {
     let hand_written = entities(compose());
     assert_eq!(entities_with(defaults(), tag_conventions()), hand_written);
     // And of the stages the library exports for them, composed in code.
@@ -238,7 +238,7 @@ fn a_tag_with_text_gives_its_text() {
 }
 
 #[test]
-fn a_hook_convention_gives_the_extraction_of_the_pass_it_stands_for() {
+fn a_hook_convention_gives_the_extraction_of_the_stage_it_stands_for() {
     // Hand-written: a column's `@retention <days>` tag, as a number of days.
     let retention = marks("retention", "retentionDays", |schema| {
         let mut values = Vec::new();

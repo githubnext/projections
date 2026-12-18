@@ -111,7 +111,7 @@ fn a_teams_conventions_compose_on_the_built_in() {
 }
 
 #[test]
-fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
+fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     // Before any stage runs: with the CLI missing, running the commands would fail first.
     for installed in [true, false] {
         let error = collect_with(defaults().after("stamps", [line_count()]), installed)
@@ -128,7 +128,7 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
             .replace("nope", Stage::new("mine", |_| Ok(())))

@@ -104,7 +104,7 @@ fn a_teams_api_convention_composes_on_the_default() {
 }
 
 #[test]
-fn a_composition_naming_a_pass_it_lacks_fails() {
+fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "api", "extractor": "swift-public-api", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
@@ -116,7 +116,7 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "api", "extractor": "swift-public-api", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
@@ -132,7 +132,7 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
             .replace("nope", Stage::new("mine", |_| Ok(())))

@@ -124,7 +124,7 @@ fn a_teams_schema_conventions_compose_on_the_default() {
 }
 
 #[test]
-fn a_composition_naming_a_pass_it_lacks_fails() {
+fn a_composition_naming_a_stage_it_lacks_fails() {
     let error = extract(&sources(), defaults().before("fields", [conventions()]))
         .unwrap_err()
         .to_string();

@@ -119,7 +119,7 @@ fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
 }
 
 #[test]
-fn a_pass_after_graph_draws_owners_and_internal_packages_and_keeps_the_built_in_s_graph() {
+fn a_stage_after_graph_draws_owners_and_internal_packages_and_keeps_the_built_in_s_graph() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     workspace(root);
@@ -146,7 +146,7 @@ fn a_pass_after_graph_draws_owners_and_internal_packages_and_keeps_the_built_in_
 }
 
 #[test]
-fn a_composition_naming_a_missing_pass_fails() {
+fn a_composition_naming_a_missing_stage_fails() {
     let directory = tempfile::tempdir().unwrap();
     workspace(directory.path());
     let error = run(directory.path(), defaults().before("resolve", [ownership()])).unwrap_err();
@@ -156,7 +156,7 @@ fn a_composition_naming_a_missing_pass_fails() {
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let directory = tempfile::tempdir().unwrap();
     workspace(directory.path());
     let error = run(
@@ -173,7 +173,7 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
             .replace("nope", Stage::new("mine", |_| Ok(())))

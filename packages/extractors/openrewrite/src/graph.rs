@@ -341,7 +341,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn relating_an_edge_again_keeps_what_a_pass_added() {
+    fn relating_an_edge_again_keeps_what_a_stage_added() {
         let mut graph = Graph::default();
         graph.relate(relationship("contains", "module:a", "source:b"));
         let id = graph.relationships.keys().next().unwrap().clone();

@@ -145,7 +145,7 @@ fn an_inferred_foreign_key_keeps_its_table_when_two_models_share_a_name() {
 }
 
 #[test]
-fn a_composition_naming_a_pass_it_lacks_fails() {
+fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "schema", "extractor": "go-orm-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
@@ -157,7 +157,7 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "schema", "extractor": "go-orm-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
@@ -173,7 +173,7 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
             .replace("nope", Stage::new("mine", |_| Ok(())))
@@ -202,7 +202,7 @@ fn drawn(pipeline: Pipeline, inputs: Value) -> Value {
 }
 
 #[test]
-fn the_naming_convention_gives_the_extraction_of_the_pass_it_stands_for() {
+fn the_naming_convention_gives_the_extraction_of_the_stage_it_stands_for() {
     let hand_written = drawn(compose(), json!({}));
     let convention = json!({"conventions": {"naming": {"tables": {"prefix": "shop_"}}}});
     assert_eq!(drawn(defaults(), convention), hand_written);
@@ -212,7 +212,7 @@ fn the_naming_convention_gives_the_extraction_of_the_pass_it_stands_for() {
 }
 
 #[test]
-fn a_naming_hook_gives_the_extraction_of_the_pass_it_stands_for() {
+fn a_naming_hook_gives_the_extraction_of_the_stage_it_stands_for() {
     // Hand-written: the tables of types whose name ends in `Order` get a `sales_` prefix; the rest keep the ORM's name.
     let sales = Stage::new("sales", |database| {
         for model in database

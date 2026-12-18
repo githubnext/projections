@@ -93,7 +93,7 @@ fn a_teams_integrations_compose_on_the_built_in() {
 }
 
 #[test]
-fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
+fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let error = collect(defaults().before("parse", [integrations()])).unwrap_err();
     assert!(
         format!("{error:#}").contains("a stage before `parse`, which it doesn't have; its stages are hosts, evaluate, graph"),
@@ -102,7 +102,7 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
         defaults()
             .before("hosts", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
@@ -116,7 +116,7 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
             .replace("nope", Stage::new("mine", |_| Ok(())))

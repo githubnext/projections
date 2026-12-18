@@ -20,7 +20,7 @@ public class PipelineTests
     }
 
     [Fact]
-    public void APassTheCompositionLacksFailsWithTheSharedMessage()
+    public void AStageThePipelineLacksFailsWithTheSharedMessage()
     {
         var error = Assert.Throws<InvalidOperationException>(() => Defaults.Before("flags", Recording("mine")));
 
@@ -30,7 +30,7 @@ public class PipelineTests
     }
 
     [Fact]
-    public void TwoPassesWithOneNameAreRejectedWhenComposed()
+    public void TwoStagesWithOneNameAreRejectedWhenComposed()
     {
         var error = Assert.Throws<InvalidOperationException>(() => Defaults.After("uses", Recording("tables")));
 
@@ -38,7 +38,7 @@ public class PipelineTests
     }
 
     [Fact]
-    public async Task PassesRunInOrderAndAsynchronousOnesAreAwaited()
+    public async Task StagesRunInOrderAndAsynchronousOnesAreAwaited()
     {
         var stages = Defaults.After("tables", new Stage<List<string>>("later", async ran =>
         {
@@ -56,7 +56,7 @@ public class PipelineTests
     }
 
     [Fact]
-    public void APassThatFailsTheExtractorIsReportedAsTheFailure()
+    public void AStageThatFailsTheExtractorIsReportedAsTheFailure()
     {
         var failure = GitHubNext.Projections.Extractor.Extractor.Fail("The build failed");
         var stages = Defaults.Before("uses", new Stage<List<string>>("build", _ => throw failure));
@@ -68,7 +68,7 @@ public class PipelineTests
     }
 
     [Fact]
-    public void TheRunStopsAtTheFirstFailingPassAndNamesIt()
+    public void TheRunStopsAtTheFirstFailingStageAndNamesIt()
     {
         var stages = Defaults.Before("uses", new Stage<List<string>>("broken", _ => throw new FormatException("no table")));
         var ran = new List<string>();

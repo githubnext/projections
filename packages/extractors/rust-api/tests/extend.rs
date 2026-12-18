@@ -98,7 +98,7 @@ fn an_entitys_rustdoc_item_is_the_items_own() {
 }
 
 #[test]
-fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
+fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let error = collect(defaults().after("items", [stable_only()])).unwrap_err();
     assert!(
         format!("{error:#}").contains("a stage after `items`, which it doesn't have; its stages are rustdoc, declarations"),
@@ -107,7 +107,7 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
         defaults()
             .before("rustdoc", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
@@ -121,7 +121,7 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
             .replace("nope", Stage::new("mine", |_| Ok(())))

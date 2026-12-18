@@ -112,7 +112,7 @@ fn a_teams_schema_conventions_compose_on_the_default() {
 }
 
 #[test]
-fn a_composition_naming_a_pass_it_lacks_fails() {
+fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "schema", "extractor": "sql-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);

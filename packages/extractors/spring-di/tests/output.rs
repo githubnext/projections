@@ -358,7 +358,7 @@ fn pretty(value: &Value) -> String {
 
 /// The default passes draw the pinned bean model of the fixture application as the built-in drew it, byte for byte.
 #[test]
-fn the_default_passes_draw_the_pinned_bean_model() {
+fn the_default_stages_draw_the_pinned_bean_model() {
     let model: Model = serde_json::from_str(&fs::read_to_string(goldens().join(format!("{MODELED}.model.json"))).unwrap()).unwrap();
     let root = fixtures();
     let cx = testing::trusted(&root, definition(json!({"project": "app"})));

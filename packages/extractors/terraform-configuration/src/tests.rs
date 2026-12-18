@@ -157,9 +157,9 @@ fn a_value_that_can_t_be_cleaned_safely_is_withheld() {
 fn an_argument_that_holds_a_url_is_cleaned_as_one_whatever_it_holds() {
     let values = block_values("source = \"git::https://user:dummy pass@example.test/a b.git\"\n");
     assert_eq!(values.values().next().unwrap(), "\"git::https://example.test/a b.git\"");
-    // The same text under another name may be prose, which keeps its words.
-    let values = block_values("description = \"https://docs.example.test:443 contact ops@example.test\"\n");
-    assert!(values.values().next().unwrap().contains("contact ops"));
+    // Under any other name, a password that starts with digits never passes for a port.
+    let values = block_values("targets = \"https://user:123 canary@example.test/repo\"\n");
+    assert_eq!(values.values().next().unwrap(), "\"https://example.test/repo\"");
 }
 
 #[test]

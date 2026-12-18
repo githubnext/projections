@@ -78,7 +78,8 @@ pub fn template_url_without_credentials(url: &str) -> Cow<'_, str> {
 /// reads as a single URL whose only whitespace outside template elements is in its password (after the user
 /// information's `:`), the one place a URL parser reads past one, it is cleaned as one
 /// ([`template_url_without_credentials`]), so the whole password goes. Otherwise it is running text, so text that only
-/// starts with a link (`https://docs.example.test contact ops@example.test`) keeps its other words.
+/// starts with a link (`https://docs.example.test contact ops@example.test`) keeps its other words, unless they could
+/// be a password (see `one_url`).
 pub fn template_value_without_credentials(value: &str) -> Cow<'_, str> {
     if one_url(value) {
         template_url_without_credentials(value)
@@ -88,8 +89,9 @@ pub fn template_value_without_credentials(value: &str) -> Cow<'_, str> {
 }
 
 /// Whether `value` is one URL: it starts with a URL (after at most a transport, `git::`), and its first whitespace
-/// outside a template element, if any, is in that URL's password: after a `:` in its user information, and not after
-/// an already complete host and port (`docs.example.test:443`), which ends a link in prose.
+/// outside a template element, if any, could be in that URL's password: after a `:` in its user information. Text
+/// that could be either (`https://docs.example.test:443 contact ops@example.test`) is read as a URL, so a password
+/// that starts with digits never passes for a port.
 fn one_url(value: &str) -> bool {
     let reading = Reading {
         running: false,
@@ -108,17 +110,9 @@ fn one_url(value: &str) -> bool {
         None => transport,
         Some(space) => {
             let user = bare[host..space.max(host)].split(AUTHORITY_ENDS).next().unwrap_or_default();
-            transport && space > host && user.contains(':') && !host_and_port(user)
+            transport && space > host && user.contains(':')
         }
     }
-}
-
-/// Whether `authority` is a complete host and port (`docs.example.test:443`): no user information, and a port of
-/// digits.
-fn host_and_port(authority: &str) -> bool {
-    authority
-        .rsplit_once(':')
-        .is_some_and(|(host, port)| !host.contains('@') && !port.is_empty() && port.chars().all(|c| c.is_ascii_digit()))
 }
 
 /// A URL found in a text: where its scheme starts, where its authority starts, and whether it is HTTP(S).
@@ -213,28 +207,9 @@ fn user_end(text: &str, host: usize, reading: Reading, web: bool) -> Option<usiz
         if c == '@' {
             user = Some(at);
         }
-        if c == ':'
-            && reading.running
-            && let Some(next) = next_web_url(text, host, at)
-        {
-            return user.filter(|user| *user < next);
-        }
         at += c.len_utf8();
     }
     user
-}
-
-/// Where an HTTP(S) URL written with no slashes starts, if the `:` at `colon` ends its scheme and a separator (a
-/// comma, a space) comes before it, after `host`: in running text, that ends the authority before it
-/// (`…@one.test,https:two.test`).
-fn next_web_url(text: &str, host: usize, colon: usize) -> Option<usize> {
-    let scheme = scheme(&text[..colon], false).filter(|scheme| web_scheme(scheme))?;
-    let start = colon - scheme.len();
-    let separated = text[..start]
-        .chars()
-        .next_back()
-        .is_some_and(|c| !c.is_ascii_alphanumeric() && !"+.-:@%".contains(c));
-    (start > host && separated).then_some(start)
 }
 
 /// Whether `authority`, read up to a backslash, can't be a host and port: its port isn't a number. Then the backslash
@@ -460,6 +435,7 @@ mod tests {
             ),
             ("https://${ var.user }:dummy pass@example.test/x", "https://example.test/x"),
             ("https://user:dummy pass@example.test/a b", "https://example.test/a b"),
+            ("https://user:123 canary@example.test/repo", "https://example.test/repo"),
         ] {
             assert_eq!(template_value_without_credentials(text), expected, "{text}");
         }
@@ -467,7 +443,6 @@ mod tests {
             "https://docs.example.test contact ops@example.test",
             "see https://user:dummy pass@example.test/x",
             "https://example.test/a b@c",
-            "https://docs.example.test:443 contact ops@example.test",
         ] {
             assert!(template_value_without_credentials(text).contains(' '), "{text}");
         }
@@ -499,14 +474,12 @@ mod tests {
     }
 
     #[test]
-    fn a_slashless_web_url_written_right_after_another_is_its_own() {
+    fn a_password_that_reads_like_a_next_url_goes_whole() {
+        // `,https:` could start a URL written right after this one or be part of its password: read as the password,
+        // so none of it is left.
         assert_eq!(
-            without_credentials("https://a:b@one.test,https:c:d@two.test/path"),
-            "https://one.test,https:two.test/path"
-        );
-        assert_eq!(
-            without_credentials("https://one.test;http:canary@two.test"),
-            "https://one.test;http:two.test"
+            without_credentials("https://user:a,https:b@example.test/x"),
+            "https://example.test/x"
         );
     }
 

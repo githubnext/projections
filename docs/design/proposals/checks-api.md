@@ -256,12 +256,12 @@ different app. A required check that names its source tells them apart.
 
 ### Its conclusion
 
-| Conclusion | When                                                                                                                                                                                                        |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `success`  | Every projection's rules pass or only warn, and no projection failed (or `fail-on-error` is off).                                                                                                           |
-| `failure`  | A required rule fails and `enforce` (as the manifest records it) isn't `false`, a stale, moved or loose exception fails a rule, rules couldn't be enforced, or a projection failed with `fail-on-error` on. |
-| `neutral`  | Rules fail but `enforce` is `false`: reported, not gating. A required check counts `neutral` as passing, which is what `enforce: false` means.                                                              |
-| `failure`  | The run finished without an artifact: the build failed before the Action ran, or the Action failed. The title says which run, so a required check never passes for a commit Projections didn't see.         |
+| Conclusion | When                                                                                                                                                                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `success`  | Every projection's rules pass or only warn, and no projection failed (or `fail-on-error` is off).                                                                                                                                                            |
+| `failure`  | A verification fails (a required rule fails, a stale, moved or loose exception fails a rule, or rules couldn't be enforced) and `enforce`, as the manifest records it, isn't `false`; or a projection failed with `fail-on-error` on, whatever `enforce` is. |
+| `neutral`  | A verification fails but `enforce` is `false`, and nothing else fails: reported, not gating. A required check counts `neutral` as passing, which is what `enforce: false` means.                                                                             |
+| `failure`  | The run finished without an artifact: the build failed before the Action ran, or the Action failed. The title says which run, so a required check never passes for a commit Projections didn't see.                                                          |
 
 `skipped` is never used, since a required check counts it as passing.
 
@@ -278,6 +278,13 @@ order:
   when one already records a later run, or a later attempt of the same run. A
   redelivered event for the same attempt updates that attempt's check instead of
   adding another.
+- Listing and posting are one serialized section: the job's `concurrency` group
+  is the repository, the head SHA and the check's name, with
+  `cancel-in-progress: false`, and it reads the pull request's head and lists
+  the checks only once it holds the group. Without that, an older and a newer
+  run (or two deliveries of one event) could both list before either posts, and
+  the older could post last. GitHub keeps one pending job per group and cancels
+  an older pending one, which only drops a result the newer job would supersede.
 
 ### Its summary
 
@@ -316,9 +323,12 @@ fork's pull request, which `uploadsSarif` skips, or an upload that failed), the
 check annotates everything, whatever `sarif` was set to. It carries the
 conclusion and the summary either way.
 
-Once the check is on, the Action's own violation annotations repeat it. A new
-Action input, `annotations: false`, turns them off; the setup guide sets it
-alongside the check, and the next major version makes it the default.
+Once the check is on, the Action's own violation annotations repeat it on pull
+requests. A new Action input, `annotations: false`, turns them off. It stays
+opt-in in every version: the Action also runs on pushes, and on its own without
+the pull request workflow, where no check replaces its annotations. The setup
+guide sets it, with `enforce: check`, only in the workflow that also runs the
+check.
 
 ### Forks
 
@@ -353,20 +363,23 @@ major version moves the job into `pull-request.yml`, and callers grant
 
 The Action's `enforce` gains a third value, which decides where the gate is:
 
-| `enforce` | The Action's job                          | The check                         |
-| --------- | ----------------------------------------- | --------------------------------- |
-| `true`    | Fails when a required rule fails (today). | `failure` too, when there is one. |
-| `check`   | Doesn't fail for rules.                   | `failure`: the check is the gate. |
-| `false`   | Doesn't fail for rules.                   | `neutral`: reported, not gating.  |
+| `enforce` | The Action's job                                                | The check                         |
+| --------- | --------------------------------------------------------------- | --------------------------------- |
+| `true`    | Fails when a required rule fails (today).                       | `failure` too, when there is one. |
+| `check`   | Doesn't fail for rules on a pull request; on a push, as `true`. | `failure`: the check is the gate. |
+| `false`   | Doesn't fail for rules.                                         | `neutral`: reported, not gating.  |
 
 1. **v0, opt-in.** A repository calls `checks.yml` to add the check. The
    Action's `enforce` stays `true` by default and its annotations stay on;
    `enforce: check` and `annotations: false` move the gate and the annotations
    to the check.
-2. **The next major version.** `pull-request.yml` creates the check, `enforce`
-   defaults to `check` and `annotations` to `false`. `enforce: true` and
-   `annotations: true` on the Action restore the old behaviour, gate and
-   annotations in the build job, whether or not the check is there too.
+2. **The next major version.** `pull-request.yml` creates the check by default.
+   The Action's defaults stay `enforce: true` and `annotations: true`, because
+   it also runs on pushes and on its own, where nothing creates the check. A
+   repository whose pull requests require the `Projections` check sets
+   `enforce: check` and `annotations: false` to move the gate and the
+   annotations there; on a push, `check` still fails the job, since the consumer
+   creates checks only for pull request runs.
 
 `sarif` keeps its meaning throughout.
 

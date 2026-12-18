@@ -919,8 +919,8 @@ from:
   this needs no schema change.
 - Its confidence is `derived` unless the script says otherwise.
 - An item a script adds can't take an existing ID, so a script's items use a
-  prefix of their own (`team:`), as a Rust extension's do
-  ([identity](../decomposable-built-ins.md#identity-caching-and-trust)).
+  prefix of their own (`team:`), as a Rust extension's steps already do beside
+  the library's.
 
 ### Caching and provenance
 

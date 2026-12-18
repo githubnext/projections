@@ -356,14 +356,6 @@ export const narrowToolbar = 480
 /** In a second row, the slider spans at least this share of the row; a row that can't keep it holds less. */
 export const playbackRowShare = 0.8
 
-// ui/summary-rows.tsx
-
-/**
- * How far, CSS px, a summary figure may reach above the bottom of the figure before it and still start a row below it:
- * a figure on the same row, centred beside it, overlaps it by more.
- */
-export const summaryRowTolerance = 0.5
-
 // ui/updating-chip.tsx
 
 /** The gap between the chip and an overlay above it at the stage's top right, CSS px. */

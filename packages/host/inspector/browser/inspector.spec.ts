@@ -1030,7 +1030,7 @@ async function hidingHarness(
   }
 }
 
-test("a snapshot says what the Changes scope hides at the bar's end, as the live view does, with nothing to press; the live view keeps Show all", async ({
+test('a snapshot says what the Changes scope hides as the last of its figures, with nothing to press; the live view keeps Show all', async ({
   page,
   context,
 }) => {
@@ -1041,13 +1041,13 @@ test("a snapshot says what the Changes scope hides at the bar's end, as the live
     await page.goto(hiding.url)
     await expect(bar.locator('[data-scope-hidden]')).toContainText('5 unchanged services hidden')
     await expect(bar.getByRole('button', {name: 'Show all'})).toBeVisible()
-    // The snapshot, drawn for a static medium: the same words in the same place, apart from the figures, and no control
-    // at all, in the host's chrome or in the renderer's frame, which is told its medium and that nothing can be selected.
+    // The snapshot, drawn for a static medium: the same words, as the last of the summary's figures, and no control at
+    // all, in the host's chrome or in the renderer's frame, which is told its medium and that nothing can be selected.
     await page.goto(hiding.url.replace('/#', '/?view=snapshot&mode=diff#'))
     await expect(page.locator('html')).toHaveAttribute('data-projections-snapshot', 'ready')
     await expect(bar).toHaveAttribute('data-medium', 'static')
-    await expect(bar.locator('[data-summary-trail] [data-scope-hidden]')).toHaveText('5 unchanged services hidden')
-    await expect(bar.locator('.ph-summary-figures [data-scope-hidden]')).toHaveCount(0)
+    await expect(bar.locator('.ph-summary-figures > [data-summary-figure]').last()).toHaveText('5 unchanged services hidden')
+    await expect(bar.locator('[data-summary-trail] [data-scope-hidden]')).toHaveCount(0)
     await expect(page.getByRole('button')).toHaveCount(0)
     await expect(page.getByText('Show all')).toHaveCount(0)
     const frame = page.locator('iframe.ph-frame').first().contentFrame()
@@ -1116,55 +1116,29 @@ test('a narrow page-frame snapshot wraps figures wider than the page within its 
   }
 })
 
-/** Kinds of the shop beside its services, each named, as a definition may name them. */
-const shopNouns = {
+/**
+ * Kinds of a tool catalog beside the shop's services, each named, as a definition may name them: one of them a noun of
+ * things the catalog leaves out, which says nothing of what the Changes scope hides.
+ */
+const catalogNouns = {
   kinds: {
     service: {noun: {singular: 'service', plural: 'services'}},
-    queue: {noun: {singular: 'message queue', plural: 'message queues'}},
-    store: {noun: {singular: 'data store', plural: 'data stores'}},
+    tool: {noun: {singular: 'tool offered', plural: 'tools offered'}},
+    builtin: {noun: {singular: 'built-in tool kept out', plural: 'built-in tools kept out'}},
   },
 }
 
-test('a narrow snapshot hiding several kinds says so once at its end, apart from the figures, and no row starts with a separator', async ({
-  page,
-  context,
-}) => {
-  const several = await hidingHarness(context, {presentation: shopNouns, kinds: {queue: 19, store: 139}})
+test("a snapshot hiding several kinds says so once, in the live bar's words, as its last figure", async ({page, context}) => {
+  const several = await hidingHarness(context, {presentation: catalogNouns, kinds: {tool: 139, builtin: 19}})
   try {
-    // Narrow enough that the figures wrap onto more than one row.
-    await page.setViewportSize({width: 320, height: 640})
-    await page.goto(several.url.replace('/#', '/?view=snapshot&frame=page#'))
+    await page.goto(several.url.replace('/#', '/?view=snapshot&mode=diff#'))
     await expect(page.locator('html')).toHaveAttribute('data-projections-snapshot', 'ready')
     const bar = page.getByRole('group', {name: 'Summary'})
     await expect(bar).toHaveAttribute('data-medium', 'static')
-    // The live bar's words, at the bar's end: not each kind again among the figures that count them.
-    const hidden = bar.locator('[data-summary-trail] [data-scope-hidden]')
-    await expect(hidden).toHaveText('163 unchanged items hidden')
-    await expect(bar.locator('.ph-summary-figures [data-scope-hidden]')).toHaveCount(0)
-    const words = await hidden.boundingBox()
-    const layout = await bar.evaluate(element => {
-      const figures = [...element.querySelectorAll<HTMLElement>('.ph-summary-figures > [data-summary-figure]')]
-      const content = element.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(element).paddingRight)
-      return {
-        rows: figures.map((figure, index) => {
-          const before = figures[index - 1]?.getBoundingClientRect()
-          const separator = figure.querySelector(':scope > .ph-summary-separator')
-          return {
-            text: figure.textContent,
-            startsRow: !before || figure.getBoundingClientRect().top >= before.bottom - 0.5,
-            separated: separator !== null && separator.getBoundingClientRect().width > 0,
-          }
-        }),
-        bottom: Math.max(...figures.map(figure => figure.getBoundingClientRect().bottom)),
-        content,
-      }
-    })
-    expect(layout.rows.filter(row => row.startsRow).length).toBeGreaterThan(1)
-    // A separator goes between two figures on a row, and only there.
-    for (const row of layout.rows) expect(row, row.text).toMatchObject({separated: !row.startsRow})
-    // Below every figure, on a line of its own, and against the bar's end.
-    expect(words?.y ?? 0).toBeGreaterThanOrEqual(layout.bottom - 0.5)
-    expect(Math.abs(layout.content - ((words?.x ?? 0) + (words?.width ?? 0)))).toBeLessThan(1)
+    // Not each kind again (the figures before it count them): the only figure that says "hidden".
+    const figures = bar.locator('.ph-summary-figures > [data-summary-figure]')
+    await expect(figures.last()).toHaveText('163 unchanged items hidden')
+    await expect(figures.filter({hasText: /hidden/u})).toHaveCount(1)
   } finally {
     await several.close()
   }

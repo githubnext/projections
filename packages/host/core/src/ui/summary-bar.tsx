@@ -1,4 +1,4 @@
-import {type CSSProperties, Fragment, type ReactNode, type RefObject, useId, useRef} from 'react'
+import {type CSSProperties, type ReactNode, type RefObject, useId, useRef} from 'react'
 import {Activity, Ellipsis, Sparkle} from 'lucide-react'
 import {
   presenceLabel,
@@ -26,7 +26,6 @@ import {Popover, PopoverAnchor, PopoverContent, PopoverTrigger} from './componen
 import {scopeHiddenShort, scopeHiddenText} from '../scope.js'
 import {cn} from './lib/utils.js'
 import {figureButton, figureButtonBase, figureStill, figureStillLabel, fixedFigure} from './summary-button.js'
-import {RowBreak, useSummaryRowStarts} from './summary-rows.js'
 import {VerificationFigure, verificationFitKey} from './verification.js'
 
 const deltaTone: Record<SummaryDelta, string> = {
@@ -299,23 +298,13 @@ function Figure({
 }
 
 /**
- * What the Changes scope leaves out, at the bar's end, apart from the figures that count each kind: "57 unchanged
- * tables hidden" (every kind in its tooltip) and Show all, which shows every item. A static medium says the same words
- * there, without Show all, wrapping them rather than cut them when narrower (`fixedFigure`). Nothing while another
- * scope shows, or when Changes hides nothing.
+ * What the Changes scope leaves out, at the bar's end: "57 unchanged tables hidden" (every kind in its tooltip) and Show
+ * all, which shows every item. Nothing while another scope shows, or when Changes hides nothing. A static medium says it
+ * among the figures instead (`ScopeHiddenSegment`).
  */
 function ScopeHiddenFigure({projection: p}: {projection: ProjectionController}) {
   const short = p.comparing && p.scope === 'changes' ? scopeHiddenShort(p.scopeHidden) : undefined
   if (!short) return null
-  if (p.medium === 'static') {
-    return (
-      <span data-summary-fixed="" data-summary-wraps="" data-scope-hidden="" className={fixedFigure(true)}>
-        <span className={figureStill}>
-          <span className="ph-cap">{short}</span>
-        </span>
-      </span>
-    )
-  }
   return (
     // Narrower than its words, it cuts them with an ellipsis (the whole sentence is its tooltip), never the figures' "…".
     // It clips only across: `ph-cap` trims its box to the capitals and baseline, so hiding the overflow both ways (as
@@ -330,6 +319,25 @@ function ScopeHiddenFigure({projection: p}: {projection: ProjectionController}) 
         </button>
       </Interactive>
     </span>
+  )
+}
+
+/**
+ * What the Changes scope leaves out, in a static medium: one more of the summary's figures, after the others, in the
+ * live bar's words (`scopeHiddenShort`), with nothing to press, measured with them (`summaryBarWidth`). Nothing while
+ * another scope shows, or when Changes hides nothing.
+ */
+function ScopeHiddenSegment({projection: p, first}: {projection: ProjectionController; first: boolean}) {
+  const words = p.comparing && p.scope === 'changes' ? scopeHiddenShort(p.scopeHidden) : undefined
+  if (!words) return null
+  return (
+    // It may wrap its own words, when narrower than them, rather than be cut (`summaryBarLeast` reads it so).
+    <li data-summary-figure="" data-summary-wraps="" data-scope-hidden="" className="ph-summary-figure pj:flex pj:min-w-0 pj:items-center">
+      {!first && <Separator />}
+      <span className="pj:inline-flex pj:min-h-5 pj:min-w-0 pj:items-center pj:px-1">
+        <span className="ph-cap">{words}</span>
+      </span>
+    </li>
   )
 }
 
@@ -366,7 +374,7 @@ function PresenceLead({change, text, separated}: {change: string; text: string; 
  * Show all") and, with a verification, the structural rule violations (`VerificationFigure`). Figures that don't fit
  * move into a "…" popover, unless the bar wraps (`wrap`): then every figure shows, on as many lines as it takes. In a
  * static medium (`ProjectionOptions.medium`, an image) nothing can be pressed: the bar always wraps, its figures are text
- * rather than toggles, and what the Changes scope hides stays at its end, without Show all (`ScopeHiddenFigure`).
+ * rather than toggles, and what the Changes scope hides is one more figure, without Show all (`ScopeHiddenSegment`).
  * `summaryBarWidth` says how wide it is with every figure on one line.
  */
 export function SummaryBar(props: SummaryBarProps) {
@@ -404,15 +412,16 @@ function SummaryBarContent({
   const sentence = figuresSentence(figures, p.comparing, undefined, p.presence)
   const lead = presenceLabel(p.presence)
   const rules = verificationFitKey(p)
-  const hiding = p.scope === 'changes' ? (scopeHiddenShort(p.scopeHidden) ?? '') : ''
-  const fitted = useSummaryFit(bar, figures.length, `${sentence}|${within}|${regenerated}|${rules}|${p.comparing}|${hiding}`, room)
+  const fitted = useSummaryFit(
+    bar,
+    figures.length,
+    `${sentence}|${within}|${regenerated}|${rules}|${p.comparing}|${p.scope === 'changes' ? (scopeHiddenShort(p.scopeHidden) ?? '') : ''}`,
+    room,
+  )
   // A static medium (an image) can't open the "…" popover: its bar wraps, showing every figure.
   const still = p.medium === 'static'
   const wrapping = wrap || still
   const shown = wrapping ? figures.length : fitted
-  const list = useRef<HTMLUListElement>(null)
-  // Wrapping, the figures that start a row drop their separators, after a break that keeps them there.
-  const rowStarts = useSummaryRowStarts(list, room ?? bar, wrapping, `${sentence}|${p.comparing}|${hiding}`)
   const hidden = figures.slice(shown)
   // Without a foot to open against, the popover opens above the "…" and the legend's band (`bandAnchor`), read when placed.
   const band = useRef({getBoundingClientRect: () => bandAnchor(bar.current)})
@@ -443,6 +452,7 @@ function SummaryBarContent({
           {figures.map((figure, index) => (
             <Figure key={figure.key} projection={p} figure={figure} first={index === 0} measure />
           ))}
+          {still && <ScopeHiddenSegment projection={p} first={figures.length === 0} />}
           <li data-summary-more="" className="pj:inline-flex pj:size-5 pj:shrink-0" />
         </ul>
       </div>
@@ -464,14 +474,11 @@ function SummaryBarContent({
             wrapping && 'pj:flex-wrap pj:justify-center pj:overflow-x-visible',
           )}
           aria-label={sentence}
-          ref={list}
         >
           {figures.slice(0, shown).map((figure, index) => (
-            <Fragment key={figure.key}>
-              {rowStarts.has(index) && <RowBreak />}
-              <Figure projection={p} figure={figure} first={index === 0 || rowStarts.has(index)} />
-            </Fragment>
+            <Figure key={figure.key} projection={p} figure={figure} first={index === 0} />
           ))}
+          {still && <ScopeHiddenSegment projection={p} first={figures.length === 0} />}
         </ul>
         {hidden.length > 0 && (
           <Popover>
@@ -517,7 +524,7 @@ function SummaryBarContent({
           room && 'pj:has-[*]:pe-1',
         )}
       >
-        <ScopeHiddenFigure projection={p} />
+        {!still && <ScopeHiddenFigure projection={p} />}
         <VerificationFigure projection={p} />
         {regenerated > 0 && (
           <span data-summary-fixed="" data-summary-wraps={wraps(still)} className={fixedFigure(still)}>

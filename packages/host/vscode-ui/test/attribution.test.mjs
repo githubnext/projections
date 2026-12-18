@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {ViewNotices} from '../dist/view/notices.js'
+import {AboutNotices} from '../dist/about.js'
 
 const cases = JSON.parse(readFileSync(new URL('../../../schemas/fixtures/attribution-notices.json', import.meta.url), 'utf8')).cases
 const byId = id => cases.find(item => item.id === id)
@@ -36,4 +37,12 @@ test('a changed recipe leads as a warning, once, before the other notices', () =
 
 test('changed code leads with nothing', () => {
   assert.doesNotMatch(notices('code-changed', ['A notice.']), /phv-attribution|data-severity="warning"/u)
+})
+
+test('About this projection lists the notices it keeps, and has no Notices section without any', () => {
+  const kept = 'Compared saved extractions: before is base.json (extracted from commit 3b7252bf9762), after is head.json.'
+  const markup = renderToStaticMarkup(createElement(AboutNotices, {notices: [kept]}))
+  assert.match(markup, /aria-label="Notices"/u)
+  assert.ok(markup.includes('base.json'), markup)
+  assert.equal(renderToStaticMarkup(createElement(AboutNotices, {notices: []})), '')
 })

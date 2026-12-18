@@ -45,16 +45,39 @@ export function subjectLimitations(p: Pick<ProjectionController, 'subject'>): st
   ]
 }
 
-/** An About action whose widget (VS Code's hover) holds the title, summary, active renderer, comparator, diagnostics and limitations. */
+/** The notices About this projection keeps rather than drawing them above the stage; nothing without any. */
+export function AboutNotices({notices}: {notices: readonly string[]}) {
+  if (notices.length === 0) return null
+  return (
+    <div className="phv-widget-section">
+      <h4 className="phv-section-title">Notices</h4>
+      <ul className="phv-info-list" aria-label="Notices">
+        {keyed(notices, notice => notice).map(([key, notice]) => (
+          <li key={`notice-${key}`} data-severity="notice">
+            <span className="codicon codicon-info" aria-hidden="true" />
+            <Prose>{notice}</Prose>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/**
+ * An About action whose widget (VS Code's hover) holds the title, summary, active renderer, comparator, diagnostics and
+ * limitations, and the notices it keeps (`notices`, the view's `aboutNotices`).
+ */
 export function InfoButton({
   projection: p,
   comparator,
   diagnostics = none,
+  notices = none,
   control,
 }: {
   projection: ProjectionController
   comparator?: {id: string; digest: string} | undefined
   diagnostics?: readonly Diagnostic[] | undefined
+  notices?: readonly string[] | undefined
   control?: PopoverControl
 }) {
   const {subject} = p
@@ -110,6 +133,7 @@ export function InfoButton({
           </ul>
         </div>
       )}
+      <AboutNotices notices={notices} />
     </ToolbarPopover>
   )
 }

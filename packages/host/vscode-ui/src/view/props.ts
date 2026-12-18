@@ -38,6 +38,11 @@ export interface VscodeProjectionViewProps {
   /** Informational notices, for example how the compared revisions define the projection differently. */
   notices?: readonly string[]
   /**
+   * Notices About this projection keeps from the start rather than above the stage (`ProjectionViewProps.aboutNotices`),
+   * such as the routine one a document saved by an earlier release holds naming the files it compared.
+   */
+  aboutNotices?: readonly string[]
+  /**
    * A host's own panel for the whole view, such as a revision that failed to extract while the other is shown: drawn
    * under the toolbar, above the notices and the stage, in the view's flow.
    */

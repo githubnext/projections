@@ -1,0 +1,10 @@
+{
+  "name": "prisma-soft-delete-example",
+  "private": true,
+  "type": "module",
+  "description": "A team's repository that extends @projections/prisma with its soft-delete convention",
+  "devDependencies": {
+    "@githubnext/projections-sdk": "0.8.0",
+    "@projections/prisma": "0.8.0"
+  }
+}

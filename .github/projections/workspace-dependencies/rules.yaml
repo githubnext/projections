@@ -90,6 +90,8 @@ tables:
           - packages/renderers/testing
           - packages/extractors/typescript-support
       - {key: 'examples/renderers/*', production: [packages/sdk]}
+      # Extensions: separately versioned integrations a project installs, built on the published SDK.
+      - {key: 'packages/extensions/*', production: [packages/sdk]}
       - key: packages/host/core
         production: [packages/schemas, packages/machine, packages/renderers/sdk]
         development: [packages/engine/js]

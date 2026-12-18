@@ -1,0 +1,48 @@
+{
+  "name": "@projections/prisma",
+  "version": "0.8.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "A Projections extension for Prisma 8: reads the contract.json a Prisma 8 project commits and builds its database schema, with public building blocks to compose a team's conventions on",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/githubnext/projections.git",
+    "directory": "packages/extensions/prisma"
+  },
+  "keywords": [
+    "projections",
+    "prisma",
+    "database",
+    "extractor"
+  ],
+  "sideEffects": [
+    "./dist/run.js"
+  ],
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./run": "./dist/run.js",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json && tsc -p ../../../examples/extensions/prisma-soft-delete/tsconfig.json",
+    "test": "node --test test/*.test.ts"
+  },
+  "peerDependencies": {
+    "@githubnext/projections-sdk": "0.8.0"
+  },
+  "devDependencies": {
+    "@githubnext/projections-sdk": "0.8.0"
+  }
+}

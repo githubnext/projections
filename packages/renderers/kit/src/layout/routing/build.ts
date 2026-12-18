@@ -5,7 +5,8 @@ import {gappedBend, routeRadius, routeTail} from '../../routes/s-bend.js'
 import {portInset} from '../../routes/ports.js'
 import {smoothRoute} from '../../routes/smooth.js'
 import {roundedSpline} from '../geometry.js'
-import {routeClearance, type RoutingContext, type Segment} from './context.js'
+import type {Spline} from '../../splines.js'
+import {routeClearance, type DrawnRoute, type RoutingContext, type Segment} from './context.js'
 import {corridorRoute} from './corridor.js'
 import {tailSpanParts, pixelTolerance, layoutEpsilon, openGapLeast, positionTolerance} from '../../constants.js'
 
@@ -57,11 +58,28 @@ function gaps(ctx: RoutingContext, segment: Segment, start: Point, end: Point) {
     .map(([near, far]) => [near - s0, far - s0] as const)
 }
 
-export function build(ctx: RoutingContext, segment: Segment): void {
+/** A segment's route drawn from its plan, and the corridor it looked for, if it looked (see `RoutingContext.corridors`). */
+export interface Drawing {
+  drawn: DrawnRoute
+  corridor?: Corridor | undefined
+}
+
+/** A corridor route found for a segment's ports (`memo`), or found to be none. */
+interface Corridor {
+  memo: string
+  route: Spline | undefined
+}
+
+/**
+ * Draws a segment's route from its plan, against the cards and every other route, without changing anything: one S
+ * through a clear gap, else a corridor between cards, else ELK's course (see `build`).
+ */
+export function draw(ctx: RoutingContext, segment: Segment): Drawing {
   const {along, axis, clear, firstGap} = ctx
-  if (segment.slides) segment.start = slide(ctx, segment)
-  const start = segment.start,
+  const start = segment.slides ? slide(ctx, segment) : segment.plan.start,
     end = segment.end!
+  // A card's only route out leaves across from its port: its drawn route leaves there, not at its plan's start.
+  const drawnAt = (drawn: DrawnRoute): DrawnRoute => (segment.slides ? {...drawn, start} : drawn)
   const own = [segment.from, segment.to]
   // One S, turning in the gap right after its source (so every route leaving one card the same way turns together:
   // one trunk), then running straight to its target; or across the whole span, or through the widest gap between
@@ -77,9 +95,10 @@ export function build(ctx: RoutingContext, segment: Segment): void {
   // On a grid, whose courses around the cards go around them all (see `snapToGrid`), a route around the cards takes a
   // corridor between them where there is one, else one S like any other.
   const gridded = segment.around && ctx.input.grid
-  if (gridded && corridor(ctx, segment, own)) {
-    unbend(segment)
-    return
+  let found: Corridor | undefined
+  if (gridded) {
+    found = corridor(ctx, segment, start, own)
+    if (found?.route) return {drawn: drawnAt({route: found.route}), corridor: found}
   }
   for (const [gapFrom, gapTo] of segment.around && !gridded ? [] : candidates) {
     const from = Math.max(gapFrom, tail),
@@ -89,49 +108,42 @@ export function build(ctx: RoutingContext, segment: Segment): void {
     const track = segment.run === undefined ? 0 : Math.max(-freedom, Math.min(freedom, segment.run - (from + to) / 2))
     const route = gappedBend(start, end, axis, from, to, {lead: segment.lead, track})
     if (route && clear(route, own)) {
-      segment.route = route
-      segment.bend = [from, span - to]
-      segment.band = [from, to]
-      if (track) segment.track = track
-      else delete segment.track
-      return
+      return {drawn: drawnAt({route, bend: [from, span - to], band: [from, to], ...(track ? {track} : {})}), corridor: found}
     }
   }
-  unbend(segment)
   // Past cards in the way: an S into a clear corridor between them, straight along it, and an S into the port,
   // through the corridor that crosses fewest routes sharing an end with this one, then the shortest.
-  if (!segment.around && corridor(ctx, segment, own)) return
-  segment.route = elkCourse(ctx, segment, own)
+  if (!segment.around) {
+    found = corridor(ctx, segment, start, own)
+    if (found?.route) return {drawn: drawnAt({route: found.route}), corridor: found}
+  }
+  return {drawn: drawnAt({route: elkCourse(ctx, segment, start, own)}), corridor: found}
 }
 
-/** Forgets a segment's S (its band, turns and track): its route goes through a corridor or along ELK's course. */
-function unbend(segment: Segment): void {
-  delete segment.bend
-  delete segment.band
-  delete segment.track
+/** Draws a segment's route from its plan (`draw`) and keeps it, with the corridor it looked for. */
+export function build(ctx: RoutingContext, segment: Segment): void {
+  const {drawn, corridor: found} = draw(ctx, segment)
+  if (found) ctx.corridors.set(segment, found)
+  segment.drawn = drawn
 }
 
 /**
- * Routes `segment` through a corridor between cards (see `corridorRoute`), if one is clear and the pass may still
- * polish (`RoutingContext.polishing`); whether it did.
+ * The corridor route for a segment leaving from `start` (see `corridorRoute`), found once for the same ports (its
+ * choice weighs other routes only to break ties); undefined when there is nothing to look for: its target is no card,
+ * or the pass may no longer polish (`RoutingContext.polishing`).
  */
-function corridor(ctx: RoutingContext, segment: Segment, own: readonly string[]): boolean {
-  if (!ctx.cards.has(segment.to) || !ctx.polishing()) return false
+function corridor(ctx: RoutingContext, segment: Segment, start: Point, own: readonly string[]): Corridor | undefined {
+  if (!ctx.cards.has(segment.to) || !ctx.polishing()) return undefined
   const end = segment.end!
-  // The corridor for the same ports is found once (its choice weighs other routes only to break ties).
-  const memo = `${segment.start.x},${segment.start.y},${end.x},${end.y},${segment.late ?? ''}`
+  const memo = `${start.x},${start.y},${end.x},${end.y},${segment.late ?? ''}`
   const known = ctx.corridors.get(segment)
-  const route = known?.memo === memo ? known.route : corridorRoute(ctx, segment, own)
-  ctx.corridors.set(segment, {memo, route})
-  if (route) segment.route = route
-  return Boolean(route)
+  return {memo, route: known?.memo === memo ? known.route : corridorRoute(ctx, segment, start, own)}
 }
 
 /** ELK's course, moved onto this segment's ports where its first and last legs run along the axis. */
-function elkCourse(ctx: RoutingContext, segment: Segment, own: readonly string[]) {
+function elkCourse(ctx: RoutingContext, segment: Segment, start: Point, own: readonly string[]) {
   const {along, across, at, axis, clear} = ctx
-  const start = segment.start,
-    end = segment.end!
+  const end = segment.end!
   const polyline = ctx.input.polylines.get(segment.key)
   if (!polyline) throw new Error(`Graph layout did not produce a route for "${segment.key}".`)
   const course = polyline.map(point => ({...point}))

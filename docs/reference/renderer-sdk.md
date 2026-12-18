@@ -72,7 +72,7 @@ A nested renderer frame, from `embedRenderer`: what to send it, and how to stop 
 | `iframe` | `readonly iframe: HTMLIFrameElement` | The sandboxed frame, transparent until the nested renderer has painted. |
 | `ready` | `readonly ready: Promise<RendererCapabilities>` | Resolves with the nested renderer's capabilities once it is ready; rejects when it fails. |
 | `select` | `select: (id: null \| string) => void` | Selects an item, by the nested renderer's own selection ID, or clears the selection (`null`). |
-| `setEnvironment` | `setEnvironment: (environment: RendererEnvironment) => void` | Sends a new theme, motion preference, locale or pane; `sizing` stays `fill` unless it says otherwise. |
+| `setEnvironment` | `setEnvironment: (environment: RendererEnvironment) => void` | Sends a new theme, motion preference, locale or pane; `sizing` stays `fill` unless it says otherwise, and a view it doesn't hold to a pane, mark `static` or make unselectable is a single, live and selectable view again. |
 | `setInit` | `setInit: (init: InitPayload, progress?: ProgressPayload) => void` | Replaces what it presents (a new `init`), and optionally the position. |
 | `setOptions` | `setOptions: (options: RendererOptions) => void` | Replaces its settings. |
 | `setProgress` | `setProgress: (progress: ProgressPayload) => void` | Sends a new position to draw. |
@@ -299,6 +299,18 @@ filteredAttribute: "data-projections-filtered"
 
 Attribute the controller sets on every entity element the host's filter excludes.
 
+### `hostScrollEvent`
+
+```ts
+hostScrollEvent: "projections-host-scroll"
+```
+
+The event the controller dispatches on a scroll container (the document's scroller for the document) as soon as it
+has scrolled it for the host: to reveal a selection from the host, or to mirror the host's `scroll`. It doesn't
+bubble, and comes before the `scroll` event the browser fires later. A renderer that places its own view, keeping it
+at an opening until the person scrolls, counts it as the view moved: a re-render placing the opening again after
+it would undo the host's scroll.
+
 ### `hoveredAttribute`
 
 ```ts
@@ -361,6 +373,17 @@ scrollAttribute: "data-projections-scroll"
 ```
 
 Attribute that names a scroll container for mirroring between panes.
+
+### `selectionAttribute`
+
+```ts
+selectionAttribute: "data-projections-selection"
+```
+
+Set by the controller on the renderer's root to the item the renderer says it shows selected (`setSelected`, which a
+renderer calls once it has rendered its selection; the kit's `useInteractions` does), and empty while it shows none.
+Absent until the renderer first says. A check that selects an item from the host waits for it, so it measures what
+the renderer drew for that selection rather than what it drew before.
 
 ### `unitAttribute`
 
@@ -3485,6 +3508,17 @@ type ExtractionAccepted<A extends Array<RendererAccepts> | undefined> = A extend
 
 The extraction a renderer that accepts `A` receives: any extraction when it declares nothing.
 
+### `Interactive`
+
+```ts
+Interactive({ children, still }: { children: ReactNode; still?: ReactNode }): ReactNode
+```
+
+UI that only means something to a person who can act on it, such as Show all, an expand glyph or a menu's trigger.
+In a static medium (`useMedium`) it draws `still`, its static form (what the control says, without the call to act on
+it), or nothing. The choice is made as it renders, not hidden afterwards, so the layout is the medium's own. HTML and
+SVG alike: wrap a `<g>` as readily as a `<button>`.
+
 ### `isDiff`
 
 ```ts
@@ -3492,6 +3526,16 @@ isDiff(init: InitPayload | undefined): boolean
 ```
 
 Whether the host presents this comparison in `diff` mode: one static frame, no `progress`.
+
+### `Medium`
+
+```ts
+Medium(props: ProviderProps<RendererMedium>): ReactNode
+```
+
+The medium the views below are drawn for: `interactive` unless a host says `static` (`RendererEnvironment.medium`).
+The renderer kit provides it from the host's environment, and the host's own views from their projection; a renderer
+without the kit provides `renderer.environment?.medium ?? 'interactive'` around what it draws.
 
 ### `refusal`
 
@@ -3546,6 +3590,15 @@ annotation badges. Pass the renderer's current selection so its anchor
 follows it, and `options.select` (usually the renderer's own select
 handler, which also calls `client.select`) so activating a badge updates
 it. Declare `interactionCapabilities` in `useRenderer`'s capabilities.
+
+### `useMedium`
+
+```ts
+useMedium(): RendererMedium
+```
+
+What the view is drawn for (`Medium`): `static` in an image or recording, where nothing can be clicked, zoomed or
+scrolled, else `interactive`. Read it, never guess it.
 
 ### `useRenderer`
 

@@ -61,6 +61,8 @@ test('the controller reports the medium the view is drawn for, interactive unles
   interactive.store.stop()
   const drawn = started({medium: 'static'})
   assert.equal(drawn.snapshot().medium, 'static')
+  // Nothing in a picture can be selected.
+  assert.equal(drawn.snapshot().selectable, false)
   drawn.store.stop()
 })
 
@@ -166,6 +168,22 @@ test("the bar's short words for what is hidden name its kind, or items when kind
     'Hiding unchanged table (57) and 2 indexes',
   )
   assert.equal(scopeHiddenShort([]), undefined)
+})
+
+test('the short words never say "hidden" twice: a noun that says it itself is counted as items', () => {
+  const noun = (singular, plural) => ({singular, plural})
+  assert.equal(scopeHiddenShort([{noun: noun('tool hidden', 'tools hidden'), count: 139}]), '139 unchanged items hidden')
+  assert.equal(scopeHiddenShort([{noun: noun('hidden built-in tool', 'hidden built-in tools'), count: 19}]), '19 unchanged items hidden')
+  assert.equal(
+    scopeHiddenShort([
+      {noun: noun('tool', 'tools'), count: 46},
+      {noun: noun('hidden built-in tool', 'hidden built-in tools'), count: 19},
+      {noun: noun('tool hidden', 'tools hidden'), count: 139},
+    ]),
+    '204 unchanged items hidden',
+  )
+  // A word that only contains it is the noun's own.
+  assert.equal(scopeHiddenShort([{noun: noun('hiddenness check', 'hiddenness checks'), count: 2}]), '2 unchanged hiddenness checks hidden')
 })
 
 test('a chosen mode the ready renderer lacks becomes one it offers, and is reported', () => {

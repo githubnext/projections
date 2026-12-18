@@ -7,7 +7,7 @@ import {appendFileSync, existsSync, readFileSync} from 'node:fs'
 import path from 'node:path'
 import {gitHub} from '../github.mjs'
 import {sha256} from '../lib.mjs'
-import {runPullRequest} from '../run-pull-request.mjs'
+import {comparedRun, runPullRequest} from '../run-pull-request.mjs'
 import {artifactPlan, artifactsApiVersion, artifactNamePrefix} from './artifacts.mjs'
 import {checkIndex} from './comment.mjs'
 import {comparisonIndex, maxPrArtifactBytes} from './lib.mjs'
@@ -45,9 +45,8 @@ const artifacts = gitHub({
 const fail = why => {
   throw new Error(`The comparison can't be published: ${why}`)
 }
-const triggering = event.workflow_run?.event === 'pull_request' ? event.workflow_run : undefined
-if (triggering && triggering.id !== index.head.run) fail('it is not of the run that triggered this one')
-const run = triggering ?? (await client.request(`/actions/runs/${index.head.run}`))
+const {run, problem: untriggered} = await comparedRun(client.request, event, index.head.run, repository)
+if (untriggered) fail(untriggered)
 if (run.event !== 'pull_request' || run.head_sha !== index.head.head) fail(`it is not of a pull request at the head run ${run.id} ran for`)
 const {pull, problem: unbound} = await runPullRequest(client.request, run, index.number)
 if (unbound) fail(unbound)

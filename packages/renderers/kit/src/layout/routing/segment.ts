@@ -1,0 +1,95 @@
+// A segment of a route: what the passes plan for it, and the route drawn from that plan.
+import type {Point} from '../../edge-arrows.js'
+import type {Spline} from '../../splines.js'
+
+/**
+ * What the passes decide about a segment's route: its ports and how it should be drawn. Never edited in place: a pass
+ * that changes it gives the segment a new one (`replan`), so a move is undone by putting the old plan back.
+ */
+export interface RoutePlan {
+  readonly start: Point
+  readonly end?: Point | undefined
+  /** Where its crossing run should be, as a distance from `start`, when it shares a gap (or must turn early or late). */
+  readonly run?: number | undefined
+  /** Turns in a later gap rather than with its card's trunk, to keep clear of a converging route. */
+  readonly late?: boolean | undefined
+  /** Follows ELK's course around the cards rather than one S, to keep clear of a converging route. */
+  readonly around?: boolean | undefined
+  /** Leaves its card's out face across from its port (see `slide`), being the card's only route out. */
+  readonly slides?: boolean | undefined
+}
+
+/** A segment's route as drawn from its plan (`draw`): derived, set only by `build`. */
+export interface DrawnRoute {
+  readonly route: Spline
+  readonly bend?: readonly [number, number]
+  /** Where its turns are confined (distances from `start`), for a direct S. */
+  readonly band?: readonly [number, number]
+  /** Its crossing run's offset from the chosen band's middle (see `RouteOptions.track`). */
+  readonly track?: number
+  /** Where it leaves, when not its plan's start: across from the port it enters (`RoutePlan.slides`). */
+  readonly start?: Point
+}
+
+/**
+ * One ELK edge's stretch of a relationship's route: who it joins, its plan (`RoutePlan`) and the route drawn from it
+ * (`DrawnRoute`). Its other fields read through to those two.
+ */
+export class Segment {
+  /** The ELK edge's ID. */
+  readonly key: string
+  readonly from: string
+  readonly to: string
+  /** Whether it is its relationship's last stretch, the one with the arrowhead. */
+  readonly lead: boolean
+  /** How its relationship's route is drawn (`LayoutEdge.bundle`): only routes of one bundle share a port. */
+  readonly bundle: string | undefined
+  plan: RoutePlan
+  drawn: DrawnRoute | undefined = undefined
+
+  constructor(key: string, from: string, to: string, lead: boolean, bundle: string | undefined, plan: RoutePlan) {
+    this.key = key
+    this.from = from
+    this.to = to
+    this.lead = lead
+    this.bundle = bundle
+    this.plan = plan
+  }
+
+  /** Where it leaves: where its drawn route leaves, or its plan's start. */
+  get start(): Point {
+    return this.drawn?.start ?? this.plan.start
+  }
+  get end(): Point | undefined {
+    return this.plan.end
+  }
+  get run(): number | undefined {
+    return this.plan.run
+  }
+  get late(): boolean | undefined {
+    return this.plan.late
+  }
+  get around(): boolean | undefined {
+    return this.plan.around
+  }
+  get slides(): boolean | undefined {
+    return this.plan.slides
+  }
+  get route(): Spline | undefined {
+    return this.drawn?.route
+  }
+  get bend(): readonly [number, number] | undefined {
+    return this.drawn?.bend
+  }
+  get band(): readonly [number, number] | undefined {
+    return this.drawn?.band
+  }
+  get track(): number | undefined {
+    return this.drawn?.track
+  }
+}
+
+/** Gives a segment a new plan: its plan with `change`. */
+export function replan(segment: Segment, change: Partial<RoutePlan>): void {
+  segment.plan = {...segment.plan, ...change}
+}

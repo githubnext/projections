@@ -3,7 +3,7 @@
 // the result as `presence` and `missingInputs`. The Python module and the Rust SDK (`Context::subject_exists`) do the
 // same, and packages/schemas/fixtures/extractor-helpers.json holds the helpers to it.
 import {AsyncLocalStorage} from 'node:async_hooks'
-import {quoted} from './messages.ts'
+import {quoted, say} from './messages.ts'
 
 /** Whether `value` is an array of strings, as `missingInputs` is: anything else is left for the runner to report. */
 function isStrings(value: unknown): value is string[] {
@@ -30,10 +30,10 @@ export function withFreshSubject<T>(callback: () => T): T {
  * only a path anchor (`glob: false`) may name.
  */
 export function anchorName(anchor: unknown, {glob = false} = {}): string {
-  const invalid = () => new TypeError(`An anchor of the subject is a nonempty project-relative path or glob, not ${quoted(anchor)}`)
+  const invalid = () => new TypeError(say('anchorInvalid', {anchor: quoted(anchor)}))
   if (typeof anchor !== 'string' || !anchor.trim()) throw invalid()
   if (anchor.startsWith('/') || anchor.split('/').includes('..')) {
-    throw new RangeError(`The anchor ${quoted(anchor)} isn't within the project; name it relative to the project`)
+    throw new RangeError(say('anchorOutsideProject', {anchor: quoted(anchor)}))
   }
   let start = 0
   while (anchor.startsWith('./', start)) start += 2
@@ -90,10 +90,7 @@ export function withSubject(document: Record<string, unknown>): Record<string, u
   if (subject.checked && document.presence === undefined) {
     const items = [document.entities, document.relationships].some(list => Array.isArray(list) && list.length > 0)
     if (!subject.found && items) {
-      throw new Error(
-        `None of the extractor's subject exists at the revision (${[...subject.missing].toSorted(byBytes).join(', ')}), ` +
-          'but its extraction has items; return none when its subject is absent',
-      )
+      throw new Error(say('subjectAbsentWithItems', {missing: [...subject.missing].toSorted(byBytes).join(', ')}))
     }
     document.presence = subject.found ? 'present' : 'absent'
   }

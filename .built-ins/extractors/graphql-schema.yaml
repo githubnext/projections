@@ -1,0 +1,7 @@
+decomposed:
+  extractors/graphql-schema:
+    library: [packages/extractors/graphql]
+    entry: [packages/extractors/graphql-schema/src/lib.rs]
+    composition: defaults
+    conformance: packages/extractors/graphql/tests/extend.rs
+pending: []

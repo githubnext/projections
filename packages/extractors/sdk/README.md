@@ -91,6 +91,9 @@ example with tests.
   - `scope()`: the scope the runner enforces, if any;
   - `checkout()`: where the project's installed packages are for this run
     (absent under container isolation and for Git objects);
+  - `cache_directory()`: a custom extractor's own cache directory for its
+    projection, kept across runs and revisions for what it builds and downloads,
+    never its extractions (absent for built-ins and under container isolation);
   - `trusted()` and `require_trust()`: call `require_trust` immediately before
     running ecosystem tools or repository code;
   - `environment(names)`: the base tool environment plus the named variables
@@ -124,8 +127,23 @@ example with tests.
   `references` and `foreign-key`, and links only the columns their tables have
   (`database::Table`). You pass it resolved IDs, evidence and confidence
   (`database::Origin`); naming and resolution stay in your extractor.
+- `schema`: the protocol and its domain schemas as types, generated from the
+  published JSON Schemas beside the `Value` API, which it doesn't replace:
+  `schema::Request`, `schema::Extraction`, `schema::Entity` and the other
+  messages, and per domain schema each kind's `data` as a record with a
+  constructor that draws the item
+  (`schema::database::column(id, label, &ColumnData {…})`). Records keep the
+  fields they don't know, so what is read is written back unchanged. New code
+  may use either.
 - `Scratch::temporary`: a private build directory in the system's temporary
   directory, removed on drop.
+- With the `hooks` feature, `hooks`: CEL hooks for an extractor's conventions,
+  on the rules interpreter that runs comparator files, linked natively.
+  `hooks::Environment::compile` checks a hook against the declared types of what
+  it sees, and `Hook::evaluate` runs it under a cost budget. A hook can call
+  CEL's functions, the standard library's pure ones and helpers you declare, and
+  nothing that reads files, runs programs or reaches the network. It needs Rust
+  1.86.
 - With the `testing` feature, `testing::context` and `testing::trusted` build a
   context for a directory without a runner, and `golden` compares JSON with a
   golden file. `Context::with_tools`, `with_environment` and `with_files`

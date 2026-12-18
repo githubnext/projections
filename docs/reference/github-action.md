@@ -88,7 +88,7 @@ Every input is optional.
 
 ## compare
 
-Compare a pull request's Projections run with the base branch's, from their artifacts alone: find both runs' artifacts, check them, compare each projection's saved extractions and draw what the pull request changes, light and dark. Uploads the comparison, with its images, as an artifact for the comment and publish commands. Never extracts, checks out or fetches a commit. Needs actions: read and pull-requests: read. The base push artifact supplies custom comparators. Allow contents: read for legacy custom comparators or to verify older merge commits and expected-base.
+Compare a pull request's Projections run with the base branch's, from their artifacts alone: find both runs' artifacts, check them, compare each projection's saved extractions and draw what the pull request changes, light and dark. Uploads the comparison, with its images, as an artifact for the comment and publish commands. Never extracts, checks out or fetches a commit. Needs actions: read and pull-requests: read. The base artifact supplies custom comparators. In a stack, where the base branch is the head of the pull request below, which gets no push runs, that pull request's run is the base's when its merge commit has exactly the base commit's files (the same Git tree), for the projections whose extraction a push run would have matched (a pure built-in, with no build outputs, prepare steps or granted variables); the rest aren't compared. Allow contents: read for legacy custom comparators, to verify older merge commits and expected-base, and to compare trees in a stack.
 
 ```yaml
 - uses: githubnext/projections/compare@v0
@@ -107,6 +107,7 @@ Every input is optional.
 | `artifact-name` | `projections` | The artifact the Projections Action uploads in both runs (its artifact-name). |
 | `comparison-artifact-name` | `projections-comparison` | The name to upload the comparison under. |
 | `html` | `false` | Also export each projection the pull request changes as a self-contained interactive viewer, <id>.html, drawn as the images are, and upload them as the <comparison-artifact-name>-html artifact. 'true' exports them. |
+| `apng` | `false` | Also record each projection the pull request changes as it plays, from before to after and back, as a looping animated PNG, light and dark (<id>.<theme>.animated.png), drawn as the images are, into the comparison: the publish command commits them and the comment shows them in place of the still images. Off by default: recording takes about a second a frame, a few minutes a projection, and none starts after 15 minutes; each is typically tens to hundreds of KB, a very wide diagram's several MB. 'true' records them; it needs Projections 0.7.0 or later. |
 | `pr-artifacts` | `false` | Also write each projection the pull request changes as a page for the pull request's Artifacts tab, in GitHub's look and with its images and change list first, into the comparison (pr-artifacts/<id>.html) for the artifact command to publish. 'true' writes them. Needs a CLI that has --pr-artifact. |
 | `max-width` |  | The most each image's width is, in CSS pixels; wider content is scaled down to fit. Empty hugs the content, up to the CLI's limit of 4000. The CLI checks the range. |
 | `retention-days` | `0` | Days to keep the comparison artifact (0 uses the repository default). |
@@ -118,7 +119,7 @@ Every input is optional.
 |---|---|
 | `skip` | 'true' when there was nothing to compare (the run wasn't a pull request's, say); the log says why. |
 | `number` | The pull request's number. |
-| `directory` | The comparison directory (comparison.json, snapshots.json and the images). |
+| `directory` | The comparison directory (comparison.json, snapshots.json and the images; with apng, the animated images too, listed in each as the images are). |
 | `notable` | 'true' when the pull request affects a projection, or the base wasn't projected yet. |
 | `html` | With html, a JSON array of the viewers exported, [{id, path}], each path relative to html-directory and to the html artifact. |
 | `html-directory` | With html, the directory holding the viewers. |
@@ -146,7 +147,7 @@ Every input is optional.
 |---|---|---|
 | `comparison` |  | Directory of the comparison: the compare command's directory output, in the same job. Empty downloads artifact-name from this workflow run instead. |
 | `artifact-name` | `projections-comparison` | The comparison artifact to download when comparison is empty (the compare command's comparison-artifact-name). |
-| `images` |  | The publish command's images output, for the comparison's images. Empty links the comparison artifact instead. |
+| `images` |  | The publish command's images output, for the comparison's images (and, with compare's apng, its animated images, shown in place of the stills). Empty links the comparison artifact instead. |
 | `artifact-url` |  | URL of the comparison artifact, for the comment to link (the compare command's artifact-url output). |
 | `html-artifact-url` |  | URL of the interactive viewers' artifact, for the comment to link (the compare command's html-artifact-url output, with html). Empty leaves the viewers out of the comment. |
 | `pr-artifacts` |  | The artifact command's artifacts output, for the comment to link each projection's pull request artifact in the Artifacts tab. Empty links none. |
@@ -159,7 +160,7 @@ Every input is optional.
 
 ## artifact
 
-Publish each projection the compare command's comparison changes as a pull request artifact, in the pull request's Artifacts tab: its pr-artifacts page (compare with pr-artifacts), named <prefix>.<id> and tied to the compared head, updated on each run, and removed once the pull request no longer changes that projection. Skips a run the pull request has moved on from. Needs pull-requests: write, and nothing else.
+Publish each projection the compare command's comparison changes as a pull request artifact, in the pull request's Artifacts tab: its pr-artifacts page (compare with pr-artifacts), named <prefix>.<id> and tied to the compared head, updated on each run, and removed once the pull request no longer changes that projection. Skips a run the pull request has moved on from. Needs pull-requests: write, and nothing else. See [Pull request artifacts](../setup/pull-request-artifacts.md).
 
 ```yaml
 - uses: githubnext/projections/artifact@v0

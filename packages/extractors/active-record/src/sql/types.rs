@@ -1,59 +1,10 @@
 //! SQL column types and defaults as the Rails types and values
 //! `bin/rails db:schema:dump` would write for them.
 
-use super::object;
-use super::text::code;
+use projections_extractor_sql_ddl::Dialect;
+use projections_extractor_sql_ddl::sqlparser::ast::{ArrayElemTypeDef, DataType, Expr, Value as Literal};
+use projections_extractor_sql_ddl::values::{array, is_sequence, literal, number, object, unqualified};
 use serde_json::{Map, Value, json};
-use sqlparser::ast::{ArrayElemTypeDef, CastKind, DataType, Expr, UnaryOperator, Value as Literal};
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Engine {
-    Postgres,
-    Mysql,
-    Sqlite,
-}
-
-impl Engine {
-    /// The database a dump is from, by what only its own dump tool writes.
-    pub fn of(source: &str) -> Self {
-        // Outside comments and strings, where a backtick or `::` is only text.
-        let code = code(source);
-        if code.contains("pg_catalog") {
-            Engine::Postgres
-        } else if code.contains('`') || code.contains("ENGINE=") {
-            Engine::Mysql
-        } else if code.contains("::") {
-            Engine::Postgres
-        } else if code.contains("AUTOINCREMENT") || code.contains("sqlite_") || code.contains("IF NOT EXISTS \"") {
-            Engine::Sqlite
-        } else {
-            Engine::Postgres
-        }
-    }
-
-    pub fn name(self) -> &'static str {
-        match self {
-            Engine::Postgres => "postgresql",
-            Engine::Mysql => "mysql",
-            Engine::Sqlite => "sqlite",
-        }
-    }
-}
-
-/// A name without PostgreSQL's default `public` schema.
-pub fn unqualified(name: &str) -> &str {
-    name.strip_prefix("public.").unwrap_or(name)
-}
-
-fn number(text: &str) -> Value {
-    if let Ok(integer) = text.parse::<i64>() {
-        return json!(integer);
-    }
-    match text.parse::<f64>() {
-        Ok(float) if float.is_finite() => json!(float),
-        _ => json!(text),
-    }
-}
 
 /// A user-defined type's name (an array's, its element's), unquoted as `CREATE TYPE`'s name is: `public."Status"`
 /// is `Status`.
@@ -73,7 +24,7 @@ fn custom(data_type: &DataType) -> Option<String> {
 
 /// A column's Rails type and the options that size it (`limit`,
 /// `precision`, `scale`, `array`, `unsigned`, `size`, `enum_type`).
-pub fn rails_type(data_type: &DataType, engine: Engine, enums: &[String]) -> (String, Map<String, Value>) {
+pub fn rails_type(data_type: &DataType, engine: Dialect, enums: &[String]) -> (String, Map<String, Value>) {
     let mut written = data_type.to_string();
     let mut options = Map::new();
     while let Some(element) = written.strip_suffix("[]") {
@@ -105,7 +56,7 @@ pub fn rails_type(data_type: &DataType, engine: Engine, enums: &[String]) -> (St
             options.insert(key.into(), value);
         }
     };
-    let mysql = engine == Engine::Mysql;
+    let mysql = engine == Dialect::Mysql;
     let rails = match base.as_str() {
         "character varying" | "varchar" | "nvarchar" | "character" | "char" | "bpchar" | "nchar" => {
             // MySQL's 255 is Rails' own default, which the dumper leaves out.
@@ -208,33 +159,6 @@ pub enum Default {
     Value(Value),
 }
 
-/// A PostgreSQL array literal's elements: `{a,"b c",NULL}`, with `None` for an unquoted `NULL` (a quoted or
-/// escaped one is the text `NULL`).
-fn array(literal: &str) -> Option<Vec<Option<String>>> {
-    let inner = literal.trim().strip_prefix('{')?.strip_suffix('}')?;
-    if inner.is_empty() {
-        return Some(vec![]);
-    }
-    let element = |item: String, literal: bool| (literal || !item.eq_ignore_ascii_case("NULL")).then_some(item);
-    let (mut items, mut item, mut quoted, mut escaped) = (vec![], String::new(), false, false);
-    // Whether the element so far was quoted or escaped anywhere.
-    let mut literal = false;
-    for character in inner.chars() {
-        match character {
-            _ if escaped => {
-                item.push(character);
-                escaped = false;
-            }
-            '\\' => (escaped, literal) = (true, true),
-            '"' => (quoted, literal) = (!quoted, true),
-            ',' if !quoted => items.push(element(std::mem::take(&mut item), std::mem::take(&mut literal))),
-            _ => item.push(character),
-        }
-    }
-    items.push(element(item, literal));
-    Some(items)
-}
-
 /// A literal as the Rails type reads it.
 fn typed(literal: &str, rails_type: &str) -> Value {
     match rails_type {
@@ -255,31 +179,6 @@ fn typed(literal: &str, rails_type: &str) -> Value {
     }
 }
 
-/// A literal default, alone or cast once as pg_dump writes it (`'USD'::character varying`):
-/// its text and whether it was quoted. Rails reads anything else as an expression.
-fn literal(expr: &Expr) -> Option<(String, bool)> {
-    match expr {
-        Expr::Cast {
-            kind: CastKind::DoubleColon,
-            expr,
-            ..
-        } if matches!(**expr, Expr::Value(_)) => literal(expr),
-        Expr::Value(value) => match &value.value {
-            Literal::Number(n, _) => Some((n.to_string(), false)),
-            Literal::SingleQuotedString(s)
-            | Literal::DoubleQuotedString(s)
-            | Literal::EscapedStringLiteral(s)
-            | Literal::NationalStringLiteral(s) => Some((s.clone(), true)),
-            _ => None,
-        },
-        Expr::UnaryOp {
-            op: UnaryOperator::Minus,
-            expr,
-        } => literal(expr).filter(|(_, quoted)| !quoted).map(|(n, _)| (format!("-{n}"), false)),
-        _ => None,
-    }
-}
-
 /// A default as schema.rb writes it: a literal as its column's type reads it,
 /// and any other expression as `{"sql": ...}`, the dump's text, as a lambda's.
 pub fn default(expr: &Expr, text: Option<String>, rails_type: &str, is_array: bool) -> Default {
@@ -290,7 +189,7 @@ pub fn default(expr: &Expr, text: Option<String>, rails_type: &str, is_array: bo
             _ => {}
         }
     }
-    if matches!(expr, Expr::Function(function) if function.name.to_string().eq_ignore_ascii_case("nextval")) {
+    if is_sequence(expr) {
         return Default::Sequence;
     }
     match literal(expr) {

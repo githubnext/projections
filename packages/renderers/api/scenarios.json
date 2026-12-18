@@ -159,6 +159,15 @@
       }
     },
     {
+      "id": "graphql-storefront-compatibility",
+      "title": "Storefront schema (GraphQL)",
+      "group": "Compatibility",
+      "description": "The graphql-schema extraction of a storefront's schema split across three SDL files, classified by graphql-js's rules: a product's category becomes its categories, search gains a required limit and checkout a required payment method, so those break clients; a price is deprecated, a customer's name becomes non-null, an order status, a brand in the search union, a mutation and a query in an extend type are added.",
+      "before": "fixtures/graphql-before.json",
+      "after": "fixtures/graphql-after.json",
+      "comparator": "../../comparators/api-compatibility/api-compatibility.comparator.yaml"
+    },
+    {
       "id": "openapi-pet-store",
       "title": "Pet store API 1.1 (OpenAPI)",
       "description": "The openapi-spec extraction of an OpenAPI 3.0 document: listPets gains a status filter, the shared limit parameter a lower maximum, updatePet is replaced by deletePet, Pet gains a status, Dog's bark gains a value, an error code becomes a string and an API key scheme is added. Shared schemas and parameters read as their names, so Pet's new status shows once, on Pet, and the lower maximum once, on limit.",

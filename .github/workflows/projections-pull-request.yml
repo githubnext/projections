@@ -1,77 +1,34 @@
-# Compares a pull request's projections (projections.yml) with its base's and publishes them: the comment with its
-# images, and each changed projection as a pull request artifact in its Artifacts tab. A pull request's run is compared
-# when it finishes; a push to main's, for each open pull request whose newest run was waiting on that commit's
-# projection (pull-request-plan), as the pull request workflow does. Each compares and publishes in
-# projections-pull-request-run.yml. It runs from main, never from
-# the pull request: no pull request code runs here, and only the comment job has a write token, pull-requests: write.
+# Compares a pull request's projections (projections.yml) with its base's and publishes them, with the pull request
+# workflow (pull-request.yml) as other repositories call it (docs/setup/pull-request-comments.md), at this workflow's
+# own commit (`$/`): the comment, and each changed projection as a pull request artifact in its Artifacts tab. A pull
+# request's run is compared when it finishes; a push to main's, for each open pull request whose newest run was waiting
+# on that commit's projection. It runs from main, never from the pull request: no pull request code runs here, and only
+# the comment job has pull-requests: write.
 #
-# Until a release's CLI writes pull request artifacts (--pr-artifact), it compares with a CLI built from main; after
-# that, the cli and compare jobs and the comment job give way to the pull request workflow, as other repositories use
-# it: `uses: $/.github/workflows/pull-request.yml` with `pr-artifacts: true`.
+# projections.yml projects with the CLI each revision builds, a development version (<next>-dev.<commit>) that isn't a
+# release, so compare installs the latest release to compare them, after warning that it couldn't install either
+# side's. The comment links the comparison artifact for the images (snapshots-branch is empty): no job commits to the
+# repository. The caller still grants contents: write because the workflow's publish job declares it, and GitHub checks
+# a call against every job it holds; publish never runs.
 name: Own projections pull request
 on:
   workflow_run:
     workflows: [Own projections]
     types: [completed]
+concurrency:
+  # A pull request's newer run supersedes its older one; each base branch commit's run is compared on its own.
+  group: projections-pull-request-${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.head_sha || format('{0}-{1}', github.event.workflow_run.head_repository.full_name, github.event.workflow_run.head_branch) }}
+  cancel-in-progress: ${{ github.event.workflow_run.event == 'pull_request' }}
 permissions: {}
 jobs:
-  plan:
+  pull-request:
     # A cancelled run (a newer commit superseded it) has nothing to compare; a failed one still says what it found.
     if: github.event.workflow_run.conclusion != 'cancelled'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    uses: $/.github/workflows/pull-request.yml
     permissions:
-      actions: read
-      # Each pull request's merge commit, to tell whether it merges into the pushed commit.
-      contents: read
-      pull-requests: read
-    outputs:
-      runs: ${{ steps.plan.outputs.runs }}
-      expected-base: ${{ steps.plan.outputs.expected-base }}
-    steps:
-      - id: plan
-        uses: $/.github/actions/pull-request-plan
-  cli:
-    needs: plan
-    if: needs.plan.outputs.runs != '' && needs.plan.outputs.runs != '[]'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    permissions:
-      contents: read
-    steps:
-      # main as it is now, not the pull request.
-      - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: package-lock.json
-      - uses: actions/setup-dotnet@v6.0.0
-        with:
-          dotnet-version: 8.0.x
-      - run: |
-          npm ci --no-audit --no-fund
-          npm run tools -- build packages/cli
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: projections-cli-${{ github.event.workflow_run.id }}
-          path: packages/cli/dist/projections
-          retention-days: 1
-          if-no-files-found: error
-  compare:
-    needs: [plan, cli]
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.runs) }}
-    uses: $/.github/workflows/projections-pull-request-run.yml
-    permissions:
-      actions: read
-      contents: read
-      pull-requests: write
+      actions: read # plan and compare: the runs and their artifacts
+      contents: write # publish's ceiling, which it never uses: snapshots-branch is empty
+      pull-requests: write # comment: the comment and the pull request artifacts
     with:
-      run-id: ${{ matrix.run }}
-      expected-base: ${{ needs.plan.outputs.expected-base }}
-      cli-artifact: projections-cli-${{ github.event.workflow_run.id }}
+      snapshots-branch: ''
+      pr-artifacts: true

@@ -9,6 +9,7 @@ import {summaryChecks} from './frame/summary.js'
 import {statusRoomChecks} from './frame/status-room.js'
 import {cardInsetChecks} from './frame/card-insets.js'
 import {stageFrameChecks} from './frame/stage-frame.js'
+import {footClearChecks} from './frame/foot-clear.js'
 import {headerCountChecks} from './frame/header-counts.js'
 import {scopeHiddenChecks} from './frame/scope-hidden.js'
 
@@ -22,6 +23,7 @@ export const frameChecks: Pick<
   | 'content-top'
   | 'stage-insets'
   | 'stage-frame'
+  | 'foot-clear'
   | 'opens-fitted'
   | 'identifiers'
   | 'extraction-status'
@@ -41,6 +43,7 @@ export const frameChecks: Pick<
   ...statusRoomChecks,
   ...cardInsetChecks,
   ...stageFrameChecks,
+  ...footClearChecks,
   ...headerCountChecks,
   ...scopeHiddenChecks,
 }

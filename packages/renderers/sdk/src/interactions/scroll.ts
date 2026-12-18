@@ -1,6 +1,6 @@
 // Scroll containers: naming them for mirroring between panes, finding them again, and revealing an item in them.
 import type {ScrollPosition} from '../protocol.js'
-import {scrollAttribute} from './attributes.js'
+import {hostScrollEvent, scrollAttribute} from './attributes.js'
 import {scrollKeyLength} from '../constants.js'
 
 /** Positions the controller set itself, by scroll key (`''` for the document), so it doesn't report them back. */
@@ -35,12 +35,24 @@ export function scrollTarget(document: Document, key: string | undefined): Eleme
   return element
 }
 
-/** Scrolls `target` to `position`, recorded as applied, unless it is already there. */
+/** Scrolls `target` to `position` for the host, recorded as applied, unless it is already there. */
 export function applyScroll(target: Element, key: string | undefined, position: ScrollPosition, applied: AppliedScrolls) {
   if (Math.abs(target.scrollLeft - position.x) < 1 && Math.abs(target.scrollTop - position.y) < 1) return
+  scrollForHost(target, key, position, applied)
+}
+
+/**
+ * Scrolls `target` to `position`, recorded as applied so scroll sync doesn't report it back, and, when it moved, tells
+ * its renderer at once (`hostScrollEvent`), before any re-render could place its view again.
+ */
+function scrollForHost(target: Element, key: string | undefined, position: ScrollPosition, applied: AppliedScrolls) {
+  const {scrollLeft: left, scrollTop: top} = target
   applied.set(key ?? '', position)
   target.scrollLeft = position.x
   target.scrollTop = position.y
+  // A scroll clamped to where the container already was (no scroll range) moves nothing, so tells nothing.
+  const view = target.ownerDocument.defaultView
+  if (view && (target.scrollLeft !== left || target.scrollTop !== top)) target.dispatchEvent(new view.Event(hostScrollEvent))
 }
 
 /** The nearest ancestor that scrolls (has overflow to scroll), up to the document. */
@@ -154,9 +166,7 @@ export function reveal(view: Window, element: Element, applied: AppliedScrolls) 
     if (x.hidden || y.hidden) {
       const position = {x: x.value, y: y.value}
       if (Math.abs(position.x - scroller.scrollLeft) >= 1 || Math.abs(position.y - scroller.scrollTop) >= 1) {
-        applied.set(scrollKey(scroller) ?? '', position)
-        scroller.scrollLeft = position.x
-        scroller.scrollTop = position.y
+        scrollForHost(scroller, scrollKey(scroller), position, applied)
         rect = element.getBoundingClientRect()
       }
     }

@@ -27,8 +27,8 @@ const hairline = '1px solid var(--projections-color-border)'
  * card ends where the content's stage padding does; one that fills (`fill`) is as tall as the page, whatever its
  * content asks for. Either way it marks the height and widths its content asks for (`data-requested-height`,
  * `data-requested-width`, `data-natural-width`) and the page width its summary bar takes on one line
- * (`data-summary-width`) and wraps to (`data-summary-least`); a hugging card's summary bar wraps rather than hide figures
- * behind "…".
+ * (`data-summary-width`) and wraps to (`data-summary-least`). Its summary bar, drawn for the static medium
+ * (`ProjectionOptions.medium`), wraps rather than hide figures behind "…", and has nothing to press.
  */
 export function SnapshotFrame({projection, settings, comparing, failure, labels}: SnapshotFrameProps) {
   const {frame} = settings
@@ -168,10 +168,9 @@ export function SnapshotFrame({projection, settings, comparing, failure, labels}
                 style={{flexShrink: 0, padding: '8px 10px', borderTop: hairline, background: 'transparent'}}
               />
               <div style={{flexShrink: 0, borderTop: hairline, padding: '2px 4px'}}>
-                {/* An image can't open the "…" popover, so a hugging card's bar wraps rather than hide figures in it. */}
+                {/* The snapshot's static medium wraps the bar rather than hide figures in a "…" an image can't open. */}
                 <SummaryBar
                   projection={projection}
-                  wrap={hugging}
                   className="pj:h-6 pj:border-0 pj:bg-transparent pj:[--pj-summary-surface:var(--pj-surface-raised)] pj:px-0.5"
                 />
               </div>

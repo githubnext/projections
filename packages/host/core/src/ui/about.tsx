@@ -1,4 +1,4 @@
-import {Info, ShieldCheck} from 'lucide-react'
+import {Info, ShieldCheck, TriangleAlert} from 'lucide-react'
 import type {Diagnostic} from '@githubnext/projections-schemas'
 import type {ProjectionController} from '../projection.js'
 import {Badge} from './components/badge.js'
@@ -7,6 +7,8 @@ import {rendererLabel} from '../view-model.js'
 import {ToolbarPopover} from './toolbar-popover.js'
 import {keyed, reviewSentence} from '@githubnext/projections-renderer-sdk/presentation'
 import {shortDigestDigits} from '../constants.js'
+import type {ViewNotice} from '../notice-memory.js'
+import {Prose} from './prose.js'
 
 /** The default for an optional list prop: one array, so a default never changes between renders. */
 const none: readonly never[] = []
@@ -48,16 +50,19 @@ export function ComparatorLine({comparator, className}: {comparator: {id: string
 
 /**
  * An About button ("About this projection") whose popover holds the title, schema and counts, the active renderer,
- * the comparator and the diagnostics and limitations. A dot marks error diagnostics.
+ * the comparator, the diagnostics and limitations, and last the `notices` not shown above the stage: those a person
+ * dismissed there, and those the surface keeps here. A dot marks error diagnostics.
  */
 export function InfoButton({
   projection: p,
   comparator,
   diagnostics = none,
+  notices = none,
 }: {
   projection: ProjectionController
   comparator?: {id: string; digest: string} | undefined
   diagnostics?: readonly Diagnostic[] | undefined
+  notices?: readonly ViewNotice[] | undefined
 }) {
   const {subject} = p
   const counts = subject.mode === 'extraction' ? subject.extraction : subject.after
@@ -119,6 +124,38 @@ export function InfoButton({
           </ul>
         </section>
       )}
+      <AboutNotices notices={notices} />
     </ToolbarPopover>
+  )
+}
+
+/**
+ * The notices About this projection ends with, in the order the bands above the stage had them, each with its band's
+ * icon and text colour: the attribution lead's caution sign in the text colour, an information sign in muted text.
+ */
+function AboutNotices({notices}: {notices: readonly ViewNotice[]}) {
+  if (notices.length === 0) return null
+  return (
+    <section className="ph-info-notices pj:flex pj:min-w-0 pj:flex-col pj:gap-1.5 pj:border-t pj:pt-3" aria-label="Notices">
+      <h4 className="pj:text-xs pj:font-medium">Notices</h4>
+      <ul className="pj:flex pj:flex-col pj:gap-2 pj:text-xs">
+        {keyed(notices, notice => `${notice.band}:${notice.text}`).map(([key, notice]) => {
+          const caution = notice.band === 'attribution'
+          const Icon = caution ? TriangleAlert : Info
+          return (
+            <li
+              key={key}
+              data-band={notice.band}
+              className={cn('pj:flex pj:min-w-0 pj:items-start pj:gap-1.5', caution ? 'pj:text-foreground' : 'pj:text-muted-foreground')}
+            >
+              <Icon aria-hidden="true" className="pj:mt-px pj:size-3.5 pj:shrink-0" />
+              <span className="pj:min-w-0 pj:break-words">
+                <Prose>{notice.text}</Prose>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }

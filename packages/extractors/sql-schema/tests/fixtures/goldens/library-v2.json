@@ -1,0 +1,1190 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "comment": "Everyone with a library card"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "id": "table:MEMBERS",
+      "kind": "table",
+      "label": "MEMBERS"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "default": null,
+        "hasDefault": false,
+        "identity": true,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:MEMBERS",
+        "type": "number(10)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "id": "column:table%3AMEMBERS/ID",
+      "kind": "column",
+      "label": "ID"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:MEMBERS",
+        "type": "varchar2(320 char)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "id": "column:table%3AMEMBERS/EMAIL",
+      "kind": "column",
+      "label": "EMAIL"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:MEMBERS",
+        "type": "varchar2(200 char)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "id": "column:table%3AMEMBERS/FULL_NAME",
+      "kind": "column",
+      "label": "FULL_NAME"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": "SYSDATE",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:MEMBERS",
+        "type": "date"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "id": "column:table%3AMEMBERS/JOINED_ON",
+      "kind": "column",
+      "label": "JOINED_ON"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "ID"
+        ],
+        "databaseName": null,
+        "table": "table:MEMBERS",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "id": "constraint:table%3AMEMBERS/primary-key/%5B%22ID%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (ID)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "EMAIL"
+        ],
+        "databaseName": "MEMBERS_EMAIL_UK",
+        "table": "table:MEMBERS",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "id": "constraint:table%3AMEMBERS/unique/MEMBERS_EMAIL_UK",
+      "kind": "constraint",
+      "label": "MEMBERS_EMAIL_UK"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "id": "table:BOOKS",
+      "kind": "table",
+      "label": "BOOKS"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:BOOKS",
+        "type": "number(10)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "id": "column:table%3ABOOKS/ID",
+      "kind": "column",
+      "label": "ID"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:BOOKS",
+        "type": "varchar2(13)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "id": "column:table%3ABOOKS/ISBN",
+      "kind": "column",
+      "label": "ISBN"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:BOOKS",
+        "type": "varchar2(1000 char)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "id": "column:table%3ABOOKS/TITLE",
+      "kind": "column",
+      "label": "TITLE"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:BOOKS",
+        "type": "clob"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "id": "column:table%3ABOOKS/SUMMARY",
+      "kind": "column",
+      "label": "SUMMARY"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": "'en'",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:BOOKS",
+        "type": "varchar2(8)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "id": "column:table%3ABOOKS/LANGUAGE",
+      "kind": "column",
+      "label": "LANGUAGE"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "ID"
+        ],
+        "databaseName": null,
+        "table": "table:BOOKS",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "id": "constraint:table%3ABOOKS/primary-key/%5B%22ID%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (ID)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "id": "table:LOANS",
+      "kind": "table",
+      "label": "LOANS"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "default": null,
+        "hasDefault": false,
+        "identity": true,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:LOANS",
+        "type": "number(10)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "id": "column:table%3ALOANS/ID",
+      "kind": "column",
+      "label": "ID"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:LOANS",
+        "type": "number(10)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "id": "column:table%3ALOANS/MEMBER_ID",
+      "kind": "column",
+      "label": "MEMBER_ID"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:LOANS",
+        "type": "number(10)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "id": "column:table%3ALOANS/BOOK_ID",
+      "kind": "column",
+      "label": "BOOK_ID"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "comment": "Three weeks after the loan, unless renewed",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:LOANS",
+        "type": "date"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "id": "column:table%3ALOANS/DUE_ON",
+      "kind": "column",
+      "label": "DUE_ON"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:LOANS",
+        "type": "date"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "id": "column:table%3ALOANS/RETURNED_ON",
+      "kind": "column",
+      "label": "RETURNED_ON"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "ID"
+        ],
+        "databaseName": null,
+        "table": "table:LOANS",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "id": "constraint:table%3ALOANS/primary-key/%5B%22ID%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (ID)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": "LOANS_DATES_CK",
+        "expression": "returned_on IS NULL OR returned_on >= due_on - 60",
+        "table": "table:LOANS",
+        "type": "check"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "id": "constraint:table%3ALOANS/check/LOANS_DATES_CK",
+      "kind": "constraint",
+      "label": "LOANS_DATES_CK"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "MEMBER_ID",
+          "DUE_ON"
+        ],
+        "databaseName": "LOANS_MEMBER_DUE_IX",
+        "table": "table:LOANS",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "id": "constraint:table%3ALOANS/index/LOANS_MEMBER_DUE_IX",
+      "kind": "constraint",
+      "label": "LOANS_MEMBER_DUE_IX"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "MEMBER_ID"
+        ],
+        "databaseName": "LOANS_MEMBER_FK",
+        "onDelete": "cascade",
+        "onUpdate": null,
+        "references": [
+          "ID"
+        ],
+        "table": "table:LOANS",
+        "target": "table:MEMBERS",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "id": "constraint:table%3ALOANS/foreign-key/%5B%22MEMBER_ID%22%5D%2Ftable%3AMEMBERS",
+      "kind": "constraint",
+      "label": "foreign-key (MEMBER_ID)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "BOOK_ID"
+        ],
+        "databaseName": "LOANS_BOOK_FK",
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "ID"
+        ],
+        "table": "table:LOANS",
+        "target": "table:BOOKS",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "id": "constraint:table%3ALOANS/foreign-key/%5B%22BOOK_ID%22%5D%2Ftable%3ABOOKS",
+      "kind": "constraint",
+      "label": "foreign-key (BOOK_ID)"
+    }
+  ],
+  "metadata": {
+    "authority": "SQL DDL, read by Projections with sqlparser",
+    "dialect": {
+      "detected": true,
+      "name": "oracle",
+      "signals": [
+        "VARCHAR2",
+        "NUMBER(",
+        "SYSDATE",
+        ".NEXTVAL",
+        "/"
+      ]
+    },
+    "extensions": [],
+    "ignored": [],
+    "layout": "liquibase",
+    "limitations": [
+      "The schema the SQL files declare, applied in order without a database: not a live database's, and nothing is executed.",
+      "Functions, procedures, packages, triggers, policies, grants and statements that change rows are listed in metadata.skipped, not interpreted; so are statements the dialect's parser doesn't read. Sequences are listed in metadata.sequences.",
+      "Column types and defaults are shown as the SQL writes them, types lower-cased; a type a domain or another statement defines isn't resolved.",
+      "A migration tool's own bookkeeping tables (flyway_schema_history, schema_migrations, goose_db_version and the like) are left out.",
+      "1 statement isn't read (1 CREATE TRIGGER); metadata.skipped lists each."
+    ],
+    "migrations": [
+      {
+        "source": "db/migrations/001-catalog.sql",
+        "version": null
+      },
+      {
+        "source": "db/migrations/002-loans.sql",
+        "version": null
+      }
+    ],
+    "notes": [],
+    "sequences": [
+      {
+        "line": 15,
+        "name": "BOOK_SEQ",
+        "source": "db/migrations/001-catalog.sql"
+      }
+    ],
+    "skipped": [
+      {
+        "kind": "CREATE TRIGGER",
+        "line": 17,
+        "source": "db/migrations/002-loans.sql",
+        "text": "CREATE OR REPLACE TRIGGER loans_due_trg"
+      }
+    ],
+    "skippedCount": 1,
+    "sources": []
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "from": "table:MEMBERS",
+      "id": "contains:table%3AMEMBERS/column%3Atable%253AMEMBERS%2FID/",
+      "kind": "contains",
+      "to": "column:table%3AMEMBERS/ID"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "from": "table:MEMBERS",
+      "id": "contains:table%3AMEMBERS/column%3Atable%253AMEMBERS%2FEMAIL/",
+      "kind": "contains",
+      "to": "column:table%3AMEMBERS/EMAIL"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "from": "table:MEMBERS",
+      "id": "contains:table%3AMEMBERS/column%3Atable%253AMEMBERS%2FFULL_NAME/",
+      "kind": "contains",
+      "to": "column:table%3AMEMBERS/FULL_NAME"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "from": "table:MEMBERS",
+      "id": "contains:table%3AMEMBERS/column%3Atable%253AMEMBERS%2FJOINED_ON/",
+      "kind": "contains",
+      "to": "column:table%3AMEMBERS/JOINED_ON"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "from": "table:MEMBERS",
+      "id": "contains:table%3AMEMBERS/constraint%3Atable%253AMEMBERS%2Fprimary-key%2F%255B%2522ID%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3AMEMBERS/primary-key/%5B%22ID%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "from": "constraint:table%3AMEMBERS/primary-key/%5B%22ID%22%5D",
+      "id": "constrains:constraint%3Atable%253AMEMBERS%2Fprimary-key%2F%255B%2522ID%2522%255D/column%3Atable%253AMEMBERS%2FID/",
+      "kind": "constrains",
+      "to": "column:table%3AMEMBERS/ID"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "from": "table:MEMBERS",
+      "id": "contains:table%3AMEMBERS/constraint%3Atable%253AMEMBERS%2Funique%2FMEMBERS_EMAIL_UK/",
+      "kind": "contains",
+      "to": "constraint:table%3AMEMBERS/unique/MEMBERS_EMAIL_UK"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "from": "constraint:table%3AMEMBERS/unique/MEMBERS_EMAIL_UK",
+      "id": "constrains:constraint%3Atable%253AMEMBERS%2Funique%2FMEMBERS_EMAIL_UK/column%3Atable%253AMEMBERS%2FEMAIL/",
+      "kind": "constrains",
+      "to": "column:table%3AMEMBERS/EMAIL"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "from": "table:BOOKS",
+      "id": "contains:table%3ABOOKS/column%3Atable%253ABOOKS%2FID/",
+      "kind": "contains",
+      "to": "column:table%3ABOOKS/ID"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "from": "table:BOOKS",
+      "id": "contains:table%3ABOOKS/column%3Atable%253ABOOKS%2FISBN/",
+      "kind": "contains",
+      "to": "column:table%3ABOOKS/ISBN"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "from": "table:BOOKS",
+      "id": "contains:table%3ABOOKS/column%3Atable%253ABOOKS%2FTITLE/",
+      "kind": "contains",
+      "to": "column:table%3ABOOKS/TITLE"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "from": "table:BOOKS",
+      "id": "contains:table%3ABOOKS/column%3Atable%253ABOOKS%2FSUMMARY/",
+      "kind": "contains",
+      "to": "column:table%3ABOOKS/SUMMARY"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "from": "table:BOOKS",
+      "id": "contains:table%3ABOOKS/column%3Atable%253ABOOKS%2FLANGUAGE/",
+      "kind": "contains",
+      "to": "column:table%3ABOOKS/LANGUAGE"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "from": "table:BOOKS",
+      "id": "contains:table%3ABOOKS/constraint%3Atable%253ABOOKS%2Fprimary-key%2F%255B%2522ID%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3ABOOKS/primary-key/%5B%22ID%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "db/migrations/001-catalog.sql"
+        }
+      ],
+      "from": "constraint:table%3ABOOKS/primary-key/%5B%22ID%22%5D",
+      "id": "constrains:constraint%3Atable%253ABOOKS%2Fprimary-key%2F%255B%2522ID%2522%255D/column%3Atable%253ABOOKS%2FID/",
+      "kind": "constrains",
+      "to": "column:table%3ABOOKS/ID"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "from": "table:LOANS",
+      "id": "contains:table%3ALOANS/column%3Atable%253ALOANS%2FID/",
+      "kind": "contains",
+      "to": "column:table%3ALOANS/ID"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "from": "table:LOANS",
+      "id": "contains:table%3ALOANS/column%3Atable%253ALOANS%2FMEMBER_ID/",
+      "kind": "contains",
+      "to": "column:table%3ALOANS/MEMBER_ID"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "from": "table:LOANS",
+      "id": "contains:table%3ALOANS/column%3Atable%253ALOANS%2FBOOK_ID/",
+      "kind": "contains",
+      "to": "column:table%3ALOANS/BOOK_ID"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "from": "table:LOANS",
+      "id": "contains:table%3ALOANS/column%3Atable%253ALOANS%2FDUE_ON/",
+      "kind": "contains",
+      "to": "column:table%3ALOANS/DUE_ON"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "from": "table:LOANS",
+      "id": "contains:table%3ALOANS/column%3Atable%253ALOANS%2FRETURNED_ON/",
+      "kind": "contains",
+      "to": "column:table%3ALOANS/RETURNED_ON"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "from": "table:LOANS",
+      "id": "contains:table%3ALOANS/constraint%3Atable%253ALOANS%2Fprimary-key%2F%255B%2522ID%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3ALOANS/primary-key/%5B%22ID%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "from": "constraint:table%3ALOANS/primary-key/%5B%22ID%22%5D",
+      "id": "constrains:constraint%3Atable%253ALOANS%2Fprimary-key%2F%255B%2522ID%2522%255D/column%3Atable%253ALOANS%2FID/",
+      "kind": "constrains",
+      "to": "column:table%3ALOANS/ID"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "from": "table:LOANS",
+      "id": "contains:table%3ALOANS/constraint%3Atable%253ALOANS%2Fcheck%2FLOANS_DATES_CK/",
+      "kind": "contains",
+      "to": "constraint:table%3ALOANS/check/LOANS_DATES_CK"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "from": "table:LOANS",
+      "id": "contains:table%3ALOANS/constraint%3Atable%253ALOANS%2Findex%2FLOANS_MEMBER_DUE_IX/",
+      "kind": "contains",
+      "to": "constraint:table%3ALOANS/index/LOANS_MEMBER_DUE_IX"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "from": "constraint:table%3ALOANS/index/LOANS_MEMBER_DUE_IX",
+      "id": "constrains:constraint%3Atable%253ALOANS%2Findex%2FLOANS_MEMBER_DUE_IX/column%3Atable%253ALOANS%2FMEMBER_ID/",
+      "kind": "constrains",
+      "to": "column:table%3ALOANS/MEMBER_ID"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "from": "constraint:table%3ALOANS/index/LOANS_MEMBER_DUE_IX",
+      "id": "constrains:constraint%3Atable%253ALOANS%2Findex%2FLOANS_MEMBER_DUE_IX/column%3Atable%253ALOANS%2FDUE_ON/",
+      "kind": "constrains",
+      "to": "column:table%3ALOANS/DUE_ON"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "from": "table:LOANS",
+      "id": "contains:table%3ALOANS/constraint%3Atable%253ALOANS%2Fforeign-key%2F%255B%2522MEMBER_ID%2522%255D%252Ftable%253AMEMBERS/",
+      "kind": "contains",
+      "to": "constraint:table%3ALOANS/foreign-key/%5B%22MEMBER_ID%22%5D%2Ftable%3AMEMBERS"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "from": "constraint:table%3ALOANS/foreign-key/%5B%22MEMBER_ID%22%5D%2Ftable%3AMEMBERS",
+      "id": "constrains:constraint%3Atable%253ALOANS%2Fforeign-key%2F%255B%2522MEMBER_ID%2522%255D%252Ftable%253AMEMBERS/column%3Atable%253ALOANS%2FMEMBER_ID/",
+      "kind": "constrains",
+      "to": "column:table%3ALOANS/MEMBER_ID"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "from": "constraint:table%3ALOANS/foreign-key/%5B%22MEMBER_ID%22%5D%2Ftable%3AMEMBERS",
+      "id": "references:constraint%3Atable%253ALOANS%2Fforeign-key%2F%255B%2522MEMBER_ID%2522%255D%252Ftable%253AMEMBERS/table%3AMEMBERS/",
+      "kind": "references",
+      "to": "table:MEMBERS"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "from": "column:table%3ALOANS/MEMBER_ID",
+      "id": "foreign-key:column%3Atable%253ALOANS%2FMEMBER_ID/column%3Atable%253AMEMBERS%2FID/constraint%3Atable%253ALOANS%2Fforeign-key%2F%255B%2522MEMBER_ID%2522%255D%252Ftable%253AMEMBERS",
+      "kind": "foreign-key",
+      "to": "column:table%3AMEMBERS/ID"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "from": "table:LOANS",
+      "id": "contains:table%3ALOANS/constraint%3Atable%253ALOANS%2Fforeign-key%2F%255B%2522BOOK_ID%2522%255D%252Ftable%253ABOOKS/",
+      "kind": "contains",
+      "to": "constraint:table%3ALOANS/foreign-key/%5B%22BOOK_ID%22%5D%2Ftable%3ABOOKS"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "from": "constraint:table%3ALOANS/foreign-key/%5B%22BOOK_ID%22%5D%2Ftable%3ABOOKS",
+      "id": "constrains:constraint%3Atable%253ALOANS%2Fforeign-key%2F%255B%2522BOOK_ID%2522%255D%252Ftable%253ABOOKS/column%3Atable%253ALOANS%2FBOOK_ID/",
+      "kind": "constrains",
+      "to": "column:table%3ALOANS/BOOK_ID"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "from": "constraint:table%3ALOANS/foreign-key/%5B%22BOOK_ID%22%5D%2Ftable%3ABOOKS",
+      "id": "references:constraint%3Atable%253ALOANS%2Fforeign-key%2F%255B%2522BOOK_ID%2522%255D%252Ftable%253ABOOKS/table%3ABOOKS/",
+      "kind": "references",
+      "to": "table:BOOKS"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/migrations/002-loans.sql"
+        }
+      ],
+      "from": "column:table%3ALOANS/BOOK_ID",
+      "id": "foreign-key:column%3Atable%253ALOANS%2FBOOK_ID/column%3Atable%253ABOOKS%2FID/constraint%3Atable%253ALOANS%2Fforeign-key%2F%255B%2522BOOK_ID%2522%255D%252Ftable%253ABOOKS",
+      "kind": "foreign-key",
+      "to": "column:table%3ABOOKS/ID"
+    }
+  ],
+  "schema": "database/v0"
+}

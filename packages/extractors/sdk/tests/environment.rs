@@ -19,7 +19,8 @@ fn tools_get_the_runners_temporary_directory_and_toolchain_caches_without_a_gran
             ("TEMP", "/run/extraction"),
             ("GOCACHE", "/home/dev/.cache/projections/toolchains/go-build"),
             ("GOMODCACHE", "/home/dev/.cache/projections/toolchains/go-modules"),
-            ("PROJECTIONS_TOOLCHAIN_CACHES", "GOCACHE,GOMODCACHE"),
+            ("CARGO_TARGET_DIR", "/home/dev/.cache/projections/toolchains/cargo-target/k"),
+            ("PROJECTIONS_TOOLCHAIN_CACHES", "GOCACHE,GOMODCACHE,CARGO_TARGET_DIR"),
             ("HOME", "/home/dev"),
         ]
         .map(|(name, value)| (name.to_owned(), value.to_owned())),
@@ -31,6 +32,32 @@ fn tools_get_the_runners_temporary_directory_and_toolchain_caches_without_a_gran
     }
     assert_eq!(environment["GOCACHE"], "/home/dev/.cache/projections/toolchains/go-build");
     assert_eq!(environment["GOMODCACHE"], "/home/dev/.cache/projections/toolchains/go-modules");
-    assert_eq!(environment["PROJECTIONS_TOOLCHAIN_CACHES"], "GOCACHE,GOMODCACHE");
+    assert_eq!(
+        environment["CARGO_TARGET_DIR"],
+        "/home/dev/.cache/projections/toolchains/cargo-target/k"
+    );
+    assert_eq!(environment["PROJECTIONS_TOOLCHAIN_CACHES"], "GOCACHE,GOMODCACHE,CARGO_TARGET_DIR");
     assert!(!environment.contains_key("HOME"), "only what the definition grants");
+}
+
+#[test]
+fn a_custom_extractor_reads_its_cache_directory_from_the_request() {
+    let root = tempfile::tempdir().unwrap();
+    let request = |cache: serde_json::Value| {
+        let mut request = json!({"protocolVersion": 0,
+            "projection": {"id": "t", "definition": {"id": "t", "renderer": "graph"}},
+            "repository": {"mode": "in-place", "root": root.path(),
+                "revision": {"kind": "commit", "ref": "HEAD", "commit": "0".repeat(40), "dirty": false}},
+            "capabilities": {"trusted": true, "network": false}});
+        if !cache.is_null() {
+            request["cache"] = cache;
+        }
+        Context::new("t", request).unwrap()
+    };
+    let cx = request(json!({"directory": "/home/dev/.cache/projections/extractor-caches/k"}));
+    assert_eq!(
+        cx.cache_directory(),
+        Some(std::path::PathBuf::from("/home/dev/.cache/projections/extractor-caches/k"))
+    );
+    assert_eq!(request(serde_json::Value::Null).cache_directory(), None);
 }

@@ -30,11 +30,18 @@ export interface CheckDriver {
       selectable?: boolean
       /** The host's scope, summary filter and find, sent with `init` (see `StageLoad.filter`): `changesOnly` for Changes. */
       filter?: FilterPayload
+      /** Theme tokens the host adds, such as what it overlays at the frame's foot (see `StageLoad.tokens`). */
+      tokens?: Record<string, string>
     },
   ) => Promise<StageState>
   seek: (progress: number, options?: StageSeek) => Promise<StageState>
   select: (id: string | null) => void | Promise<void>
   hover: (id: string | null) => void | Promise<void>
+  /**
+   * Invokes one of the renderer's action controls, as a host's button does (such as the kit's `zoom-in`). A driver
+   * without it leaves out the parts of checks that act through controls.
+   */
+  action?: (id: string) => void | Promise<void>
   state: () => StageState | Promise<StageState>
   measure: <T = unknown>(call: ProbeCall, args?: unknown) => Promise<T>
   /** The default comparison with no options. */
@@ -104,6 +111,7 @@ export const checkTitles: Record<CheckId, string> = {
   'content-top': 'Content starts at the top of the frame',
   'stage-insets': 'Cards inset equally on all four sides',
   'stage-frame': 'Nothing frames the stage',
+  'foot-clear': "Content scrolls clear of the stage's foot",
   'opens-fitted': 'Opens fitted, or at the readable text floor',
   relationships: 'Relationships drawn',
   palette: 'Colors from the theme',
@@ -206,6 +214,11 @@ export const checkDescriptions: Record<CheckId, string> = {
     'no element draws an edge (a border, an outline or a solid spread shadow, measured at its outermost) along both sides of the frame inside its stage padding, a box around the whole stage, at rest or with the tallest item selected by the host; ' +
     "no element but the document scrolls vertically (the body counts as the document only while the root's overflow is visible), apart from a zoomable canvas (data-zoom); " +
     "and an item taller than the frame, selected by the host while the document is scrolled to its end, is revealed from its start, its first element within the stage's top padding, never centred with its header and foot out of view so that only its sides show.",
+  'foot-clear':
+    "Content scrolls clear of what the host overlays at the stage's foot (a floating legend and summary, which it sends as stage-inset-bottom and stage-cover). In a frame of fixed height (1280 by 650px, and phone width by 700px) under such a band, in the diff (or the extraction): " +
+    "a document's last content (an entity, a card, the content box of a region marked data-projections-content, or a line of text), scrolled to the end, ends at or above the frame's height less the stage-inset-bottom, within 1 px (the kit's ContentView or class pk-stage pads the content's end by the larger of the stage padding and the stage-inset-bottom); " +
+    "a fitted drawing (a zoomable canvas, data-zoom, or a kit renderer that fills its frame) keeps its last entity above that line at its fitted scale, and, zoomed in through its zoom-in action until it scrolls and scrolled to its end, too (the kit's useCoveredPadding and useScrolledPadding); " +
+    "and, scrolled to its start, the unit that ends nearest under the foot, selected by the host, is revealed clear of it (the SDK's reveal keeps to the scroller's scroll-padding-bottom, which the kit sets on the document and on a zoomable canvas).",
   'opens-fitted':
     `A renderer whose canvas zooms (a scroll container marked data-zoom) opens fitted in a frame of fixed size, as a tab or pane shows it: at full and phone width, in the diff and a progress mode when it declares them and for one revision, every entity it draws lies inside the visible canvas at zoom 1, so nothing needs scrolling to be seen. When fitting would draw its smallest text below ${openingFloorPx}px, it opens at that floor instead: zoomed until the smallest text is ${openingFloorPx}px, never further, with the start of its content (the top row's leftmost entity) in view, ` +
     `or, where that row lies beyond the view's width (a layout left to right), the drawing's left side and the top of what the view reaches across, and no entity cut off at the visible canvas's left or top edge. ` +

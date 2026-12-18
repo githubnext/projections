@@ -27,10 +27,10 @@ import type {
   AttributionSchema,
   ComparisonDocumentSchema,
   ExtractionDocumentSchema,
-  ExtractorRequestSchema,
   ProvenanceSchema,
   RevisionSchema,
 } from './typebox/documents.js'
+import type {ExtractorRequestSchema} from './typebox/extractor-request.js'
 import type {
   EntitySchema,
   EvidenceSchema,

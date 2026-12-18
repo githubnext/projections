@@ -176,13 +176,13 @@ outputs from a cache populated on pushes to `main`.
   policy and digest-parity check described in
   [runner coverage](docs/maintainers/runner-coverage.md).
 - **Windows** splits work across three jobs: `windows` runs the Rust suites
-  natively (including Job Object supervision of extractor process trees),
-  `windows-node` runs every Node suite, the installed-package proof, and
-  file-system checks, and `windows-integration` runs the CLI browser suite, a
-  renderer smoke test and the GitHub Action end to end in one job and the VS
-  Code extension in VS Code in another.
-- **macOS** splits its composite action into two parallel jobs (Rust suites and
-  everything else) and also runs the renderers in WebKit.
+  natively in two nextest slices (including Job Object supervision of extractor
+  process trees), `windows-node` runs every Node suite, the installed-package
+  proof, and file-system checks, and `windows-integration` runs the CLI browser
+  suite, a renderer smoke test and the GitHub Action end to end in one job and
+  the VS Code extension in VS Code in another.
+- **macOS** runs the Rust suites in two nextest slices and everything else in a
+  third job, and also runs the renderers in WebKit.
 
 Tests that can't run on a given platform are skipped or ignored with an explicit
 reason, and the release workflow runs `npm run test:binary` on every platform.
@@ -383,7 +383,7 @@ workspace's registry setting.
 | --- | --- | --- |
 | npm | `https://packagefeedproxy.microsoft.io/npm/` | `.npmrc`; CI also sets `npm_config_registry` for installs outside the workspace |
 | PyPI | `https://packagefeedproxy.microsoft.io/pypi/simple/` | `PIP_INDEX_URL` in CI (the Django helper's requirements) |
-| NuGet | `https://packagefeedproxy.microsoft.io/nuget/v3/index.json` | `nuget.config`, and the `--source` of the native suites' own restores |
+| NuGet | `https://packagefeedproxy.microsoft.io/nuget/v3/index.json` | `nuget.config` (the .NET extractor SDK's restores too), and the `--source` of the native suites' own restores |
 | Maven | Maven Central and the Gradle Plugin Portal | The Spring fixture's `pom.xml`, `build.gradle` and `settings.gradle` (the defaults) |
 
 Because pip has no committed config file here, set `PIP_INDEX_URL` the same way
@@ -547,9 +547,11 @@ Node execution, authentication, or host-specific UI dependencies.
 
 Follow [runner and extractor guidance](docs/runner.md) and the language-neutral
 examples when building new extractors; supported-domain extractors shouldn't
-need their names added to the Engine. Keep fixtures synthetic and reproducible—
-never commit credentials, private source, captured private artifacts, or machine
-state—and keep generated build output out of source changes.
+need their names added to the Engine. To add a built-in extractor, read
+[contribute a built-in extractor](docs/guides/contribute-a-built-in-extractor.md)
+first. Keep fixtures synthetic and reproducible— never commit credentials,
+private source, captured private artifacts, or machine state—and keep generated
+build output out of source changes.
 
 When opening a pull request, describe what behavior changed, its limits, and the
 evidence backing it. Update affected docs, include regression tests for fixes,

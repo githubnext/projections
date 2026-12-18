@@ -7,7 +7,7 @@ import {Value} from 'typebox/value'
 import {repoFacts, tomlStrings} from '../src/lib/ci-facts.ts'
 import {rendererGrep} from '../src/lib/ci-browser.ts'
 import {ciPlan, executions, planOutputs, type CiPlan} from '../src/lib/ci-plan.ts'
-import {ruleProblems} from '../src/lib/ci-rules-check.ts'
+import {ruleProblems, sliceProblems} from '../src/lib/ci-rules-check.ts'
 import {FULL, loadCiRules, reach, type CiRules} from '../src/lib/ci-rules.ts'
 import {CiRules as Schema} from '../src/lib/ci-rules.schema.ts'
 import {CiPlanCases, type CiPlanCase} from '../src/lib/ci-plan-cases.schema.ts'
@@ -101,6 +101,28 @@ test('the rules checks catch references to groups, conditions and suites that do
   assert.throws(() => ciPlan(facts, broken, {paths: []}), /no condition nope/u)
 })
 
+test("a job's nextest slices are exactly 1/n to n/n of one n, so no slice's tests go unrun", () => {
+  assert.deepEqual(sliceProblems(['1/2', '2/2'], 'x'), [])
+  assert.deepEqual(sliceProblems(['2/3', '1/3', '3/3'], 'x'), [])
+  assert.equal(sliceProblems(['1/3', '2/3'], 'x').length, 1)
+  assert.equal(sliceProblems(['1/2', '2/3'], 'x').length, 1)
+  assert.equal(sliceProblems(['1/2', '1/2'], 'x').length, 1)
+  assert.equal(sliceProblems(['hash:1/2', 'hash:2/2'], 'x').length, 1)
+  const broken = structuredClone<CiRules>(rules)
+  const product = broken.jobs['public-product']
+  assert.ok(product && 'matrix' in product)
+  product.matrix = product.matrix.filter(entry => entry.with.partition !== 'slice:2/2')
+  assert.equal(ruleProblems(broken, suites).length, 1)
+  // Slices chosen under different conditions aren't one set: a pull request could run one without the other.
+  const split = structuredClone<CiRules>(rules)
+  const splitProduct = split.jobs['public-product']
+  assert.ok(splitProduct && 'matrix' in splitProduct)
+  const second = splitProduct.matrix.find(entry => entry.with.partition === 'slice:2/2')
+  assert.ok(second)
+  second.when = 'never'
+  assert.equal(ruleProblems(split, suites).length, 2)
+})
+
 test('the workflow gates each job on the rules decision of the same name', () => {
   const workflow = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8')
   const gated = new Set(firstGroups(workflow, /needs\.changes\.outputs\.([\w-]+)/gu))
@@ -122,7 +144,8 @@ test("public-product's output is the workflow's matrix.include: each chosen entr
     {name: 'ubuntu-latest, Rust', os: 'ubuntu-latest', part: 'rust'},
   ]
   const macos = [
-    {name: 'macos-latest, Rust', os: 'macos-latest', part: 'rust'},
+    {name: 'macos-latest, Rust 1/2', os: 'macos-latest', part: 'rust', partition: 'slice:1/2'},
+    {name: 'macos-latest, Rust 2/2', os: 'macos-latest', part: 'rust', partition: 'slice:2/2'},
     {name: 'macos-latest, Node', os: 'macos-latest', part: 'checks node'},
   ]
   assert.deepEqual(include(['README.md']), [])

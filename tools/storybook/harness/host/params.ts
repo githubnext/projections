@@ -137,5 +137,7 @@ export function explorerOptions(): Partial<ComparisonExplorerProps> {
     ...(params.get('fill') === 'false' ? {fill: false} : {}),
     // `?utilityArea` floats playback over the stage (and `?caption`, in explorer.tsx, adds a host's caption there).
     ...(params.has('utilityArea') ? {utilityArea: true} : {}),
+    // `?noInfo` leaves About this projection out, and with it dismissing notices.
+    ...(params.has('noInfo') ? {features: {info: false}} : {}),
   }
 }

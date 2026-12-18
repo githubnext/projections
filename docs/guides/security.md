@@ -32,6 +32,14 @@ in your repository's own workflow via the GitHub Action. They use the toolchain
 your project already provides, never one Projections installs, and a hosted view
 never runs them.
 
+Projections doesn't download things onto your machine. You and your CI jobs
+install your projects' toolchains and dependencies, as you would for a build;
+Projections runs last, after them, and uses what's there. The only things it
+downloads are its own CI artifacts (`--ci`,
+[Layer 5](#layer-5-artifacts-are-verified-before-theyre-shown)). The browser it
+draws images with is one already installed, and a toolchain an extractor runs
+may still fetch what it's configured to, as it would in your own build.
+
 Every extractor run is closely supervised. Projections materializes the exact
 Git revision into a disposable directory rather than touching your checkout. It
 launches the extractor directly from an argv array—never through a shell—with

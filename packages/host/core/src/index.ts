@@ -309,6 +309,8 @@ export type {
 export {useFullscreen} from './fullscreen.js'
 export type {FullscreenState} from './fullscreen.js'
 export {paneMinWidth, usePaneRoom, usePinnedPane} from './projections-pane.js'
+export {dismissNoticeKinds, noticeKind, shelveNotices, useDismissedNotices} from './notice-memory.js'
+export type {NoticeBand, NoticeMemory, ViewNotice} from './notice-memory.js'
 export {
   hasSettingsModel,
   highlightingChoices,

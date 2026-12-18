@@ -255,7 +255,7 @@ func (r *Request) EstimateTokens(text, family string) (TokenEstimate, error) {
 	settings, _ := r.Definition()["tokens"].(map[string]any)
 	version, _ := settings["estimator"].(string)
 	if version == "" {
-		return TokenEstimate{}, errors.New(`EstimateTokens needs the definition to name a token estimator: add "tokens": {"estimator": "1"} to it`)
+		return TokenEstimate{}, errors.New(say(messageTokensNeedEstimator, "function", "EstimateTokens"))
 	}
 	if family == "" {
 		family, _ = settings["family"].(string)

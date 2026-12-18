@@ -1,7 +1,7 @@
 # Proposal: an extractor SDK for every ecosystem
 
-Status: **proposed; the owner's decisions are recorded** (see
-[decided](#decided)). Nothing here is implemented. This proposal designs the
+Status: **proposed; every question is decided** (see [decided](#decided)), and
+none remain open. Nothing here is implemented. This proposal designs the
 infrastructure for publishing an extractor SDK per language, in order: the one
 contract they share, what is generated from it and what is written by hand, one
 conformance suite, packaging per ecosystem, the changes to the decomposition
@@ -24,6 +24,15 @@ other SDKs reach its facts as upstream facts, on demand. TypeScript and Go
 built-ins keep their libraries in their own SDKs, as now. After phase 1 the .NET
 built-ins run the C# libraries; there are no in-process hooks.
 
+**Facts are a flat array of tagged objects.** Each fact has a `kind`, namespaced
+by library (`efcore.entity`), and, when other facts refer to it, an `id`; facts
+refer to each other by ID, never by nesting. What counts as a fact will keep
+changing, so facts change kind by kind rather than as one versioned document:
+within a kind only additively, a breaking change mints a new kind, readers skip
+what they don't know, and new kinds can start experimental. A CI gate holds
+stable kinds to that ([the shape of facts](#the-shape-of-facts),
+[how facts change](#how-facts-change)).
+
 **Most conventions need no code.** Conventions come in
 [three tiers](#conventions-in-three-tiers): declarative `inputs.conventions`,
 CEL hooks for computed cases (the interpreter comparators and rules already
@@ -38,9 +47,10 @@ need code regularly: the four dependency injection built-ins,
 **SDK order.** Phase 0 puts the three SDKs we have (and the runner's Python
 module) under one generated contract and one conformance suite. Phase 1 is the
 .NET SDK (`net10.0`), with `dotnet-di`, `efcore-schema` and
-`dotnet-public-api`'s libraries in C#. Java (`spring-di`) is next. After that,
-demand decides (issues, discussions, contributors, trials), defaulting to the
-tier order: Ruby and Elixir (route DSLs, starting with the evaluator boundary
+`dotnet-public-api`'s libraries in C#; from then those three built-ins require a
+.NET 10 runtime. Java (`spring-di`) is next. After that, demand decides (issues,
+discussions, contributors, trials), defaulting to the tier order: Ruby and
+Elixir (route DSLs, starting with the evaluator boundary
 [their phase](#then-by-demand) designs), then Python and PHP. Go libraries for
 configuration come only on demand. Tier 1 and 2 conventions ship alongside the
 .NET phase, built-in by built-in.
@@ -48,11 +58,11 @@ configuration come only on demand. Tier 1 and 2 conventions ship alongside the
 **Generated from one source** (the published JSON Schemas, plus a new `sdk.ts`
 contract for what isn't a schema), by our own generator in `tools/sdkgen/`:
 protocol types, domain data types, constants and limits, the diagnostics
-envelope's codes, token weights, shared messages, facts schemas and the concept
-table. The Rust SDK gains a typed `schema` module, adopted incrementally by new
-or touched built-ins. Each runtime and every ecosystem library stays
-hand-written. quicktype, measured on our schemas, drops the `if`/`then`
-refinements and fails for Python and Java
+envelope's codes, token weights, shared messages, a schema and type per fact
+kind, and the concept table. The Rust SDK gains a typed `schema` module, adopted
+incrementally by new or touched built-ins. Each runtime and every ecosystem
+library stays hand-written. quicktype, measured on our schemas, drops the
+`if`/`then` refinements and fails for Python and Java
 ([why our own](#our-generator-or-an-off-the-shelf-one)).
 
 **One conformance suite**: shared fixtures and expected outputs in
@@ -87,9 +97,9 @@ are their home under this proposal
 is **held**, to avoid too many ways to do the same thing. It is revisited only
 on a demonstrated gap ([option B](#option-b-post-processing-in-any-language)).
 
-**Decided**: every open question, recorded in [decided](#decided). One
-consequence is left for the owner: the `net10.0` SDK means the .NET built-ins'
-C# entries need a .NET 10 runtime ([open questions](#open-questions)).
+**Decided**: every question, recorded in [decided](#decided), including the last
+two: the .NET built-ins require a .NET 10 runtime from phase 1, and facts are a
+flat, tagged array that changes kind by kind. No questions remain open.
 
 ## The problem
 
@@ -302,8 +312,10 @@ Generated, from one source:
 5. **Message templates** for the shared protocol messages
    (`A warning needs a message, a nonempty string, not %s`), so every SDK says
    the same words without copying them.
-6. **Facts schemas** for libraries whose facts cross a process or language
-   boundary (see [the facts seam](#the-facts-seam)).
+6. **Fact kinds**: per kind, its schema as a record; per library, a tagged union
+   over the kinds it reads, with an `Unknown` variant that keeps the raw object;
+   and the facts envelope as a protocol message (see
+   [the shape of facts](#the-shape-of-facts)).
 7. **The concept table** in the extractor contract, from the contract source's
    names per language, so the document, the test and the SDKs can't disagree.
 
@@ -315,7 +327,8 @@ Hand-written, idiomatic, in each SDK:
 - the token estimator's algorithm (the weights are generated);
 - subprocesses, environment grants and trust checks;
 - the pass primitives and the conformance harness;
-- every ecosystem library: its facts, passes, default composition and `main`.
+- every ecosystem library: its facts lookups, passes, default composition and
+  `main`.
 
 Hand-written code is held to the contract by the
 [conformance suite](#one-conformance-suite), not by generation.
@@ -418,7 +431,13 @@ outputs:
 | `tokens`       | `token-estimates.json`, unchanged                                       | text, version, family; the estimate                                                                       |
 | `composition`  | the pass contract                                                       | passes and operations; the order, or the error naming the passes the composition has                      |
 | `preservation` | `compose` and `flowstest`                                               | a built-in's and an extension's extraction; accepted, or the item and field that changed                  |
+| `facts`        | new, from [how facts change](#how-facts-change)                         | a facts document; the union it reads into, and the document it writes back                                |
 | `redaction`    | #1179's `redaction.json`, once it lands                                 | as #1179 defines                                                                                          |
+
+**Facts cases** hold every SDK to the open-world rules: an unknown kind is
+skipped by passes and kept as `Unknown`; an unknown field on a known kind is
+preserved, so a document read and written back is unchanged; an experimental
+kind reads like a stable one and is marked experimental in its type.
 
 **Gaps are declared in one place.** `packages/schemas/fixtures/sdk/gaps.json`
 lists, per SDK, each case it doesn't run and why, as Go's `notApplicable` does
@@ -429,16 +448,16 @@ removed.
 **Tiers.** The families group into tiers an SDK passes whole: **core**
 (`protocol`, `round-trip`, `contract`, `failures`, `files`, `canonical`),
 **paths and processes**, **generated values**, **tokens**, **decomposition**
-(`composition`, `preservation`) and **redaction** (`redaction`). Redaction is
-required, not optional: once #1179's `Redaction` utility ships in an SDK, as its
-migration orders them (Rust, then TypeScript, Go and Python), that SDK declares
-the tier and must pass it, and every new SDK passes it from its first release;
-until then the tier is a declared gap. An SDK declares the tiers it implements
-in `.sdks/<language>.yaml`, and the runner runs those tiers' families whole,
-with core always required; a tier it doesn't declare is a gap in the concept
-table, not a list of failing cases. An SDK ships when it passes core. A
-built-in's library may live in an SDK only once that SDK passes decomposition,
-and paths and processes if the library runs tools.
+(`composition`, `preservation`, `facts`) and **redaction** (`redaction`).
+Redaction is required, not optional: once #1179's `Redaction` utility ships in
+an SDK, as its migration orders them (Rust, then TypeScript, Go and Python),
+that SDK declares the tier and must pass it, and every new SDK passes it from
+its first release; until then the tier is a declared gap. An SDK declares the
+tiers it implements in `.sdks/<language>.yaml`, and the runner runs those tiers'
+families whole, with core always required; a tier it doesn't declare is a gap in
+the concept table, not a list of failing cases. An SDK ships when it passes
+core. A built-in's library may live in an SDK only once that SDK passes
+decomposition, and paths and processes if the library runs tools.
 
 **Messages are shared.** The Rust SDK's protocol errors move to the shared
 messages too, so it runs the `protocol` family whole. An SDK's own errors beyond
@@ -535,17 +554,18 @@ the helper's process. It's to keep the process boundary and move the passes to
 the other side of it in C#:
 
 ```text
- gatherer (any language)            facts (JSON, typed by a facts schema)      library (the ecosystem's SDK)
- the C# helper, the Java helper,  ───────────────────────────────────────►  Facts reader, passes, Defaults(),
- a Python helper or a Rust core                                              drawing, Main
+ gatherer (any language)            facts (a flat JSON array of tagged objects)   library (the ecosystem's SDK)
+ the C# helper, the Java helper,  ──────────────────────────────────────────►  Facts reader, passes, Defaults(),
+ a Python helper or a Rust core                                                 drawing, Main
 ```
 
 - The **gatherer** collects structural facts and draws nothing. For .NET it
   stays the prebuilt helper: first-party code only, loading the application in
   its own process.
-- The **facts schema** is a published JSON Schema per library
-  (`facts/dotnet-services/v0`), generated into the gatherer's writer and into
-  every library that reads it. A missing fact is a fact to add, never a hook.
+- The **facts** are one flat array of objects, each tagged with its kind (see
+  [the shape of facts](#the-shape-of-facts)), and they change kind by kind (see
+  [how facts change](#how-facts-change)). A missing fact is a fact to add, never
+  a hook.
 - The **library** reads the facts and runs passes over them. It never loads the
   application, so an extension compiles against the SDK and the library alone,
   never against the application's EF Core or Roslyn.
@@ -555,14 +575,90 @@ from that ecosystem's runtime (a helper). A library whose core reads files
 without the ecosystem's toolchain (`jpa`, `rails-routing`, `ecto`, `prisma`)
 keeps that core in Rust, and other SDKs reach its facts as **upstream facts**: a
 definition names the built-in under `extractor.upstream` as it does today, asks
-for its facts rather than its extraction, and the runner runs the same core,
-under the same trust and scope, and passes the facts in the request. Upstream
-facts are on demand: a core publishes a facts schema only when a library in
-another SDK needs it, since each schema is a contract to keep. This extends
+for its facts rather than its extraction, naming the kinds it needs, and the
+runner runs the same core, under the same trust and scope, and passes those
+facts in the request. Upstream facts are on demand: a core publishes schemas for
+its kinds only when a library in another SDK needs them, since each stable kind
+is a contract to keep. This extends
 [upstream extractions](../extractor-composition.md) and keeps
 [the invariant](../../../CONTRIBUTING.md#invariants): the facts are of the
 commit being projected. Porting a large Rust parser into every language is
 rejected; see [alternatives](#alternatives-considered).
+
+### The shape of facts
+
+What counts as a fact is open-ended, and it will change far more than the other
+contracts: each helper keeps learning things about its ecosystem that a library
+or a team wants to read. So facts aren't a document per library with a fixed
+structure. They are one flat array of objects, in an envelope that names the
+gatherer:
+
+```json
+{
+  "factsVersion": 0,
+  "gatherer": {"name": "dotnet-helper", "version": "0.8.0"},
+  "facts": [
+    {"kind": "efcore.entity", "id": "entity:Billing.Customer", "clrType": "Billing.Customer", "table": "customers"},
+    {"kind": "efcore.entity", "id": "entity:Billing.Invoice", "clrType": "Billing.Invoice", "table": "invoices"},
+    {"kind": "efcore.property", "id": "property:Billing.Invoice.Total", "entity": "entity:Billing.Invoice", "name": "Total", "columnType": "numeric(18,2)"},
+    {"kind": "efcore.relationship", "id": "relationship:Invoice.Customer", "from": "entity:Billing.Invoice", "to": "entity:Billing.Customer", "foreignKey": ["CustomerId"]},
+    {"kind": "source.location", "of": "entity:Billing.Invoice", "path": "src/Billing/Invoice.cs", "line": 12}
+  ]
+}
+```
+
+- Every fact has a **`kind`**, its discriminator, and, when another fact can
+  refer to it, an **`id`**, unique in the document. Its other fields are the
+  kind's own.
+- Facts **refer to each other by ID, never by nesting**, as an extraction's
+  relationships refer to its entities. A property names its entity, and a
+  location names what it locates, so a new kind can say more about an existing
+  fact without changing that fact's kind.
+- The gatherer writes facts in a stable order (by kind, then ID, then each
+  fact's canonical JSON text, which orders facts without an ID), so the same
+  commit gives the same bytes.
+
+Each SDK's generated types are a **tagged union** over the kinds a library
+reads, discriminated on `kind`, with an **`Unknown` variant** that keeps the raw
+object: a `Fact` record hierarchy with
+`UnknownFact(string Kind, JsonElement Raw)` in C#, an enum with `Unknown(Value)`
+in Rust, a union on `kind` in TypeScript. A pass matches the kinds it reads and
+looks facts up by kind or by ID (`collection.Facts.OfKind<EfCoreEntity>()`,
+`collection.Facts.ById(id)`), the same way in every library.
+
+### How facts change
+
+Facts change kind by kind, so a new or changed fact never breaks the readers of
+any other:
+
+1. **Kinds are namespaced by library**: `efcore.`, `di.`, `routes.`. A few
+   shared kinds mean the same in every library, such as `source.location`.
+2. **Within a kind, only additive changes**: a new optional field. Renaming,
+   retyping or removing a field, or adding a required one, is a breaking change.
+3. **A breaking change mints a new kind**: `efcore.entity.v2`, or a new name
+   when the meaning changed. The gatherer may emit both kinds through a
+   deprecation window, and drops the old one in a release whose changelog says
+   so.
+4. **Readers are open-world.** A library ignores kinds and fields it doesn't
+   know, and passing facts through loses nothing: an unknown kind stays
+   `Unknown` with its raw object, and a known kind keeps its unknown fields
+   (`[JsonExtensionData]` in C#, a flattened map in Rust). So a newer gatherer
+   works with an older library, and an older extension with a newer built-in.
+5. **A kind can be experimental.** A kind whose schema says
+   `"stability": "experimental"` makes no promise: it may change or disappear in
+   any release, so a new fact can be iterated freely and stabilized later, when
+   rules 2 and 3 start to apply. Its generated type says so (`[Experimental]` in
+   C#, a documentation comment elsewhere), so an extension that reads it knows.
+6. **A compatibility gate holds stable kinds to this.** Each stable kind's
+   schema is published with a snapshot per release, as
+   [the other schemas](../../contracts.md#versioning-and-publishing) are. A CI
+   check beside the versions gate compares each one with the last release's
+   snapshot and fails on anything that isn't additive: a field removed, renamed
+   or retyped, a new required field, a tightened constraint, or a stable kind
+   dropped without a deprecation.
+7. **Only the envelope has a document version.** `factsVersion` covers the array
+   and the gatherer's name and version, and should almost never change. Adding,
+   changing or retiring a kind never changes it.
 
 ### A C# extension
 
@@ -747,9 +843,15 @@ tiers, and a team uses the lowest one that can say what it means:
    interpreter, type-checked when the file loads and bounded by a deterministic
    cost budget. Cluster operators already know it from Kubernetes'
    ValidatingAdmissionPolicy and CRD validation rules, where it reads the
-   manifest as `object`, as it would here. A hook sees one item and its facts,
-   runs in the same sandbox, and needs no `--trust`: it can't read files, run
-   tools or reach the network.
+   manifest as `object`, as it would here. A hook sees one item and the facts,
+   which it queries by kind and ID the same way in every built-in
+   (`facts.ofKind('efcore.property')`, `facts.byId(id)`; an unknown field is
+   absent to `has()`, never an error). It runs on the same interpreter and cost
+   meter as comparators, linked into the extractor natively rather than in their
+   WebAssembly sandbox, and needs no `--trust`: there are no I/O functions by
+   construction, so it can't read files, run tools or reach the network. A test
+   holds the native interpreter to `rules.wasm`'s results. Natively, a team that
+   moves a convention into a tier 3 library keeps its other hooks.
 3. **A code library**, the deep fallback: a convention that joins across items,
    reads another file in the repository, follows calls, or needs state. It is a
    custom extractor, needs `--trust`, and is written in the library's language:
@@ -764,8 +866,9 @@ convention builds a named pass that the tier 3 library also exports, so a team
 that outgrows a convention moves it into code without changing the extraction.
 Each built-in's conformance test gains an equivalence check: the convention and
 the hand-written pass it builds give the same extraction. Conventions and hooks
-are part of the definition, so its digest covers them, and the rules
-interpreter's identity joins the cache key, as it does for comparator files.
+are part of the definition, so its digest covers them. The interpreter is linked
+into the built-in, so the Projections build that the cache key already names
+covers it, as a custom extractor's sources cover the library it links.
 
 There is one `inputs.conventions` shape across built-ins: shared sections
 (`fields`, `groups`, `references`, `exclude`, `mark`) mean the same everywhere,
@@ -1192,8 +1295,13 @@ Deliverables:
 - `tools` support: a .NET unit in the package map, `tools test`,
   `tools check --only dotnet` (`dotnet format --verify-no-changes`, warnings as
   errors), a CI job with the pinned SDK restoring through the proxy.
-- Facts schemas for `dotnet-services`, `efcore` and the public API, generated
-  into the helper's writer and the C# libraries.
+- The facts envelope (`factsVersion` 0), the tagged-union emitter in
+  `tools/sdkgen`, and a schema per kind for `dotnet-services`, `efcore` and the
+  public API (`di.`, `efcore.` and `api.` kinds, plus the shared
+  `source.location`), generated into the helper's writer and the C# libraries.
+  Kinds the libraries' `Defaults` or their `## Extending` examples read are
+  stable when phase 1 ships; others may start experimental. The facts
+  compatibility gate runs in CI from the first stable kind.
 - The C# libraries: `GitHubNext.Projections.Extractors.DotnetServices`,
   `.EfCore` and `.PublicApi`, each with typed facts, named passes, `Defaults`,
   `Main` (the build, the prebuilt helper in its own process, and failure
@@ -1202,6 +1310,10 @@ Deliverables:
 - The built-ins switch: each entry is its Rust crate plus a C# `Program.cs`
   composing `Defaults`, shipped prebuilt with the CLI beside the helper.
   `dotnet-public-api` leaves `pending`.
+- The three built-ins require a .NET 10 runtime from this release, where the
+  helper alone needed .NET SDK 8.0.100 or newer. Their READMEs and the changelog
+  say so, and on a machine without it they fail with a report that names the
+  requirement.
 - `dotnet-services` removed in the same release, with its migration note and its
   Extending example ported to C#. `efcore-schema` and `dotnet-public-api` become
   composable for the first time, in C#.
@@ -1248,9 +1360,10 @@ requires `--trust`.
 ### Then, by demand
 
 Each later SDK repeats phase 1's list: the core and driver, `tools` support, a
-CI job, facts schemas, its libraries, the gate adapter, `.sdks/<language>.yaml`,
-publishing and documentation. Java is next. After it, demand decides (issues,
-discussions, contributors, trials), defaulting to where tier 3 is needed (see
+CI job, schemas for the facts kinds its libraries read, its libraries, the gate
+adapter, `.sdks/<language>.yaml`, publishing and documentation. Java is next.
+After it, demand decides (issues, discussions, contributors, trials), defaulting
+to where tier 3 is needed (see
 [every built-in by tier](#what-it-says-about-the-order)):
 
 1. **Java**: `spring-di`'s helper is already Java, so `spring-beans` moves to a
@@ -1300,13 +1413,22 @@ discussions, contributors, trials), defaulting to where tier 3 is needed (see
   depends on yet, at 0.x.
 - **Hooks inside the helpers**: rejected by #1185 and the decomposition design,
   and kept rejected here; the facts seam is the alternative.
+- **A versioned facts document per library** (`facts/dotnet-services/v0`, a JSON
+  Schema with a fixed, nested structure), the first revision's design. What
+  counts as a fact is too open-ended for that: each helper keeps learning more,
+  so any rename or new required field would be a new major version of the whole
+  document, breaking every library and extension that reads it at once. Nested
+  structure also ties a new fact to its parent's shape, and shared facts (a
+  source location) would be copied into each library's schema. Kinds confine a
+  change to the one kind that changed, let the old and new kind run side by
+  side, and let readers skip what they don't know.
 - **Off-the-shelf generators**: see
   [our generator or an off-the-shelf one](#our-generator-or-an-off-the-shelf-one).
 - **GitHub Packages for NuGet and Maven**: it needs authentication to read.
 
 ## Decided
 
-The owner's decisions on the first revision's open questions:
+The owner's decisions on the open questions of earlier revisions:
 
 1. **The facts seam for .NET: passes over typed facts in a separate process.**
    No in-process hooks over live Roslyn or EF Core objects.
@@ -1327,8 +1449,8 @@ The owner's decisions on the first revision's open questions:
    assets and Git tags until then, and npm waits too.
 8. **Option B: held**, to avoid too many ways to do the same thing. It is out of
    phase 0 and revisited only on a demonstrated gap.
-9. **Upstream facts: on demand.** A core publishes a facts schema only when a
-   library in another SDK needs it.
+9. **Upstream facts: on demand.** A core publishes schemas for its fact kinds
+   only when a library in another SDK needs them.
 10. **Configuration tiers.** CEL is tier 2, and there is one
     `inputs.conventions` shape with per-format sections.
 11. **SwiftPM and Composer: mirror repositories**,
@@ -1339,15 +1461,29 @@ The owner's decisions on the first revision's open questions:
 13. **The order after .NET.** Java is next. After it, demand decides (issues,
     discussions, contributors, trials), defaulting to the tier order: Ruby and
     Elixir, then Python and PHP. Tiers 1 and 2 ship alongside the .NET phase.
+14. **A .NET 10 runtime for the .NET built-ins.** `dotnet-di`, `efcore-schema`
+    and `dotnet-public-api` require a .NET 10 runtime from phase 1, since their
+    C# entries compose `net10.0` libraries; their READMEs and the changelog say
+    so. The SDK doesn't also target `net8.0` for the built-ins' prebuilt
+    entries: that would keep today's reach (the helper alone needs .NET SDK
+    8.0.100 or newer) at the cost of a second target to build and test.
+15. **Facts are a flat array of tagged objects that change kind by kind.** Each
+    fact has a namespaced `kind` and, when it can be referred to, an `id`;
+    relations are by ID. Within a kind changes are additive, a breaking change
+    mints a new kind, readers are open-world, kinds can be experimental, a CI
+    gate checks stable kinds against the last release, and only the envelope has
+    a document version ([the shape of facts](#the-shape-of-facts),
+    [how facts change](#how-facts-change)).
+16. **Hooks run natively.** A built-in's tier 2 hooks run on the rules
+    interpreter linked into its library: the same crate, standard library,
+    checker and cost meter as `rules.wasm`, which a test holds to the same
+    results, with no I/O functions by construction. A comparator runs in the
+    WebAssembly sandbox because a pull request's base judges its head in the
+    reviewer's process; a convention is the extracted commit's own
+    configuration, read by the extractor that reads that commit, so it is in the
+    extractor's position. Linking natively keeps tier 2 working inside a tier 3
+    library, so a team that moves one convention into code keeps the others.
 
 ## Open questions
 
-1. **A .NET 10 runtime for the .NET built-ins.** With the SDK on `net10.0`, the
-   C# entries of `dotnet-di`, `efcore-schema` and `dotnet-public-api` compose a
-   `net10.0` library, so they need a .NET 10 runtime on the machine, while the
-   helper today needs only .NET SDK 8.0.100 or newer. A repository that has only
-   .NET 8 or 9 installed would lose these built-ins. Either the three built-ins
-   require a .NET 10 runtime from phase 1 (a requirement change their READMEs
-   and the changelog say), or the SDK also targets `net8.0` for the built-ins'
-   prebuilt entries while extension authors build on `net10.0`. The first is
-   simpler; the second keeps today's reach.
+None remain open.

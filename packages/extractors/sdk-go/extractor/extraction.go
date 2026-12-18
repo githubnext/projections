@@ -38,64 +38,6 @@ type Extraction struct {
 	Warnings []Diagnostic
 }
 
-// Entity is one thing an extraction describes.
-type Entity struct {
-	// ID identifies the entity across revisions; entities and relationships share one set of IDs.
-	ID string `json:"id"`
-	// Kind is what the entity is, such as package, service or flag; renderers and comparators key on it.
-	Kind string `json:"kind"`
-	// Label is the entity's name as people read it.
-	Label string `json:"label"`
-	// Data is what the renderer shows, as JSON.
-	Data map[string]any `json:"data,omitempty"`
-	// PreviousIDs are IDs the entity had in earlier revisions, so a rename isn't a removal and an addition.
-	PreviousIDs []string `json:"previousIds,omitempty"`
-	// Evidence is where the entity was found.
-	Evidence []Evidence `json:"evidence,omitempty"`
-	// Confidence is how the entity is known.
-	Confidence Confidence `json:"confidence,omitempty"`
-}
-
-// Relationship is a directed link between two entities, by their IDs.
-type Relationship struct {
-	// ID identifies the relationship across revisions; entities and relationships share one set of IDs.
-	ID string `json:"id"`
-	// Kind is what the link is, such as depends-on or contains.
-	Kind string `json:"kind"`
-	// From is the ID of the entity the link starts at.
-	From string `json:"from"`
-	// To is the ID of the entity the link ends at.
-	To string `json:"to"`
-	// Label is the link's name as people read it, if it has one.
-	Label string `json:"label,omitempty"`
-	// Data is what the renderer shows, as JSON.
-	Data map[string]any `json:"data,omitempty"`
-	// PreviousIDs are IDs the relationship had in earlier revisions.
-	PreviousIDs []string `json:"previousIds,omitempty"`
-	// Evidence is where the relationship was found.
-	Evidence []Evidence `json:"evidence,omitempty"`
-	// Confidence is how the relationship is known.
-	Confidence Confidence `json:"confidence,omitempty"`
-}
-
-// Evidence is where an item was found: a file and, optionally, a place in it.
-type Evidence struct {
-	// Kind is what the source is, such as file.
-	Kind string `json:"kind"`
-	// Source is the file or other source, relative to the project for a file.
-	Source string `json:"source"`
-	// Location is the place in the source, if known.
-	Location *Location `json:"location,omitempty"`
-}
-
-// Location is a place in a source: a 1-based line and, optionally, column.
-type Location struct {
-	// Line is the 1-based line.
-	Line int `json:"line"`
-	// Column is the 1-based column, or 0 for none.
-	Column int `json:"column,omitempty"`
-}
-
 // Confidence is how an item is known.
 type Confidence string
 
@@ -108,34 +50,6 @@ const (
 	// Inferred is a heuristic guess, such as from naming conventions.
 	Inferred Confidence = "inferred"
 )
-
-// Volatile declares a value, by its path under /data/, that may vary between runs at one revision.
-type Volatile struct {
-	// Collection is entities (the default, when empty) or relationships.
-	Collection string `json:"collection,omitempty"`
-	// Kinds are the kinds it applies to; nil for every kind.
-	Kinds []string `json:"kinds,omitempty"`
-	// Path is a JSON pointer under /data/; a * segment matches any key or index.
-	Path string `json:"path"`
-	// Tolerance is how much a number may vary; nil for any difference.
-	Tolerance *Tolerance `json:"tolerance,omitempty"`
-	// Generated marks a generated value, judged by its Basis rather than its wording.
-	Generated bool `json:"generated,omitempty"`
-	// Basis is a pointer under /data/ into the same item naming the generated value's basis; see [NewBasis].
-	Basis string `json:"basis,omitempty"`
-}
-
-// Tolerance is how much a numeric value may vary: within when any bound it sets holds.
-type Tolerance struct {
-	// Absolute bounds |after - before|.
-	Absolute *float64 `json:"absolute,omitempty"`
-	// Relative bounds |after - before| by this fraction of the larger magnitude.
-	Relative *float64 `json:"relative,omitempty"`
-	// Spread is a pointer under /data/ to the spread the extractor recorded, such as a standard deviation.
-	Spread string `json:"spread,omitempty"`
-	// Factor scales the spread bound; nil for 1. It needs Spread.
-	Factor *float64 `json:"factor,omitempty"`
-}
 
 // document is an extraction's JSON, field for field, in the protocol's order.
 type document struct {
@@ -194,25 +108,25 @@ func Normalize(e Extraction) (Extraction, error) {
 		e.Schema = DefaultSchema
 	}
 	if !strings.Contains(e.Schema, "/") {
-		return e, fmt.Errorf("schema must name a domain schema, such as %s, not %s", quoted(DefaultSchema), quoted(e.Schema))
+		return e, errors.New(say(messageSchemaNotDomain, "defaultSchema", quoted(DefaultSchema), "schema", quoted(e.Schema)))
 	}
 	e.Entities = slices.Clone(e.Entities)
 	e.Relationships = slices.Clone(e.Relationships)
 	for _, entity := range e.Entities {
 		if entity.ID == "" {
-			return e, errors.New(`An entity's id must be a nonempty string, not ""`)
+			return e, errors.New(say(messageItemIdNotString, "item", "An entity", "id", quoted("")))
 		}
 		if entity.Kind == "" {
-			return e, fmt.Errorf("The entity %s needs kind, a string", quoted(entity.ID))
+			return e, errors.New(say(messageItemNeedsField, "item", "entity", "id", quoted(entity.ID), "field", "kind"))
 		}
 	}
 	for _, relationship := range e.Relationships {
 		if relationship.ID == "" {
-			return e, errors.New(`A relationship's id must be a nonempty string, not ""`)
+			return e, errors.New(say(messageItemIdNotString, "item", "A relationship", "id", quoted("")))
 		}
 		for _, field := range [...]struct{ name, value string }{{"kind", relationship.Kind}, {"from", relationship.From}, {"to", relationship.To}} {
 			if field.value == "" {
-				return e, fmt.Errorf("The relationship %s needs %s, a string", quoted(relationship.ID), field.name)
+				return e, errors.New(say(messageItemNeedsField, "item", "relationship", "id", quoted(relationship.ID), "field", field.name))
 			}
 		}
 	}
@@ -228,7 +142,7 @@ func Normalize(e Extraction) (Extraction, error) {
 	}
 	for _, id := range ids {
 		if seen[id] {
-			return e, fmt.Errorf("Two items have the id %s; entities and relationships share one set of IDs", quoted(id))
+			return e, errors.New(say(messageDuplicateId, "id", quoted(id)))
 		}
 		seen[id] = true
 	}
@@ -280,7 +194,7 @@ func Result(e Extraction) (Extraction, error) {
 	resultOnce.Lock()
 	defer resultOnce.Unlock()
 	if resultWritten {
-		return e, errors.New("Result already wrote this extractor's extraction; call it once, with everything")
+		return e, errors.New(say(messageResultWrittenTwice, "function", "Result"))
 	}
 	normalized, err := Write(os.Stdout, e)
 	if err == nil {

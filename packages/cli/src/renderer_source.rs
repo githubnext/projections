@@ -211,12 +211,20 @@ pub fn document_bundle(html: &[u8], manifest: &[u8]) -> Result<std::path::PathBu
     digest.update((html.len() as u64).to_be_bytes());
     digest.update(html);
     digest.update(manifest);
-    let directory = crate::cache::base()?
-        .join(DOCUMENTS_DIRECTORY)
-        .join(format!("{:x}", digest.finalize()));
-    std::fs::create_dir_all(&directory)?;
-    std::fs::write(directory.join("index.html"), html)?;
-    std::fs::write(directory.join("renderer.json"), manifest)?;
+    let parent = crate::cache::base()?.join(DOCUMENTS_DIRECTORY);
+    let directory = parent.join(format!("{:x}", digest.finalize()));
+    if directory.join("index.html").is_file() && directory.join("renderer.json").is_file() {
+        return Ok(directory);
+    }
+    // Laid out beside it, then renamed into place: a reader never sees half of it, and two writers of the same
+    // contents can't interleave.
+    std::fs::create_dir_all(&parent)?;
+    let staging = tempfile::Builder::new().prefix(".staging-").tempdir_in(&parent)?;
+    std::fs::write(staging.path().join("index.html"), html)?;
+    std::fs::write(staging.path().join("renderer.json"), manifest)?;
+    if std::fs::rename(staging.path(), &directory).is_err() && !directory.join("renderer.json").is_file() {
+        anyhow::bail!("Couldn't lay out the renderer's document in {}", directory.display());
+    }
     Ok(directory)
 }
 

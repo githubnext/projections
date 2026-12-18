@@ -1,7 +1,7 @@
 // The extractor request: `readRequest()` reads it from stdin and checks it is one this module speaks, and `request` is
 // the request read the first time it is used, with accessors for what extractors usually read. The Python module
 // (packages/cli/python/projections) does the same, with the same messages; the conformance fixtures in
-// packages/schemas/fixtures/extractor-helpers.json hold both to it.
+// packages/schemas/fixtures/sdk/protocol.json hold both to it.
 import {execFileSync} from 'node:child_process'
 import {lstatSync, readFileSync, readdirSync} from 'node:fs'
 import {join, sep} from 'node:path'

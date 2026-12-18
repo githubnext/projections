@@ -70,6 +70,7 @@ timeout that applies.
 | [`renderer-scenarios`](#renderer-scenarios) | `graph/v0` | `gallery` | No (`none`) |
 | [`scip-file-references`](#scip-file-references) | `graph/v0` | `graph` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`command-output`](#command-output) | `graph/v0` | `text-diff` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`mcp-server`](#mcp-server) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 
 ## `workspace-dependencies`
 
@@ -1483,6 +1484,7 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
+| `conventions` | How the ORM names the tables it derives, such as a prefix (naming.tables). |
 | `exclude` | Directories or files of Go source not to read, such as migrations that sync snapshots of tables the models already declare. |
 | `inferForeignKeys` | Set false to draw only the foreign keys GORM associations declare, without those inferred from <table>_id column names; default true. |
 | `paths` | Directories or files of Go source to read models from; otherwise every .go file but tests, vendor and testdata. |
@@ -1660,5 +1662,41 @@ A definition to start from:
   "id": "command-output",
   "renderer": "text-diff",
   "title": "Command output"
+}
+```
+
+## `mcp-server`
+
+**MCP server.** The tools, resources, resource templates and prompts a Model Context Protocol server lists, with each definition's estimated tokens, read by starting the server over stdio as the repository configures it. See [its page](../builtins/extractors/mcp-server.md).
+
+- Schema: `api/v0`
+- Default renderer: `api`
+- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
+
+| Input | Meaning |
+|---|---|
+| `command` | Instead of a configuration, the server's argv, run without a shell (requires --trust). |
+| `configuration` | The stdio server an MCP client configuration in the project starts, as {file, server}: .vscode/mcp.json, .mcp.json or .cursor/mcp.json and the server's name there (requires --trust). |
+| `directory` | Where inputs.command runs, relative to the project; default the project's root. |
+
+A definition to start from:
+
+```json
+{
+  "comparator": "api-compatibility",
+  "extractor": "mcp-server",
+  "id": "mcp-server",
+  "inputs": {
+    "configuration": {
+      "file": ".vscode/mcp.json",
+      "server": "my-server"
+    }
+  },
+  "renderer": "api",
+  "title": "MCP server",
+  "tokens": {
+    "estimator": "1"
+  }
 }
 ```

@@ -132,6 +132,26 @@ export const PrismaSchemaConventionsSchema = define(
   ),
 )
 
+/** `go-orm-schema`'s conventions. */
+export const GoOrmSchemaConventionsSchema = define(
+  document,
+  'goOrmSchema',
+  Closed(
+    {
+      naming: Type.Optional(
+        Closed(
+          {tables: Type.Optional(NamingRuleSchema)},
+          {
+            description:
+              "How xorm or GORM names the tables it derives (not those a `TableName()` names), such as GORM's `NamingStrategy{TablePrefix}`.",
+          },
+        ),
+      ),
+    },
+    {description: "`go-orm-schema`'s conventions: how the ORM names the tables it derives. It applies `naming` to tables only."},
+  ),
+)
+
 /**
  * The root of `conventions/v0.json`: a definition's `inputs.conventions`, each section by its name. Each built-in reads
  * the sections its model has (its `$defs` entry, such as `prismaSchema`), and a definition naming another fails to load.

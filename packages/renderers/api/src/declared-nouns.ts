@@ -2,8 +2,8 @@ import type {DeclaredNouns} from '@githubnext/projections-renderer-sdk/protocol'
 
 /**
  * The API renderer's words for the kinds the built-in API extractors emit: every exported declaration, whatever its
- * kind, is a declaration, one figure as the list shows them (`apiNouns` words any other kind the same way). Containment
- * is the nesting the outline shows, never a figure.
+ * kind, is a declaration, one figure as the list shows them (`apiNouns` words any other kind the same way), but what an
+ * MCP server lists is counted as itself. Containment is the nesting the outline shows, never a figure.
  */
 export const declaredNouns = {
   assembly: {singular: 'declaration', plural: 'declarations'},
@@ -37,9 +37,12 @@ export const declaredNouns = {
   package: {singular: 'declaration', plural: 'declarations'},
   parameter: {singular: 'declaration', plural: 'declarations'},
   pipeline: {singular: 'declaration', plural: 'declarations'},
+  prompt: {singular: 'prompt', plural: 'prompts'},
   property: {singular: 'declaration', plural: 'declarations'},
   protocol: {singular: 'declaration', plural: 'declarations'},
   're-export': {singular: 'declaration', plural: 'declarations'},
+  resource: {singular: 'resource', plural: 'resources'},
+  'resource-template': {singular: 'resource template', plural: 'resource templates'},
   response: {singular: 'declaration', plural: 'declarations'},
   route: {singular: 'declaration', plural: 'declarations'},
   scalar: {singular: 'declaration', plural: 'declarations'},
@@ -49,6 +52,7 @@ export const declaredNouns = {
   static: {singular: 'declaration', plural: 'declarations'},
   struct: {singular: 'declaration', plural: 'declarations'},
   subscript: {singular: 'declaration', plural: 'declarations'},
+  tool: {singular: 'tool', plural: 'tools'},
   trait: {singular: 'declaration', plural: 'declarations'},
   type: {singular: 'declaration', plural: 'declarations'},
   typealias: {singular: 'declaration', plural: 'declarations'},

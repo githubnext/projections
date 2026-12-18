@@ -66,6 +66,7 @@ The VS Code extension also opens these pages when you select a built-in part.
 | [`renderer-scenarios`](extractors/renderer-scenarios.md) | Renderer fixture scenarios (projections.scenarios documents) with their synthetic extractions and comparisons. | `graph/v0` | [`gallery`](renderers/gallery.md) |
 | [`scip-file-references`](extractors/scip-file-references.md) | Cross-file definition references from a SCIP index produced by the project's own indexer. | `graph/v0` | [`graph`](renderers/graph.md) |
 | [`command-output`](extractors/command-output.md) | Captured stdout from named CLI commands. | `graph/v0` | [`text-diff`](renderers/text-diff.md) |
+| [`mcp-server`](extractors/mcp-server.md) | The tools, resources, resource templates and prompts a Model Context Protocol server lists, with each definition's estimated tokens, read by starting the server over stdio as the repository configures it. | `api/v0` | [`api`](renderers/api.md) |
 
 <!-- end generated: extractors -->
 

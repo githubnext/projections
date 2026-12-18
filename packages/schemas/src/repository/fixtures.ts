@@ -277,7 +277,7 @@ export const TokenEstimatesSchema = Closed({
 })
 
 /**
- * `packages/schemas/fixtures/extractor-helpers.json`: the cases the Python and Node extractor helpers must agree on, and
+ * `packages/schemas/fixtures/sdk/protocol.json`: the cases the Python and Node extractor helpers must agree on, and
  * the Go and Rust extractor SDKs run as far as they apply.
  * Each reads `stdin` (deliberately any JSON, valid requests or not) or `stdinText`, with `files` written to a fresh
  * `repository.root`, then reads `accessors`, calls the request's methods in `checks` (each `[name, argument]`), reports
@@ -332,6 +332,7 @@ export const ExtractorHelpersSchema = Closed({
 })
 
 const Camel = Type.String({pattern: '^[a-z][a-zA-Z0-9]*$'})
+const Kebab = Type.String({pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'})
 const Language = Type.Enum(['typescript', 'python', 'rust', 'go'])
 const Cell = Type.Union([Type.Array(Type.String({minLength: 1}), {minItems: 1}), Closed({gap: Text})])
 
@@ -366,4 +367,37 @@ export const SdkContractSchema = Closed({
       }),
     ]),
   ),
+  tiers: Type.Array(Closed({name: Kebab, description: Text, required: Type.Boolean()}), {minItems: 1}),
+  families: Type.Array(
+    Closed({name: Kebab, tier: Kebab, description: Text, cases: Type.Optional(Type.String({pattern: '^[a-z0-9/-]+\\.json$'}))}),
+    {minItems: 1},
+  ),
+})
+
+/**
+ * `packages/schemas/fixtures/sdk/round-trip.json`: the conformance suite's round-trip family, a request or an extraction
+ * using every property, which an SDK decodes into its types and encodes unchanged.
+ */
+export const SdkRoundTripSchema = Closed({
+  version: Type.Literal(0),
+  description: Text,
+  cases: Type.Array(Closed({id: Id, message: Type.Enum(['request', 'extraction']), value: Type.Record(Type.String(), Type.Unknown())}), {
+    minItems: 1,
+  }),
+})
+
+/**
+ * `packages/schemas/fixtures/sdk/gaps.json`: per SDK, each conformance case it doesn't run (`<family>/<case>`) and why.
+ * `ceiling` is how many there are: a gap can only be removed, lowering it.
+ */
+export const SdkGapsSchema = Closed({
+  version: Type.Literal(0),
+  description: Text,
+  ceiling: Type.Integer({minimum: 0}),
+  gaps: Closed({
+    typescript: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
+    python: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
+    rust: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
+    go: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
+  }),
 })

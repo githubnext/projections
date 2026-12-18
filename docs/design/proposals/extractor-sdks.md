@@ -392,7 +392,7 @@ changes the recommendation for constants, messages and weights.
 
 ### What exists
 
-- [`extractor-helpers.json`](../../../packages/schemas/fixtures/extractor-helpers.json):
+- [`extractor-helpers.json`](../../../packages/schemas/fixtures/sdk/protocol.json):
   49 cases of requests, accessors, subject checks, warnings, failures and
   extractions. TypeScript and Python run them through a driver process each
   (`packages/cli/test/extractor-helpers/driver.mjs`, `driver.py`), Go in process

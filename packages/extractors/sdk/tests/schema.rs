@@ -5,7 +5,7 @@ use projections_extractor_sdk::schema::{self, Extraction, Request};
 use serde_json::{Value, json};
 use std::fs;
 
-const HELPER_CASES: &str = "../../schemas/fixtures/extractor-helpers.json";
+const HELPER_CASES: &str = "../../schemas/fixtures/sdk/protocol.json";
 
 #[test]
 fn every_request_the_shared_cases_send_reads_and_writes_back_unchanged() {

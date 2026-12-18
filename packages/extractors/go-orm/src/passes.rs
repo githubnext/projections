@@ -9,6 +9,8 @@ use anyhow::{Result, bail};
 pub const PASS_FILES: &str = "files";
 /// Resolves the registered models into tables, named by their `TableName()` or their ORM's naming.
 pub const PASS_MODELS: &str = "models";
+/// Applies the definition's conventions (`inputs.conventions`) to the models: nothing without them.
+pub const PASS_CONVENTIONS: &str = "conventions";
 /// Draws each table, its columns, keys and indexes, and the foreign keys between them, as entities.
 pub const PASS_ENTITIES: &str = "entities";
 
@@ -124,6 +126,7 @@ pub fn defaults() -> Passes {
     Passes(vec![
         Pass::new(PASS_FILES, |database| database.read_files()),
         Pass::new(PASS_MODELS, |database| database.resolve_models()),
+        Pass::new(PASS_CONVENTIONS, crate::conventions::run),
         Pass::new(PASS_ENTITIES, |database| database.draw()),
     ])
 }

@@ -297,7 +297,7 @@ const workspaceCoverage = z.object({
 cli.command('test', {
   description:
     'Run workspace unit tests and Rust tests, summarising failures, first building what each workspace tests that is out of date. Browser suites run only with --browser: one project, at most 2 workers',
-  args: z.object({target: z.string().optional().describe('A workspace or crate: path, npm name or crate name')}),
+  args: z.object({target: z.string().optional().describe('A workspace or crate (path, npm or crate name), or sdk-conformance')}),
   options: z.object({
     affected: z.boolean().default(false).describe("The changed workspaces and crates and their dependants (crates' Rust tests included)"),
     since,
@@ -317,6 +317,7 @@ cli.command('test', {
     {options: {affected: true}, description: 'Test the current change'},
     {options: {coverage: true}, description: 'The coverage of every renderer workspace'},
     {args: {target: 'packages/renderers/graph'}, description: 'One workspace'},
+    {args: {target: 'sdk-conformance'}, description: "The extractor SDKs' shared conformance cases"},
     {args: {target: 'packages/engine'}, options: {rust: true}, description: 'One crate'},
     {args: {target: 'packages/renderers/graph'}, options: {filter: 'layout'}, description: 'The tests whose name matches'},
     {args: {target: 'packages/host/core'}, options: {browser: 'chromium-desktop'}, description: "One browser project of the host's suite"},

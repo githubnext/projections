@@ -61,6 +61,17 @@ Type: map of object or object. At most 256 properties.
 
 No other properties are allowed.
 
+### `goOrmSchema`
+
+`go-orm-schema`'s conventions: how the ORM names the tables it derives. It applies `naming` to tables only.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `naming` | object |  | How xorm or GORM names the tables it derives (not those a `TableName()` names), such as GORM's `NamingStrategy{TablePrefix}`. |
+| `naming.tables` | [`namingRule`](#namingrule) |  |  |
+
+No other properties are allowed.
+
 ### `fields`
 
 Data fields the built-in draws on its items, each by its data key, which must not be one the built-in draws itself.

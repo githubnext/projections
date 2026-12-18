@@ -1,3 +1,5 @@
+use crate::contract::messages;
+use crate::say::{quoted, say};
 use crate::source::{FileEntry, GitObjects, Reader, listed_files, scope_path, within};
 use crate::{DEFAULT_STDOUT, MAX_STDOUT, Output, PROTOCOL_VERSION, parse_json, strings, tool_failure};
 use anyhow::{Context as _, Result, bail, ensure};
@@ -86,10 +88,16 @@ impl Context {
     /// this process's environment, running tools as child processes and with no
     /// helper directory.
     pub fn new(extractor: &str, mut request: Value) -> Result<Self> {
-        ensure!(
-            request["protocolVersion"] == PROTOCOL_VERSION,
-            "Unsupported extractor request version"
-        );
+        ensure!(request.is_object(), messages::REQUEST_NOT_OBJECT);
+        let version = PROTOCOL_VERSION.to_string();
+        match request.get("protocolVersion") {
+            None => bail!(say(messages::REQUEST_NO_PROTOCOL_VERSION, &[("protocolVersion", &version)])),
+            Some(given) if *given != PROTOCOL_VERSION => bail!(say(
+                messages::REQUEST_PROTOCOL_VERSION,
+                &[("version", &quoted(given)), ("protocolVersion", &version)]
+            )),
+            Some(_) => {}
+        }
         ensure!(
             request["projection"]["definition"].is_object(),
             "Extractor request has no projection definition"
@@ -195,8 +203,9 @@ impl Context {
         let limit = MAX_REQUEST_BYTES + MAX_UPSTREAM_BYTES;
         std::io::stdin().lock().take(limit as u64 + 1).read_to_end(&mut raw)?;
         ensure!(raw.len() <= limit, "Extractor request exceeds {} MiB", limit / (1024 * 1024));
+        let text = std::str::from_utf8(&raw).context("Extractor request is not UTF-8")?;
         let request =
-            parse_json(std::str::from_utf8(&raw).context("Extractor request is not UTF-8")?).context("Invalid extractor request")?;
+            parse_json(text).map_err(|error| anyhow::anyhow!(say(messages::REQUEST_NOT_JSON, &[("error", &format!("{error:#}"))])))?;
         Self::new(extractor, request)
     }
 

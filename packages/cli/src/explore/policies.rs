@@ -185,6 +185,7 @@ const FAMILIES: &[&[Policy]] = &[
     super::kubernetes::POLICIES,
     super::laravel::POLICIES,
     super::lockfiles::POLICIES,
+    super::mcp::POLICIES,
     super::nestjs::POLICIES,
     super::nuget::POLICIES,
     super::openapi::POLICIES,

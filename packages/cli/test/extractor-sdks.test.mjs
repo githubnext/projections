@@ -1,11 +1,12 @@
 // The extractor SDKs stay consistent: every name docs/contracts/extractors.md#sdk-consistency gives an SDK is one its
-// sources declare, every cell names something or says why it is a deliberate gap (`— why`), and every SDK column has
-// sources here. A new SDK adds a column there and its sources below.
+// sources declare, every cell names something or says why it is a deliberate gap (`— why`), and every SDK column is an
+// SDK `.sdks/` declares, whose packages are its sources. A new SDK adds a column to the contract and a file to .sdks/.
 import assert from 'node:assert/strict'
 import {readFileSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {test} from 'node:test'
+import {parse} from 'yaml'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const read = path => readFileSync(join(root, path), 'utf8')
@@ -17,34 +18,34 @@ const files = (directory, keep) =>
 
 const escape = name => name.replaceAll('$', '\\$')
 
-/** Each SDK's sources, and whether they declare `name`. */
-const sdks = {
-  TypeScript: {
-    sources: ['packages/sdk/src/extractor.ts', ...files('packages/sdk/src/extractor', name => name.endsWith('.ts'))],
+/** Each language's source files, and the patterns by which they declare `name`. */
+const languages = {
+  typescript: {
+    source: name => name.endsWith('.ts'),
     declares: name => [
       new RegExp(`export\\s+(?:async\\s+)?(?:function|const|class|interface|type)\\s+${escape(name)}\\b`, 'u'),
       new RegExp(`export\\s*\\{[^}]*\\b${escape(name)}\\b[^}]*\\}`, 'u'),
       new RegExp(`^\\s*(?:readonly\\s+)?(?:get\\s+)?${escape(name)}\\s*[(:<]`, 'mu'),
     ],
   },
-  Python: {
-    sources: files('packages/cli/python/projections', name => name.endsWith('.py')),
+  python: {
+    source: name => name.endsWith('.py'),
     declares: name => [
       new RegExp(`^\\s*(?:def|class)\\s+${name}\\b`, 'mu'),
       new RegExp(`^${name}\\s*=`, 'mu'),
       new RegExp(`__all__\\s*=\\s*\\[[^\\]]*"${name}"`, 'u'),
     ],
   },
-  Rust: {
-    sources: files('packages/extractors/sdk/src', name => name.endsWith('.rs')),
+  rust: {
+    source: name => name.endsWith('.rs'),
     declares: name => [
       new RegExp(`\\bpub\\s+(?:fn|struct|enum|const|type|trait)\\s+${name}\\b`, 'u'),
       // A re-export under its SDK name (`pub use projections_tokens::{estimate as estimate_tokens}`).
       new RegExp(`\\bas\\s+${name}\\b`, 'u'),
     ],
   },
-  Go: {
-    sources: files('packages/extractors/sdk-go/extractor', name => name.endsWith('.go') && !name.endsWith('_test.go')),
+  go: {
+    source: name => name.endsWith('.go') && !name.endsWith('_test.go'),
     declares: name => [
       new RegExp(`^func\\s+(?:\\([^)]*\\)\\s+)?${name}[[(]`, 'mu'),
       new RegExp(`^(?:type|const|var)\\s+${name}\\b`, 'mu'),
@@ -53,6 +54,18 @@ const sdks = {
     ],
   },
 }
+
+/** Each SDK `.sdks/` declares, by the title its column has: its packages' sources and how they declare a name. */
+const sdks = Object.fromEntries(
+  readdirSync(join(root, '.sdks'))
+    .filter(name => name.endsWith('.yaml'))
+    .map(name => parse(read(`.sdks/${name}`)))
+    .map(({title, language, packages}) => {
+      const {source, declares} = languages[language]
+      const sources = packages.flatMap(path => (source(path) ? [path] : files(path, source)))
+      return [title, {sources, declares}]
+    }),
+)
 
 /** The consistency table: its header's SDK columns and each concept's cells. */
 function table() {

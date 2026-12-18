@@ -1,0 +1,6 @@
+{
+  // How VS Code starts the notes server in this repository.
+  "servers": {
+    "notes": {"type": "stdio", "command": "node", "args": ["${workspaceFolder}/server.mjs"]},
+  },
+}

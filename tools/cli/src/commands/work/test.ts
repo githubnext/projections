@@ -103,6 +103,9 @@ function goTest(unit: Unit, filter: string | undefined): Run {
   }
 }
 
+/** The target that runs the extractor SDKs' conformance suite (tools/scripts/sdk-conformance.mjs). */
+export const SDK_CONFORMANCE = 'sdk-conformance'
+
 /**
  * A .NET solution's tests (dotnet test on Microsoft.Testing.Platform, which its global.json selects), restored with its
  * lock files enforced, the test methods whose name contains `filter` when there is one.
@@ -140,6 +143,19 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
   let targets: Unit[] | undefined
   if (options.coverage && !options.target && !options.affected && options.since === undefined) {
     targets = units.filter(unit => unit.path.startsWith(COVERED_BY_DEFAULT))
+  }
+  if (options.target === SDK_CONFORMANCE) {
+    // The extractor SDKs' shared conformance suite: one runner, a driver per SDK (.sdks/).
+    // The runner's own tests first, then the runner.
+    const tests = ['node', '--test', 'tools/scripts/sdk-conformance/ratchet.test.mjs']
+    const argv = ['node', 'tools/scripts/sdk-conformance.mjs', ...(filter === undefined ? [] : ['--filter', filter])]
+    return {
+      runs: [
+        {target: SDK_CONFORMANCE, command: {argv: tests}},
+        {target: SDK_CONFORMANCE, command: {argv}},
+      ],
+      notes,
+    }
   }
   if (options.target) {
     const unit = findUnit(units, options.target)

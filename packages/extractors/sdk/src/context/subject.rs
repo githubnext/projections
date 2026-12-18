@@ -1,7 +1,9 @@
 //! The anchors of an extraction's subject, and the `presence` they give it.
 
 use super::Context;
-use anyhow::{Result, ensure};
+use crate::contract::messages;
+use crate::say::{quoted, say};
+use anyhow::{Result, bail, ensure};
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
 
@@ -25,6 +27,19 @@ impl Context {
     /// when any exists. Check auxiliary inputs, whose absence leaves the
     /// subject in place, with [`Context::input_exists`].
     pub fn subject_exists(&self, relative: &str) -> Result<bool> {
+        let name = anchor_name(relative, false)?;
+        // An anchor may leave the project (`..`) but not the repository.
+        let outside = || say(messages::ANCHOR_OUTSIDE_PROJECT, &[("anchor", &quoted(&Value::from(relative)))]);
+        let path = self.repository_path(&name).map_err(|_| anyhow::anyhow!(outside()))?;
+        // An anchor outside a declared scope is an error, not absence: the revision's files there aren't listed.
+        if let (Some(scope), false) = (self.scope(), name.is_empty()) {
+            if !scope.iter().any(|entry| path == *entry || path.starts_with(&format!("{entry}/"))) {
+                bail!(say(
+                    messages::ANCHOR_OUTSIDE_SCOPE,
+                    &[("anchor", &quoted(&Value::from(path))), ("scope", &scope.join(", "))]
+                ));
+            }
+        }
         let exists = self.exists(relative)?;
         self.subject_found(relative, exists);
         Ok(exists)
@@ -47,8 +62,7 @@ impl Context {
     /// [`crate::glob`]): whether it matches one of `files`, as the extractor
     /// lists them. One that matches none is recorded as a missing input.
     pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool> {
-        let pattern = pattern.trim_start_matches("./").trim_end_matches('/');
-        ensure!(!pattern.is_empty(), "An anchor of the subject is a nonempty project-relative glob");
+        let pattern = &anchor_name(pattern, true)?;
         let glob = crate::glob(pattern)?;
         let matches = files.iter().any(|file| glob.is_match(file));
         self.subject_found(pattern, matches);
@@ -102,9 +116,10 @@ impl Context {
                     .any(|key| object.get(*key).and_then(Value::as_array).is_some_and(|items| !items.is_empty()));
                 ensure!(
                     !items,
-                    "{} found none of its subject ({}) but returned items; return none when its subject is absent",
-                    self.extractor,
-                    subject.missing.iter().cloned().collect::<Vec<_>>().join(", ")
+                    say(
+                        messages::SUBJECT_ABSENT_WITH_ITEMS,
+                        &[("missing", &subject.missing.iter().cloned().collect::<Vec<_>>().join(", "))]
+                    )
                 );
             }
             let presence = if subject.found { "present" } else { "absent" };
@@ -112,4 +127,28 @@ impl Context {
         }
         Ok(())
     }
+}
+
+/// An anchor as the extraction names it: without a leading `./` or a trailing `/`; `""` for the project itself, which
+/// only a path anchor (`glob` false) may name, as `""` itself. One that is blank otherwise, or absolute, is an error; a
+/// path anchor may leave the project with `..`, but not the repository, which [`Context::subject_exists`] checks.
+fn anchor_name(anchor: &str, glob: bool) -> Result<String> {
+    if anchor.is_empty() && !glob {
+        return Ok(String::new());
+    }
+    let invalid = || say(messages::ANCHOR_INVALID, &[("anchor", &quoted(&Value::from(anchor)))]);
+    ensure!(!anchor.trim().is_empty(), invalid());
+    if anchor.starts_with('/') {
+        bail!(say(messages::ANCHOR_OUTSIDE_PROJECT, &[("anchor", &quoted(&Value::from(anchor)))]));
+    }
+    let mut name = anchor;
+    while let Some(rest) = name.strip_prefix("./") {
+        name = rest;
+    }
+    let name = name.trim_end_matches('/');
+    if name.is_empty() || name == "." {
+        ensure!(!glob, invalid());
+        return Ok(String::new());
+    }
+    Ok(name.to_owned())
 }

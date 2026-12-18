@@ -13,11 +13,12 @@ and never decide whether CI passes.
 
 The rules are each ecosystem's official ones, reproduced over the contract facts
 the `dotnet-public-api`, `typescript-public-api`, `rust-public-api` and
-`go-public-api` extractors read from the compiler, and `graphql-schema` reads
-from a GraphQL schema. The facts are language-neutral (`data.contract`, defined
-by the [`api/v0` schema](../../../docs/reference/schemas/api.md#contract) and
-checked by the Engine); each ecosystem's rules also read the few facts only they
-need, in `contract.native`:
+`go-public-api` extractors read from the compiler, `graphql-schema` reads from a
+GraphQL schema, and, for an MCP server's surface (`mcp-server`), how a client
+calls it. The facts are language-neutral (`data.contract`, defined by the
+[`api/v0` schema](../../../docs/reference/schemas/api.md#contract) and checked
+by the Engine); each ecosystem's rules also read the few facts only they need,
+in `contract.native`:
 
 | `metadata.ecosystem` | Rules                                                                          |
 | -------------------- | ------------------------------------------------------------------------------ |
@@ -26,6 +27,7 @@ need, in `contract.native`:
 | `rust`               | The Cargo SemVer reference, which cargo-semver-checks implements               |
 | `go`                 | apidiff's documented rules                                                     |
 | `graphql`            | graphql-js's `findBreakingChanges` and `findDangerousChanges`                  |
+| `mcp`                | MCP clients' calls by name, with JSON Schema types compared by assignability   |
 
 Why the official tools aren't invoked, exactly which rules are reproduced, and
 what is `unknown` are in the
@@ -48,10 +50,11 @@ named:
 ```
 
 `projections explore` proposes every `go-public-api`, `dotnet-public-api`,
-`typescript-public-api`, `rust-public-api` and `graphql-schema` projection with
-it, and `projections adopt` writes it into the definition, so the definition
-shows which comparator applies. The CLI embeds the file, so its rule fixes reach
-every repository with the next CLI, with no copy to fall behind.
+`typescript-public-api`, `rust-public-api`, `graphql-schema` and `mcp-server`
+projection with it, and `projections adopt` writes it into the definition, so
+the definition shows which comparator applies. The CLI embeds the file, so its
+rule fixes reach every repository with the next CLI, with no copy to fall
+behind.
 
 `options.ecosystem` selects a rule set when the extractions don't declare
 `metadata.ecosystem`, for example for a custom extractor that writes the same

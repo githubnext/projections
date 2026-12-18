@@ -27,6 +27,334 @@ pub const RETRY_APART: &str = "retry-apart"
 The code of a failure's first diagnostic (`failure.first.code`) asking the runner to run the extractor again,
 reading apart.
 
+### `contract::DEFAULT_SCHEMA`
+
+```rust
+pub const DEFAULT_SCHEMA: &str = "graph/v0"
+```
+
+The domain schema an extraction declares unless it names another: the general one.
+
+### `contract::DEFAULT_STDOUT`
+
+```rust
+pub const DEFAULT_STDOUT: usize = _
+```
+
+What a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write.
+
+### `contract::MAX_BASIS_PART_BYTES`
+
+```rust
+pub const MAX_BASIS_PART_BYTES: usize = 256
+```
+
+The longest value of one basis part, in UTF-8 bytes.
+
+### `contract::MAX_BASIS_PARTS`
+
+```rust
+pub const MAX_BASIS_PARTS: usize = 16
+```
+
+The most named parts one generated value's basis may have.
+
+### `contract::MAX_ERROR_BYTES`
+
+```rust
+pub const MAX_ERROR_BYTES: usize = _
+```
+
+The most of an extractor's error its entry point writes to stderr, well inside the runner's 64 KiB bound.
+
+### `contract::MAX_REQUEST_BYTES`
+
+```rust
+pub const MAX_REQUEST_BYTES: usize = _
+```
+
+The largest request an extractor reads, apart from its upstream extractions.
+
+### `contract::MAX_STDERR`
+
+```rust
+pub const MAX_STDERR: usize = _
+```
+
+How much of a tool's stderr is kept: its end, as a build's warnings can run far longer.
+
+### `contract::MAX_STDOUT`
+
+```rust
+pub const MAX_STDOUT: usize = _
+```
+
+The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow.
+
+### `contract::MAX_UPSTREAM_BYTES`
+
+```rust
+pub const MAX_UPSTREAM_BYTES: usize = _
+```
+
+Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.
+
+### `contract::MAX_WARNINGS`
+
+```rust
+pub const MAX_WARNINGS: usize = 20
+```
+
+The most warnings one extraction reports; the rest are dropped.
+
+### `contract::messages::ANCHOR_INVALID`
+
+```rust
+pub const ANCHOR_INVALID: &str = "An anchor of the subject is a nonempty project-relative path or glob, not {anchor}"
+```
+
+Said when a subject anchor is empty or not a path.
+
+### `contract::messages::ANCHOR_OUTSIDE_PROJECT`
+
+```rust
+pub const ANCHOR_OUTSIDE_PROJECT: &str = "The anchor {anchor} isn't within the project; name it relative to the project"
+```
+
+Said when a subject anchor leaves the project.
+
+### `contract::messages::ANCHOR_OUTSIDE_SCOPE`
+
+```rust
+pub const ANCHOR_OUTSIDE_SCOPE: &str = "The anchor {anchor} is outside the declared scope ({scope}); declare it in the definition's scope"
+```
+
+Said when a subject anchor is outside the definition's declared scope.
+
+### `contract::messages::BASIS_PART_COUNT`
+
+```rust
+pub const BASIS_PART_COUNT: &str = "A basis has 1 to {maxBasisParts} parts, not {count}"
+```
+
+Said when a basis has no parts, or too many.
+
+### `contract::messages::BASIS_PART_NAME`
+
+```rust
+pub const BASIS_PART_NAME: &str = "Basis part {name}: a letter, then up to 63 letters, digits, _ or -"
+```
+
+Said when a basis part's name is not a letter, then up to 63 letters, digits, `_` or `-`.
+
+### `contract::messages::BASIS_VERBATIM_PART`
+
+```rust
+pub const BASIS_VERBATIM_PART: &str = "Basis part {name} is kept verbatim, so it must be a nonempty string of at most {maxBasisPartBytes} bytes"
+```
+
+Said when a basis part kept verbatim is not a nonempty string of at most the limit.
+
+### `contract::messages::DIAGNOSTIC_FIELD_NOT_POSITIVE`
+
+```rust
+pub const DIAGNOSTIC_FIELD_NOT_POSITIVE: &str = "{label}'s {field} must be a whole number from 1, not {value}"
+```
+
+Said when a diagnostic's line or column is not a whole number from 1.
+
+### `contract::messages::DIAGNOSTIC_FIELD_NOT_STRING`
+
+```rust
+pub const DIAGNOSTIC_FIELD_NOT_STRING: &str = "{label}'s {field} must be a string, not {value}"
+```
+
+Said when a diagnostic's path or code is not a string.
+
+### `contract::messages::DIAGNOSTIC_NEEDS_MESSAGE`
+
+```rust
+pub const DIAGNOSTIC_NEEDS_MESSAGE: &str = "{label} needs a message, a nonempty string, not {message}"
+```
+
+Said when a diagnostic's message is not a nonempty string.
+
+### `contract::messages::DIAGNOSTIC_NOT_OBJECT`
+
+```rust
+pub const DIAGNOSTIC_NOT_OBJECT: &str = "{label} must be a string or an object with a message, not {kind}"
+```
+
+Said when a warning or failure detail is neither a message nor an object with one.
+
+### `contract::messages::DUPLICATE_ID`
+
+```rust
+pub const DUPLICATE_ID: &str = "Two items have the id {id}; entities and relationships share one set of IDs"
+```
+
+Said when two items share an ID.
+
+### `contract::messages::EXTRACTION_UNKNOWN_FIELD`
+
+```rust
+pub const EXTRACTION_UNKNOWN_FIELD: &str = "An extraction has no field {field}; besides its entities and relationships it may have {fields}"
+```
+
+Said when the extraction has a field the protocol does not define.
+
+### `contract::messages::FAIL_NEEDS_SUMMARY`
+
+```rust
+pub const FAIL_NEEDS_SUMMARY: &str = "{function} needs a summary, a nonempty string, not {summary}"
+```
+
+Said when a failure's summary is not a nonempty string.
+
+### `contract::messages::FILE_LIST_NOT_PATHS`
+
+```rust
+pub const FILE_LIST_NOT_PATHS: &str = "The revision's file list {file} is not an array of paths"
+```
+
+Said when the runner's listing of the revision's files is not a JSON array of strings.
+
+### `contract::messages::ITEM_ID_NOT_STRING`
+
+```rust
+pub const ITEM_ID_NOT_STRING: &str = "{item}'s id must be a nonempty string, not {id}"
+```
+
+Said when an item's ID is not a nonempty string.
+
+### `contract::messages::ITEM_KEY_MISMATCH`
+
+```rust
+pub const ITEM_KEY_MISMATCH: &str = "{field}[{key}] has the id {id}; give it its key's, or none"
+```
+
+Said when an item keyed by ID has another ID of its own.
+
+### `contract::messages::ITEM_NEEDS_FIELD`
+
+```rust
+pub const ITEM_NEEDS_FIELD: &str = "The {item} {id} needs {field}, a string"
+```
+
+Said when an item lacks a field its kind of item needs, or has one that is not a string.
+
+### `contract::messages::ITEM_NO_ID`
+
+```rust
+pub const ITEM_NO_ID: &str = "{field}[{index}] has no id"
+```
+
+Said when an item in a list has no ID.
+
+### `contract::messages::ITEM_NOT_OBJECT`
+
+```rust
+pub const ITEM_NOT_OBJECT: &str = "{field}[{key}] is {kind}, not an object"
+```
+
+Said when an item is not an object.
+
+### `contract::messages::ITEMS_NOT_COLLECTION`
+
+```rust
+pub const ITEMS_NOT_COLLECTION: &str = "{field} must be an array of objects, or an object of them keyed by ID, not {kind}"
+```
+
+Said when entities or relationships are neither a list nor a map keyed by ID.
+
+### `contract::messages::NO_REQUEST`
+
+```rust
+pub const NO_REQUEST: &str = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in"
+```
+
+Said when stdin is a terminal, so no runner sent a request.
+
+### `contract::messages::NO_ROOT`
+
+```rust
+pub const NO_ROOT: &str = "This request has no repository.root, so the extractor can't read the examined revision"
+```
+
+Said when the request has no repository root to read files from.
+
+### `contract::messages::REQUEST_NO_PROTOCOL_VERSION`
+
+```rust
+pub const REQUEST_NO_PROTOCOL_VERSION: &str = "The extractor request has no protocolVersion; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor"
+```
+
+Said when the request has no protocol version.
+
+### `contract::messages::REQUEST_NOT_JSON`
+
+```rust
+pub const REQUEST_NOT_JSON: &str = "The extractor request on stdin is not JSON: {error}"
+```
+
+Said when the request is not JSON.
+
+### `contract::messages::REQUEST_NOT_OBJECT`
+
+```rust
+pub const REQUEST_NOT_OBJECT: &str = "The extractor request on stdin is not a JSON object"
+```
+
+Said when the request is JSON but not an object.
+
+### `contract::messages::REQUEST_PROTOCOL_VERSION`
+
+```rust
+pub const REQUEST_PROTOCOL_VERSION: &str = "The extractor request has protocolVersion {version}; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor"
+```
+
+Said when the request speaks another protocol version.
+
+### `contract::messages::RESULT_WRITTEN_TWICE`
+
+```rust
+pub const RESULT_WRITTEN_TWICE: &str = "{function} already wrote this extractor's extraction; call it once, with everything"
+```
+
+Said when the extraction was written a second time.
+
+### `contract::messages::SCHEMA_NOT_DOMAIN`
+
+```rust
+pub const SCHEMA_NOT_DOMAIN: &str = "schema must name a domain schema, such as {defaultSchema}, not {schema}"
+```
+
+Said when the extraction names something other than a domain schema.
+
+### `contract::messages::SUBJECT_ABSENT_WITH_ITEMS`
+
+```rust
+pub const SUBJECT_ABSENT_WITH_ITEMS: &str = "None of the extractor's subject exists at the revision ({missing}), but its extraction has items; return none when its subject is absent"
+```
+
+Said when no subject anchor exists, and the extraction has items.
+
+### `contract::messages::TOKENS_NEED_ESTIMATOR`
+
+```rust
+pub const TOKENS_NEED_ESTIMATOR: &str = "{function} needs the definition to name a token estimator: add \"tokens\": {\"estimator\": \"1\"} to it"
+```
+
+Said when tokens were estimated with the definition's estimator, and the definition names none.
+
+### `contract::PROTOCOL_VERSION`
+
+```rust
+pub const PROTOCOL_VERSION: usize = 0
+```
+
+The extractor protocol's version, of requests and extractions.
+
 ### `database::FOREIGN_KEY`
 
 ```rust
@@ -43,22 +371,6 @@ pub const PRIMARY_KEY: &str = "primary-key"
 
 A constraint's `type` for a primary key.
 
-### `DEFAULT_SCHEMA`
-
-```rust
-pub const DEFAULT_SCHEMA: &str = "graph/v0"
-```
-
-The domain schema an extraction declares unless it names another: the general one.
-
-### `DEFAULT_STDOUT`
-
-```rust
-pub const DEFAULT_STDOUT: usize = _
-```
-
-What a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write.
-
 ### `EXTRACTOR_CACHE`
 
 ```rust
@@ -67,70 +379,6 @@ pub const EXTRACTOR_CACHE: &str = "PROJECTIONS_EXTRACTOR_CACHE"
 
 The variable naming a custom extractor's own cache directory for its projection, the request's
 `cache.directory`: kept across runs and revisions for what it builds and downloads, never its extractions.
-
-### `MAX_BASIS_PART_BYTES`
-
-```rust
-pub const MAX_BASIS_PART_BYTES: usize = 256
-```
-
-The longest value of one basis part, in UTF-8 bytes.
-
-### `MAX_BASIS_PARTS`
-
-```rust
-pub const MAX_BASIS_PARTS: usize = 16
-```
-
-The most named parts one generated value's basis may have.
-
-### `MAX_REQUEST_BYTES`
-
-```rust
-pub const MAX_REQUEST_BYTES: usize = _
-```
-
-The largest request an extractor reads, apart from its upstream extractions.
-
-### `MAX_STDERR`
-
-```rust
-pub const MAX_STDERR: usize = _
-```
-
-How much of a tool's stderr is kept: its end, as a build's warnings can run far longer.
-
-### `MAX_STDOUT`
-
-```rust
-pub const MAX_STDOUT: usize = _
-```
-
-The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow.
-
-### `MAX_UPSTREAM_BYTES`
-
-```rust
-pub const MAX_UPSTREAM_BYTES: usize = _
-```
-
-Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.
-
-### `MAX_WARNINGS`
-
-```rust
-pub const MAX_WARNINGS: usize = 20
-```
-
-The most warnings one extraction reports; the rest are dropped.
-
-### `PROTOCOL_VERSION`
-
-```rust
-pub const PROTOCOL_VERSION: usize = 0
-```
-
-The extractor protocol's version, of requests and extractions.
 
 ### `TOOLCHAIN_CACHES`
 
@@ -944,6 +1192,71 @@ out of time says which part it was reading.
 | `RETRY_APART` | `pub const RETRY_APART: &str = "retry-apart"` | The code of a failure's first diagnostic (`failure.first.code`) asking the runner to run the extractor again, reading apart. |
 | `without_announcements` | `pub fn without_announcements(stderr: &str) -> String` | `stderr` without the lines announcing parts (`announce_part`): progress, never a reason a run failed. |
 
+### `contract`
+
+```rust
+pub mod contract
+```
+
+The extractor SDK contract's constants and limits, which every SDK shares
+(packages/schemas/fixtures/sdk/contract.json).
+
+| Member | Signature | Description |
+|---|---|---|
+| `DEFAULT_SCHEMA` | `pub const DEFAULT_SCHEMA: &str = "graph/v0"` | The domain schema an extraction declares unless it names another: the general one. |
+| `DEFAULT_STDOUT` | `pub const DEFAULT_STDOUT: usize = _` | What a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write. |
+| `MAX_BASIS_PART_BYTES` | `pub const MAX_BASIS_PART_BYTES: usize = 256` | The longest value of one basis part, in UTF-8 bytes. |
+| `MAX_BASIS_PARTS` | `pub const MAX_BASIS_PARTS: usize = 16` | The most named parts one generated value's basis may have. |
+| `MAX_ERROR_BYTES` | `pub const MAX_ERROR_BYTES: usize = _` | The most of an extractor's error its entry point writes to stderr, well inside the runner's 64 KiB bound. |
+| `MAX_REQUEST_BYTES` | `pub const MAX_REQUEST_BYTES: usize = _` | The largest request an extractor reads, apart from its upstream extractions. |
+| `MAX_STDERR` | `pub const MAX_STDERR: usize = _` | How much of a tool's stderr is kept: its end, as a build's warnings can run far longer. |
+| `MAX_STDOUT` | `pub const MAX_STDOUT: usize = _` | The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow. |
+| `MAX_UPSTREAM_BYTES` | `pub const MAX_UPSTREAM_BYTES: usize = _` | Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be. |
+| `MAX_WARNINGS` | `pub const MAX_WARNINGS: usize = 20` | The most warnings one extraction reports; the rest are dropped. |
+| `messages` | `pub mod messages` | The shared protocol messages, each with `{placeholder}`s the SDK fills. |
+| `PROTOCOL_VERSION` | `pub const PROTOCOL_VERSION: usize = 0` | The extractor protocol's version, of requests and extractions. |
+
+### `contract::messages`
+
+```rust
+pub mod messages
+```
+
+The shared protocol messages, each with `{placeholder}`s the SDK fills.
+
+| Member | Signature | Description |
+|---|---|---|
+| `ANCHOR_INVALID` | `pub const ANCHOR_INVALID: &str = "An anchor of the subject is a nonempty project-relative path or glob, not {anchor}"` | Said when a subject anchor is empty or not a path. |
+| `ANCHOR_OUTSIDE_PROJECT` | `pub const ANCHOR_OUTSIDE_PROJECT: &str = "The anchor {anchor} isn't within the project; name it relative to the project"` | Said when a subject anchor leaves the project. |
+| `ANCHOR_OUTSIDE_SCOPE` | `pub const ANCHOR_OUTSIDE_SCOPE: &str = "The anchor {anchor} is outside the declared scope ({scope}); declare it in the definition's scope"` | Said when a subject anchor is outside the definition's declared scope. |
+| `BASIS_PART_COUNT` | `pub const BASIS_PART_COUNT: &str = "A basis has 1 to {maxBasisParts} parts, not {count}"` | Said when a basis has no parts, or too many. |
+| `BASIS_PART_NAME` | `pub const BASIS_PART_NAME: &str = "Basis part {name}: a letter, then up to 63 letters, digits, _ or -"` | Said when a basis part's name is not a letter, then up to 63 letters, digits, `_` or `-`. |
+| `BASIS_VERBATIM_PART` | `pub const BASIS_VERBATIM_PART: &str = "Basis part {name} is kept verbatim, so it must be a nonempty string of at most {maxBasisPartBytes} bytes"` | Said when a basis part kept verbatim is not a nonempty string of at most the limit. |
+| `DIAGNOSTIC_FIELD_NOT_POSITIVE` | `pub const DIAGNOSTIC_FIELD_NOT_POSITIVE: &str = "{label}'s {field} must be a whole number from 1, not {value}"` | Said when a diagnostic's line or column is not a whole number from 1. |
+| `DIAGNOSTIC_FIELD_NOT_STRING` | `pub const DIAGNOSTIC_FIELD_NOT_STRING: &str = "{label}'s {field} must be a string, not {value}"` | Said when a diagnostic's path or code is not a string. |
+| `DIAGNOSTIC_NEEDS_MESSAGE` | `pub const DIAGNOSTIC_NEEDS_MESSAGE: &str = "{label} needs a message, a nonempty string, not {message}"` | Said when a diagnostic's message is not a nonempty string. |
+| `DIAGNOSTIC_NOT_OBJECT` | `pub const DIAGNOSTIC_NOT_OBJECT: &str = "{label} must be a string or an object with a message, not {kind}"` | Said when a warning or failure detail is neither a message nor an object with one. |
+| `DUPLICATE_ID` | `pub const DUPLICATE_ID: &str = "Two items have the id {id}; entities and relationships share one set of IDs"` | Said when two items share an ID. |
+| `EXTRACTION_UNKNOWN_FIELD` | `pub const EXTRACTION_UNKNOWN_FIELD: &str = "An extraction has no field {field}; besides its entities and relationships it may have {fields}"` | Said when the extraction has a field the protocol does not define. |
+| `FAIL_NEEDS_SUMMARY` | `pub const FAIL_NEEDS_SUMMARY: &str = "{function} needs a summary, a nonempty string, not {summary}"` | Said when a failure's summary is not a nonempty string. |
+| `FILE_LIST_NOT_PATHS` | `pub const FILE_LIST_NOT_PATHS: &str = "The revision's file list {file} is not an array of paths"` | Said when the runner's listing of the revision's files is not a JSON array of strings. |
+| `ITEM_ID_NOT_STRING` | `pub const ITEM_ID_NOT_STRING: &str = "{item}'s id must be a nonempty string, not {id}"` | Said when an item's ID is not a nonempty string. |
+| `ITEM_KEY_MISMATCH` | `pub const ITEM_KEY_MISMATCH: &str = "{field}[{key}] has the id {id}; give it its key's, or none"` | Said when an item keyed by ID has another ID of its own. |
+| `ITEM_NEEDS_FIELD` | `pub const ITEM_NEEDS_FIELD: &str = "The {item} {id} needs {field}, a string"` | Said when an item lacks a field its kind of item needs, or has one that is not a string. |
+| `ITEM_NO_ID` | `pub const ITEM_NO_ID: &str = "{field}[{index}] has no id"` | Said when an item in a list has no ID. |
+| `ITEM_NOT_OBJECT` | `pub const ITEM_NOT_OBJECT: &str = "{field}[{key}] is {kind}, not an object"` | Said when an item is not an object. |
+| `ITEMS_NOT_COLLECTION` | `pub const ITEMS_NOT_COLLECTION: &str = "{field} must be an array of objects, or an object of them keyed by ID, not {kind}"` | Said when entities or relationships are neither a list nor a map keyed by ID. |
+| `NO_REQUEST` | `pub const NO_REQUEST: &str = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in"` | Said when stdin is a terminal, so no runner sent a request. |
+| `NO_ROOT` | `pub const NO_ROOT: &str = "This request has no repository.root, so the extractor can't read the examined revision"` | Said when the request has no repository root to read files from. |
+| `REQUEST_NO_PROTOCOL_VERSION` | `pub const REQUEST_NO_PROTOCOL_VERSION: &str = "The extractor request has no protocolVersion; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor"` | Said when the request has no protocol version. |
+| `REQUEST_NOT_JSON` | `pub const REQUEST_NOT_JSON: &str = "The extractor request on stdin is not JSON: {error}"` | Said when the request is not JSON. |
+| `REQUEST_NOT_OBJECT` | `pub const REQUEST_NOT_OBJECT: &str = "The extractor request on stdin is not a JSON object"` | Said when the request is JSON but not an object. |
+| `REQUEST_PROTOCOL_VERSION` | `pub const REQUEST_PROTOCOL_VERSION: &str = "The extractor request has protocolVersion {version}; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor"` | Said when the request speaks another protocol version. |
+| `RESULT_WRITTEN_TWICE` | `pub const RESULT_WRITTEN_TWICE: &str = "{function} already wrote this extractor's extraction; call it once, with everything"` | Said when the extraction was written a second time. |
+| `SCHEMA_NOT_DOMAIN` | `pub const SCHEMA_NOT_DOMAIN: &str = "schema must name a domain schema, such as {defaultSchema}, not {schema}"` | Said when the extraction names something other than a domain schema. |
+| `SUBJECT_ABSENT_WITH_ITEMS` | `pub const SUBJECT_ABSENT_WITH_ITEMS: &str = "None of the extractor's subject exists at the revision ({missing}), but its extraction has items; return none when its subject is absent"` | Said when no subject anchor exists, and the extraction has items. |
+| `TOKENS_NEED_ESTIMATOR` | `pub const TOKENS_NEED_ESTIMATOR: &str = "{function} needs the definition to name a token estimator: add \"tokens\": {\"estimator\": \"1\"} to it"` | Said when tokens were estimated with the definition's estimator, and the definition names none. |
+
 ### `database`
 
 ```rust
@@ -1008,6 +1321,22 @@ assert!(relationships.iter().any(|relationship| relationship["kind"] == "foreign
 | `PRIMARY_KEY` | `pub const PRIMARY_KEY: &str = "primary-key"` | A constraint's `type` for a primary key. |
 | `Table` | `pub trait Table` | A table as its constraints see it: its ID, and whether it has a column. A constraint constrains, and a foreign key links, only the columns their tables have. |
 
+### `DEFAULT_SCHEMA`
+
+```rust
+pub use projections_extractor_sdk::contract::DEFAULT_SCHEMA;
+```
+
+The domain schema an extraction declares unless it names another: the general one.
+
+### `DEFAULT_STDOUT`
+
+```rust
+pub use projections_extractor_sdk::contract::DEFAULT_STDOUT;
+```
+
+What a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write.
+
 ### `estimate_tokens`
 
 ```rust
@@ -1025,6 +1354,70 @@ pub use projections_tokens::latest;
 
 Token estimates, from the reference estimator: `estimate_tokens(text, version, family)`, the versions it ships and
 the newest of them. `Context::estimate_tokens` takes the version from the definition's `tokens`.
+
+### `MAX_BASIS_PART_BYTES`
+
+```rust
+pub use projections_extractor_sdk::contract::MAX_BASIS_PART_BYTES;
+```
+
+The longest value of one basis part, in UTF-8 bytes.
+
+### `MAX_BASIS_PARTS`
+
+```rust
+pub use projections_extractor_sdk::contract::MAX_BASIS_PARTS;
+```
+
+The most named parts one generated value's basis may have.
+
+### `MAX_REQUEST_BYTES`
+
+```rust
+pub use projections_extractor_sdk::contract::MAX_REQUEST_BYTES;
+```
+
+The largest request an extractor reads, apart from its upstream extractions.
+
+### `MAX_STDERR`
+
+```rust
+pub use projections_extractor_sdk::contract::MAX_STDERR;
+```
+
+How much of a tool's stderr is kept: its end, as a build's warnings can run far longer.
+
+### `MAX_STDOUT`
+
+```rust
+pub use projections_extractor_sdk::contract::MAX_STDOUT;
+```
+
+The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow.
+
+### `MAX_UPSTREAM_BYTES`
+
+```rust
+pub use projections_extractor_sdk::contract::MAX_UPSTREAM_BYTES;
+```
+
+Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.
+
+### `MAX_WARNINGS`
+
+```rust
+pub use projections_extractor_sdk::contract::MAX_WARNINGS;
+```
+
+The most warnings one extraction reports; the rest are dropped.
+
+### `PROTOCOL_VERSION`
+
+```rust
+pub use projections_extractor_sdk::contract::PROTOCOL_VERSION;
+```
+
+The extractor protocol's version, of requests and extractions.
 
 ### `redaction`
 

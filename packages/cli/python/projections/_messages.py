@@ -12,7 +12,7 @@ def _say(name, **values):
     return re.sub(r"\{([a-zA-Z]+)\}", lambda match: str(values[match[1]]) if match[1] in values else match[0], MESSAGES[name])
 
 
-# Messages name values in JSON's terms, as the JavaScript helpers' do (packages/schemas/fixtures/extractor-helpers.json).
+# Messages name values in JSON's terms, as the JavaScript helpers' do (packages/schemas/fixtures/sdk/protocol.json).
 def _quoted(value):
     try:
         return json.dumps(value, ensure_ascii=False)

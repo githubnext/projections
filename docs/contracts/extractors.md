@@ -242,7 +242,7 @@ leaving every other import untouched. Because ES modules don't search
 such as `npx tsx` import it. Run `projections __node-require` to print the
 preload script's path when running an extractor by hand. Both the Python and
 Node modules share the same behavior and error messages, enforced by
-`packages/schemas/fixtures/extractor-helpers.json`. The
+`packages/schemas/fixtures/sdk/protocol.json`. The
 [Go extractor SDK](../../packages/extractors/sdk-go/README.md), a Go module an
 extractor depends on rather than one the runner injects, runs the same cases.
 
@@ -371,14 +371,11 @@ runner provides), Rust (`projections-extractor-sdk`) and Go
 (`packages/extractors/sdk-go`), and expects more. They differ only where a
 language's idioms require it, so an extractor reads the same in each. Names
 follow TypeScript's, in each language's case: Python and Rust use snake_case,
-and Go's exported names are capitalized. Messages use the same words. The
-TypeScript, Python and Go SDKs all run the same cases,
-[`extractor-helpers.json`](../../packages/schemas/fixtures/extractor-helpers.json),
-and the Rust SDK checks the `missingInputs` and `presence` that
-`Context::finish` adds against every case that writes an extraction. Each adds
-the inputs it records as missing to those an extractor gives, as one set in byte
-order, and leaves a `missingInputs` that isn't an array of strings for the
-runner to report.
+and Go's exported names are capitalized. Messages use the same words, the SDK
+contract's shared messages, and every SDK runs the same cases
+([conformance](#conformance)). Each adds the inputs it records as missing to
+those an extractor gives, as one set in byte order, and leaves a `missingInputs`
+that isn't an array of strings for the runner to report.
 
 Swift has no extractor SDK yet. Its `projections init` starter speaks the
 protocol directly: it decodes the request and encodes the extraction with
@@ -442,12 +439,60 @@ Where a name differs beyond case, the language requires it. In Go, `NewBasis`,
 `fail()` exits. `Generate` is a function because Go methods can't take type
 parameters. `Request.Finish` (Rust's `Context::finish`) is a separate step
 because Go keeps the subject checks on the request rather than in package state;
-`Main` applies it. A new SDK adds a column to the contract, its sources in the
-test, and case runners for `extractor-helpers.json` and the token estimator's
-[`token-estimates.json`](../../packages/schemas/fixtures/token-estimates.json).
-Rust's token helpers are the reference estimator's own
+`Main` applies it. A new SDK adds a column to the contract, a file to `.sdks/`
+and a conformance driver. Rust's token helpers are the reference estimator's own
 ([`projections-tokens`](../../packages/tokens/README.md)); the others port it,
 with every version's weight table, and must give its answers exactly.
+
+## Conformance
+
+One suite holds every SDK to the contract. Its cases are shared, in
+`packages/schemas/fixtures/sdk/`, and grouped in families, and its families in
+tiers ([`contract.json`](../../packages/schemas/fixtures/sdk/contract.json)
+lists both):
+
+<!-- generated: sdk-tiers -->
+<!-- prettier-ignore -->
+| Tier | Families |
+|---|---|
+| `core` (required) | `protocol`, `round-trip`, `contract` |
+| `paths-and-processes` | — none yet |
+| `generated-values` | — none yet |
+| `tokens` | `tokens` |
+| `decomposition` | — none yet |
+| `redaction` | — none yet |
+
+<!-- end generated: sdk-tiers -->
+
+- **`protocol`**: a request (or text) and a revision. A case reads the request,
+  then answers accessors, checks the subject's anchors, reports warnings and
+  fails or writes an extraction, and expects the values, the failure report or
+  the shared message.
+- **`round-trip`**: a request or an extraction that uses every property. The SDK
+  decodes it into its types and encodes it, unchanged.
+- **`contract`**: each of the contract's constants, by name. The SDK answers the
+  value it uses.
+- **`tokens`**: the token estimator's cases
+  ([`token-estimates.json`](../../packages/schemas/fixtures/token-estimates.json)).
+
+Each SDK declares itself in `.sdks/<language>.yaml`: its packages, its
+conformance driver, and the tiers it implements. `core` is always required, and
+an SDK ships once it passes `core`. A driver is a small program that reads one
+case on stdin, `{"family": "protocol", "case": {…}}`, and writes `{"value": …}`
+or `{"error": "…"}` on stdout. The runner,
+`npm run tools -- test sdk-conformance`, builds each driver, runs every case of
+the families of the tiers the SDK declares, and compares the answers with what
+each case expects. Before it runs a `protocol` case, it writes the case's files
+to a fresh directory, which then replaces the root the request names.
+
+A case an SDK doesn't run is a gap, declared with its reason in
+[`gaps.json`](../../packages/schemas/fixtures/sdk/gaps.json): a value its types
+rule out (Go's `Extraction.Entities` is a slice), or behavior it leaves to the
+Engine. A gap for a case that no longer exists fails, and the file's `ceiling`
+is the number of gaps. A gap can only be removed: the runner compares the gaps
+with the base revision's (the branch a pull request targets), and a gap for a
+case an SDK ran there fails. Only a new case, family, tier or SDK may come with
+gaps.
 
 ## Built-in extractors
 

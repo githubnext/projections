@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Extractor SDKs (internal)",
+  "description": "Generated from packages/schemas/src/repository; internal and unversioned, never published. Validates .sdks/*.yaml (see .dollarlint.toml).",
+  "type": "object",
+  "required": ["language", "title", "root", "packages", "driver", "tiers"],
+  "properties": {
+    "language": {"enum": ["typescript", "python", "rust", "go"]},
+    "title": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "root": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^/\\\\][^\\\\]*$",
+      "description": "A repository-relative path."
+    },
+    "packages": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[^/\\\\][^\\\\]*$",
+        "description": "A repository-relative path."
+      },
+      "minItems": 1,
+      "description": "The directories of the SDK's public sources."
+    },
+    "published": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "manifest": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^/\\\\][^\\\\]*$",
+      "description": "A repository-relative path."
+    },
+    "driver": {
+      "type": "object",
+      "required": ["run"],
+      "properties": {
+        "build": {
+          "type": "object",
+          "required": ["argv"],
+          "properties": {
+            "argv": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+            "cwd": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/\\\\][^\\\\]*$",
+              "description": "A repository-relative path."
+            },
+            "env": {"type": "object", "additionalProperties": {"type": "string"}}
+          },
+          "additionalProperties": false
+        },
+        "run": {
+          "type": "object",
+          "required": ["argv"],
+          "properties": {
+            "argv": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+            "cwd": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/\\\\][^\\\\]*$",
+              "description": "A repository-relative path."
+            },
+            "env": {"type": "object", "additionalProperties": {"type": "string"}}
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "tiers": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"},
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  },
+  "additionalProperties": false
+}

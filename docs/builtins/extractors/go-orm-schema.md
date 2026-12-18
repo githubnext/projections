@@ -117,6 +117,7 @@ write.
 <!-- prettier-ignore -->
 | Input | Meaning |
 |---|---|
+| `conventions` | How the ORM names the tables it derives, such as a prefix (naming.tables). |
 | `exclude` | Directories or files of Go source not to read, such as migrations that sync snapshots of tables the models already declare. |
 | `inferForeignKeys` | Set false to draw only the foreign keys GORM associations declare, without those inferred from <table>_id column names; default true. |
 | `paths` | Directories or files of Go source to read models from; otherwise every .go file but tests, vendor and testdata. |
@@ -125,14 +126,27 @@ write.
 
 ## Extending it with your conventions
 
-The built-in is composable: it is composed from the public
-[`go-orm`](../../../packages/extractors/go-orm/README.md) library. When your
-code configures a naming strategy the reader can't run, such as a GORM
-`TablePrefix` or a naming function of your own, apply it with a pass of your
-own: rename the tables the ORM named after the library reads the models. You
-write this in a small typed program, run as a custom extractor, without forking
-the built-in; it keeps every column, key and foreign key the built-in draws,
-following the renamed tables. See
+When your code configures a naming strategy the reader can't run, such as a GORM
+`TablePrefix` or a naming function of your own, state it in
+`inputs.conventions`, with no code and no `--trust`:
+
+```json
+{ "conventions": { "naming": { "tables": { "prefix": "shop_" } } } }
+```
+
+A rule is a `prefix`, `suffix` and `case`, or a CEL hook, `name`, that sees the
+Go type's name (`logical`) and the ORM's name for it (`name`). It renames the
+tables the ORM named, never one a `TableName()` names, and foreign keys follow.
+See
+[Conventions](../../../packages/extractors/go-orm-schema/README.md#conventions)
+and [the contract](../../contracts/conventions.md).
+
+For what a rule can't say, the built-in is composable: it is composed from the
+public [`go-orm`](../../../packages/extractors/go-orm/README.md) library, so a
+pass of your own renames the tables the ORM named after the library reads the
+models. You write this in a small typed program, run as a custom extractor,
+without forking the built-in; it keeps every column, key and foreign key the
+built-in draws, following the renamed tables. See
 [Extending](../../../packages/extractors/go-orm-schema/README.md#extending).
 
 ## What a comparison shows

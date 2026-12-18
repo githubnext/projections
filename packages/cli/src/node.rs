@@ -52,7 +52,7 @@ pub fn preload(argv: &[String], directory: &str, separator: char) -> Vec<String>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{collections::BTreeMap, process::Command};
+    use std::process::Command;
 
     fn argv(parts: &[&str]) -> Vec<String> {
         parts.iter().map(|part| (*part).to_owned()).collect()
@@ -125,14 +125,15 @@ mod tests {
                 std::path::MAIN_SEPARATOR,
             );
             argv[0] = node.to_string_lossy().into_owned();
-            let environment: BTreeMap<String, String> = std::env::vars()
-                .filter(|(name, _)| name == "PATH" || name == "SystemRoot")
-                .collect();
+            // Windows may list SystemRoot in a different case. Node needs it even before it loads the extractor.
+            let environment = ["PATH", "SystemRoot"]
+                .into_iter()
+                .filter_map(|name| std::env::var_os(name).map(|value| (name, value)));
             let mut child = Command::new(&argv[0])
                 .args(&argv[1..])
                 .current_dir(project.path())
                 .env_clear()
-                .envs(&environment)
+                .envs(environment)
                 .stdin(std::process::Stdio::piped())
                 .stdout(std::process::Stdio::piped())
                 .stderr(std::process::Stdio::piped())

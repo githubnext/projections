@@ -5,7 +5,6 @@
 use projections_extractor_mcp_server::collect;
 use projections_extractor_sdk::testing;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -21,7 +20,7 @@ fn goldens() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/goldens")
 }
 
-/// What collecting `root` with `inputs` makes, with `PATH` as the environment the extractor is given.
+/// What collecting `root` with `inputs` makes, with the runner's launch variables.
 fn run(root: &Path, inputs: Value, trusted: bool) -> anyhow::Result<Value> {
     let definition = json!({"id": "notes", "extractor": "mcp-server", "inputs": inputs, "tokens": {"estimator": "1"}});
     let cx = if trusted {
@@ -29,7 +28,7 @@ fn run(root: &Path, inputs: Value, trusted: bool) -> anyhow::Result<Value> {
     } else {
         testing::context(root, definition)
     };
-    let cx = cx.with_environment(BTreeMap::from([("PATH".to_owned(), std::env::var("PATH").unwrap_or_default())]));
+    let cx = cx.with_environment(testing::tool_environment());
     testing::extract(&cx, collect)
 }
 

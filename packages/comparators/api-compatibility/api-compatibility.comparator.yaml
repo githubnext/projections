@@ -2040,8 +2040,8 @@ functions:
     body: "size(items) == 0 ? 'none' : codes(items)"
   mcpAssignable:
     description: >-
-      `source ⊑ target` for JSON Schema types as far as their constituents tell: 'yes', 'no' or
-      'undecided'. An unconstrained type (`any`) accepts everything, and nothing narrower accepts
+      `source ⊑ target` for JSON Schema types (every MCP parameter has one) as far as their
+      constituents tell: 'yes', 'no' or 'undecided'. An unconstrained type (`any`) accepts everything, and nothing narrower accepts
       it; an integer is a number, an integral number literal an integer, and a literal its primitive.
     params: ['source', 'target']
     variables:
@@ -2051,7 +2051,6 @@ functions:
         expression: typescriptConstituents(target)
     body: |-
       cond({
-        source == null || target == null: 'undecided',
         textOf(source) == textOf(target): 'yes',
         variables.targets.exists(t, t.t == 'any'): 'yes',
         variables.sources.exists(c, c.t == 'any'): 'no',
@@ -2063,14 +2062,16 @@ functions:
     params: ['targets', 'c']
     body: |-
       targets.exists(t, t.t == c.t || (c.p != null && t.p == t.t && c.p == t.t)
-        || (t.t == 'integer' && c.p == 'number' && c.t != 'number' && c.t != 'integer' && mcpIntegral(c.t)))
+        || (t.t == 'integer' && c.p == 'number' && c.t != 'number' && mcpIntegral(c.t)))
   mcpIntegral:
-    description: "Whether a number literal's value is a whole number, however it's spelled (`1`, `1.0`, `1e3`)."
+    description: >-
+      Whether a number literal's value is a whole number, however it's spelled (`1`, `1.0`, `1e3`);
+      JSON has no infinite number.
     params: ['text']
     variables:
       - name: value
         expression: double(text)
-    body: 'math.isFinite(variables.value) && math.trunc(variables.value) == variables.value'
+    body: 'math.trunc(variables.value) == variables.value'
   mcpInputs:
     description: >-
       Inputs (or arguments, or variables) by name: one now required, removed, added as optional or

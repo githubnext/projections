@@ -15,6 +15,32 @@
     },
     {
       "after": [
+        "prompt:summarize"
+      ],
+      "before": [
+        "prompt:summarize"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "prompt:summarize",
+      "status": "modified",
+      "summary": "Compatible: The descriptions of its arguments changed."
+    },
+    {
+      "after": [
+        "resource-template:notes://{id}"
+      ],
+      "before": [
+        "resource-template:notes://{id}"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "resource-template:notes://{id}",
+      "status": "modified",
+      "summary": "Additive: Optional variable `rev` was added."
+    },
+    {
+      "after": [
         "resource:notes://index"
       ],
       "before": [
@@ -25,6 +51,84 @@
       "id": "resource:notes://index",
       "status": "modified",
       "summary": "Unknown: Its MIME type changed from `text/markdown` to `text/plain`."
+    },
+    {
+      "after": [
+        "resource:notes://readme"
+      ],
+      "before": [
+        "resource:notes://readme"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "resource:notes://readme",
+      "status": "modified",
+      "summary": "Compatible: Its name changed from `readme` to `README`."
+    },
+    {
+      "after": [
+        "tool:annotate"
+      ],
+      "before": [
+        "tool:annotate"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:annotate",
+      "status": "modified",
+      "summary": "Compatible: Its annotations changed from none to `readOnlyHint: true`."
+    },
+    {
+      "after": [
+        "tool:bare"
+      ],
+      "before": [
+        "tool:bare"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:bare",
+      "status": "modified",
+      "summary": "Compatible: Its description changed."
+    },
+    {
+      "after": [
+        "tool:bound"
+      ],
+      "before": [
+        "tool:bound"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:bound",
+      "status": "modified",
+      "summary": "Unknown: Input `q`'s constraints changed from `maximum: 10` to `maximum: 20`."
+    },
+    {
+      "after": [
+        "tool:document"
+      ],
+      "before": [
+        "tool:document"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:document",
+      "status": "modified",
+      "summary": "Compatible: The descriptions of its inputs changed."
+    },
+    {
+      "after": [
+        "tool:drop"
+      ],
+      "before": [
+        "tool:drop"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:drop",
+      "status": "modified",
+      "summary": "Breaking: It no longer declares structured output (`{a: integer}`); clients reading it fail."
     },
     {
       "after": [
@@ -51,6 +155,58 @@
       "id": "tool:guarded",
       "status": "modified",
       "summary": "Unknown: Its input schema changed in a way the rules don't classify."
+    },
+    {
+      "after": [
+        "tool:keep"
+      ],
+      "before": [
+        "tool:keep"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:keep",
+      "status": "modified",
+      "summary": "Compatible: Its description changed."
+    },
+    {
+      "after": [
+        "tool:loose"
+      ],
+      "before": [
+        "tool:loose"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:loose",
+      "status": "modified",
+      "summary": "Breaking: Input `r` was removed; calls passing it may fail."
+    },
+    {
+      "after": [
+        "tool:narrow"
+      ],
+      "before": [
+        "tool:narrow"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:narrow",
+      "status": "modified",
+      "summary": "Breaking: Input `a` no longer accepts `\"x\"` (now `number`); Input `b` no longer accepts `string` (now `integer`); Input `c` no longer accepts `1.5` (now `integer`)."
+    },
+    {
+      "after": [
+        "tool:nullable"
+      ],
+      "before": [
+        "tool:nullable"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:nullable",
+      "status": "modified",
+      "summary": "Additive: Input `q` now also accepts `string | null`."
     },
     {
       "after": [
@@ -93,6 +249,19 @@
     },
     {
       "after": [
+        "tool:same"
+      ],
+      "before": [
+        "tool:same"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:same",
+      "status": "modified",
+      "summary": "Compatible: Input `q` changed from `string` to `string`, which accept the same values."
+    },
+    {
+      "after": [
         "tool:scale"
       ],
       "before": [
@@ -119,6 +288,32 @@
     },
     {
       "after": [
+        "tool:shape"
+      ],
+      "before": [
+        "tool:shape"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:shape",
+      "status": "modified",
+      "summary": "Unknown: Input `q` changed from `{a: string}` to `string`."
+    },
+    {
+      "after": [
+        "tool:shift"
+      ],
+      "before": [
+        "tool:shift"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:shift",
+      "status": "modified",
+      "summary": "Unknown: What it returns changed from `{a: integer}` to `{a: string}`; Its output schema changed in a way the rules don't classify."
+    },
+    {
+      "after": [
         "tool:sort"
       ],
       "before": [
@@ -142,6 +337,45 @@
       "id": "tool:strict",
       "status": "modified",
       "summary": "Unknown: Its input schema changed in a way the rules don't classify."
+    },
+    {
+      "after": [
+        "tool:tight"
+      ],
+      "before": [
+        "tool:tight"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:tight",
+      "status": "modified",
+      "summary": "Unknown: Its input schema changed in a way the rules don't classify."
+    },
+    {
+      "after": [
+        "tool:trim"
+      ],
+      "before": [
+        "tool:trim"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:trim",
+      "status": "modified",
+      "summary": "Breaking: Input `r` was removed; calls passing it may fail."
+    },
+    {
+      "after": [
+        "tool:widen"
+      ],
+      "before": [
+        "tool:widen"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:widen",
+      "status": "modified",
+      "summary": "Additive: Input `q` now also accepts `any`."
     }
   ],
   "metadata": {
@@ -158,6 +392,28 @@
           "level": "additive",
           "reason": "Argument `style` is now optional; calls may omit it"
         },
+        "prompt:summarize": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "The descriptions of its arguments changed",
+              "rule": "documentation"
+            }
+          ],
+          "level": "compatible",
+          "reason": "The descriptions of its arguments changed"
+        },
+        "resource-template:notes://{id}": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Optional variable `rev` was added",
+              "rule": "parameter-added"
+            }
+          ],
+          "level": "additive",
+          "reason": "Optional variable `rev` was added"
+        },
         "resource:notes://index": {
           "findings": [
             {
@@ -173,6 +429,77 @@
           ],
           "level": "unknown",
           "reason": "Its MIME type changed from `text/markdown` to `text/plain`"
+        },
+        "resource:notes://readme": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Its name changed from `readme` to `README`",
+              "rule": "name"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Its name changed from `readme` to `README`"
+        },
+        "tool:annotate": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Its annotations changed from none to `readOnlyHint: true`",
+              "rule": "annotations"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Its annotations changed from none to `readOnlyHint: true`"
+        },
+        "tool:bare": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Its description changed",
+              "rule": "description"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Its description changed"
+        },
+        "tool:bound": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Input `q`'s constraints changed from `maximum: 10` to `maximum: 20`",
+              "rule": "parameter-constraints"
+            },
+            {
+              "level": "compatible",
+              "reason": "Input `q`'s default changed from `1` to `2`",
+              "rule": "parameter-default"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Input `q`'s constraints changed from `maximum: 10` to `maximum: 20`"
+        },
+        "tool:document": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "The descriptions of its inputs changed",
+              "rule": "documentation"
+            }
+          ],
+          "level": "compatible",
+          "reason": "The descriptions of its inputs changed"
+        },
+        "tool:drop": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "It no longer declares structured output (`{a: integer}`); clients reading it fail",
+              "rule": "output-schema"
+            }
+          ],
+          "level": "breaking",
+          "reason": "It no longer declares structured output (`{a: integer}`); clients reading it fail"
         },
         "tool:filter": {
           "findings": [
@@ -200,6 +527,60 @@
           ],
           "level": "unknown",
           "reason": "Its input schema changed in a way the rules don't classify"
+        },
+        "tool:keep": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Its description changed",
+              "rule": "description"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Its description changed"
+        },
+        "tool:loose": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Input `r` was removed; calls passing it may fail",
+              "rule": "parameter-removed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Input `r` was removed; calls passing it may fail"
+        },
+        "tool:narrow": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Input `a` no longer accepts `\"x\"` (now `number`)",
+              "rule": "parameter-narrowed"
+            },
+            {
+              "level": "breaking",
+              "reason": "Input `b` no longer accepts `string` (now `integer`)",
+              "rule": "parameter-narrowed"
+            },
+            {
+              "level": "breaking",
+              "reason": "Input `c` no longer accepts `1.5` (now `integer`)",
+              "rule": "parameter-narrowed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Input `a` no longer accepts `\"x\"` (now `number`); Input `b` no longer accepts `string` (now `integer`); Input `c` no longer accepts `1.5` (now `integer`)"
+        },
+        "tool:nullable": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Input `q` now also accepts `string | null`",
+              "rule": "parameter-widened"
+            }
+          ],
+          "level": "additive",
+          "reason": "Input `q` now also accepts `string | null`"
         },
         "tool:page": {
           "findings": [
@@ -234,6 +615,17 @@
           "level": "additive",
           "reason": "It now declares structured output, `{rows: integer}`"
         },
+        "tool:same": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Input `q` changed from `string` to `string`, which accept the same values",
+              "rule": "parameter-type"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Input `q` changed from `string` to `string`, which accept the same values"
+        },
         "tool:scale": {
           "findings": [
             {
@@ -255,6 +647,33 @@
           ],
           "level": "additive",
           "reason": "Input `limit` now also accepts `number`"
+        },
+        "tool:shape": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Input `q` changed from `{a: string}` to `string`",
+              "rule": "parameter-type"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Input `q` changed from `{a: string}` to `string`"
+        },
+        "tool:shift": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "What it returns changed from `{a: integer}` to `{a: string}`",
+              "rule": "return-type"
+            },
+            {
+              "level": "unknown",
+              "reason": "Its output schema changed in a way the rules don't classify",
+              "rule": "output-schema"
+            }
+          ],
+          "level": "unknown",
+          "reason": "What it returns changed from `{a: integer}` to `{a: string}`; Its output schema changed in a way the rules don't classify"
         },
         "tool:sort": {
           "findings": [
@@ -287,13 +706,46 @@
           ],
           "level": "unknown",
           "reason": "Its input schema changed in a way the rules don't classify"
+        },
+        "tool:tight": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Its input schema changed in a way the rules don't classify",
+              "rule": "input-schema"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Its input schema changed in a way the rules don't classify"
+        },
+        "tool:trim": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Input `r` was removed; calls passing it may fail",
+              "rule": "parameter-removed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Input `r` was removed; calls passing it may fail"
+        },
+        "tool:widen": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Input `q` now also accepts `any`",
+              "rule": "parameter-widened"
+            }
+          ],
+          "level": "additive",
+          "reason": "Input `q` now also accepts `any`"
         }
       },
       "counts": {
-        "additive": 5,
-        "breaking": 3,
-        "compatible": 0,
-        "unknown": 3
+        "additive": 8,
+        "breaking": 7,
+        "compatible": 7,
+        "unknown": 7
       },
       "ecosystem": "mcp",
       "notices": [],
@@ -309,16 +761,34 @@
     {
       "changes": [
         "prompt:review",
+        "prompt:summarize",
+        "resource-template:notes://{id}",
         "resource:notes://index",
+        "resource:notes://readme",
+        "tool:annotate",
+        "tool:bare",
+        "tool:bound",
+        "tool:document",
+        "tool:drop",
         "tool:filter",
         "tool:guarded",
+        "tool:keep",
+        "tool:loose",
+        "tool:narrow",
+        "tool:nullable",
         "tool:page",
         "tool:rate",
         "tool:report",
+        "tool:same",
         "tool:scale",
         "tool:search",
+        "tool:shape",
+        "tool:shift",
         "tool:sort",
-        "tool:strict"
+        "tool:strict",
+        "tool:tight",
+        "tool:trim",
+        "tool:widen"
       ],
       "kind": "restructure"
     }

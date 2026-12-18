@@ -58,6 +58,102 @@
       }
     },
     {
+      "id": "prompt:summarize",
+      "kind": "prompt",
+      "label": "summarize",
+      "data": {
+        "signature": "summarize(text: string)",
+        "arguments": [
+          {
+            "name": "text",
+            "description": "The text to summarize."
+          }
+        ],
+        "contract": {
+          "declaration": "function",
+          "term": "prompt",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "text",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "messages"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "resource-template:notes://{id}",
+      "kind": "resource-template",
+      "label": "note",
+      "data": {
+        "signature": "notes://{id}{?rev}",
+        "name": "note",
+        "contract": {
+          "declaration": "function",
+          "term": "resource-template",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "id",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "rev",
+                  "optional": true,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "text/markdown"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
       "id": "resource:notes://index",
       "kind": "resource",
       "label": "index",
@@ -71,6 +167,233 @@
           "type": {
             "text": "text/plain"
           }
+        }
+      }
+    },
+    {
+      "id": "resource:notes://readme",
+      "kind": "resource",
+      "label": "readme",
+      "data": {
+        "signature": "notes://readme",
+        "name": "README",
+        "contract": {
+          "declaration": "constant",
+          "term": "resource",
+          "visibility": "public",
+          "type": {
+            "text": "text/markdown"
+          }
+        }
+      }
+    },
+    {
+      "id": "tool:annotate",
+      "kind": "tool",
+      "label": "annotate",
+      "data": {
+        "signature": "annotate",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "q",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ],
+          "attributes": [
+            "readOnlyHint: true"
+          ]
+        }
+      }
+    },
+    {
+      "id": "tool:bare",
+      "kind": "tool",
+      "label": "bare",
+      "data": {
+        "signature": "bare",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "q",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ],
+          "native": {
+            "inputResidue": {
+              "schema": "{}"
+            }
+          }
+        },
+        "description": "Bare, now."
+      }
+    },
+    {
+      "id": "tool:bound",
+      "kind": "tool",
+      "label": "bound",
+      "data": {
+        "signature": "bound",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "q",
+                  "optional": true,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "integer",
+                    "union": [
+                      {
+                        "text": "integer",
+                        "primitive": "number"
+                      }
+                    ]
+                  },
+                  "attributes": [
+                    "maximum: 20"
+                  ],
+                  "default": "2"
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tool:document",
+      "kind": "tool",
+      "label": "document",
+      "data": {
+        "signature": "document",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "q",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ],
+          "native": {
+            "inputShape": "{q: string}"
+          }
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "q": {
+              "type": "string",
+              "description": "The words."
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tool:drop",
+      "kind": "tool",
+      "label": "drop",
+      "data": {
+        "signature": "drop",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "q",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ]
         }
       }
     },
@@ -155,6 +478,200 @@
           }
         },
         "description": "Runs a query, unless it is blocked."
+      }
+    },
+    {
+      "id": "tool:keep",
+      "kind": "tool",
+      "label": "keep",
+      "data": {
+        "signature": "keep",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "q",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "{a: integer}"
+              }
+            }
+          ],
+          "native": {
+            "outputResidue": "{}"
+          }
+        },
+        "description": "Keeps it."
+      }
+    },
+    {
+      "id": "tool:loose",
+      "kind": "tool",
+      "label": "loose",
+      "data": {
+        "signature": "loose",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "q",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ],
+          "native": {
+            "inputResidue": {
+              "schema": "{}",
+              "properties": {
+                "q": "{}"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tool:narrow",
+      "kind": "tool",
+      "label": "narrow",
+      "data": {
+        "signature": "narrow",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "a",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "number",
+                    "union": [
+                      {
+                        "text": "number",
+                        "primitive": "number"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "b",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "integer",
+                    "union": [
+                      {
+                        "text": "integer",
+                        "primitive": "number"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "c",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "integer",
+                    "union": [
+                      {
+                        "text": "integer",
+                        "primitive": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tool:nullable",
+      "kind": "tool",
+      "label": "nullable",
+      "data": {
+        "signature": "nullable",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "q",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string | null",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      },
+                      {
+                        "text": "null",
+                        "primitive": "null"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ]
+        }
       }
     },
     {
@@ -278,6 +795,37 @@
       }
     },
     {
+      "id": "tool:same",
+      "kind": "tool",
+      "label": "same",
+      "data": {
+        "signature": "same",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "q",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string"
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
       "id": "tool:scale",
       "kind": "tool",
       "label": "scale",
@@ -363,6 +911,83 @@
               }
             }
           ]
+        }
+      }
+    },
+    {
+      "id": "tool:shape",
+      "kind": "tool",
+      "label": "shape",
+      "data": {
+        "signature": "shape",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "q",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tool:shift",
+      "kind": "tool",
+      "label": "shift",
+      "data": {
+        "signature": "shift",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "q",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "{a: string}"
+              }
+            }
+          ],
+          "native": {
+            "outputResidue": "{\"additionalProperties\":false}"
+          }
         }
       }
     },
@@ -481,6 +1106,119 @@
               }
             }
           }
+        }
+      }
+    },
+    {
+      "id": "tool:tight",
+      "kind": "tool",
+      "label": "tight",
+      "data": {
+        "signature": "tight",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "q",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ],
+          "native": {
+            "inputResidue": {
+              "schema": "{}",
+              "properties": {
+                "q": "{\"pattern\":\"x\"}"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tool:trim",
+      "kind": "tool",
+      "label": "trim",
+      "data": {
+        "signature": "trim",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "q",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tool:widen",
+      "kind": "tool",
+      "label": "widen",
+      "data": {
+        "signature": "widen",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "q",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "any"
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ]
         }
       }
     }

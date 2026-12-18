@@ -535,6 +535,6 @@ cases:
     before: fixtures/mcp-rules-before.json
     after: fixtures/mcp-rules-after.json
     expect:
-      metadata: {compatibility: {ecosystem: mcp, counts: {breaking: 3, additive: 5, compatible: 0, unknown: 3}}}
+      metadata: {compatibility: {ecosystem: mcp, counts: {breaking: 7, additive: 8, compatible: 7, unknown: 7}}}
       changes: [{id: 'tool:search', summary: 'Additive: Input `limit` now also accepts `number`.'}]
     snapshot: snapshots/mcp-rules.json

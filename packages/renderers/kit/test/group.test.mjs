@@ -65,7 +65,11 @@ test("meta is the band's line under the heading; actions and the reserved status
     assert.doesNotMatch(html({title: 'Files', meta: '3 hooks', change}), /pk-change-status/u)
   }
   assert.match(html({title: 'Files', change: {status: 'unchanged', renamed: true}}), /pk-change-status pk-group-status/u)
-  // The meta is the band's aside, at its end (layout.css); the count is not, and stays beside the title.
+  // An empty value, as a condition gives it (`cond && text`), is no meta: no line under the title, no description.
+  for (const empty of [null, false, '']) {
+    assert.doesNotMatch(html({title: 'Files', meta: empty}), /pk-group-aside|aria-describedby/u)
+  }
+  // The meta is the band's aside, on a line under the title (layout.css); the count is not, and stays beside the title.
   const counted = html({title: 'Files', count: {entries: [{type: 'item', item: 'a'}]}})
   assert.doesNotMatch(counted, /pk-group-aside/u)
 })

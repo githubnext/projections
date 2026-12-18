@@ -84,7 +84,7 @@ export interface Kept {
 }
 
 /**
- * What nestjs-di reads from the container Nest composed, once per run, before any pass draws it. The application stays
+ * What nestjs-di reads from the container Nest composed, once per run, before any stage draws it. The application stays
  * loaded: its classes, wrappers and the metadata its decorators set (`getMetadata`) are the application's own values.
  */
 export interface Analysis {
@@ -168,8 +168,8 @@ function analysisOf(container: Container, include: Include): Analysis {
  * Load the application the options name (its code runs, so the run must be trusted), compose its container in NestJS
  * preview mode with the repository's own `@nestjs/core`, read it, and give `use` the analysis while the application is
  * still loaded: its sources compile as Node loads them, the working directory is the project's and what it prints goes
- * to stderr, so passes `use` runs (`run(analysis, passes)`) may call the application's code, such as a `forwardRef()`
- * callback, as the built-in's do. Analyses take turns: don't start one from a pass.
+ * to stderr, so stages `use` runs (`run(analysis, pipeline)`) may call the application's code, such as a `forwardRef()`
+ * callback, as the built-in's do. Analyses take turns: don't start one from a stage.
  */
 export async function withAnalysis<T>(
   context: ExtractorContext,
@@ -184,8 +184,8 @@ export async function withAnalysis<T>(
 }
 
 /**
- * The analysis alone, for passes run later: the application's classes and metadata stay readable, but its working
- * directory and quiet stdout are gone, so `withAnalysis` (or `extract`) is the way to run passes that call its code.
+ * The analysis alone, for stages run later: the application's classes and metadata stay readable, but its working
+ * directory and quiet stdout are gone, so `withAnalysis` (or `extract`) is the way to run stages that call its code.
  */
 export function analyze(context: ExtractorContext, options?: Options): Promise<Analysis> {
   return withAnalysis(context, options, analysis => analysis)

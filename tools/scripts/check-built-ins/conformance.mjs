@@ -1,4 +1,4 @@
-// The third check of a decomposed built-in (see ../check-built-ins.mjs): its conformance test is a test that runs the
+// The third check of a built-in (see ../check-built-ins.mjs): its conformance test is a test that runs the
 // default composition through the library, as an extension would. The composition must be used in code a test case
 // runs (a test case, or a function of the file that one calls, transitively), named through the library's import (an
 // alias or a namespace included): a mention in a comment, a string, an unused helper or a same-named local is not one.

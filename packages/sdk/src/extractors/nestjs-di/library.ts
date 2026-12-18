@@ -1,10 +1,10 @@
 // nestjs-di's public library: the facts it reads from the container NestJS composes, the helpers that draw them, its
-// named passes and its default composition. The built-in is `defaults()` run over `analyze()`
-// (packages/extractors/nestjs-di/src/nestjs.ts); an extension composes its own passes on top
+// named stages and its default composition. The built-in is `defaults()` run over `analyze()`
+// (packages/extractors/nestjs-di/src/nestjs.ts); an extension composes its own stages on top
 // (packages/extractors/nestjs-di/README.md#extending). The Node helper bundles this module too, so it imports nothing a
 // self-contained helper can't hold.
-export {Flow, Graph, Passes} from '../../decomposition.ts'
-export type {Edge, Node, Pass} from '../../decomposition.ts'
+export {Context, Graph, Pipeline} from '../../extractor/pipeline.ts'
+export type {Edge, Node, Stage} from '../../extractor/pipeline.ts'
 export {
   declaredDependencies,
   declaredImportsOf,
@@ -49,6 +49,6 @@ export {
   RELATIONSHIP,
   RESERVED,
 } from './registry.ts'
-export type {Implementation, Lifetime, LifetimeName, NestFlow, RegistrationKind} from './registry.ts'
-export {defaults, extract, PASS_DEPENDENCIES, PASS_MODULES, PASS_REGISTRATIONS, run, SCHEMA, VOCABULARY} from './passes.ts'
-export type {NestPass} from './passes.ts'
+export type {Implementation, Lifetime, LifetimeName, NestContext, RegistrationKind} from './registry.ts'
+export {defaults, extract, STAGE_DEPENDENCIES, STAGE_MODULES, STAGE_REGISTRATIONS, run, SCHEMA, VOCABULARY} from './pipeline.ts'
+export type {NestStage} from './pipeline.ts'

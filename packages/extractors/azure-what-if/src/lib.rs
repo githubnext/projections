@@ -4,7 +4,7 @@
 //! gets it there, contained by its resource group and parent resource and joined by the resource IDs in its
 //! properties. See `docs/models/infrastructure-model.md`.
 //!
-//! The built-in is composable (see docs/design/decomposable-built-ins.md): everything it extracts is the public
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public
 //! `projections-extractor-arm` library, and its extraction is that library's default composition,
 //! `extract(cx, defaults())`, as a custom extractor that composes its own conventions on top runs it. This crate only
 //! describes it.

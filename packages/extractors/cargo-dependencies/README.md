@@ -45,23 +45,23 @@ Shared input, path and trust rules for native ecosystem extractors are in
 ## Extending
 
 The built-in is composable: it is the default composition of the
-[`cargo-packages`](../cargo-packages/README.md) library's passes, `metadata`,
+[`cargo-packages`](../cargo-packages/README.md) library's stages, `metadata`,
 `packages` and `graph`. A team's conventions Cargo doesn't know about (crates it
 doesn't ship, a registry of its own, which team owns a crate) are passes of its
 own before or after one of them. The extension is a custom extractor: a small
 Rust program that runs the library's `main` with the default composition and
-your passes. It draws every other item the built-in draws, under the same IDs:
+your stages. It draws every other item the built-in draws, under the same IDs:
 
 ```rust
-use projections_extractor_cargo_packages::{PASS_GRAPH, Pass, defaults};
+use projections_extractor_cargo_packages::{STAGE_GRAPH, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
     // The workspace's `xtask` crate builds it; it isn't part of what it ships.
-    let shipped = Pass::new("shipped", |dependencies| {
+    let shipped = Stage::new("shipped", |dependencies| {
         dependencies.packages.retain(|package| package.name != "xtask");
         Ok(())
     });
-    projections_extractor_cargo_packages::main(defaults().before(PASS_GRAPH, [shipped]))
+    projections_extractor_cargo_packages::main(defaults().before(STAGE_GRAPH, [shipped]))
 }
 ```
 
@@ -79,7 +79,7 @@ fn main() -> std::process::ExitCode {
 
 It runs a command, so it requires `--trust` whatever its inputs, as every custom
 extractor does. The [`cargo-packages` README](../cargo-packages/README.md)
-describes the core (`resolve`, `model`, the IDs), the passes, and the example
+describes the core (`resolve`, `model`, the IDs), the stages, and the example
 its extension conformance test runs.
 
 ## Tests

@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's dependency conventions composed on
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's dependency conventions composed on
 //! top of the built-in's default composition, through the public library alone, without changing the built-in. Its
-//! passes are the example the README's "Extending" section shows.
+//! stages are the example the README's "Extending" section shows.
 
-use projections_extractor_nuget::{PACKAGE, PASS_GRAPH, Pass, Passes, defaults, extract, project_id};
+use projections_extractor_nuget::{PACKAGE, Pipeline, STAGE_GRAPH, Stage, defaults, extract, project_id};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -13,8 +13,8 @@ use std::path::Path;
 const OWN_PREFIX: &str = "Example.";
 
 /// The team's first convention: its test projects (`*.Tests`) aren't part of what it ships, so they aren't drawn.
-fn shipped() -> Pass {
-    Pass::new("shipped", |dependencies| {
+fn shipped() -> Stage {
+    Stage::new("shipped", |dependencies| {
         dependencies
             .projects
             .retain(|project| !project.name().is_ok_and(|name| name.ends_with(".Tests")));
@@ -24,8 +24,8 @@ fn shipped() -> Pass {
 
 /// The team's second convention: a package of its own (`Example.Client`) is owned by the team its name's next segment
 /// names (`client`), which the graph shows owning each target's resolution of it.
-fn owners() -> Pass {
-    Pass::new("owners", |dependencies| {
+fn owners() -> Stage {
+    Stage::new("owners", |dependencies| {
         let owned: Vec<(String, String)> = dependencies
             .entities
             .iter()
@@ -52,8 +52,8 @@ fn owners() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults().before(PASS_GRAPH, [shipped()]).after(PASS_GRAPH, [owners()])
+fn compose() -> Pipeline {
+    defaults().before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [owners()])
 }
 
 /// The fixture's assets, recorded for the project at `path` named `name`.
@@ -65,8 +65,8 @@ fn assets(path: &str, name: &str) -> String {
     assets.to_string()
 }
 
-/// The extraction `passes` make of a revision with the `Web` project and its `Web.Tests`, imported.
-fn extraction(passes: Passes) -> Value {
+/// The extraction `pipeline` make of a revision with the `Web` project and its `Web.Tests`, imported.
+fn extraction(pipeline: Pipeline) -> Value {
     let root = tempfile::tempdir().unwrap();
     let root = root.path().canonicalize().unwrap();
     for (path, name) in [("Web/Web.csproj", "Web"), ("Web.Tests/Web.Tests.csproj", "Web.Tests")] {
@@ -78,7 +78,7 @@ fn extraction(passes: Passes) -> Value {
     let inputs = json!({"assetsPaths": ["Web/obj/project.assets.json", "Web.Tests/obj/project.assets.json"]});
     let definition = json!({"id": "nuget", "extractor": "nuget-dependencies", "inputs": inputs});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
 }
 
 /// The items of `kind` by ID.
@@ -145,20 +145,20 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
         extract(
             cx,
             defaults()
-                .before("assets", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+                .before("assets", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
                 .after("packages", [shipped()]),
         )
     })
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass after `packages`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `packages`, which it doesn't have"), "{error}");
 }
 
 #[test]
 fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
@@ -168,7 +168,7 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = testing::extract(&cx, |cx| extract(cx, composition())).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

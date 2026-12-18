@@ -105,10 +105,11 @@ flat, tagged array that changes kind by kind. No questions remain open.
 
 A team that extends a built-in writes a custom extractor that composes the
 built-in's public library with passes of its own
-([decomposable built-ins](../decomposable-built-ins.md)). Today that library is
-almost always a Rust crate. Only two ecosystems have another choice: TypeScript
-(`@githubnext/projections-sdk`, for `typescript-public-api`, `effect-di` and
-`nestjs-di`) and Go (`sdk-go`, for `go-request-flows` and `go-public-api`).
+([decomposable built-ins](../built-ins-from-public-parts.md)). Today that
+library is almost always a Rust crate. Only two ecosystems have another choice:
+TypeScript (`@githubnext/projections-sdk`, for `typescript-public-api`,
+`effect-di` and `nestjs-di`) and Go (`sdk-go`, for `go-request-flows` and
+`go-public-api`).
 
 | Built-in                                                                   | Library                                                 | Language of the library | Where the facts come from               |
 | -------------------------------------------------------------------------- | ------------------------------------------------------- | ----------------------- | --------------------------------------- |
@@ -243,7 +244,7 @@ with `[earlier output omitted]`). A tool that failed is a `Failure`.
 
 ### Decomposition primitives
 
-From the [pass contract](../extractor-passes.md): a named `Pass` over a shared
+From the [pass contract](../extractor-stages.md): a named `Pass` over a shared
 state; `Passes` with `before`, `after`, `replace` and `without`, each returning
 a new composition; `defaults()`, the built-in; a `Graph` that keeps items once
 by ID and sorts them; namespaces that extensions draw in, and that the built-in
@@ -715,7 +716,8 @@ extraction with the SDK's entry point.
 
 ### Changes to the design doc
 
-[Decomposable built-ins](../decomposable-built-ins.md) changes in four places:
+[Decomposable built-ins](../built-ins-from-public-parts.md) changes in four
+places:
 
 - **The library** may be a package of any SDK registered in `.sdks/` that passes
   the decomposition tier, not only a Go package, a Rust crate or an SDK export.
@@ -1141,9 +1143,9 @@ anywhere else.
 
 ### Request flows
 
-| Built-in           | Tiers | Existing               | Tier 3                                                                                                                                                                                                   |
-| ------------------ | ----- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `go-request-flows` | 1, 3  | `flagChecks`, `detail` | entry points that aren't routes (tools dispatched by a `switch` on constants, as in [the motivating example](../decomposable-built-ins.md#why)), path dispatch, injected functions; Go, whose SDK exists |
+| Built-in           | Tiers | Existing               | Tier 3                                                                                                                                                                                                        |
+| ------------------ | ----- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `go-request-flows` | 1, 3  | `flagChecks`, `detail` | entry points that aren't routes (tools dispatched by a `switch` on constants, as in [the motivating example](../built-ins-from-public-parts.md#why)), path dispatch, injected functions; Go, whose SDK exists |
 
 ### What it says about the order
 

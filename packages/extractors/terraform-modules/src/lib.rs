@@ -1,7 +1,7 @@
 //! Terraform modules: the resources, data sources, module calls, variables, outputs and locals a repository's
 //! Terraform modules declare in `.tf` files, and the references between them, read without a plan.
 //!
-//! The built-in is composable (see docs/design/decomposable-built-ins.md): everything it extracts is the public
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public
 //! `projections-extractor-terraform-configuration` library, and its extraction is that library's default composition,
 //! `extract(cx, defaults())`, as a custom extractor that composes its own conventions on top runs it. This crate only
 //! describes it.

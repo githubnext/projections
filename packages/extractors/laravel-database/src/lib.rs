@@ -10,25 +10,25 @@
 //! are applied, as `php artisan migrate` does. A statement it can't follow statically is listed as unresolved, never
 //! guessed.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Schema`]: [`PASS_FILES`] reads each
-//! application's schema dump and migrations, [`PASS_APPLY`] applies them with the team's [`Macros`] and
-//! [`PASS_TABLES`] draws the tables. A team's `Blueprint::macro`s are macros of its own ([`Macros::define`]), each the
-//! PHP a call to it stands for with the Blueprint as `$table`, defined by a pass before [`PASS_APPLY`]; a pass after it
+//! The built-in is [`defaults`], a composition of named stages over a [`Schema`]: [`STAGE_FILES`] reads each
+//! application's schema dump and migrations, [`STAGE_APPLY`] applies them with the team's [`Macros`] and
+//! [`STAGE_TABLES`] draws the tables. A team's `Blueprint::macro`s are macros of its own ([`Macros::define`]), each the
+//! PHP a call to it stands for with the Blueprint as `$table`, defined by a stage before [`STAGE_APPLY`]; a stage after it
 //! can change the tables applied. [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_laravel_database::{Macro, PASS_APPLY, Pass, defaults};
+//! use projections_extractor_laravel_database::{Macro, STAGE_APPLY, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // `$table->auditColumns()` is the team's macro for who created and last changed a row.
-//!     let macros = Pass::new("macros", |schema| {
+//!     let macros = Stage::new("macros", |schema| {
 //!         schema.macros.define(
 //!             "auditColumns",
 //!             Macro::new(|_| Ok("$table->foreignId('created_by')->nullable()->constrained('users');\n$table->foreignId('updated_by')->nullable()->constrained('users');".into())),
 //!         );
 //!         Ok(())
 //!     });
-//!     projections_extractor_laravel_database::main(defaults().before(PASS_APPLY, [macros]))
+//!     projections_extractor_laravel_database::main(defaults().before(STAGE_APPLY, [macros]))
 //! }
 //! ```
 
@@ -37,12 +37,12 @@ mod build;
 mod columns;
 mod dump;
 mod migration;
-mod passes;
+mod pipeline;
 mod state;
 
 pub use build::table_id;
 pub use columns::shown_type;
-pub use passes::{PASS_APPLY, PASS_FILES, PASS_TABLES, Pass, Passes, Schemas, defaults};
+pub use pipeline::{Pipeline, STAGE_APPLY, STAGE_FILES, STAGE_TABLES, Schemas, Stage, defaults};
 pub use projections_extractor_php_support::{Literal, Macro, MacroCall, Macros};
 pub use state::{Column, ForeignKey, Index, Origin, State, Table, Unresolved};
 
@@ -73,8 +73,8 @@ pub struct Application {
     pub migrations: Vec<(String, String)>,
 }
 
-/// One application's schema after its dump and migrations: what [`PASS_APPLY`] makes of an [`Application`], with the
-/// application it is, so a pass that filters or reorders [`Schema::states`] keeps each with its own.
+/// One application's schema after its dump and migrations: what [`STAGE_APPLY`] makes of an [`Application`], with the
+/// application it is, so a stage that filters or reorders [`Schema::states`] keeps each with its own.
 pub struct Applied {
     /// The application's directory (`""` or ending in `/`), which its tables' IDs and metadata are under.
     pub root: String,
@@ -200,19 +200,19 @@ fn dump_file(cx: &Context, files: &[String], root: &str) -> Result<Option<String
     }
 }
 
-/// What passes share: the revision they read, the team's macros, the applications read, the state each one's dump and
+/// What stages share: the revision they read, the team's macros, the applications read, the state each one's dump and
 /// migrations build, and the entities, relationships and metadata they draw.
 pub struct Schema<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The team's `Blueprint::macro`s, by name: none until a pass defines them.
+    /// The team's `Blueprint::macro`s, by name: none until a stage defines them.
     pub macros: Macros,
-    /// Each application's schema dump and migrations, by [`PASS_FILES`].
+    /// Each application's schema dump and migrations, by [`STAGE_FILES`].
     pub applications: Vec<Application>,
-    /// Each application's state and the migrations it read, by [`PASS_APPLY`]: what [`PASS_TABLES`] draws and the
+    /// Each application's state and the migrations it read, by [`STAGE_APPLY`]: what [`STAGE_TABLES`] draws and the
     /// metadata describes, each under its own application.
     pub states: Vec<Applied>,
-    /// The extraction's entities and relationships, by [`PASS_TABLES`].
+    /// The extraction's entities and relationships, by [`STAGE_TABLES`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
     /// More metadata of the extraction, beside its framework, applications, unresolved and skipped statements and
@@ -221,7 +221,7 @@ pub struct Schema<'c> {
 }
 
 impl<'c> Schema<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Schema {
             cx,
@@ -399,20 +399,20 @@ impl<'c> Schema<'c> {
     }
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut schema = Schema::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut schema)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut schema)?;
     }
     schema.extraction()
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }
 
 #[cfg(test)]

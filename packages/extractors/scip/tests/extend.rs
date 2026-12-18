@@ -1,9 +1,9 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's conventions composed on top of the
-//! built-in's default composition, through the public library alone, without changing the built-in. Its passes are the
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's conventions composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its stages are the
 //! examples the README's "Extending" section shows.
 
 use projections_extractor_scip::{
-    Document, Index, Occurrence, PASS_DOCUMENTS, PASS_GRAPH, Pass, Passes, SymbolRole, defaults, extract, file_id,
+    Document, Index, Occurrence, Pipeline, STAGE_DOCUMENTS, STAGE_GRAPH, Stage, SymbolRole, defaults, extract, file_id,
 };
 use projections_extractor_sdk::{key, relationship, testing};
 use protobuf::Message;
@@ -12,16 +12,16 @@ use std::collections::BTreeSet;
 use std::fs;
 
 /// The team's codegen writes `__generated__/` files, which nobody reviews: their references aren't the code's.
-fn generated() -> Pass {
-    Pass::new("generated", |database| {
+fn generated() -> Stage {
+    Stage::new("generated", |database| {
         database.documents.retain(|file, _| !file.contains("/__generated__/"));
         Ok(())
     })
 }
 
 /// The team's layout: each directory under `src/` is a component, drawn around its files.
-fn components() -> Pass {
-    Pass::new("components", |database| {
+fn components() -> Stage {
+    Stage::new("components", |database| {
         let mut components = BTreeSet::new();
         for file in database.connections.keys().flat_map(|(from, to)| [from, to]) {
             let Some(component) = file
@@ -45,8 +45,8 @@ fn components() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults().after(PASS_DOCUMENTS, [generated()]).after(PASS_GRAPH, [components()])
+fn compose() -> Pipeline {
+    defaults().after(STAGE_DOCUMENTS, [generated()]).after(STAGE_GRAPH, [components()])
 }
 
 fn occurrence(line: i32, symbol: &str, roles: i32) -> Occurrence {
@@ -68,9 +68,9 @@ const FILES: [&str; 4] = [
     "index.scip",
 ];
 
-/// The extraction `passes` make of an index where invoices refer to users and the generated schema, and the schema
+/// The extraction `pipeline` make of an index where invoices refer to users and the generated schema, and the schema
 /// refers to invoices.
-fn extraction(passes: Passes) -> Value {
+fn extraction(pipeline: Pipeline) -> Value {
     let definition = SymbolRole::Definition as i32;
     let document = |path: &str, occurrences: Vec<Occurrence>| Document {
         relative_path: path.into(),
@@ -96,7 +96,7 @@ fn extraction(passes: Passes) -> Value {
     fs::write(root.join("index.scip"), index.write_to_bytes().unwrap()).unwrap();
     let definition = json!({"id": "impact", "extractor": "scip-file-references", "inputs": {"index": "index.scip"}});
     let cx = testing::context(&root, definition).with_files(FILES.iter().map(|file| (*file).to_owned()).collect());
-    testing::extract(&cx, |cx| extract(cx, passes)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
 }
 
 fn ids(items: &Value, kind: &str) -> Vec<String> {
@@ -165,7 +165,7 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
     let cx = testing::context(scratch.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().before("files", [generated()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass before `files`") && error.contains("index, documents, definitions, references, graph"),
+        error.contains("a stage before `files`") && error.contains("index, documents, definitions, references, graph"),
         "{error}"
     );
 }
@@ -178,19 +178,19 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
     let error = extract(
         &cx,
         defaults()
-            .before("index", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before("index", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
             .before("files", [generated()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass before `files`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage before `files`, which it doesn't have"), "{error}");
 }
 
 #[test]
 fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
@@ -200,7 +200,7 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let cx = testing::context(scratch.path(), definition).with_files(vec![]);
     let error = extract(&cx, composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }
@@ -214,5 +214,5 @@ fn a_missing_pass_fails_before_the_inputs_are_read() {
     let read = format!("{:#}", extract(&cx(), defaults()).unwrap_err());
     assert!(read.contains("inputs.root"), "{read}");
     let error = format!("{:#}", extract(&cx(), defaults().before("files", [generated()])).unwrap_err());
-    assert!(error.contains("a pass before `files`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage before `files`, which it doesn't have"), "{error}");
 }

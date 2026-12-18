@@ -447,8 +447,8 @@ rather than the table:
 | Reuse or generate a value | `Generations.generate` | — not yet | `Generations::generate` | `Generate` | `Generations.Generate()` |
 | Canonical JSON | `canonicalJson()` | `canonical_json()` | `canonical_json` | `CanonicalJSON` | `CanonicalJson.Write()` |
 | The basis limits | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | — not yet | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MaxBasisParts`, `MaxBasisPartBytes` | `MaxBasisParts`, `MaxBasisPartBytes` |
-| Compose passes | `Passes` | — not yet | `passes::Passes` | `passes.Passes` | `Passes` |
-| Check an extension preserves the built-in's items | `compose()` | — not yet | `testing::compose` | `passes.Preserve` | `Preservation.Compose()` |
+| Compose a pipeline of stages | `Pipeline` | — not yet | `pipeline::Pipeline` | `pipeline.Pipeline` | `Pipeline` |
+| Check an extension preserves the built-in's items | `compose()` | — not yet | `testing::compose` | `pipeline.Preserve` | `Preservation.Compose()` |
 | Report a warning | `warn()` | `warn()` | `Context::warn` | `Request.Warn` | `Request.Warn()` |
 | A located message | `Diagnostic` | — a dict with its fields, or a string for a message alone | `Diagnostic` | `Diagnostic` | `Diagnostic` |
 | The most warnings kept | `MAX_WARNINGS` | `MAX_WARNINGS` | `MAX_WARNINGS` | `MaxWarnings` | `MaxWarnings` |
@@ -492,7 +492,7 @@ lists both):
 | `paths-and-processes` | — none yet |
 | `generated-values` | — none yet |
 | `tokens` | `tokens` |
-| `decomposition` | `composition`, `preservation` |
+| `pipeline` | `composition`, `preservation` |
 | `redaction` | — none yet |
 
 <!-- end generated: sdk-tiers -->

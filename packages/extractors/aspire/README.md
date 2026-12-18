@@ -13,12 +13,12 @@ this crate's default composition:
 projections_extractor_aspire::extract(cx, projections_extractor_aspire::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_aspire::main(defaults().before(PASS_EVALUATE, [integrations()]))
+    projections_extractor_aspire::main(defaults().before(STAGE_EVALUATE, [integrations()]))
 }
 ```
 
@@ -37,10 +37,10 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 The
 [`aspire-app-model` README](../aspire-app-model/README.md#how-the-source-is-read)
 describes how the source is read: the lexer, the reader, the evaluator, the
-MSBuild reader and the graph, each a module of this crate. What a pass works
+MSBuild reader and the graph, each a module of this crate. What a stage works
 with is public:
 
-- `AppModel` is what the passes build: the `kinds`, the `hosts`, then the
+- `AppModel` is what the stages build: the `kinds`, the `hosts`, then the
   `extraction`.
 - A `Host` is one AppHost: its `app` (an `AppHost`), the files that declare it
   with their `sources`, and the `helpers`, the other files of its project whose
@@ -59,45 +59,46 @@ with is public:
 - `declares_app_host(source)` tells whether C# source declares an AppHost, and
   `scope` what an AppHost reads, as `projections explore` uses them.
 
-## Passes
+## Stages
 
-`defaults()` runs these passes over an `AppModel`, in order:
+`defaults()` runs these stages over an `AppModel`, in order:
 
-| Pass                         | What it does                                                                                                                                                                                                  |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hosts` (`PASS_HOSTS`)       | Reads `inputs.include`, `inputs.exclude` and `inputs.includeTests`, and finds the AppHosts among the C# files they select, with their projects, the `const` fields their names may be, and their helper files |
-| `evaluate` (`PASS_EVALUATE`) | Evaluates each AppHost's files with `AppModel::kinds` into its resources, their relationships and the calls it can't resolve                                                                                  |
-| `graph` (`PASS_GRAPH`)       | Draws each AppHost as a boundary around its resources and relationships; a revision without one is absent                                                                                                     |
+| Stage                         | What it does                                                                                                                                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hosts` (`STAGE_HOSTS`)       | Reads `inputs.include`, `inputs.exclude` and `inputs.includeTests`, and finds the AppHosts among the C# files they select, with their projects, the `const` fields their names may be, and their helper files |
+| `evaluate` (`STAGE_EVALUATE`) | Evaluates each AppHost's files with `AppModel::kinds` into its resources, their relationships and the calls it can't resolve                                                                                  |
+| `graph` (`STAGE_GRAPH`)       | Draws each AppHost as a boundary around its resources and relationships; a revision without one is absent                                                                                                     |
 
-`Passes` puts a pass of a team's own `before` or `after` a named one, `replace`s
-one or runs `without` one; a composition naming a pass it lacks, or with two
-passes of one name, fails, listing the passes it has. `extract(cx, passes)` runs
-a composition and writes the extraction, `main(passes)` runs it as an extractor
-process.
+`Pipeline` puts a stage of a team's own `before` or `after` a named one,
+`replace`s one or runs `without` one; a composition naming a stage it lacks, or
+with two stages of one name, fails, listing the stages it has.
+`extract(cx, passes)` runs a composition and writes the extraction,
+`main(passes)` runs it as an extractor process.
 
 ## Extending
 
 A team's integration packages add resources with methods of their own, which the
-built-in draws as plain `resource`s. A pass before `evaluate` names their kinds;
-one after it can change what was read (a resource's `kind` or `data`, an
+built-in draws as plain `resource`s. A stage before `evaluate` names their
+kinds; one after it can change what was read (a resource's `kind` or `data`, an
 `AppHost`'s `edges`):
 
 ```rust
-use projections_extractor_aspire::{PASS_EVALUATE, Pass, defaults};
+use projections_extractor_aspire::{STAGE_EVALUATE, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
-    let integrations = Pass::new("integrations", |model| {
+    let integrations = Stage::new("integrations", |model| {
         model.kinds.define("AddAcmeBus", "broker").define("AddAcmeLedger", "database-server");
         Ok(())
     });
-    projections_extractor_aspire::main(defaults().before(PASS_EVALUATE, [integrations]))
+    projections_extractor_aspire::main(defaults().before(STAGE_EVALUATE, [integrations]))
 }
 ```
 
 Every resource keeps its ID and what the built-in reads of it, so a comparison
 with the built-in's extraction lines up. `tests/extend.rs` is this extension's
 conformance test: it runs it through `extract`, checks the kinds it names and
-that the rest is unchanged, and that a composition naming a pass it lacks fails.
+that the rest is unchanged, and that a composition naming a stage it lacks
+fails.
 
 ## Tests
 

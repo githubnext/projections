@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/command-output:
     library: [packages/extractors/command-results]
     entry: [packages/extractors/command-output/src/lib.rs]

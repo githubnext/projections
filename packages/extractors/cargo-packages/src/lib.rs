@@ -3,37 +3,37 @@
 //! imports the metadata the definition names, or runs the repository's own Cargo (with trust) against the lockfile the
 //! revision holds ([`resolve`]).
 //!
-//! The built-in is [`defaults`], a composition of named passes over [`Dependencies`]: [`PASS_METADATA`] imports or
-//! resolves the metadata, [`PASS_PACKAGES`] reads its packages with their stable IDs, what each depends on and the
-//! workspace's members ([`model`]), and [`PASS_GRAPH`] draws them. A team's conventions are passes of its own: one
-//! before [`PASS_GRAPH`] can leave packages out (its internal tooling crates, say), with every dependency on them; one
+//! The built-in is [`defaults`], a composition of named stages over [`Dependencies`]: [`STAGE_METADATA`] imports or
+//! resolves the metadata, [`STAGE_PACKAGES`] reads its packages with their stable IDs, what each depends on and the
+//! workspace's members ([`model`]), and [`STAGE_GRAPH`] draws them. A team's conventions are passes of its own: one
+//! before [`STAGE_GRAPH`] can leave packages out (its internal tooling crates, say), with every dependency on them; one
 //! after it can draw what its conventions mean (which team owns a crate, a registry of its own) with IDs of its own.
 //! [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_cargo_packages::{PASS_GRAPH, Pass, defaults};
+//! use projections_extractor_cargo_packages::{STAGE_GRAPH, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // The workspace's `xtask` crate builds it; it isn't part of what it ships.
-//!     let shipped = Pass::new("shipped", |dependencies| {
+//!     let shipped = Stage::new("shipped", |dependencies| {
 //!         dependencies.packages.retain(|package| package.name != "xtask");
 //!         Ok(())
 //!     });
-//!     projections_extractor_cargo_packages::main(defaults().before(PASS_GRAPH, [shipped]))
+//!     projections_extractor_cargo_packages::main(defaults().before(STAGE_GRAPH, [shipped]))
 //! }
 //! ```
 
 mod constants;
 mod model;
-mod passes;
+mod pipeline;
 mod resolve;
 
 pub use constants::{
     APPROXIMATE, AUTHORITATIVE, DEPENDS_ON, EXTRACTOR, LOCAL, LOCKFILE, LOCKFILE_PATH_SINCE, MANIFEST, METADATA_VERSION, NORMAL, PACKAGE,
-    PASS_GRAPH, PASS_METADATA, PASS_PACKAGES, PREFIX, RESOLVE, SCHEMA, SOURCE, UNLOCKED,
+    PREFIX, RESOLVE, SCHEMA, SOURCE, STAGE_GRAPH, STAGE_METADATA, STAGE_PACKAGES, UNLOCKED,
 };
 pub use model::{Dependency, Kind, Model, Package, compatible_line, model, package_ids, source_identity, workspace_relative};
-pub use passes::{DependenciesFamily, Pass, Passes, defaults};
+pub use pipeline::{DependenciesFamily, Pipeline, Stage, defaults};
 pub use resolve::{resolve, revision_lockfile};
 
 use anyhow::Result;
@@ -48,31 +48,31 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("metadataPath").is_none()
 }
 
-/// What passes share: the revision they read, its cargo metadata, the packages and dependencies it describes, and the
+/// What stages share: the revision they read, its cargo metadata, the packages and dependencies it describes, and the
 /// entities, relationships and limitations they draw.
 pub struct Dependencies<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// Whether the revision has the metadata or manifest the definition names, by [`PASS_METADATA`]. A revision without
-    /// it (before it was added) has no packages, and the passes after it draw nothing.
+    /// Whether the revision has the metadata or manifest the definition names, by [`STAGE_METADATA`]. A revision without
+    /// it (before it was added) has no packages, and the stages after it draw nothing.
     pub present: bool,
-    /// The `cargo metadata --format-version 1` document, imported or resolved, by [`PASS_METADATA`].
+    /// The `cargo metadata --format-version 1` document, imported or resolved, by [`STAGE_METADATA`].
     pub metadata: Value,
-    /// Each resolved package, by [`PASS_PACKAGES`]. A pass before [`PASS_GRAPH`] can leave packages out, which leaves
+    /// Each resolved package, by [`STAGE_PACKAGES`]. A stage before [`STAGE_GRAPH`] can leave packages out, which leaves
     /// out every dependency from or to them, or change them.
     pub packages: Vec<Package>,
-    /// Each package's dependencies, by [`PASS_PACKAGES`].
+    /// Each package's dependencies, by [`STAGE_PACKAGES`].
     pub dependencies: Vec<Dependency>,
-    /// The extraction's entities and relationships, by [`PASS_GRAPH`]. A relationship drawn twice is kept once.
+    /// The extraction's entities and relationships, by [`STAGE_GRAPH`]. A relationship drawn twice is kept once.
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
-    /// `metadata.limitations`, by [`PASS_METADATA`]: what every resolve graph is, and whether the registry chose
+    /// `metadata.limitations`, by [`STAGE_METADATA`]: what every resolve graph is, and whether the registry chose
     /// versions at extraction time.
     pub limitations: Vec<String>,
 }
 
 impl<'c> Dependencies<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Dependencies {
             cx,
@@ -172,20 +172,20 @@ fn entity(id: &str, kind: &str, label: &str, data: Value) -> Value {
     json!({"id": id, "kind": kind, "label": label, "data": data, "confidence": AUTHORITATIVE})
 }
 
-/// The extraction `passes` make of the revision `cx` examines.
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines.
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut dependencies = Dependencies::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut dependencies)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut dependencies)?;
     }
     Ok(dependencies.into_extraction())
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]). The built-in is `main(defaults())`.
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }
 
 #[cfg(test)]

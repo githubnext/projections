@@ -7,18 +7,18 @@
 //! `mix phx.routes` prints, each with the pipelines it goes through. Anything that needs the compiled application
 //! (another library's route macros, computed arguments) is listed as unresolved rather than guessed.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Routing`]: [`PASS_FILES`] finds and reads
-//! each router file, [`PASS_EVALUATE`] evaluates its router modules with the router [`Dsl`] and [`PASS_ENTITIES`] draws
+//! The built-in is [`defaults`], a composition of named stages over a [`Routing`]: [`STAGE_FILES`] finds and reads
+//! each router file, [`STAGE_EVALUATE`] evaluates its router modules with the router [`Dsl`] and [`STAGE_ENTITIES`] draws
 //! their routes. A team's routing macros are macros of its own in that DSL ([`Dsl::define`], built from
-//! [`Evaluator::expand`], [`Evaluator::scope`] and the other macros' evaluations), defined by a pass before
-//! [`PASS_EVALUATE`]; [`main`] runs a composition as an extractor.
+//! [`Evaluator::expand`], [`Evaluator::scope`] and the other macros' evaluations), defined by a stage before
+//! [`STAGE_EVALUATE`]; [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_phoenix_routing::{Macro, PASS_EVALUATE, Pass, defaults};
+//! use projections_extractor_phoenix_routing::{Macro, STAGE_EVALUATE, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // `health_check` is the team's macro for the route every service has.
-//!     let macros = Pass::new("macros", |routing| {
+//!     let macros = Stage::new("macros", |routing| {
 //!         routing.dsl.define(
 //!             "health_check",
 //!             Macro::new(|evaluator, call, scope| {
@@ -30,16 +30,16 @@
 //!         );
 //!         Ok(())
 //!     });
-//!     projections_extractor_phoenix_routing::main(defaults().before(PASS_EVALUATE, [macros]))
+//!     projections_extractor_phoenix_routing::main(defaults().before(STAGE_EVALUATE, [macros]))
 //! }
 //! ```
 
 mod build;
-mod passes;
+pub mod pipeline;
 mod router;
 
 pub use build::{entities, signature};
-pub use passes::{PASS_ENTITIES, PASS_EVALUATE, PASS_FILES, Pass, Passes, Routings, defaults};
+pub use pipeline::{Routings, STAGE_ENTITIES, STAGE_EVALUATE, STAGE_FILES, Stage, defaults};
 pub use projections_extractor_elixir_support::{Arg, Block, Call, Expr, Kind, parse};
 pub use router::{
     Dsl, Evaluator, Invocation, LiveSession, Macro, Pipeline, Route, Router, Scope, Target, Unresolved, resource_name, routers,
@@ -143,25 +143,25 @@ pub struct RouterFile {
     pub source: String,
 }
 
-/// What passes share: the revision they read, the router DSL, each router file, the router modules they define (with
+/// What stages share: the revision they read, the router DSL, each router file, the router modules they define (with
 /// the file each is in) and the entities and metadata they draw.
 pub struct Routing<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The router DSL router modules are evaluated with: Phoenix's own, [`Dsl::phoenix`], until a pass changes it.
+    /// The router DSL router modules are evaluated with: Phoenix's own, [`Dsl::phoenix`], until a stage changes it.
     pub dsl: Dsl,
-    /// Each router file, by [`PASS_FILES`].
+    /// Each router file, by [`STAGE_FILES`].
     pub files: Vec<RouterFile>,
-    /// Each router module the files define and the path of its file, by [`PASS_EVALUATE`].
+    /// Each router module the files define and the path of its file, by [`STAGE_EVALUATE`].
     pub routers: Vec<(String, Router)>,
-    /// The extraction's entities, by [`PASS_ENTITIES`].
+    /// The extraction's entities, by [`STAGE_ENTITIES`].
     pub entities: Vec<Value>,
     /// More metadata of the extraction, beside its framework, routers, unresolved count and limitations.
     pub metadata: Map<String, Value>,
 }
 
 impl<'c> Routing<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Routing {
             cx,
@@ -265,20 +265,20 @@ impl<'c> Routing<'c> {
     }
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: pipeline::Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut routing = Routing::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut routing)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut routing)?;
     }
     Ok(routing.extraction())
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: pipeline::Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }
 
 #[cfg(test)]

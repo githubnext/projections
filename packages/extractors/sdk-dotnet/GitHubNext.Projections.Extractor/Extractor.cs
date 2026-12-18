@@ -32,7 +32,7 @@ public static class Extractor
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            // A pass's failure arrives wrapped in its pass's; the report is the failure's, stderr says which pass.
+            // A stage's failure arrives wrapped in its stage's; the report is the failure's, stderr says which stage.
             if (Failure(error) is { } failure)
             {
                 using var stdout = Console.OpenStandardOutput();

@@ -5,7 +5,7 @@ package requestflows
 // (`func New() http.Handler`), and the registering code names the field, the variable or the call. Each of these is a
 // holder. While packages are visited, every value stored in a holder is recorded, wherever it is stored; once every
 // package is visited, a route, a middleware or a function that names a holder gets every value the module stores
-// there, so the order packages are visited in doesn't matter. Like the router analysis it is flow-insensitive: a holder
+// there, so the order packages are visited in doesn't matter. Like the router analysis it is context-insensitive: a holder
 // holds everything the module ever stores in it.
 
 import (

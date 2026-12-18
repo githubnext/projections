@@ -1,5 +1,5 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's Spring conventions composed on top
-//! of the built-in's default composition, through the public library alone, without changing the built-in. Its passes
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's Spring conventions composed on top
+//! of the built-in's default composition, through the public library alone, without changing the built-in. Its stages
 //! are the example the README's "Extending" section shows:
 //!
 //! - `contexts`: the team's stereotype, `@UseCase(context = "refunds")` (a `@Service`), puts a bean's service and
@@ -11,7 +11,7 @@
 
 use projections_extractor_sdk::{Context, testing};
 use projections_extractor_spring_beans::{
-    Container, Model, Options, PASS_DEPENDENCIES, PASS_REGISTRATIONS, PASS_SELECT, Pass, Passes, compose, defaults, extract,
+    Container, Model, Options, Pipeline, STAGE_DEPENDENCIES, STAGE_REGISTRATIONS, STAGE_SELECT, Stage, compose, defaults, extract,
     implementation_id, registration_id, service_id,
 };
 use serde_json::{Map, Value, json};
@@ -26,8 +26,8 @@ const PLATFORM_COMPONENT: &str = "com.example.platform.PlatformComponent";
 const REMOTE_PREFIX: &str = "remote:";
 
 /// `@UseCase(context = …)`: the bean's service and registration belong to the context's module.
-fn contexts() -> Pass {
-    Pass::new("contexts", |container: &mut Container| {
+fn contexts() -> Stage {
+    Stage::new("contexts", |container: &mut Container| {
         let modules: Vec<(String, String)> = (container.model.beans.iter())
             .filter(|bean| container.kept.contains(&bean.name))
             .filter_map(|bean| Some((bean.name.clone(), bean.annotation(USE_CASE)?.text("context")?.to_owned())))
@@ -44,8 +44,8 @@ fn contexts() -> Pass {
 }
 
 /// `@Bean @RemoteClient(service = …)`: the client's implementation calls the other team's service.
-fn remote_clients() -> Pass {
-    Pass::new("remote-clients", |container: &mut Container| {
+fn remote_clients() -> Stage {
+    Stage::new("remote-clients", |container: &mut Container| {
         let clients: Vec<(String, String)> = (container.model.beans.iter())
             .filter(|bean| container.kept.contains(&bean.name))
             .filter_map(|bean| {
@@ -72,8 +72,8 @@ fn remote_clients() -> Pass {
 
 /// `@PlatformComponent`: the company's platform beans are kept as the application's are, before `select` keeps the
 /// beans the kept beans inject.
-fn platform() -> Pass {
-    Pass::new("platform", |container: &mut Container| {
+fn platform() -> Stage {
+    Stage::new("platform", |container: &mut Container| {
         let platform: Vec<String> = (container.model.beans.iter())
             .filter(|bean| bean.annotation(PLATFORM_COMPONENT).is_some())
             .map(|bean| bean.name.clone())
@@ -84,11 +84,11 @@ fn platform() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn conventions() -> Passes {
+fn conventions() -> Pipeline {
     defaults()
-        .before(PASS_SELECT, [platform()])
-        .after(PASS_REGISTRATIONS, [contexts()])
-        .after(PASS_DEPENDENCIES, [remote_clients()])
+        .before(STAGE_SELECT, [platform()])
+        .after(STAGE_REGISTRATIONS, [contexts()])
+        .after(STAGE_DEPENDENCIES, [remote_clients()])
 }
 
 /// An annotation's facts, as the helper writes them.
@@ -163,9 +163,9 @@ fn model() -> Model {
     serde_json::from_value(model).unwrap()
 }
 
-/// The items `passes` draw of [`model`], by ID.
-fn items(passes: &Passes) -> Map<String, Value> {
-    let extraction = compose(model(), Options::default(), passes).unwrap();
+/// The items `pipeline` draw of [`model`], by ID.
+fn items(pipeline: &Pipeline) -> Map<String, Value> {
+    let extraction = compose(model(), Options::default(), pipeline).unwrap();
     let mut items = Map::new();
     for group in ["entities", "relationships"] {
         for item in extraction[group].as_array().unwrap() {
@@ -220,10 +220,10 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("a pass after `beans`") && error.contains("select, registrations, dependencies, metadata"),
+        error.contains("a stage after `beans`") && error.contains("select, registrations, dependencies, metadata"),
         "{error}"
     );
-    let without = items(&defaults().without(PASS_DEPENDENCIES));
+    let without = items(&defaults().without(STAGE_DEPENDENCIES));
     assert!(!without.values().any(|item| item["kind"] == "dependsOn"));
 }
 
@@ -233,26 +233,26 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
         model(),
         Options::default(),
         &defaults()
-            .before("select", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before("select", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
             .after("beans", [contexts()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass after `beans`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `beans`, which it doesn't have"), "{error}");
 }
 
 #[test]
 fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
     let error = compose(model(), Options::default(), &composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }
@@ -260,8 +260,8 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
 #[test]
 fn a_pass_may_reorder_and_remove_beans() {
     let reordered = defaults().before(
-        PASS_SELECT,
-        [Pass::new("reorder", |container: &mut Container| {
+        STAGE_SELECT,
+        [Stage::new("reorder", |container: &mut Container| {
             container.model.beans.reverse();
             container.model.beans.retain(|bean| bean.name != "ordersService");
             Ok(())
@@ -335,5 +335,5 @@ fn a_missing_pass_fails_before_the_build_runs() {
     let built = format!("{:#}", extract(&cx(), defaults()).unwrap_err());
     assert!(built.contains("The project's Gradle build failed"), "{built}");
     let error = format!("{:#}", extract(&cx(), defaults().after("beans", [contexts()])).unwrap_err());
-    assert!(error.contains("a pass after `beans`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `beans`, which it doesn't have"), "{error}");
 }

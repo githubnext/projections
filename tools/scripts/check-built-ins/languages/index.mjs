@@ -1,4 +1,4 @@
-// The decomposable built-ins check's language adapters, one per SDK whose libraries a built-in may build on: each SDK's
+// The built-ins check's language adapters, one per SDK whose libraries a built-in may build on: each SDK's
 // `.sdks/<language>.yaml` names its adapter (`gate`). An adapter decides, from source and without the language's
 // toolchain:
 //

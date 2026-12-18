@@ -9,18 +9,18 @@
 //! Django's own `state_forwards` does. Content it can't read statically (SQL, Python code, custom field classes,
 //! operations it doesn't know) is recorded as opaque, never guessed.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_FILES`] finds the apps and
-//! reads their migrations, [`PASS_MIGRATIONS`] parses and orders them, [`PASS_STATE`] replays their operations with
-//! [`Database::operations`], and [`PASS_ENTITIES`] draws the tables. A team's conventions are passes of its own: an
-//! operation class of its own or another library's is an [`Operation`] it defines before [`PASS_STATE`], which can
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] finds the apps and
+//! reads their migrations, [`STAGE_MIGRATIONS`] parses and orders them, [`STAGE_STATE`] replays their operations with
+//! [`Database::operations`], and [`STAGE_ENTITIES`] draws the tables. A team's conventions are passes of its own: an
+//! operation class of its own or another library's is an [`Operation`] it defines before [`STAGE_STATE`], which can
 //! replay the Django operations it stands for ([`Op::expand`]). [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_django::{Operation, PASS_STATE, Pass, defaults};
+//! use projections_extractor_django::{Operation, STAGE_STATE, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // `CreateAuditTrigger('entry')` adds the `changed_by` column the trigger fills.
-//!     let audit = Pass::new("audit", |database| {
+//!     let audit = Stage::new("audit", |database| {
 //!         database.operations.define(
 //!             "shop.migrations.operations.CreateAuditTrigger",
 //!             Operation::new(|state, op| {
@@ -32,7 +32,7 @@
 //!         );
 //!         Ok(())
 //!     });
-//!     projections_extractor_django::main(defaults().before(PASS_STATE, [audit]))
+//!     projections_extractor_django::main(defaults().before(STAGE_STATE, [audit]))
 //! }
 //! ```
 
@@ -40,14 +40,14 @@ mod build;
 mod fields;
 mod lists;
 pub mod migrations;
-mod passes;
+mod pipeline;
 pub mod python;
 mod state;
 mod swappable;
 
 pub use fields::Backend;
 pub use migrations::{App, Dependency, Migration};
-pub use passes::{Databases, PASS_ENTITIES, PASS_FILES, PASS_MIGRATIONS, PASS_STATE, Pass, Passes, defaults};
+pub use pipeline::{Databases, Pipeline, STAGE_ENTITIES, STAGE_FILES, STAGE_MIGRATIONS, STAGE_STATE, Stage, defaults};
 pub use python::{Call, Expr};
 pub use state::{Field, Item, Model, Op, Opaque, Operation, Operations, Origin, State};
 
@@ -259,28 +259,28 @@ const LIMITATIONS: [&str; 6] = [
     "An automatic many-to-many table's key has the class of its model's automatic key.",
 ];
 
-/// What passes share: the revision they read, the options its inputs give, its apps and their migrations, the
+/// What stages share: the revision they read, the options its inputs give, its apps and their migrations, the
 /// operations they are replayed with, the state they build, and the entities, relationships and metadata drawn.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The options `inputs` give, by [`PASS_FILES`].
+    /// The options `inputs` give, by [`STAGE_FILES`].
     pub options: Options,
-    /// The apps read, each with its migration modules, by [`PASS_FILES`].
+    /// The apps read, each with its migration modules, by [`STAGE_FILES`].
     pub apps: Vec<AppSource>,
-    /// The operations migrations are replayed with: Django's, unless a pass changes them.
+    /// The operations migrations are replayed with: Django's, unless a stage changes them.
     pub operations: Operations,
-    /// The migrations, in the order they apply, by [`PASS_MIGRATIONS`].
+    /// The migrations, in the order they apply, by [`STAGE_MIGRATIONS`].
     pub migrations: Vec<Migration>,
-    /// What the migrations build, by [`PASS_STATE`].
+    /// What the migrations build, by [`STAGE_STATE`].
     pub state: State,
-    /// Each app's latest migration applied, by [`PASS_STATE`].
+    /// Each app's latest migration applied, by [`STAGE_STATE`].
     pub latest: BTreeMap<String, String>,
-    /// The extraction's entities and relationships, by [`PASS_ENTITIES`].
+    /// The extraction's entities and relationships, by [`STAGE_ENTITIES`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
     /// What drawing found opaque (custom field classes, swappable models no input names) and the models outside the
-    /// apps read that keys reference, by [`PASS_ENTITIES`].
+    /// apps read that keys reference, by [`STAGE_ENTITIES`].
     pub opaque: Vec<Opaque>,
     pub external: Vec<String>,
     /// What was passed over (a dependency on a migration that doesn't exist, an operation on a model no migration
@@ -292,7 +292,7 @@ pub struct Database<'c> {
 }
 
 impl<'c> Database<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Database {
             cx,
@@ -479,20 +479,20 @@ impl<'c> Database<'c> {
     }
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut database = Database::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut database)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut database)?;
     }
     database.extraction()
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }
 
 #[cfg(test)]

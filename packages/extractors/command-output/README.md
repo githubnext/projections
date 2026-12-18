@@ -80,25 +80,25 @@ protocol independently in Node and Python, with exact historical scripts.
 ## Extending
 
 A convention of your own, such as taking out a build stamp your CLI prints with
-every version, is a pass over the outputs the built-in captures. The extension
+every version, is a stage over the outputs the built-in captures. The extension
 is a custom extractor: a small Rust program that runs the
 [`command-results`](../command-results/README.md) library's `main` with the
-default composition and your pass. It draws every output the built-in draws,
-under the same IDs, with what your pass changes:
+default composition and your stage. It draws every output the built-in draws,
+under the same IDs, with what your stage changes:
 
 ```rust
-use projections_extractor_command_results::{PASS_RUN, Pass, defaults};
+use projections_extractor_command_results::{STAGE_RUN, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
     // The team's CLI prints a `built:` line with its version that changes on every build.
-    let without_build_stamp = Pass::new("without-build-stamp", |results| {
+    let without_build_stamp = Stage::new("without-build-stamp", |results| {
         for captured in &mut results.captured {
             let kept: Vec<&str> = captured.text.split_inclusive('\n').filter(|line| !line.starts_with("built: ")).collect();
             captured.text = kept.concat();
         }
         Ok(())
     });
-    projections_extractor_command_results::main(defaults().after(PASS_RUN, [without_build_stamp]))
+    projections_extractor_command_results::main(defaults().after(STAGE_RUN, [without_build_stamp]))
 }
 ```
 
@@ -118,7 +118,7 @@ fn main() -> std::process::ExitCode {
 
 Like the built-in, it runs commands, so it needs `--trust`. The
 [`command-results` README](../command-results/README.md) describes the command
-reader and runner, the passes and the complete example its extension conformance
+reader and runner, the stages and the complete example its extension conformance
 test runs.
 
 ## Tests

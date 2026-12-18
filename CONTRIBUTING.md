@@ -351,7 +351,7 @@ Every change must uphold these rules (`npm run tools -- context` prints them):
   into another workspace's shipped `src/` by path (see the layer table in
   `.github/projections/workspace-dependencies/rules.yaml`).
 - First-party extractors, comparators and renderers use the same public SDKs as
-  anyone; [built-ins are decomposable](docs/design/decomposable-built-ins.md).
+  anyone ([public parts](docs/design/built-ins-from-public-parts.md)).
 - Lifecycles in the hosts and integrations are modeled as explicit state
   machines (`packages/machine`), each backed by an `explore` test;
   `npm run check:machines` keeps implicit state from creeping back in.

@@ -1,9 +1,9 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's conventions composed on top of the
-//! built-in's default composition, through the public library alone, without changing the built-in. Its passes are the
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's conventions composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its stages are the
 //! example the README's "Extending" section shows.
 
 use projections_extractor_sdk::{key, repository_files, testing};
-use projections_extractor_xcode_project::{PASS_GRAPH, PASS_TARGETS, Pass, Passes, defaults, extract};
+use projections_extractor_xcode_project::{Pipeline, STAGE_GRAPH, STAGE_TARGETS, Stage, defaults, extract};
 use serde_json::{Map, Value, json};
 use std::path::Path;
 
@@ -15,16 +15,16 @@ const FEATURE_SUFFIX: &str = "Kit";
 const OUR_PACKAGES: &str = "https://github.com/harbor-co/";
 
 /// Test bundles aren't drawn: the team's reviews are about what ships.
-fn without_tests() -> Pass {
-    Pass::new("without-tests", |xcode| {
+fn without_tests() -> Stage {
+    Stage::new("without-tests", |xcode| {
         xcode.targets.retain(|target| !TEST_BUNDLES.contains(&target.kind.as_str()));
         Ok(())
     })
 }
 
 /// Each `<Feature>Kit` framework names the feature it implements.
-fn features() -> Pass {
-    Pass::new("features", |xcode| {
+fn features() -> Stage {
+    Stage::new("features", |xcode| {
         for target in &mut xcode.targets {
             if let Some(feature) = target.name.strip_suffix(FEATURE_SUFFIX).filter(|feature| !feature.is_empty()) {
                 target.data.insert("feature".into(), feature.into());
@@ -40,8 +40,8 @@ fn internal(data: &Value) -> bool {
 }
 
 /// The team's own Swift packages are marked internal.
-fn ours() -> Pass {
-    Pass::new("ours", |xcode| {
+fn ours() -> Stage {
+    Stage::new("ours", |xcode| {
         for entity in &mut xcode.graph.entities {
             if entity["kind"] == "external-package" && internal(&entity["data"]) {
                 entity["data"]["internal"] = json!(true);
@@ -52,21 +52,21 @@ fn ours() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
+fn compose() -> Pipeline {
     defaults()
-        .after(PASS_TARGETS, [without_tests(), features()])
-        .after(PASS_GRAPH, [ours()])
+        .after(STAGE_TARGETS, [without_tests(), features()])
+        .after(STAGE_GRAPH, [ours()])
 }
 
-/// The extraction `passes` make of the Harbor app, the built-in's fixture.
-fn collect(passes: Passes) -> anyhow::Result<Value> {
+/// The extraction `pipeline` make of the Harbor app, the built-in's fixture.
+fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../xcode-modules/tests/fixtures/harbor-app")
         .canonicalize()
         .unwrap();
     let definition = json!({"id": "xcode", "extractor": "xcode-modules", "inputs": {}});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes))
+    testing::extract(&cx, |cx| extract(cx, pipeline))
 }
 
 fn by_id(extraction: &Value, field: &str) -> Map<String, Value> {
@@ -123,11 +123,11 @@ fn a_teams_conventions_compose_on_the_built_in() {
 
 #[test]
 fn leaving_out_a_target_another_depends_on_leaves_out_what_points_to_it() {
-    let without_kit = Pass::new("without-kit", |xcode| {
+    let without_kit = Stage::new("without-kit", |xcode| {
         xcode.targets.retain(|target| target.name != "HarborKit");
         Ok(())
     });
-    let extended = collect(defaults().after(PASS_TARGETS, [without_kit])).unwrap();
+    let extended = collect(defaults().after(STAGE_TARGETS, [without_kit])).unwrap();
     let kit = target("HarborKit");
     assert!(!by_id(&extended, "entities").contains_key(&kit));
     for relationship in by_id(&extended, "relationships").values() {
@@ -148,7 +148,7 @@ fn leaving_out_a_target_another_depends_on_leaves_out_what_points_to_it() {
 fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
     let error = collect(defaults().after("schemes", [ours()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass after `schemes`") && error.contains("projects, targets, pins, graph, limitations"),
+        error.contains("a stage after `schemes`") && error.contains("projects, targets, pins, graph, limitations"),
         "{error}"
     );
 }
@@ -157,26 +157,26 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
 fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
     let error = collect(
         defaults()
-            .before("projects", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before("projects", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
             .after("schemes", [ours()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass after `schemes`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `schemes`, which it doesn't have"), "{error}");
 }
 
 #[test]
 fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
     let error = collect(composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

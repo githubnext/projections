@@ -13,12 +13,12 @@ it. The built-in is this crate's default composition:
 projections_extractor_terraform_plan::extract(cx, projections_extractor_terraform_plan::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_terraform_plan::main(defaults().after(PASS_GRAPH, [owners()]))
+    projections_extractor_terraform_plan::main(defaults().after(STAGE_GRAPH, [owners()]))
 }
 ```
 
@@ -42,33 +42,33 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   replaced), the modules that contain them, and the references the configuration
   makes. `module_of` and `module_parent` read module addresses.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Database` passes share: the extractor's
+A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the plan or state `document`, and the `entities`,
 `relationships` and `metadata`. `defaults()` is, in order:
 
-| Pass    | What it does                                                                                                |
+| Stage   | What it does                                                                                                |
 | ------- | ----------------------------------------------------------------------------------------------------------- |
 | `plan`  | Reads `inputs.planJsonPath`'s document, or runs Terraform with trust; a revision without the plan has none. |
 | `graph` | Draws each resource after apply, its module and the references between them.                                |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have, or has two passes with one name,
-fails, naming the passes it has. Change the document after `plan`; annotate the
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Change the document after `plan`; annotate the
 resources after `graph`.
 
 ## Extending
 
 Teams attribute resources to their owners with tags, which a plan carries as
-values. This pass shows each resource's `team` tag as its owner, so a review of
+values. This stage shows each resource's `team` tag as its owner, so a review of
 a plan shows whose resources it changes:
 
 ```rust
-use projections_extractor_terraform_plan::{PASS_GRAPH, Pass, defaults};
+use projections_extractor_terraform_plan::{STAGE_GRAPH, Stage, defaults};
 
-fn owners() -> Pass {
-    Pass::new("owners", |database| {
+fn owners() -> Stage {
+    Stage::new("owners", |database| {
         for entity in &mut database.entities {
             if let Some(team) = entity["data"]["values"]["tags"]["team"].as_str().map(str::to_owned) {
                 entity["data"]["owner"] = team.into();
@@ -79,12 +79,12 @@ fn owners() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_terraform_plan::main(defaults().after(PASS_GRAPH, [owners()]))
+    projections_extractor_terraform_plan::main(defaults().after(STAGE_GRAPH, [owners()]))
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes this pass on top of the default and checks that only the
+test: it composes this stage on top of the default and checks that only the
 tagged resources gain an owner and that the extraction is otherwise the
 built-in's.
 

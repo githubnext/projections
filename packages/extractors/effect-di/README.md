@@ -16,9 +16,9 @@ supported wiring, setup, and static-analysis boundaries.
 ## Extending
 
 effect-di is built from its public, typed library,
-`@githubnext/projections-sdk/extractors/effect-di`, which composes named passes
+`@githubnext/projections-sdk/extractors/effect-di`, which composes named stages
 with the SDK's
-[pass primitives](../../sdk/README.md#composing-extractor-libraries). The
+[stage primitives](../../sdk/README.md#composing-extractor-libraries). The
 built-in is `defaults()` run over `analyze()`: its entry,
 [`src/effect.ts`](src/effect.ts), which the TypeScript helper runs, imports only
 that library. A team composes its own convention on top in a custom extractor,
@@ -29,10 +29,10 @@ without forking or patching the built-in.
   `Effect.provide` (`analysis.provisions`) and each named Layer nothing else
   provides (`analysis.layers`), with the Layers each builds and how often it
   runs.
-- **Passes.** `defaults(options)` is `services` (`PASS_SERVICES`), then
-  `provisions` (`PASS_PROVISIONS`), then `layers` (`PASS_LAYERS`). Put a pass of
-  your own before or after one of them, or replace or remove one, with `before`,
-  `after`, `replace` and `without`.
+- **Stages.** `defaults(options)` is `services` (`STAGE_SERVICES`), then
+  `provisions` (`STAGE_PROVISIONS`), then `layers` (`STAGE_LAYERS`). Put a stage
+  of your own before or after one of them, or replace or remove one, with
+  `before`, `after`, `replace` and `without`.
 - **Helpers.** `declare(flow, tag)` and `service(flow, checker, type, site)`
   return a service's ID, drawing it the first time; `register(flow, root)` draws
   what a root builds.
@@ -44,24 +44,24 @@ Here the shop's services name the store each owns in a static `store` on the tag
 class, and the extension draws each store beside the built-in's items:
 
 ```ts
-import {declare, defaults, main, PASS_SERVICES, type EffectPass} from '@githubnext/projections-sdk/extractors/effect-di'
+import {declare, defaults, main, STAGE_SERVICES, type EffectStage} from '@githubnext/projections-sdk/extractors/effect-di'
 
-const stores: EffectPass = {
+const stores: EffectStage = {
   name: 'stores',
-  run(flow) {
-    const ts = flow.analysis.compiler
-    for (const tag of flow.analysis.tags) {
+  run(context) {
+    const ts = context.analysis.compiler
+    for (const tag of context.analysis.tags) {
       if (!ts.isClassDeclaration(tag.node)) continue
       const member = tag.node.members.find(item => ts.isPropertyDeclaration(item) && item.name.getText() === 'store')
       const name = member && ts.isPropertyDeclaration(member) && member.initializer
       if (!name || !ts.isStringLiteral(name)) continue
-      flow.graph.draw({id: `store:${name.text}`, kind: 'store', label: name.text, data: {name: name.text}})
-      flow.graph.connect({kind: 'ownsStore', from: declare(flow, tag), to: `store:${name.text}`})
+      context.graph.draw({id: `store:${name.text}`, kind: 'store', label: name.text, data: {name: name.text}})
+      context.graph.connect({kind: 'ownsStore', from: declare(context, tag), to: `store:${name.text}`})
     }
   },
 }
 
-await main(options => defaults(options).after(PASS_SERVICES, stores))
+await main(options => defaults(options).after(STAGE_SERVICES, stores))
 ```
 
 Declare the script and its sources as a custom extractor run with `node`, with
@@ -69,7 +69,7 @@ the SDK and `typescript` installed. Like the built-in, `main` returns an empty,
 absent extraction when a declared `inputs.tsconfig` is missing from the examined
 revision, so comparisons can add or remove a project. Invalid configuration that
 is present remains a failure. Failure reports keep the underlying reason as a
-bounded, one-line summary and preserve its located diagnostic; pass context and
+bounded, one-line summary and preserve its located diagnostic; stage context and
 the complete explanation go to stderr.
 
 Its extraction keeps every item effect-di draws and adds `store:orders` with

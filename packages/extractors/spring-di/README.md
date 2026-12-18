@@ -39,7 +39,7 @@ the definition sets `execution.timeoutMs` (at most 3600000); give a first run,
 which downloads dependencies, the most.
 
 The built-in is composable: it is the default composition of the public
-[`spring-beans`](../spring-beans/README.md) library's passes, and this crate
+[`spring-beans`](../spring-beans/README.md) library's stages, and this crate
 only describes it. A team's own conventions, such as a stereotype annotation or
 a company's `@Bean` factory pattern, are passes it adds in a small custom
 extractor; see [Extending](#extending).
@@ -78,7 +78,7 @@ Spring and no third-party Java code:
    `derived`, the recorded ones `authoritative`. The helper writes what it read
    as the bean model: each bean's registration facts, the annotations on its
    class and `@Bean` method, and its dependencies.
-5. **Passes draw the bean model**, in Rust: `select` keeps the beans `include`
+5. **Stages draw the bean model**, in Rust: `select` keeps the beans `include`
    asks for, `registrations` draws each one's service, registration and
    implementation, `dependencies` its dependencies on the kept beans, and
    `metadata` the versions, the main class and the limitations.
@@ -229,21 +229,21 @@ factory pattern that builds a client of another team's service
 (`@RemoteClient(service = "fx-rates")`). Spring registers those beans like any
 other, so the built-in draws them, but it can't know what the annotations mean.
 
-Encode the convention as a pass of your own. The helper records every annotation
-on a bean's class and `@Bean` method (with the annotations those are annotated
-with, and each attribute as Spring merges it) in the bean model, so a pass reads
-them without starting the application again. The extension is a custom
-extractor: a small Rust program that runs the library's `main` with the default
-composition and your pass. It draws every item the built-in draws, under the
-same IDs, plus what your pass adds:
+Encode the convention as a stage of your own. The helper records every
+annotation on a bean's class and `@Bean` method (with the annotations those are
+annotated with, and each attribute as Spring merges it) in the bean model, so a
+stage reads them without starting the application again. The extension is a
+custom extractor: a small Rust program that runs the library's `main` with the
+default composition and your stage. It draws every item the built-in draws,
+under the same IDs, plus what your stage adds:
 
 ```rust
-use projections_extractor_spring_beans::{PASS_REGISTRATIONS, Pass, defaults, registration_id};
+use projections_extractor_spring_beans::{STAGE_REGISTRATIONS, Stage, defaults, registration_id};
 use serde_json::json;
 
 fn main() -> std::process::ExitCode {
     // `@UseCase(context = "refunds")`: the bean belongs to its bounded context's module.
-    let contexts = Pass::new("contexts", |container| {
+    let contexts = Stage::new("contexts", |container| {
         let modules: Vec<(String, String)> = (container.model.beans.iter())
             .filter_map(|bean| {
                 let context = bean.annotation("com.example.UseCase")?.text("context")?;
@@ -257,7 +257,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_spring_beans::main(defaults().after(PASS_REGISTRATIONS, [contexts]))
+    projections_extractor_spring_beans::main(defaults().after(STAGE_REGISTRATIONS, [contexts]))
 }
 ```
 
@@ -275,7 +275,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`spring-beans` README](../spring-beans/README.md) describes the bean model,
-the passes and the drawing utilities, and the complete example its extension
+the stages and the drawing utilities, and the complete example its extension
 conformance test runs: the stereotype, the company's `@RemoteClient` factory
 convention and a platform library's beans kept as the application's own.
 
@@ -307,7 +307,7 @@ and each way a tool can answer (a failed or missing build, JDK or helper). With
 `PROJECTIONS_NATIVE_SPRING=1` it also builds and runs the fixture application
 with Gradle and Maven, with and without the overlays, and pins each extraction
 or failure, and the bean model the helper writes for the Gradle build
-(`gradle.model.json`), which the default passes draw as `gradle.json` in every
+(`gradle.model.json`), which the default stages draw as `gradle.json` in every
 run, without a JDK. `PROJECTIONS_UPDATE_GOLDEN=1` rewrites them:
 
 ```sh

@@ -5,9 +5,9 @@
 //! its declarations without running PHP, and writes the public ones as `api/v0`. No PHP is needed and no code of the
 //! examined repository runs.
 //!
-//! The built-in is [`defaults`], a composition of named passes over an [`Api`]: [`PASS_MANIFEST`] reads the inputs,
-//! `composer.json` and the sources it autoloads, [`PASS_PARSE`] reads each source's declarations ([`Declaration`]),
-//! and [`PASS_DECLARATIONS`] writes the public ones. A team's conventions are passes of its own between them: a
+//! The built-in is [`defaults`], a composition of named stages over an [`Api`]: [`STAGE_MANIFEST`] reads the inputs,
+//! `composer.json` and the sources it autoloads, [`STAGE_PARSE`] reads each source's declarations ([`Declaration`]),
+//! and [`STAGE_DECLARATIONS`] writes the public ones. A team's conventions are passes of its own between them: a
 //! declaration's doc comment tags and attributes are in its [`Declared`], and [`Api::retain`] leaves out the ones a
 //! team's markers say aren't API. [`main`] runs a composition as an extractor.
 
@@ -16,14 +16,14 @@ pub mod constants;
 mod emit;
 mod lex;
 mod parse;
-mod passes;
+mod pipeline;
 mod print;
 
 pub use parse::{
     Callable, Case, ClassKind, ClassLike, Constant, Declaration, Declared, Doc, Function, Item, Member, Method, Modifiers,
     NamespaceConstant, Parameter, Property, Visibility,
 };
-pub use passes::{Apis, PASS_DECLARATIONS, PASS_MANIFEST, PASS_PARSE, Pass, Passes, defaults};
+pub use pipeline::{Apis, Pipeline, STAGE_DECLARATIONS, STAGE_MANIFEST, STAGE_PARSE, Stage, defaults};
 
 use anyhow::{Context as _, Result, ensure};
 use constants::*;
@@ -34,7 +34,7 @@ use std::process::ExitCode;
 /// The built-in's name, which [`main`] reports its failures under.
 pub const EXTRACTOR: &str = "php-public-api";
 
-/// One source file's declarations, as [`PASS_PARSE`] reads them.
+/// One source file's declarations, as [`STAGE_PARSE`] reads them.
 #[derive(Clone, Debug)]
 pub struct Parsed {
     /// The file, relative to the project.
@@ -43,29 +43,29 @@ pub struct Parsed {
     pub declarations: Vec<Declaration>,
 }
 
-/// What the passes read and build: the package's manifest and sources, their declarations, then the API.
+/// What the stages read and build: the package's manifest and sources, their declarations, then the API.
 pub struct Api<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The package's directory, relative to the repository (`inputs.root`), by [`PASS_MANIFEST`]; empty for its root.
+    /// The package's directory, relative to the repository (`inputs.root`), by [`STAGE_MANIFEST`]; empty for its root.
     pub root: String,
-    /// The namespaces `inputs.namespaces` scopes the API to, by [`PASS_MANIFEST`]; empty for every namespace.
+    /// The namespaces `inputs.namespaces` scopes the API to, by [`STAGE_MANIFEST`]; empty for every namespace.
     pub namespaces: Vec<String>,
-    /// Whether the revision lacks `composer.json` (before the package was added): later passes do nothing, and the
+    /// Whether the revision lacks `composer.json` (before the package was added): later stages do nothing, and the
     /// extraction is absent.
     pub absent: bool,
-    /// The parsed `composer.json`, by [`PASS_MANIFEST`].
+    /// The parsed `composer.json`, by [`STAGE_MANIFEST`].
     pub manifest: Value,
-    /// The PHP files the package autoloads, in path order, by [`PASS_MANIFEST`].
+    /// The PHP files the package autoloads, in path order, by [`STAGE_MANIFEST`].
     pub sources: Vec<composer::Source>,
-    /// Each readable source's declarations, by [`PASS_PARSE`].
+    /// Each readable source's declarations, by [`STAGE_PARSE`].
     pub parsed: Vec<Parsed>,
-    /// The sources that can't be read, each `{source, line, reason}`, by [`PASS_PARSE`].
+    /// The sources that can't be read, each `{source, line, reason}`, by [`STAGE_PARSE`].
     pub unresolved: Vec<Value>,
-    /// The public declarations and the `contains` relationships between them, by [`PASS_DECLARATIONS`].
+    /// The public declarations and the `contains` relationships between them, by [`STAGE_DECLARATIONS`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
-    /// The extraction's metadata, by [`PASS_DECLARATIONS`].
+    /// The extraction's metadata, by [`STAGE_DECLARATIONS`].
     pub metadata: Map<String, Value>,
 }
 
@@ -87,7 +87,7 @@ impl<'c> Api<'c> {
         }
     }
 
-    /// [`PASS_MANIFEST`]: reads `inputs.root` and `inputs.namespaces`, `composer.json` and the sources its `autoload`
+    /// [`STAGE_MANIFEST`]: reads `inputs.root` and `inputs.namespaces`, `composer.json` and the sources its `autoload`
     /// names. A manifest without an `autoload` fails: there is no API to read.
     pub fn read_manifest(&mut self) -> Result<()> {
         let cx = self.cx;
@@ -123,7 +123,7 @@ impl<'c> Api<'c> {
         Ok(())
     }
 
-    /// [`PASS_PARSE`]: reads each source's declarations. A source that can't be read or parsed is left out with a
+    /// [`STAGE_PARSE`]: reads each source's declarations. A source that can't be read or parsed is left out with a
     /// warning, and listed in `metadata.unresolved`.
     pub fn parse(&mut self) -> Result<()> {
         if self.absent {
@@ -171,7 +171,7 @@ impl<'c> Api<'c> {
         }
     }
 
-    /// [`PASS_DECLARATIONS`]: writes the public declarations of the namespaces read, the protected members of the
+    /// [`STAGE_DECLARATIONS`]: writes the public declarations of the namespaces read, the protected members of the
     /// classes that can be extended, as `api/v0`, leaving out `@internal` ones. A declaration declared again is
     /// warned of; the first, by path, is shown.
     pub fn declare(&mut self) -> Result<()> {
@@ -236,20 +236,20 @@ fn member_declared(member: &Member) -> &Declared {
     }
 }
 
-/// The extraction `passes` build from the revision `cx` examines.
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` build from the revision `cx` examines.
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut api = Api::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut api)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut api)?;
     }
     Ok(api.extraction())
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }
 
 /// Whether `name` is a PHP identifier: a letter or underscore, then letters, digits and underscores.

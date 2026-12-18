@@ -122,7 +122,7 @@ export const generators: Generator[] = [
       'packages/cli/python/projections/_contract.py',
       'packages/cli/python/projections/_token_weights.py',
       'packages/extractors/sdk-go/extractor/contract.go',
-      'packages/extractors/sdk-go/extractor/passes/contract.go',
+      'packages/extractors/sdk-go/extractor/pipeline/contract.go',
       'packages/extractors/sdk-go/extractor/token_weights.go',
       'packages/extractors/sdk/src/contract.rs',
       'packages/extractors/sdk-go/extractor/protocol.go',

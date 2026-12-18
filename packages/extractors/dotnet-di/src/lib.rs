@@ -1,7 +1,7 @@
 //! Executed .NET service registrations and the constructor graph they compose,
 //! read from the application's host or an explicit factory.
 //!
-//! The built-in is composable (see docs/design/decomposable-built-ins.md):
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md):
 //! everything it extracts is the public `projections-extractor-dotnet-services`
 //! library, and its extraction is that library's default composition,
 //! `collect(cx, defaults())`, as a custom extractor that composes its own

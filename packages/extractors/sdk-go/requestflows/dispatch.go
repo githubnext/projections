@@ -1,6 +1,6 @@
 package requestflows
 
-// Conventions most teams have, each a pass in a line: entry points dispatched by a constant (tools, events, commands)
+// Conventions most teams have, each a stage in a line: entry points dispatched by a constant (tools, events, commands)
 // and loops started in the background.
 
 import (
@@ -41,14 +41,14 @@ func Matching(rule func(Test) bool) Subject { return matching(rule) }
 
 // Dispatch adds an entry point in ns for each constant the tests subject picks compare against, keyed and labeled by
 // the constant's value: a tool, an event, a command. Each runs what the cases testing it call. An empty constant names
-// none. Put it before PassReach, which draws the entry points.
-func Dispatch(ns Namespace, subject Subject) Pass {
-	return Pass{Name: "dispatch " + string(ns), Run: func(flow *Flow) error {
-		match, err := subject.matcher(flow.Analysis)
+// none. Put it before StageReach, which draws the entry points.
+func Dispatch(ns Namespace, subject Subject) Stage {
+	return Stage{Name: "dispatch " + string(ns), Run: func(cx *Context) error {
+		match, err := subject.matcher(cx.Analysis)
 		if err != nil {
 			return err
 		}
-		for _, test := range flow.Facts().Tests {
+		for _, test := range cx.Facts().Tests {
 			if !match(test) {
 				continue
 			}
@@ -57,7 +57,7 @@ func Dispatch(ns Namespace, subject Subject) Pass {
 				if value.Text == "" {
 					continue
 				}
-				entry, err := flow.AddEntry(ns, value.Text, value.Text, nil)
+				entry, err := cx.AddEntry(ns, value.Text, value.Text, nil)
 				if err != nil {
 					return err
 				}
@@ -72,17 +72,17 @@ func Dispatch(ns Namespace, subject Subject) Pass {
 
 // Background adds an entry point in ns for each goroutine the module starts (see Goroutine), keyed `go <function>`
 // by the function it runs, named relative to the module (FunctionName), or by the function that starts it for a
-// literal that does more, and labeled with its short name. Each runs what the goroutine runs. Put it before PassReach,
+// literal that does more, and labeled with its short name. Each runs what the goroutine runs. Put it before StageReach,
 // which draws the entry points.
-func Background(ns Namespace) Pass {
-	return Pass{Name: "background " + string(ns), Run: func(flow *Flow) error {
-		for _, goroutine := range flow.Facts().Goroutines {
+func Background(ns Namespace) Stage {
+	return Stage{Name: "background " + string(ns), Run: func(cx *Context) error {
+		for _, goroutine := range cx.Facts().Goroutines {
 			named := goroutine.Target
 			if named == nil {
 				named = goroutine.Func
 			}
 			// Keyed by the function's name in the module, unique; labeled by its short name.
-			entry, err := flow.AddEntry(ns, "go "+FunctionName(named, flow.Module()), "go "+displayName(named), nil)
+			entry, err := cx.AddEntry(ns, "go "+FunctionName(named, cx.Module()), "go "+displayName(named), nil)
 			if err != nil {
 				return err
 			}

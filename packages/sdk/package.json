@@ -60,13 +60,9 @@
       "types": "./dist/extractor.d.ts",
       "import": "./dist/extractor.js"
     },
-    "./decomposition": {
-      "types": "./dist/decomposition.d.ts",
-      "import": "./dist/decomposition.js"
-    },
-    "./decomposition/testing": {
-      "types": "./dist/decomposition-testing.d.ts",
-      "import": "./dist/decomposition-testing.js"
+    "./extractor/testing": {
+      "types": "./dist/extractor-testing.d.ts",
+      "import": "./dist/extractor-testing.js"
     },
     "./extractors/effect-di": {
       "types": "./dist/extractors/effect-di.d.ts",

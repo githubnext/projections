@@ -27,7 +27,7 @@ parses their modules without importing them. The user guide is
 ## Parts
 
 `src/lib.rs` is the descriptor and the default composition of the
-[`python-api`](../python-api/README.md) library's passes (`packages`, `modules`
+[`python-api`](../python-api/README.md) library's stages (`packages`, `modules`
 and `parse`), which finds the packages from `pyproject.toml`, lists and reads
 their modules, and has the helper parse them:
 
@@ -53,25 +53,25 @@ It is embedded in the released executable as `helpers/python-public-api/`.
 Teams mark their API in ways a static reading can't know: an `experimental`
 subpackage that ships but isn't the API yet, or an `@internal` decorator on
 functions and methods that are public only by Python's naming rule. Add the
-convention as a pass of your own over the library's default composition: after
+convention as a stage of your own over the library's default composition: after
 `modules` to change which modules are parsed, after `parse` to keep, drop or
 annotate declarations (`Api::retain` drops one with all it contains). The
 extension is a custom extractor: a small Rust program that runs the library's
-`main` with the default composition and your passes. Every other declaration is
+`main` with the default composition and your stages. Every other declaration is
 the built-in's, under the same ID:
 
 ```rust
-use projections_extractor_python_api::{PASS_PARSE, Pass, defaults};
+use projections_extractor_python_api::{STAGE_PARSE, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
-    let internal = Pass::new("internal", |api| {
+    let internal = Stage::new("internal", |api| {
         api.retain(|declaration| {
             let decorators = declaration["data"]["contract"]["attributes"].as_array();
             !decorators.into_iter().flatten().any(|decorator| decorator == "@internal")
         });
         Ok(())
     });
-    projections_extractor_python_api::main(defaults().after(PASS_PARSE, [internal]))
+    projections_extractor_python_api::main(defaults().after(STAGE_PARSE, [internal]))
 }
 ```
 
@@ -87,7 +87,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`python-api` README](../python-api/README.md) describes the core (the
-`Api`, its packages, modules and declarations, and `retain`), the passes, and
+`Api`, its packages, modules and declarations, and `retain`), the stages, and
 the example its extension conformance test runs.
 
 ## Contract facts

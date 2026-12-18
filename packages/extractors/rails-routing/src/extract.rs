@@ -1,8 +1,8 @@
-//! Running a composition: what passes share ([`Routing`]), the default passes' work, and the extraction they make.
+//! Running a composition: what stages share ([`Routing`]), the default stages' work, and the extraction they make.
 
 use crate::build;
 use crate::mapper::{Dsl, Route, Scope, Unresolved};
-use crate::passes::Passes;
+use crate::pipeline::Pipeline;
 use crate::{Application, evaluate_scoped};
 use anyhow::{Result, ensure};
 use projections_extractor_ruby_support::{inflect::Inflections, parse};
@@ -68,25 +68,25 @@ pub struct Evaluated {
     pub scopes: Vec<Rc<Scope>>,
 }
 
-/// What passes share: the revision they read, the routing DSL, each routes file and what it evaluates to, and the
+/// What stages share: the revision they read, the routing DSL, each routes file and what it evaluates to, and the
 /// entities and metadata they draw.
 pub struct Routing<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The routing DSL routes files are evaluated with: Rails' own, [`Dsl::rails`], until a pass changes it.
+    /// The routing DSL routes files are evaluated with: Rails' own, [`Dsl::rails`], until a stage changes it.
     pub dsl: Dsl,
-    /// Each application's routes file, by [`crate::PASS_FILES`].
+    /// Each application's routes file, by [`crate::STAGE_FILES`].
     pub files: Vec<RoutesFile>,
-    /// What each of `files` evaluates to, in the same order, by [`crate::PASS_EVALUATE`].
+    /// What each of `files` evaluates to, in the same order, by [`crate::STAGE_EVALUATE`].
     pub evaluated: Vec<Evaluated>,
-    /// The extraction's entities, by [`crate::PASS_ENTITIES`].
+    /// The extraction's entities, by [`crate::STAGE_ENTITIES`].
     pub entities: Vec<Value>,
     /// More metadata of the extraction, beside its framework, applications, unresolved count and limitations.
     pub metadata: Map<String, Value>,
 }
 
 impl<'c> Routing<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Routing {
             cx,
@@ -240,20 +240,20 @@ impl<'c> Routing<'c> {
     }
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`crate::defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`crate::defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut routing = Routing::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut routing)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut routing)?;
     }
     Ok(routing.extraction())
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]). An extension's `main` is `main(defaults()` with passes of its own`)`.
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// [`projections_extractor_sdk::main`]). An extension's `main` is `main(defaults()` with stages of its own`)`.
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }
 
 #[cfg(test)]

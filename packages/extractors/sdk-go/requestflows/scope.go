@@ -1,6 +1,6 @@
 package requestflows
 
-// Noise rules: which module packages a flow may reach through an interface, which packages are test support, and
+// Noise rules: which module packages a context may reach through an interface, which packages are test support, and
 // which URL hosts aren't outside services.
 
 import (

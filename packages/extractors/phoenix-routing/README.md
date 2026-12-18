@@ -13,12 +13,12 @@ built-in is this crate's default composition:
 projections_extractor_phoenix_routing::extract(cx, projections_extractor_phoenix_routing::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_phoenix_routing::main(defaults().before(PASS_EVALUATE, [macros()]))
+    projections_extractor_phoenix_routing::main(defaults().before(STAGE_EVALUATE, [macros()]))
 }
 ```
 
@@ -64,39 +64,39 @@ adds to. The evaluator's utilities are what Phoenix's own macros are built from:
 `arguments("\"/admin\", ShopWeb.Admin, as: :admin")` reads a macro's arguments
 written in Elixir.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Routing` passes share: the extractor's
+A `Stage` is a named step over the `Routing` stages share: the extractor's
 context (`cx`), the `dsl`, each router file (`files`), the router modules they
 define with their files (`routers`), the `entities` and more `metadata`.
 `defaults()` is, in order:
 
-| Pass       | What it does                                                                                     |
+| Stage      | What it does                                                                                     |
 | ---------- | ------------------------------------------------------------------------------------------------ |
 | `files`    | Finds each router file (`inputs.router`, else every `lib/*_web/router.ex` outside test folders). |
 | `evaluate` | Evaluates the router modules each file defines with `Routing::dsl`.                              |
 | `entities` | Draws each router's routes, pipelines, live sessions and unresolved declarations.                |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have, or has two passes with one name,
-fails, naming the passes it has. Define routing macros before `evaluate`; change
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Define routing macros before `evaluate`; change
 or add to entities after `entities`. Items an extension adds use an ID prefix of
 its own, never the built-in's (`route:`, `forward:`, `pipeline:`,
 `live_session:`, `unresolved:`).
 
 ## Extending
 
-A team's routing macros are macros of its own in the DSL. This pass teaches the
+A team's routing macros are macros of its own in the DSL. This stage teaches the
 reader two: `health_check` draws the health route every service has, in the
 scope it is in, and `admin_scope path do … end` is a scope of the admin area's
 controllers that goes through the browser and admin pipelines. Without them the
 first is unresolved and the second's routes are listed at the wrong path:
 
 ```rust
-use projections_extractor_phoenix_routing::{Macro, PASS_EVALUATE, Pass, arguments, defaults};
+use projections_extractor_phoenix_routing::{Macro, STAGE_EVALUATE, Stage, arguments, defaults};
 
-fn macros() -> Pass {
-    Pass::new("macros", |routing| {
+fn macros() -> Stage {
+    Stage::new("macros", |routing| {
         routing.dsl.define(
             "health_check",
             Macro::new(|evaluator, call, scope| {
@@ -127,7 +127,7 @@ fn macros() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_phoenix_routing::main(defaults().before(PASS_EVALUATE, [macros()]))
+    projections_extractor_phoenix_routing::main(defaults().before(STAGE_EVALUATE, [macros()]))
 }
 ```
 

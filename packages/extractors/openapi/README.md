@@ -13,12 +13,12 @@ this crate's default composition:
 projections_extractor_openapi::collect(cx, |options| defaults(&options.extensions))
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_openapi::main(|options| defaults(&options.extensions).after(PASS_SECURITY, [conventions()]))
+    projections_extractor_openapi::main(|options| defaults(&options.extensions).after(STAGE_SECURITY, [conventions()]))
 }
 ```
 
@@ -47,13 +47,13 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   examined revision, as the built-in does: absent without it, and its notes
   reported as diagnostics. `extract` and `extract_source` are the built-in's.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Api` passes share: the `document`, its path
+A `Stage` is a named step over the `Api` stages share: the `document`, its path
 (`source`), the `declarations` read from it, in order, the `relationships`
 between them and more `metadata`. `defaults(extensions)` is, in order:
 
-| Pass         | What it reads                                                                                                    |
+| Stage        | What it reads                                                                                                    |
 | ------------ | ---------------------------------------------------------------------------------------------------------------- |
 | `extensions` | Nothing: it keeps the `x-` extensions `inputs.extensions` names as attributes of the declarations read after it. |
 | `operations` | Each operation and webhook, and the parameters and inline properties it declares in place, which it contains.    |
@@ -61,13 +61,13 @@ between them and more `metadata`. `defaults(extensions)` is, in order:
 | `schemas`    | Each named schema, the properties it declares, which it contains, and an enum's values.                          |
 | `security`   | Each security scheme.                                                                                            |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have, or has two passes with one name,
-fails, naming the passes it has.
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has.
 
 A `Declaration` is an `api/v0` entity and the `object` of the document it was
 read from, when it has one of its own (an operation, a parameter, a property's
-schema, a shared component, a security scheme), so a pass reads a convention
+schema, a shared component, a security scheme), so a stage reads a convention
 there. An inline object that several media types of one body or response declare
 alike is read once, from the first media type in name order, so its members'
 `object` is that media type's. `attribute(name, value)` adds an attribute where
@@ -85,10 +85,10 @@ the document marks `x-internal: true`, with their members, and reads each
 declaration's `x-audience` as an attribute:
 
 ```rust
-use projections_extractor_openapi::{PASS_SECURITY, Pass, defaults};
+use projections_extractor_openapi::{STAGE_SECURITY, Stage, defaults};
 
-fn conventions() -> Pass {
-    Pass::new("conventions", |api| {
+fn conventions() -> Stage {
+    Stage::new("conventions", |api| {
         let internal: Vec<String> = api
             .declarations
             .iter()
@@ -108,7 +108,7 @@ fn conventions() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_openapi::main(|options| defaults(&options.extensions).after(PASS_SECURITY, [conventions()]))
+    projections_extractor_openapi::main(|options| defaults(&options.extensions).after(STAGE_SECURITY, [conventions()]))
 }
 ```
 

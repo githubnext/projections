@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's schema conventions composed on top
-//! of the built-in's default composition, through the public library alone, without changing the built-in. Its passes
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's schema conventions composed on top
+//! of the built-in's default composition, through the public library alone, without changing the built-in. Its stages
 //! are the example the README's "Extending" section shows.
 
-use projections_extractor_graphql::{PASS_DIRECTIVES, PASS_TYPES, Pass, Passes, Source, defaults, extract, member_id};
+use projections_extractor_graphql::{Pipeline, STAGE_DIRECTIVES, STAGE_TYPES, Source, Stage, defaults, extract, member_id};
 use serde_json::{Map, Value, json};
 
 /// A schema with an internal field and type, and an owner in a type's description.
@@ -36,8 +36,8 @@ fn sources() -> Vec<Source> {
 
 /// The team's conventions: a field or type marked `@internal` isn't part of the published schema, and the team that
 /// owns a type, named on an `Owner:` line of its description, is an attribute of it, so a change of owner shows.
-fn conventions() -> Pass {
-    Pass::new("conventions", |api| {
+fn conventions() -> Stage {
+    Stage::new("conventions", |api| {
         let internal: Vec<String> = api
             .declarations
             .iter()
@@ -62,13 +62,13 @@ fn conventions() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults().after(PASS_DIRECTIVES, [conventions()])
+fn compose() -> Pipeline {
+    defaults().after(STAGE_DIRECTIVES, [conventions()])
 }
 
-/// The extraction `passes` make of the schema: its entities by ID, and its relationships as `from -> to`.
-fn extraction(passes: Passes) -> (Map<String, Value>, Vec<String>) {
-    let (extraction, _) = extract(&sources(), passes).unwrap();
+/// The extraction `pipeline` make of the schema: its entities by ID, and its relationships as `from -> to`.
+fn extraction(pipeline: Pipeline) -> (Map<String, Value>, Vec<String>) {
+    let (extraction, _) = extract(&sources(), pipeline).unwrap();
     let entities = extraction["entities"]
         .as_array()
         .unwrap()
@@ -129,7 +129,7 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("a pass before `fields`") && error.contains("schema, types, directives"),
+        error.contains("a stage before `fields`") && error.contains("schema, types, directives"),
         "{error}"
     );
 }
@@ -137,7 +137,7 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
 #[test]
 fn an_extension_writes_its_own_declarations_as_the_built_in_does() {
     // Each root query field is an operation of the team's own, its signature as the built-in writes the field.
-    let operations = Pass::new("operations", |api| {
+    let operations = Stage::new("operations", |api| {
         let query = api.schema.types["Query"].clone();
         for field in &query.fields {
             let read = projections_extractor_graphql::field("Query", field);
@@ -149,7 +149,7 @@ fn an_extension_writes_its_own_declarations_as_the_built_in_does() {
         }
         Ok(())
     });
-    let (extended, _) = extraction(defaults().after(PASS_TYPES, [operations]));
+    let (extended, _) = extraction(defaults().after(STAGE_TYPES, [operations]));
     assert_eq!(extended["operation:me"]["data"]["signature"], "me: User");
     assert_eq!(
         extended[&member_id("Query", "me")]["data"]["signature"],

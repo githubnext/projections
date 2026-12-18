@@ -13,12 +13,12 @@ this crate's default composition:
 projections_extractor_arm::extract(cx, projections_extractor_arm::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_arm::main(defaults().after(PASS_REFERENCES, [vaults()]))
+    projections_extractor_arm::main(defaults().after(STAGE_REFERENCES, [vaults()]))
 }
 ```
 
@@ -56,25 +56,25 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 - `native(root, definition, cx)` runs the user's Azure CLI (with trust):
   `az deployment <scope> what-if`, and `az bicep build` for a Bicep template.
 - `listed`, `contain`, `references`, `template_dependencies` and
-  `reference_edges` are what the passes run, over the `Resources` (each with its
+  `reference_edges` are what the stages run, over the `Resources` (each with its
   `id`, `entity` and raw `payload`) and the `References` (each with its
   `attributes` and whether a `dependsOn` declares it).
   `lookup(resources, type, name)` finds the one listed resource with a type and
   name, as a template names it.
 
 Entity IDs are resource IDs, lower-cased, so they start with `/subscriptions/`;
-relationship IDs are the SDK's `relationship(kind, from, to)`'s. An item a pass
+relationship IDs are the SDK's `relationship(kind, from, to)`'s. An item a stage
 adds uses an ID prefix of its own (`team:`), so it never collides with the
 built-in's.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Database` passes share: the extractor's
+A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the what-if `document` and compiled `template`, the `secrets`
 and `back_references` rules, and the `resources`, `entities`, `relationships`,
 `references` and metadata they draw. `defaults()` is, in order:
 
-| Pass           | What it does                                                                                                           |
+| Stage          | What it does                                                                                                           |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `what-if`      | Reads `inputs.whatIfJsonPath`'s result and `inputs.templateJsonPath`'s template, or runs `az` with trust.              |
 | `resources`    | Lists the resources the changes leave, each with its change and its values read with `secrets`, and those they delete. |
@@ -82,34 +82,34 @@ and `back_references` rules, and the `resources`, `entities`, `relationships`,
 | `references`   | Joins resources by the resource IDs in their payloads, except `back_references`; counts those outside the deployment.  |
 | `dependencies` | With a template, marks the references its `dependsOn` declares and adds the dependencies it declares alone.            |
 
-The references are drawn after every pass, so a pass after `references` adds its
-own to `database.references`. Compose with `before`, `after`, `replace` and
-`without`, by pass name. A composition that names a pass it doesn't have, or has
-two passes with one name, fails, naming the passes it has. Change `secrets` or
-`back_references` before `resources`; annotate a resource's entity after
+The references are drawn after every stage, so a stage after `references` adds
+its own to `database.references`. Compose with `before`, `after`, `replace` and
+`without`, by stage name. A composition that names a stage it doesn't have, or
+has two stages with one name, fails, naming the stages it has. Change `secrets`
+or `back_references` before `resources`; annotate a resource's entity after
 `resources` or `containment`; add references after `references`.
 
 ## Extending
 
 Teams record relationships Azure doesn't know about, and name their secrets in
-ways of their own. These passes add a reference from each resource to the Key
+ways of their own. These stages add a reference from each resource to the Key
 Vault its `keyVault` tag names, and replace the values of properties whose names
 have `pepper` in them:
 
 ```rust
-use projections_extractor_arm::{PASS_REFERENCES, PASS_RESOURCES, Pass, defaults, lookup};
+use projections_extractor_arm::{STAGE_REFERENCES, STAGE_RESOURCES, Stage, defaults, lookup};
 
 /// A property whose name has `pepper` in it holds a secret.
-fn peppers() -> Pass {
-    Pass::new("peppers", |database| {
+fn peppers() -> Stage {
+    Stage::new("peppers", |database| {
         database.secrets.words.push("pepper".into());
         Ok(())
     })
 }
 
 /// A resource's `keyVault` tag names the vault it reads its secrets from.
-fn vaults() -> Pass {
-    Pass::new("vaults", |database| {
+fn vaults() -> Stage {
+    Stage::new("vaults", |database| {
         for (key, resource) in &database.resources {
             let Some(name) = resource.payload["tags"]["keyVault"].as_str() else { continue };
             if let Some(vault) = lookup(&database.resources, "Microsoft.KeyVault/vaults", name) {
@@ -122,13 +122,13 @@ fn vaults() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    let passes = defaults().before(PASS_RESOURCES, [peppers()]).after(PASS_REFERENCES, [vaults()]);
-    projections_extractor_arm::main(passes)
+    let pipeline = defaults().before(STAGE_RESOURCES, [peppers()]).after(STAGE_REFERENCES, [vaults()]);
+    projections_extractor_arm::main(pipeline)
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes these passes on top of the default and checks that the tagged
+test: it composes these stages on top of the default and checks that the tagged
 virtual machine references its vault, that its pepper is replaced, and that the
 extraction is otherwise the built-in's.
 

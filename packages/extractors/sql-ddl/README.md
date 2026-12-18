@@ -18,12 +18,12 @@ The built-in is this crate's default composition:
 projections_extractor_sql_ddl::extract(cx, projections_extractor_sql_ddl::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_sql_ddl::main(defaults().after(PASS_APPLY, [tags()]))
+    projections_extractor_sql_ddl::main(defaults().after(STAGE_APPLY, [tags()]))
 }
 ```
 
@@ -73,27 +73,27 @@ Each part is public and typed, and usable without the others:
   `column_data`, `table_data`, `constraint` and `foreign_key_data` are each
   item's ID and data as the extraction writes them.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Database` passes share: the extractor's
+A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the SQL `files` in order (each a `SqlFile`: its `path`, the
 `sql` that runs, its `version` and `kind`), the `layout`, `ignored` files, the
 `dialect` and its `detection`, the `rules` and `handlers` statements are applied
 with, the `schema` applied, the `emitter` and more `metadata`. `defaults()` is,
 in order:
 
-| Pass      | What it does                                                                                                  |
+| Stage     | What it does                                                                                                  |
 | --------- | ------------------------------------------------------------------------------------------------------------- |
 | `files`   | Finds the schema files and migration directories (inputs, sqlc's configuration or discovery) and orders them. |
-| `dialect` | Chooses the dialect: `inputs.dialect`, one already set (sqlc's `engine`, or a pass's), else detected.         |
+| `dialect` | Chooses the dialect: `inputs.dialect`, one already set (sqlc's `engine`, or a stage's), else detected.        |
 | `apply`   | Applies each file's statements with `handlers`, then `apply` by `rules`; lists those it doesn't read.         |
 | `tables`  | Draws the enums, tables, views, columns, keys, indexes, checks and foreign keys.                              |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have fails, naming the stages it has.
 Set the dialect or add `rules` and `handlers` before `apply`; read conventions
 from the schema after `apply`; change or add to entities after `tables`. A
-`Handler` sees every statement first, those the default passes over included,
+`Handler` sees every statement first, those the default stages over included,
 and returns whether it read it. Items an extension adds use an ID prefix of its
 own, never the built-in's (`table:`, `view:`, `enum:`, `column:`,
 `constraint:`).
@@ -105,16 +105,16 @@ above a `CREATE TABLE` names the team that owns the table, and `-- @pii` beside
 a column (after it on its line, or on the line above) marks personal data. The
 team's migrations also call `SELECT create_audit_trigger('<table>')`, a helper
 of its own, which a handler reads as the table being audited. The built-in
-passes over the `SELECT` and keeps the comments in `Table::comments` and
+stages over the `SELECT` and keeps the comments in `Table::comments` and
 `Column::comments` without drawing them:
 
 ```rust
 use projections_extractor_sql_ddl::sqlparser::ast::Statement as Sql;
-use projections_extractor_sql_ddl::{PASS_APPLY, Pass, defaults};
+use projections_extractor_sql_ddl::{STAGE_APPLY, Stage, defaults};
 use serde_json::json;
 
-fn tags() -> Pass {
-    Pass::new("tags", |database| {
+fn tags() -> Stage {
+    Stage::new("tags", |database| {
         for table in &mut database.schema.tables {
             let owner = table.comments.iter().find_map(|c| c.strip_prefix("@owner ")).map(str::to_owned);
             if let Some(owner) = owner {
@@ -130,8 +130,8 @@ fn tags() -> Pass {
     })
 }
 
-fn audit_triggers() -> Pass {
-    Pass::new("audit-triggers", |database| {
+fn audit_triggers() -> Stage {
+    Stage::new("audit-triggers", |database| {
         database.handlers.push(Box::new(|schema, statement, _source| {
             let Some(Sql::Query(_)) = &statement.ast else { return false };
             let text = statement.tokens.text(0, statement.tokens.len() - 1);
@@ -151,13 +151,13 @@ fn audit_triggers() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    let passes = defaults().before(PASS_APPLY, [audit_triggers()]).after(PASS_APPLY, [tags()]);
-    projections_extractor_sql_ddl::main(passes)
+    let pipeline = defaults().before(STAGE_APPLY, [audit_triggers()]).after(STAGE_APPLY, [tags()]);
+    projections_extractor_sql_ddl::main(pipeline)
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes these passes on top of the default and checks that every
+test: it composes these stages on top of the default and checks that every
 table, column, key and link the built-in draws is there, unchanged, beside what
 the conventions add.
 

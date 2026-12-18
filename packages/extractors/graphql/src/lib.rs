@@ -9,18 +9,18 @@
 //! contract facts are what the `api-compatibility` comparator's GraphQL rules classify changes by, so a removed field
 //! or a new required argument shows as breaking.
 //!
-//! The built-in is [`defaults`], a composition of named passes over an [`Api`]: [`PASS_SCHEMA`], [`PASS_TYPES`] and
-//! [`PASS_DIRECTIVES`]. A team's conventions are passes of their own: each [`Declaration`] keeps the directives applied
-//! to it and its description, so a pass reads what the convention keeps there (an `@internal` directive, an owner),
+//! The built-in is [`defaults`], a composition of named stages over an [`Api`]: [`STAGE_SCHEMA`], [`STAGE_TYPES`] and
+//! [`STAGE_DIRECTIVES`]. A team's conventions are passes of their own: each [`Declaration`] keeps the directives applied
+//! to it and its description, so a stage reads what the convention keeps there (an `@internal` directive, an owner),
 //! and adds an attribute ([`Declaration::attribute`]) or removes the declaration ([`Api::remove`]). [`main`] runs a
 //! composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_graphql::{PASS_DIRECTIVES, Pass, defaults};
+//! use projections_extractor_graphql::{STAGE_DIRECTIVES, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // Fields and types marked `@internal` aren't part of the published schema.
-//!     let internal = Pass::new("internal", |api| {
+//!     let internal = Stage::new("internal", |api| {
 //!         let hidden: Vec<String> = api
 //!             .declarations
 //!             .iter()
@@ -32,7 +32,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_graphql::main(|| defaults().after(PASS_DIRECTIVES, [internal]))
+//!     projections_extractor_graphql::main(|| defaults().after(STAGE_DIRECTIVES, [internal]))
 //! }
 //! ```
 
@@ -46,7 +46,7 @@ mod schema;
 mod syntax;
 mod values;
 
-pub use api::{Api, Declaration, PASS_DIRECTIVES, PASS_SCHEMA, PASS_TYPES, Pass, Passes, defaults};
+pub use api::{Api, Declaration, Pipeline, STAGE_DIRECTIVES, STAGE_SCHEMA, STAGE_TYPES, Stage, defaults};
 pub use constants::MAX_NESTING;
 pub use declarations::{
     DEFAULT_DEPRECATION, SCHEMA_ID, deprecation, directive_attributes, directive_id, directive_signature, enum_value, evidence, field,
@@ -95,11 +95,11 @@ pub fn declares_schema(file: &str, source: &str) -> bool {
     parse(file, without_bom(source)).is_ok_and(|document| document.declares_schema())
 }
 
-/// The `api/v0` extraction `passes` make of the schema `sources` define together, and what reading them left out.
+/// The `api/v0` extraction `pipeline` make of the schema `sources` define together, and what reading them left out.
 /// A file that doesn't parse fails the extraction, naming it and the line. Files with only operations and fragments
 /// are skipped.
-pub fn extract(sources: &[Source], passes: Passes) -> Result<(Value, Vec<String>)> {
-    passes.check()?;
+pub fn extract(sources: &[Source], pipeline: Pipeline) -> Result<(Value, Vec<String>)> {
+    pipeline.check()?;
     let mut documents = vec![];
     let mut skipped = vec![];
     for source in sources {
@@ -126,8 +126,8 @@ pub fn extract(sources: &[Source], passes: Passes) -> Result<(Value, Vec<String>
         relationships: vec![],
         metadata: Map::new(),
     };
-    for pass in &passes.0 {
-        pass.run(&mut api)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut api)?;
     }
     let mut metadata = api.metadata;
     let files: Vec<&str> = documents.iter().map(|document| document.file.as_str()).collect();
@@ -193,11 +193,11 @@ fn sources(cx: &Context, options: &Options) -> Result<Vec<Source>> {
 /// The extraction `compose()` makes of the schema the files the definition selects define, at the revision `cx`
 /// examines: absent, without declarations, when the revision has none of them. What reading them left out is reported
 /// as diagnostics.
-pub fn collect(cx: &Context, compose: impl FnOnce() -> Passes) -> Result<Value> {
-    let passes = compose();
-    passes.check()?;
+pub fn collect(cx: &Context, compose: impl FnOnce() -> Pipeline) -> Result<Value> {
+    let pipeline = compose();
+    pipeline.check()?;
     let options = options(cx.definition())?;
-    let (extraction, notes) = extract(&sources(cx, &options)?, passes)?;
+    let (extraction, notes) = extract(&sources(cx, &options)?, pipeline)?;
     for note in notes {
         cx.diagnose(&note);
     }
@@ -206,7 +206,7 @@ pub fn collect(cx: &Context, compose: impl FnOnce() -> Passes) -> Result<Value> 
 
 /// Runs `compose()` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce() -> Passes) -> ExitCode {
+pub fn main(compose: impl FnOnce() -> Pipeline) -> ExitCode {
     projections_extractor_sdk::main(EXTRACTOR, |cx| collect(cx, compose))
 }
 

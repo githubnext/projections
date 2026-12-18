@@ -7,14 +7,14 @@ import (
 	"sort"
 )
 
-// settle solves the points-to analysis: every alias holds the routers that flow to it. Links are made in the order
+// settle solves the points-to analysis: every alias holds the routers that context to it. Links are made in the order
 // routers were made, never a map's, so a route reached through several parents lists its middleware in one order.
 func (f *flows) settle() {
 	for _, call := range f.dispatched {
 		for _, fn := range f.implementations(call.method) {
 			signature := fn.Type().(*types.Signature)
 			if call.index < signature.Params().Len() {
-				flow(f.varAlias(signature.Params().At(call.index)), call.value)
+				cx(f.varAlias(signature.Params().At(call.index)), call.value)
 			}
 		}
 	}
@@ -31,7 +31,7 @@ func (f *flows) settle() {
 	})
 	for _, key := range dispatchedResults {
 		for _, fn := range f.implementations(key.fn) {
-			flow(f.results[key], f.resultAlias(fn, key.index))
+			cx(f.results[key], f.resultAlias(fn, key.index))
 		}
 	}
 	var all []*alias

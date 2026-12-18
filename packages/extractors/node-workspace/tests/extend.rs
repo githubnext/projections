@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's convention composed on top of the
-//! built-in's default composition, through the public library alone, without changing the built-in. Its pass is the
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's convention composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its stage is the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_node_workspace::{PASS_GRAPH, Pass, Passes, defaults, extract};
+use projections_extractor_node_workspace::{Pipeline, STAGE_GRAPH, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
@@ -24,8 +24,8 @@ const FILES: [(&str, &str); 4] = [
 ];
 
 /// The team records each package's architectural layer in its manifest, under `shop.layer`: the convention draws it.
-fn layers() -> Pass {
-    Pass::new("layers", |dependencies| {
+fn layers() -> Stage {
+    Stage::new("layers", |dependencies| {
         let mut layers = Vec::new();
         for entity in &dependencies.entities {
             let Some(id) = entity["id"].as_str() else { continue };
@@ -46,11 +46,11 @@ fn layers() -> Pass {
 }
 
 /// The convention on top of the built-in.
-fn compose() -> Passes {
-    defaults().after(PASS_GRAPH, [layers()])
+fn compose() -> Pipeline {
+    defaults().after(STAGE_GRAPH, [layers()])
 }
 
-fn collect(passes: Passes) -> anyhow::Result<Value> {
+fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
     let root = tempfile::tempdir().unwrap();
     for (path, text) in FILES {
         let path = root.path().join(path);
@@ -60,7 +60,7 @@ fn collect(passes: Passes) -> anyhow::Result<Value> {
     let root = root.path().canonicalize().unwrap();
     let definition = json!({"id": "dependencies", "extractor": "workspace-dependencies", "inputs": {}});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes))
+    testing::extract(&cx, |cx| extract(cx, pipeline))
 }
 
 fn entity<'a>(extraction: &'a Value, label: &str) -> &'a Value {
@@ -95,7 +95,7 @@ fn a_teams_convention_composes_on_the_built_in() {
 fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
     let error = collect(defaults().before("resolve", [layers()])).unwrap_err();
     assert!(
-        format!("{error:#}").contains("a pass before `resolve`, which it doesn't have; its passes are workspace, lockfile, graph"),
+        format!("{error:#}").contains("a stage before `resolve`, which it doesn't have; its stages are workspace, lockfile, graph"),
         "{error:#}"
     );
 }
@@ -104,12 +104,12 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
 fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
     let error = collect(
         defaults()
-            .before("workspace", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before("workspace", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
             .before("resolve", [layers()]),
     )
     .unwrap_err();
     assert!(
-        format!("{error:#}").contains("a pass before `resolve`, which it doesn't have"),
+        format!("{error:#}").contains("a stage before `resolve`, which it doesn't have"),
         "{error:#}"
     );
 }
@@ -118,14 +118,14 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
 fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
     let error = format!("{:#}", collect(composition()).unwrap_err());
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

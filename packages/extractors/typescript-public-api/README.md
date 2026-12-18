@@ -224,8 +224,8 @@ repository's own `typescript`) are described in
 
 typescript-public-api is built from its public, typed library,
 `@githubnext/projections-sdk/extractors/typescript-public-api`, which composes
-named passes with the SDK's
-[pass primitives](../../sdk/README.md#composing-extractor-libraries). The
+named stages with the SDK's
+[stage primitives](../../sdk/README.md#composing-extractor-libraries). The
 built-in is `defaults()` run over `analyze()`: its entry,
 [`src/typescript.ts`](src/typescript.ts), which the TypeScript helper runs,
 imports only that library. A team composes its own conventions about its API on
@@ -233,21 +233,21 @@ top in a custom extractor, without forking or patching the built-in.
 
 - **Facts.** `analyze(context)` loads the project's programs with its own
   compiler, as described above (`analysis.project`, with its packages, programs
-  and errors). The passes share an `Api` (`flow.analysis`): the entry points
+  and errors). The stages share an `Api` (`flow.analysis`): the entry points
   (`api.entries`), each name they export (`api.exports`, with its entry, ID,
   resolved symbol and declaration), and the entities drawn from them
   (`api.declarations()`, `api.members()`).
-- **Passes.** `defaults(options)` is `entries` (`PASS_ENTRIES`, the entry
-  points), then `exports` (`PASS_EXPORTS`, what they export, without reading a
-  declaration yet), then `declarations` (`PASS_DECLARATIONS`, each export's
-  signature and contract facts), then `members` (`PASS_MEMBERS`, each class's
-  and interface's public members). Put a pass of your own before or after one of
-  them, or replace or remove one, with `before`, `after`, `replace` and
+- **Stages.** `defaults(options)` is `entries` (`STAGE_ENTRIES`, the entry
+  points), then `exports` (`STAGE_EXPORTS`, what they export, without reading a
+  declaration yet), then `declarations` (`STAGE_DECLARATIONS`, each export's
+  signature and contract facts), then `members` (`STAGE_MEMBERS`, each class's
+  and interface's public members). Put a stage of your own before or after one
+  of them, or replace or remove one, with `before`, `after`, `replace` and
   `without`.
-- **Changing the API.** A pass after `exports` can filter `api.exports`: an
+- **Changing the API.** A stage after `exports` can filter `api.exports`: an
   export left out there is never read, so an unresolved type or an error in its
   file no longer fails the extraction (an error outside the API's declarations
-  is a warning, as for the built-in). After `declarations` or `members`, a pass
+  is a warning, as for the built-in). After `declarations` or `members`, a stage
   annotates an entity's `data` or leaves one out with `api.remove(id)` (an
   export with its members).
 - **Utilities.** `tagsOf(symbol)` and `hasTag(symbol, 'internal')` read JSDoc
@@ -272,18 +272,18 @@ import {
   generatedSource,
   hasTag,
   main,
-  PASS_EXPORTS,
-  PASS_MEMBERS,
-  type ApiPass,
+  STAGE_EXPORTS,
+  STAGE_MEMBERS,
+  type ApiStage,
   type Export,
 } from '@githubnext/projections-sdk/extractors/typescript-public-api'
 
-const published: ApiPass = {
+const published: ApiStage = {
   name: 'published',
-  run(flow) {
+  run(context) {
     const key = (item: Export) => `${item.entry.pkg.name}\0${item.declaration?.getSourceFile().fileName}\0${item.declaration?.pos}`
-    const barrel = new Set(flow.analysis.exports.filter(item => item.entry.subpath === '.').map(key))
-    flow.analysis.exports = flow.analysis.exports.filter(
+    const barrel = new Set(context.analysis.exports.filter(item => item.entry.subpath === '.').map(key))
+    context.analysis.exports = context.analysis.exports.filter(
       item =>
         !hasTag(item.symbol, 'internal') &&
         !(item.declaration && generatedSource(item.declaration.getSourceFile())) &&
@@ -292,17 +292,17 @@ const published: ApiPass = {
   },
 }
 
-const releases: ApiPass = {
+const releases: ApiStage = {
   name: 'releases',
-  run(flow) {
-    for (const member of flow.analysis.members()) if (hasTag(member.symbol, 'internal')) flow.analysis.remove(member.entity.id)
-    for (const {exported, entity} of flow.analysis.declarations()) {
+  run(context) {
+    for (const member of context.analysis.members()) if (hasTag(member.symbol, 'internal')) context.analysis.remove(member.entity.id)
+    for (const {exported, entity} of context.analysis.declarations()) {
       if (hasTag(exported.symbol, 'beta')) entity.data = {...entity.data, release: 'beta'}
     }
   },
 }
 
-await main(options => defaults(options).after(PASS_EXPORTS, published).after(PASS_MEMBERS, releases))
+await main(options => defaults(options).after(STAGE_EXPORTS, published).after(STAGE_MEMBERS, releases))
 ```
 
 Declare the script and its sources as a custom extractor run with `node`, with

@@ -29,7 +29,7 @@ The subject is the files that declare a schema: a revision without any (before
 the application had one) is `absent`.
 
 The built-in is composable: it is the default composition of the public
-[`ecto`](../ecto/README.md) library's passes, and this crate only describes it.
+[`ecto`](../ecto/README.md) library's stages, and this crate only describes it.
 A team's own field macros are macros it adds to the library's schema DSL in a
 small custom extractor; see [Extending](#extending).
 
@@ -102,16 +102,16 @@ A field macro of your own, such as `money :balance` for an amount and its
 currency or `soft_delete()` for the column every soft-deleted table has, is
 listed in the table's `data.unread`: the reader can't know which columns it
 declares. Teach it the macro instead, as a macro of the schema DSL defined by a
-pass of your own before `schemas`. The extension is a custom extractor: a small
+stage of your own before `schemas`. The extension is a custom extractor: a small
 Rust program that runs the library's `main` with the default composition and
-your pass. It draws every table, column and key the built-in draws, under the
+your stage. It draws every table, column and key the built-in draws, under the
 same IDs, plus your macros' columns:
 
 ```rust
-use projections_extractor_ecto::{Macro, PASS_SCHEMAS, Pass, defaults};
+use projections_extractor_ecto::{Macro, STAGE_SCHEMAS, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
-    let macros = Pass::new("macros", |database| {
+    let macros = Stage::new("macros", |database| {
         // `soft_delete()` stands for one line of Ecto, in the schema it is in.
         database.dsl.define(
             "soft_delete",
@@ -123,7 +123,7 @@ fn main() -> std::process::ExitCode {
         );
         Ok(())
     });
-    projections_extractor_ecto::main(defaults().before(PASS_SCHEMAS, [macros]))
+    projections_extractor_ecto::main(defaults().before(STAGE_SCHEMAS, [macros]))
 }
 ```
 
@@ -139,7 +139,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`ecto` README](../ecto/README.md) describes the core (the `Reader`, the
-`Dsl` and what a macro uses: `expand`, `Within`, `Column`), the passes, and the
+`Dsl` and what a macro uses: `expand`, `Within`, `Column`), the stages, and the
 complete example its extension conformance test runs.
 
 ## Tests

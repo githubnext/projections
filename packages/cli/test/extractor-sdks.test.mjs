@@ -127,10 +127,10 @@ test('every SDK declares each name the consistency table gives it, or says why i
   }
 })
 
-/** The hooks every decomposable built-ins check adapter has (tools/scripts/check-built-ins/languages/index.mjs). */
+/** The hooks every built-ins check adapter has (tools/scripts/check-built-ins/languages/index.mjs). */
 const hooks = ['libraryKind', 'libraryProblems', 'ownsFile', 'entryProblems', 'conformanceEvidence', 'testsThroughLibrary']
 
-test("each SDK's gate is an adapter the decomposable built-ins check runs, and the check runs only those", async () => {
+test("each SDK's gate is an adapter the built-ins check runs, and the check runs only those", async () => {
   const declared = readdirSync(join(root, '.sdks'))
     .filter(name => name.endsWith('.yaml'))
     .map(name => parse(read(`.sdks/${name}`)))

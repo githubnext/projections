@@ -2,20 +2,20 @@
 //! rather than fork it: Python projects and the packages their lockfile resolves (`uv.lock`, `poetry.lock`, `pdm.lock`
 //! or pinned requirements files), read from the revision's files without Python and without installing anything.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_PROJECTS`] reads
-//! `pyproject.toml` (a uv workspace's members too) and chooses the [`Manager`], [`PASS_LOCKFILE`] reads its lockfile
-//! (or requirements files) and applies what it records the projects declaring, and [`PASS_GRAPH`] draws the projects,
-//! the packages and what depends on what. A team's conventions are passes of its own: one before [`PASS_GRAPH`] can
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_PROJECTS`] reads
+//! `pyproject.toml` (a uv workspace's members too) and chooses the [`Manager`], [`STAGE_LOCKFILE`] reads its lockfile
+//! (or requirements files) and applies what it records the projects declaring, and [`STAGE_GRAPH`] draws the projects,
+//! the packages and what depends on what. A team's conventions are passes of its own: one before [`STAGE_GRAPH`] can
 //! change what was read; one after it can annotate what was drawn, with [`Database::project`] and [`Database::locked`]
 //! saying which project or locked package each entity is drawn from. [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_python_packages::{PASS_GRAPH, Pass, defaults};
+//! use projections_extractor_python_packages::{STAGE_GRAPH, Stage, defaults};
 //! use serde_json::json;
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // Packages from the company's own index are its own.
-//!     let internal = Pass::new("internal-packages", |database| {
+//!     let internal = Stage::new("internal-packages", |database| {
 //!         let internal: Vec<String> = database
 //!             .entities
 //!             .iter()
@@ -34,14 +34,14 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_python_packages::main(defaults().after(PASS_GRAPH, [internal]))
+//!     projections_extractor_python_packages::main(defaults().after(STAGE_GRAPH, [internal]))
 //! }
 //! ```
 
 mod graph;
 mod lockfile;
 mod model;
-mod passes;
+mod pipeline;
 mod pyproject;
 mod requirement;
 mod version;
@@ -51,7 +51,7 @@ pub use lockfile::{
     pdm::parse as parse_pdm, poetry::parse as parse_poetry, requirements::parse as parse_requirements, toml, uv::parse as parse_uv,
 };
 pub use model::{DEPENDENCIES, DEV, Declaration, Dependency, Locked, Lockfile, OPTIONAL};
-pub use passes::{Databases, PASS_GRAPH, PASS_LOCKFILE, PASS_PROJECTS, Pass, Passes, defaults};
+pub use pipeline::{Databases, Pipeline, STAGE_GRAPH, STAGE_LOCKFILE, STAGE_PROJECTS, Stage, defaults};
 pub use pyproject::{Manifest, poetry_dependency};
 pub use requirement::{Requirement, marker_extra, normalize, parse as parse_requirement};
 pub use version::{compare_versions, compatible_line};
@@ -68,40 +68,40 @@ pub const EXTRACTOR: &str = "python-dependencies";
 /// The lockfiles read, in the order a tie is reported.
 pub const LOCKFILES: [&str; 3] = ["uv.lock", "poetry.lock", "pdm.lock"];
 
-/// What passes share: the revision they read, its projects and lockfile, and the entities, relationships and metadata
+/// What stages share: the revision they read, its projects and lockfile, and the entities, relationships and metadata
 /// they draw.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
     /// Whether the revision has the project (its manifest, a lockfile or its requirements files), by
-    /// [`PASS_PROJECTS`]: a revision without it has no packages, and its extraction is absent.
+    /// [`STAGE_PROJECTS`]: a revision without it has no packages, and its extraction is absent.
     pub present: bool,
     /// `inputs.root` as a prefix of repository paths: empty for the repository's root, else ending in `/`.
     pub base: String,
-    /// The root's `pyproject.toml`, by [`PASS_PROJECTS`].
+    /// The root's `pyproject.toml`, by [`STAGE_PROJECTS`].
     pub manifest: Option<Manifest>,
-    /// The manager whose files are read, by [`PASS_PROJECTS`]; none without a lockfile or a configured manager.
+    /// The manager whose files are read, by [`STAGE_PROJECTS`]; none without a lockfile or a configured manager.
     pub manager: Option<Manager>,
-    /// The requirements files, by [`PASS_PROJECTS`].
+    /// The requirements files, by [`STAGE_PROJECTS`].
     pub requirement_files: Vec<String>,
-    /// The projects, the root first, by [`PASS_PROJECTS`]; [`PASS_LOCKFILE`] applies what the lockfile records them
+    /// The projects, the root first, by [`STAGE_PROJECTS`]; [`STAGE_LOCKFILE`] applies what the lockfile records them
     /// declaring.
     pub projects: Vec<Project>,
-    /// The lockfile, or the requirements files standing in for one, by [`PASS_LOCKFILE`].
+    /// The lockfile, or the requirements files standing in for one, by [`STAGE_LOCKFILE`].
     pub lockfile: Option<Lockfile>,
-    /// Each project's entity ID, with its index into [`Database::projects`], by [`PASS_GRAPH`].
+    /// Each project's entity ID, with its index into [`Database::projects`], by [`STAGE_GRAPH`].
     pub project_ids: BTreeMap<String, usize>,
-    /// Each locked package's entity ID, with its index into the lockfile's packages, by [`PASS_GRAPH`].
+    /// Each locked package's entity ID, with its index into the lockfile's packages, by [`STAGE_GRAPH`].
     pub packages: BTreeMap<String, usize>,
-    /// The extraction's entities and relationships, by [`PASS_GRAPH`]. [`extract`] sorts both by ID.
+    /// The extraction's entities and relationships, by [`STAGE_GRAPH`]. [`extract`] sorts both by ID.
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
-    /// The extraction's metadata, by [`PASS_GRAPH`].
+    /// The extraction's metadata, by [`STAGE_GRAPH`].
     pub metadata: Map<String, Value>,
 }
 
 impl<'c> Database<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Database {
             cx,
@@ -267,13 +267,13 @@ impl<'c> Database<'c> {
     }
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`]. Its entities and
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`]. Its entities and
 /// relationships are sorted by ID.
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut database = Database::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut database)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut database)?;
     }
     database.entities.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
     database.relationships.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
@@ -281,10 +281,10 @@ pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
     Ok(extraction("graph/v0", database.entities, database.relationships, metadata))
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }
 
 /// The package manager whose files are read.

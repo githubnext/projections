@@ -26,7 +26,7 @@ parser written in Rust read them without PHP. The user guide is
 ## Parts
 
 `src/lib.rs` is the descriptor and the default composition of the
-[`php-api`](../php-api/README.md) library's passes (`manifest`, `parse`,
+[`php-api`](../php-api/README.md) library's stages (`manifest`, `parse`,
 `declarations`), which reads `composer.json` and the sources it autoloads, reads
 each one's declarations without running PHP, and writes the public ones. The
 library's README describes each part: `composer.json`'s autoload and whether the
@@ -38,19 +38,19 @@ package is a library, which `projections explore` calls through the catalog's
 Teams mark API their compatibility promise doesn't cover in ways PHP doesn't: an
 attribute of their own (`#[Experimental]`), a doc comment tag the built-in
 doesn't read (`@experimental`), a naming convention. The built-in shows all of
-it as API. Add the convention as a pass of your own after `parse`, over the
+it as API. Add the convention as a stage of your own after `parse`, over the
 `php-api` library's default composition: each parsed declaration's `Declared`
 holds its name, its doc comment's tags and its attributes, and `Api::retain`
 leaves out the ones your markers say aren't API, with a class's members going
 with it. The extension is a custom extractor: a small Rust program that runs the
-library's `main` with the default composition and your pass. Every other
+library's `main` with the default composition and your stage. Every other
 declaration is the built-in's, under the same ID:
 
 ```rust
-use projections_extractor_php_api::{PASS_PARSE, Pass, defaults};
+use projections_extractor_php_api::{STAGE_PARSE, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
-    let stable_only = Pass::new("stable-only", |api| {
+    let stable_only = Stage::new("stable-only", |api| {
         api.retain(|declared| {
             !declared.attributes.iter().any(|attribute| {
                 attribute.trim_start_matches("#[").trim_start_matches('\\').starts_with("Experimental")
@@ -58,7 +58,7 @@ fn main() -> std::process::ExitCode {
         });
         Ok(())
     });
-    projections_extractor_php_api::main(defaults().after(PASS_PARSE, [stable_only]))
+    projections_extractor_php_api::main(defaults().after(STAGE_PARSE, [stable_only]))
 }
 ```
 
@@ -74,7 +74,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`php-api` README](../php-api/README.md) describes the core (the `Api`, the
-parsed declarations and `retain`), the passes, and the example its extension
+parsed declarations and `retain`), the stages, and the example its extension
 conformance test runs.
 
 ## Contract facts

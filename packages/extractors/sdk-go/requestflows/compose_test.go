@@ -16,14 +16,14 @@ import (
 )
 
 // run runs passes over the tools fixture.
-func run(t *testing.T, passes requestflows.Passes) error {
+func run(t *testing.T, stages requestflows.Pipeline) error {
 	t.Helper()
 	dir := filepath.Join("testdata", "tools")
 	analysis, err := requestflows.Analyze(dir, []string{"./..."})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = requestflows.Run(analysis, dir, requestflows.Options{}, passes)
+	_, err = requestflows.Run(analysis, dir, requestflows.Options{}, stages)
 	return err
 }
 
@@ -31,67 +31,67 @@ func TestACompositionFailsSayingWhatToFix(t *testing.T) {
 	defaults := requestflows.Default(requestflows.Options{})
 	for _, c := range []struct {
 		name   string
-		passes requestflows.Passes
+		stages requestflows.Pipeline
 		says   string
 	}{
-		{"a missing pass", defaults.Before("rech", requestflows.Pass{Name: "x", Run: func(*requestflows.Flow) error { return nil }}),
-			"was to run a pass before `rech`, which it doesn't have; its passes are flag-checks, flags, routes, reach"},
-		{"a missing pass after one that fails", defaults.Before(requestflows.PassFlagChecks, requestflows.Pass{Name: "fails", Run: func(*requestflows.Flow) error {
-			return errors.New("an earlier pass failed")
-		}}).After("nope"), "was to run a pass after `nope`, which it doesn't have"},
-		{"a panic", defaults.After(requestflows.PassRoutes, requestflows.Pass{Name: "broken", Run: func(*requestflows.Flow) error {
+		{"a missing stage", defaults.Before("rech", requestflows.Stage{Name: "x", Run: func(*requestflows.Context) error { return nil }}),
+			"was to run a stage before `rech`, which it doesn't have; its stages are flag-checks, flags, routes, reach"},
+		{"a missing stage after one that fails", defaults.Before(requestflows.StageFlagChecks, requestflows.Stage{Name: "fails", Run: func(*requestflows.Context) error {
+			return errors.New("an earlier stage failed")
+		}}).After("nope"), "was to run a stage after `nope`, which it doesn't have"},
+		{"a panic", defaults.After(requestflows.StageRoutes, requestflows.Stage{Name: "broken", Run: func(*requestflows.Context) error {
 			var entries []*requestflows.Entry
 			_ = entries[1]
 			return nil
-		}}), `pass "broken" failed: runtime error: index out of range`},
-		{"a reserved namespace", defaults.Before(requestflows.PassReach, requestflows.Dispatch("route", requestflows.ByField("tools.Call", "Name"))),
+		}}), `stage "broken" failed: runtime error: index out of range`},
+		{"a reserved namespace", defaults.Before(requestflows.StageReach, requestflows.Dispatch("route", requestflows.ByField("tools.Call", "Name"))),
 			`namespace "route" is the built-in's own`},
-		{"an unknown field", defaults.Before(requestflows.PassReach, requestflows.Dispatch("tool", requestflows.ByField("tools.Call", "Tool"))),
+		{"an unknown field", defaults.Before(requestflows.StageReach, requestflows.Dispatch("tool", requestflows.ByField("tools.Call", "Tool"))),
 			`tools.Call has no field Tool`},
-		{"an unknown type", defaults.Before(requestflows.PassReach, requestflows.Dispatch("tool", requestflows.ByField("tools.Request", "Name"))),
+		{"an unknown type", defaults.Before(requestflows.StageReach, requestflows.Dispatch("tool", requestflows.ByField("tools.Request", "Name"))),
 			`the module declares no type tools.Request: name it relative to the module example.com/tools`},
-		{"an unknown function", defaults.Before(requestflows.PassReach, requestflows.Pass{Name: "lookup", Run: func(flow *requestflows.Flow) error {
-			_, err := flow.Function("tools.readOnly")
+		{"an unknown function", defaults.Before(requestflows.StageReach, requestflows.Stage{Name: "lookup", Run: func(cx *requestflows.Context) error {
+			_, err := cx.Function("tools.readOnly")
 			return err
 		}}), `the module declares no function tools.readOnly`},
-		{"an entry point added after reach", defaults.After(requestflows.PassReach, requestflows.Background("background")),
-			`was added after the reach pass, which draws them: put the pass that adds it before requestflows.PassReach`},
-		{"a reserved entity", defaults.After(requestflows.PassRoutes, requestflows.Pass{Name: "replace", Run: func(flow *requestflows.Flow) error {
-			return requestflows.Draw(flow.Graph, requestflows.Node[requestflows.NoData]{ID: "sink:database:sql-database", Kind: "database"})
+		{"an entry point added after reach", defaults.After(requestflows.StageReach, requestflows.Background("background")),
+			`was added after the reach stage, which draws them: put the stage that adds it before requestflows.StageReach`},
+		{"a reserved entity", defaults.After(requestflows.StageRoutes, requestflows.Stage{Name: "replace", Run: func(cx *requestflows.Context) error {
+			return requestflows.Draw(cx.Graph, requestflows.Node[requestflows.NoData]{ID: "sink:database:sql-database", Kind: "database"})
 		}}), `namespace "sink" is the built-in's own`},
-		{"an entity without a namespace", defaults.After(requestflows.PassRoutes, requestflows.Pass{Name: "bare", Run: func(flow *requestflows.Flow) error {
-			return requestflows.Draw(flow.Graph, requestflows.Node[requestflows.NoData]{ID: "store", Kind: "service"})
+		{"an entity without a namespace", defaults.After(requestflows.StageRoutes, requestflows.Stage{Name: "bare", Run: func(cx *requestflows.Context) error {
+			return requestflows.Draw(cx.Graph, requestflows.Node[requestflows.NoData]{ID: "store", Kind: "service"})
 		}}), `entity "store" has no namespace`},
-		{"a boundary without a system", defaults.Before(requestflows.PassReach, requestflows.Pass{Name: "dispatcher", Run: func(flow *requestflows.Flow) error {
-			run, err := flow.Function("server.(*Server).Run")
+		{"a boundary without a system", defaults.Before(requestflows.StageReach, requestflows.Stage{Name: "dispatcher", Run: func(cx *requestflows.Context) error {
+			run, err := cx.Function("server.(*Server).Run")
 			if err != nil {
 				return err
 			}
-			entry, err := flow.AddEntry("dispatcher", "run", "Run", nil)
+			entry, err := cx.AddEntry("dispatcher", "run", "Run", nil)
 			if err == nil {
 				entry.Runs(run)
 			}
 			return err
 		}}).
-			After(requestflows.PassReach, requestflows.BoundaryReach(func(_, _ *types.Func) (requestflows.Verdict, requestflows.Boundary) {
+			After(requestflows.StageReach, requestflows.BoundaryReach(func(_, _ *types.Func) (requestflows.Verdict, requestflows.Boundary) {
 				return requestflows.Cross, requestflows.Boundary{}
 			})), `crosses a boundary but named no system`},
 	} {
-		err := run(t, c.passes)
+		err := run(t, c.stages)
 		if err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: got %v, want it to say %q", c.name, err, c.says)
 		}
 	}
 }
 
-func TestTheFirstMissingPassIsReportedAndCannotBeLeftOut(t *testing.T) {
-	mine := requestflows.Pass{Name: "mine", Run: func(*requestflows.Flow) error { return nil }}
-	passes := requestflows.Default(requestflows.Options{}).Replace("nope", mine).Without("missing nope").Before("also-nope")
-	says := "was to run a pass in place of `nope`, which it doesn't have; its passes are flag-checks, flags,"
-	if err := passes.Check(); err == nil || !strings.Contains(err.Error(), says) {
+func TestTheFirstMissingStageIsReportedAndCannotBeLeftOut(t *testing.T) {
+	mine := requestflows.Stage{Name: "mine", Run: func(*requestflows.Context) error { return nil }}
+	stages := requestflows.Default(requestflows.Options{}).Replace("nope", mine).Without("missing nope").Before("also-nope")
+	says := "was to run a stage in place of `nope`, which it doesn't have; its stages are flag-checks, flags,"
+	if err := stages.Check(); err == nil || !strings.Contains(err.Error(), says) {
 		t.Errorf("Check: got %v, want it to say %q", err, says)
 	}
-	if err := run(t, passes); err == nil || !strings.Contains(err.Error(), says) || strings.Contains(err.Error(), "missing nope") {
+	if err := run(t, stages); err == nil || !strings.Contains(err.Error(), says) || strings.Contains(err.Error(), "missing nope") {
 		t.Errorf("Run: got %v, want it to say %q", err, says)
 	}
 }
@@ -113,12 +113,12 @@ func TestACompositionThatChangesItsOptionsDoesntChangeWhatLoads(t *testing.T) {
 		t.Fatal(err)
 	}
 	var seen []string
-	compose := func(options requestflows.Options) requestflows.Passes {
+	compose := func(options requestflows.Options) requestflows.Pipeline {
 		options.Patterns[0] = "./missing/..."
 		options.FlagChecks[0] = "mine"
-		passes := requestflows.Default(options)
-		return passes.After(passes[len(passes)-1].Name, requestflows.Pass{Name: "mine", Run: func(flow *requestflows.Flow) error {
-			seen = flow.Options.FlagChecks
+		stages := requestflows.Default(options)
+		return stages.After(stages[len(stages)-1].Name, requestflows.Stage{Name: "mine", Run: func(cx *requestflows.Context) error {
+			seen = cx.Options.FlagChecks
 			return nil
 		}})
 	}
@@ -127,7 +127,7 @@ func TestACompositionThatChangesItsOptionsDoesntChangeWhatLoads(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.Join(seen, " ") != "mine" {
-		t.Errorf("the passes saw %v, not the options the composition was given", seen)
+		t.Errorf("the stages saw %v, not the options the composition was given", seen)
 	}
 	if extraction.Presence != extractor.Present || len(extraction.Entities) == 0 {
 		t.Errorf("%s: %d entities", extraction.Presence, len(extraction.Entities))
@@ -152,11 +152,11 @@ func TestExtractChecksTheCompositionBeforeTheModuleLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	compose := func(options requestflows.Options) requestflows.Passes {
+	compose := func(options requestflows.Options) requestflows.Pipeline {
 		return requestflows.Default(options).After("nope")
 	}
 	_, err = requestflows.Extract(request, compose)
-	if err == nil || !strings.Contains(err.Error(), "a pass after `nope`, which it doesn't have") {
+	if err == nil || !strings.Contains(err.Error(), "a stage after `nope`, which it doesn't have") {
 		t.Errorf("got %v", err)
 	}
 }
@@ -203,19 +203,19 @@ func TestTypedDataEncodesAsAnObjectAndNilAsNone(t *testing.T) {
 }
 
 func TestAnEntryPointIsAddedOncePerID(t *testing.T) {
-	err := run(t, requestflows.Passes{{Name: "entries", Run: func(flow *requestflows.Flow) error {
-		first, err := flow.AddEntry("tool", "search", "search", nil)
+	err := run(t, requestflows.Pipeline{{Name: "entries", Run: func(cx *requestflows.Context) error {
+		first, err := cx.AddEntry("tool", "search", "search", nil)
 		if err != nil {
 			return err
 		}
-		again, err := flow.AddEntry("tool", "search", "Search", nil)
+		again, err := cx.AddEntry("tool", "search", "Search", nil)
 		if err != nil {
 			return err
 		}
-		if first != again || len(flow.Entries()) != 1 || first.ID != "tool:search" || first.Kind != "tool" {
-			t.Errorf("added %v and %v: %v", first, again, flow.Entries())
+		if first != again || len(cx.Entries()) != 1 || first.ID != "tool:search" || first.Kind != "tool" {
+			t.Errorf("added %v and %v: %v", first, again, cx.Entries())
 		}
-		if _, err := flow.AddEntry("Tools", "x", "x", nil); err == nil {
+		if _, err := cx.AddEntry("Tools", "x", "x", nil); err == nil {
 			t.Error("a namespace with capitals was accepted")
 		}
 		return nil
@@ -225,7 +225,7 @@ func TestAnEntryPointIsAddedOncePerID(t *testing.T) {
 	}
 }
 
-// Boundary reach alone, without the reach pass that draws the functions, is a small extraction of entry points and
+// Boundary reach alone, without the reach stage that draws the functions, is a small extraction of entry points and
 // the kinds of boundary each reaches, every relationship between items it draws.
 func TestBoundaryReachAloneIsWellFormed(t *testing.T) {
 	dir := filepath.Join("testdata", "tools")
@@ -233,12 +233,12 @@ func TestBoundaryReachAloneIsWellFormed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	passes := requestflows.Passes{
+	stages := requestflows.Pipeline{
 		requestflows.Routes(),
 		requestflows.Dispatch("tool", requestflows.ByField("tools.Call", "Name")),
 		requestflows.BoundaryReach(nil),
 	}
-	extraction, err := requestflows.Run(analysis, dir, requestflows.Options{}, passes)
+	extraction, err := requestflows.Run(analysis, dir, requestflows.Options{}, stages)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,8 +263,8 @@ func TestBoundaryReachKeepsItsShape(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	passes := requestflows.Passes{requestflows.Dispatch("tool", requestflows.ByField("tools.Call", "Name")), requestflows.BoundaryReach(nil)}
-	extraction, err := requestflows.Run(analysis, dir, requestflows.Options{}, passes)
+	stages := requestflows.Pipeline{requestflows.Dispatch("tool", requestflows.ByField("tools.Call", "Name")), requestflows.BoundaryReach(nil)}
+	extraction, err := requestflows.Run(analysis, dir, requestflows.Options{}, stages)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,18 +319,18 @@ func TestBoundaryReachKeepsItsShape(t *testing.T) {
 // Review regressions, over a module with the harder cases (testdata/edge): what a convention's entry points run, and
 // how the kit and inputs hold a composition to account.
 func TestEntryPointsRunWhatTheirCodeRuns(t *testing.T) {
-	compose := func(options requestflows.Options) requestflows.Passes {
+	compose := func(options requestflows.Options) requestflows.Pipeline {
 		return requestflows.Default(options).
-			Before(requestflows.PassReach,
+			Before(requestflows.StageReach,
 				requestflows.Dispatch("tool", requestflows.ByField("tools.Call", "Name")),
 				requestflows.Background("background"),
-				requestflows.Pass{Name: "evidence", Run: func(flow *requestflows.Flow) error {
-					entry, err := flow.AddEntry("job", "nightly", "nightly", nil)
+				requestflows.Stage{Name: "evidence", Run: func(cx *requestflows.Context) error {
+					entry, err := cx.AddEntry("job", "nightly", "nightly", nil)
 					entry.File, entry.Line = "server/server.go", 1
 					return err
 				}},
 			).
-			After(requestflows.PassReach, requestflows.BoundaryReach(nil))
+			After(requestflows.StageReach, requestflows.BoundaryReach(nil))
 	}
 	c := flowstest.Compose(t, filepath.Join("testdata", "edge"), requestflows.Options{}, compose)
 	for _, id := range []string{
@@ -369,9 +369,9 @@ func (r *recorder) Errorf(format string, args ...any) {
 }
 
 func TestTheKitRefusesACompositionThatChangesTheBuiltInsItems(t *testing.T) {
-	relabel := func(options requestflows.Options) requestflows.Passes {
-		return requestflows.Default(options).After(requestflows.PassReach, requestflows.Pass{Name: "relabel", Run: func(flow *requestflows.Flow) error {
-			flow.Graph.Lookup("route:GET /health").Label = "health"
+	relabel := func(options requestflows.Options) requestflows.Pipeline {
+		return requestflows.Default(options).After(requestflows.StageReach, requestflows.Stage{Name: "relabel", Run: func(cx *requestflows.Context) error {
+			cx.Graph.Lookup("route:GET /health").Label = "health"
 			return nil
 		}})
 	}

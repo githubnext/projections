@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/terraform-modules:
     library: [packages/extractors/terraform-configuration]
     entry: [packages/extractors/terraform-modules/src/lib.rs]

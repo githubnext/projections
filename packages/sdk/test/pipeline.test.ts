@@ -1,0 +1,320 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {checkedJson} from '../src/extractor/json.ts'
+import {Context, Graph, Namespace, Pipeline, type Data, type Node, type Stage} from '../src/extractor/pipeline.ts'
+import {compose} from '../src/extractor/testing.ts'
+import {extraction} from '../src/extractor/result.ts'
+import {recordAnchor} from '../src/extractor/subject.ts'
+
+test('named stages compose without mutating their source and report failures', async () => {
+  const seen: string[] = []
+  const stage = (name: string): Stage<object> => ({name, run: () => void seen.push(name)})
+  const defaults = new Pipeline([stage('one'), stage('two')])
+  const extended = defaults.before('two', stage('middle')).after('two', stage('last')).replace('one', stage('first')).without('last')
+  await extended.run(new Context({}, []))
+  assert.deepEqual(seen, ['first', 'middle', 'two'])
+  assert.deepEqual(
+    defaults.stages.map(item => item.name),
+    ['one', 'two'],
+  )
+  assert.throws(() => defaults.before('missing', stage('extra')), /missing.*one, two/u)
+  assert.throws(() => defaults.after('one', stage('two')), /the pipeline has two stages named/u)
+  await assert.rejects(
+    new Pipeline([
+      {
+        name: 'broken',
+        run: () => {
+          throw new Error('reason')
+        },
+      },
+    ]).run(new Context({}, [])),
+    error => {
+      assert.ok(error instanceof Error)
+      assert.equal(error.message, 'Stage "broken" failed')
+      assert.ok(error.cause instanceof Error)
+      assert.equal(error.cause.message, 'reason')
+      return true
+    },
+  )
+})
+
+test('stage descriptors snapshot their name and callback', async () => {
+  const seen: string[] = []
+  const mutable = {name: 'original', run: () => void seen.push('original')}
+  const pipeline = new Pipeline([mutable])
+  mutable.name = 'changed'
+  mutable.run = () => void seen.push('changed')
+  await pipeline.after('original', {name: 'next', run: () => void seen.push('next')}).run(new Context({}, []))
+  assert.deepEqual(seen, ['original', 'next'])
+})
+
+test('graph and entries enforce namespaces, object data and stable identity', () => {
+  const graph = new Graph(['route'])
+  assert.throws(() => graph.draw({id: 'route:x', kind: 'route', label: 'x'}), /reserved/u)
+  assert.throws(() => graph.draw({id: 'no-colon', kind: 'x', label: 'x'}), /namespace/u)
+  assert.throws(() => new Namespace('bad_prefix', []).id('x'), /namespace/u)
+  assert.throws(() => new Namespace('widget', []).id(''), /nonempty/u)
+  interface WidgetData {
+    rank: number
+  }
+  const typed: Node<WidgetData> = {id: 'widget:b', kind: 'widget', label: 'B', data: {rank: 1}}
+  graph.draw(typed)
+  graph.draw({id: 'widget:a', kind: 'widget', label: 'A'})
+  graph.draw({id: 'widget:b', kind: 'widget', label: 'ignored'})
+  graph.connect({kind: 'uses', from: 'widget:a', to: 'widget:b', data: {enabled: true}})
+  assert.deepEqual(
+    graph.entities().map(item => item.label),
+    ['A', 'B'],
+  )
+  assert.equal(graph.relationships()[0]?.id, 'uses:widget:a->widget:b')
+  assert.throws(() => graph.draw({id: 'widget:c', kind: 'widget', label: 'C', data: {bad: Infinity}}), /finite/u)
+  const context = new Context<object, string>({}, ['route'])
+  const entry = context.addEntry('widget', 'a', 'A', {}, ['step'])
+  context.addEntry('widget', 'a', 'ignored', {}, ['step', 'other'])
+  context.entry({id: 'route:a', kind: 'route', label: 'Route'}, ['handler'])
+  assert.deepEqual(context.entries()[0]?.steps, ['step', 'other'])
+  Reflect.set(entry.steps, 0, 'changed')
+  assert.deepEqual(entry.steps, ['step', 'other'])
+  context.finish()
+  assert.deepEqual(
+    context.graph.entities().map(item => item.id),
+    ['route:a', 'widget:a'],
+  )
+  assert.throws(() => context.addEntry('widget', 'b', 'B', {}, []), /before reach/u)
+  assert.throws(() => entry.run('late'), /after reach/u)
+})
+
+test('graph preserves getter-backed fields and rejects ambiguous identities', () => {
+  class Widget {
+    private readonly fields = {id: 'widget:a', kind: 'widget', label: 'A'}
+    get id() {
+      return this.fields.id
+    }
+    get kind() {
+      return this.fields.kind
+    }
+    get label() {
+      return this.fields.label
+    }
+  }
+  class Link {
+    private readonly fields = {id: 'link:one', kind: 'uses', from: 'widget:a', to: 'widget:b', label: 'parameter'}
+    get id() {
+      return this.fields.id
+    }
+    get kind() {
+      return this.fields.kind
+    }
+    get from() {
+      return this.fields.from
+    }
+    get to() {
+      return this.fields.to
+    }
+    get label() {
+      return this.fields.label
+    }
+  }
+  const graph = new Graph([])
+  graph.entity(new Widget())
+  graph.connect(new Link())
+  graph.connect({id: 'link:two', kind: 'uses', from: 'widget:a', to: 'widget:b'})
+  assert.deepEqual(graph.entities()[0], {id: 'widget:a', kind: 'widget', label: 'A'})
+  assert.equal(graph.relationships()[0]?.label, 'parameter')
+  assert.equal(graph.relationships().length, 2)
+  assert.throws(() => graph.connect({id: 'link:one', kind: 'uses', from: 'other', to: 'widget:b'}), /different endpoints/u)
+  assert.throws(() => graph.entity({id: 'link:one', kind: 'widget', label: ''}), /share ID/u)
+  assert.throws(() => graph.connect({id: 'widget:a', kind: 'uses', from: 'a', to: 'b'}), /share ID/u)
+  graph.connect({kind: 'uses', from: 'a->b', to: 'c'})
+  assert.throws(() => graph.connect({kind: 'uses', from: 'a', to: 'b->c'}), /different endpoints/u)
+  const context = new Context({}, [])
+  context.entry(new Widget(), [])
+  context.finish()
+  assert.deepEqual(context.graph.entities()[0], {id: 'widget:a', kind: 'widget', label: 'A'})
+})
+
+test('checked JSON rejects unpaired surrogates in values and keys', () => {
+  assert.throws(() => checkedJson('\ud800'), /unpaired surrogates/u)
+  assert.throws(() => checkedJson({'\udc00': true}), /unpaired surrogates/u)
+  assert.equal(checkedJson('😀'), '"😀"')
+})
+
+test('conformance checks preservation, endpoints, structure and determinism', async () => {
+  const base = () => extraction({entities: [{id: 'route:a', kind: 'route', label: 'A'}]})
+  const extend = () =>
+    extraction({
+      entities: [
+        {id: 'route:a', kind: 'route', label: 'A'},
+        {id: 'widget:b', kind: 'widget', label: 'B'},
+      ],
+      relationships: [{id: 'uses:route:a->widget:b', kind: 'uses', from: 'route:a', to: 'widget:b'}],
+    })
+
+  const result = await compose({builtIn: base, extend})
+  assert.deepEqual(result.added, ['uses:route:a->widget:b', 'widget:b'])
+  assert.equal(result.extraction.entities.length, 2)
+  await assert.rejects(compose({builtIn: base, extend: () => extraction()}), /lost built-in item route:a/u)
+  await assert.rejects(
+    compose({builtIn: base, extend: () => extraction({entities: [{id: 'route:a', kind: 'route', label: 'changed'}]})}),
+    /changed built-in item/u,
+  )
+  await assert.rejects(
+    compose({
+      builtIn: base,
+      extend: () =>
+        extraction({
+          entities: [{id: 'route:a', kind: 'route', label: 'A'}],
+          relationships: [{id: 'bad', kind: 'uses', from: 'route:a', to: 'missing'}],
+        }),
+    }),
+    /endpoint/u,
+  )
+  let count = 0
+  await assert.rejects(
+    compose({
+      builtIn: base,
+      extend: () => extraction({entities: [{id: 'route:a', kind: 'route', label: 'A'}], metadata: {count: count++}}),
+    }),
+    /not deterministic/u,
+  )
+  await assert.rejects(
+    compose({builtIn: base, extend: () => extraction({entities: [{id: 'route:a', kind: '', label: 'A'}]})}),
+    /not well formed/u,
+  )
+  await assert.rejects(
+    compose({
+      builtIn: () => extraction({entities: [{id: 'route:a', kind: 'route', label: 'A', confidence: 'derived'}]}),
+      extend: () => extraction({entities: [{id: 'route:a', kind: 'route', label: 'A', confidence: 'inferred'}]}),
+    }),
+    /changed built-in item/u,
+  )
+  await assert.rejects(
+    compose({builtIn: base, extend: () => extraction({schema: 'dag/v0', entities: [{id: 'route:a', kind: 'route', label: 'A'}]})}),
+    /changed the built-in schema/u,
+  )
+  const metadata = {nested: {count: 0}}
+  await assert.rejects(
+    compose({
+      builtIn: base,
+      extend: () => {
+        metadata.nested.count++
+        return extraction({entities: [{id: 'route:a', kind: 'route', label: 'A'}], metadata})
+      },
+    }),
+    /not deterministic/u,
+  )
+})
+
+test('a library and an additive convention compose through the public primitives', async () => {
+  interface Facts {
+    readonly widgets: readonly string[]
+  }
+  const defaults = new Pipeline<Facts, string>([
+    {name: 'routes', run: context => void context.entry({id: 'route:home', kind: 'route', label: 'Home'}, [])},
+    {
+      name: 'reach',
+      run(context) {
+        context.sealEntries()
+        for (const entry of context.entries()) {
+          if (entry.kind === 'widget') context.graph.connect({kind: 'links', from: entry.id, to: 'route:home'})
+        }
+      },
+    },
+  ])
+  const widgets: Stage<Facts, string> = {
+    name: 'widgets',
+    run(context) {
+      for (const name of context.analysis.widgets) context.addEntry('widget', name, name, {}, [name])
+    },
+  }
+  const run = async (pipeline: Pipeline<Facts, string>) => {
+    const context = new Context<Facts, string>({widgets: ['alpha']}, ['route'])
+    await pipeline.run(context)
+    return extraction({entities: context.graph.entities(), relationships: context.graph.relationships(), metadata: context.metadata})
+  }
+  const result = await compose({builtIn: () => run(defaults), extend: () => run(defaults.before('reach', widgets))})
+  assert.deepEqual(result.added, ['links:widget:alpha->route:home', 'widget:alpha'])
+})
+
+test('conformance bounds depth from the document root', async () => {
+  const document = (levels: number) => {
+    const metadata: Data = {}
+    let node = metadata
+    for (let index = 0; index < levels; index++) {
+      const child: Data = {}
+      node.k = child
+      node = child
+    }
+    return {protocolVersion: 0 as const, schema: 'graph/v0' as const, entities: [], relationships: [], metadata}
+  }
+  await compose({builtIn: () => document(49), extend: () => document(49)})
+  await assert.rejects(compose({builtIn: () => document(50), extend: () => document(50)}), /nesting exceeds 50/u)
+})
+
+test('conformance rejects ambiguous previous IDs but allows same-collection splits', async () => {
+  const base = () => extraction({entities: [{id: 'route:a', kind: 'route', label: 'A'}]})
+  const extension = (previousIds: string[], relationshipPreviousIds?: string[]) =>
+    extraction({
+      entities: [
+        {id: 'route:a', kind: 'route', label: 'A'},
+        {id: 'widget:b', kind: 'widget', label: 'B', previousIds},
+        {id: 'widget:c', kind: 'widget', label: 'C', previousIds: ['old']},
+      ],
+      relationships: [
+        {
+          id: 'link',
+          kind: 'uses',
+          from: 'widget:b',
+          to: 'widget:c',
+          ...(relationshipPreviousIds && {previousIds: relationshipPreviousIds}),
+        },
+      ],
+    })
+  await compose({builtIn: base, extend: () => extension(['old'])})
+  await assert.rejects(compose({builtIn: base, extend: () => extension(['route:a'])}), /Ambiguous previous ID/u)
+  await assert.rejects(compose({builtIn: base, extend: () => extension(['old'], ['old'])}), /Ambiguous previous ID/u)
+})
+
+test('conformance isolates asynchronous subject observations for each run', async () => {
+  const run = (exists: boolean) => async () => {
+    await Promise.resolve()
+    recordAnchor(exists ? 'present' : 'missing', exists)
+    await Promise.resolve()
+    return extraction()
+  }
+  const [result, other] = await Promise.all([
+    compose({builtIn: run(true), extend: run(false)}),
+    compose({builtIn: run(false), extend: run(true)}),
+  ])
+  assert.equal(result.builtIn.presence, 'present')
+  assert.equal(result.extraction.presence, 'absent')
+  assert.deepEqual(result.extraction.missingInputs, ['missing'])
+  assert.equal(other.builtIn.presence, 'absent')
+  assert.equal(other.extraction.presence, 'present')
+  assert.equal(other.extraction.missingInputs, undefined)
+})
+
+test('conformance predicates cannot mutate returned extraction items', async () => {
+  const item = (rank: number) => extraction({entities: [{id: 'route:a', kind: 'route', label: 'A', data: {rank}}]})
+  const result = await compose({
+    builtIn: () => item(1),
+    extend: () => item(2),
+    equivalent: (before, after) => {
+      if (before.data && after.data) {
+        before.data.rank = 0
+        after.data.rank = 0
+      }
+      return true
+    },
+  })
+  assert.equal(result.builtIn.entities[0]?.data?.rank, 1)
+  assert.equal(result.extraction.entities[0]?.data?.rank, 2)
+})
+
+test('conformance does not add process-wide subject state to callback results', async () => {
+  recordAnchor('missing-widget', false)
+  const document = {protocolVersion: 0 as const, schema: 'graph/v0' as const, entities: [], relationships: []}
+  const result = await compose({builtIn: () => document, extend: () => document})
+  assert.equal(result.extraction.missingInputs, undefined)
+  assert.equal(result.extraction.presence, undefined)
+})

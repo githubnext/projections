@@ -86,11 +86,11 @@ internal static partial class Messages
     /// <summary>Said when a failure's summary is not a nonempty string.</summary>
     internal const string FailNeedsSummary = "{function} needs a summary, a nonempty string, not {summary}";
 
-    /// <summary>Said when a composition puts a pass before, after or in place of one it doesn't have, or removes one it doesn't have.</summary>
-    internal const string PassMissing = "the composition was to run a pass {place} `{name}`, which it doesn't have; its passes are {passes}";
+    /// <summary>Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have.</summary>
+    internal const string StageMissing = "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}";
 
-    /// <summary>Said when a composition has two passes with one name.</summary>
-    internal const string PassDuplicate = "the composition has two passes named `{name}`; its passes are {passes}";
+    /// <summary>Said when a pipeline has two stages with one name.</summary>
+    internal const string StageDuplicate = "the pipeline has two stages named `{name}`; its stages are {stages}";
 
     /// <summary>Said when an extension's extraction lacks an item the built-in's has.</summary>
     internal const string ExtensionLostItem = "The extension lost built-in item {id}";

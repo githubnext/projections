@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's conventions composed on top of the
-//! built-in's default composition, through the public library alone, without changing the built-in. Its passes are the
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's conventions composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its stages are the
 //! examples the README's "Extending" section shows.
 
-use projections_extractor_arm::{PASS_REFERENCES, PASS_RESOURCES, Pass, Passes, SENSITIVE, defaults, extract, lookup};
+use projections_extractor_arm::{Pipeline, SENSITIVE, STAGE_REFERENCES, STAGE_RESOURCES, Stage, defaults, extract, lookup};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
@@ -14,8 +14,8 @@ const VAULT: &str =
     "/subscriptions/4f6c2b1e-9a3d-4c57-8e21-6b0d9f3a7c45/resourcegroups/rg-shop-prod/providers/microsoft.keyvault/vaults/kv-shop-prod";
 
 /// The team's secret naming: a property whose name has `pepper` in it holds the pepper its passwords are hashed with.
-fn peppers() -> Pass {
-    Pass::new("peppers", |database| {
+fn peppers() -> Stage {
+    Stage::new("peppers", |database| {
         database.secrets.words.push("pepper".into());
         Ok(())
     })
@@ -23,8 +23,8 @@ fn peppers() -> Pass {
 
 /// The team's convention: a resource's `keyVault` tag names the vault it reads its secrets from, which its properties
 /// never mention.
-fn vaults() -> Pass {
-    Pass::new("vaults", |database| {
+fn vaults() -> Stage {
+    Stage::new("vaults", |database| {
         for (key, resource) in &database.resources {
             let Some(name) = resource.payload["tags"]["keyVault"].as_str() else {
                 continue;
@@ -39,8 +39,8 @@ fn vaults() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults().before(PASS_RESOURCES, [peppers()]).after(PASS_REFERENCES, [vaults()])
+fn compose() -> Pipeline {
+    defaults().before(STAGE_RESOURCES, [peppers()]).after(STAGE_REFERENCES, [vaults()])
 }
 
 /// The head fixture's what-if result, with the VM tagged with its vault and a pepper.
@@ -55,8 +55,8 @@ fn what_if() -> Value {
     result
 }
 
-/// The extraction `passes` make of the result, with the head fixture's compiled template.
-fn extraction(passes: Passes) -> Value {
+/// The extraction `pipeline` make of the result, with the head fixture's compiled template.
+fn extraction(pipeline: Pipeline) -> Value {
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join("what-if.json"), what_if().to_string()).unwrap();
     let template = Path::new(env!("CARGO_MANIFEST_DIR")).join("../azure-what-if/tests/fixtures/head/main.json");
@@ -64,7 +64,7 @@ fn extraction(passes: Passes) -> Value {
     let definition = json!({"id": "azure", "extractor": "azure-what-if",
         "inputs": {"whatIfJsonPath": "what-if.json", "templateJsonPath": "main.json"}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
 }
 
 fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
@@ -121,7 +121,7 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("graph", [vaults()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass after `graph`") && error.contains("what-if, resources, containment, references, dependencies"),
+        error.contains("a stage after `graph`") && error.contains("what-if, resources, containment, references, dependencies"),
         "{error}"
     );
 }
@@ -134,19 +134,19 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
     let error = extract(
         &cx,
         defaults()
-            .before("what-if", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before("what-if", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
             .after("graph", [vaults()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass after `graph`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `graph`, which it doesn't have"), "{error}");
 }
 
 #[test]
 fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
@@ -156,7 +156,7 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

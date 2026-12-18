@@ -1,4 +1,4 @@
-// Package flowstest checks a composition of requestflows' passes the way the built-in's own conformance test does, so a
+// Package flowstest checks a composition of requestflows' stages the way the built-in's own conformance test does, so a
 // team's extension test is a few lines: compose the convention, run it over a small synthetic module, and assert what
 // it draws.
 //
@@ -18,7 +18,7 @@ import (
 	"testing"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
-	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor/passes"
+	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor/pipeline"
 	"github.com/githubnext/projections/packages/extractors/sdk-go/goprogram"
 	"github.com/githubnext/projections/packages/extractors/sdk-go/requestflows"
 )
@@ -32,7 +32,7 @@ type Composition struct {
 }
 
 // Compose runs the built-in (requestflows.Default) and compose over the Go module in dir (patterns from options,
-// default ./...) with the extension conformance harness (passes.Preserve), and fails t unless the composition:
+// default ./...) with the extension conformance harness (pipeline.Preserve), and fails t unless the composition:
 //   - keeps every item the built-in draws, unchanged, so it builds on the built-in rather than changing what it finds:
 //     each entity's label, evidence and data, and each relationship's ends and data. Only what new entry points
 //     legitimately change may differ: a function's kind (the role an entry point runs it in, handler for one) and the
@@ -42,13 +42,13 @@ type Composition struct {
 //
 // It returns the composition's extraction for the test's own assertions. visitors, for an extension that gathers facts
 // of its own (see requestflows.Main), each make a fresh visitor for every run, since a visitor keeps what it saw.
-func Compose(t testing.TB, dir string, options requestflows.Options, compose func(requestflows.Options) requestflows.Passes,
+func Compose(t testing.TB, dir string, options requestflows.Options, compose func(requestflows.Options) requestflows.Pipeline,
 	visitors ...func() goprogram.Visitor) *Composition {
 	t.Helper()
 	if options.Patterns == nil {
 		options.Patterns = []string{"./..."}
 	}
-	run := func(composed requestflows.Passes) (extractor.Extraction, error) {
+	run := func(composed requestflows.Pipeline) (extractor.Extraction, error) {
 		var fresh []goprogram.Visitor
 		for _, visitor := range visitors {
 			fresh = append(fresh, visitor())
@@ -59,13 +59,13 @@ func Compose(t testing.TB, dir string, options requestflows.Options, compose fun
 		}
 		return requestflows.Run(analysis, dir, options, composed)
 	}
-	composition, err := passes.Preserve(
+	composition, err := pipeline.Preserve(
 		func() (extractor.Extraction, error) { return run(requestflows.Default(options)) },
 		func() (extractor.Extraction, error) { return run(compose(options)) },
 		rolesAndFolds,
 	)
 	if err != nil {
-		t.Errorf("%v: compose on top of requestflows.Default with items of your own, and keep every pass deterministic (sort what you range over a map)", err)
+		t.Errorf("%v: compose on top of requestflows.Default with items of your own, and keep every stage deterministic (sort what you range over a map)", err)
 		return &Composition{ids: map[string]bool{}}
 	}
 	c := &Composition{BuiltIn: composition.BuiltIn, Extraction: composition.Extraction, ids: map[string]bool{}, added: composition.Added}

@@ -1,4 +1,4 @@
-// The decomposable built-ins check's TypeScript adapter (JavaScript too): a library is an export of the published SDK,
+// The built-ins check's TypeScript adapter (JavaScript too): a library is an export of the published SDK,
 // and source is read with the TypeScript compiler.
 import {importedPath, liveCode, nodesOf, scriptProgram, ts} from '../../test-evidence.mjs'
 import {normalize, parent, scriptImports} from '../sources.mjs'

@@ -1,4 +1,4 @@
-// The decomposable built-ins check's first check: a built-in's library is public API, as its language's adapter
+// The built-ins check's first check: a built-in's library is public API, as its language's adapter
 // (languages/) decides.
 import {adapterOfLibrary} from './languages/index.mjs'
 import {npmSdk} from './names.mjs'

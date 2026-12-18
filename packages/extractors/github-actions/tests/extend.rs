@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's convention composed on top of the
-//! built-in's default composition, through the public library alone, without changing the built-in. Its pass is the
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's convention composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its stage is the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_github_actions::{PASS_JOBS, Pass, Passes, defaults, extract};
+use projections_extractor_github_actions::{Pipeline, STAGE_JOBS, Stage, defaults, extract};
 use projections_extractor_sdk::testing;
 use serde_json::{Value, json};
 use std::fs;
@@ -31,8 +31,8 @@ jobs:
 
 /// The team's shared deploy workflow takes its environment as an input, so the job calling it declares none of its
 /// own: the convention records it, and says what the job does in its label.
-fn deploys() -> Pass {
-    Pass::new("deploys", |workflow| {
+fn deploys() -> Stage {
+    Stage::new("deploys", |workflow| {
         for job in &mut workflow.jobs {
             let calls_deploy = job
                 .uses()
@@ -50,18 +50,18 @@ fn deploys() -> Pass {
 }
 
 /// The convention on top of the built-in.
-fn compose() -> Passes {
-    defaults().after(PASS_JOBS, [deploys()])
+fn compose() -> Pipeline {
+    defaults().after(STAGE_JOBS, [deploys()])
 }
 
-fn collect(passes: Passes) -> anyhow::Result<Value> {
+fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join(".github/workflows/release.yml");
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, WORKFLOW).unwrap();
     let root = root.path().canonicalize().unwrap();
     let definition = json!({"id": "jobs", "extractor": "github-actions-jobs", "inputs": {"workflowPath": ".github/workflows/release.yml"}});
-    testing::extract(&testing::context(&root, definition), |cx| extract(cx, passes))
+    testing::extract(&testing::context(&root, definition), |cx| extract(cx, pipeline))
 }
 
 fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
@@ -97,7 +97,7 @@ fn a_teams_convention_composes_on_the_built_in() {
 fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
     let error = collect(defaults().before("steps", [deploys()])).unwrap_err();
     assert!(
-        format!("{error:#}").contains("a pass before `steps`, which it doesn't have; its passes are workflow, jobs, graph"),
+        format!("{error:#}").contains("a stage before `steps`, which it doesn't have; its stages are workflow, jobs, graph"),
         "{error:#}"
     );
 }
@@ -106,12 +106,12 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
 fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
     let error = collect(
         defaults()
-            .before("workflow", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before("workflow", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
             .before("steps", [deploys()]),
     )
     .unwrap_err();
     assert!(
-        format!("{error:#}").contains("a pass before `steps`, which it doesn't have"),
+        format!("{error:#}").contains("a stage before `steps`, which it doesn't have"),
         "{error:#}"
     );
 }
@@ -120,14 +120,14 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
 fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
     let error = format!("{:#}", collect(composition()).unwrap_err());
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

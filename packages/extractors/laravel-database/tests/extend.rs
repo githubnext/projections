@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's schema conventions composed on top
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's schema conventions composed on top
 //! of the built-in's default composition, through the public library alone, without changing the built-in. Its macros
 //! are the example the README's "Extending" section shows.
 
-use projections_extractor_laravel_database::{Macro, PASS_APPLY, Pass, Passes, defaults, extract};
+use projections_extractor_laravel_database::{Macro, Pipeline, STAGE_APPLY, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -47,8 +47,8 @@ return new class extends Migration {
 
 /// The team's macros: `$table->auditColumns()` records who created and last changed a row, and
 /// `$table->money($name)` is an amount in the team's precision, never negative.
-fn macros() -> Pass {
-    Pass::new("macros", |schema| {
+fn macros() -> Stage {
+    Stage::new("macros", |schema| {
         schema.macros.define(
             "auditColumns",
             Macro::new(|_| {
@@ -69,8 +69,8 @@ fn macros() -> Pass {
 }
 
 /// The team's tooling tables (Laravel Telescope's) aren't its schema.
-fn without_tooling() -> Pass {
-    Pass::new("without-tooling", |schema| {
+fn without_tooling() -> Stage {
+    Stage::new("without-tooling", |schema| {
         for applied in &mut schema.states {
             applied.state.tables.retain(|table| !table.name.starts_with("telescope_"));
         }
@@ -79,12 +79,12 @@ fn without_tooling() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults().before(PASS_APPLY, [macros()]).after(PASS_APPLY, [without_tooling()])
+fn compose() -> Pipeline {
+    defaults().before(STAGE_APPLY, [macros()]).after(STAGE_APPLY, [without_tooling()])
 }
 
-/// The extraction `passes` make of an application whose second migration is `invoices`.
-fn extraction(passes: Passes, invoices: &str) -> Value {
+/// The extraction `pipeline` make of an application whose second migration is `invoices`.
+fn extraction(pipeline: Pipeline, invoices: &str) -> Value {
     let root = tempfile::tempdir().unwrap();
     let migrations = root.path().join("database/migrations");
     fs::create_dir_all(&migrations).unwrap();
@@ -93,7 +93,7 @@ fn extraction(passes: Passes, invoices: &str) -> Value {
     fs::write(migrations.join("2024_01_02_000000_create_invoices_table.php"), invoices).unwrap();
     let definition = json!({"id": "schema", "extractor": "laravel-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
 }
 
 fn entities(extraction: &Value) -> Map<String, Value> {
@@ -172,13 +172,13 @@ fn each_state_keeps_its_application_when_a_pass_reorders_them() {
         .unwrap();
         fs::write(migrations.join("2024_01_01_000000_create_tables.php"), migration).unwrap();
     }
-    let reversed = Pass::new("reversed", |schema| {
+    let reversed = Stage::new("reversed", |schema| {
         schema.states.reverse();
         Ok(())
     });
     let definition = json!({"id": "schema", "extractor": "laravel-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    let extraction = testing::extract(&cx, |cx| extract(cx, defaults().after(PASS_APPLY, [reversed]))).unwrap();
+    let extraction = testing::extract(&cx, |cx| extract(cx, defaults().after(STAGE_APPLY, [reversed]))).unwrap();
     let tables = entities(&extraction);
     assert!(tables.contains_key("table:api/users"), "{:?}", tables.keys());
     assert!(tables.contains_key("table:admin/invoices"), "{:?}", tables.keys());
@@ -197,7 +197,7 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("migrations", [macros()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass after `migrations`") && error.contains("files, apply, tables"),
+        error.contains("a stage after `migrations`") && error.contains("files, apply, tables"),
         "{error}"
     );
 }
@@ -210,19 +210,19 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
     let error = extract(
         &cx,
         defaults()
-            .before("files", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before("files", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
             .after("migrations", [macros()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass after `migrations`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `migrations`, which it doesn't have"), "{error}");
 }
 
 #[test]
 fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
@@ -232,7 +232,7 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

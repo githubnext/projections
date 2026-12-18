@@ -13,7 +13,7 @@ The user guide is
 [its page](../../../docs/builtins/extractors/bundler-dependencies.md).
 
 The built-in is composable: it is the default composition of the public
-[`bundler`](../bundler/README.md) library's passes, and this crate only
+[`bundler`](../bundler/README.md) library's stages, and this crate only
 describes it. A team's own gem conventions (its private gem server, who owns
 each gem) are passes it adds in a small custom extractor; see
 [Extending](#extending).
@@ -96,18 +96,18 @@ Entities and relationships are sorted by ID; evidence names the lockfile line.
 
 A team's gems follow conventions Bundler knows nothing about: the private gem
 server it publishes its own gems on, which team owns each one, the gems it
-allows. Add them as a pass of your own after `graph`, which can read the spec
+allows. Add them as a stage of your own after `graph`, which can read the spec
 and source each gem is drawn from (`database.locked(id)`), or before it, to
 change what was read. The extension is a custom extractor: a small Rust program
-that runs the library's `main` with the default composition and your pass. It
+that runs the library's `main` with the default composition and your stage. It
 draws every gem and relationship the built-in draws, under the same IDs:
 
 ```rust
-use projections_extractor_bundler::{PASS_GRAPH, Pass, defaults};
+use projections_extractor_bundler::{STAGE_GRAPH, Stage, defaults};
 use serde_json::json;
 
 fn main() -> std::process::ExitCode {
-    let internal = Pass::new("internal-gems", |database| {
+    let internal = Stage::new("internal-gems", |database| {
         // Gems locked from the company's own gem server are its own.
         let internal: Vec<String> = database
             .entities
@@ -123,7 +123,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_bundler::main(defaults().after(PASS_GRAPH, [internal]))
+    projections_extractor_bundler::main(defaults().after(STAGE_GRAPH, [internal]))
 }
 ```
 
@@ -139,7 +139,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`bundler` README](../bundler/README.md) describes the core (the lockfile
-and gemspec readers and the graph), the passes, and the complete example its
+and gemspec readers and the graph), the stages, and the complete example its
 extension conformance test runs, which also names each gem's owner.
 
 ## Tests

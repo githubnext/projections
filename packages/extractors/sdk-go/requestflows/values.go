@@ -151,8 +151,8 @@ type resultKey struct {
 	index int
 }
 
-// flow says dst may hold whatever src holds.
-func flow(dst, src *alias) {
+// context says dst may hold whatever src holds.
+func cx(dst, src *alias) {
 	if dst != nil && src != nil && dst != src {
 		src.flows = append(src.flows, dst)
 	}

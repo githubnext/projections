@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's API conventions composed on top of
-//! the built-in's default composition, through the public library alone, without changing the built-in. Its passes are
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's API conventions composed on top of
+//! the built-in's default composition, through the public library alone, without changing the built-in. Its stages are
 //! the example the README's "Extending" section shows.
 
-use projections_extractor_openapi::{Options, PASS_SECURITY, Pass, Passes, collect, defaults, extract_with, schema_id, type_of};
+use projections_extractor_openapi::{Options, Pipeline, STAGE_SECURITY, Stage, collect, defaults, extract_with, schema_id, type_of};
 use projections_extractor_sdk::testing;
 use serde_json::{Map, Value, json};
 use std::path::Path;
@@ -28,8 +28,8 @@ fn document() -> String {
 
 /// The team's conventions: an operation marked `x-internal: true` isn't part of the published API, and a
 /// declaration's `x-audience` is an attribute, so a change to who may use it shows.
-fn conventions() -> Pass {
-    Pass::new("conventions", |api| {
+fn conventions() -> Stage {
+    Stage::new("conventions", |api| {
         let internal: Vec<String> = api
             .declarations
             .iter()
@@ -49,13 +49,13 @@ fn conventions() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults(&[]).after(PASS_SECURITY, [conventions()])
+fn compose() -> Pipeline {
+    defaults(&[]).after(STAGE_SECURITY, [conventions()])
 }
 
-/// The extraction `passes` make of the document: its entities by ID, and its relationships as `from -> to`.
-fn extraction(passes: Passes) -> (Map<String, Value>, Vec<String>) {
-    let (extraction, _) = extract_with("openapi.json", &document(), passes).unwrap();
+/// The extraction `pipeline` make of the document: its entities by ID, and its relationships as `from -> to`.
+fn extraction(pipeline: Pipeline) -> (Map<String, Value>, Vec<String>) {
+    let (extraction, _) = extract_with("openapi.json", &document(), pipeline).unwrap();
     let entities = extraction["entities"]
         .as_array()
         .unwrap()
@@ -125,13 +125,13 @@ fn a_teams_api_conventions_compose_on_the_default() {
 
 #[test]
 fn an_attribute_goes_before_the_quiet_details() {
-    let audience = Pass::new("audience", |api| {
+    let audience = Stage::new("audience", |api| {
         if let Some(declaration) = api.declaration("schema:Pet name") {
             declaration.attribute("audience", "public");
         }
         Ok(())
     });
-    let (extended, _) = extraction(defaults(&[]).after(PASS_SECURITY, [audience]));
+    let (extended, _) = extraction(defaults(&[]).after(STAGE_SECURITY, [audience]));
     assert_eq!(
         extended["schema:Pet name"]["data"]["attributes"],
         json!([{"name": "audience", "value": "public"}, {"name": "format", "value": "name", "quiet": true}])
@@ -144,7 +144,7 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("a pass before `paths`") && error.contains("extensions, operations, shared, schemas, security"),
+        error.contains("a stage before `paths`") && error.contains("extensions, operations, shared, schemas, security"),
         "{error}"
     );
 }
@@ -155,26 +155,26 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
         "openapi.json",
         &document(),
         defaults(&[])
-            .before("extensions", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before("extensions", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
             .before("paths", [conventions()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass before `paths`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage before `paths`, which it doesn't have"), "{error}");
 }
 
 #[test]
 fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults(&[])
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
     let error = extract_with("openapi.json", &document(), composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }
@@ -182,7 +182,7 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
 #[test]
 fn an_extension_writes_its_own_declarations_as_the_built_in_does() {
     // Each audience a declaration names is a declaration of its own, listing the schemas it may use.
-    let audiences = Pass::new("audiences", |api| {
+    let audiences = Stage::new("audiences", |api| {
         let pet = api.document.root["components"]["schemas"]["Pet"].clone();
         let signature = format!("{}: {}", schema_id("Pet"), type_of(&api.document, &pet, 1));
         api.declarations.push(projections_extractor_openapi::Declaration::new(
@@ -190,7 +190,7 @@ fn an_extension_writes_its_own_declarations_as_the_built_in_does() {
         ));
         Ok(())
     });
-    let (extended, _) = extraction(defaults(&[]).after(PASS_SECURITY, [audiences]));
+    let (extended, _) = extraction(defaults(&[]).after(STAGE_SECURITY, [audiences]));
     assert_eq!(extended["audience:public"]["data"]["signature"], "schema:Pet: { name?: string }");
 }
 
@@ -205,7 +205,7 @@ fn a_missing_pass_fails_before_the_document_is_read_or_parsed() {
         extensions: vec![],
     };
     let error = format!("{:#}", extract_with("openapi.json", "{ not json", missing(&options)).unwrap_err());
-    assert!(error.contains("a pass before `paths`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage before `paths`, which it doesn't have"), "{error}");
 
     // The document is a directory, so reading it fails, but the composition's failure comes first.
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -217,5 +217,5 @@ fn a_missing_pass_fails_before_the_document_is_read_or_parsed() {
     );
     assert!(!read.contains("which it doesn't have"), "{read}");
     let error = format!("{:#}", testing::extract(&cx(), |cx| collect(cx, missing)).unwrap_err());
-    assert!(error.contains("a pass before `paths`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage before `paths`, which it doesn't have"), "{error}");
 }

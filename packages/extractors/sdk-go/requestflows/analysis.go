@@ -12,11 +12,11 @@ import (
 	"github.com/githubnext/projections/packages/extractors/sdk-go/goprogram"
 )
 
-// Analysis is the core of a module: everything passes draw from. It is read-only to passes, except for MarkFlagCheck,
+// Analysis is the core of a module: everything stages draw from. It is read-only to stages, except for MarkFlagCheck,
 // and serves one Run: analyze the module again for another composition.
 type Analysis struct {
 	f *flows
-	// used is whether a Run has used it, and flagsFollowed whether the Flags pass has run.
+	// used is whether a Run has used it, and flagsFollowed whether the Flags stage has run.
 	used, flagsFollowed bool
 	// routes are the settled routes, once Routes asks for them.
 	routes []*route
@@ -180,10 +180,10 @@ func (a *Analysis) Reaches(fn *types.Func) []string {
 // MarkFlagCheck makes fn a feature-flag check for the module's own flag system: its first string parameter is the
 // flag's key, so a function passing a constant there (directly, or through the module's own wrappers) is gated by that
 // flag, with provider as the flag's provider. It fails for a function the module doesn't declare, one without a string
-// parameter, and once the Flags pass, which follows the wrappers, has run.
+// parameter, and once the Flags stage, which follows the wrappers, has run.
 func (a *Analysis) MarkFlagCheck(fn *types.Func, provider string) error {
 	if a.flagsFollowed {
-		return fmt.Errorf("%s was marked a flag check after the flags pass: put the pass that marks it before requestflows.PassFlags", fn.FullName())
+		return fmt.Errorf("%s was marked a flag check after the flags stage: put the stage that marks it before requestflows.StageFlags", fn.FullName())
 	}
 	facts := a.f.funcs[fn]
 	if facts == nil {

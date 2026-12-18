@@ -92,13 +92,13 @@ that runs the same commands from anywhere, using the checkout you are in.
   [create a projection](docs/agents/create-projection.md#visual-craft). That
   includes the standing rule that a modified item shows what changed in it (each
   changed field's old and new value), never only that it changed.
-- Built-ins are decomposable: every built-in extractor and renderer is a thin
-  composition of public, typed utilities (its library), so a team adds its house
-  conventions with a small pass of its own, never by forking, patching or
+- Built-ins are made of public parts: every built-in extractor and renderer is a
+  thin composition of public, typed utilities (its library), so a team adds its
+  house conventions with a small pass of its own, never by forking, patching or
   swapping a helper. A declarative input is only sugar over a pass. Declare a
   new built-in in `.built-ins/`, never under `pending`, which only shrinks;
   `npm run check:built-ins` enforces it (see
-  [decomposable built-ins](docs/design/decomposable-built-ins.md)).
+  [built-ins from public parts](docs/design/built-ins-from-public-parts.md)).
 - Local hosts (the VS Code extension, the Copilot canvas) get every fact about
   the repository, its revisions and GitHub from the CLI and never run `git`,
   `gh` or network requests for them; a new fact a host needs is a CLI endpoint,

@@ -7,13 +7,13 @@ pub const EXTRACTOR: &str = "swift-package-dependencies";
 pub const SCHEMA: &str = "graph/v0";
 
 /// Reads the root package's manifest and, breadth first, every local package it depends on inside the project.
-pub const PASS_PACKAGES: &str = "packages";
+pub const STAGE_PACKAGES: &str = "packages";
 /// Reads the versions the root package's `Package.resolved` pins.
-pub const PASS_PINS: &str = "pins";
+pub const STAGE_PINS: &str = "pins";
 /// Draws each package's targets and products, what each target depends on and the external packages they come from.
-pub const PASS_GRAPH: &str = "graph";
+pub const STAGE_GRAPH: &str = "graph";
 /// Says which version-specific manifests a static read left out.
-pub const PASS_LIMITATIONS: &str = "limitations";
+pub const STAGE_LIMITATIONS: &str = "limitations";
 
 /// The ID prefix of everything the built-in draws: a target is `swiftpm:<place>:target:<name>`, a product
 /// `swiftpm:<place>:product:<name>` and an external package `swiftpm:package:<identity>`, where `<place>` is the

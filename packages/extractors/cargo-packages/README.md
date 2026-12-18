@@ -13,12 +13,12 @@ The built-in is this crate's default composition:
 projections_extractor_cargo_packages::extract(cx, projections_extractor_cargo_packages::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_cargo_packages::main(defaults().before(PASS_GRAPH, [shipped()]))
+    projections_extractor_cargo_packages::main(defaults().before(STAGE_GRAPH, [shipped()]))
 }
 ```
 
@@ -53,24 +53,24 @@ serde_json = "1"
   directory (`workspace_relative`) when two packages would share one. An
   extension's own items use a prefix of their own, so they never collide.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Dependencies` passes share: the extractor's
+A `Stage` is a named step over the `Dependencies` stages share: the extractor's
 context (`cx`), whether the revision has the metadata or manifest (`present`),
 the cargo `metadata` document, its `packages` and `dependencies`, and the
 `entities`, `relationships` and `limitations` it draws. `add_entity`, `link` and
 `entity` add and change items as the built-in draws them. `defaults()` is, in
 order:
 
-| Pass       | What it does                                                                                          |
+| Stage      | What it does                                                                                          |
 | ---------- | ----------------------------------------------------------------------------------------------------- |
 | `metadata` | Imports `inputs.metadataPath`, or runs `cargo metadata` for `inputs.manifestPath` (with trust).       |
 | `packages` | Reads the metadata's packages with their stable IDs, what each depends on, and the workspace members. |
 | `graph`    | Draws each package and each dependency between two packages it draws.                                 |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have, or has two passes with one name,
-fails, naming the passes it has. Leave packages out or change them before
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Leave packages out or change them before
 `graph` (a dependency from or to a package left out isn't drawn); draw what your
 conventions mean after it. A revision without the metadata or manifest has no
 packages, and its extraction is absent.
@@ -79,25 +79,25 @@ packages, and its extraction is absent.
 
 Cargo's graph says what a workspace builds, not what the team means by it: its
 `xtask` crate builds the workspace and isn't part of what it ships, and the
-crates from its own registry are its own. These two passes leave `xtask` out,
+crates from its own registry are its own. These two stages leave `xtask` out,
 and mark each crate from the team's registry, published by a `registry:` entity
 beside the built-in's `cargo:` ones:
 
 ```rust
-use projections_extractor_cargo_packages::{PASS_GRAPH, Pass, defaults};
+use projections_extractor_cargo_packages::{STAGE_GRAPH, Stage, defaults};
 use serde_json::json;
 
 const HOUSE: &str = "sparse+https://crates.acme.example/";
 
-fn shipped() -> Pass {
-    Pass::new("shipped", |dependencies| {
+fn shipped() -> Stage {
+    Stage::new("shipped", |dependencies| {
         dependencies.packages.retain(|package| package.name != "xtask");
         Ok(())
     })
 }
 
-fn house() -> Pass {
-    Pass::new("house", |dependencies| {
+fn house() -> Stage {
+    Stage::new("house", |dependencies| {
         let ours: Vec<String> = dependencies
             .packages
             .iter()
@@ -118,12 +118,12 @@ fn house() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_cargo_packages::main(defaults().before(PASS_GRAPH, [shipped()]).after(PASS_GRAPH, [house()]))
+    projections_extractor_cargo_packages::main(defaults().before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [house()]))
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes these passes on top of the default, and checks that every item
+test: it composes these stages on top of the default, and checks that every item
 the built-in draws for the packages it keeps is there, unchanged.
 
 ## Tests

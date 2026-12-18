@@ -27,7 +27,7 @@ export const sdkTiers: readonly SdkTier[] = [
   {name: 'paths-and-processes', required: false, description: "Repository-contained paths, and tools run in the runner's supervision."},
   {name: 'generated-values', required: false, description: 'Bases, their digests and the generation store.'},
   {name: 'tokens', required: false, description: "The token estimator's ports, against the reference's answers."},
-  {name: 'decomposition', required: false, description: 'Passes, their composition and what an extension preserves.'},
+  {name: 'pipeline', required: false, description: 'Pipelines of named stages, their composition and what an extension preserves.'},
   {name: 'redaction', required: false, description: "#1179's shared Redaction utility."},
 ]
 
@@ -59,14 +59,14 @@ export const sdkFamilies: readonly SdkFamily[] = [
   },
   {
     name: 'composition',
-    tier: 'decomposition',
+    tier: 'pipeline',
     cases: 'sdk/composition.json',
     description:
-      'Passes and operations on them (before, after, in place of, without); the order they run in, or the shared message for a pass the composition lacks or has twice.',
+      'Pipelines of stages and operations on them (before, after, in place of, without); the order the stages run in, or the shared message for a stage the pipeline lacks or has twice.',
   },
   {
     name: 'preservation',
-    tier: 'decomposition',
+    tier: 'pipeline',
     cases: 'sdk/preservation.json',
     description:
       "A built-in's extraction and an extension's; the items the extension adds, or the shared message for one it lost or changed, another schema or another extraction when run again.",

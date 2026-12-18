@@ -20,30 +20,30 @@ adapter contract and validation described in
 
 The built-in draws what the container holds. A convention of your own, such as
 the modules your assembly scanning reads from an attribute, or the services a
-factory your `AddAcme…()` extension method registers resolves, is a pass of your
-own composed on top of the built-in. Everything it extracts is the public
+factory your `AddAcme…()` extension method registers resolves, is a stage of
+your own composed on top of the built-in. Everything it extracts is the public
 [`dotnet-services`](../dotnet-services/README.md) library: the helper reads the
 service collection's facts (each registration, and each type's interfaces,
-attributes and constructors), and named passes (`registrations`,
+attributes and constructors), and named stages (`registrations`,
 `implementations`, `dependencies`, `limitations`) draw the extraction from them.
 The extension is a custom extractor: a small Rust program that runs the
-library's `main` with the default composition and your passes. It draws every
+library's `main` with the default composition and your stages. It draws every
 item the built-in draws, under the same IDs, plus your own:
 
 ```rust
-use projections_extractor_dotnet_services::{PASS_DEPENDENCIES, Pass, defaults};
+use projections_extractor_dotnet_services::{STAGE_DEPENDENCIES, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
-    let modules = Pass::new("modules", |collection| {
+    let modules = Stage::new("modules", |collection| {
         // Read your convention from collection.facts; draw with collection.add_entity, link and derive.
         Ok(())
     });
-    projections_extractor_dotnet_services::main(defaults().after(PASS_DEPENDENCIES, [modules]))
+    projections_extractor_dotnet_services::main(defaults().after(STAGE_DEPENDENCIES, [modules]))
 }
 ```
 
 The [`dotnet-services` README](../dotnet-services/README.md#extending) describes
-the facts, the passes and the utilities that draw as the built-in does, and the
+the facts, the stages and the utilities that draw as the built-in does, and the
 complete example its extension conformance test runs.
 
 ## Tests

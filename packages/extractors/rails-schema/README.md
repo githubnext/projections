@@ -39,7 +39,7 @@ description: A Rails application's db/schema.rb or db/structure.sql as a databas
   `prisma-schema` reads one.
 
 The built-in is composable: it is the default composition of the public
-[`active-record`](../active-record/README.md) library's passes, and this crate
+[`active-record`](../active-record/README.md) library's stages, and this crate
 only describes it. A gem's or a team's own schema statements, and the foreign
 keys a team's naming implies, are passes it adds in a small custom extractor;
 see [Extending](#extending).
@@ -175,17 +175,17 @@ and the extraction's limitations.
 A gem's statement in `db/schema.rb`, such as TimescaleDB's `create_hypertable`
 or a partitioning gem's, is skipped: the reader can't know what it declares.
 Teach it the statement instead, as a declaration of the schema DSL defined by a
-pass of your own before `schemas`. Foreign keys your naming implies but the
-database doesn't declare are keys a pass adds after `schemas`. The extension is
+stage of your own before `schemas`. Foreign keys your naming implies but the
+database doesn't declare are keys a stage adds after `schemas`. The extension is
 a custom extractor: a small Rust program that runs the library's `main` with the
-default composition and your passes. It draws every table, column and key the
-built-in draws, under the same IDs, plus what your passes add:
+default composition and your stages. It draws every table, column and key the
+built-in draws, under the same IDs, plus what your stages add:
 
 ```rust
-use projections_extractor_active_record::{Declaration, PASS_SCHEMAS, Pass, defaults};
+use projections_extractor_active_record::{Declaration, STAGE_SCHEMAS, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
-    let timescale = Pass::new("timescale", |database| {
+    let timescale = Stage::new("timescale", |database| {
         // `create_hypertable "metrics", time_column: "recorded_at"` marks the table it names.
         database.dsl.define(
             "create_hypertable",
@@ -202,7 +202,7 @@ fn main() -> std::process::ExitCode {
         );
         Ok(())
     });
-    projections_extractor_active_record::main(defaults().before(PASS_SCHEMAS, [timescale]))
+    projections_extractor_active_record::main(defaults().before(STAGE_SCHEMAS, [timescale]))
 }
 ```
 
@@ -218,7 +218,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`active-record` README](../active-record/README.md) describes the core (the
-readers, the `Dsl` and what a declaration uses), the passes, and the complete
+readers, the `Dsl` and what a declaration uses), the stages, and the complete
 example its extension conformance test runs, which also adds a team's foreign
 keys.
 

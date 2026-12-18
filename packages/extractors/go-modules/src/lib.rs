@@ -2,18 +2,18 @@
 //! fork it: the modules a Go module requires, read from its `go.mod` with no Go toolchain, no module downloads and no
 //! network, as `graph/v0`.
 //!
-//! The built-in is [`defaults`], a composition of named passes over [`Modules`]: [`PASS_MANIFEST`] reads and parses
-//! the `go.mod` ([`parse`]), [`PASS_REQUIREMENTS`] lists each module it requires once with the replacement that applies
-//! to it ([`Requirement`]), and [`PASS_GRAPH`] draws the module and what it requires. A team's conventions are passes of
-//! its own: one after [`PASS_REQUIREMENTS`] can leave requirements out or add to what each one's package shows
+//! The built-in is [`defaults`], a composition of named stages over [`Modules`]: [`STAGE_MANIFEST`] reads and parses
+//! the `go.mod` ([`parse`]), [`STAGE_REQUIREMENTS`] lists each module it requires once with the replacement that applies
+//! to it ([`Requirement`]), and [`STAGE_GRAPH`] draws the module and what it requires. A team's conventions are passes of
+//! its own: one after [`STAGE_REQUIREMENTS`] can leave requirements out or add to what each one's package shows
 //! ([`Requirement::data`]). [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_go_modules::{PASS_REQUIREMENTS, Pass, defaults};
+//! use projections_extractor_go_modules::{STAGE_REQUIREMENTS, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // The team's own modules are marked, so a comparison tells them from third-party ones.
-//!     let ours = Pass::new("ours", |modules| {
+//!     let ours = Stage::new("ours", |modules| {
 //!         for requirement in &mut modules.requirements {
 //!             if requirement.require.path.starts_with("github.com/acme/") {
 //!                 requirement.data.insert("internal".into(), true.into());
@@ -21,15 +21,15 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_go_modules::main(defaults().after(PASS_REQUIREMENTS, [ours]))
+//!     projections_extractor_go_modules::main(defaults().after(STAGE_REQUIREMENTS, [ours]))
 //! }
 //! ```
 
 mod gomod;
-mod passes;
+mod pipeline;
 
 pub use gomod::{GoMod, Replace, Require, parse};
-pub use passes::{ModulesFamily, PASS_GRAPH, PASS_MANIFEST, PASS_REQUIREMENTS, Pass, Passes, defaults};
+pub use pipeline::{ModulesFamily, Pipeline, STAGE_GRAPH, STAGE_MANIFEST, STAGE_REQUIREMENTS, Stage, defaults};
 
 use anyhow::{Context as _, Result};
 use projections_extractor_sdk::{Context, extraction, input, key, repository_path};
@@ -50,27 +50,27 @@ pub struct Requirement {
     pub require: Require,
     /// The replacement for its version, else one for every version ([`replacement`]).
     pub replace: Option<Replace>,
-    /// More data its package entity shows, beside its `version` and `replace`; a pass of a team's own adds to it.
+    /// More data its package entity shows, beside its `version` and `replace`; a stage of a team's own adds to it.
     pub data: Map<String, Value>,
 }
 
-/// What passes share: the revision they read, the `go.mod` and the modules it requires, and the entities,
+/// What stages share: the revision they read, the `go.mod` and the modules it requires, and the entities,
 /// relationships and metadata they draw.
 pub struct Modules<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// `inputs.module`, the module's directory relative to the project (`""` for its root), by [`PASS_MANIFEST`].
+    /// `inputs.module`, the module's directory relative to the project (`""` for its root), by [`STAGE_MANIFEST`].
     pub directory: String,
-    /// The `go.mod`'s path, by [`PASS_MANIFEST`].
+    /// The `go.mod`'s path, by [`STAGE_MANIFEST`].
     pub manifest: String,
-    /// Whether the revision has no `go.mod` there (before the module was added), by [`PASS_MANIFEST`]: its
+    /// Whether the revision has no `go.mod` there (before the module was added), by [`STAGE_MANIFEST`]: its
     /// extraction is empty.
     pub absent: bool,
-    /// The `go.mod`, by [`PASS_MANIFEST`].
+    /// The `go.mod`, by [`STAGE_MANIFEST`].
     pub gomod: GoMod,
-    /// Each module it requires, in path order, by [`PASS_REQUIREMENTS`].
+    /// Each module it requires, in path order, by [`STAGE_REQUIREMENTS`].
     pub requirements: Vec<Requirement>,
-    /// The extraction's entities and relationships, by [`PASS_GRAPH`].
+    /// The extraction's entities and relationships, by [`STAGE_GRAPH`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
     /// More metadata of the extraction, beside its manifest, module and limitations.
@@ -78,7 +78,7 @@ pub struct Modules<'c> {
 }
 
 impl<'c> Modules<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Modules {
             cx,
@@ -93,7 +93,7 @@ impl<'c> Modules<'c> {
         }
     }
 
-    /// [`PASS_MANIFEST`]: reads `inputs.module`'s `go.mod`. A revision without it (before it was added) is absent.
+    /// [`STAGE_MANIFEST`]: reads `inputs.module`'s `go.mod`. A revision without it (before it was added) is absent.
     pub fn read_manifest(&mut self) -> Result<()> {
         let cx = self.cx;
         self.directory = repository_path(input(cx.definition(), "module", Some("."))?)?;
@@ -111,7 +111,7 @@ impl<'c> Modules<'c> {
         Ok(())
     }
 
-    /// [`PASS_REQUIREMENTS`]: each module the `go.mod` requires, once, in path order, with its replacement. go.mod
+    /// [`STAGE_REQUIREMENTS`]: each module the `go.mod` requires, once, in path order, with its replacement. go.mod
     /// lists each once; of a module listed twice the go command keeps one, indirect only when both are.
     pub fn list_requirements(&mut self) -> Result<()> {
         let mut requires: BTreeMap<&str, Require> = BTreeMap::new();
@@ -132,7 +132,7 @@ impl<'c> Modules<'c> {
         Ok(())
     }
 
-    /// [`PASS_GRAPH`]: the module's entity (its directory, `go` and `toolchain` versions, tools and exclusions), a
+    /// [`STAGE_GRAPH`]: the module's entity (its directory, `go` and `toolchain` versions, tools and exclusions), a
     /// package for each module it requires, and the requirement, with the version it requires, from the module to it.
     pub fn draw(&mut self) -> Result<()> {
         if self.absent {
@@ -234,20 +234,20 @@ fn older_than_1_17(go: &str) -> bool {
     (major, minor) < (1, 17)
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut modules = Modules::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut modules)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut modules)?;
     }
     Ok(modules.extraction())
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }
 
 #[cfg(test)]

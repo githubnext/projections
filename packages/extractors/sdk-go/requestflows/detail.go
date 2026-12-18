@@ -40,14 +40,14 @@ func detailError() error { return fmt.Errorf("inputs.detail must be functions or
 // Detail draws each package as one component when level is DetailPackages: the functions it contains go, their
 // relationships join the package, those within one package are dropped, and a relationship's data stays only where
 // every one it joins agrees. It records the level in metadata.detail.
-func Detail(level DetailLevel) Pass {
-	return Pass{Name: PassDetail, Run: func(flow *Flow) error {
+func Detail(level DetailLevel) Stage {
+	return Stage{Name: StageDetail, Run: func(cx *Context) error {
 		if level == "" {
 			level = DetailFunctions
 		}
-		flow.Metadata["detail"] = string(level)
+		cx.Metadata["detail"] = string(level)
 		if level == DetailPackages {
-			flow.Graph.Replace(packages(flow.Graph.Entities(), flow.Graph.Relationships()))
+			cx.Graph.Replace(packages(cx.Graph.Entities(), cx.Graph.Relationships()))
 		}
 		return nil
 	}}

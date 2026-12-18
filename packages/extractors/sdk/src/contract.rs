@@ -84,10 +84,10 @@ pub mod messages {
     pub const DIAGNOSTIC_FIELD_NOT_POSITIVE: &str = "{label}'s {field} must be a whole number from 1, not {value}";
     /// Said when a failure's summary is not a nonempty string.
     pub const FAIL_NEEDS_SUMMARY: &str = "{function} needs a summary, a nonempty string, not {summary}";
-    /// Said when a composition puts a pass before, after or in place of one it doesn't have, or removes one it doesn't have.
-    pub const PASS_MISSING: &str = "the composition was to run a pass {place} `{name}`, which it doesn't have; its passes are {passes}";
-    /// Said when a composition has two passes with one name.
-    pub const PASS_DUPLICATE: &str = "the composition has two passes named `{name}`; its passes are {passes}";
+    /// Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have.
+    pub const STAGE_MISSING: &str = "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}";
+    /// Said when a pipeline has two stages with one name.
+    pub const STAGE_DUPLICATE: &str = "the pipeline has two stages named `{name}`; its stages are {stages}";
     /// Said when an extension's extraction lacks an item the built-in's has.
     pub const EXTENSION_LOST_ITEM: &str = "The extension lost built-in item {id}";
     /// Said when an extension's extraction has an item of the built-in's, changed.

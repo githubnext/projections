@@ -2,20 +2,20 @@
 //! rather than fork it: the packages a Mix project locks, from `mix.lock` with the dependencies each `mix.exs` declares
 //! (an umbrella's applications too), read from the revision's files with no Elixir, no Mix and no network.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_PROJECTS`] reads the root's
-//! `mix.exs` and an umbrella's applications into [`Project`]s, [`PASS_LOCKFILE`] reads `mix.lock` into [`Locked`]
-//! packages, and [`PASS_GRAPH`] draws the projects, the packages and what depends on what. A team's conventions are
-//! passes of its own: one before [`PASS_GRAPH`] can change what was read; one after it can annotate what was drawn,
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_PROJECTS`] reads the root's
+//! `mix.exs` and an umbrella's applications into [`Project`]s, [`STAGE_LOCKFILE`] reads `mix.lock` into [`Locked`]
+//! packages, and [`STAGE_GRAPH`] draws the projects, the packages and what depends on what. A team's conventions are
+//! stages of its own: one before [`STAGE_GRAPH`] can change what was read; one after it can annotate what was drawn,
 //! with [`Database::project`] and [`Database::locked`] saying which project or locked package each entity is drawn
 //! from. [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_mix::{PASS_GRAPH, Pass, defaults};
+//! use projections_extractor_mix::{STAGE_GRAPH, Stage, defaults};
 //! use serde_json::json;
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // Packages from the company's own Hex organization are its own.
-//!     let internal = Pass::new("internal-packages", |database| {
+//!     let internal = Stage::new("internal-packages", |database| {
 //!         let internal: Vec<String> = database
 //!             .entities
 //!             .iter()
@@ -30,19 +30,19 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_mix::main(defaults().after(PASS_GRAPH, [internal]))
+//!     projections_extractor_mix::main(defaults().after(STAGE_GRAPH, [internal]))
 //! }
 //! ```
 
 mod entities;
 mod graph;
-mod passes;
+mod pipeline;
 mod read;
 mod term;
 
 pub use entities::local;
 pub use graph::{Graph, graph};
-pub use passes::{Databases, PASS_GRAPH, PASS_LOCKFILE, PASS_PROJECTS, Pass, Passes, defaults};
+pub use pipeline::{Databases, Pipeline, STAGE_GRAPH, STAGE_LOCKFILE, STAGE_PROJECTS, Stage, defaults};
 pub use read::{Dependency, Locked, Manifest, dependency, lockfile as parse_lockfile, manifest as parse_manifest};
 pub use term::Term;
 
@@ -77,33 +77,33 @@ pub struct Project {
     pub definition: Option<Term>,
 }
 
-/// What passes share: the revision they read, its projects and lockfile, and the entities, relationships and metadata
+/// What stages share: the revision they read, its projects and lockfile, and the entities, relationships and metadata
 /// they draw.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// Whether the revision has the project (its `mix.exs`, else its `mix.lock`), by [`PASS_PROJECTS`]: a revision
+    /// Whether the revision has the project (its `mix.exs`, else its `mix.lock`), by [`STAGE_PROJECTS`]: a revision
     /// without it has no packages, and its extraction is absent.
     pub present: bool,
     /// The project's directory, `inputs.root`, relative to the repository: empty for its root.
     pub root: String,
-    /// The projects, the root first, by [`PASS_PROJECTS`].
+    /// The projects, the root first, by [`STAGE_PROJECTS`].
     pub projects: Vec<Project>,
     /// `mix.lock`'s path, beside the root's `mix.exs`.
     pub lock_path: String,
-    /// The locked packages, by [`PASS_LOCKFILE`]; none when the revision has no `mix.lock`.
+    /// The locked packages, by [`STAGE_LOCKFILE`]; none when the revision has no `mix.lock`.
     pub lockfile: Option<Vec<Locked>>,
-    /// Each locked package's entity ID, with its index into [`Database::lockfile`], by [`PASS_GRAPH`].
+    /// Each locked package's entity ID, with its index into [`Database::lockfile`], by [`STAGE_GRAPH`].
     pub packages: BTreeMap<String, usize>,
-    /// The extraction's entities and relationships, by [`PASS_GRAPH`]. [`extract`] sorts both by ID.
+    /// The extraction's entities and relationships, by [`STAGE_GRAPH`]. [`extract`] sorts both by ID.
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
-    /// The extraction's metadata, by [`PASS_GRAPH`].
+    /// The extraction's metadata, by [`STAGE_GRAPH`].
     pub metadata: Map<String, Value>,
 }
 
 impl<'c> Database<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Database {
             cx,
@@ -243,13 +243,13 @@ pub(crate) fn object(value: Value) -> Map<String, Value> {
     }
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`]. Its entities and
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`]. Its entities and
 /// relationships are sorted by ID.
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut database = Database::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut database)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut database)?;
     }
     database.entities.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
     database.relationships.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
@@ -257,8 +257,8 @@ pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
     Ok(extraction("graph/v0", database.entities, database.relationships, metadata))
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }

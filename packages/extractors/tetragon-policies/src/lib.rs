@@ -1,7 +1,7 @@
 //! Tetragon runtime security policies: which kernel and user-space hooks `TracingPolicy` and
 //! `TracingPolicyNamespaced` resources observe or enforce, under which conditions and for which workloads.
 //!
-//! The built-in is composable (see docs/design/decomposable-built-ins.md): everything it extracts is the public
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public
 //! `projections-extractor-tetragon` library, and its extraction is that library's default composition,
 //! `extract(cx, defaults())`, as a custom extractor that composes its own conventions on top runs it. This crate only
 //! describes it.

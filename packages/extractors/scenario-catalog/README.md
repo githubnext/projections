@@ -13,12 +13,12 @@ built-in is this crate's default composition:
 projections_extractor_scenario_catalog::extract(cx, projections_extractor_scenario_catalog::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_scenario_catalog::main(defaults().after(PASS_DOCUMENTS, [ours()]))
+    projections_extractor_scenario_catalog::main(defaults().after(STAGE_DOCUMENTS, [ours()]))
 }
 ```
 
@@ -51,29 +51,29 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   `before`, `after`, `comparator`, `comparison` and the Engine's `review`. A
   `Document` has its `path` (project-relative), `repository_path`, `title`,
   default `renderer` and `scenarios`. Each has more `data` for its entity, which
-  a pass of a team's own adds to; `entity_data()` is what its entity shows.
+  a stage of a team's own adds to; `entity_data()` is what its entity shows.
 - `is_scenario_id`, `is_renderer_identifier`, `is_renderer_name` and
   `is_comparator_file` are the contract's rules for IDs, renderer names and
   comparator files, and the limits are constants (`MAX_DOCUMENT_BYTES`,
   `MAX_COMPARATOR_BYTES`, `MAX_SCENARIOS`).
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Catalog` passes share: the extractor's
+A `Stage` is a named step over the `Catalog` stages share: the extractor's
 context (`cx`), the `options`, the `files` to read, the `documents` read, and
 the `entities`, `relationships` and more `metadata` they draw. `defaults()` is,
 in order:
 
-| Pass        | What it does                                                                                             |
+| Stage       | What it does                                                                                             |
 | ----------- | -------------------------------------------------------------------------------------------------------- |
 | `options`   | Reads `inputs.include` and `inputs.exclude`.                                                             |
 | `files`     | Selects the revision's files the options name, in its order.                                             |
 | `documents` | Reads each document in turn, with its scenarios, their extractions, comparisons and reviews.             |
 | `entities`  | Draws each document's `scenarios` entity, then its `scenario` entities, each linked to it by `contains`. |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have, or has two passes with one name,
-fails, naming the passes it has. Leave documents out after `files`; leave
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Leave documents out after `files`; leave
 scenarios out, or add to what their entities show with `Scenario::data` and
 `Document::data`, after `documents`; change or add to entities after `entities`.
 A document or scenario left out is drawn nowhere: no entity, no `contains`
@@ -89,10 +89,10 @@ document and scenario the team that owns it, named in the `OWNERS` file beside
 its document:
 
 ```rust
-use projections_extractor_scenario_catalog::{PASS_DOCUMENTS, Pass, defaults};
+use projections_extractor_scenario_catalog::{STAGE_DOCUMENTS, Stage, defaults};
 
-fn without_drafts() -> Pass {
-    Pass::new("without-drafts", |catalog| {
+fn without_drafts() -> Stage {
+    Stage::new("without-drafts", |catalog| {
         for document in &mut catalog.documents {
             document.scenarios.retain(|scenario| !scenario.id.starts_with("draft-"));
         }
@@ -100,8 +100,8 @@ fn without_drafts() -> Pass {
     })
 }
 
-fn owners() -> Pass {
-    Pass::new("owners", |catalog| {
+fn owners() -> Stage {
+    Stage::new("owners", |catalog| {
         for document in &mut catalog.documents {
             // Beside the document: in its directory, or the project's root for one there.
             let file = match document.path.rsplit_once('/') {
@@ -122,12 +122,12 @@ fn owners() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_scenario_catalog::main(defaults().after(PASS_DOCUMENTS, [without_drafts(), owners()]))
+    projections_extractor_scenario_catalog::main(defaults().after(STAGE_DOCUMENTS, [without_drafts(), owners()]))
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes these passes on top of the default and checks that every
+test: it composes these stages on top of the default and checks that every
 document and scenario the built-in draws is there, unchanged but for its owner,
 and that the draft is left out with nothing pointing at it.
 

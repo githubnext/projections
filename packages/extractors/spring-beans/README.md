@@ -13,12 +13,12 @@ crate's default composition:
 projections_extractor_spring_beans::extract(cx, projections_extractor_spring_beans::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_spring_beans::main(defaults().after(PASS_REGISTRATIONS, [contexts()]))
+    projections_extractor_spring_beans::main(defaults().after(STAGE_REGISTRATIONS, [contexts()]))
 }
 ```
 
@@ -61,24 +61,24 @@ serde_json = "1"
 - `compose(model, options, passes)` draws a model with a composition, without a
   JDK: a pinned model, or one a test writes.
 
-## Passes
+## Stages
 
-Passes run in order over a shared `Container`: the model and options, the beans
+Stages run in order over a shared `Container`: the model and options, the beans
 the extraction keeps (`kept`), and the `entities`, `relationships`, `metadata`
 and `limitations` drawn so far, by ID (drawing an item again with its ID
 replaces it).
 
-| Pass            | Constant             | What it does                                                                                         |
-| --------------- | -------------------- | ---------------------------------------------------------------------------------------------------- |
-| `select`        | `PASS_SELECT`        | Keeps the application's beans (or every bean, with `include: all`), plus the beans they inject.      |
-| `registrations` | `PASS_REGISTRATIONS` | Draws each kept bean's service, registration and implementation, with `register(name)`.              |
-| `dependencies`  | `PASS_DEPENDENCIES`  | Draws each kept bean's `dependsOn` relationship to each kept bean Spring chose for it.               |
-| `metadata`      | `PASS_METADATA`      | Writes Spring's versions, the main class, `include`, the application's packages and the limitations. |
+| Stage           | Constant              | What it does                                                                                         |
+| --------------- | --------------------- | ---------------------------------------------------------------------------------------------------- |
+| `select`        | `STAGE_SELECT`        | Keeps the application's beans (or every bean, with `include: all`), plus the beans they inject.      |
+| `registrations` | `STAGE_REGISTRATIONS` | Draws each kept bean's service, registration and implementation, with `register(name)`.              |
+| `dependencies`  | `STAGE_DEPENDENCIES`  | Draws each kept bean's `dependsOn` relationship to each kept bean Spring chose for it.               |
+| `metadata`      | `STAGE_METADATA`      | Writes Spring's versions, the main class, `include`, the application's packages and the limitations. |
 
-`defaults()` is the built-in. `Passes` has `before`, `after`, `replace` and
-`without`; naming a pass the composition lacks, or two passes with one name,
-fails when it runs, naming the passes it has. The drawing utilities the default
-passes use are public too: `service`, `registration`, `implementation`, `binds`,
+`defaults()` is the built-in. `Pipeline` has `before`, `after`, `replace` and
+`without`; naming a stage the composition lacks, or two stages with one name,
+fails when it runs, naming the stages it has. The drawing utilities the default
+stages use are public too: `service`, `registration`, `implementation`, `binds`,
 `implements` and `depends_on` build a bean's items, and `container.origin(bean)`
 says whether it is the application's.
 
@@ -86,7 +86,7 @@ The built-in's items are `service:<bean name>`,
 `service:<bean name>:registration` and `implementation:<bean name>`
 (`SERVICE_PREFIX`, `REGISTRATION_SUFFIX`, `IMPLEMENTATION_PREFIX`; `service_id`,
 `registration_id`, `implementation_id`), and their relationships' IDs start with
-those. Give the items a pass adds a prefix of their own (`remote:`), so they
+those. Give the items a stage adds a prefix of their own (`remote:`), so they
 never collide with the built-in's.
 
 ## Example
@@ -99,15 +99,15 @@ composes three conventions on top of the defaults:
   `module`, after `registrations`.
 - **A company `@Bean` factory pattern.** A `@Bean` method annotated
   `@RemoteClient(service = "fx-rates")` builds a client of another team's
-  service; after `dependencies`, a pass draws that service as a `remote:` entity
-  the client's implementation `calls`.
+  service; after `dependencies`, a stage draws that service as a `remote:`
+  entity the client's implementation `calls`.
 - **A platform library.** Beans of the company's platform library,
   `@PlatformComponent`, are kept as the application's are, before `select`,
   which keeps the beans they inject.
 
 ```rust
-fn remote_clients() -> Pass {
-    Pass::new("remote-clients", |container: &mut Container| {
+fn remote_clients() -> Stage {
+    Stage::new("remote-clients", |container: &mut Container| {
         let clients: Vec<(String, String)> = (container.model.beans.iter())
             .filter(|bean| container.kept.contains(&bean.name))
             .filter_map(|bean| Some((bean.name.clone(), bean.factory_annotation(REMOTE_CLIENT)?.text("service")?.to_owned())))
@@ -122,11 +122,11 @@ fn remote_clients() -> Pass {
     })
 }
 
-fn conventions() -> Passes {
+fn conventions() -> Pipeline {
     defaults()
-        .before(PASS_SELECT, [platform()])
-        .after(PASS_REGISTRATIONS, [contexts()])
-        .after(PASS_DEPENDENCIES, [remote_clients()])
+        .before(STAGE_SELECT, [platform()])
+        .after(STAGE_REGISTRATIONS, [contexts()])
+        .after(STAGE_DEPENDENCIES, [remote_clients()])
 }
 ```
 
@@ -155,4 +155,4 @@ PROJECTIONS_NATIVE_SPRING=1 cargo test -p projections-extractor-spring-beans --t
 The unit tests compile and run the helper's diagnoses (`tests/*Check.java`) with
 the user's JDK, without Spring. `spring-di`'s `tests/output.rs` pins the
 built-in's output, and the bean model of its fixture application, which the
-default passes draw as it.
+default stages draw as it.

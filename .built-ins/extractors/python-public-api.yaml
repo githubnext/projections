@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/python-public-api:
     library: [packages/extractors/python-api]
     entry: [packages/extractors/python-public-api/src/lib.rs]

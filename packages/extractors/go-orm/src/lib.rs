@@ -8,25 +8,25 @@
 //! pluralized snake case). Foreign keys are the ones GORM associations declare, and `<table>_id` columns linked to the
 //! table they name, marked inferred.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_FILES`] reads the Go
-//! sources and modules, [`PASS_MODELS`] resolves the registered models into tables, [`PASS_CONVENTIONS`] applies the
-//! definition's [`conventions`] (a table naming rule, as data or a CEL hook) and [`PASS_ENTITIES`] draws them. Beyond
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] reads the Go
+//! sources and modules, [`STAGE_MODELS`] resolves the registered models into tables, [`STAGE_CONVENTIONS`] applies the
+//! definition's [`conventions`] (a table naming rule, as data or a CEL hook) and [`STAGE_ENTITIES`] draws them. Beyond
 //! what a convention says, a team's conventions are passes of its own: a naming strategy of its own renames the tables
-//! the ORM named ([`Model::named`] says which a `TableName()` named) after [`PASS_MODELS`], with the ORMs' own naming
+//! the ORM named ([`Model::named`] says which a `TableName()` named) after [`STAGE_MODELS`], with the ORMs' own naming
 //! ([`gorm_name`], [`plural`], [`Mapper`]) at hand. [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_go_orm::{PASS_MODELS, Pass, defaults};
+//! use projections_extractor_go_orm::{STAGE_MODELS, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // GORM's `NamingStrategy{TablePrefix: "shop_"}`: every table the ORM names is prefixed.
-//!     let prefix = Pass::new("table-prefix", |database| {
+//!     let prefix = Stage::new("table-prefix", |database| {
 //!         for model in database.models.iter_mut().filter(|model| !model.named) {
 //!             model.table = format!("shop_{}", model.table);
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_go_orm::main(defaults().after(PASS_MODELS, [prefix]))
+//!     projections_extractor_go_orm::main(defaults().after(STAGE_MODELS, [prefix]))
 //! }
 //! ```
 
@@ -35,14 +35,14 @@ pub mod conventions;
 mod lex;
 mod model;
 mod naming;
-mod passes;
+mod pipeline;
 mod read;
 mod tags;
 
 pub use build::extraction;
 pub use model::{Association, Column, Index, Key, Model, Models, Module, Shape, models};
 pub use naming::{Mapper, gorm as gorm_name, plural};
-pub use passes::{Databases, PASS_CONVENTIONS, PASS_ENTITIES, PASS_FILES, PASS_MODELS, Pass, Passes, defaults};
+pub use pipeline::{Databases, Pipeline, STAGE_CONVENTIONS, STAGE_ENTITIES, STAGE_FILES, STAGE_MODELS, Stage, defaults};
 pub use read::{Field, File, MapperTarget, Orm, Registration, Struct, declares, read};
 pub use tags::{Spec, orm_of, spec as tag_spec, value as tag_value};
 
@@ -94,33 +94,33 @@ fn under(path: &str, directory: &str) -> bool {
     directory.is_empty() || directory == "." || path == directory || path.starts_with(&format!("{directory}/"))
 }
 
-/// What passes share: the revision they read, its Go sources and modules, the models they register, and the entities,
+/// What stages share: the revision they read, its Go sources and modules, the models they register, and the entities,
 /// relationships and metadata they draw.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The Go sources read, and the paths of those that register models, by [`PASS_FILES`].
+    /// The Go sources read, and the paths of those that register models, by [`STAGE_FILES`].
     pub sources: Vec<File>,
     pub registering: Vec<String>,
-    /// The Go modules the revision's `go.mod` files declare, by [`PASS_FILES`].
+    /// The Go modules the revision's `go.mod` files declare, by [`STAGE_FILES`].
     pub modules: Vec<Module>,
     /// Whether `<table>_id` columns are linked to the table they name (`inputs.inferForeignKeys`).
     pub infer: bool,
-    /// The registered models, as tables, by [`PASS_MODELS`].
+    /// The registered models, as tables, by [`STAGE_MODELS`].
     pub models: Vec<Model>,
-    /// The model references not resolved, each `(file, line, why)`, by [`PASS_MODELS`].
+    /// The model references not resolved, each `(file, line, why)`, by [`STAGE_MODELS`].
     pub unresolved: Vec<(String, usize, String)>,
-    /// The extraction's entities and relationships, by [`PASS_ENTITIES`].
+    /// The extraction's entities and relationships, by [`STAGE_ENTITIES`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
     /// More metadata of the extraction, beside its framework, sources, unresolved references and limitations.
     pub metadata: Map<String, Value>,
-    /// The cost budget the extraction's convention hooks share, whether the definition's or passes of the library's.
+    /// The cost budget the extraction's convention hooks share, whether the definition's or stages of the library's.
     pub budget: std::sync::Arc<conventions::Meter>,
 }
 
 impl<'c> Database<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Database {
             cx,
@@ -251,20 +251,20 @@ impl<'c> Database<'c> {
     }
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut database = Database::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut database)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut database)?;
     }
     database.extraction()
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }
 
 /// Whether Go `source` registers a model with xorm or GORM, as this extractor reads registrations: explore proposes it

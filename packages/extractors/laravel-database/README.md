@@ -13,12 +13,12 @@ is this crate's default composition:
 projections_extractor_laravel_database::extract(cx, projections_extractor_laravel_database::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_laravel_database::main(defaults().before(PASS_APPLY, [macros()]))
+    projections_extractor_laravel_database::main(defaults().before(STAGE_APPLY, [macros()]))
 }
 ```
 
@@ -59,42 +59,42 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   spreads its arguments, or a call chained after a macro is listed as
   unresolved, with why.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Schema` passes share: the extractor's context
-(`cx`), the team's `macros`, the `applications` read, the `states` applied (each
-an `Applied`: the application's `root`, its `dump`, its `state` and the
-`migrations` read, so a pass that filters or reorders them keeps each with its
-own application), the `entities`, `relationships` and more `metadata`.
+A `Stage` is a named step over the `Schema` stages share: the extractor's
+context (`cx`), the team's `macros`, the `applications` read, the `states`
+applied (each an `Applied`: the application's `root`, its `dump`, its `state`
+and the `migrations` read, so a stage that filters or reorders them keeps each
+with its own application), the `entities`, `relationships` and more `metadata`.
 `defaults()` is, in order:
 
-| Pass     | What it does                                                                                                     |
+| Stage    | What it does                                                                                                     |
 | -------- | ---------------------------------------------------------------------------------------------------------------- |
 | `files`  | Reads each application's schema dump and migrations (`inputs.application`, `paths` and `dump`, else each found). |
 | `apply`  | Applies each application's dump and migrations with `Schema::macros`.                                            |
 | `tables` | Draws each application's tables, columns, indexes and foreign keys.                                              |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have, or has two passes with one name,
-fails, naming the passes it has. Define macros before `apply`; change the tables
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Define macros before `apply`; change the tables
 applied after `apply`; change or add to entities after `tables`. Items an
 extension adds use an ID prefix of its own, never the built-in's (`table:`,
 `column:`, `constraint:`).
 
 ## Extending
 
-A team's `Blueprint::macro`s are macros of its own. This pass teaches the reader
-two: `$table->auditColumns()` records who created and last changed a row, and
-`$table->money($name)` is an amount in the team's precision, never negative. A
-second pass leaves out the tables of Laravel Telescope, the team's debugging
+A team's `Blueprint::macro`s are macros of its own. This stage teaches the
+reader two: `$table->auditColumns()` records who created and last changed a row,
+and `$table->money($name)` is an amount in the team's precision, never negative.
+A second stage leaves out the tables of Laravel Telescope, the team's debugging
 tool. Without them both macro calls are unresolved, their columns are missing,
 and the tooling tables are listed:
 
 ```rust
-use projections_extractor_laravel_database::{Macro, PASS_APPLY, Pass, defaults};
+use projections_extractor_laravel_database::{Macro, STAGE_APPLY, Stage, defaults};
 
-fn macros() -> Pass {
-    Pass::new("macros", |schema| {
+fn macros() -> Stage {
+    Stage::new("macros", |schema| {
         schema.macros.define(
             "auditColumns",
             Macro::new(|_| {
@@ -114,8 +114,8 @@ fn macros() -> Pass {
     })
 }
 
-fn without_tooling() -> Pass {
-    Pass::new("without-tooling", |schema| {
+fn without_tooling() -> Stage {
+    Stage::new("without-tooling", |schema| {
         for applied in &mut schema.states {
             applied.state.tables.retain(|table| !table.name.starts_with("telescope_"));
         }
@@ -124,13 +124,13 @@ fn without_tooling() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    let passes = defaults().before(PASS_APPLY, [macros()]).after(PASS_APPLY, [without_tooling()]);
-    projections_extractor_laravel_database::main(passes)
+    let pipeline = defaults().before(STAGE_APPLY, [macros()]).after(STAGE_APPLY, [without_tooling()]);
+    projections_extractor_laravel_database::main(pipeline)
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes these passes on top of the default and checks that every
+test: it composes these stages on top of the default and checks that every
 table, column and key the built-in draws is there, unchanged, beside the macros'
 columns.
 

@@ -54,26 +54,26 @@ is a member's manifest: the extractor reads the root with
 Teams mark API that isn't covered by their compatibility promise in ways rustdoc
 doesn't model: a doc comment that starts with `**Unstable:**`, a `__private`
 module macros need, an experimental type. The built-in shows all of it as API.
-Add the convention as a pass of your own after `declarations`, over the
+Add the convention as a stage of your own after `declarations`, over the
 [`rust-api`](../rust-api/README.md) library's default composition: `Api::item`
 is the rustdoc item an entity is drawn from (its `docs`, `attrs` and
 `deprecation`), and `Api::retain` drops declarations with everything they
 contain. The extension is a custom extractor: a small Rust program that runs the
-library's `main` with the default composition and your pass. Every other
+library's `main` with the default composition and your stage. Every other
 declaration is the built-in's, under the same ID:
 
 ```rust
-use projections_extractor_rust_api::{PASS_DECLARATIONS, Pass, defaults};
+use projections_extractor_rust_api::{STAGE_DECLARATIONS, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
-    let stable_only = Pass::new("stable-only", |api| {
+    let stable_only = Stage::new("stable-only", |api| {
         api.retain(|api, entity| {
             let docs = entity["id"].as_str().and_then(|id| api.item(id)).and_then(|item| item["docs"].as_str());
             !docs.is_some_and(|docs| docs.starts_with("**Unstable:**"))
         });
         Ok(())
     });
-    projections_extractor_rust_api::main(defaults().after(PASS_DECLARATIONS, [stable_only]))
+    projections_extractor_rust_api::main(defaults().after(STAGE_DECLARATIONS, [stable_only]))
 }
 ```
 
@@ -90,7 +90,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`rust-api` README](../rust-api/README.md) describes the core (the `Api`,
-its rustdoc JSON and declarations, `item` and `retain`), the passes, and the
+its rustdoc JSON and declarations, `item` and `retain`), the stages, and the
 example its extension conformance test runs.
 
 ## Requirements

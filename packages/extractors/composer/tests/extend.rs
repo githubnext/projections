@@ -1,10 +1,10 @@
-//! The library composed as a team's extension would compose it: the default passes plus a convention of its own. A
+//! The library composed as a team's extension would compose it: the default stages plus a convention of its own. A
 //! monorepo records each package's architectural layer in its `composer.json` under `extra.acme.layer`, and a package
-//! may only require packages of its own layer or a lower one. A pass after `graph` draws each project's layer and marks
+//! may only require packages of its own layer or a lower one. A stage after `graph` draws each project's layer and marks
 //! the requirements that reach up a layer, while every package, every other relationship and the metadata stay as the
 //! built-in draws them.
 
-use projections_extractor_composer::{Database, PASS_GRAPH, Pass, Passes, defaults, extract};
+use projections_extractor_composer::{Database, Pipeline, STAGE_GRAPH, Stage, defaults, extract};
 use projections_extractor_sdk::{Context, repository_files, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -21,8 +21,8 @@ fn layer(database: &Database, id: &str) -> Option<usize> {
 }
 
 /// The team's convention: each project's layer, and a requirement that reaches up a layer marked as a violation.
-fn layering() -> Pass {
-    Pass::new("acme-layering", |database: &mut Database| {
+fn layering() -> Stage {
+    Stage::new("acme-layering", |database: &mut Database| {
         let layers: BTreeMap<String, usize> = database
             .project_ids
             .keys()
@@ -90,8 +90,8 @@ fn context(root: &Path) -> Context {
     testing::context(root, definition).with_files(files)
 }
 
-fn run(root: &Path, passes: Passes) -> anyhow::Result<Value> {
-    testing::extract(&context(root), |cx| extract(cx, passes))
+fn run(root: &Path, pipeline: Pipeline) -> anyhow::Result<Value> {
+    testing::extract(&context(root), |cx| extract(cx, pipeline))
 }
 
 fn find<'a>(extraction: &'a Value, key: &str, id: &str) -> &'a Value {
@@ -110,7 +110,7 @@ fn a_pass_after_graph_draws_layers_and_marks_a_requirement_that_reaches_up() {
     monorepo(root);
 
     let builtin = run(root, defaults()).unwrap();
-    let extended = run(root, defaults().after(PASS_GRAPH, [layering()])).unwrap();
+    let extended = run(root, defaults().after(STAGE_GRAPH, [layering()])).unwrap();
 
     let orders = find(&extended, "entities", "project:packages%2Forders");
     assert_eq!(orders["data"]["layer"], "domain");
@@ -156,11 +156,11 @@ fn a_pass_before_graph_may_remove_locked_packages() {
     let root = directory.path();
     monorepo(root);
     // Leave the first locked package out: every index after it moves.
-    let unlock = Pass::new("unlock-checkout", |database: &mut Database| {
+    let unlock = Stage::new("unlock-checkout", |database: &mut Database| {
         database.locks[0].lockfile.packages.remove(0);
         Ok(())
     });
-    let extraction = run(root, defaults().before(PASS_GRAPH, [unlock])).unwrap();
+    let extraction = run(root, defaults().before(STAGE_GRAPH, [unlock])).unwrap();
     assert_eq!(find(&extraction, "entities", "package:psr%2Flog")["data"]["version"], "3.0.2");
     assert!(
         find(&extraction, "entities", "project:packages%2Forders")["data"]
@@ -186,12 +186,12 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
     let error = run(
         directory.path(),
         defaults()
-            .before("projects", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before("projects", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
             .after("resolve", [layering()]),
     )
     .unwrap_err();
     assert!(
-        format!("{error:#}").contains("a pass after `resolve`, which it doesn't have"),
+        format!("{error:#}").contains("a stage after `resolve`, which it doesn't have"),
         "{error:#}"
     );
 }
@@ -200,7 +200,7 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
 fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
@@ -209,7 +209,7 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     monorepo(directory.path());
     let error = format!("{:#}", run(directory.path(), composition()).unwrap_err());
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

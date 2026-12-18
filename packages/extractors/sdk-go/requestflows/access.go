@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// The ways a flow uses a sink, each a relationship kind.
+// The ways a context uses a sink, each a relationship kind.
 const (
 	accessReads  = "reads"
 	accessWrites = "writes"

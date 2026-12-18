@@ -6,7 +6,7 @@
 // function variables; sinks; flag checks), settles the routes net/http, chi,
 // gorilla/mux, gin, echo and fiber register, and gathers the convention facts
 // teams encode conventions in (Facts: constants in case lists and == tests, map
-// and table membership, struct-field values). Passes then turn the analysis
+// and table membership, struct-field values). Stages then turn the analysis
 // into an architecture/v0 extraction, and Default is the built-in's
 // composition of them. An extension is a custom extractor that runs Main with
 // Default plus passes of its own (see the package example and README.md).

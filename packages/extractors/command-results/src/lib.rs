@@ -1,31 +1,31 @@
 //! The core of the `command-output` built-in, public so a team composes its own conventions on top of it rather than
 //! fork it: the stdout of the commands a definition names, each run in the revision's checkout, as `graph/v0`.
 //!
-//! The built-in is [`defaults`], a composition of named passes over [`Results`]: [`PASS_COMMANDS`] reads the commands
-//! the definition names ([`Command`]), [`PASS_RUN`] runs each in order, once the invocation is trusted, and checks what
-//! it prints ([`Captured`]), and [`PASS_ENTITIES`] draws an entity for each output. A team's conventions are passes of
-//! its own: one after [`PASS_COMMANDS`] can add, leave out or change commands, and one after [`PASS_RUN`] can change
+//! The built-in is [`defaults`], a composition of named stages over [`Results`]: [`STAGE_COMMANDS`] reads the commands
+//! the definition names ([`Command`]), [`STAGE_RUN`] runs each in order, once the invocation is trusted, and checks what
+//! it prints ([`Captured`]), and [`STAGE_ENTITIES`] draws an entity for each output. A team's conventions are passes of
+//! its own: one after [`STAGE_COMMANDS`] can add, leave out or change commands, and one after [`STAGE_RUN`] can change
 //! what an output's text is ([`Captured::text`]) or add to what its entity shows ([`Captured::data`]). [`main`] runs a
 //! composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_command_results::{PASS_RUN, Pass, defaults};
+//! use projections_extractor_command_results::{STAGE_RUN, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // The team's CLI ends what it prints with blank lines that its builds vary; they aren't the change.
-//!     let trimmed = Pass::new("trimmed", |results| {
+//!     let trimmed = Stage::new("trimmed", |results| {
 //!         for captured in &mut results.captured {
 //!             captured.text = format!("{}\n", captured.text.trim_end());
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_command_results::main(defaults().after(PASS_RUN, [trimmed]))
+//!     projections_extractor_command_results::main(defaults().after(STAGE_RUN, [trimmed]))
 //! }
 //! ```
 
-mod passes;
+mod pipeline;
 
-pub use passes::{PASS_COMMANDS, PASS_ENTITIES, PASS_RUN, Pass, Passes, ResultsFamily, defaults};
+pub use pipeline::{Pipeline, ResultsFamily, STAGE_COMMANDS, STAGE_ENTITIES, STAGE_RUN, Stage, defaults};
 
 use anyhow::{Context as _, Result, ensure};
 use projections_extractor_sdk::{Context, array, execute, extraction, object, text};
@@ -202,31 +202,31 @@ pub fn run(cx: &Context, command: &Command) -> Result<String> {
 #[derive(Debug, Clone)]
 pub struct Captured {
     pub command: Command,
-    /// Its stdout, exactly; a pass of a team's own may change it.
+    /// Its stdout, exactly; a stage of a team's own may change it.
     pub text: String,
-    /// More data its entity shows, beside its text and presentation; a pass of a team's own adds to it.
+    /// More data its entity shows, beside its text and presentation; a stage of a team's own adds to it.
     pub data: Map<String, Value>,
 }
 
-/// What passes share: the revision they run in, the commands, what each printed, and the entities and metadata they
+/// What stages share: the revision they run in, the commands, what each printed, and the entities and metadata they
 /// draw.
 pub struct Results<'c> {
     /// The extractor's context: the revision's checkout and the definition's inputs.
     pub cx: &'c Context,
-    /// The commands to run, in order, by [`PASS_COMMANDS`].
+    /// The commands to run, in order, by [`STAGE_COMMANDS`].
     pub commands: Vec<Command>,
-    /// What each command printed, in order, by [`PASS_RUN`].
+    /// What each command printed, in order, by [`STAGE_RUN`].
     pub captured: Vec<Captured>,
-    /// The extraction's entities, by [`PASS_ENTITIES`].
+    /// The extraction's entities, by [`STAGE_ENTITIES`].
     pub entities: Vec<Value>,
-    /// The limitations the extraction's metadata names: [`LIMITATION`], and any a pass of a team's own adds.
+    /// The limitations the extraction's metadata names: [`LIMITATION`], and any a stage of a team's own adds.
     pub limitations: Vec<String>,
     /// More metadata of the extraction, beside its source and limitations.
     pub metadata: Map<String, Value>,
 }
 
 impl<'c> Results<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Results {
             cx,
@@ -238,13 +238,13 @@ impl<'c> Results<'c> {
         }
     }
 
-    /// [`PASS_COMMANDS`]: reads `inputs.commands` ([`read_commands`]).
+    /// [`STAGE_COMMANDS`]: reads `inputs.commands` ([`read_commands`]).
     pub fn read_commands(&mut self) -> Result<()> {
         self.commands = read_commands(&self.cx.definition()["inputs"])?;
         Ok(())
     }
 
-    /// [`PASS_RUN`]: fails unless the invocation is trusted, then runs each command in order ([`run`]); the first that
+    /// [`STAGE_RUN`]: fails unless the invocation is trusted, then runs each command in order ([`run`]); the first that
     /// fails, or prints what isn't text, is the error, and the rest don't run.
     pub fn run_commands(&mut self) -> Result<()> {
         self.cx.require_trust()?;
@@ -259,7 +259,7 @@ impl<'c> Results<'c> {
         Ok(())
     }
 
-    /// [`PASS_ENTITIES`]: an entity for each output, `output:<id>`, with its text, presentation and data.
+    /// [`STAGE_ENTITIES`]: an entity for each output, `output:<id>`, with its text, presentation and data.
     pub fn draw(&mut self) -> Result<()> {
         for captured in &self.captured {
             let Captured { command, text, data } = captured;
@@ -286,18 +286,18 @@ impl<'c> Results<'c> {
     }
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut results = Results::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut results)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut results)?;
     }
     Ok(results.extraction())
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }

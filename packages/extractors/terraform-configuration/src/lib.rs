@@ -5,38 +5,38 @@
 //! with `hcl-edit`. This is what the code declares, not what a plan would change (that is `terraform-infrastructure`).
 //! See `docs/models/infrastructure-model.md`.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_FILES`] selects the `.tf`
-//! files, [`PASS_CONFIGURATION`] reads them into modules and declarations, with the values of names that hold a secret
-//! ([`Database::secret`]) replaced, and [`PASS_GRAPH`] draws them. A team's conventions are passes of its own: the names
-//! its secrets go by are a rule it sets before [`PASS_CONFIGURATION`]; a change to the declarations read is a pass after
-//! it, and an annotation of the entities one after [`PASS_GRAPH`] ([`entity_id`], [`module_id`]). [`main`] runs a
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] selects the `.tf`
+//! files, [`STAGE_CONFIGURATION`] reads them into modules and declarations, with the values of names that hold a secret
+//! ([`Database::secret`]) replaced, and [`STAGE_GRAPH`] draws them. A team's conventions are passes of its own: the names
+//! its secrets go by are a rule it sets before [`STAGE_CONFIGURATION`]; a change to the declarations read is a stage after
+//! it, and an annotation of the entities one after [`STAGE_GRAPH`] ([`entity_id`], [`module_id`]). [`main`] runs a
 //! composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_terraform_configuration::{PASS_CONFIGURATION, Pass, defaults, sensitive_name};
+//! use projections_extractor_terraform_configuration::{STAGE_CONFIGURATION, Stage, defaults, sensitive_name};
 //! use std::rc::Rc;
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // A database DSN holds its password, though its name doesn't say so.
-//!     let dsn = Pass::new("dsn", |database| {
+//!     let dsn = Stage::new("dsn", |database| {
 //!         database.secret = Rc::new(|name| sensitive_name(name) || name.ends_with("_dsn"));
 //!         Ok(())
 //!     });
-//!     projections_extractor_terraform_configuration::main(defaults().before(PASS_CONFIGURATION, [dsn]))
+//!     projections_extractor_terraform_configuration::main(defaults().before(STAGE_CONFIGURATION, [dsn]))
 //! }
 //! ```
 
 mod configuration;
 mod expressions;
 mod graph;
-mod passes;
+mod pipeline;
 mod references;
 mod urls;
 mod values;
 
 pub use configuration::{Configuration, Declaration, Kind, Module, Use, configures_root, read};
 pub use graph::{entity_id, graph, module_id};
-pub use passes::{Databases, PASS_CONFIGURATION, PASS_FILES, PASS_GRAPH, Pass, Passes, defaults};
+pub use pipeline::{Databases, Pipeline, STAGE_CONFIGURATION, STAGE_FILES, STAGE_GRAPH, Stage, defaults};
 pub use values::{SENSITIVE, Secret, sensitive_name, values, written};
 
 use anyhow::Result;
@@ -54,28 +54,28 @@ pub const VOCABULARY: &str = "infrastructure/v0";
 /// Files never read: modules `terraform init` downloaded.
 const DEFAULT_EXCLUDES: [&str; 1] = ["**/.terraform/**"];
 
-/// What passes share: the revision they read, its `.tf` files, the rule for names that hold a secret, the modules read,
+/// What stages share: the revision they read, its `.tf` files, the rule for names that hold a secret, the modules read,
 /// and the entities, relationships and metadata they draw.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The `.tf` files to read, by [`PASS_FILES`].
+    /// The `.tf` files to read, by [`STAGE_FILES`].
     pub files: Vec<String>,
     /// Whether a name holds a secret, whose value written out in full is never copied: [`sensitive_name`] unless a
-    /// pass changes it.
+    /// stage changes it.
     pub secret: Rc<Secret>,
-    /// The modules the files declare, by [`PASS_CONFIGURATION`].
+    /// The modules the files declare, by [`STAGE_CONFIGURATION`].
     pub configuration: Configuration,
-    /// The extraction's entities and relationships, by [`PASS_GRAPH`].
+    /// The extraction's entities and relationships, by [`STAGE_GRAPH`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
     /// The extraction's metadata: its source, the modules, the references not resolved and the limitations, by
-    /// [`PASS_GRAPH`], and any a pass adds.
+    /// [`STAGE_GRAPH`], and any a stage adds.
     pub metadata: Map<String, Value>,
 }
 
 impl<'c> Database<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Database {
             cx,
@@ -129,12 +129,12 @@ impl<'c> Database<'c> {
     }
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut database = Database::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut database)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut database)?;
     }
     let mut extraction = projections_extractor_sdk::extraction(
         "architecture/v0",
@@ -148,10 +148,10 @@ pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
     Ok(extraction)
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }
 
 #[cfg(test)]

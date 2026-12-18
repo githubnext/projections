@@ -9,18 +9,18 @@
 //! [`Table`]s the built-in knows, [`table_paths`] finds them (the latest run's, when runs pile up), and [`uses`] and
 //! [`dependencies`] draw them into a [`Graph`].
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_TABLES`] finds and reads
-//! the tables, keeping the other CSV files beside them in [`Database::beside`], [`PASS_USES`] draws each source file's
-//! uses and [`PASS_DEPENDENCIES`] each build project's dependencies. A team's conventions are passes of its own: one
-//! after [`PASS_USES`] can read the data table its own recipe exports and draw what it says about each source file.
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_TABLES`] finds and reads
+//! the tables, keeping the other CSV files beside them in [`Database::beside`], [`STAGE_USES`] draws each source file's
+//! uses and [`STAGE_DEPENDENCIES`] each build project's dependencies. A team's conventions are passes of its own: one
+//! after [`STAGE_USES`] can read the data table its own recipe exports and draw what it says about each source file.
 //! [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_openrewrite::{PASS_USES, Pass, defaults};
+//! use projections_extractor_openrewrite::{STAGE_USES, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // The team's platform libraries are its own packages, `com.example.platform`.
-//!     let platform = Pass::new("platform", |database| {
+//!     let platform = Stage::new("platform", |database| {
 //!         for entity in database.graph.entities.values_mut() {
 //!             let package = entity["label"].as_str().unwrap_or_default();
 //!             if entity["kind"] == "package" && package.starts_with("com.example.platform") {
@@ -29,13 +29,13 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_openrewrite::main(defaults().after(PASS_USES, [platform]))
+//!     projections_extractor_openrewrite::main(defaults().after(STAGE_USES, [platform]))
 //! }
 //! ```
 
 mod csv;
 mod graph;
-mod passes;
+mod pipeline;
 mod runs;
 mod tables;
 
@@ -44,7 +44,7 @@ pub use graph::{
     Detail, Graph, Options, build, dependencies, kept, module_of, package_of, project_source, simple_name, source_id, source_set,
     type_name, uses,
 };
-pub use passes::{Databases, PASS_DEPENDENCIES, PASS_TABLES, PASS_USES, Pass, Passes, defaults};
+pub use pipeline::{Databases, Pipeline, STAGE_DEPENDENCIES, STAGE_TABLES, STAGE_USES, Stage, defaults};
 pub use runs::{newest_run, one_run_per_build, parent};
 pub use tables::{Read, Table, identify, read};
 
@@ -218,32 +218,32 @@ fn beside(cx: &Context, paths: &[String], read: &[Read]) -> Result<Vec<String>> 
         .collect())
 }
 
-/// What passes share: the revision they read and the drawing options, the tables read and the other CSV files, and the
+/// What stages share: the revision they read and the drawing options, the tables read and the other CSV files, and the
 /// graph they draw.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
     /// How the tables are drawn: the definition's inputs, its project and where the tables' source paths start.
     pub options: Options,
-    /// Whether the tables are present at the revision, by [`PASS_TABLES`]: `false` when none of the declared paths
+    /// Whether the tables are present at the revision, by [`STAGE_TABLES`]: `false` when none of the declared paths
     /// exists (before they were added), which extracts nothing.
     pub present: bool,
-    /// The data tables the built-in knows, read, by [`PASS_TABLES`].
+    /// The data tables the built-in knows, read, by [`STAGE_TABLES`].
     pub tables: Vec<Read>,
-    /// The CSV files among the declared tables' files that aren't tables the built-in knows, by [`PASS_TABLES`]: the
+    /// The CSV files among the declared tables' files that aren't tables the built-in knows, by [`STAGE_TABLES`]: the
     /// extraction's `metadata.ignoredFiles`.
     pub ignored: Vec<String>,
-    /// Every other CSV file in the directories the tables were read from, by [`PASS_TABLES`], whether `inputs.tables`
+    /// Every other CSV file in the directories the tables were read from, by [`STAGE_TABLES`], whether `inputs.tables`
     /// declares them or the latest run's were found: another recipe's data tables, say, exported beside them.
     pub beside: Vec<String>,
-    /// The graph, by [`PASS_USES`] and [`PASS_DEPENDENCIES`].
+    /// The graph, by [`STAGE_USES`] and [`STAGE_DEPENDENCIES`].
     pub graph: Graph,
     /// More metadata of the extraction, beside its tables, missing tables, ignored files and what couldn't be placed.
     pub metadata: Map<String, Value>,
 }
 
 impl<'c> Database<'c> {
-    /// What passes start from for the revision `cx` examines. Inputs that aren't valid fail.
+    /// What stages start from for the revision `cx` examines. Inputs that aren't valid fail.
     pub fn new(cx: &'c Context) -> Result<Self> {
         let inputs = &cx.definition()["inputs"];
         let options = Options {
@@ -334,20 +334,20 @@ impl<'c> Database<'c> {
     }
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut database = Database::new(cx)?;
-    for pass in &passes.0 {
-        pass.run(&mut database)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut database)?;
     }
     Ok(database.extraction())
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }
 
 #[cfg(test)]

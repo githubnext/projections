@@ -57,7 +57,7 @@ the `infrastructure` presentation of the
   are left out.
 - **References** name the fields that make them in `data.attributes`. Those to
   objects no manifest declares are counted in `metadata.unresolvedReferences`.
-  The [library README](../kubernetes/README.md#passes) lists them.
+  The [library README](../kubernetes/README.md#stages) lists them.
 
 ## Secrets
 

@@ -1,22 +1,22 @@
-//! What passes share ([`Api`]): the schema, the declarations read from it and the relationships between them; the
-//! passes themselves ([`Pass`], [`Passes`]) and [`defaults`], the `graphql-schema` built-in.
+//! What stages share ([`Api`]): the schema, the declarations read from it and the relationships between them; the
+//! stages themselves ([`Stage`], [`Pipeline`]) and [`defaults`], the `graphql-schema` built-in.
 
 use crate::declarations;
 use crate::schema::Schema;
 use crate::syntax::Directive;
-use projections_extractor_sdk::passes;
+use projections_extractor_sdk::pipeline;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 
 /// Reads the schema's root operation types, as the `schema` declaration.
-pub const PASS_SCHEMA: &str = "schema";
+pub const STAGE_SCHEMA: &str = "schema";
 /// Reads each named type, and the fields, input fields and enum values it declares, which it contains.
-pub const PASS_TYPES: &str = "types";
+pub const STAGE_TYPES: &str = "types";
 /// Reads each directive definition.
-pub const PASS_DIRECTIVES: &str = "directives";
+pub const STAGE_DIRECTIVES: &str = "directives";
 
 /// One declaration of the schema, an `api/v0` entity, with the directives applied to it and its description, as the
-/// documents write them, so a pass reads a convention kept there (an `@internal` directive, an owner in a
+/// documents write them, so a stage reads a convention kept there (an `@internal` directive, an owner in a
 /// description).
 pub struct Declaration {
     pub entity: Value,
@@ -55,7 +55,7 @@ impl Declaration {
     }
 }
 
-/// What passes share: the schema, the declarations they read (in the order they read them), the relationships
+/// What stages share: the schema, the declarations they read (in the order they read them), the relationships
 /// between them, and more metadata.
 pub struct Api {
     pub schema: Schema,
@@ -97,27 +97,27 @@ impl Api {
 }
 
 /// One named step of a composition.
-pub type Pass = passes::Pass<passes::Plain<Api>>;
+pub type Stage = pipeline::Stage<pipeline::Plain<Api>>;
 
-/// An ordered composition: one naming a pass it lacks, or with two passes of one name, fails before any pass runs.
-pub type Passes = passes::Passes<passes::Plain<Api>>;
+/// An ordered composition: one naming a stage it lacks, or with two stages of one name, fails before any stage runs.
+pub type Pipeline = pipeline::Pipeline<pipeline::Plain<Api>>;
 
-/// The `graphql-schema` built-in: its passes, in order.
-pub fn defaults() -> Passes {
-    Passes::from(vec![
-        Pass::new(PASS_SCHEMA, |api| {
+/// The `graphql-schema` built-in: its stages, in order.
+pub fn defaults() -> Pipeline {
+    Pipeline::from(vec![
+        Stage::new(STAGE_SCHEMA, |api| {
             if let Some(declaration) = declarations::schema(&api.schema) {
                 api.declarations.push(declaration);
             }
             Ok(())
         }),
-        Pass::new(PASS_TYPES, |api| {
+        Stage::new(STAGE_TYPES, |api| {
             let (declarations, relationships) = declarations::types(&api.schema);
             api.declarations.extend(declarations);
             api.relationships.extend(relationships);
             Ok(())
         }),
-        Pass::new(PASS_DIRECTIVES, |api| {
+        Stage::new(STAGE_DIRECTIVES, |api| {
             let declarations = declarations::directives(&api.schema);
             api.declarations.extend(declarations);
             Ok(())

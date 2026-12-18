@@ -1,10 +1,10 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's schema conventions composed on top
-//! of the built-in's default composition, through the public library alone, without changing the built-in. Its passes
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's schema conventions composed on top
+//! of the built-in's default composition, through the public library alone, without changing the built-in. Its stages
 //! are the example the README's "Extending" section shows.
 
 use projections_extractor_sdk::{repository_files, testing};
 use projections_extractor_sql_ddl::sqlparser::ast::Statement as Sql;
-use projections_extractor_sql_ddl::{PASS_APPLY, Pass, Passes, defaults, extract};
+use projections_extractor_sql_ddl::{Pipeline, STAGE_APPLY, Stage, defaults, extract};
 use serde_json::{Map, Value, json};
 use std::fs;
 
@@ -24,8 +24,8 @@ SELECT create_audit_trigger('customers');
 
 /// The team's conventions: `-- @owner <team>` above a table names its owner, and `-- @pii` beside a column marks it as
 /// personal data.
-fn tags() -> Pass {
-    Pass::new("tags", |database| {
+fn tags() -> Stage {
+    Stage::new("tags", |database| {
         for table in &mut database.schema.tables {
             let owner = table.comments.iter().find_map(|c| c.strip_prefix("@owner ")).map(str::to_owned);
             if let Some(owner) = owner {
@@ -42,8 +42,8 @@ fn tags() -> Pass {
 }
 
 /// `SELECT create_audit_trigger('<table>')` is the team's helper that audits a table: read as the table's `audited`.
-fn audit_triggers() -> Pass {
-    Pass::new("audit-triggers", |database| {
+fn audit_triggers() -> Stage {
+    Stage::new("audit-triggers", |database| {
         database.handlers.push(Box::new(|schema, statement, _source| {
             let Some(Sql::Query(_)) = &statement.ast else { return false };
             let text = statement.tokens.text(0, statement.tokens.len() - 1);
@@ -66,11 +66,11 @@ fn audit_triggers() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults().before(PASS_APPLY, [audit_triggers()]).after(PASS_APPLY, [tags()])
+fn compose() -> Pipeline {
+    defaults().before(STAGE_APPLY, [audit_triggers()]).after(STAGE_APPLY, [tags()])
 }
 
-fn extraction(passes: Passes) -> Value {
+fn extraction(pipeline: Pipeline) -> Value {
     let root = tempfile::tempdir().unwrap();
     let migrations = root.path().join("db/migrations");
     fs::create_dir_all(&migrations).unwrap();
@@ -78,7 +78,7 @@ fn extraction(passes: Passes) -> Value {
     fs::write(migrations.join("002_audit.sql"), AUDIT).unwrap();
     let definition = json!({"id": "schema", "extractor": "sql-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
 }
 
 fn entities(extraction: &Value) -> Map<String, Value> {
@@ -118,7 +118,7 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("migrations", [tags()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass after `migrations`") && error.contains("files, dialect, apply, tables"),
+        error.contains("a stage after `migrations`") && error.contains("files, dialect, apply, tables"),
         "{error}"
     );
 }

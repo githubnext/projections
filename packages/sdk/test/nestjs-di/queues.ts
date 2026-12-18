@@ -5,11 +5,11 @@
 import {
   defaults,
   getMetadata,
-  PASS_REGISTRATIONS,
+  STAGE_REGISTRATIONS,
   type Analysis,
-  type NestPass,
+  type NestStage,
   type Options,
-  type Passes,
+  type Pipeline,
 } from '@githubnext/projections-sdk/extractors/nestjs-di'
 
 /** The metadata key the shop's `@Consumes` decorator sets on a worker class. */
@@ -21,21 +21,21 @@ export interface QueueData {
 }
 
 /** Draws each queue a kept registration's class consumes, with a `consumes` relationship from its service. */
-export const queues: NestPass = {
+export const queues: NestStage = {
   name: 'queues',
-  run(flow) {
-    for (const registration of flow.analysis.kept.registrations) {
+  run(context) {
+    for (const registration of context.analysis.kept.registrations) {
       // A value provider (`useValue`) has no class to read.
       const worker = registration.wrapper.metatype
       if (typeof worker !== 'function') continue
       const name = getMetadata(QUEUE, worker)
       if (typeof name !== 'string') continue
       const queue = `queue:${name}`
-      flow.graph.draw<QueueData>({id: queue, kind: 'queue', label: name, data: {name}})
-      flow.graph.connect({kind: 'consumes', from: registration.service, to: queue})
+      context.graph.draw<QueueData>({id: queue, kind: 'queue', label: name, data: {name}})
+      context.graph.connect({kind: 'consumes', from: registration.service, to: queue})
     }
   },
 }
 
 /** The built-in's composition with the shop's convention after its registrations. */
-export const withQueues = (options: Options): Passes<Analysis> => defaults(options).after(PASS_REGISTRATIONS, queues)
+export const withQueues = (options: Options): Pipeline<Analysis> => defaults(options).after(STAGE_REGISTRATIONS, queues)

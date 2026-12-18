@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's conventions composed on top of the
-//! built-in's default composition, through the public library alone, without changing the built-in. Its passes are the
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's conventions composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its stages are the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_repository_layout::{PASS_FILES, PASS_LINES, PASS_TREE, Pass, Passes, defaults, extract};
+use projections_extractor_repository_layout::{Pipeline, STAGE_FILES, STAGE_LINES, STAGE_TREE, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
@@ -27,8 +27,8 @@ const FILES: [(&str, &str); 7] = [
 ];
 
 /// The team's generators write under `generated/` directories, which aren't worth a place on the map.
-fn without_generated() -> Pass {
-    Pass::new("without-generated", |layout| {
+fn without_generated() -> Stage {
+    Stage::new("without-generated", |layout| {
         layout
             .files
             .retain(|file| !file.path.split('/').any(|segment| segment == "generated"));
@@ -37,8 +37,8 @@ fn without_generated() -> Pass {
 }
 
 /// Each file shows the team that owns it: the one `OWNERS` names for the longest prefix of its path.
-fn owners() -> Pass {
-    Pass::new("owners", |layout| {
+fn owners() -> Stage {
+    Stage::new("owners", |layout| {
         let owners = layout.cx.read_source("OWNERS")?;
         let rules: Vec<(&str, &str)> = owners
             .lines()
@@ -59,12 +59,12 @@ fn owners() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults().after(PASS_FILES, [without_generated()]).before(PASS_TREE, [owners()])
+fn compose() -> Pipeline {
+    defaults().after(STAGE_FILES, [without_generated()]).before(STAGE_TREE, [owners()])
 }
 
-/// The extraction `passes` make of the team's repository.
-fn collect(passes: Passes) -> anyhow::Result<Value> {
+/// The extraction `pipeline` make of the team's repository.
+fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
     let root = tempfile::tempdir().unwrap();
     for (path, text) in FILES {
         let full = root.path().join(path);
@@ -73,7 +73,7 @@ fn collect(passes: Passes) -> anyhow::Result<Value> {
     }
     let definition = json!({"id": "map", "extractor": "repository-map", "inputs": {"lines": true}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes))
+    testing::extract(&cx, |cx| extract(cx, pipeline))
 }
 
 fn by_id(extraction: &Value, items: &str) -> Map<String, Value> {
@@ -140,7 +140,7 @@ fn a_teams_conventions_compose_on_the_built_in() {
 fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
     let error = collect(defaults().before("owners", [without_generated()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass before `owners`") && error.contains("options, files, lines, tree"),
+        error.contains("a stage before `owners`") && error.contains("options, files, lines, tree"),
         "{error}"
     );
 }
@@ -149,26 +149,26 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
 fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
     let error = collect(
         defaults()
-            .before("options", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before("options", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
             .before("owners", [without_generated()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass before `owners`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage before `owners`, which it doesn't have"), "{error}");
 }
 
 #[test]
 fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
     let error = collect(composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }
@@ -178,12 +178,12 @@ fn a_pass_can_check_the_entity_limit_before_any_file_is_read() {
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join("a.txt"), "a\n").unwrap();
     fs::write(root.path().join("b.txt"), "b\n").unwrap();
-    let early = || Pass::new("early-limit", |layout| layout.check_file_limit());
+    let early = || Stage::new("early-limit", |layout| layout.check_file_limit());
     let collect = |limit: usize| {
         let definition =
             json!({"id": "map", "extractor": "repository-map", "inputs": {"lines": true}, "execution": {"maxEntities": limit}});
         let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-        testing::extract(&cx, |cx| extract(cx, defaults().after(PASS_FILES, [early()]))).map_err(|error| error.to_string())
+        testing::extract(&cx, |cx| extract(cx, defaults().after(STAGE_FILES, [early()]))).map_err(|error| error.to_string())
     };
     // Three entities, the root and two files, are within a limit of three.
     assert!(collect(3).is_ok());
@@ -200,7 +200,7 @@ fn lines_are_read_only_up_to_the_file_that_passes_the_entity_limit() {
     // A probe after `lines` records which files were read, before `tree` fails at the limit.
     let read = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let seen = read.clone();
-    let probe = Pass::new("probe", move |layout| {
+    let probe = Stage::new("probe", move |layout| {
         let read: Vec<String> = layout
             .files
             .iter()
@@ -212,7 +212,7 @@ fn lines_are_read_only_up_to_the_file_that_passes_the_entity_limit() {
     });
     let definition = json!({"id": "map", "extractor": "repository-map", "inputs": {"lines": true}, "execution": {"maxEntities": 3}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    let error = testing::extract(&cx, |cx| extract(cx, defaults().after(PASS_LINES, [probe]))).unwrap_err();
+    let error = testing::extract(&cx, |cx| extract(cx, defaults().after(STAGE_LINES, [probe]))).unwrap_err();
     assert!(error.to_string().contains("more than 3 files and folders"), "{error}");
     // The root and a.txt and b.txt are within the limit; c.txt passes it and is read; d.txt never is.
     assert_eq!(*read.lock().unwrap(), ["a.txt", "b.txt", "c.txt"]);

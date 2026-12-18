@@ -13,12 +13,12 @@ crate's default composition:
 projections_extractor_mcp::extract(cx, projections_extractor_mcp::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_mcp::main(defaults().after(PASS_LIST, [offered()]))
+    projections_extractor_mcp::main(defaults().after(STAGE_LIST, [offered()]))
 }
 ```
 
@@ -83,25 +83,25 @@ serde_json = "1"
   client configurations start from the repository, else a Node package's
   committed `bin` and a uv-managed Python package's script.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Results` passes share: the extractor's
+A `Stage` is a named step over the `Results` stages share: the extractor's
 context (`cx`), the `launch`, the `timeouts`, what the server listed
 (`surface`), and the `entities`, `limitations` and more `metadata` drawn.
 `defaults()` is, in order:
 
-| Pass       | What it does                                                                                              |
+| Stage      | What it does                                                                                              |
 | ---------- | --------------------------------------------------------------------------------------------------------- |
 | `launch`   | Reads how the definition starts the server.                                                               |
 | `list`     | Fails unless trusted, then starts the server, lists its surface and stops it; its stderr is a diagnostic. |
 | `entities` | Draws a declaration for each tool, prompt, resource and template, with its tokens and contract.           |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have fails, naming the stages it has.
 Change how the server starts (`Results::launch`, `Results::timeouts`) after
 `launch`; leave out or change what it listed (`Results::surface`) after `list`;
 add to what each declaration shows after `entities`. A team that reaches its
-server another way replaces `list` with a pass that fills `Results::surface`
+server another way replaces `list` with a stage that fills `Results::surface`
 over its own `Exchange`. Items an extension adds use an ID prefix of its own,
 never the built-in's (`tool:`, `prompt:`, `resource:`, `resource-template:`).
 
@@ -113,18 +113,18 @@ they aren't part of what a model is offered; and, after `entities`, says whether
 each definition fits the team's budget of estimated tokens:
 
 ```rust
-use projections_extractor_mcp::{PASS_ENTITIES, PASS_LIST, Pass, defaults};
+use projections_extractor_mcp::{STAGE_ENTITIES, STAGE_LIST, Stage, defaults};
 use serde_json::json;
 
-fn offered() -> Pass {
-    Pass::new("offered", |results| {
+fn offered() -> Stage {
+    Stage::new("offered", |results| {
         results.surface.tools.retain(|tool| tool["annotations"]["destructiveHint"] != true);
         Ok(())
     })
 }
 
-fn budget() -> Pass {
-    Pass::new("budget", |results| {
+fn budget() -> Stage {
+    Stage::new("budget", |results| {
         for entity in &mut results.entities {
             let estimate = entity["data"]["tokens"]["estimate"].as_u64().unwrap_or_default();
             entity["data"]["budget"] = json!(if estimate > 120 { "over" } else { "within" });
@@ -134,12 +134,12 @@ fn budget() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_mcp::main(defaults().after(PASS_LIST, [offered()]).after(PASS_ENTITIES, [budget()]))
+    projections_extractor_mcp::main(defaults().after(STAGE_LIST, [offered()]).after(STAGE_ENTITIES, [budget()]))
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes these passes on top of the default and runs them against the
+test: it composes these stages on top of the default and runs them against the
 built-in's fixture server, checking that the destructive tool is left out, that
 each declaration says its budget, and that every other declaration the built-in
 draws is there, unchanged but for that, with the same metadata.

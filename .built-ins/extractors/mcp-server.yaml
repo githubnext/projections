@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/mcp-server:
     library: [packages/extractors/mcp]
     entry: [packages/extractors/mcp-server/src/lib.rs]

@@ -1,9 +1,9 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's package conventions composed on top
-//! of the built-in's default composition, through the public library alone, without changing the built-in. Its passes
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's package conventions composed on top
+//! of the built-in's default composition, through the public library alone, without changing the built-in. Its stages
 //! are the example the README's "Extending" section shows.
 
 use projections_extractor_sdk::{repository_files, testing};
-use projections_extractor_swift_packages::{PASS_GRAPH, PASS_PINS, Pass, Passes, TARGET, defaults, extract, target_id};
+use projections_extractor_swift_packages::{Pipeline, STAGE_GRAPH, STAGE_PINS, Stage, TARGET, defaults, extract, target_id};
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
 
@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 const LAYERS: [(&str, &str); 3] = [("Core", "core"), ("UI", "interface"), ("CLI", "application")];
 
 /// The team's first convention: test targets aren't part of what the package ships.
-fn shipped() -> Pass {
-    Pass::new("shipped", |dependencies| {
+fn shipped() -> Stage {
+    Stage::new("shipped", |dependencies| {
         for package in &mut dependencies.packages {
             package.manifest.targets.retain(|target| target.kind != "test");
         }
@@ -22,8 +22,8 @@ fn shipped() -> Pass {
 
 /// The team's second convention: each target is in the layer its name's suffix says, drawn as a `layer:` entity of the
 /// team's own beside the built-in's `swiftpm:` ones.
-fn layers() -> Pass {
-    Pass::new("layers", |dependencies| {
+fn layers() -> Stage {
+    Stage::new("layers", |dependencies| {
         let mut members = Vec::new();
         for package in &dependencies.packages {
             for target in &package.manifest.targets {
@@ -43,8 +43,8 @@ fn layers() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults().before(PASS_GRAPH, [shipped()]).after(PASS_GRAPH, [layers()])
+fn compose() -> Pipeline {
+    defaults().before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [layers()])
 }
 
 /// The built-in's Harbor fixture: a package, a local package it depends on, and its `Package.resolved`.
@@ -55,11 +55,11 @@ fn fixtures() -> PathBuf {
         .unwrap()
 }
 
-fn extraction(passes: Passes) -> anyhow::Result<Value> {
+fn extraction(pipeline: Pipeline) -> anyhow::Result<Value> {
     let root = fixtures();
     let definition = json!({"id": "swift", "extractor": "swift-package-dependencies", "inputs": {"root": "harbor"}});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes))
+    testing::extract(&cx, |cx| extract(cx, pipeline))
 }
 
 /// The extraction's entities or relationships, by ID.
@@ -111,9 +111,9 @@ fn a_teams_package_conventions_compose_on_the_default() {
 fn a_composition_naming_a_pass_it_lacks_fails() {
     let error = format!(
         "{:#}",
-        extraction(defaults().without(PASS_PINS).after(PASS_PINS, [layers()])).unwrap_err()
+        extraction(defaults().without(STAGE_PINS).after(STAGE_PINS, [layers()])).unwrap_err()
     );
-    assert!(error.contains("a pass after `pins`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `pins`, which it doesn't have"), "{error}");
     assert!(error.contains("packages, graph, limitations"), "{error}");
 }
 
@@ -123,27 +123,27 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
         "{:#}",
         extraction(
             defaults()
-                .before("packages", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
-                .without(PASS_PINS)
-                .after(PASS_PINS, [layers()])
+                .before("packages", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+                .without(STAGE_PINS)
+                .after(STAGE_PINS, [layers()])
         )
         .unwrap_err()
     );
-    assert!(error.contains("a pass after `pins`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `pins`, which it doesn't have"), "{error}");
 }
 
 #[test]
 fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
     let error = format!("{:#}", extraction(composition()).unwrap_err());
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

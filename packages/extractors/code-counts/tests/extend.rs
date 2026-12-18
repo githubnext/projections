@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's conventions composed on top of the
-//! built-in's default composition, through the public library alone, without changing the built-in. Its passes are the
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's conventions composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its stages are the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_code_counts::{PASS_FILES, PASS_LANGUAGES, Pass, Passes, defaults, extract};
+use projections_extractor_code_counts::{Pipeline, STAGE_FILES, STAGE_LANGUAGES, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -45,16 +45,16 @@ fn generated(path: &str) -> bool {
 }
 
 /// The team's third-party sources are copied in, not written here, so they aren't counted.
-fn without_third_party() -> Pass {
-    Pass::new("without-third-party", |statistics| {
+fn without_third_party() -> Stage {
+    Stage::new("without-third-party", |statistics| {
         statistics.files.retain(|file| !file.path.starts_with("third_party/"));
         Ok(())
     })
 }
 
 /// Each language's generated files and code are counted separately, as its tests are: a subset of its totals.
-fn generated_code() -> Pass {
-    Pass::new("generated-code", |statistics| {
+fn generated_code() -> Stage {
+    Stage::new("generated-code", |statistics| {
         for tally in statistics.languages.values_mut() {
             tally.data.insert("generatedFiles".into(), 0.into());
             tally.data.insert("generatedCode".into(), 0.into());
@@ -71,14 +71,14 @@ fn generated_code() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
+fn compose() -> Pipeline {
     defaults()
-        .after(PASS_FILES, [without_third_party()])
-        .after(PASS_LANGUAGES, [generated_code()])
+        .after(STAGE_FILES, [without_third_party()])
+        .after(STAGE_LANGUAGES, [generated_code()])
 }
 
-/// The extraction `passes` make of the team's repository.
-fn collect(passes: Passes) -> anyhow::Result<Value> {
+/// The extraction `pipeline` make of the team's repository.
+fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
     let root = tempfile::tempdir().unwrap();
     for (path, text) in FILES {
         let full = root.path().join(path);
@@ -87,7 +87,7 @@ fn collect(passes: Passes) -> anyhow::Result<Value> {
     }
     let definition = json!({"id": "statistics", "extractor": "code-statistics", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes))
+    testing::extract(&cx, |cx| extract(cx, pipeline))
 }
 
 fn by_id(extraction: &Value) -> Map<String, Value> {
@@ -144,7 +144,7 @@ fn a_teams_conventions_compose_on_the_built_in() {
 fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
     let error = collect(defaults().after("generated", [generated_code()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass after `generated`") && error.contains("options, files, counts, languages, entities"),
+        error.contains("a stage after `generated`") && error.contains("options, files, counts, languages, entities"),
         "{error}"
     );
 }
@@ -153,26 +153,26 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
 fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
     let error = collect(
         defaults()
-            .before("options", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before("options", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
             .after("generated", [generated_code()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass after `generated`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `generated`, which it doesn't have"), "{error}");
 }
 
 #[test]
 fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
     let error = collect(composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

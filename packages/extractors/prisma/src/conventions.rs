@@ -3,14 +3,14 @@
 //! team's own, so its conventions live in documentation comments: `/// @pii` above a field, `/// @owner payments`
 //! above a model.
 //!
-//! Each convention builds a pass that this library exports ([`tag`], [`hook`]), so a team that outgrows one moves it
-//! into a custom extractor of its own without changing the extraction. [`PASS_CONVENTIONS`](crate::PASS_CONVENTIONS),
+//! Each convention builds a stage that this library exports ([`tag`], [`hook`]), so a team that outgrows one moves it
+//! into a custom extractor of its own without changing the extraction. [`STAGE_CONVENTIONS`](crate::STAGE_CONVENTIONS),
 //! in the default composition, runs the definition's.
 
 use crate::extract::{column_id, enum_id, table_id};
 use crate::model::{Kind as FieldKind, Model, ModelField, Schema};
 use crate::parse::{Arity, Span};
-use crate::{Database, Pass};
+use crate::{Database, Stage};
 use anyhow::{Result, anyhow};
 use projections_extractor_conventions::constants::FIELDS;
 use projections_extractor_conventions::fields::{self, Field, Kind, Source, Spec};
@@ -66,8 +66,8 @@ const MODEL_FACT: &str = "prisma.model";
 const FIELD_FACT: &str = "prisma.field";
 const ENUM_FACT: &str = "prisma.enum";
 
-/// The prefix of the name of the pass each field convention builds.
-const PASS_PREFIX: &str = "conventions.fields.";
+/// The prefix of the name of the stage each field convention builds.
+const STAGE_PREFIX: &str = "conventions.fields.";
 
 fn record(fields: &[(&str, Ty)]) -> Ty {
     Ty::Record(fields.iter().map(|(name, ty)| ((*name).to_owned(), ty.clone())).collect())
@@ -160,23 +160,23 @@ pub fn check(inputs: &Value) -> Result<(), Problems> {
     read(inputs).map(|_| ())
 }
 
-/// The pass the field convention `field` builds, named `conventions.fields.<key>`.
-pub fn pass(field: Field) -> Pass {
-    let name = format!("{PASS_PREFIX}{}", field.key);
-    Pass::new(&name, move |database| apply(&[&field], database))
+/// The stage the field convention `field` builds, named `conventions.fields.<key>`.
+pub fn stage(field: Field) -> Stage {
+    let name = format!("{STAGE_PREFIX}{}", field.key);
+    Stage::new(&name, move |database| apply(&[&field], database))
 }
 
-/// The pass of a tier 1 convention: `key` is the documentation tag `tag` (without its `@`) on items of the kinds `on`:
+/// The stage of a tier 1 convention: `key` is the documentation tag `tag` (without its `@`) on items of the kinds `on`:
 /// `true` for the tag alone, its text when it has one.
-pub fn tag(key: &str, on: &[&str], tag: &str) -> Pass {
-    pass(Field::tag(key, on, tag))
+pub fn tag(key: &str, on: &[&str], tag: &str) -> Stage {
+    stage(Field::tag(key, on, tag))
 }
 
-/// The pass of a tier 2 convention: `key` is the CEL hook `source`'s value on items of the kinds `on`, left out where
+/// The stage of a tier 2 convention: `key` is the CEL hook `source`'s value on items of the kinds `on`, left out where
 /// it is null. `Err` names what's wrong with the hook.
-pub fn hook(key: &str, on: &[&str], source: &str) -> Result<Pass, Problems> {
+pub fn hook(key: &str, on: &[&str], source: &str) -> Result<Stage, Problems> {
     let environment = Environment::new();
-    Field::hook(key, on, source, &spec(&environment)).map(pass)
+    Field::hook(key, on, source, &spec(&environment)).map(stage)
 }
 
 /// The conventions pass of the default composition: the definition's conventions, read again and each applied.

@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/go-orm-schema:
     library: [packages/extractors/go-orm]
     entry: [packages/extractors/go-orm-schema/src/lib.rs]

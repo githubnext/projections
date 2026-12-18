@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's dependency conventions composed on
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's dependency conventions composed on
 //! top of the built-in's default composition, through the public library alone, without changing the built-in. Its
-//! passes are the example the README's "Extending" section shows.
+//! stages are the example the README's "Extending" section shows.
 
-use projections_extractor_cargo_packages::{PACKAGE, PASS_GRAPH, PASS_PACKAGES, Pass, Passes, defaults, extract};
+use projections_extractor_cargo_packages::{PACKAGE, Pipeline, STAGE_GRAPH, STAGE_PACKAGES, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 
@@ -10,8 +10,8 @@ use serde_json::{Map, Value, json};
 const HOUSE: &str = "sparse+https://crates.acme.example/";
 
 /// The team's first convention: the workspace's `xtask` crate builds it, and isn't part of what it ships.
-fn shipped() -> Pass {
-    Pass::new("shipped", |dependencies| {
+fn shipped() -> Stage {
+    Stage::new("shipped", |dependencies| {
         dependencies.packages.retain(|package| package.name != "xtask");
         Ok(())
     })
@@ -19,8 +19,8 @@ fn shipped() -> Pass {
 
 /// The team's second convention: a crate from its own registry is its own, drawn as published by a `registry:` entity of
 /// the team's beside the built-in's `cargo:` ones.
-fn house() -> Pass {
-    Pass::new("house", |dependencies| {
+fn house() -> Stage {
+    Stage::new("house", |dependencies| {
         let ours: Vec<String> = dependencies
             .packages
             .iter()
@@ -41,8 +41,8 @@ fn house() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults().before(PASS_GRAPH, [shipped()]).after(PASS_GRAPH, [house()])
+fn compose() -> Pipeline {
+    defaults().before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [house()])
 }
 
 /// The metadata of a workspace with an application, an `xtask` crate, a crate from the team's registry and one from
@@ -78,13 +78,13 @@ fn metadata() -> Value {
     })
 }
 
-fn extraction(passes: Passes) -> anyhow::Result<Value> {
+fn extraction(pipeline: Pipeline) -> anyhow::Result<Value> {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
     std::fs::write(root.join("metadata.json"), metadata().to_string()).unwrap();
     let definition = json!({"id": "deps", "extractor": "cargo-dependencies", "inputs": {"metadataPath": "metadata.json"}});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes))
+    testing::extract(&cx, |cx| extract(cx, pipeline))
 }
 
 /// The extraction's entities or relationships, by ID.
@@ -138,9 +138,9 @@ fn a_teams_dependency_conventions_compose_on_the_default() {
 fn a_composition_naming_a_pass_it_lacks_fails() {
     let error = format!(
         "{:#}",
-        extraction(defaults().without(PASS_PACKAGES).after(PASS_PACKAGES, [house()])).unwrap_err()
+        extraction(defaults().without(STAGE_PACKAGES).after(STAGE_PACKAGES, [house()])).unwrap_err()
     );
-    assert!(error.contains("a pass after `packages`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `packages`, which it doesn't have"), "{error}");
     assert!(error.contains("metadata, graph"), "{error}");
 }
 
@@ -150,27 +150,27 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
         "{:#}",
         extraction(
             defaults()
-                .before("metadata", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
-                .without(PASS_PACKAGES)
-                .after(PASS_PACKAGES, [house()])
+                .before("metadata", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+                .without(STAGE_PACKAGES)
+                .after(STAGE_PACKAGES, [house()])
         )
         .unwrap_err()
     );
-    assert!(error.contains("a pass after `packages`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `packages`, which it doesn't have"), "{error}");
 }
 
 #[test]
 fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
     let error = format!("{:#}", extraction(composition()).unwrap_err());
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

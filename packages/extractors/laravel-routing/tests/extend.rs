@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's routing conventions composed on
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's routing conventions composed on
 //! top of the built-in's default composition, through the public library alone, without changing the built-in. Its
 //! macros are the example the README's "Extending" section shows.
 
-use projections_extractor_laravel_routing::{Macro, PASS_READ, Pass, Passes, defaults, extract};
+use projections_extractor_laravel_routing::{Macro, Pipeline, STAGE_READ, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -24,8 +24,8 @@ Route::middleware('auth')->group(function () {
 
 /// The team's macros: `Route::healthCheck()` is the health route every service has, and
 /// `Route::tenantResource($name, $controller)` an API resource under the tenant's prefix, through its middleware.
-fn macros() -> Pass {
-    Pass::new("macros", |routing| {
+fn macros() -> Stage {
+    Stage::new("macros", |routing| {
         routing.macros.define(
             "healthCheck",
             Macro::new(|_| Ok("Route::get('/up', \\App\\Http\\Controllers\\HealthController::class)->name('health');".into())),
@@ -44,8 +44,8 @@ fn macros() -> Pass {
 }
 
 /// The team's routes under `/_debug` are local tooling, not its API.
-fn without_debug() -> Pass {
-    Pass::new("without-debug", |routing| {
+fn without_debug() -> Stage {
+    Stage::new("without-debug", |routing| {
         for application in &mut routing.applications {
             application.routes.retain(|route| !route.path.starts_with("/_debug/"));
         }
@@ -54,19 +54,19 @@ fn without_debug() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults().before(PASS_READ, [macros()]).after(PASS_READ, [without_debug()])
+fn compose() -> Pipeline {
+    defaults().before(STAGE_READ, [macros()]).after(STAGE_READ, [without_debug()])
 }
 
-/// The entities `passes` draw of an application whose `routes/web.php` is `web`, by ID.
-fn entities(passes: Passes, web: &str) -> Map<String, Value> {
+/// The entities `pipeline` draw of an application whose `routes/web.php` is `web`, by ID.
+fn entities(pipeline: Pipeline, web: &str) -> Map<String, Value> {
     let root = tempfile::tempdir().unwrap();
     fs::create_dir_all(root.path().join("routes")).unwrap();
     fs::write(root.path().join("composer.json"), r#"{"require": {"laravel/framework": "^11.0"}}"#).unwrap();
     fs::write(root.path().join("routes/web.php"), web).unwrap();
     let definition = json!({"id": "routes", "extractor": "laravel-routes", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    let extraction = testing::extract(&cx, |cx| extract(cx, passes)).unwrap();
+    let extraction = testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap();
     extraction["entities"]
         .as_array()
         .unwrap()
@@ -124,11 +124,11 @@ fn a_teams_routing_conventions_compose_on_the_default() {
 #[test]
 fn a_macro_that_cant_expand_is_listed_at_its_call() {
     let web = "<?php\nRoute::healthCheck();\nRoute::tenantResource('invoices');\nRoute::healthCheck()->name('up');\nRoute::broken();\n";
-    let broken = Pass::new("broken", |routing| {
+    let broken = Stage::new("broken", |routing| {
         routing.macros.define("broken", Macro::new(|_| Ok("Route::get('/a', ".into())));
         Ok(())
     });
-    let extended = entities(compose().before(PASS_READ, [broken]), web);
+    let extended = entities(compose().before(STAGE_READ, [broken]), web);
     let reasons: Vec<(u64, &str)> = extended
         .values()
         .filter(|entity| entity["kind"] == "unresolved")
@@ -170,7 +170,7 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("routes", [macros()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass after `routes`") && error.contains("applications, read, entities"),
+        error.contains("a stage after `routes`") && error.contains("applications, read, entities"),
         "{error}"
     );
 }
@@ -183,19 +183,19 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
     let error = extract(
         &cx,
         defaults()
-            .before("applications", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before("applications", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
             .after("routes", [macros()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass after `routes`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `routes`, which it doesn't have"), "{error}");
 }
 
 #[test]
 fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
@@ -205,7 +205,7 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

@@ -72,6 +72,6 @@ func (r *routes) pass(call *ast.CallExpr, callee *types.Func, signature *types.S
 			r.f.dispatched = append(r.f.dispatched, dispatch{callee.Origin(), i, value})
 			continue
 		}
-		flow(r.f.varAlias(origin.Params().At(i)), value)
+		cx(r.f.varAlias(origin.Params().At(i)), value)
 	}
 }

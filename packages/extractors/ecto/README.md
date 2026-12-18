@@ -13,12 +13,12 @@ this crate's default composition:
 projections_extractor_ecto::extract(cx, projections_extractor_ecto::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_ecto::main(defaults().before(PASS_SCHEMAS, [macros()]))
+    projections_extractor_ecto::main(defaults().before(STAGE_SCHEMAS, [macros()]))
 }
 ```
 
@@ -58,37 +58,37 @@ reads Ecto the macro stands for, at the macro's line; `Reader::statement` reads
 one statement as the DSL does; a macro can also push `Column`s and
 `Association`s itself.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Database` passes share: the extractor's
+A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the `dsl`, the parsed `sources`, the `schemas` read, the
 `migrations` applied and their files, what was `skipped`, and the `entities`,
 `relationships` and more `metadata`. `defaults()` is, in order:
 
-| Pass         | What it does                                                                                                   |
+| Stage        | What it does                                                                                                   |
 | ------------ | -------------------------------------------------------------------------------------------------------------- |
 | `files`      | Reads the selected sources that declare a schema, and those in `lib` that define a `__using__` macro.          |
 | `schemas`    | Reads the schema modules they declare, their blocks with `Database::dsl`.                                      |
 | `migrations` | Applies the migrations (`inputs.migrations`, else every `priv/<repo>/migrations`), in their timestamps' order. |
 | `entities`   | Draws each table, its columns, keys and indexes, and the foreign keys between them.                            |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have, or has two passes with one name,
-fails, naming the passes it has. Define schema macros before `schemas`; change
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Define schema macros before `schemas`; change
 the schemas read after it, or the entities after `entities`.
 
 ## Extending
 
-A team's field macros are macros of its own in the DSL. This pass teaches the
+A team's field macros are macros of its own in the DSL. This stage teaches the
 reader two: `money :name` stores an amount and its currency in two columns, and
 `soft_delete()` adds the `deleted_at` column every soft-deleted table has.
 Without them both are listed in the table's `data.unread`:
 
 ```rust
-use projections_extractor_ecto::{Arg, Macro, PASS_SCHEMAS, Pass, defaults};
+use projections_extractor_ecto::{Arg, Macro, STAGE_SCHEMAS, Stage, defaults};
 
-fn macros() -> Pass {
-    Pass::new("macros", |database| {
+fn macros() -> Stage {
+    Stage::new("macros", |database| {
         database.dsl.define(
             "money",
             Macro::new(|reader, schema, call, within| {
@@ -113,7 +113,7 @@ fn macros() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_ecto::main(defaults().before(PASS_SCHEMAS, [macros()]))
+    projections_extractor_ecto::main(defaults().before(STAGE_SCHEMAS, [macros()]))
 }
 ```
 

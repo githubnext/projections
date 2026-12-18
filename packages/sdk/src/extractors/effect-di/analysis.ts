@@ -63,7 +63,7 @@ export interface Root {
   readonly runs: Provision
 }
 
-/** What effect-di reads from a project once per run, before any pass draws it. */
+/** What effect-di reads from a project once per run, before any stage draws it. */
 export interface Analysis {
   /** The project's own TypeScript compiler, which every node, type and checker here comes from. */
   readonly compiler: typeof TypeScript
@@ -102,7 +102,7 @@ function configured(context: ExtractorContext, options: Options): ExtractorConte
 /**
  * Read the project's Layer types and recognizable composition sites without loading its application, with the
  * configuration `options` names. Analyses and runs take turns, each with its project's own compiler (`compiler`): use
- * the facts in a pass, and don't start another analysis from one.
+ * the facts in a stage, and don't start another analysis from one.
  */
 export function analyze(context: ExtractorContext, options: Options = effectOptions(context)): Promise<Analysis> {
   return inTurn(() => analyzeNow(configured(context, options), options))

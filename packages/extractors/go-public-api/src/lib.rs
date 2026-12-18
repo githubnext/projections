@@ -1,7 +1,7 @@
 //! Go public API from go/types: every exported package-level declaration of the importable matched packages, with
 //! method sets and selectable fields, and the contract facts apidiff's compatibility rules inspect.
 //!
-//! The built-in is composable (see docs/design/decomposable-built-ins.md): everything it extracts is the Go SDK's public
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the Go SDK's public
 //! `publicapi` package, and the program it runs, `cmd/go-public-api` in the Go SDK module, is that package's default
 //! composition, `publicapi.Main(publicapi.Default)`. This crate only describes it and starts that program with the
 //! project's own Go toolchain, passing it the extractor request, as the runner passes one to a custom extractor that

@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a project's own migration operation composed
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a project's own migration operation composed
 //! on top of the built-in's default composition, through the public library alone, without changing the built-in. Its
-//! pass is the example the README's "Extending" section shows.
+//! stage is the example the README's "Extending" section shows.
 
-use projections_extractor_django::{Operation, PASS_MIGRATIONS, PASS_STATE, Pass, Passes, defaults, extract};
+use projections_extractor_django::{Operation, Pipeline, STAGE_MIGRATIONS, STAGE_STATE, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -37,8 +37,8 @@ class Migration(migrations.Migration):
 
 /// The project's operation: `CreateAuditTrigger('model')` installs a trigger that records who last changed a row, in
 /// the `changed_by` column it adds.
-fn audit() -> Pass {
-    Pass::new("audit", |database| {
+fn audit() -> Stage {
+    Stage::new("audit", |database| {
         database.operations.define(
             "shop.migrations.operations.CreateAuditTrigger",
             Operation::new(|state, op| {
@@ -56,8 +56,8 @@ fn audit() -> Pass {
 }
 
 /// The operation on top of the built-in.
-fn compose() -> Passes {
-    defaults().before(PASS_STATE, [audit()])
+fn compose() -> Pipeline {
+    defaults().before(STAGE_STATE, [audit()])
 }
 
 fn write(root: &Path, path: &str, text: &str) {
@@ -66,8 +66,8 @@ fn write(root: &Path, path: &str, text: &str) {
     fs::write(path, text).unwrap();
 }
 
-/// The extraction `passes` make of the ledger app.
-fn extraction(passes: Passes) -> Value {
+/// The extraction `pipeline` make of the ledger app.
+fn extraction(pipeline: Pipeline) -> Value {
     let root = tempfile::tempdir().unwrap();
     let root = root.path().canonicalize().unwrap();
     write(&root, "ledger/migrations/__init__.py", "");
@@ -75,7 +75,7 @@ fn extraction(passes: Passes) -> Value {
     write(&root, "ledger/migrations/0002_audit.py", AUDIT);
     let definition = json!({"id": "database", "extractor": "django-migrations", "inputs": {}});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
 }
 
 /// The entities by ID.
@@ -117,7 +117,7 @@ fn a_projects_own_operation_composes_on_the_default() {
 
 #[test]
 fn an_operation_that_stands_for_unreadable_python_fails_naming_it() {
-    let broken = Pass::new("broken", |database| {
+    let broken = Stage::new("broken", |database| {
         database.operations.define(
             "shop.migrations.operations.CreateAuditTrigger",
             Operation::new(|state, op| op.expand(state, "migrations.AddField(")),
@@ -133,7 +133,7 @@ fn an_operation_that_stands_for_unreadable_python_fails_naming_it() {
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
     let error = format!(
         "{:#}",
-        testing::extract(&cx, |cx| extract(cx, defaults().before(PASS_STATE, [broken]))).unwrap_err()
+        testing::extract(&cx, |cx| extract(cx, defaults().before(STAGE_STATE, [broken]))).unwrap_err()
     );
     assert!(error.contains("ledger/migrations/0002_audit.py"), "{error}");
 }
@@ -145,7 +145,7 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("operations", [audit()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass after `operations`") && error.contains("files, migrations, state, entities"),
+        error.contains("a stage after `operations`") && error.contains("files, migrations, state, entities"),
         "{error}"
     );
 }
@@ -158,19 +158,19 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
     let error = extract(
         &cx,
         defaults()
-            .before("files", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before("files", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
             .after("operations", [audit()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass after `operations`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `operations`, which it doesn't have"), "{error}");
 }
 
 #[test]
 fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
@@ -180,7 +180,7 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }
@@ -191,7 +191,7 @@ const LOCAL: &str = "from django.db import migrations, models
 
 class AddField(migrations.operations.base.Operation):
     def state_forwards(self, app_label, state):
-        pass
+        stage
 
 
 class Migration(migrations.Migration):
@@ -218,17 +218,17 @@ fn a_migrations_own_class_named_like_djangos_stays_opaque() {
     assert!(!entities(&extraction).keys().any(|id| id.ends_with("/note")));
 }
 
-/// The reader's parsed migrations are the core's to reuse: a pass after `migrations` that changes them orders them
+/// The reader's parsed migrations are the core's to reuse: a stage after `migrations` that changes them orders them
 /// again with the same orderer.
 #[test]
 fn a_pass_reorders_the_migrations_with_the_public_orderer() {
-    let reorder = Pass::new("reorder", |database| {
+    let reorder = Stage::new("reorder", |database| {
         let mut read = std::mem::take(&mut database.migrations);
         read.reverse();
         database.migrations = projections_extractor_django::migrations::order(read, &mut database.notes)?;
         Ok(())
     });
     let built_in = extraction(compose());
-    let reordered = extraction(compose().after(PASS_MIGRATIONS, [reorder]));
+    let reordered = extraction(compose().after(STAGE_MIGRATIONS, [reorder]));
     assert_eq!(reordered, built_in);
 }

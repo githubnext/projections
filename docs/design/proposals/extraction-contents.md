@@ -22,13 +22,13 @@ can do: trust, sandboxed comparators and renderers, verified artifacts. It says
 nothing about what an extraction may contain. Each extractor decides for itself,
 and five different rules have grown up:
 
-| Rule                      | Where                                                                                                                                                                                                                                           |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tool-marked sensitivity   | `terraform-plan` (`src/sensitive.rs`) replaces values Terraform marks sensitive, and any other string that contains one, because sensitivity is lost when a value is copied through some attributes.                                            |
-| Allowlist                 | `github-actions-jobs` copies no `env` values, secrets, `with:` inputs or shell commands. `workspace-dependencies` keeps only the scheme and host of a registry URL, and a fingerprint instead of the integrity hash.                            |
-| Name heuristic            | `terraform-configuration` (`sensitive_name`, public and replaceable by a pass) and `azure-what-if` (its own private `sensitive_name`, with a different list of exceptions) replace values under secret-sounding names with `(sensitive value)`. |
-| URL credentials           | `dotnet-support` strips the user information from URLs in a failed tool's output (`without_credentials`); `go-request-flows` keeps only a URL's host.                                                                                           |
-| The user's responsibility | `command-output` documents "never print secrets".                                                                                                                                                                                               |
+| Rule                      | Where                                                                                                                                                                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tool-marked sensitivity   | `terraform-plan` (`src/sensitive.rs`) replaces values Terraform marks sensitive, and any other string that contains one, because sensitivity is lost when a value is copied through some attributes.                                             |
+| Allowlist                 | `github-actions-jobs` copies no `env` values, secrets, `with:` inputs or shell commands. `workspace-dependencies` keeps only the scheme and host of a registry URL, and a fingerprint instead of the integrity hash.                             |
+| Name heuristic            | `terraform-configuration` (`sensitive_name`, public and replaceable by a stage) and `azure-what-if` (its own private `sensitive_name`, with a different list of exceptions) replace values under secret-sounding names with `(sensitive value)`. |
+| URL credentials           | `dotnet-support` strips the user information from URLs in a failed tool's output (`without_credentials`); `go-request-flows` keeps only a URL's host.                                                                                            |
+| The user's responsibility | `command-output` documents "never print secrets".                                                                                                                                                                                                |
 
 The open pull request
 [#1157](https://github.com/githubnext/projections/pull/1157)
@@ -94,10 +94,10 @@ surface above that shows diagnostics.
    outside the revision being reviewed.
 3. **One shared, composable redaction utility** in the SDKs holds the name rule,
    credential patterns, the placeholder and the values known to be sensitive.
-   Built-ins and custom extractors share it, and a team extends it with a pass,
+   Built-ins and custom extractors share it, and a team extends it with a stage,
    as for every built-in
-   ([decomposable built-ins](../decomposable-built-ins.md)). Masking is the
-   backstop where an allowlist isn't feasible, never a grant.
+   ([built-ins from public parts](../built-ins-from-public-parts.md)). Masking
+   is the backstop where an allowlist isn't feasible, never a grant.
 4. **It's enforced.** Each built-in's tests show what it does emit and what it
    withholds, with canary values planted in its fixtures, its environment and
    its tools, and those tests' results are recorded.
@@ -153,7 +153,7 @@ For each fact an extractor could emit, the first rule that decides wins:
 2. **Known sensitive: withheld.** A value a tool marks sensitive, a value under
    a secret-sounding name, credentials in a URL, a payload that holds secrets by
    type and a value of the environment's secrets are withheld, whatever its
-   origin, whatever is granted, and whatever a pass says about names.
+   origin, whatever is granted, and whatever a stage says about names.
 3. **Typed, or a reviewed structural fact: emitted.** Typed fields, and the
    structural facts each built-in documents (names, kinds, relationships,
    counts), with their constraints and what an unknown variant becomes.
@@ -242,11 +242,11 @@ pub fn reference(text: &str) -> bool;
 ```
 
 `Context::redaction()` returns the run's `Redaction`, holding the run's `Marks`.
-A pass can add rules and marks; it can't remove either, because the marks are
+A stage can add rules and marks; it can't remove either, because the marks are
 shared and the boundary below reads them from the context, not from whatever
-`Redaction` a pass holds. Decomposed built-ins whose helper runs before their
-passes (`spring-beans` analyses the application before it composes) take the
-context's `Redaction` into their pass state when they're built.
+`Redaction` a stage holds. Built-ins whose helper runs before their stages
+(`spring-beans` analyses the application before it composes) take the context's
+`Redaction` into their stage state when they're built.
 
 ### The name rule
 
@@ -291,20 +291,20 @@ marked `1` never blanks every port. That's the one exception to "wherever it
 appears", and the canary check plants a short canary to show the whole-value
 case works.
 
-### Extending it with a pass
+### Extending it with a stage
 
-Each built-in keeps its `Redaction` in the state its passes share
+Each built-in keeps its `Redaction` in the state its stages share
 (`terraform-configuration`'s `Database`, a schema's `Schema`), where
-`terraform-configuration` has `Database::secret` today. A team's pass before the
-reading pass extends it:
+`terraform-configuration` has `Database::secret` today. A team's stage before
+the reading pass extends it:
 
 ```rust
-use projections_extractor_terraform_configuration::{PASS_CONFIGURATION, Pass, defaults};
+use projections_extractor_terraform_configuration::{STAGE_CONFIGURATION, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
     // At Example Freight, `*_dsn` holds a password, `token_bucket_*` sizes a rate limiter, and the billing service's
     // DSNs look like `billing://<account>/<secret>`.
-    let house = Pass::new("house secrets", |database| {
+    let house = Stage::new("house secrets", |database| {
         database.redaction = database
             .redaction
             .clone()
@@ -323,16 +323,16 @@ fn main() -> std::process::ExitCode {
             }));
         Ok(())
     });
-    projections_extractor_terraform_configuration::main(defaults().before(PASS_CONFIGURATION, [house]))
+    projections_extractor_terraform_configuration::main(defaults().before(STAGE_CONFIGURATION, [house]))
 }
 ```
 
-The pass's `Some(false)` for `token_bucket_secret` shows its value unless that
+The stage's `Some(false)` for `token_bucket_secret` shows its value unless that
 value is marked or looks like a credential. `Database::secret` stays as a
 deprecated alias for one release: a rule set there becomes a name rule.
 
-Each decomposed built-in's README gets a line in its "Extending" section, and
-its conformance test composes a house rule like this one.
+Each built-in's README gets a line in its "Extending" section, and its
+conformance test composes a house rule like this one.
 
 ### TypeScript, Go and Python
 
@@ -354,7 +354,7 @@ Names alone don't keep them consistent, so a shared file of behavioral cases,
 `packages/schemas/fixtures/redaction.json` (names, literals, texts, URLs, JSON
 values and marks, each with its expected output), is run by every SDK's tests,
 the way `extractor-helpers.json` is today. An SDK ships its utility only once it
-passes every case.
+stages every case.
 
 Helpers in other languages (the .NET, Java, Python and Node helpers that run an
 application) don't redact. They select structural facts, report marks, and leave
@@ -405,7 +405,7 @@ The SDK's `main` and `serve` apply it, so no extractor has to remember:
   extraction fails with `SENSITIVE_IDENTITY`, naming the field path, never the
   value. A built-in builds IDs from selected facts, with credentials already
   stripped, so this only catches a bug.
-- **Stderr and the log** pass through `text()` with all marks on the way out.
+- **Stderr and the log** stage through `text()` with all marks on the way out.
 - **The CLI's own surfaces** follow the same shape: the `--json` error document,
   the viewer's jobs API, MCP tool results and prepare-step failures carry the
   envelope by default and redacted payload only with `--diagnostics full`. A
@@ -649,7 +649,7 @@ A declared test isn't the same as a test that ran, so the check has two parts.
 built-in names its tests and kinds and that the tests exist. After a pull
 request's suites finish, a CI job compares that commit's own test evidence with
 the declarations and fails when a declared canary test didn't run or didn't
-pass, so a new or renamed test counts from the pull request that adds it.
+stage, so a new or renamed test counts from the pull request that adds it.
 Separately, a scheduled job watches `main`'s recent runs and opens an issue when
 a native suite stops running its canaries. Tests that need a toolchain
 (`application`, real Terraform or `dotnet`) run in the native suites that pin
@@ -706,7 +706,7 @@ claim, once `canaries-pending` is empty, and the custom extractor check.
 > | Surface              | Author and operator responsibility                                                                                                                                         |
 > | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 > | Grants               | Grant a request only where the projection's readers may see those values. Keep CI grants in a repository variable, not in the workflow file.                               |
-> | Names of secrets     | If your secrets go by names or formats the shared rule doesn't recognize, extend it with a pass rather than relying on it.                                                 |
+> | Names of secrets     | If your secrets go by names or formats the shared rule doesn't recognize, extend it with a stage rather than relying on it.                                                |
 > | Custom extractors    | Use the SDK's `Redaction` for any value that isn't a typed field, never print outside values, and test with the SDK's canaries. `projections check`'s finding is advisory. |
 > | Declared environment | Declare only the variables an extractor needs. A declared `HOME` opens the credential files in it to the tools that read them.                                             |
 > | Debugging output     | `--diagnostics full` puts tools' redacted messages in saved output. Use it locally, and don't publish what it writes.                                                      |
@@ -722,7 +722,7 @@ declare `HOME` for their toolchain. The
 
 Every built-in extractor in `.built-ins/extractors/`, read from its code, and
 then re-read by an independent reviewer, whose corrections are folded in. The
-library a decomposed built-in composes is named where it differs. Severity:
+library a built-in composes is named where it differs. Severity:
 
 - **High**: can emit outside values that may be live secrets, in its extraction
   or diagnostics, with no allowlist or marking that excludes them, in its
@@ -763,7 +763,7 @@ library a decomposed built-in composes is named where it differs. Severity:
 | `nestjs-di`                                     | Modules, provider tokens (in IDs and labels), injection links                                                            | A typed allowlist; trust required; no environment by default; providers aren't instantiated (`preview`) | String tokens are copied into IDs; the application's errors reach diagnostics through its failure report                                           | Tokens checked against verbatim provenance before IDs are built; envelopes (TypeScript SDK) |
 | `swift-package-dependencies`                    | Package URLs, requirements, pins                                                                                         | None; `dump-package` is opt-in and needs trust and a declared environment                               | Package URLs keep their credentials, from `Package.swift`, `Package.resolved`, `manifestJsonPath` or an evaluated manifest                         | `without_credentials` on every location                                                     |
 | `cargo-dependencies`                            | Names, versions, `source` strings (in `data.source` and in item IDs)                                                     | None; its default definition passes `HOME` and `CARGO_HOME`                                             | Git sources keep their credentials, in IDs too; `cargo metadata` can report registries from the user's Cargo configuration, outside the repository | `without_credentials` on sources before IDs are built; registry names are typed fields      |
-| `terraform-modules` (`terraform-configuration`) | Arguments as written, variable defaults, module `source`                                                                 | Public name rule, replaceable by a pass; sensitive variables' defaults withheld                         | A module `source` (`git::https://user:token@…`) and URLs in other arguments keep their credentials                                                 | `Redaction`, keeping the pass; text rule                                                    |
+| `terraform-modules` (`terraform-configuration`) | Arguments as written, variable defaults, module `source`                                                                 | Public name rule, replaceable by a stage; sensitive variables' defaults withheld                        | A module `source` (`git::https://user:token@…`) and URLs in other arguments keep their credentials                                                 | `Redaction`, keeping the stage; text rule                                                   |
 | `bundler-dependencies`                          | Versions, `source` remotes, Git options                                                                                  | None                                                                                                    | Remotes keep their credentials                                                                                                                     | `without_credentials`                                                                       |
 | `composer-dependencies`                         | Requirements, versions, source and dist references                                                                       | None                                                                                                    | Source and dist URLs keep their credentials                                                                                                        | `without_credentials`                                                                       |
 | `mix-dependencies`                              | Requirements, versions, Git URLs                                                                                         | Unreadable code-written options are left out                                                            | Git URLs keep their credentials                                                                                                                    | `without_credentials`                                                                       |
@@ -815,8 +815,8 @@ its registries, never its credentials.
 
 ### Corrections from the second reading
 
-- `spring-di`'s default passes don't emit annotation attributes; only custom
-  passes can read them, as convention facts. Its row now lists qualifiers.
+- `spring-di`'s default stages don't emit annotation attributes; only custom
+  stages can read them, as convention facts. Its row now lists qualifiers.
 - `python-dependencies` drops index options, so `--extra-index-url` never
   reached `metadata.skipped`; `-e` and direct-URL requirements do.
 - `go-request-flows` was a false positive, above.
@@ -840,11 +840,11 @@ shared `json()` adopts.
 
 **Now, before it merges:**
 
-1. Make the rule replaceable by a pass. `sensitive_name` is private and
+1. Make the rule replaceable by a stage. `sensitive_name` is private and
    `values()` calls it directly, so a team can't add "our `*_dsn` variables hold
-   passwords" without forking, which the decomposable built-ins rule forbids.
-   Keep it on the state the passes share, as `terraform-configuration`'s
-   `Database::secret` does, so the switch to `Redaction` later is internal.
+   passwords" without forking, which the rule for built-ins forbids. Keep it on
+   the state the stages share, as `terraform-configuration`'s `Database::secret`
+   does, so the switch to `Redaction` later is internal.
 2. Keep `SENSITIVE` reading `(sensitive value)`, as it does.
 3. Grow the existing test (`no_secret_in_a_manifest_is_in_its_extraction`) into
    a canary test: plant values in a container's `args` after `--token`, in an
@@ -868,9 +868,9 @@ canaries.
 
 ## The runtime helpers' convention facts
 
-The planned decomposition of `django-schema` and `efcore-schema` moves their
+Giving `django-schema` and `efcore-schema` public parts, as planned, moves their
 helpers to writing **convention facts** (a model's bases, its `Meta` options, a
-property's value converter) for passes to draw from. The helpers run the
+property's value converter) for stages to draw from. The helpers run the
 application, so any value they read could come from configuration: a class
 attribute set from settings, a field option such as `key_id=settings.KMS_KEY`,
 an annotation's value. Under rule 1 the facts are an allowlist of structure:
@@ -1026,7 +1026,7 @@ the audit in the code (C).
 | Terraform's `configuration` includes references, not only literals                      | C    | Adopted: only a planned value equal to a `constant_value` without `references` counts                                                                                                                                                      |
 | What-if's `delta` is empty for `Create` and `NoChange`                                  | C    | Adopted, and tightened after the second Copilot review: every change type keeps paths and change classifications, and values need a template or parameters-file literal or a grant                                                         |
 | Framework reflection for .NET, Spring and Django is brittle                             | C    | Adopted: [running applications](#running-applications) uses an empty home, verbatim provenance and selection instead                                                                                                                       |
-| A pass could drop marks by replacing `Redaction`; no value-pattern hook                 | C    | Adopted: shared `Marks` read by the boundary; `with_text`                                                                                                                                                                                  |
+| A stage could drop marks by replacing `Redaction`; no value-pattern hook                | C    | Adopted: shared `Marks` read by the boundary; `with_text`                                                                                                                                                                                  |
 | Name rules must not override marks or credentials                                       | P    | Adopted: `Some(false)` answers only the name heuristic                                                                                                                                                                                     |
 | Borrowed results' lifetimes                                                             | P    | Adopted: tied to the input                                                                                                                                                                                                                 |
 | "Wherever it appears" contradicts the short-mark rule                                   | P    | Adopted: the exception is stated, and a short canary tests it                                                                                                                                                                              |

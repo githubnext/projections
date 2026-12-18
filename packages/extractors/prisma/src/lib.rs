@@ -3,20 +3,20 @@
 //! own Prisma Schema Language parser. Prisma publishes no stable programmatic API for its schema (its schema engine's
 //! WebAssembly interface changes without notice), and the schema language itself is a stable, documented format.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_FILES`] finds and reads the
-//! schema files, [`PASS_PARSE`] parses them into blocks, [`PASS_RESOLVE`] resolves the blocks into one data model,
-//! [`PASS_ENTITIES`] draws it and [`PASS_CONVENTIONS`] draws the definition's [`conventions`] on it. Each block, field
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] finds and reads the
+//! schema files, [`STAGE_PARSE`] parses them into blocks, [`STAGE_RESOLVE`] resolves the blocks into one data model,
+//! [`STAGE_ENTITIES`] draws it and [`STAGE_CONVENTIONS`] draws the definition's [`conventions`] on it. Each block, field
 //! and enum value keeps its documentation comments (`/// text`), where teams write their conventions, since Prisma
 //! accepts no attributes of their own. A team's conventions are data in the definition (tier 1), CEL hooks (tier 2) or
-//! passes of its own (tier 3): one after [`PASS_ENTITIES`] can read the model's docs and annotate the entities they
+//! stages of its own (tier 3): one after [`STAGE_ENTITIES`] can read the model's docs and annotate the entities they
 //! are drawn as ([`table_id`], [`column_id`], [`enum_id`]). [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_prisma::{PASS_ENTITIES, Pass, column_id, defaults};
+//! use projections_extractor_prisma::{STAGE_ENTITIES, Stage, column_id, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // `/// @pii` above a field marks its column as personal data.
-//!     let pii = Pass::new("pii", |database| {
+//!     let pii = Stage::new("pii", |database| {
 //!         let mut marked = Vec::new();
 //!         for model in &database.schema.models {
 //!             for field in model.fields.iter().filter(|field| field.is_column()) {
@@ -30,7 +30,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_prisma::main(defaults().after(PASS_ENTITIES, [pii]))
+//!     projections_extractor_prisma::main(defaults().after(STAGE_ENTITIES, [pii]))
 //! }
 //! ```
 
@@ -38,12 +38,12 @@ pub mod conventions;
 mod extract;
 mod model;
 mod parse;
-mod passes;
+mod pipeline;
 
 pub use extract::{column_id, database_type, enum_id, extraction, table_id};
 pub use model::{Enum, File, Index, IndexField, IndexKind, Kind, Model, ModelField, Relation, Schema, resolve};
 pub use parse::{Arg, Arity, Attribute, Block, BlockKind, EnumValue, Expr, Field, Span, TypeName, parse};
-pub use passes::{Databases, PASS_CONVENTIONS, PASS_ENTITIES, PASS_FILES, PASS_PARSE, PASS_RESOLVE, Pass, Passes, defaults};
+pub use pipeline::{Databases, Pipeline, STAGE_CONVENTIONS, STAGE_ENTITIES, STAGE_FILES, STAGE_PARSE, STAGE_RESOLVE, Stage, defaults};
 
 use anyhow::{Result, ensure};
 use projections_extractor_sdk::{Context, database_extraction, pre_exported_schema, strings};
@@ -112,31 +112,31 @@ pub fn schema_files(cx: &Context, files: &[String], definition: &Value) -> Resul
     Ok(result)
 }
 
-/// What passes share: the revision they read, its schema files, their blocks, the data model resolved from them, and
+/// What stages share: the revision they read, its schema files, their blocks, the data model resolved from them, and
 /// the entities, relationships and metadata they draw.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The schema files, each its path and contents, by [`PASS_FILES`].
+    /// The schema files, each its path and contents, by [`STAGE_FILES`].
     pub sources: Vec<(String, String)>,
-    /// Each schema file's blocks, by [`PASS_PARSE`].
+    /// Each schema file's blocks, by [`STAGE_PARSE`].
     pub files: Vec<File>,
-    /// The data model the files declare together, by [`PASS_RESOLVE`].
+    /// The data model the files declare together, by [`STAGE_RESOLVE`].
     pub schema: Schema,
-    /// The extraction's entities and relationships, by [`PASS_ENTITIES`].
+    /// The extraction's entities and relationships, by [`STAGE_ENTITIES`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
     /// More metadata of the extraction, beside its framework, authority, sources and limitations.
     pub metadata: Map<String, Value>,
-    /// The cost budget the extraction's convention hooks share, whether the definition's or passes of the library's.
+    /// The cost budget the extraction's convention hooks share, whether the definition's or stages of the library's.
     pub budget: std::sync::Arc<conventions::Meter>,
-    /// The entities as the passes before the conventions drew them, which every hook sees as `entity`, so one
+    /// The entities as the stages before the conventions drew them, which every hook sees as `entity`, so one
     /// convention's data never changes another's: kept by the first convention that runs.
     pub drawn: Option<Vec<Value>>,
 }
 
 impl<'c> Database<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Database {
             cx,
@@ -216,7 +216,7 @@ fn assemble(sources: &[(String, String)], entities: Vec<Value>, relationships: V
     })
 }
 
-/// Parses schema files, given as repository-relative paths and contents: the default passes' extraction, without a
+/// Parses schema files, given as repository-relative paths and contents: the default stages' extraction, without a
 /// revision to read.
 pub fn extract_sources(sources: &[(String, String)]) -> Result<Value> {
     let schema = resolve(&parsed(sources)?)?;
@@ -225,17 +225,17 @@ pub fn extract_sources(sources: &[(String, String)]) -> Result<Value> {
     Ok(assemble(sources, entities, relationships, Map::new()))
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`]. With
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`]. With
 /// `inputs.snapshot`, it is the pre-exported schema, read without parsing.
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let definition = cx.definition();
     if definition["inputs"].get("snapshot").is_some() {
         return pre_exported_schema(cx, definition);
     }
     let mut database = Database::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut database)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut database)?;
     }
     database_extraction(assemble(
         &database.sources,
@@ -245,8 +245,8 @@ pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
     ))
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }

@@ -8,8 +8,8 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import * as contract from '../src/extractor/constants/contract.generated.ts'
-import {Flow, Passes} from '../src/decomposition.ts'
-import {compose} from '../src/decomposition-testing.ts'
+import {Context, Pipeline} from '../src/extractor/pipeline.ts'
+import {compose} from '../src/extractor/testing.ts'
 import {estimateTokens, tokenPieces} from '../src/extractor/tokens.ts'
 import {fail, readRequest, request, result, warn} from '../src/extractor.ts'
 
@@ -59,25 +59,25 @@ function protocol(testCase) {
   return error ? {error: error[1]} : {error: `the extractor exited with ${run.status}, stdout ${JSON.stringify(run.stdout)}: ${run.stderr}`}
 }
 
-/** A composition case: its passes, each recording its name in the flow's analysis (one named `fails` fails), composed. */
+/** A composition case: its stages, each recording its name in the context's analysis (one named `fails` fails), composed. */
 async function composition(testCase) {
-  const pass = name => ({
+  const stage = name => ({
     name,
-    run: flow => {
-      if (name === 'fails') throw new Error('the pass `fails` ran')
-      flow.analysis.push(name)
+    run: context => {
+      if (name === 'fails') throw new Error('the stage `fails` ran')
+      context.analysis.push(name)
     },
   })
-  let passes = new Passes(testCase.passes.map(pass))
+  let pipeline = new Pipeline(testCase.stages.map(stage))
   for (const [operation, name, argument] of testCase.operations) {
-    if (operation === 'replace') passes = passes.replace(name, pass(argument))
-    else if (operation === 'without') passes = passes.without(name)
-    else passes = passes[operation](name, ...argument.map(pass))
+    if (operation === 'replace') pipeline = pipeline.replace(name, stage(argument))
+    else if (operation === 'without') pipeline = pipeline.without(name)
+    else pipeline = pipeline[operation](name, ...argument.map(stage))
   }
-  if (!testCase.run) return {value: passes.passes.map(each => each.name)}
-  const flow = new Flow([], [])
-  await passes.run(flow)
-  return {value: flow.analysis}
+  if (!testCase.run) return {value: pipeline.stages.map(each => each.name)}
+  const context = new Context([], [])
+  await pipeline.run(context)
+  return {value: context.analysis}
 }
 
 /** A preservation case: the harness over the built-in's extraction and the extension's (`again` the second time). */

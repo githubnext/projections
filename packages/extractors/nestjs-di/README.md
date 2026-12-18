@@ -21,7 +21,7 @@ for the
 
 Usually no inputs are needed. The bootstrap file is `src/main.ts` (or the one
 source file that calls `NestFactory`), and the root module is the class it
-passes to `NestFactory.create`, `createApplicationContext` or
+stages to `NestFactory.create`, `createApplicationContext` or
 `createMicroservice`.
 
 <!-- prettier-ignore -->
@@ -110,9 +110,9 @@ registers it (a class declared with a mixin's name, say).
 ## Extending
 
 nestjs-di is built from its public, typed library,
-`@githubnext/projections-sdk/extractors/nestjs-di`, which composes named passes
+`@githubnext/projections-sdk/extractors/nestjs-di`, which composes named stages
 with the SDK's
-[pass primitives](../../sdk/README.md#composing-extractor-libraries). The
+[stage primitives](../../sdk/README.md#composing-extractor-libraries). The
 built-in is `defaults()` run over `analyze()`: its entry,
 [`src/nestjs.ts`](src/nestjs.ts), which the TypeScript helper runs, imports only
 that library. A team composes its own convention on top in a custom extractor,
@@ -123,15 +123,15 @@ without forking or patching the built-in.
   controller (`analysis.registrations`, with each one's service and registration
   IDs and Nest's wrapper), the injections Nest resolved (`analysis.links`), what
   the extraction keeps (`analysis.kept`) and each token's ID
-  (`analysis.tokens`). The application stays loaded, so a pass reads the
+  (`analysis.tokens`). The application stays loaded, so a stage reads the
   metadata your decorators set on a class with `getMetadata(key, class)`. `main`
-  and `extract` run the passes before the application's environment is put back
+  and `extract` run the stages before the application's environment is put back
   (`withAnalysis`): its working directory is current and what it prints goes to
   stderr.
-- **Passes.** `defaults(options)` is `modules` (`PASS_MODULES`), then
-  `registrations` (`PASS_REGISTRATIONS`), then `dependencies`
-  (`PASS_DEPENDENCIES`). Put a pass of your own before or after one of them, or
-  replace or remove one, with `before`, `after`, `replace` and `without`.
+- **Stages.** `defaults(options)` is `modules` (`STAGE_MODULES`), then
+  `registrations` (`STAGE_REGISTRATIONS`), then `dependencies`
+  (`STAGE_DEPENDENCIES`). Put a stage of your own before or after one of them,
+  or replace or remove one, with `before`, `after`, `replace` and `without`.
 - **Helpers.** `drawModule(flow, module)`, `register(flow, registration)` and
   `depend(flow, link)` draw what the built-in draws for one module, registration
   or injection; `moduleId`, `implementationOf` and `dependencyOf` give their IDs
@@ -146,23 +146,23 @@ own, `@Consumes('orders')` (Nest's `SetMetadata('shop:queue', 'orders')`), and
 the extension draws each queue beside the built-in's items:
 
 ```ts
-import {defaults, getMetadata, main, PASS_REGISTRATIONS, type NestPass} from '@githubnext/projections-sdk/extractors/nestjs-di'
+import {defaults, getMetadata, main, STAGE_REGISTRATIONS, type NestStage} from '@githubnext/projections-sdk/extractors/nestjs-di'
 
-const queues: NestPass = {
+const queues: NestStage = {
   name: 'queues',
-  run(flow) {
-    for (const registration of flow.analysis.kept.registrations) {
+  run(context) {
+    for (const registration of context.analysis.kept.registrations) {
       const worker = registration.wrapper.metatype
       // A value provider (`useValue`) has no class to read.
       const name = typeof worker === 'function' ? getMetadata('shop:queue', worker) : undefined
       if (typeof name !== 'string') continue
-      flow.graph.draw({id: `queue:${name}`, kind: 'queue', label: name, data: {name}})
-      flow.graph.connect({kind: 'consumes', from: registration.service, to: `queue:${name}`})
+      context.graph.draw({id: `queue:${name}`, kind: 'queue', label: name, data: {name}})
+      context.graph.connect({kind: 'consumes', from: registration.service, to: `queue:${name}`})
     }
   },
 }
 
-await main(options => defaults(options).after(PASS_REGISTRATIONS, queues))
+await main(options => defaults(options).after(STAGE_REGISTRATIONS, queues))
 ```
 
 Declare the script and its sources as a custom extractor run with `node`, with

@@ -1,24 +1,24 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's conventions composed on top of the
-//! built-in's default composition, through the public library alone, without changing the built-in. Its passes are the
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's conventions composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its stages are the
 //! example the README's "Extending" section shows. It starts the `mcp-server` built-in's fixture server with Node.
 
-use projections_extractor_mcp::{PASS_ENTITIES, PASS_LIST, Pass, Passes, defaults, extract};
+use projections_extractor_mcp::{Pipeline, STAGE_ENTITIES, STAGE_LIST, Stage, defaults, extract};
 use projections_extractor_sdk::testing;
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
 
 /// The team's client asks a person before it runs a destructive tool, so those tools aren't offered to a model unasked:
 /// they aren't part of the surface the team reviews.
-fn offered() -> Pass {
-    Pass::new("offered", |results| {
+fn offered() -> Stage {
+    Stage::new("offered", |results| {
         results.surface.tools.retain(|tool| tool["annotations"]["destructiveHint"] != true);
         Ok(())
     })
 }
 
 /// The team holds each definition to a budget of estimated tokens, and each declaration says whether it fits.
-fn budget() -> Pass {
-    Pass::new("budget", |results| {
+fn budget() -> Stage {
+    Stage::new("budget", |results| {
         for entity in &mut results.entities {
             let estimate = entity["data"]["tokens"]["estimate"].as_u64().unwrap_or_default();
             entity["data"]["budget"] = json!(if estimate > 120 { "over" } else { "within" });
@@ -28,8 +28,8 @@ fn budget() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults().after(PASS_LIST, [offered()]).after(PASS_ENTITIES, [budget()])
+fn compose() -> Pipeline {
+    defaults().after(STAGE_LIST, [offered()]).after(STAGE_ENTITIES, [budget()])
 }
 
 /// The fixture server's After revision.
@@ -40,8 +40,8 @@ fn server() -> PathBuf {
         .unwrap()
 }
 
-/// The extraction `passes` make of the fixture server, started as its configuration says, trusted or not.
-fn collect_with(passes: Passes, trusted: bool) -> anyhow::Result<Value> {
+/// The extraction `pipeline` make of the fixture server, started as its configuration says, trusted or not.
+fn collect_with(pipeline: Pipeline, trusted: bool) -> anyhow::Result<Value> {
     let definition = json!({"id": "notes", "extractor": "mcp-server",
         "inputs": {"configuration": {"file": ".vscode/mcp.json", "server": "notes"}}});
     let root = server();
@@ -51,11 +51,11 @@ fn collect_with(passes: Passes, trusted: bool) -> anyhow::Result<Value> {
         testing::context(&root, definition)
     };
     let cx = cx.with_environment(testing::tool_environment());
-    testing::extract(&cx, |cx| extract(cx, passes))
+    testing::extract(&cx, |cx| extract(cx, pipeline))
 }
 
-fn collect(passes: Passes) -> anyhow::Result<Value> {
-    collect_with(passes, true)
+fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
+    collect_with(pipeline, true)
 }
 
 fn by_id(extraction: &Value) -> Map<String, Value> {
@@ -97,10 +97,10 @@ fn the_server_starts_only_when_trusted() {
 
 #[test]
 fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
-    // Before any pass runs: untrusted, listing would fail first.
+    // Before any stage runs: untrusted, listing would fail first.
     let error = format!("{:#}", collect_with(defaults().after("tokens", [budget()]), false).unwrap_err());
     assert!(
-        error.contains("a pass after `tokens`") && error.contains("launch, list, entities"),
+        error.contains("a stage after `tokens`") && error.contains("launch, list, entities"),
         "{error}"
     );
 }

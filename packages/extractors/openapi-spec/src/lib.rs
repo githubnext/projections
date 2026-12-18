@@ -1,7 +1,7 @@
 //! OpenAPI: the HTTP API a committed OpenAPI 3.x or Swagger 2.0 document
 //! describes, read statically as `api/v0` declarations.
 //!
-//! The built-in is composable (see docs/design/decomposable-built-ins.md):
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md):
 //! everything it extracts is the public `projections-extractor-openapi`
 //! library, and its extraction is that library's default composition,
 //! `collect(cx, |options| defaults(&options.extensions))`, as a custom

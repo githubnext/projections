@@ -16,7 +16,7 @@ straight from the revision's files. It runs no Python, installs nothing and does
 not require `--trust`.
 
 The built-in is composable: it is the default composition of the public
-[`python-packages`](../python-packages/README.md) library's passes, and this
+[`python-packages`](../python-packages/README.md) library's stages, and this
 crate only describes it. A team's own package conventions (its private index's
 packages, the owner each workspace member records in `[tool.<team>]`) are passes
 it adds in a small custom extractor; see [Extending](#extending).
@@ -193,21 +193,21 @@ produces the same extraction.
 A team's packages follow conventions its package manager knows nothing about:
 the private index its own packages are served from, the team that owns each
 workspace member, recorded in `pyproject.toml` under a `[tool.<team>]` table of
-its own. Add them as a pass of your own after `graph`, which can read the
+its own. Add them as a stage of your own after `graph`, which can read the
 project each project entity is drawn from (`database.project(id)`, with its
 whole `pyproject.toml` as `document`) and the locked package behind each package
 (`database.locked(id)`), or before it, to change what was read. The extension is
 a custom extractor: a small Rust program that runs the library's `main` with the
-default composition and your pass. It draws every project, package and
+default composition and your stage. It draws every project, package and
 relationship the built-in draws, under the same IDs:
 
 ```rust
-use projections_extractor_python_packages::{PASS_GRAPH, Pass, defaults};
+use projections_extractor_python_packages::{STAGE_GRAPH, Stage, defaults};
 use serde_json::json;
 
 fn main() -> std::process::ExitCode {
     // Packages from the company's own index are its own.
-    let internal = Pass::new("internal-packages", |database| {
+    let internal = Stage::new("internal-packages", |database| {
         let internal: Vec<String> = database
             .entities
             .iter()
@@ -226,7 +226,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_python_packages::main(defaults().after(PASS_GRAPH, [internal]))
+    projections_extractor_python_packages::main(defaults().after(STAGE_GRAPH, [internal]))
 }
 ```
 
@@ -242,7 +242,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`python-packages` README](../python-packages/README.md) describes the core
-(the manifest, lockfile and requirements readers and the graph), the passes, and
+(the manifest, lockfile and requirements readers and the graph), the stages, and
 the complete example its extension conformance test runs, which also draws each
 workspace member's owner.
 

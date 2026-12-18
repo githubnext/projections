@@ -1,12 +1,12 @@
 // The Go SDK's generated files (packages/extractors/sdk-go/extractor): the contract's constants and shared messages,
-// and the token estimator's weight tables. The messages about passes and extensions go to the package that says them,
-// extractor/passes. Written as gofmt writes them, which CI's gofmt check holds them to.
+// and the token estimator's weight tables. The messages about pipelines and extensions go to the package that says them,
+// extractor/pipeline. Written as gofmt writes them, which CI's gofmt check holds them to.
 import {constantName, header, literal, pascal, weightsHeader} from '../contract.mjs'
 
 const directory = 'packages/extractors/sdk-go/extractor'
 
-/** The messages extractor/passes says: a composition's and the extension conformance harness's. */
-const decomposition = /^(?:pass|extension)[A-Z]/u
+/** The messages extractor/pipeline says: a pipeline's and the extension conformance harness's. */
+const pipelineMessage = /^(?:stage|extension)[A-Z]/u
 
 /** Each of `messages` as an unexported constant, with {placeholder}s that say fills. */
 const messageConstants = messages =>
@@ -32,14 +32,14 @@ export function go(contract, weights) {
         const name = constantName('go', constant.name)
         return [is(name, constant.description), `const ${name} = ${literal(constant)}`, '']
       }),
-      ...messageConstants(contract.messages.filter(message => !decomposition.test(message.name))),
+      ...messageConstants(contract.messages.filter(message => !pipelineMessage.test(message.name))),
     ],
-    [`${directory}/passes/contract.go`]: [
+    [`${directory}/pipeline/contract.go`]: [
       `// ${header}`,
       '',
-      'package passes',
+      'package pipeline',
       '',
-      ...messageConstants(contract.messages.filter(message => decomposition.test(message.name))),
+      ...messageConstants(contract.messages.filter(message => pipelineMessage.test(message.name))),
     ],
     [`${directory}/token_weights.go`]: [
       `// ${weightsHeader}`,

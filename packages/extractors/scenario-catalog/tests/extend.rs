@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's conventions composed on top of the
-//! built-in's default composition, through the public library alone, without changing the built-in. Its passes are the
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's conventions composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its stages are the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_scenario_catalog::{PASS_DOCUMENTS, Pass, Passes, defaults, extract};
+use projections_extractor_scenario_catalog::{Pipeline, STAGE_DOCUMENTS, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -47,8 +47,8 @@ fn files() -> Vec<(&'static str, String)> {
 }
 
 /// The team's draft scenarios aren't shown: they're left out of their documents, so nothing draws them.
-fn without_drafts() -> Pass {
-    Pass::new("without-drafts", |catalog| {
+fn without_drafts() -> Stage {
+    Stage::new("without-drafts", |catalog| {
         for document in &mut catalog.documents {
             document.scenarios.retain(|scenario| !scenario.id.starts_with(DRAFT));
         }
@@ -57,8 +57,8 @@ fn without_drafts() -> Pass {
 }
 
 /// Each document and scenario shows the team that owns it: the `OWNERS` file beside its document.
-fn owners() -> Pass {
-    Pass::new("owners", |catalog| {
+fn owners() -> Stage {
+    Stage::new("owners", |catalog| {
         for document in &mut catalog.documents {
             // Beside the document: in its directory, or the project's root for one there.
             let file = match document.path.rsplit_once('/') {
@@ -79,17 +79,17 @@ fn owners() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults().after(PASS_DOCUMENTS, [without_drafts(), owners()])
+fn compose() -> Pipeline {
+    defaults().after(STAGE_DOCUMENTS, [without_drafts(), owners()])
 }
 
-/// The extraction `passes` make of the team's repository, its comparisons by a stand-in for the runner's service.
-fn collect(passes: Passes) -> anyhow::Result<Value> {
-    collect_with(passes, true)
+/// The extraction `pipeline` make of the team's repository, its comparisons by a stand-in for the runner's service.
+fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
+    collect_with(pipeline, true)
 }
 
-/// The extraction `passes` make of the team's repository, with or without a comparison service.
-fn collect_with(passes: Passes, comparisons: bool) -> anyhow::Result<Value> {
+/// The extraction `pipeline` make of the team's repository, with or without a comparison service.
+fn collect_with(pipeline: Pipeline, comparisons: bool) -> anyhow::Result<Value> {
     let root = tempfile::tempdir().unwrap();
     for (path, text) in files() {
         let full = root.path().join(path);
@@ -102,7 +102,7 @@ fn collect_with(passes: Passes, comparisons: bool) -> anyhow::Result<Value> {
         true => cx.with_comparisons(|_| Ok(json!({"protocolVersion": 0, "changes": [], "steps": []}))),
         false => cx,
     };
-    testing::extract(&cx, |cx| extract(cx, passes))
+    testing::extract(&cx, |cx| extract(cx, pipeline))
 }
 
 fn by_id(extraction: &Value) -> Map<String, Value> {
@@ -169,13 +169,13 @@ fn a_teams_conventions_compose_on_the_built_in() {
 
 #[test]
 fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
-    // Before any pass runs: the comparison a document has, without a service to make it, doesn't fail first.
+    // Before any stage runs: the comparison a document has, without a service to make it, doesn't fail first.
     for comparisons in [true, false] {
         let error = collect_with(defaults().after("drafts", [without_drafts()]), comparisons)
             .unwrap_err()
             .to_string();
         assert!(
-            error.contains("a pass after `drafts`") && error.contains("options, files, documents, entities"),
+            error.contains("a stage after `drafts`") && error.contains("options, files, documents, entities"),
             "{error}"
         );
     }
@@ -185,14 +185,14 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
 fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
     let error = format!("{:#}", collect_with(composition(), true).unwrap_err());
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

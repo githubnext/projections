@@ -74,25 +74,25 @@ package read (`path`, `name`, `toolsVersion`, how its `manifest` was read), the
 ## Extending
 
 The built-in is composable: it is the default composition of the
-[`swift-packages`](../swift-packages/README.md) library's passes, `packages`,
+[`swift-packages`](../swift-packages/README.md) library's stages, `packages`,
 `pins`, `graph` and `limitations`. A team's conventions the manifests don't say
 (which targets ship, which layer or team a target belongs to) are passes of its
 own before or after one of them. The extension is a custom extractor: a small
 Rust program that runs the library's `main` with the default composition and
-your passes. It draws every other item the built-in draws, under the same IDs:
+your stages. It draws every other item the built-in draws, under the same IDs:
 
 ```rust
-use projections_extractor_swift_packages::{PASS_GRAPH, Pass, defaults};
+use projections_extractor_swift_packages::{STAGE_GRAPH, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
     // The package's test targets aren't part of what it ships.
-    let shipped = Pass::new("shipped", |dependencies| {
+    let shipped = Stage::new("shipped", |dependencies| {
         for package in &mut dependencies.packages {
             package.manifest.targets.retain(|target| target.kind != "test");
         }
         Ok(())
     });
-    projections_extractor_swift_packages::main(defaults().before(PASS_GRAPH, [shipped]))
+    projections_extractor_swift_packages::main(defaults().before(STAGE_GRAPH, [shipped]))
 }
 ```
 
@@ -109,7 +109,7 @@ fn main() -> std::process::ExitCode {
 
 It runs a command, so it requires `--trust` whatever its inputs, as every custom
 extractor does. The [`swift-packages` README](../swift-packages/README.md)
-describes the core (`read`, `mode`, the IDs), the passes, and the example its
+describes the core (`read`, `mode`, the IDs), the stages, and the example its
 extension conformance test runs.
 
 ## Tests

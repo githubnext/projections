@@ -216,8 +216,8 @@ export const sdkConcepts: readonly SdkConcept[] = [
   },
   {concept: 'The basis limits', constants: ['maxBasisParts', 'maxBasisPartBytes'], gaps: {python: 'not yet'}},
   {
-    concept: 'Compose passes',
-    cells: {typescript: ['Passes'], python: notYetShort, rust: ['passes::Passes'], go: ['passes.Passes'], dotnet: ['Passes']},
+    concept: 'Compose a pipeline of stages',
+    cells: {typescript: ['Pipeline'], python: notYetShort, rust: ['pipeline::Pipeline'], go: ['pipeline.Pipeline'], dotnet: ['Pipeline']},
   },
   {
     concept: "Check an extension preserves the built-in's items",
@@ -225,7 +225,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       typescript: ['compose()'],
       python: notYetShort,
       rust: ['testing::compose'],
-      go: ['passes.Preserve'],
+      go: ['pipeline.Preserve'],
       dotnet: ['Preservation.Compose()'],
     },
   },

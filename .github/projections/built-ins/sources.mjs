@@ -94,13 +94,13 @@ function rendererPackages(read, list, ts) {
   })
 }
 
-/** Which built-ins are decomposed yet (`.built-ins.yaml`): by package directory, `decomposed` or `pending`. */
-function decomposition(read, parseYaml) {
+/** Which built-ins declare their parts yet (`.built-ins.yaml`): by package directory, `declared` or `pending`. */
+function partsStatus(read, parseYaml) {
   const text = read(paths.builtInsRatchet)
   if (text === undefined) return new Map()
   const ratchet = parseYaml(text) ?? {}
   return new Map([
-    ...Object.keys(ratchet.decomposed ?? {}).map(name => [`packages/${name}`, 'decomposed']),
+    ...Object.keys(ratchet.parts ?? {}).map(name => [`packages/${name}`, 'declared']),
     ...(ratchet.pending ?? []).map(name => [`packages/${name}`, 'pending']),
   ])
 }
@@ -110,10 +110,10 @@ function decomposition(read, parseYaml) {
  * with the TypeScript compiler's API (`ts`) and a YAML parser (`parseYaml`).
  */
 export function builtIns({read, list, parseYaml, ts}) {
-  const status = decomposition(read, parseYaml)
+  const status = partsStatus(read, parseYaml)
   return {
-    extractors: catalogExtractors(read, list).map(item => ({...item, decomposition: status.get(item.path)})),
-    renderers: rendererPackages(read, list, ts).map(item => ({...item, decomposition: status.get(item.path)})),
+    extractors: catalogExtractors(read, list).map(item => ({...item, parts: status.get(item.path)})),
+    renderers: rendererPackages(read, list, ts).map(item => ({...item, parts: status.get(item.path)})),
   }
 }
 

@@ -30,7 +30,7 @@ describes, not a live database, migrations or generated DDL.
   `prisma-schema` reads one.
 
 The built-in is composable: it is the default composition of the public
-[`jpa`](../jpa/README.md) library's passes, and this crate only describes it. A
+[`jpa`](../jpa/README.md) library's stages, and this crate only describes it. A
 team's own physical naming strategy is a `Naming` it sets in a small custom
 extractor; see [Extending](#extending).
 
@@ -211,21 +211,21 @@ missing one is a missing input, and when every one is missing the revision is
 Names follow JPA's defaults or Spring Boot's: a `PhysicalNamingStrategy` of your
 own, such as one that prefixes every table, isn't applied, since the reader
 can't run the Java that implements it. Apply it instead as a `Naming` set by a
-pass of your own before `schema`. The extension is a custom extractor: a small
+stage of your own before `schema`. The extension is a custom extractor: a small
 Rust program that runs the library's `main` with the default composition and
-your pass. It draws the built-in's columns, keys and foreign keys, on tables
+your stage. It draws the built-in's columns, keys and foreign keys, on tables
 named your way:
 
 ```rust
-use projections_extractor_jpa::{PASS_SCHEMA, Pass, defaults};
+use projections_extractor_jpa::{STAGE_SCHEMA, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
-    let naming = Pass::new("shop-naming", |database| {
+    let naming = Stage::new("shop-naming", |database| {
         let base = database.naming.clone();
         database.naming = base.clone().tables(move |logical| format!("shop_{}", base.table(logical)));
         Ok(())
     });
-    projections_extractor_jpa::main(defaults().before(PASS_SCHEMA, [naming]))
+    projections_extractor_jpa::main(defaults().before(STAGE_SCHEMA, [naming]))
 }
 ```
 
@@ -242,7 +242,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`jpa` README](../jpa/README.md) describes the core (the parser, the
-mapping, `Naming` and the drawing), the passes, and the example its extension
+mapping, `Naming` and the drawing), the stages, and the example its extension
 conformance test runs.
 
 ## Tests

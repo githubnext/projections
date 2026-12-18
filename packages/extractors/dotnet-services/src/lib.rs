@@ -11,20 +11,20 @@
 //! constructs). What a team's own conventions register (an `AddAcme…()` extension method, assembly scanning) is
 //! already there, since it ran; a convention pass reads what it means from the same facts.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Collection`]: [`PASS_REGISTRATIONS`] (each
-//! service, registration and their link), [`PASS_IMPLEMENTATIONS`] (each implementation type),
-//! [`PASS_DEPENDENCIES`] (each dependency of a constructed implementation, by the container's own constructor
-//! selection over the services drawn so far) and [`PASS_LIMITATIONS`]. A team's conventions are passes of its own,
-//! put before, after or in place of these: a registration it adds before [`PASS_DEPENDENCIES`]
+//! The built-in is [`defaults`], a composition of named stages over a [`Collection`]: [`STAGE_REGISTRATIONS`] (each
+//! service, registration and their link), [`STAGE_IMPLEMENTATIONS`] (each implementation type),
+//! [`STAGE_DEPENDENCIES`] (each dependency of a constructed implementation, by the container's own constructor
+//! selection over the services drawn so far) and [`STAGE_LIMITATIONS`]. A team's conventions are passes of its own,
+//! put before, after or in place of these: a registration it adds before [`STAGE_DEPENDENCIES`]
 //! ([`Collection::register`]) serves constructors as the collection's own do, and the dependencies a factory of its
 //! own resolves are relationships it draws ([`Collection::derive`]). [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_dotnet_services::{PASS_DEPENDENCIES, Pass, defaults};
+//! use projections_extractor_dotnet_services::{STAGE_DEPENDENCIES, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // The team's message handlers: each implementation of its IHandler<T>, found by assembly scanning.
-//!     let handlers = Pass::new("handlers", |collection| {
+//!     let handlers = Stage::new("handlers", |collection| {
 //!         let handlers: Vec<String> = collection
 //!             .facts
 //!             .types
@@ -39,24 +39,24 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_dotnet_services::main(defaults().after(PASS_DEPENDENCIES, [handlers]))
+//!     projections_extractor_dotnet_services::main(defaults().after(STAGE_DEPENDENCIES, [handlers]))
 //! }
 //! ```
 
 mod collection;
 mod constants;
 mod facts;
-mod passes;
+mod pipeline;
 
 pub use collection::{Collection, OrdinalKey, Registered, edge_id, implementation_id, ordinal, service_id};
 pub use constants::{
     APP_CONFIGURATION, AUTHORITATIVE, DEPENDS_ON, DERIVED, EDGE_PREFIX, EXTRACTOR, FACTORY_BINDING, FACTORY_REGISTRATION, HOST_SETTINGS,
-    IMPLEMENTATION, IMPLEMENTATION_PREFIX, IMPLEMENTS, INSTANCE_REGISTRATION, LIMITATIONS, PASS_DEPENDENCIES, PASS_IMPLEMENTATIONS,
-    PASS_LIMITATIONS, PASS_REGISTRATIONS, REGISTRATION, REGISTRATION_RELATIONSHIP, SCHEMA, SERVICE, SERVICE_PREFIX, TYPE_REGISTRATION,
+    IMPLEMENTATION, IMPLEMENTATION_PREFIX, IMPLEMENTS, INSTANCE_REGISTRATION, LIMITATIONS, REGISTRATION, REGISTRATION_RELATIONSHIP, SCHEMA,
+    SERVICE, SERVICE_PREFIX, STAGE_DEPENDENCIES, STAGE_IMPLEMENTATIONS, STAGE_LIMITATIONS, STAGE_REGISTRATIONS, TYPE_REGISTRATION,
     UNCONSTRUCTABLE_IMPLEMENTATIONS, UNIDENTIFIED_KEYED_REGISTRATIONS, UNKEYED, VOCABULARY,
 };
 pub use facts::{Attribute, Binding, Factory, Facts, Parameter, Registration, TypeFacts};
-pub use passes::{Pass, Passes, defaults, dependencies, implementations, limitations, registrations};
+pub use pipeline::{Pipeline, Stage, defaults, dependencies, implementations, limitations, registrations};
 
 use anyhow::{Result, anyhow, ensure};
 use projections_extractor_dotnet_support::{Contract, Read};
@@ -77,27 +77,27 @@ pub fn requires_trust(inputs: &Value) -> bool {
     projections_extractor_dotnet_support::requires_trust(inputs)
 }
 
-/// The extraction `passes` draw from `facts`, for a definition with `inputs`: its entities and relationships in ID
+/// The extraction `pipeline` draw from `facts`, for a definition with `inputs`: its entities and relationships in ID
 /// order, and the vocabulary it declares.
-pub fn build(facts: Facts, inputs: Value, passes: &Passes) -> Result<Value> {
-    passes.check()?;
+pub fn build(facts: Facts, inputs: Value, pipeline: &Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut collection = Collection::new(facts, inputs);
-    passes.run(&mut collection)?;
+    pipeline.run(&mut collection)?;
     let mut extraction = exported(collection.into_extraction(), SCHEMA)?;
     extraction["vocabularies"] = json!([VOCABULARY]);
     Ok(extraction)
 }
 
-/// The extraction `passes` draw from the services of the application the definition names, at the revision `cx`
+/// The extraction `pipeline` draw from the services of the application the definition names, at the revision `cx`
 /// examines, as the built-in reads it: a pre-exported snapshot (`inputs.snapshot`) as it is, and an empty extraction
 /// for a revision without the project, assembly or snapshot the inputs name.
-pub fn collect(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+pub fn collect(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     if let Some(configuration) = cx.definition()["inputs"].get(APP_CONFIGURATION) {
         app_configuration(configuration)?;
     }
     match projections_extractor_dotnet_support::read(cx, &CONTRACT)? {
-        Read::Facts(facts) => build(Facts::from_value(facts)?, cx.definition()["inputs"].clone(), &passes),
+        Read::Facts(facts) => build(Facts::from_value(facts)?, cx.definition()["inputs"].clone(), &pipeline),
         Read::Extraction(mut extraction) => {
             extraction["vocabularies"] = json!([VOCABULARY]);
             Ok(extraction)
@@ -105,10 +105,10 @@ pub fn collect(cx: &Context, passes: Passes) -> Result<Value> {
     }
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]). The built-in is `main(defaults())`.
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| collect(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| collect(cx, pipeline))
 }
 
 /// Whether a configuration key is a host setting ([`HOST_SETTINGS`]), which `inputs.appConfiguration` refuses.

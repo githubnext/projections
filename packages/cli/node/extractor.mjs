@@ -78,10 +78,10 @@ const messages = {
   diagnosticFieldNotPositive: "{label}'s {field} must be a whole number from 1, not {value}",
   /** Said when a failure's summary is not a nonempty string. */
   failNeedsSummary: '{function} needs a summary, a nonempty string, not {summary}',
-  /** Said when a composition puts a pass before, after or in place of one it doesn't have, or removes one it doesn't have. */
-  passMissing: "the composition was to run a pass {place} `{name}`, which it doesn't have; its passes are {passes}",
-  /** Said when a composition has two passes with one name. */
-  passDuplicate: 'the composition has two passes named `{name}`; its passes are {passes}',
+  /** Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have. */
+  stageMissing: "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}",
+  /** Said when a pipeline has two stages with one name. */
+  stageDuplicate: 'the pipeline has two stages named `{name}`; its stages are {stages}',
   /** Said when an extension's extraction lacks an item the built-in's has. */
   extensionLostItem: 'The extension lost built-in item {id}',
   /** Said when an extension's extraction has an item of the built-in's, changed. */
@@ -1991,6 +1991,274 @@ function readRequest(fd = 0) {
 }
 /** The extractor request on stdin, read the first time it is used: `request.root`, `request.inputs`, … */
 const request = new Request()
+// src/extractor/json.ts
+/**
+ * Canonical JSON, rejecting what the extraction protocol can't represent: unpaired surrogates, numbers that aren't
+ * safe integers or finite, cycles, and objects that aren't plain. What the pipeline and its tests check item data with.
+ */
+function checkedJson(value) {
+  const ancestors = /* @__PURE__ */ new Set()
+  function encode(item) {
+    if (typeof item === 'string') {
+      if (/[\uD800-\uDFFF]/u.test(item)) throw new TypeError('JSON strings cannot contain unpaired surrogates')
+      return JSON.stringify(item)
+    }
+    if (item === null || typeof item === 'boolean') return JSON.stringify(item)
+    if (typeof item === 'number') {
+      if (!Number.isFinite(item) || Math.abs(item) > Number.MAX_SAFE_INTEGER) throw new TypeError('JSON numbers must be finite and safe')
+      return JSON.stringify(item)
+    }
+    if (typeof item !== 'object') throw new TypeError(`Not a JSON value: ${typeof item}`)
+    if (ancestors.has(item)) throw new TypeError('JSON cannot contain a cycle')
+    ancestors.add(item)
+    try {
+      if (Array.isArray(item)) return `[${Array.from(item, encode).join(',')}]`
+      if (Object.getPrototypeOf(item) !== Object.prototype && Object.getPrototypeOf(item) !== null)
+        throw new TypeError('JSON objects must be plain objects')
+      if (Object.getOwnPropertySymbols(item).length) throw new TypeError('JSON objects cannot have symbol keys')
+      return `{${Object.entries(item)
+        .toSorted(([left], [right]) => compareText(left, right))
+        .map(([key, child]) => `${encode(key)}:${encode(child)}`)
+        .join(',')}}`
+    } finally {
+      ancestors.delete(item)
+    }
+  }
+  return encode(value)
+}
+function compareText(left, right) {
+  if (left < right) return -1
+  if (left > right) return 1
+  return 0
+}
+// src/extractor/pipeline.ts
+/** An extension's prefix; built-ins reserve their own prefixes. */
+var Namespace = class {
+  name
+  constructor(name, reserved) {
+    if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(name)) throw new RangeError(`Invalid namespace ${JSON.stringify(name)}`)
+    if (reserved.includes(name)) throw new RangeError(`Namespace ${JSON.stringify(name)} is reserved by the built-in`)
+    this.name = name
+  }
+  id(key) {
+    if (typeof key !== 'string' || !key) throw new RangeError(`Namespace ${this.name} needs a nonempty key`)
+    return `${this.name}:${key}`
+  }
+}
+/** The same relationship ID convention as the Go pilot. */
+function relationshipId(kind, from, to) {
+  return `${kind}:${from}->${to}`
+}
+/** An extraction's items, kept once by ID and returned in ID order. */
+var Graph = class {
+  nodes = /* @__PURE__ */ new Map()
+  edges = /* @__PURE__ */ new Map()
+  reserved
+  constructor(reserved) {
+    this.reserved = Object.freeze([...reserved])
+  }
+  /** Draw an extension item in an unreserved namespace. */
+  draw(node) {
+    const colon = node.id.indexOf(':')
+    if (colon < 0) throw new RangeError(`Node ${JSON.stringify(node.id)} needs a namespace`)
+    new Namespace(node.id.slice(0, colon), this.reserved).id(node.id.slice(colon + 1))
+    this.entity(node)
+  }
+  /** Add a built-in item. Like the Go pilot's Entity, this is a low-level escape hatch. */
+  entity(node) {
+    checkNode(node)
+    if (this.edges.has(node.id)) throw new Error(`Entity and relationship share ID ${JSON.stringify(node.id)}`)
+    if (!this.nodes.has(node.id)) this.nodes.set(node.id, copyNode(node))
+  }
+  connect(edge) {
+    if ([edge.kind, edge.from, edge.to].some(value => typeof value !== 'string' || !value.trim()))
+      throw new TypeError('An edge needs a kind and both endpoints')
+    const {id = relationshipId(edge.kind, edge.from, edge.to), kind, from, to, label, data, evidence, confidence, previousIds} = edge
+    if (typeof id !== 'string' || !id.trim()) throw new TypeError('A relationship needs a nonempty ID')
+    if (data !== void 0) checkData(data)
+    if (this.nodes.has(id)) throw new Error(`Entity and relationship share ID ${JSON.stringify(id)}`)
+    const existing = this.edges.get(id)
+    if (existing && (existing.kind !== kind || existing.from !== from || existing.to !== to))
+      throw new Error(`Relationship ID ${JSON.stringify(id)} identifies different endpoints or kinds`)
+    if (!existing)
+      this.edges.set(
+        id,
+        structuredClone({
+          id,
+          kind,
+          from,
+          to,
+          ...(label === void 0 ? {} : {label}),
+          ...(data === void 0 ? {} : {data}),
+          ...(evidence === void 0 ? {} : {evidence}),
+          ...(confidence === void 0 ? {} : {confidence}),
+          ...(previousIds === void 0 ? {} : {previousIds}),
+        }),
+      )
+  }
+  entities() {
+    return [...this.nodes.values()].toSorted(compareId).map(node => structuredClone(node))
+  }
+  relationships() {
+    return [...this.edges.values()].toSorted(compareId).map(edge => structuredClone(edge))
+  }
+}
+function checkData(data) {
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) throw new TypeError('Item data must be a JSON object')
+  checkedJson(data)
+}
+function checkNode(node) {
+  if (
+    typeof node.id !== 'string' ||
+    !node.id.trim() ||
+    typeof node.kind !== 'string' ||
+    !node.kind.trim() ||
+    typeof node.label !== 'string'
+  )
+    throw new TypeError('A node needs an id, kind and label')
+  if (node.data !== void 0) checkData(node.data)
+}
+function copyNode(node) {
+  const {id, kind, label, data, evidence, confidence, previousIds} = node
+  if (data !== void 0) checkData(data)
+  return structuredClone({
+    id,
+    kind,
+    label,
+    ...(data === void 0 ? {} : {data}),
+    ...(evidence === void 0 ? {} : {evidence}),
+    ...(confidence === void 0 ? {} : {confidence}),
+    ...(previousIds === void 0 ? {} : {previousIds}),
+  })
+}
+function compareId(left, right) {
+  return compareText(left.id, right.id)
+}
+/** The state the stages of one run share: the library's analysis, the graph and the entries. */
+var Context = class {
+  analysis
+  graph
+  metadata = {}
+  startingPoints = /* @__PURE__ */ new Map()
+  entriesSealed = false
+  constructor(analysis, reserved) {
+    this.analysis = analysis
+    this.graph = new Graph(reserved)
+  }
+  addEntry(namespace, key, label, data, steps) {
+    const id = new Namespace(namespace, this.graph.reserved).id(key)
+    return this.entry(
+      {
+        id,
+        kind: namespace,
+        label,
+        data,
+      },
+      steps,
+    )
+  }
+  /** Add a built-in entry, including one in a reserved namespace. */
+  entry(node, steps) {
+    if (this.entriesSealed) throw new Error('Entries cannot be added after reach; put the stage before reach')
+    checkNode(node)
+    const existing = this.startingPoints.get(node.id)
+    if (existing) {
+      for (const step of steps) existing.run(step)
+      return existing
+    }
+    const entrySteps = []
+    const entry = {
+      ...copyNode(node),
+      get steps() {
+        return [...entrySteps]
+      },
+      run: step => {
+        if (this.entriesSealed) throw new Error('Entry steps cannot be added after reach')
+        if (!entrySteps.includes(step)) entrySteps.push(step)
+      },
+    }
+    for (const step of steps) entry.run(step)
+    this.startingPoints.set(node.id, entry)
+    return entry
+  }
+  entries() {
+    return [...this.startingPoints.values()]
+  }
+  /** Called by a reach stage before consuming entries. */
+  sealEntries() {
+    this.entriesSealed = true
+  }
+  /** Draw entries even when the pipeline has no reach stage. */
+  finish() {
+    this.sealEntries()
+    for (const {steps: _steps, run: _run, ...entry} of this.startingPoints.values()) this.graph.entity(entry)
+  }
+}
+/** Immutable, ordered named stages. */
+var Pipeline = class Pipeline {
+  stages
+  constructor(stages = []) {
+    const names = /* @__PURE__ */ new Set()
+    for (const stage of stages) {
+      if (!stage.name) throw new Error('A stage needs a name')
+      if (names.has(stage.name))
+        throw new Error(
+          say('stageDuplicate', {
+            name: stage.name,
+            stages: stages.map(each => each.name).join(', '),
+          }),
+        )
+      names.add(stage.name)
+    }
+    this.stages = Object.freeze(
+      stages.map(stage => {
+        const {name, run} = stage
+        return Object.freeze({
+          name,
+          run: context => run.call(stage, context),
+        })
+      }),
+    )
+  }
+  /** The position of the stage named `name`; without one, the pipeline fails, saying where (`place`) it was to go. */
+  index(name, place) {
+    const index = this.stages.findIndex(stage => stage.name === name)
+    if (index < 0)
+      throw new Error(
+        say('stageMissing', {
+          place,
+          name,
+          stages: this.stages.map(stage => stage.name).join(', '),
+        }),
+      )
+    return index
+  }
+  before(name, ...add) {
+    const index = this.index(name, 'before')
+    return new Pipeline([...this.stages.slice(0, index), ...add, ...this.stages.slice(index)])
+  }
+  after(name, ...add) {
+    const index = this.index(name, 'after') + 1
+    return new Pipeline([...this.stages.slice(0, index), ...add, ...this.stages.slice(index)])
+  }
+  replace(name, stage) {
+    const index = this.index(name, 'in place of')
+    return new Pipeline([...this.stages.slice(0, index), stage, ...this.stages.slice(index + 1)])
+  }
+  without(name) {
+    const index = this.index(name, 'without')
+    return new Pipeline([...this.stages.slice(0, index), ...this.stages.slice(index + 1)])
+  }
+  async run(context) {
+    for (const stage of this.stages)
+      try {
+        await stage.run(context)
+      } catch (error) {
+        throw new Error(`Stage ${JSON.stringify(stage.name)} failed`, {cause: error})
+      }
+    context.finish()
+  }
+}
 // src/extractor.ts
 const partName = /^[A-Za-z][\w-]{0,63}$/u
 /**
@@ -2080,11 +2348,15 @@ async function generations(request) {
   }
 }
 export {
+  Context,
   DEFAULT_SCHEMA,
+  Graph,
   MAX_BASIS_PARTS,
   MAX_BASIS_PART_BYTES,
   MAX_WARNINGS,
+  Namespace,
   PROTOCOL_VERSION,
+  Pipeline,
   Request,
   TOKEN_ESTIMATORS,
   basis,
@@ -2095,6 +2367,7 @@ export {
   fail,
   generations,
   readRequest,
+  relationshipId,
   request,
   result,
   sha256,

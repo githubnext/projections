@@ -1,6 +1,6 @@
-decomposed:
+parts:
   extractors/typescript-public-api:
-    library: ['@githubnext/projections-sdk/extractors/typescript-public-api', '@githubnext/projections-sdk/decomposition']
+    library: ['@githubnext/projections-sdk/extractors/typescript-public-api', '@githubnext/projections-sdk/extractor']
     entry: [packages/extractors/typescript-public-api/src/lib.rs, packages/extractors/typescript-public-api/src/typescript.ts]
     runtime: packages/extractors/typescript-support
     composition: defaults

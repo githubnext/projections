@@ -8,19 +8,19 @@
 //! so a change to one shows once, on it. Nothing runs and nothing is fetched: only the document itself, at the examined
 //! revision, is read.
 //!
-//! The built-in is [`defaults`], a composition of named passes over an [`Api`]: [`PASS_EXTENSIONS`] (the `x-`
-//! extensions `inputs.extensions` keeps), then [`PASS_OPERATIONS`], [`PASS_SHARED`], [`PASS_SCHEMAS`] and
-//! [`PASS_SECURITY`], which read the document's declarations. A team's conventions are passes of its own: each
-//! [`Declaration`] keeps the object of the document it was read from, so a pass reads what the convention keeps there
+//! The built-in is [`defaults`], a composition of named stages over an [`Api`]: [`STAGE_EXTENSIONS`] (the `x-`
+//! extensions `inputs.extensions` keeps), then [`STAGE_OPERATIONS`], [`STAGE_SHARED`], [`STAGE_SCHEMAS`] and
+//! [`STAGE_SECURITY`], which read the document's declarations. A team's conventions are passes of its own: each
+//! [`Declaration`] keeps the object of the document it was read from, so a stage reads what the convention keeps there
 //! (an `x-internal` flag, an `x-audience`), and adds an attribute ([`Declaration::attribute`]) or removes the
 //! declaration ([`Api::remove`]). [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_openapi::{PASS_SECURITY, Pass, defaults};
+//! use projections_extractor_openapi::{STAGE_SECURITY, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // Operations marked `x-internal: true` aren't part of the published API.
-//!     let internal = Pass::new("internal", |api| {
+//!     let internal = Stage::new("internal", |api| {
 //!         let hidden: Vec<String> = api
 //!             .declarations
 //!             .iter()
@@ -32,7 +32,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_openapi::main(|options| defaults(&options.extensions).after(PASS_SECURITY, [internal]))
+//!     projections_extractor_openapi::main(|options| defaults(&options.extensions).after(STAGE_SECURITY, [internal]))
 //! }
 //! ```
 
@@ -52,7 +52,7 @@ mod text;
 mod types;
 
 pub use api::{
-    Api, Apis, Declaration, PASS_EXTENSIONS, PASS_OPERATIONS, PASS_SCHEMAS, PASS_SECURITY, PASS_SHARED, Pass, Passes, defaults,
+    Api, Apis, Declaration, Pipeline, STAGE_EXTENSIONS, STAGE_OPERATIONS, STAGE_SCHEMAS, STAGE_SECURITY, STAGE_SHARED, Stage, defaults,
     extensions as keep_extensions,
 };
 pub use document::{Document, Shared, Specification};
@@ -108,10 +108,10 @@ pub fn extract_source(path: &str, source: &str, extensions: &[String]) -> Result
     extract_with(path, source, defaults(extensions))
 }
 
-/// The extraction `passes` make of the document whose text is `source`, read from `path`, and what reading it left
+/// The extraction `pipeline` make of the document whose text is `source`, read from `path`, and what reading it left
 /// out, with each declaration's evidence at the line of the key that declares it.
-pub fn extract_with(path: &str, source: &str, passes: Passes) -> Result<(Value, Vec<String>)> {
-    passes.check()?;
+pub fn extract_with(path: &str, source: &str, pipeline: Pipeline) -> Result<(Value, Vec<String>)> {
+    pipeline.check()?;
     let root = parse(path, source)?;
     let source = without_bom(source);
     let lines = if is_json(path, source) {
@@ -119,11 +119,11 @@ pub fn extract_with(path: &str, source: &str, passes: Passes) -> Result<(Value, 
     } else {
         KeyLines::yaml(source)
     };
-    run(&root, path, lines, passes)
+    run(&root, path, lines, pipeline)
 }
 
-/// The extraction `passes` make of the document `root`, read from `path`, whose text writes its keys at `lines`.
-fn run(root: &Value, path: &str, lines: KeyLines, passes: Passes) -> Result<(Value, Vec<String>)> {
+/// The extraction `pipeline` make of the document `root`, read from `path`, whose text writes its keys at `lines`.
+fn run(root: &Value, path: &str, lines: KeyLines, pipeline: Pipeline) -> Result<(Value, Vec<String>)> {
     let mut api = Api {
         document: Document::new(root, path)?.with_lines(lines),
         source: path.to_owned(),
@@ -131,8 +131,8 @@ fn run(root: &Value, path: &str, lines: KeyLines, passes: Passes) -> Result<(Val
         relationships: vec![],
         metadata: Map::new(),
     };
-    for pass in &passes.0 {
-        pass.run(&mut api)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut api)?;
     }
     let info = |key: &str| root.pointer(&format!("/info/{key}")).cloned().unwrap_or(Value::Null);
     let specification = match api.document.specification {
@@ -170,17 +170,17 @@ pub fn options(definition: &Value) -> Result<Options> {
 
 /// The extraction `compose(options)` makes of the document the definition names, at the revision `cx` examines: absent,
 /// without declarations, when the revision doesn't have it. What reading it left out is reported as diagnostics.
-pub fn collect(cx: &Context, compose: impl FnOnce(&Options) -> Passes) -> Result<Value> {
+pub fn collect(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
     let options = options(cx.definition())?;
-    let passes = compose(&options);
-    passes.check()?;
+    let pipeline = compose(&options);
+    pipeline.check()?;
     let path = options.document.as_str();
     // A revision before the document was added (or after it was removed) has no API.
     if !cx.subject_exists(path)? {
         let metadata = json!({"document": path, "limitations": LIMITATIONS});
         return Ok(extraction("api/v0", vec![], vec![], Some(metadata)));
     }
-    let (extraction, notes) = extract_with(path, &cx.read_source(path)?, passes)?;
+    let (extraction, notes) = extract_with(path, &cx.read_source(path)?, pipeline)?;
     for note in notes {
         cx.diagnose(&note);
     }
@@ -189,7 +189,7 @@ pub fn collect(cx: &Context, compose: impl FnOnce(&Options) -> Passes) -> Result
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(|options| defaults(&options.extensions))`.
-pub fn main(compose: impl FnOnce(&Options) -> Passes) -> ExitCode {
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
     projections_extractor_sdk::main(EXTRACTOR, |cx| collect(cx, compose))
 }
 

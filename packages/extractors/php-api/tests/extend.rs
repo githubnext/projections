@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's convention composed on top of the
-//! built-in's default composition, through the public library alone, without changing the built-in. Its pass is the
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's convention composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its stage is the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_php_api::{Declared, PASS_PARSE, Pass, Passes, defaults, extract};
+use projections_extractor_php_api::{Declared, Pipeline, STAGE_PARSE, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
@@ -58,19 +58,19 @@ fn experimental(declared: &Declared) -> bool {
 }
 
 /// The team's convention: API marked experimental isn't part of its compatibility promise, so it stays out of review.
-fn stable_only() -> Pass {
-    Pass::new("stable-only", |api| {
+fn stable_only() -> Stage {
+    Stage::new("stable-only", |api| {
         api.retain(|declared| !experimental(declared));
         Ok(())
     })
 }
 
 /// The convention on top of the built-in.
-fn compose() -> Passes {
-    defaults().after(PASS_PARSE, [stable_only()])
+fn compose() -> Pipeline {
+    defaults().after(STAGE_PARSE, [stable_only()])
 }
 
-fn collect(passes: Passes) -> anyhow::Result<Value> {
+fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
     let root = tempfile::tempdir().unwrap();
     for (path, text) in FILES {
         let path = root.path().join(path);
@@ -80,7 +80,7 @@ fn collect(passes: Passes) -> anyhow::Result<Value> {
     let root = root.path().canonicalize().unwrap();
     let definition = json!({"id": "api", "extractor": "php-public-api", "inputs": {}});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes))
+    testing::extract(&cx, |cx| extract(cx, pipeline))
 }
 
 fn ids(extraction: &Value) -> Vec<&str> {
@@ -134,7 +134,7 @@ fn a_teams_convention_composes_on_the_built_in() {
 fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
     let error = collect(defaults().after("lex", [stable_only()])).unwrap_err();
     assert!(
-        format!("{error:#}").contains("a pass after `lex`, which it doesn't have; its passes are manifest, parse, declarations"),
+        format!("{error:#}").contains("a stage after `lex`, which it doesn't have; its stages are manifest, parse, declarations"),
         "{error:#}"
     );
 }
@@ -143,12 +143,12 @@ fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
 fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
     let error = collect(
         defaults()
-            .before("manifest", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before("manifest", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
             .after("lex", [stable_only()]),
     )
     .unwrap_err();
     assert!(
-        format!("{error:#}").contains("a pass after `lex`, which it doesn't have"),
+        format!("{error:#}").contains("a stage after `lex`, which it doesn't have"),
         "{error:#}"
     );
 }
@@ -157,14 +157,14 @@ fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
 fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
     let error = format!("{:#}", collect(composition()).unwrap_err());
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

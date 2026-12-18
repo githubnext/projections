@@ -7,18 +7,18 @@
 //! (`pub use sibling::Item`), is expanded from that crate's own rustdoc JSON, as rustdoc's HTML shows it. A
 //! pre-generated rustdoc JSON file can be imported instead.
 //!
-//! The built-in is [`defaults`], a composition of named passes over an [`Api`]: [`PASS_RUSTDOC`] reads the crate's
-//! rustdoc JSON (and that of the crates its re-exports expand), and [`PASS_DECLARATIONS`] converts it. A team's
+//! The built-in is [`defaults`], a composition of named stages over an [`Api`]: [`STAGE_RUSTDOC`] reads the crate's
+//! rustdoc JSON (and that of the crates its re-exports expand), and [`STAGE_DECLARATIONS`] converts it. A team's
 //! conventions are passes of its own after it: [`Api::item`] is the rustdoc item an entity is drawn from (its `attrs`,
 //! its `deprecation`), and [`Api::retain`] drops declarations with all they contain. [`main`] runs a composition as an
 //! extractor.
 
 mod cargo;
 mod model;
-mod passes;
+mod pipeline;
 
 pub use model::{Converted, Dependency, FORMAT_VERSIONS, api, convert};
-pub use passes::{Apis, PASS_DECLARATIONS, PASS_RUSTDOC, Pass, Passes, defaults};
+pub use pipeline::{Apis, Pipeline, STAGE_DECLARATIONS, STAGE_RUSTDOC, Stage, defaults};
 
 use cargo::{Cargo, dependencies, read_rustdoc};
 
@@ -44,22 +44,22 @@ const MISSING: &str = "`rust-public-api` uses an installed rustup toolchain and 
 const NIGHTLY: &str = "`rust-public-api` reads rustdoc's JSON output, which requires a nightly toolchain: \
     set `inputs.toolchain` to an installed nightly (for example `nightly-2026-09-17`), or import a generated file with `inputs.rustdocJson`";
 
-/// What the passes read and build: the crate's rustdoc JSON, then its declarations.
+/// What the stages read and build: the crate's rustdoc JSON, then its declarations.
 pub struct Api<'c> {
     /// The extractor's context: the checkout and the definition's inputs.
     pub cx: &'c Context,
-    /// The extraction a revision without the crate has (no manifest, `rustdocJson` or `package`), by [`PASS_RUSTDOC`];
-    /// later passes do nothing.
+    /// The extraction a revision without the crate has (no manifest, `rustdocJson` or `package`), by [`STAGE_RUSTDOC`];
+    /// later stages do nothing.
     pub absent: Option<Value>,
     /// The crate's rustdoc JSON, the crates' its re-exports expand, what couldn't be documented and the directory span
-    /// paths are relative to, by [`PASS_RUSTDOC`].
+    /// paths are relative to, by [`STAGE_RUSTDOC`].
     pub documentation: Option<Documentation>,
-    /// The declarations and the `contains` relationships between them, by [`PASS_DECLARATIONS`].
+    /// The declarations and the `contains` relationships between them, by [`STAGE_DECLARATIONS`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
-    /// The extraction's metadata (its crate, version, rustdoc format and limitations), by [`PASS_DECLARATIONS`].
+    /// The extraction's metadata (its crate, version, rustdoc format and limitations), by [`STAGE_DECLARATIONS`].
     pub metadata: Map<String, Value>,
-    /// The rustdoc item each entity is drawn from, by [`PASS_DECLARATIONS`] ([`Api::item`]).
+    /// The rustdoc item each entity is drawn from, by [`STAGE_DECLARATIONS`] ([`Api::item`]).
     pub sources: BTreeMap<String, (usize, String)>,
 }
 
@@ -77,7 +77,7 @@ impl<'c> Api<'c> {
         }
     }
 
-    /// [`PASS_RUSTDOC`]: imports `inputs.rustdocJson`, or runs `cargo rustdoc` for the package's library and reads its
+    /// [`STAGE_RUSTDOC`]: imports `inputs.rustdocJson`, or runs `cargo rustdoc` for the package's library and reads its
     /// JSON, then that of each crate its glob re-exports, or named re-exports of a workspace crate, read from.
     pub fn read_rustdoc(&mut self) -> Result<()> {
         let cx = self.cx;
@@ -120,7 +120,7 @@ impl<'c> Api<'c> {
         Ok(())
     }
 
-    /// [`PASS_DECLARATIONS`]: converts the rustdoc JSON into the crate's declarations ([`convert`]), with what couldn't
+    /// [`STAGE_DECLARATIONS`]: converts the rustdoc JSON into the crate's declarations ([`convert`]), with what couldn't
     /// be documented among its limitations.
     pub fn convert(&mut self) -> Result<()> {
         let Some(documentation) = &self.documentation else {
@@ -143,7 +143,7 @@ impl<'c> Api<'c> {
     }
 
     /// The rustdoc item entity `id` is drawn from, as its document's `index` holds it (its `attrs`, `deprecation`,
-    /// `docs` and `inner`), by [`PASS_DECLARATIONS`].
+    /// `docs` and `inner`), by [`STAGE_DECLARATIONS`].
     pub fn item(&self, id: &str) -> Option<&Value> {
         let documentation = self.documentation.as_ref()?;
         let (document, item) = self.sources.get(id)?;
@@ -196,20 +196,20 @@ impl<'c> Api<'c> {
 /// The relationship from a module, type or trait to the declarations it holds.
 const CONTAINS: &str = "contains";
 
-/// The extraction `passes` build from the revision `cx` examines.
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` build from the revision `cx` examines.
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut api = Api::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut api)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut api)?;
     }
     Ok(api.extraction())
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }
 
 /// A crate's rustdoc JSON, the JSON of the crates its re-exports read from

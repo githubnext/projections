@@ -11,8 +11,8 @@ import (
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
 )
 
-// PassBoundaryReach is BoundaryReach's name. Put it after PassReach, which it reads the entry points' steps from.
-const PassBoundaryReach = "boundary-reach"
+// StageBoundaryReach is BoundaryReach's name. Put it after StageReach, which it reads the entry points' steps from.
+const StageBoundaryReach = "boundary-reach"
 
 // Boundary is a kind of boundary: a system flows leave the module for (or a part of the module a convention treats as
 // one) and whether reaching it writes.
@@ -85,17 +85,17 @@ type Classify func(caller, callee *types.Func) (Verdict, Boundary)
 // `via`, the function that crosses, and `path`, the functions from the entry point's step to it. Both are declared
 // volatile, so more or fewer paths to a boundary already reached never count as a change; only the kinds an entry
 // point reaches do. A nil classify follows every call.
-func BoundaryReach(classify Classify) Pass {
+func BoundaryReach(classify Classify) Stage {
 	return BoundaryReachFor(func(*Entry) Classify { return classify })
 }
 
 // BoundaryReachFor is BoundaryReach with a classify for each entry point, for a convention whose calls depend on what
 // the entry point is: a GET route skips the calls a handler makes only for PUT (see Facts.Calls and Branch). A nil
 // classify for an entry point, or a nil classifyFor, follows every call.
-func BoundaryReachFor(classifyFor func(entry *Entry) Classify) Pass {
-	return Pass{Name: PassBoundaryReach, Run: func(flow *Flow) error {
-		core := flow.f
-		for _, entry := range flow.entries {
+func BoundaryReachFor(classifyFor func(entry *Entry) Classify) Stage {
+	return Stage{Name: StageBoundaryReach, Run: func(cx *Context) error {
+		core := cx.f
+		for _, entry := range cx.entries {
 			var classify Classify
 			if classifyFor != nil {
 				classify = classifyFor(entry)
@@ -173,17 +173,17 @@ func BoundaryReachFor(classifyFor func(entry *Entry) Classify) Pass {
 			for _, id := range sortedKeys(reached) {
 				b, path := reached[id].boundary, reached[id].path
 				node := Node[Boundary]{ID: id, Kind: "boundary", Label: b.Label(), Data: b}
-				if err := draw(flow.Graph, node); err != nil {
+				if err := draw(cx.Graph, node); err != nil {
 					return err
 				}
 				edge := Edge[ReachPath]{Kind: "reaches", From: entry.ID, To: id, Data: ReachPath{Via: path[len(path)-1], Path: path}}
-				if err := Connect(flow.Graph, edge); err != nil {
+				if err := Connect(cx.Graph, edge); err != nil {
 					return err
 				}
 			}
 		}
-		flow.Volatile(extractor.Volatile{Collection: "relationships", Kinds: []string{"reaches"}, Path: "/data/via"})
-		flow.Volatile(extractor.Volatile{Collection: "relationships", Kinds: []string{"reaches"}, Path: "/data/path"})
+		cx.Volatile(extractor.Volatile{Collection: "relationships", Kinds: []string{"reaches"}, Path: "/data/via"})
+		cx.Volatile(extractor.Volatile{Collection: "relationships", Kinds: []string{"reaches"}, Path: "/data/path"})
 		return nil
 	}}
 }

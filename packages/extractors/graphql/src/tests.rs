@@ -315,8 +315,8 @@ fn a_directive_definition_keeps_its_description_for_passes() {
             "\"Who may read it.\"\ndirective @auth on FIELD_DEFINITION",
         )],
         defaults().after(
-            PASS_DIRECTIVES,
-            [Pass::new("check", |api| {
+            STAGE_DIRECTIVES,
+            [Stage::new("check", |api| {
                 let declaration = api.declaration("directive:auth").unwrap();
                 anyhow::ensure!(declaration.description.as_deref() == Some("Who may read it."));
                 Ok(())

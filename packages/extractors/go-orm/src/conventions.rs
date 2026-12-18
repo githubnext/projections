@@ -2,11 +2,11 @@
 //! convention for the tables the ORM names, as GORM's `NamingStrategy{TablePrefix}` or a naming function of the
 //! team's own does. A table a `TableName()` method names keeps its name.
 //!
-//! The convention builds a pass this library exports ([`tables`]), so a team that outgrows it moves it into a custom
-//! extractor of its own without changing the extraction. [`PASS_CONVENTIONS`](crate::PASS_CONVENTIONS), in the
+//! The convention builds a stage this library exports ([`tables`]), so a team that outgrows it moves it into a custom
+//! extractor of its own without changing the extraction. [`STAGE_CONVENTIONS`](crate::STAGE_CONVENTIONS), in the
 //! default composition, runs the definition's.
 
-use crate::{Database, Pass};
+use crate::{Database, Stage};
 use anyhow::{Result, anyhow};
 use projections_extractor_conventions::constants::{COLUMNS, NAMING, TABLES};
 use projections_extractor_conventions::naming::{self, Rule, Targets};
@@ -30,8 +30,8 @@ pub const TARGETS: Targets<'static> = Targets {
     }],
 };
 
-/// The name of the pass the `naming.tables` convention builds.
-pub const PASS_TABLES: &str = "conventions.naming.tables";
+/// The name of the stage the `naming.tables` convention builds.
+pub const STAGE_TABLES: &str = "conventions.naming.tables";
 
 /// The definition's table naming rule, read and checked: none without one, else every problem, each at its pointer
 /// into the definition.
@@ -52,15 +52,15 @@ pub fn check(inputs: &serde_json::Value) -> Result<(), Problems> {
     read(inputs).map(|_| ())
 }
 
-/// The pass the `naming.tables` convention builds: every table the ORM names is named by `rule`, given the model's Go
+/// The stage the `naming.tables` convention builds: every table the ORM names is named by `rule`, given the model's Go
 /// type name and the ORM's name for it. A table its `TableName()` names keeps its name.
-pub fn tables(rule: Rule) -> Pass {
-    Pass::new(PASS_TABLES, move |database| apply(&rule, database))
+pub fn tables(rule: Rule) -> Stage {
+    Stage::new(STAGE_TABLES, move |database| apply(&rule, database))
 }
 
-/// The pass of a tier 1 table naming convention: the ORM's name, in `case` if one is given, between `prefix` and
+/// The stage of a tier 1 table naming convention: the ORM's name, in `case` if one is given, between `prefix` and
 /// `suffix`. GORM's `NamingStrategy{TablePrefix: "shop_"}` is `table_prefix("shop_", "", None)`.
-pub fn table_prefix(prefix: &str, suffix: &str, case: Option<Case>) -> Pass {
+pub fn table_prefix(prefix: &str, suffix: &str, case: Option<Case>) -> Stage {
     tables(Rule::Declared {
         prefix: prefix.to_owned(),
         suffix: suffix.to_owned(),
@@ -68,9 +68,9 @@ pub fn table_prefix(prefix: &str, suffix: &str, case: Option<Case>) -> Pass {
     })
 }
 
-/// The pass of a tier 2 table naming convention: the CEL hook `source`, which sees `logical` (the Go type's name) and
+/// The stage of a tier 2 table naming convention: the CEL hook `source`, which sees `logical` (the Go type's name) and
 /// `name` (the ORM's name) and returns the table's name, or null for the ORM's. `Err` names what's wrong with it.
-pub fn table_hook(source: &str) -> Result<Pass, Problems> {
+pub fn table_hook(source: &str) -> Result<Stage, Problems> {
     Rule::hook(source, &Environment::new()).map(tables)
 }
 

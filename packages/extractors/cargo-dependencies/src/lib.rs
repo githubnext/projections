@@ -1,7 +1,7 @@
 //! Cargo dependencies: a Cargo workspace's resolved package graph, direct and transitive, from `cargo metadata`,
 //! imported from the revision or run with the repository's own Cargo.
 //!
-//! The built-in is composable (see docs/design/decomposable-built-ins.md): everything it extracts is the public
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public
 //! `projections-extractor-cargo-packages` library, and its extraction is that library's default composition,
 //! `extract(cx, defaults())`, as a custom extractor that composes its own conventions on top runs it. This crate only
 //! describes it.

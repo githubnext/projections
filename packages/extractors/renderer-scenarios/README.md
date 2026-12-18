@@ -52,25 +52,25 @@ Custom renderer bundles are named, never run.
 ## Extending
 
 A convention of your own, such as leaving out your team's draft scenarios or
-showing on each scenario the team that owns its renderer, is a pass over the
+showing on each scenario the team that owns its renderer, is a stage over the
 documents and scenarios the built-in reads. The extension is a custom extractor:
 a small Rust program that runs the
 [`scenario-catalog`](../scenario-catalog/README.md) library's `main` with the
-default composition and your pass. It draws every document and scenario the
-built-in draws, under the same IDs, with what your pass changes:
+default composition and your stage. It draws every document and scenario the
+built-in draws, under the same IDs, with what your stage changes:
 
 ```rust
-use projections_extractor_scenario_catalog::{PASS_DOCUMENTS, Pass, defaults};
+use projections_extractor_scenario_catalog::{STAGE_DOCUMENTS, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
     // The team's draft scenarios have IDs starting `draft-`; they aren't shown until they're done.
-    let without_drafts = Pass::new("without-drafts", |catalog| {
+    let without_drafts = Stage::new("without-drafts", |catalog| {
         for document in &mut catalog.documents {
             document.scenarios.retain(|scenario| !scenario.id.starts_with("draft-"));
         }
         Ok(())
     });
-    projections_extractor_scenario_catalog::main(defaults().after(PASS_DOCUMENTS, [without_drafts]))
+    projections_extractor_scenario_catalog::main(defaults().after(STAGE_DOCUMENTS, [without_drafts]))
 }
 ```
 
@@ -91,7 +91,7 @@ extension draws scenarios that show one extraction; one with a before and after
 fails the extraction, saying so.
 
 The [`scenario-catalog` README](../scenario-catalog/README.md) describes the
-reader, the document and scenario model, the passes and the complete example its
+reader, the document and scenario model, the stages and the complete example its
 extension conformance test runs.
 
 ## Tests

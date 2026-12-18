@@ -1,18 +1,18 @@
-# Proposal: an embedded transform language for bundled extensions
+# Proposal: an embedded transform language for built-in extractors
 
-Status: **proposed; nothing here is implemented.** It builds on the extension
+Status: **proposed; nothing here is implemented.** It builds on the extractor
 model in [#1309](https://github.com/githubnext/projections/pull/1309) (the
 [extractor SDKs proposal](extractor-sdks.md), revised there), and answers its
-open question about expressions inside an extension for the extensions bundled
+open question about expressions inside an extractor for the extractors bundled
 with the CLI.
 
-**Recommendation:** a team customizes a bundled extension (OpenAPI, Kubernetes,
+**Recommendation:** a team customizes a built-in extractor (OpenAPI, Kubernetes,
 GitHub Actions, Terraform and the others) with a short
 [Starlark](https://github.com/bazelbuild/starlark/blob/master/spec.md) script
 that the CLI evaluates with
 [starlark-rust](https://github.com/facebook/starlark-rust), the evaluator Buck2
-uses. The script adds stages to the extension's pipeline exactly as a TypeScript
-or Rust local extension does:
+uses. The script adds stages to the extractor's pipeline exactly as a TypeScript
+or Rust local extractor does:
 
 ```python
 load("@projections/openapi", "openapi")
@@ -33,16 +33,16 @@ expectation.
 
 ## The problem
 
-### Tier 3 for a bundled extension is Rust
+### Tier 3 for a built-in extractor is Rust
 
 Under [#1309](https://github.com/githubnext/projections/pull/1309), a team
-customizes an extension in
+customizes an extractor in
 [three tiers](extractor-sdks.md#conventions-in-three-tiers):
 
-1. **Options** that the extension declares and core validates.
+1. **Options** that the extractor declares and core validates.
 2. **CEL rules** over the finished extraction, which core evaluates.
-3. **A local extension** that adds its own stages to the published extension's
-   pipeline, in the extension's language: for Prisma, TypeScript's
+3. **A local extractor** that adds its own stages to the published extractor's
+   pipeline, in the extractor's language: for Prisma, TypeScript's
    `defaults(options).after(…, softDelete)`, as the draft
    [`prisma-soft-delete`](https://github.com/githubnext/projections/pull/1312)
    example does.
@@ -50,7 +50,7 @@ customizes an extension in
 For a code ecosystem, tier 3 is in the language the team already writes. For a
 language-neutral format, it isn't. OpenAPI documents, Kubernetes manifests,
 GitHub Actions workflows and Terraform plans belong to no programming language,
-so #1309 bundles their extensions with the CLI, in Rust. A team's tier 3 for
+so #1309 bundles their extractors with the CLI, in Rust. A team's tier 3 for
 them is then a Rust crate: a `Cargo.toml` that depends on our crates by Git tag,
 a Rust toolchain in CI, a build before every run, and a custom extractor
 command. The OpenAPI library's own
@@ -68,31 +68,31 @@ tier 3, and today it's Rust or nothing.
 ### The idea
 
 A small, hermetic language that the CLI evaluates itself, so tier 3 for a
-bundled extension needs no toolchain, no build and no process of the team's own.
-It keeps the pipeline model the SDKs share: the script calls the extension's
-`defaults(options)`, then `.before`, `.after`, `.replace` and `.without` with
-the extension's exported, namespaced stage names (`openapi.OPERATIONS` is
-`"openapi/operations"`), and adds stages of its own. The definition names the
-script as its extractor's entry.
+built-in extractor needs no toolchain, no build and no process of the team's
+own. It keeps the pipeline model the SDKs share: the script calls the
+extractor's `defaults(options)`, then `.before`, `.after`, `.replace` and
+`.without` with the extractor's exported, namespaced stage names
+(`openapi.OPERATIONS` is `"openapi/operations"`), and adds stages of its own.
+The definition names the script as its extractor's entry.
 
-It's not a fourth tier. It's tier 3 for bundled extensions, in a language core
+It's not a fourth tier. It's tier 3 for built-in extractors, in a language core
 runs, rather than tier 3 in Rust.
 
 It's also not
 [option B](extractor-sdks.md#option-b-post-processing-in-any-language), which
 #1309 holds. Option B transforms a finished extraction. A script runs between
-the extension's stages, on the state they share, so it can do what the
-extension's own stages can: read the parsed document, remove a declaration with
+the extractor's stages, on the state they share, so it can do what the
+extractor's own stages can: read the parsed document, remove a declaration with
 its members, or add an item before a later stage relates it.
 
-### Expressions inside an extension
+### Expressions inside an extractor
 
-#1309 leaves open whether an extension may declare an option that holds a CEL
+#1309 leaves open whether an extractor may declare an option that holds a CEL
 expression, evaluated while it reads (a naming strategy, a macro whose routes
 depend on its arguments), or must leave those to tier 3.
 
-For bundled extensions, this proposal answers it: **no CEL in options.** An
-expression an extension needs while it reads becomes a function the script
+For built-in extractors, this proposal answers it: **no CEL in options.** An
+expression an extractor needs while it reads becomes a function the script
 passes to a stage factory, or a stage of the script's own. A naming strategy is
 `openapi.defaults(options, naming = my_naming)`, where `my_naming` is a Starlark
 function. That's one way to customize, not two: an option with an expression in
@@ -100,12 +100,12 @@ it would be a second, weaker language inside the first, with its own types,
 error positions and versioning. CEL keeps its role in tier 2, over the finished
 extraction, where it's checked when the file loads and needs no stages.
 
-For extensions in code ecosystems, the question stays open in #1309, and this
+For extractors in code ecosystems, the question stays open in #1309, and this
 proposal doesn't change it: their tier 3 is already in the team's language.
 
-### Which extensions offer it
+### Which extractors offer it
 
-- **Bundled extensions, first.** The ones #1309 lists as
+- **Built-in extractors, first.** The ones #1309 lists as
   [reading configuration](extractor-sdks.md#built-ins-that-read-configuration):
   `openapi-spec`, `kubernetes-resources`, `github-actions-jobs`,
   `terraform-infrastructure`, `terraform-modules`, `azure-what-if` and
@@ -115,13 +115,13 @@ proposal doesn't change it: their tier 3 is already in the team's language.
   because it moves out to C#.
 - **Bundled readers of dependencies and lockfiles**, if #1309 bundles them (its
   open question), on the same terms.
-- **Extensions in code ecosystems: no.** A Prisma or .NET extension already runs
+- **Extractors in code ecosystems: no.** A Prisma or .NET extractor already runs
   in its ecosystem's runtime, so the team has the language and its tools. A
   script would be a second way to do the same thing, the reason #1309 holds
   option B. Revisit only on demonstrated demand, as #1309 does for a format in
   several languages.
 
-An extension that offers scripts declares it in its descriptor, with the module
+An extractor that offers scripts declares it in its descriptor, with the module
 name a script loads (`@projections/openapi`).
 
 ## What the language has to do
@@ -138,7 +138,7 @@ customization, then the rest):
    `before`, `after`, `replace` and `without`. That needs first-class functions
    and closures, or at least a way to name a function as a stage.
 3. **Assignments, loops and conditionals over JSON-shaped values**, and calls to
-   the extension's methods on its shared state.
+   the extractor's methods on its shared state.
 4. **Errors with the script's line and column**, readable without knowing the
    evaluator.
 5. **Bounded**: an execution budget, a recursion limit, and memory and time
@@ -423,7 +423,7 @@ groups, warnings and fields described. The Rhai, Luau and Jsonnet versions
 compile in their evaluators; they weren't run against a host.
 
 The definition names the script as its extractor's entry. Its `inputs` are the
-extension's options, validated against its schema, plus the team's own, which
+extractor's options, validated against its schema, plus the team's own, which
 pass through to `pipeline` untouched, as in #1309:
 
 ```json
@@ -484,7 +484,7 @@ def is_secured(op):
     return False
 ```
 
-`is_secured` reads the `security` attribute the extension already writes: `none`
+`is_secured` reads the `security` attribute the extractor already writes: `none`
 for an empty requirement list, `anonymous` for an empty alternative, and no
 attribute when nothing declares security
 ([`security.rs`](../../../packages/extractors/openapi/src/security.rs)).
@@ -805,7 +805,7 @@ end
 
 What a stage hands a script, and how that's versioned.
 
-- **A handle over the state the extension's stages share.** A script stage gets
+- **A handle over the state the extractor's stages share.** A script stage gets
   the same state the Rust stages do, `Api` for OpenAPI and `Cluster` for
   Kubernetes ([`api.rs`](../../../packages/extractors/openapi/src/api.rs),
   [`cluster.rs`](../../../packages/extractors/kubernetes/src/cluster.rs)),
@@ -816,7 +816,7 @@ What a stage hands a script, and how that's versioned.
   domain schemas (`api/v0`, `architecture/v0`): copies, so changing one does
   nothing until it's written back through a method. Plain values are what agents
   and people expect, and they're cheap (measured: 0.54 ms for 5,000 records).
-- **Writes are methods that keep the extension's invariants.** `remove(id)`
+- **Writes are methods that keep the extractor's invariants.** `remove(id)`
   removes a declaration with its members and every relationship to them, as
   `Api::remove` does today; `add`, `relate`, `set` (a data field) and `warn`
   validate their arguments. A script never assembles the state by hand, so it
@@ -824,7 +824,7 @@ What a stage hands a script, and how that's versioned.
 - **Heavy or internal state stays behind the handle.** The parsed document, an
   object's raw manifest and the reference index aren't values the script holds;
   `context.object(id)` copies out only the object asked for. That's not for
-  speed (the whole document converts in 2.5 ms, measured), but so the extension
+  speed (the whole document converts in 2.5 ms, measured), but so the extractor
   can change how it stores them, and so it controls what leaves: the Kubernetes
   handle returns an object with its secrets replaced, as the library's `values`
   already does, so a script never sees a Secret's data.
@@ -840,20 +840,20 @@ What a stage hands a script, and how that's versioned.
   agents and people expect; that's left for later. Type checking at load is
   optional in starlark-rust; turning it on is part of the
   [decisions](#decisions-for-the-owner).
-- **Versioned under the extension's own semantic version.** The handle's
+- **Versioned under the extractor's own semantic version.** The handle's
   methods, the record fields it adds beyond core's domain schemas, and the stage
-  names are the extension's public API, like its Rust stage signatures. A
-  breaking change is a major version of the extension. A script names the major
+  names are the extractor's public API, like its Rust stage signatures. A
+  breaking change is a major version of the extractor. A script names the major
   version it was written for, `load("@projections/openapi@1", ...)`, and a CLI
-  whose bundled OpenAPI extension is another major version fails the script
+  whose built-in OpenAPI extractor is another major version fails the script
   before it runs, naming both, rather than running it against methods that
   changed. Without a version, `@projections/openapi` means the bundled one.
-- **Per extension, not core-wide.** This isn't the facts layer #1309 rejected.
+- **Per extractor, not core-wide.** This isn't the facts layer #1309 rejected.
   That was one document that core carried and versioned for every ecosystem.
   Here core owns only the evaluator, `stage`, the pipeline methods, `warn` and
   evidence, loaded from `@projections/sdk/extractor`, the script's counterpart
-  of `@githubnext/projections-sdk/extractor`; each extension owns its handle and
-  versions it with itself, and core never reads it. Two extensions' handles have
+  of `@githubnext/projections-sdk/extractor`; each extractor owns its handle and
+  versions it with itself, and core never reads it. Two extractors' handles have
   nothing in common but the domain schemas their items already follow.
 
 ## Errors and evidence
@@ -861,7 +861,7 @@ What a stage hands a script, and how that's versioned.
 ### A script failure
 
 A script that doesn't parse, fails a check, raises at run time or exceeds a
-limit fails its extraction, with the extension protocol's failure report. Its
+limit fails its extraction, with the extractor protocol's failure report. Its
 diagnostic uses the fields the Rust SDK's `Diagnostic` already has (`message`,
 `path`, `line`, `column`, `code`): the path is the script's, the line and column
 are where it failed, and the message names the stage it was in. Codes tell the
@@ -903,7 +903,7 @@ two orders of magnitude.
 
 ### Warnings
 
-`context.warn(message, at = id)` is the extension's `warn`: one of the
+`context.warn(message, at = id)` is the extractor's `warn`: one of the
 extraction's warnings, capped at the SDK's `MAX_WARNINGS`, with the location of
 the item it's about (the document's file and line), since that's what a reader
 fixes. Its code names the stage that warned.
@@ -921,7 +921,7 @@ from:
   this needs no schema change.
 - Its confidence is `derived` unless the script says otherwise.
 - An item a script adds can't take an existing ID, so a script's items use a
-  prefix of their own (`team:`), as a Rust extension's stages already do beside
+  prefix of their own (`team:`), as a Rust extractor's stages already do beside
   the library's.
 
 ### Caching and provenance
@@ -931,30 +931,30 @@ from:
   the [extraction cache](../../runner/caches.md#extraction-cache). Because
   `load` resolves only bundled modules, the script's digest covers all of its
   code: there's nothing else it can read.
-- **The evaluator and the bundled extension** are covered by the Projections
-  build the cache key already names, and the extension's identity version.
+- **The evaluator and the built-in extractor** are covered by the Projections
+  build the cache key already names, and the extractor's identity version.
 - **Provenance** records the script's path and digest beside the bundled
-  extension's name and version, so a reader can see which script made an
+  extractor's name and version, so a reader can see which script made an
   extraction.
 - **Determinism stays `pure`.** A script adds no inputs, so an extraction from a
-  bundled extension that reads only files keeps its access mode and stays
+  built-in extractor that reads only files keeps its access mode and stays
   cacheable.
 
 ## Running a script
 
-- **Where.** A bundled extension with a script runs in a worker process, the CLI
-  running itself, under an extractor's memory ceiling and timeout, as #1309
+- **Where.** A built-in extractor with a script runs in a worker process, the
+  CLI running itself, under an extractor's memory ceiling and timeout, as #1309
   decides for tier 2 rules. starlark-rust's own limits are best effort, so the
-  process is the hard bound on resources; the extension's reader, its stages and
+  process is the hard bound on resources; the extractor's reader, its stages and
   the script run together in that worker, so nothing crosses a process boundary
   between stages.
 - **Trust.** A script is the repository's code, so it runs only with `--trust`,
-  like a custom extractor or a local extension in any language. Projections runs
-  code as a test runner does, and keeps its conservative trust model rather than
-  adding machinery to avoid it. Hermeticity (no I/O, an execution budget, memory
-  and time limits) is there for determinism and robustness: the same script
-  gives the same extraction everywhere, and a runaway one fails its extraction,
-  not the CLI. It isn't a trust exemption, and starlark-rust's maintainers
+  like any custom or local extractor, in any language. Projections runs code as
+  a test runner does, and keeps its conservative trust model rather than adding
+  machinery to avoid it. Hermeticity (no I/O, an execution budget, memory and
+  time limits) is there for determinism and robustness: the same script gives
+  the same extraction everywhere, and a runaway one fails its extraction, not
+  the CLI. It isn't a trust exemption, and starlark-rust's maintainers
   [say plainly](https://github.com/meta/starlark-rust/blob/1a230c6a80d68965592546414d70028bfbd786e8/starlark/src/eval/runtime/evaluator.rs#L982-L988)
   it shouldn't be considered secure against malicious code. A mode that runs a
   script without `--trust`, in an OS-sandboxed worker with no filesystem or
@@ -1008,7 +1008,7 @@ its cost, so that's what to try first.
 
 ## Recommendation
 
-**Starlark, embedded with starlark-rust, as tier 3 for bundled extensions.**
+**Starlark, embedded with starlark-rust, as tier 3 for built-in extractors.**
 
 - It meets every requirement: hermetic and deterministic by design, functions
   and closures for stage factories, a deterministic tick budget, line and column
@@ -1049,22 +1049,22 @@ makes it right for tier 2); a custom language (above).
 
 One at a time, in order; each later one assumes the earlier ones.
 
-1. **Offer an embedded language for bundled extensions at all**, or keep their
+1. **Offer an embedded language for built-in extractors at all**, or keep their
    tier 3 in Rust only. Proposed: offer it.
 2. **Which language.** Proposed: Starlark with starlark-rust; Rhai if its size
    is a blocker.
-3. **The answer to #1309's "expressions inside an extension", for bundled
-   extensions.** Proposed: no CEL in options; an expression an extension needs
-   while reading is a function a script passes to a stage factory, or a script
-   stage.
-4. **Extensions in code ecosystems don't offer scripts.** Proposed: they don't,
+3. **The answer to #1309's open question on expressions inside an extractor, for
+   built-in extractors.** Proposed: no CEL in options; an expression an
+   extractor needs while reading is a function a script passes to a stage
+   factory, or a script stage.
+4. **Extractors in code ecosystems don't offer scripts.** Proposed: they don't,
    until demand shows otherwise.
 5. **Trust.** Proposed: a script is repository code and runs only with
    `--trust`, in a worker process under an extractor's limits; its hermeticity
    is for determinism and robustness, not a trust exemption. A sandboxed mode
    without `--trust` is at most a later refinement.
 6. **Versioning.** Proposed: the handle and stage names are under the
-   extension's semantic version, and a script may name a major version in its
+   extractor's semantic version, and a script may name a major version in its
    `load`, which fails before running on a mismatch.
 7. **Checking at load.** Proposed: starlark-rust's static type checking is on
    for scripts, so a script calling a changed or removed handle method fails in

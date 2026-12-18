@@ -1,0 +1,38 @@
+# TEMPORARY (githubnext/projections#1301): reproduce the Action's intermittent Windows APNG failure. Removed before merge.
+name: Windows APNG repro
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  repro:
+    if: github.head_ref == 'fix-windows-action-e2e'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    timeout-minutes: 120
+    runs-on: windows-2025
+    steps:
+      - shell: bash
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/windows-build
+        with:
+          cache-key: windows-build
+      - name: The Action's suites, repeatedly
+        shell: bash
+        working-directory: packages/integrations/github-action
+        run: |
+          status=0
+          for i in 1 2 3 4 5; do
+            echo "::group::iteration $i"
+            node --test test/*.test.mjs > "$RUNNER_TEMP/run-$i.txt" 2>&1 && echo "pass $i" || { status=1; echo "FAIL $i"; }
+            grep -E "^✖|teams wasn't animated|Couldn't animate|Couldn't draw|^# Subtest" "$RUNNER_TEMP/run-$i.txt" | head -40
+            echo "::endgroup::"
+            if grep -q "✖" "$RUNNER_TEMP/run-$i.txt"; then cat "$RUNNER_TEMP/run-$i.txt" | tail -400; fi
+          done
+          exit $status

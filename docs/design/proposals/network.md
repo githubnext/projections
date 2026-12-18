@@ -24,11 +24,14 @@ to turn it off.
 
 Adopt four rules, each checkable:
 
-1. **Named, or obviously remote.** Every network access Projections starts
-   itself is part of a command or action that is remote by name (`pr`,
-   `prepare`, the Pull request… choice, the GitHub Action), or sits behind a
-   named flag or setting (`--remote`, `projections.remote`). Every such call
-   goes through one gate in the CLI, so the list of them can't grow by accident.
+1. **Named, or obviously remote.** Every network access the CLI starts itself is
+   part of a command that is remote by name (`pr`, `prepare`, the Pull request…
+   choice), or sits behind a named flag or setting (`--remote`,
+   `projections.remote`), which covers both CI's extractions and the packages
+   the runner installs for a revision. The one exception is the fetches a
+   partial clone makes anyway. Every such call goes through one gate in the CLI,
+   which the process runner enforces, so the list can't grow by accident. The
+   GitHub Action runs in CI and is remote by name.
 2. **Trust isn't network.** `--trust` lets repository code and ecosystem tools
    run. Network use by that code is declared separately: a definition's
    `execution.network`, which built-ins set for their modes that download or
@@ -46,9 +49,10 @@ Adopt four rules, each checkable:
 Rename `--ci` to `--remote`, keeping `--ci` as an alias for one minor release.
 Keep `--artifact DIR`: it reads a local directory and is already offline.
 
-CI checks it with an offline job that runs the CLI and extractor test suites in
-a network namespace with no interfaces, plus a unit test that the gate refuses
-everything under `--offline` (see [Checking it in CI](#checking-it-in-ci)).
+CI checks it with an offline job that runs the CLI and extractor test suites
+with only loopback available, a unit test that the gate refuses everything under
+`--offline`, and a test that the process runner refuses network commands outside
+the gate (see [Checking it in CI](#checking-it-in-ci)).
 
 ## What the audit found
 
@@ -99,6 +103,7 @@ enforcement" (`packages/cli/src/runtime/document.rs:72-75`,
 | 19 | `swift-public-api` | Package dependencies' Git remotes, through `swift package dump-symbol-graph` in a fresh build directory per run | `--trust` | No | Fails with SwiftPM's error | **Surprising**, and repeated on every run unless `scratchPath` is set | `packages/extractors/swift-api/src/lib.rs:238-270`, `packages/extractors/swift-public-api/src/lib.rs:31` |
 | 20 | `swift-package-dependencies` (`dump-package`) | Possibly dependency remotes while SwiftPM evaluates the manifest | `--trust` and the input | The static parser's error points to this mode | Fails with SwiftPM's error | Borderline | `packages/extractors/swift-packages/src/packages.rs:142-174` |
 | 21 | `spring-di` | Maven or Gradle repositories, while building the project and its classpath (no `--offline` or `-o`) | `--trust` | No | Fails with the build's error | **Surprising** | `packages/extractors/spring-beans/src/toolchain.rs:140-225` |
+| 21a | `spring-di`, `dotnet-di`, `efcore-schema` (application startup) | Any database, broker or service the application's configuration names: `spring-di` runs the application's `main` and initializes every bean, and `dotnet-di` builds the application's host, which runs its startup code (in `Development` by default, with user secrets) | `--trust` | `spring-di`'s README warns that bean initialization can reach and write to a database or broker. `dotnet-di`'s says startup code runs | Depends on the application. Gradle's `--offline` and Maven's `-o` don't stop it | **Surprising**, and the only case that can write to a service | `packages/extractors/spring-beans/helper/projections/spring/Extractor.java:148-153`, `packages/extractors/spring-di/README.md:111-117`, `packages/extractors/dotnet-di/README.md:8-12` |
 | 22 | `tetragon-policies` (`kustomize`) | Remote bases a kustomization names | `--trust` and the input | No | Fails with kustomize's error | Borderline | `packages/extractors/tetragon-policies/src/lib.rs:28-33` |
 | 23 | `command-output`, `command-results`, `mcp-server`, `scip-file-references`, and custom extractors | Whatever the configured command does, including `npx -y` and `uvx`, which download packages | `--trust` and the definition | The inputs say they run a command | Depends on the command | Expected: the definition names the command. Undeclared network still shows nowhere | `packages/extractors/command-output/src/lib.rs:45`, `packages/extractors/mcp/src/session.rs:237-246`, `packages/extractors/scip/src/lib.rs:92-124` |
 | 24 | `django-schema` and Python extractors that import the project | Whatever the project does on import (rarely the network) | `--trust` | No | Depends on the project | Borderline | `packages/extractors/django-schema/src/lib.rs:66-76` |
@@ -139,7 +144,9 @@ These are worth keeping as they are, and worth citing as the pattern:
 3. **Trust stands in for network** (rows 13 to 21). Most tool-running built-ins
    can reach a registry, and two reach live cloud services, gated only by
    `--trust`, which reads as "run this code", not "go online". Terraform's live
-   mode doesn't even say it contacts the cloud.
+   mode doesn't even say it contacts the cloud. And extractors that start the
+   application (row 21a) reach whatever services it is configured for, which no
+   ecosystem offline flag stops.
 4. **`execution.network` is a label nobody reads.** It's in every request, but
    only container isolation acts on it.
 5. **The docs promise more than the code keeps.** `docs/runner.md` says the CLI
@@ -150,20 +157,35 @@ These are worth keeping as they are, and worth citing as the pattern:
 
 ### 1. Named, or obviously remote
 
-A network access that Projections starts itself (a `gh` call, a `git fetch`, an
+A network access that the CLI starts itself (a `gh` call, a `git fetch`, an
 install the runner decides on) is allowed only:
 
-- as the purpose of a command or action that is remote by name: `pr`, `prepare`,
-  the Pull request… choice, the Action; or
+- as the purpose of a command that is remote by name: `pr`, `prepare`, the Pull
+  request… choice; or
 - behind a named switch the person can see and change: `--remote` on the CLI,
-  and `projections.remote` in hosts.
+  and `projections.remote` in hosts. It covers everything the CLI would go
+  online for that it can't compute from this machine: CI's extractions, the
+  current branch's pull request, and a revision's packages the runner installs.
 
-Every such access goes through one function in the CLI, say
-`network::reach(reason, what)`, which checks `--offline`, prints the line rule 3
-asks for and records it for provenance. `gh`, `git fetch` and the runner's
-installs are reachable only through it: add them to `clippy.toml`'s
-`disallowed-methods` (the CLI already uses that for other process rules) so a
-new call site fails lint unless it goes through the gate.
+The one exception is a partial clone. Git fetches the files such a clone lacks
+whatever Projections does, because the person chose that kind of clone.
+Projections only batches those fetches, and says so.
+
+Every such access goes through one module in the CLI, say `network`, whose typed
+helpers (`network::gh`, `network::git_fetch`, `network::install`) are the only
+way to build those commands. Each checks `--remote` and `--offline`, prints the
+line rule 3 asks for and records the access for provenance. Lint can't enforce
+this alone: Clippy's `disallowed-methods` matches Rust paths, not the program a
+generic process runner starts. So the shared process runner
+(`packages/cli/src/runtime/process.rs`) refuses an argv whose program is `gh`,
+or `git` with `fetch`, `clone`, `pull` or `ls-remote`, unless it carries a
+permit that only the `network` module can construct.
+
+The GitHub Action (row 11) is outside this gate. It runs in CI, which is remote
+by name, and it downloads and verifies the CLI before there is a CLI to gate
+anything. Its own steps keep their network use, which its workflow file and log
+show. `PROJECTIONS_OFFLINE` doesn't apply to its bootstrap. The CLI it then runs
+honours `--offline` like any other.
 
 Applied to the inventory:
 
@@ -177,12 +199,19 @@ Applied to the inventory:
   names the remote ("Fetching 212 files of 3f2a1c from origin: this is a partial
   clone"). Under `--offline`, set `GIT_NO_LAZY_FETCH=1` and skip the prefetch,
   so a missing file fails saying the clone doesn't have it.
-- **The runner's installs (rows 7 and 8).** These stay automatic under
-  `--trust`, because a faithful comparison needs them. They go through the gate,
-  so they are announced and recorded ("Installing b41c0de's Node packages with
-  npm ci (may download from your registry)"). Under `--offline` they use the
-  package manager's offline mode, and when that fails, borrow the working tree's
-  packages as approximate, as they do today on failure.
+- **The runner's installs (rows 7 and 8).** These need `--remote` as well as
+  `--trust`. Without it, the runner borrows the working tree's packages and
+  marks the side approximate, as it does today when an install fails. The
+  limitation names `--remote` as the way to get the revision's own. With it, the
+  install is announced and recorded ("Installing b41c0de's Node packages with
+  npm ci (may download from your registry)"). Hosts that turn
+  `projections.remote` on get faithful comparisons by default and show the
+  install. Under `--offline`, the runner tries the package manager's offline
+  mode and falls back to borrowing.
+- **Declared prepare steps (row 9)** are repository code: the repository wrote
+  the step, as it writes an extractor's command. They fall under rule 2. They
+  run with `--trust`, a comparison that runs them says so, and `--offline` runs
+  them with the offline variables.
 
 ### 2. Trust isn't network
 
@@ -206,6 +235,11 @@ refused:
   fetch them too. They are declared by the built-in, shown by `explore` and
   `doctor` as "may download from <registry>", and refused or run offline under
   `--offline`.
+- Extractors that start the application (row 21a) reach whatever services its
+  configuration names, and no ecosystem flag turns that off. They declare the
+  network for every mode that starts the application, and `--offline` refuses
+  those modes. Their input descriptions say that starting the application can
+  reach, and write to, its services.
 - Custom extractors and command extractors (row 23) declare `execution.network`
   themselves. Undeclared, nothing changes outside `--offline` (the runner can't
   stop native code), but under `--offline` the runner sets every ecosystem's
@@ -240,8 +274,8 @@ refused:
   (`CARGO_NET_OFFLINE=true`, `GOPROXY=off`, `npm_config_offline=true`, pnpm and
   Yarn's `--offline`, Gradle's `--offline`, Maven's `-o`,
   `dotnet build --no-restore`), and refuse a network-needing mode whose tool has
-  none (a Terraform plan, an Azure what-if), naming the saved-result input to
-  use instead;
+  none (a Terraform plan, an Azure what-if, starting the application), naming
+  the saved-result input to use instead where there is one;
 - set the same variables, and `GIT_NO_LAZY_FETCH=1`, for custom extractors and
   prepare steps, which is best effort outside a container.
 
@@ -251,10 +285,11 @@ someone offline sees why a side is missing rather than an error alone.
 ## Flags and settings
 
 - **`--ci` becomes `--remote`.** What the person is choosing is whether
-  Projections may go online to fetch what it can't compute here, not something
-  about CI. `--remote` also leaves room for remote sources other than CI's
-  artifact later. Keep `--ci` as a hidden alias for one minor release, with a
-  deprecation note, and list the rename under behaviour changes.
+  Projections may go online for what it can't compute here, not something about
+  CI. Besides CI's extractions, `--remote` covers the packages the runner
+  installs for a revision (rule 1), which have nothing to do with CI. Keep
+  `--ci` as a hidden alias for one minor release, with a deprecation note, and
+  list the rename under behaviour changes.
 - **`--ci-workflow FILE` keeps its name.** It names CI workflows, which is
   accurate, and it has effect only with `--remote`.
 - **`--artifact DIR` stays.** It reads a local directory, so it's already
@@ -264,28 +299,35 @@ someone offline sees why a side is missing rather than an error alone.
   off otherwise) and `projections.network` (`"on"` or `"off"`). VS Code shows
   both in its settings. The viewer and the canvas take them from the CLI's
   per-user configuration, so one change covers every host.
-- **`--trust` keeps its name and meaning.** It doesn't grant network access and
-  isn't needed for it. Rule 2 covers the overlap.
+- **`--trust` keeps its name and meaning.** It doesn't grant network access. The
+  runner's installs need `--remote` too, and repository code's network use is
+  declared (rule 2).
 
 ## Checking it in CI
 
 - **An offline job.** On Linux, build first (which needs the network), then run
-  the CLI and extractor test suites with the network removed: in a network
-  namespace with no interfaces (`sudo unshare --net`, dropping back to the
-  runner's user), or in a container started with `--network none`. Tests that
-  need the network say so with an explicit marker (Rust `#[ignore = "network"]`,
-  a `network` tag in Node tests), and the job counts them, so the count can only
-  go down on purpose. The guide's existing rule that a built-in's tests run
-  offline becomes enforced rather than stated.
-- **The gate.** A unit test runs each gated access with `--offline` and a `gh`
-  and `git` on `PATH` that fail the test if they are called.
-- **Lint.** `disallowed-methods` stops new `gh`, `git fetch` and install call
-  sites outside the gate (rule 1). A check fails when a built-in whose
+  the CLI and extractor test suites with only loopback available. The CLI's
+  tests use local servers (the viewer's client, for one), so loopback must stay
+  up. In a fresh network namespace it starts down: create it with
+  `sudo unshare --net`, run `ip link set lo up`, then drop back to the runner's
+  user. A container started with `--network none` has loopback up already. Tests
+  that need the network say so with an explicit marker (Rust
+  `#[ignore = "network"]`, a `network` tag in Node tests), and the job counts
+  them, so the count can only go down on purpose. The guide's existing rule that
+  a built-in's tests run offline becomes enforced rather than stated.
+- **The gate.** A unit test runs each gated access with `--offline`, and without
+  `--remote`, with a `gh` and `git` on `PATH` that fail the test if they are
+  called. Another test hands the process runner a `gh` argv and a `git fetch`
+  argv without a permit and expects both refused, so a call site that bypasses
+  the `network` module fails when it runs.
+- **Lint.** A repository rule in `tools check` flags the string literals `"gh"`
+  and `"fetch"` in the CLI outside the `network` module and tests, so a bypass
+  fails review before it runs (rule 1). A check fails when a built-in whose
   `programs(inputs)` names a tool doesn't also say whether those inputs need the
   network (rule 2).
 - **A test per surprise.** VS Code with `projections.remote` off asks for no
-  pull requests. A comparison under `--offline` installs nothing. A partial
-  clone under `--offline` sets `GIT_NO_LAZY_FETCH`.
+  pull requests. A comparison without `--remote` installs nothing and marks the
+  side approximate. A partial clone under `--offline` sets `GIT_NO_LAZY_FETCH`.
 
 ## Not decided here
 

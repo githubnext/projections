@@ -107,3 +107,26 @@ test('switching back before a scope switch lands moves the workflow back, nothin
   }
   expect(turned, 'moved away from where it rests after heading there').toEqual([])
 })
+
+test("while a new scope is laid out, the old scope's cards stay drawn", async ({page}, info) => {
+  test.skip(info.project.name !== 'chromium-desktop', 'Reads one desktop browser.')
+  const stage = await openStage(page, harnessInspector(), {scenario, width: 1280, height: 800, comparisonMode: 'diff', filter: all, progress: 1})
+  await rested(page)
+  const drawn = () =>
+    page
+      .frameLocator('#stage-frame iframe')
+      .locator('.gha-canvas')
+      .evaluate(canvas =>
+        [...canvas.querySelectorAll<HTMLElement>('[data-gha-node]')]
+          .filter(node => getComputedStyle(node).visibility !== 'hidden')
+          .map(node => node.dataset.ghaNode)
+          .toSorted(),
+      )
+  const before = await drawn()
+  // Slowed, so the Changes scope takes a while to lay out.
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setCPUThrottlingRate', {rate: slowCpu})
+  await stage.filter(changes)
+  await expect(scroll(page)).toHaveAttribute('aria-busy', 'true')
+  expect(await drawn(), 'every card All drew, until the Changes scope is laid out').toEqual(before)
+})

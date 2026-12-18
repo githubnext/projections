@@ -129,8 +129,15 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
     keep,
   )
   const resting = useMemo(() => ready && restingLayout(ready.layout), [ready])
+  // The graph the drawn layout was laid out for: while a new scope is laid out, the old one's cards and arrows stay drawn
+  // with it, and the new scope's cards are drawn too, unplaced, so they can be measured for its layout.
+  const drawnGraph = ready?.graph ?? graph
+  const nodes = useMemo(() => {
+    const asked = new Set(graph.nodes.map(row => row.id))
+    return [...graph.nodes, ...drawnGraph.nodes.filter(row => !asked.has(row.id))]
+  }, [graph, drawnGraph])
   // The cards each arrow joins, so one only the new layout draws stays on its cards while they move.
-  const ends = useMemo(() => new Map(graph.links.map(link => [link.key, {from: link.from, to: link.to}])), [graph])
+  const ends = useMemo(() => new Map(drawnGraph.links.map(link => [link.key, {from: link.from, to: link.to}])), [drawnGraph])
   const morph = useViewMorph(resting, laidScope, (from, to, mix) => (from && to ? morphLayout(from, to, mix, ends) : to), {
     reducedMotion: props.reducedMotion,
     // As far as the farthest card travels in the drawing, or the drawing itself does, whichever is farther.
@@ -151,7 +158,7 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   }
   const place = (id: string): CSSProperties => {
     const point = moving?.layout.points.get(id)
-    const size = sizes?.get(id)
+    const size = ready?.sizes.get(id) ?? sizes?.get(id)
     if (!point || !size) return {left: 0, top: 0, visibility: 'hidden'}
     const arriving = moving?.arriving.get(id)
     return {left: point.x - size.width / 2, top: point.y - size.height / 2, ...(arriving === undefined ? {} : {opacity: arriving})}
@@ -193,13 +200,13 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
               <Arrows
                 layout={moving.layout}
                 sizes={ready.sizes}
-                links={graph.links}
+                links={drawnGraph.links}
                 side={side}
                 strength={strength}
                 presence={moving.arriving}
               />
             )}
-            {graph.nodes.map(row => (
+            {nodes.map(row => (
               <ul key={row.id} className="gha-node" data-gha-node={row.id} style={place(row.id)}>
                 {revision(row, side).kind === 'trigger' ? <TriggerCard row={row} frame={frame} /> : <JobCard row={row} frame={frame} />}
               </ul>

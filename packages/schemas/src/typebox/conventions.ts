@@ -12,7 +12,7 @@ const nameBody = {
   pattern: '^[A-Za-z][A-Za-z0-9_.-]*$',
 }
 
-/** A CEL hook: tier 2. */
+/** A CEL hook, where a built-in offers one. */
 export const ConventionHookSchema = define(
   document,
   'hook',
@@ -38,7 +38,7 @@ export const DocumentationTagSchema = define(
 
 /**
  * The shared `fields` section, for a built-in whose items are of `kinds`: each entry's key is the data key, drawn on
- * the kinds `on` names, from a tier 1 `tag` or a tier 2 `value` hook.
+ * the kinds `on` names, from a `tag` (data) or a `value` hook.
  */
 function fields(name: string, kinds?: string[]) {
   const kind = kinds ? Type.Unsafe<string>({enum: kinds}) : Type.String({minLength: 1})
@@ -49,15 +49,15 @@ function fields(name: string, kinds?: string[]) {
   })
   const field = Type.Union(
     [
-      Closed({on, tag: DocumentationTagSchema}, {required: ['on', 'tag'], description: 'Tier 1: the value of a documentation tag.'}),
+      Closed({on, tag: DocumentationTagSchema}, {required: ['on', 'tag'], description: 'Data: the value of a documentation tag.'}),
       Closed(
         {
           on,
           value: annotated(ConventionHookSchema, {
-            description: "Tier 2: a CEL hook that returns the field's value, or null to leave it out.",
+            description: "A hook: a CEL expression that returns the field's value, or null to leave it out.",
           }),
         },
-        {required: ['on', 'value'], description: "Tier 2: a CEL hook's value."},
+        {required: ['on', 'value'], description: "A hook: a CEL expression's value."},
       ),
     ],
     {description: 'A data field: the kinds of item it is drawn on, and one source.'},
@@ -73,7 +73,7 @@ function fields(name: string, kinds?: string[]) {
   )
 }
 
-/** A naming rule: tier 1 or tier 2. */
+/** A naming rule: data or a hook. */
 export const NamingRuleSchema = define(
   document,
   'namingRule',
@@ -90,13 +90,13 @@ export const NamingRuleSchema = define(
             }),
           ),
         },
-        {minProperties: 1, description: "Tier 1: the ORM's name, in a case, between a prefix and a suffix."},
+        {minProperties: 1, description: "Data: the ORM's name, in a case, between a prefix and a suffix."},
       ),
       Closed(
         {
           name: annotated(ConventionHookSchema, {
             description:
-              "Tier 2: a CEL hook that sees `logical` (the name in code) and `name` (the ORM's name) and returns the name, or null for the ORM's.",
+              "A hook: a CEL expression that sees `logical` (the name in code) and `name` (the ORM's name) and returns the name, or null for the ORM's.",
           }),
         },
         {required: ['name']},
@@ -163,7 +163,7 @@ export const ConventionsSchema = define(
     {fields: Type.Optional(fields('fields')), naming: Type.Optional(NamingSchema)},
     {
       description:
-        "A built-in extractor's conventions (`inputs.conventions`): tier 1 data and tier 2 CEL hooks, with no code and no `--trust`. Sections mean the same in every built-in that reads them; each built-in's own `$defs` entry lists the ones it reads.",
+        "A built-in extractor's conventions (`inputs.conventions`): data and, where a built-in offers them, CEL hooks, as that built-in's own options, with no code and no `--trust`. Sections mean the same in every built-in that reads them; each built-in's own `$defs` entry lists the ones it reads.",
     },
   ),
 )

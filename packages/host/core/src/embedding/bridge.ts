@@ -6,13 +6,13 @@
 import {createActor} from '@githubnext/projections-machine'
 import type {AnnotationActivation, ProjectionController} from '../projection.js'
 import type {ProjectionTarget, TargetAnnotation} from '../targets/target.js'
-import {decodeAnchor, encodeAnchor} from './anchor.js'
+import {decodeAnchor} from './anchor.js'
 import {connectionMachine, type ConnectionActivity, type ConnectionEffect} from './connection.js'
 import {inboundMessagesMax, inboundWindowMs, selectionAnchorsMax} from './constants.js'
 import {embeddingCapabilities, envelope, type ArtifactMessage, type EmbedderMessage, type EmbeddingAnnotation} from './protocol.js'
 import {parseEmbedderMessage} from './parse.js'
 import {embeddingTheme, type EmbeddingTheme} from './theme.js'
-import {anchorStatus, placedAnnotations, selectionMessage, withDigests} from './view.js'
+import {anchorStatus, outboundAnchor, placedAnnotations, selectionMessage, withDigests} from './view.js'
 
 /** A value that changes, for `useSyncExternalStore`. */
 export interface EmbeddingStore<T> {
@@ -107,6 +107,8 @@ export function createEmbeddingBridge({window: win, view, now = Date.now}: Embed
     parent.postMessage(envelope(message), origin === 'null' ? '*' : origin)
   }
   const projectionId = () => view.projection()?.id
+  // The running tracker's way to send the selection again, for a `ready` answering a repeated hello.
+  let replaySelection: (() => void) | undefined
 
   const actor = createActor(connectionMachine, {
     state: {kind: 'inert', presenting: false},
@@ -120,6 +122,8 @@ export function createEmbeddingBridge({window: win, view, now = Date.now}: Embed
           projection: {id: projection.id, title: projection.title},
           revisions: view.revisions?.() ?? {},
         })
+        // A first `ready` is followed by the tracker that starts with it; a later one, by the selection as it is now.
+        replaySelection?.()
       },
     },
     activities: {
@@ -146,6 +150,10 @@ export function createEmbeddingBridge({window: win, view, now = Date.now}: Embed
           last = key
           post(origin, message)
         }
+        replaySelection = () => {
+          last = ''
+          update()
+        }
         const schedule = () => {
           if (!frame) frame = win.requestAnimationFrame(update)
         }
@@ -154,6 +162,7 @@ export function createEmbeddingBridge({window: win, view, now = Date.now}: Embed
         win.addEventListener('resize', schedule)
         update()
         return () => {
+          replaySelection = undefined
           if (frame) win.cancelAnimationFrame(frame)
           stop()
           win.removeEventListener('scroll', schedule, {capture: true})
@@ -228,7 +237,10 @@ export function createEmbeddingBridge({window: win, view, now = Date.now}: Embed
       const origin = openOrigin()
       const projection = projectionId()
       if (origin === undefined || projection === undefined) return
-      const anchors = [...new Set(activation.annotations.map(item => encodeAnchor(projection, item.target)))].slice(0, selectionAnchorsMax)
+      const anchors = [...new Set(activation.annotations.flatMap(item => outboundAnchor(projection, item.target) ?? []))].slice(
+        0,
+        selectionAnchorsMax,
+      )
       const anchor = anchors[0]
       if (anchor !== undefined) post(origin, {type: 'annotationActivate', anchor, anchors})
     },

@@ -340,7 +340,8 @@
           showSelection()
         }
         if (data.type === 'anchorStatus') {
-          for (const item of data.items) status.set(item.anchor, item)
+          // A focus answer carries no digest: keep the one a query gave, so an outdated thread stays outdated.
+          for (const item of data.items) status.set(item.anchor, {...status.get(item.anchor), ...item})
           // A new comment stores the digest its item had when it was written.
           for (const thread of threads) thread.digest ??= status.get(thread.anchor)?.digest
           save()

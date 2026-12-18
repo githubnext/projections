@@ -10,6 +10,7 @@ import {
   encodeAnchor,
   parseEmbedderMessage,
   placedAnnotations,
+  selectionMessage,
 } from '../dist/index.js'
 
 const envelope = (type, fields = {}) => ({protocol: 'projections-embed', version: 1, type, ...fields})
@@ -34,6 +35,17 @@ test('an anchor is URL-safe, names its projection and target, and only its own s
     assert.equal(decodeAnchor(other), undefined, String(other))
   }
   assert.equal(decodeAnchor(`deps.entity.after.${'a'.repeat(embeddingLimits.anchorMaxLength)}`), undefined)
+})
+
+test('an ID percent-encoding lengthens still round-trips, and the bridge never sends an anchor it would refuse', () => {
+  const long = {kind: 'entity', id: `pkg:${'ü/ '.repeat(200)}`, side: 'after', path: '/a.b'}
+  const encoded = encodeAnchor('deps', long)
+  assert.ok(encoded.length > long.id.length * 2)
+  assert.ok(encoded.length <= embeddingLimits.anchorMaxLength)
+  assert.deepEqual(decodeAnchor(encoded), {projection: 'deps', target: long})
+  const huge = {kind: 'entity', id: 'ü'.repeat(embeddingLimits.anchorMaxLength), side: 'after'}
+  const controller = {selection: {rowId: 'x', targets: [huge, target]}, selectedRow: {label: 'x'}, anchorFor: () => null}
+  assert.deepEqual(selectionMessage(controller, 'deps'), {type: 'selection', anchor: null, anchors: [anchor], label: 'x', rect: null})
 })
 
 test('each message of version 1 parses, and the envelope, the type and every field are checked', () => {
@@ -258,6 +270,10 @@ test('the bridge says nothing until the framing page says hello, and hears only 
     label: null,
     rect: null,
   })
+  // A second hello is answered again, with the selection as it is now.
+  parent.posted.length = 0
+  dispatch(envelope('hello'))
+  assert.deepEqual(types(parent), ['ready', 'selection'])
   bridge.dispose()
 })
 

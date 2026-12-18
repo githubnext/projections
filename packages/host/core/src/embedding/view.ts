@@ -3,7 +3,7 @@
 import type {ProjectionController} from '../projection.js'
 import type {ProjectionSelection, ProjectionTarget, TargetAnnotation} from '../targets/target.js'
 import {decodeAnchor, encodeAnchor} from './anchor.js'
-import {selectionAnchorsMax, selectionLabelMaxLength} from './constants.js'
+import {anchorMaxLength, selectionAnchorsMax, selectionLabelMaxLength} from './constants.js'
 import {annotationStateTones, type AnchorStatus, type ArtifactMessage, type EmbeddingAnnotation, type EmbeddingRect} from './protocol.js'
 
 /** The target a selection is anchored at: the one chosen, else its `after` item (where review comments go), else any. */
@@ -22,11 +22,18 @@ function wholeRect(rect: EmbeddingRect): EmbeddingRect | null {
   return Object.values(whole).every(Number.isFinite) ? whole : null
 }
 
+/** `target`'s anchor, or `null` when it would be longer than the bridge accepts back (`anchorMaxLength`). */
+export function outboundAnchor(projection: string, target: ProjectionTarget): string | null {
+  const anchor = encodeAnchor(projection, target)
+  return anchor.length <= anchorMaxLength ? anchor : null
+}
+
 const noSelection: Extract<ArtifactMessage, {type: 'selection'}> = {type: 'selection', anchor: null, anchors: [], label: null, rect: null}
 
 /**
  * What the embedder is told of the selection: its anchor (the target chosen, or the row's `after` item), every item the
  * row stands for, its label as plain text, and where it is drawn in the artifact's viewport (`null` when out of view).
+ * An item whose anchor would be too long to send back has none (`outboundAnchor`).
  */
 export function selectionMessage(
   controller: ProjectionController | null,
@@ -38,8 +45,8 @@ export function selectionMessage(
   const drawn = controller.anchorFor()
   return {
     type: 'selection',
-    anchor: encodeAnchor(projection, target),
-    anchors: selection.targets.slice(0, selectionAnchorsMax).map(item => encodeAnchor(projection, item)),
+    anchor: outboundAnchor(projection, target),
+    anchors: selection.targets.flatMap(item => outboundAnchor(projection, item) ?? []).slice(0, selectionAnchorsMax),
     label: controller.selectedRow ? cut(controller.selectedRow.label, selectionLabelMaxLength) : null,
     rect: drawn ? wholeRect(drawn) : null,
   }

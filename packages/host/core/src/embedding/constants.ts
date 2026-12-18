@@ -7,8 +7,11 @@ export const embeddingProtocol = 'projections-embed'
 /** The protocol version this bridge speaks, in every envelope's `version`; a message of another version is ignored. */
 export const embeddingVersion = 1
 
-/** The longest anchor accepted, in characters: an encoded target with its projection ID. */
-export const anchorMaxLength = 2048
+/**
+ * The longest anchor accepted, in characters: an encoded target with its projection ID. The bridge never sends a longer
+ * one (an item whose ID is that long, percent-encoded, has no anchor), so every anchor it sends can be sent back.
+ */
+export const anchorMaxLength = 4096
 
 /** The most annotations one `annotations` message carries; a longer list refuses the message. */
 export const annotationsMax = 5000

@@ -49,7 +49,7 @@ partly applied.
 - `hello {capabilities?}` opens the bridge (`capabilities`, a list of strings,
   is for later versions). Once a projection is presented (at once, or as soon as
   it is), the artifact answers `ready` and then reports the selection. A second
-  `hello` gets another `ready`.
+  `hello` gets another `ready`, and the selection as it is then.
 - `annotations {items [{anchor, count?, state?, label?}]}` draws a marker on
   each anchor's item, replacing any earlier set. `state` is `open`, `resolved`
   or `outdated`, drawn in an attention, done or subtle tone; `count` is a whole
@@ -102,7 +102,10 @@ An anchor is an opaque, URL-safe string naming one item of one projection, on
 one side of a comparison, and optionally one of its properties. Store it as it
 is, beside the comment, with the `digest` a `query` gave for it and the
 `revisions` from `ready`; never build or parse one. An anchor of a `before` item
-is one only that side has, as a comment on a removed line of a diff is.
+is one only that side has, as a comment on a removed line of a diff is. An item
+whose anchor would be longer than the [cap](#caps) (an ID thousands of
+characters long) has none: the artifact never sends an anchor it wouldn't take
+back.
 
 Later, ask a newer artifact with `query`: an anchor that is no longer `present`,
 or whose `digest` differs from the stored one, marks the comment outdated, and
@@ -135,7 +138,7 @@ choice wins over the embedder's color mode.
 
 | What                                             | At most                                   |
 | ------------------------------------------------ | ----------------------------------------- |
-| An anchor                                        | 2048 characters                           |
+| An anchor                                        | 4096 characters                           |
 | Items in one `annotations`                       | 5000                                      |
 | An annotation's `count`                          | 1,000,000                                 |
 | An annotation's `label`                          | 64 characters                             |

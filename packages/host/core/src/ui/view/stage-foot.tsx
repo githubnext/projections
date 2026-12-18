@@ -4,6 +4,7 @@ import {ProjectionLegend} from '../../stage/legend.js'
 import {utilitySide} from '../../stage/utility.js'
 import {useWholePixels} from '../../stage/whole-pixels.js'
 import {scopeHiddenText} from '../../scope.js'
+import {Interactive, Medium} from '@githubnext/projections-renderer-sdk/react'
 import {Button} from '../components/button.js'
 import {SummaryBar} from '../summary-bar.js'
 export {summaryFootHeight} from '../../constants.js'
@@ -20,7 +21,8 @@ export const scopeNoticeText = (p: ProjectionController) =>
 
 /**
  * Without the summary bar, which says what the scope hides, the foot's last row says it instead: "Hiding 45 unchanged
- * tables and 380 columns", with Show all (the All scope), in the summary bar's row height and text.
+ * tables and 380 columns", with Show all (the All scope) where it can be pressed (`Interactive`), in the summary bar's
+ * row height and text.
  */
 function ScopeRow({projection: p, text}: {projection: ProjectionController; text: string}) {
   return (
@@ -29,9 +31,11 @@ function ScopeRow({projection: p, text}: {projection: ProjectionController; text
       className="ph-scope-notice pj:flex pj:h-[calc(1.75rem_+_1px)] pj:min-w-0 pj:items-center pj:gap-2 pj:border-t pj:border-divider pj:pr-1 pj:pl-3 pj:text-xs pj:text-muted-foreground pj:first:h-7 pj:first:border-t-0"
     >
       <span className="pj:truncate">{text}</span>
-      <Button type="button" variant="ghost" size="sm" className="pj:h-6 pj:shrink-0 pj:px-2 pj:text-xs" onClick={() => p.setScope('all')}>
-        Show all
-      </Button>
+      <Interactive>
+        <Button type="button" variant="ghost" size="sm" className="pj:h-6 pj:shrink-0 pj:px-2 pj:text-xs" onClick={() => p.setScope('all')}>
+          Show all
+        </Button>
+      </Interactive>
     </div>
   )
 }
@@ -45,7 +49,19 @@ function ScopeRow({projection: p, text}: {projection: ProjectionController; text
  * keep clear of it (`stage-inset-bottom`); over the table or text view, the view pads its end instead. Without the
  * summary, `scope` puts what the Changes scope hides in its last row (`ScopeRow`), so it never overlaps the legend.
  */
-export function StageFoot({
+export function StageFoot(props: StageFootProps) {
+  return (
+    <Medium value={props.projection.medium}>
+      <StageFootContent {...props} />
+    </Medium>
+  )
+}
+
+/** The props of `StageFoot`. */
+type StageFootProps = Parameters<typeof StageFootContent>[0]
+
+/** What `StageFoot` draws, in its view's medium. */
+function StageFootContent({
   projection: p,
   summary,
   legend,

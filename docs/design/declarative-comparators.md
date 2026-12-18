@@ -566,8 +566,8 @@ Editors get the exact same view of comparator files as the interpreter through
 ([`projections-rules-editor`](../../packages/comparators/rules/editor)), a
 dedicated module built from the interpreter crate and kept separate from the
 smaller `rules.wasm` viewers download. Its `projections_rules_editor` export
-handles `{op, source, kind, line?, column?}` using the same YAML reader and type
-checker:
+handles `{op, source, kind, rules?, line?, column?}` using the same YAML reader
+and type checker:
 
 - **`tokens`.** Highlights CEL inside expression fields only (`expression`,
   `body`, `assert`, `message`, `path`, `key`, `claims`, `when`, `where`,
@@ -618,6 +618,19 @@ checker:
   names, functions, macros, and built-ins otherwise. Tolerant parsing turns
   incomplete expressions into `null` so completions still work mid-edit.
 
+A projection's [structural rules](../contracts/structural-rules.md) use the same
+module with `kind: structural` (`rules.yaml`) and `kind: structural-tests`
+(`rules.test.yaml`). The structural reader records each expression it reads (a
+selector's `where`, a rule's `expression` and `message`) with the variables it
+sees, so tokens, hovers and completions see exactly what the interpreter does:
+the inputs `item`, `from`, `to`, `violation` and `path`, `entity` and `tokens`,
+the `math`, `lists`, `strings`, `optional` and `prose` libraries (and none of
+the comparator language's inputs or library), and the file's `tables` with their
+`row`. Diagnostics are loading's. A tests file is checked against the rules file
+whose text the request's `rules` gives (an editor sends the open or saved rules
+file beside it), so a case naming a rule that file lacks is marked; without it,
+only the tests' own format is checked.
+
 Positions use 1-based lines and Unicode code-point columns (editors convert to
 UTF-16 as needed). Editor-only docs and parameter-name tables live solely in the
 editor module, leaving `language.json` and the interpreter digest untouched, and
@@ -628,15 +641,16 @@ The VS Code extension
 runs `rules-editor.wasm` in a worker thread (compiled once, instantiated per
 request) — no CLI, no workspace trust, and no typing lag. Using a semantic
 tokens provider rather than a TextMate injection scopes highlighting strictly to
-comparator and test files instead of every YAML file, and answering only inside
-expression values lets the YAML extension's `yamlValidation`, hovers, and
-completions keep working around them. **Why a separate Wasm module?** Bundling
-the CEL lexer, test reader, tolerant parser, and scope recorder into
-`rules.wasm` would add ~250 KB (~86 KB compressed) for every viewer. Instead,
-the editor crate links the interpreter with `editing` enabled and `abi`
-disabled, while `rules.wasm` builds without either (enforced by a build check
-forbidding `projections_rules_editor` in `rules.wasm`). `rules-editor.wasm` is
-~2.2 MB (~650 KB compressed) and ships only with the VS Code extension.
+comparator files, structural rules files and their tests instead of every YAML
+file, and answering only inside expression values lets the YAML extension's
+`yamlValidation`, hovers, and completions keep working around them. **Why a
+separate Wasm module?** Bundling the CEL lexer, test reader, tolerant parser,
+and scope recorder into `rules.wasm` would add ~250 KB (~86 KB compressed) for
+every viewer. Instead, the editor crate links the interpreter with `editing`
+enabled and `abi` disabled, while `rules.wasm` builds without either (enforced
+by a build check forbidding `projections_rules_editor` in `rules.wasm`).
+`rules-editor.wasm` is ~2.2 MB (~650 KB compressed) and ships only with the VS
+Code extension.
 
 ## The core and the comparator
 
@@ -948,23 +962,12 @@ rendering an extraction — hosted views can run them safely, given four decisio
 
 ### Obtaining the comparator file
 
-Hosted views already rerun the default comparator instead of trusting saved
-comparisons. For custom comparators, there are two ways to get the comparator
-file:
-
-- **Fetch from GitHub at the recorded commit** via
-  `GET /repos/{owner}/{repo}/contents/{path}?ref={commit}` using the viewer's
-  token, where `{path}` is the definition's comparator file and `{commit}` is
-  the definition revision (merge base by default, or head under
-  `--definition head`).
-- **Embed a copy in the artifact's comparison document.**
-
-Recommendation: **always fetch, treating any embedded copy strictly as a
-cache.** A PR author controls workflow artifacts, not the merge base. Before
-running anything, the view verifies that the parsed file's canonical digest
-matches `comparator.digest` and both extractions reference the same comparator
-file — failing with `rules-mismatch` on any discrepancy, or `incompatible` if
-restricted YAML parsing or schema validation fails.
+Each run's [v2 artifact](../contracts/saved-documents.md#ci-artifacts) carries
+its comparator files as data. Verify the run and commit, then the file's size
+and full-byte SHA-256 before interpreting it. Only v0 and v1 require a
+repository read at that revision. A missing or damaged v2 copy is an error, not
+permission to substitute the other side's file. The canonical rules digest still
+identifies the comparator when verifying a saved comparison.
 
 ### Base versus head
 
@@ -972,7 +975,7 @@ Choosing whose rules judge a PR follows the same trust rule as definitions: by
 default, the **base** revision's comparator judges both revisions so a PR can't
 rewrite its own verdict:
 
-- The view fetches and runs the **base** rules from the merge base by default.
+- The view runs the **base** rules from the base branch push run by default.
 - If the head modifies, adds, or removes the comparator file, the view displays
   "This pull request changes the comparator file" — letting reviewers inspect
   the readable YAML diff directly — and offers an opt-in switch to view the

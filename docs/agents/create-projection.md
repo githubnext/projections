@@ -6,7 +6,7 @@ This file guides you, a coding agent, to build a Projections projection for this
 
 ## Your task
 
-1. Check the CLI before you run `projections` yourself (a command, the viewer or an MCP server; the VS Code extension's tools use the CLI it bundles): `projections --version`, and use that installed `projections`; never build Projections from source to set up or view projections (only when you're working on Projections itself does its `AGENTS.md` say when a source build is needed). If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.7.0-rc.2/docs/agents/install.md.
+1. Check the CLI before you run `projections` yourself (a command, the viewer or an MCP server; the VS Code extension's tools use the CLI it bundles): `projections --version`, and use that installed `projections`; never build Projections from source to set up or view projections (only when you're working on Projections itself does its `AGENTS.md` say when a source build is needed). If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.8.0/docs/agents/install.md.
 2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too. Then run the repository’s own formatter and linter on the files it wrote, and install the renderer through the package registry the repository configures (“Make the files the repository’s own” below).
 3. Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.
 4. Verify: `projections check -p <id> --trust` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
@@ -553,6 +553,21 @@ packages to query its registry instead of parsing source, keep the probe outside
 Run `go run -overlay overlay.json ./projectionsprobe` in `root`, with
 `overlay.json` containing absolute paths:
 `{"Replace": {"<root>/projectionsprobe/main.go": "<temp>/main.go"}}`.
+
+If the extractor compiles a harness against the examined revision's own code (a
+Rust crate that depends on the revision's crates, say), build it in the
+extractor's cache directory (`request.cacheDirectory`, `cache_directory` in
+Python, `$PROJECTIONS_EXTRACTOR_CACHE`), which lasts across runs and the
+revisions of a sweep, not in its temporary directory, which goes with each run:
+otherwise every revision builds the harness and its dependencies from scratch.
+Write the harness's manifest in the temporary directory, depending on the
+revision's crates by their absolute paths under the revision's root, and build
+it with `--config "build.build-dir=\"$PROJECTIONS_EXTRACTOR_CACHE/cargo-build\""`
+and `--target-dir "$TMPDIR/target"` (Cargo 1.91 or later): its dependencies are
+built once and reused by every revision, each revision's crates build apart,
+and a concurrent extraction never replaces the binary before it runs. The cache holds
+build output and downloads, never the extraction: it must come out the same
+when the cache is empty.
 
 **If the extractor only reads the revision's files**, as the starters
 `projections init` writes do, keep `"access": "files"` in its `extractor`: other

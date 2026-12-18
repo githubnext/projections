@@ -1,5 +1,5 @@
 // How a list's change cuts its members' texts (`MemberChange`): to a limit, or whole where a line holds them.
-import {changeLead, valueChangeLimit} from '../constants.js'
+import {changeLead, valueChangeLimit} from '../constants/react.js'
 import {textSegments} from '../wrap.js'
 import {cut, cutBoth, excerptFrom, hidesAt, sharedStart, type Cut} from './value-cuts.js'
 

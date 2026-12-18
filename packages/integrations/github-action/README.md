@@ -102,21 +102,22 @@ guards.
   default branch's into `path` on that branch, unless unchanged or the branch
   moved on, or on the dedicated `branch`; a pull request's under
   `pull/<number>/` on `branch`, never from a fork's `pull_request` run. Outputs
-  the commit-pinned image URLs. A read-only token produces a warning. The
-  project command runs it too for its deprecated `snapshots-commit` and
-  `snapshots-branch` inputs, with their old behaviour, until they are removed.
+  the commit-pinned image URLs. A read-only token produces a warning.
 - `src/pull-request/resolve.mjs` and `render.mjs`: The compare command.
   `resolve.mjs` (the only step with the token, which needs `actions: read` and
-  `contents: read`) reads the pull request's run (`run-id`), downloads its
+  `pull-requests: read`) reads the pull request's run (`run-id`), downloads its
   artifact and the base branch push run's for the commit the merge commit merges
-  into (`src/zip.mjs` unzips each in memory, keeping names inside it and sizes
-  bounded; the token never follows the redirect to blob storage), checks each
-  manifest against the run, repository and commits GitHub reports, skips a run
-  the pull request has moved on from, reads each custom comparator file the
-  base's definitions name from the repository at the base commit (raw, at most 1
-  MiB; never from an artifact), and installs the newer of the two producing CLI
-  releases (ordered as semantic versioning orders them). `render.mjs` compares
-  each projection's saved extractions
+  into (in a stack, the pull request below's run, when its merge commit has the
+  base commit's tree: `stacked-base.mjs`) (`src/zip.mjs` unzips each in memory,
+  keeping names inside it and sizes bounded; the token never follows the
+  redirect to blob storage), checks each manifest against the run, repository
+  and commits GitHub reports, skips a run the pull request has moved on from,
+  reads each custom comparator file the base's definitions name from the
+  verified base push artifact (at most 1 MiB each), and installs the newer of
+  the two producing CLI releases (ordered as semantic versioning orders them).
+  Allow `contents: read` for v0/v1 base comparators and for checking historical
+  merge parents or `expected-base`. Upgrade pinned readers before switching
+  writers to v2. `render.mjs` compares each projection's saved extractions
   (`compare --before-extraction --after-extraction`, with `--comparator` and the
   base's file for a custom comparator: `comparators.mjs`) and draws what
   changed, light and dark from one layout, with the built-in renderer for its
@@ -128,8 +129,11 @@ guards.
   deletes the one comment marked `<!-- projections:pull-request-comparison -->`
   (`comment.mjs` writes it, escaping repository text and fitting GitHub's
   limit).
-- `src/deprecations.mjs`: Warns about each deprecated input a workflow sets,
-  naming the command that replaces it with an example job.
+- `src/removed-inputs.mjs`: The project command's first step. Fails when a
+  workflow still sets an input removed in 0.8.0 (`comment`, `snapshots-commit`,
+  `snapshots-path`, `snapshots-commit-message`, `snapshots-branch`; listed in
+  `src/removed.mjs`), naming the command that replaces each with an example job.
+  GitHub only warns about an input an action doesn't declare.
 - `src/summary.mjs`: Writes the job summary from the collected documents alone
   (no token in its environment): what was projected, a table of results, why
   each failed or wasn't produced, the configuration files each extraction
@@ -139,11 +143,6 @@ guards.
   VS Code). Repository text is escaped and can't mention anyone; details that
   don't fit GitHub's limit are left out with a note. A hosted view is linked
   only when `hosted-url` is set.
-- `src/comment.mjs`: With `comment: true`, creates or updates one comment marked
-  `<!-- projections:sticky-comment -->` holding the same summary, with the
-  snapshots' thumbnails (`<picture>` switching with the reader's theme) when
-  `publish.mjs` committed them, else a link to the snapshots artifact. A
-  read-only token (pull requests from forks) produces a warning, not a failure.
 
 With `attest: true`, `actions/attest` attests the manifest (on pushes and pull
 requests from this repository), so `projections --ci --artifact DIR` can
@@ -154,9 +153,9 @@ and the snapshots as a separate `<artifact-name>-snapshots` artifact, so the
 artifact holds exactly the files its manifest lists, as the
 [contract](../../../docs/contracts/saved-documents.md#ci-artifacts) requires.
 Workflow expressions reach scripts only through environment variables, and the
-CLI runs with an argument vector, never a shell string. The token is passed to
-the steps that upload SARIF, comment and commit snapshots, never to the step
-that installs the CLI or the one that runs extractors.
+CLI runs with an argument vector, never a shell string. The token is passed only
+to the step that uploads SARIF, never to the step that installs the CLI or the
+one that runs extractors.
 
 ```sh
 npm test --workspace @githubnext/projections-action
@@ -180,10 +179,11 @@ release order, `rc.10` after `rc.2`, included) and runs resolve, render, publish
 and comment end to end with the built CLI against a stand-in for GitHub's API
 (`test/fake-pull-request-api.mjs`). `commands.test.mjs` fails when an
 `action.yml` declares an input none of its steps reads (each declares only its
-own), or the project command's inputs that belong to another command aren't
-deprecated, naming it. To run the Action itself in CI on a synthetic repository
-(with `build-from-source: true`, on a depth-1 checkout of one commit with no
-remote or refs, as `test/e2e/` does), `PROJECTIONS_TEST_EVENT_NAME`,
-`PROJECTIONS_TEST_EVENT_PATH`, `PROJECTIONS_TEST_REF` and `PROJECTIONS_TEST_SHA`
-replace the workflow's own event, and `PROJECTIONS_TEST_API_URL` GitHub's API
-for publish (`test/fake-github.mjs`); they are for that test only.
+own), or a removed input is declared again, isn't rejected by the project
+command's first step, or names no command's replacement. To run the Action
+itself in CI on a synthetic repository (with `build-from-source: true`, on a
+depth-1 checkout of one commit with no remote or refs, as `test/e2e/` does),
+`PROJECTIONS_TEST_EVENT_NAME`, `PROJECTIONS_TEST_EVENT_PATH`,
+`PROJECTIONS_TEST_REF` and `PROJECTIONS_TEST_SHA` replace the workflow's own
+event, and `PROJECTIONS_TEST_API_URL` GitHub's API for publish
+(`test/fake-github.mjs`); they are for that test only.

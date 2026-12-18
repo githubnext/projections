@@ -6,10 +6,12 @@ import type {Painted} from '../../projection/paint.js'
 import type {Holds} from '../../playback.js'
 import type {ProjectionSelection, TargetAnnotation} from '../../targets/target.js'
 import type {ComparisonMode} from '../../modes.js'
+import type {PaneLabels} from '../../stage/layout.js'
 import type {RendererDocuments, RendererEntry} from '../../registry.js'
 import type {ViewSubject} from '../../model.js'
 import type {EvidenceLink} from '../../details/evidence.js'
 import type {PairForm, ProjectionFeatures, ViewKind} from '../blocks.js'
+import type {NoticeMemory} from '../../notice-memory.js'
 
 /**
  * The props of `ProjectionView`: the subject to show and the renderers that can draw it, the projection's settings
@@ -32,6 +34,18 @@ export interface ProjectionViewProps {
   rendererNotice?: string | undefined
   /** Informational notices, for example how the compared revisions define the projection differently. */
   notices?: readonly string[]
+  /**
+   * Notices the surface keeps in About this projection from the start rather than above the stage: ones that say what
+   * the surface itself already says, such as which revisions a pull request page compares.
+   */
+  aboutNotices?: readonly string[]
+  /**
+   * Where the notices a person dismisses are remembered, by kind (`noticeKind`): a band's close button moves its
+   * notices to the end of About this projection. By default only while the page is open, under the projection's ID; a
+   * host with preference storage passes `{key, storage: 'local'}` to keep them across visits. Without About this
+   * projection (`features.info` off) notices can't be dismissed, since they would have nowhere to go.
+   */
+  noticeMemory?: NoticeMemory
   /**
    * A host's own panel for the whole view, such as a revision that failed to extract while the other is shown: drawn
    * under the toolbar, above the notices and the stage, in the view's flow.
@@ -178,6 +192,12 @@ export interface ProjectionViewProps {
    * keeps one row, and the stage keeps its height; renderers keep clear of what the area covers. Default false.
    */
   utilityArea?: boolean
+  /**
+   * How side by side and swipe label their panes (`ProjectionStageProps.paneLabels`): chips overlaid on the frames'
+   * top corners, header bands above them, or only for assistive technology. By default chips with `utilityArea` and
+   * bands without it; a host sets it to have chips while playback keeps its toolbar row.
+   */
+  paneLabels?: PaneLabels
   /**
    * The host's own content in the stage's utility area (`ProjectionStageProps.utility`), over the stage's top edge in
    * its one-frame modes (animated, diff): a caption, say, or controls. It covers the frames like the floating playback

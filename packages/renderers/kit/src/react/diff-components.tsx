@@ -15,10 +15,10 @@ import {Chip} from './chip.js'
 import {Chips} from './chips.js'
 import {useHeldPane} from './shell/frame.js'
 import type {TextFont} from './type.js'
-import {valueChangeLimit} from '../constants.js'
+import {valueChangeLimit} from '../constants/react.js'
 
 export {ValueText} from './value-text.js'
-export {valueChangeLimit} from '../constants.js'
+export {valueChangeLimit} from '../constants/react.js'
 
 /**
  * A value that changed: the old one struck through in a removed pill, then

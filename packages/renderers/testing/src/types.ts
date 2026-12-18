@@ -195,7 +195,11 @@ export type ProbeCall =
   | 'stageFrame'
   | 'revealTarget'
   | 'scrollToEnd'
+  | 'hostSelected'
   | 'revealed'
+  | 'footClear'
+  | 'scrollStage'
+  | 'footTarget'
   | 'headerCounts'
   | 'accents'
   | 'dashes'
@@ -635,19 +639,15 @@ export interface StageSurfaceMeasurement {
   samples: StageSurfaceSample[]
 }
 
-/**
- * How evenly the cards, panels and tables on the stage sit in the frame (probe call `stageInsets`): how many outermost
- * ones there are, the first, and the space between their union and the frame's top, sides and the content's end, CSS
- * px, and the host's `stage-inset-top` when it sends one. `fitted` names the zoomable canvas or filling root of a renderer that centres a fitted drawing instead.
- */
-export interface StageInsetsMeasurement {
-  cards: number
-  first?: string
-  /** The host's `stage-inset-top`, CSS px: the top the host overlays, which the top inset must at least clear. */
-  overlaid?: number
-  insets?: {top: number; right: number; bottom: number; left: number}
-  fitted?: string
-}
+export type {
+  CardInsets,
+  FootClearMeasurement,
+  FootTarget,
+  RevealedItem,
+  RevealTarget,
+  StageFrameMeasurement,
+  StageInsetsMeasurement,
+} from './types/stage.js'
 
 /**
  * A counted element (probe call `headerCounts`): one whose header shows how many items it lists
@@ -670,35 +670,6 @@ export interface HeaderCount {
   source?: string[]
   /** For a list cut short, the IDs of the rows it visibly lists. */
   listedIds?: string[]
-}
-
-/** A kit card's insets (probe call `cardInsets`): its content's distance from its top and bottom edges, CSS px. */
-export interface CardInsets {
-  card: string
-  top: number
-  bottom: number
-}
-
-/**
- * What frames the stage (probe call `stageFrame`): elements whose edge runs along both of the frame's sides, inside its
- * stage padding, and elements other than the document that scroll vertically, each described.
- */
-export interface StageFrameMeasurement {
-  framing: string[]
-  scrollers: string[]
-}
-
-/** The unit `stage-frame` selects (probe call `revealTarget`): its ID, and whether it is taller than the frame shows. */
-export interface RevealTarget {
-  id: string
-  tall: boolean
-}
-
-/** Where a revealed item starts in the frame (probe call `revealed`), and the top the stage pads, CSS px. */
-export interface RevealedItem {
-  /** Its first element's top, or `null` when nothing draws it. */
-  top: number | null
-  allowance: number
 }
 
 /** Whether the renderer document scrolls sideways (probe call `overflow`): its widths in CSS px and what sticks out. */
@@ -783,6 +754,7 @@ export type CheckId =
   | 'stage-surface'
   | 'stage-insets'
   | 'stage-frame'
+  | 'foot-clear'
   | 'type-scale'
   | 'spacing'
   | 'nested-accents'

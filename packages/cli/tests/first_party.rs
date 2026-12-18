@@ -107,6 +107,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
             &root.join("composer").join(file),
         );
     }
+    copy(&fixtures("php-public-api").join("ledgerkit/v2"), &root.join("php-api"));
     copy(
         &fixtures("terraform-infrastructure").join("aws/base.plan.json"),
         &root.join("terraform/plan.json"),
@@ -115,6 +116,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         &fixtures("terraform-modules").join("network/after"),
         &root.join("terraform-modules"),
     );
+    copy(&fixtures("kubernetes-resources").join("shop/after"), &root.join("kubernetes"));
     copy(&fixtures("azure-what-if").join("base"), &root.join("azure"));
     copy(&fixtures("aspire-app-model").join("shop/after"), &root.join("aspire"));
     copy(&fixtures("rust-public-api").join("minimal.json"), &root.join("rust/rustdoc.json"));
@@ -129,8 +131,12 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
     copy(&fixtures("rails-routes").join("storefront/config"), &root.join("rails/config"));
     copy(&fixtures("ecto-schema").join("storefront/v2"), &root.join("phoenix"));
     copy(&fixtures("phoenix-routes").join("storefront/v2/lib"), &root.join("phoenix/lib"));
+    copy(&fixtures("laravel-schema").join("helpdesk/v2"), &root.join("laravel"));
+    copy(&fixtures("laravel-routes").join("helpdesk/v2"), &root.join("laravel"));
     copy(&fixtures("go-orm-schema").join("forge/v2"), &root.join("go-orm"));
+    copy(&fixtures("sql-schema").join("billing/v2"), &root.join("sql"));
     copy(&fixtures("openapi-spec").join("petstore/after"), &root.join("openapi"));
+    copy(&fixtures("graphql-schema").join("storefront/after"), &root.join("graphql"));
     copy(&fixtures("scip-file-references").join("scip-typescript"), &root.join("scip"));
     copy(&fixtures("tetragon-policies").join("library/repo/policies"), &root.join("tetragon"));
     copy(
@@ -180,12 +186,14 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("go-dependencies", json!({"module": "go"})),
         ("mix-dependencies", json!({"root": "mix"})),
         ("composer-dependencies", json!({"root": "composer"})),
+        ("php-public-api", json!({"root": "php-api"})),
         ("terraform-infrastructure", json!({"planJsonPath": "terraform/plan.json"})),
         ("terraform-modules", json!({"include": ["terraform-modules/**/*.tf"]})),
         (
             "azure-what-if",
             json!({"whatIfJsonPath": "azure/what-if.json", "templateJsonPath": "azure/main.json"}),
         ),
+        ("kubernetes-resources", json!({"paths": ["kubernetes/**/*.yaml"]})),
         ("aspire-app-model", json!({"include": ["aspire/**/*.cs"]})),
         ("rust-public-api", json!({"rustdocJson": "rust/rustdoc.json"})),
         ("github-actions-jobs", json!({"workflowPath": "workflows/ci.yml"})),
@@ -200,8 +208,12 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
             json!({"paths": ["phoenix/lib"], "migrations": "phoenix/priv/repo/migrations"}),
         ),
         ("phoenix-routes", json!({"router": "phoenix/lib/storefront_web/router.ex"})),
+        ("laravel-schema", json!({"application": "laravel"})),
+        ("laravel-routes", json!({"application": "laravel"})),
         ("go-orm-schema", json!({"paths": ["go-orm"]})),
+        ("sql-schema", json!({"migrations": "sql/db/migrations"})),
         ("openapi-spec", json!({"document": "openapi/openapi.yaml"})),
+        ("graphql-schema", json!({"paths": ["graphql/schema/*.graphql"]})),
         ("renderer-scenarios", json!({"include": ["scenarios/**/scenarios.json"]})),
         (
             "tetragon-policies",

@@ -89,6 +89,26 @@ export const ComparatorCoverageSchema = define(
   }),
 )
 
+/**
+ * A structural verification's finding as an editor's problem (`cli/check#/$defs/rulesProblem`): the SARIF log's result
+ * for it, at the code the violation's evidence cites or else at its rule in the rules file.
+ */
+export const RulesProblemSchema = define(
+  'cli/check',
+  'rulesProblem',
+  Closed({
+    rule: Type.String({
+      description: "`<projection>/<rule>`, or a rules file's own problem: `stale-exception`, `loose-exception` or `unenforceable-rules`.",
+    }),
+    level: Type.Enum(['error', 'warning', 'note'], {
+      description:
+        "SARIF's level: `error` for a required rule's violation and anything else that fails, `warning` for an advisory rule's, `note` for an inconclusive rule.",
+    }),
+    message: Type.String(),
+    location: Closed({path: Type.String(), line: Type.Optional(Count), column: Type.Optional(Count)}),
+  }),
+)
+
 /** The JSON Schema of one check step, `cli/check#/$defs/step`. */
 export const CheckStepSchema = define(
   'cli/check',
@@ -110,6 +130,12 @@ export const CheckStepSchema = define(
     verification: Type.Optional(
       annotated(VerificationSchema, {
         description: "On a structural rules step: what enforcing the rules found in the working tree's extraction.",
+      }),
+    ),
+    problems: Type.Optional(
+      Type.Array(RulesProblemSchema, {
+        description:
+          "On a structural rules or rule tests step: what it found, each at its place, for an editor's problems; excepted violations aren't problems.",
       }),
     ),
   }),
@@ -206,7 +232,10 @@ export const CliCachePruneSchema = define(
     {
       caches: Type.Array(
         Closed({
-          id: Type.String({description: 'The cache: `go` for the Go build cache.'}),
+          id: Type.String({
+            description:
+              "The cache: `go` for the Go build cache, `goModules` for the Go module cache, `cargoTarget` for the Cargo target directories and `extractor` for the custom extractors' caches.",
+          }),
           title: Type.String(),
           path: Type.String(),
           budget: Count,
@@ -215,7 +244,10 @@ export const CliCachePruneSchema = define(
           removed: Count,
           busy: Type.Boolean({description: 'Whether another Projections process was extracting with it, so it was left alone.'}),
         }),
-        {description: 'Each toolchain cache Projections keeps, trimmed oldest files first to three quarters of its budget when over it.'},
+        {
+          description:
+            'Each cache Projections keeps for extractors, trimmed least recently used entries first to three quarters of its budget when over it.',
+        },
       ),
     },
     {description: 'The toolchain caches `projections cache prune --json` trimmed to their budgets.'},

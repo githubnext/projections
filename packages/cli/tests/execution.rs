@@ -3,7 +3,7 @@
 
 #![cfg(unix)]
 
-use projections_cli::runtime::Runner;
+use projections_cli::runtime::{Accepted, Runner};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs, path::Path, process::Command};
 
@@ -521,6 +521,121 @@ fn a_verified_ci_artifact_supplies_a_commit_without_running_anything() {
 }
 
 #[test]
+fn artifact_batches_distinguish_absent_projections_from_unverified_ones() {
+    use projections_cli::runtime::DefinitionSource;
+    let repository = Repository::new("");
+    let before = git(repository.path(), &["rev-parse", "HEAD"]);
+    fs::write(repository.path().join("file.txt"), "second").unwrap();
+    let after = commit(repository.path());
+    let probe = repository.runner().show("probe", &before, None).unwrap();
+    let files = repository.runner().show("files", &after, None).unwrap();
+    let base = tempfile::tempdir().unwrap();
+    let head = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let runner = || Runner::new(outside.path().into(), false).with_artifacts(vec![base.path().into(), head.path().into()], false);
+    artifact_of(base.path(), &[("probe", &probe)], 1);
+    artifact_of(head.path(), &[("files", &files)], 1);
+    let batch = runner().compare_all(&before, &after, &[], DefinitionSource::Base).unwrap();
+    assert_eq!(batch["results"][0]["status"], "head-only", "{batch}");
+    let batch = runner().compare_all(&before, &after, &[], DefinitionSource::Head).unwrap();
+    assert_eq!(batch["results"][1]["status"], "base-only", "{batch}");
+
+    // The first document belongs to the base; the second is from the wrong commit.
+    artifact_of(base.path(), &[("probe", &probe), ("files", &files)], 2);
+    let file = base.path().join("projections.artifact.json");
+    let mut manifest: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    manifest["comparators"] = json!([]);
+    fs::write(file, serde_json::to_vec(&manifest).unwrap()).unwrap();
+    let batch = runner().compare_all(&before, &after, &[], DefinitionSource::Base).unwrap();
+    assert_eq!(batch["results"][0]["status"], "error", "{batch}");
+    let batch = runner().compare_all(&before, &after, &[], DefinitionSource::Head).unwrap();
+    assert_eq!(batch["results"][1]["status"], "base-only", "{batch}");
+}
+
+#[test]
+fn ci_artifact_comparators_come_from_the_definition_commit_or_its_verified_copy() {
+    let repository = Repository::new("");
+    let path = "teams.comparator.yaml";
+    let rules = b"format: projections.comparator\nversion: 0\ndescription: Compare teams.\n";
+    let definition = repository.path().join(".projections/probe.json");
+    let mut value: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
+    value["comparator"] = json!(path);
+    fs::write(definition, serde_json::to_vec(&value).unwrap()).unwrap();
+    fs::write(repository.path().join(path), rules).unwrap();
+    let before = commit(repository.path());
+    fs::write(repository.path().join("file.txt"), "second").unwrap();
+    let after = commit(repository.path());
+    let pack = |revision: &str, original: &[u8], copy: &[u8]| {
+        let directory = tempfile::tempdir().unwrap();
+        let batch = repository.runner().show_all(revision, &["probe".into()]).unwrap();
+        let result = &batch["results"][0];
+        assert_eq!(
+            result["comparator"],
+            json!({"path":path,"rules":projections_cli::artifact::base64(original)}),
+            "{batch}"
+        );
+        artifact_of(directory.path(), &[("probe", &result["extraction"])], 2);
+        let file = directory.path().join("projections.artifact.json");
+        let mut manifest: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+        let digest = projections_cli::artifact::byte_sha256(copy);
+        manifest["comparators"] = json!([{"path":path,"sha256":digest,"bytes":copy.len()}]);
+        manifest["projections"][0]["comparator"] = json!(path);
+        fs::write(file, serde_json::to_vec(&manifest).unwrap()).unwrap();
+        fs::create_dir(directory.path().join("comparators")).unwrap();
+        fs::write(directory.path().join(format!("comparators/{digest}.yaml")), copy).unwrap();
+        directory
+    };
+    let base = pack(&before, rules, rules);
+    let head = pack(&after, rules, rules);
+    let imports = vec![base.path().to_owned(), head.path().to_owned()];
+    let expected = repository
+        .runner()
+        .with_artifacts(imports.clone(), false)
+        .compare("probe", &before, &after)
+        .unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let offline = || {
+        Runner::new(outside.path().into(), false)
+            .with_artifacts(imports.clone(), false)
+            .compare("probe", &before, &after)
+    };
+    let saved = offline().unwrap();
+    assert_eq!(saved["comparator"], expected["comparator"]);
+    assert_eq!(saved["before"]["provenance"]["execution"]["source"], "ci");
+    let edited = b"format: projections.comparator\nversion: 0\ndescription: Changed rules.\n";
+    fs::write(repository.path().join(path), edited).unwrap();
+    let revision = commit(repository.path());
+    let changed = pack(&revision, edited, edited);
+    let imported = Runner::new(outside.path().into(), false).with_artifacts(vec![base.path().into(), changed.path().into()], false);
+    let judged = imported.compare("probe", &before, &revision).unwrap();
+    assert_eq!(judged["comparator"], expected["comparator"]);
+    assert!(judged["notices"].to_string().contains("changes the comparator"));
+    let other = pack(&before, rules, b"other");
+    let mismatch = repository
+        .runner()
+        .with_artifacts(vec![other.path().into(), head.path().into()], false)
+        .compare("probe", &before, &after)
+        .unwrap_err();
+    assert!(format!("{mismatch:#}").contains("disagrees"), "{mismatch:#}");
+    let copy = base
+        .path()
+        .join(format!("comparators/{}.yaml", projections_cli::artifact::byte_sha256(rules)));
+    fs::write(&copy, b"tampered").unwrap();
+    assert!(format!("{:#}", offline().unwrap_err()).contains("doesn't match"));
+    fs::remove_file(copy).unwrap();
+    assert!(offline().is_err());
+    #[cfg(unix)]
+    {
+        fs::remove_file(repository.path().join(path)).unwrap();
+        std::os::unix::fs::symlink("file.txt", repository.path().join(path)).unwrap();
+        let linked = commit(repository.path());
+        let batch = repository.runner().show_all(&linked, &["probe".into()]).unwrap();
+        assert_eq!(batch["results"][0]["status"], "error", "{batch}");
+        assert!(batch["results"][0].get("comparator").is_none());
+    }
+}
+
+#[test]
 fn ci_artifacts_of_every_version_the_contract_reads_are_reused_and_others_are_refused() {
     let repository = Repository::new("");
     let first = git(repository.path(), &["rev-parse", "HEAD"]);
@@ -543,7 +658,7 @@ fn ci_artifacts_of_every_version_the_contract_reads_are_reused_and_others_are_re
 
     // A version this CLI doesn't read is refused, never guessed at.
     let future = tempfile::tempdir().unwrap();
-    artifact_of(future.path(), &[("probe", &extracted)], 2);
+    artifact_of(future.path(), &[("probe", &extracted)], 3);
     let error = format!("{:#}", show(future.path()).unwrap_err());
     assert!(
         error.contains("not a projections.artifact manifest of a version this CLI reads"),
@@ -2406,7 +2521,10 @@ fn an_extraction_over_its_limits_says_which_setting_to_raise_and_to_what() {
     let supplied = |id: &str| {
         format!(
             "{:#}",
-            repository.runner().supplied(id, &repository.path().join("small.json")).unwrap_err()
+            repository
+                .runner()
+                .extraction_input(&repository.path().join("small.json"), Some(id), Accepted::JUDGED)
+                .unwrap_err()
         )
     };
     let message = supplied("bytes");
@@ -2619,6 +2737,146 @@ fn a_sweep_builds_into_projections_go_cache_and_keeps_it_within_its_budget() {
     assert_eq!(fs::read_dir(&cache).unwrap().count(), 0);
 }
 
+/// A sweep over five revisions with a custom extractor that, as one compiling a harness against each revision would,
+/// notes what its cache holds, adds 400 bytes to it, and notes where the runner pointed it and Cargo. The definition
+/// grants `PROJECTIONS_EXTRACTOR_CACHE` and `CARGO_TARGET_DIR`, which the user set. Returns, per revision, the
+/// extractor cache in its variable and in the request, Cargo's target directory, the extraction's temporary
+/// directory, the toolchain caches listed and how many entries the cache held.
+fn extractor_cache_sweep(root: &Path, user: &Path, budget: &str) -> Vec<Vec<String>> {
+    git(root, &["init", "--template=", "--quiet"]);
+    let log = root.join(".git/seen.log");
+    let script = format!(
+        "c=$(tr -d '\\n' | sed -n 's/.*\"cache\":{{\"directory\":\"\\([^\"]*\\)\"}}.*/\\1/p') && mkdir -p \"$PROJECTIONS_EXTRACTOR_CACHE/builds\" && \
+         n=$(find \"$PROJECTIONS_EXTRACTOR_CACHE/builds\" -type f | wc -l | tr -d ' ') && \
+         echo \"$PROJECTIONS_EXTRACTOR_CACHE $c $CARGO_TARGET_DIR $TMPDIR ${{PROJECTIONS_TOOLCHAIN_CACHES:-none}} $n\" >> '{}' && \
+         head -c 400 /dev/zero > \"$PROJECTIONS_EXTRACTOR_CACHE/builds/$n\" && printf '%s' '{EXTRACTION}'",
+        log.display()
+    );
+    fs::create_dir_all(root.join(".projections")).unwrap();
+    fs::write(
+        root.join(".projections/harness.json"),
+        serde_json::to_vec(&json!({"id":"harness","renderer":"graph",
+            "execution":{"environment":["PROJECTIONS_EXTRACTOR_CACHE","CARGO_TARGET_DIR"]},
+            "extractor":{"command":["/bin/sh","-c",script]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    for number in 0..6 {
+        fs::write(root.join("file.txt"), number.to_string()).unwrap();
+        commit(root);
+    }
+    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args([
+            "explore",
+            "--sweep",
+            "--json",
+            "--trust",
+            "--last",
+            "5",
+            "--concurrency",
+            "1",
+            "-p",
+            "harness",
+        ])
+        .current_dir(root)
+        .env("PROJECTIONS_CACHE_DIR", root.join(".git/test-cache"))
+        .env("PROJECTIONS_EXTRACTOR_CACHE_BYTES", budget)
+        .env("PROJECTIONS_EXTRACTOR_CACHE", user.join("cache"))
+        .env("CARGO_TARGET_DIR", user.join("target"))
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    fs::read_to_string(&log)
+        .unwrap()
+        .lines()
+        .map(|line| line.split(' ').map(str::to_owned).collect())
+        .collect()
+}
+
+#[test]
+fn a_custom_extractor_keeps_its_cache_across_a_sweeps_revisions_and_cargo_never_shares_a_copys_builds() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    let user = tempfile::tempdir().unwrap();
+    let seen = extractor_cache_sweep(root, user.path(), "1000000");
+    assert_eq!(seen.len(), 6, "every revision is extracted: {seen:?}");
+    let caches = root.join(".git/test-cache/extractor-caches");
+    let cache = &seen[0][0];
+    assert_eq!(Path::new(cache).parent(), Some(caches.as_path()), "{seen:?}");
+    // One cache for the projection in every revision, in its variable and its request, holding what the revisions
+    // before it left.
+    assert!(seen.iter().all(|cell| &cell[0] == cache && &cell[1] == cache), "{seen:?}");
+    let counts: Vec<&str> = seen.iter().map(|cell| cell[5].as_str()).collect();
+    assert_eq!(counts, ["0", "1", "2", "3", "4", "5"]);
+    // A temporary copy builds with Cargo in a target directory of its own, in its temporary directory: Cargo would
+    // take a build of one copy's crates as fresh for another's. Projections' own, which the checkout's clean HEAD
+    // gets in place, is listed.
+    let targets = root.join(".git/test-cache/toolchains/cargo-target");
+    for cell in &seen {
+        if cell[2].starts_with(&cell[3]) {
+            assert_eq!(cell[4], "GOCACHE,GOMODCACHE", "{cell:?}");
+        } else {
+            assert_eq!(Path::new(&cell[2]).parent(), Some(targets.as_path()), "{cell:?}");
+            assert_eq!(cell[4], "GOCACHE,GOMODCACHE,CARGO_TARGET_DIR", "{cell:?}");
+        }
+    }
+    assert!(seen.iter().any(|cell| cell[2].starts_with(&cell[3])), "{seen:?}");
+    // What the user set and the definition granted never redirects them.
+    assert!(!user.path().join("cache").exists() && !user.path().join("target").exists());
+}
+
+#[test]
+fn a_sweep_keeps_extractor_caches_within_their_budget_and_pruning_trims_them() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    let user = tempfile::tempdir().unwrap();
+    // Over its 1000-byte budget (three entries) the projection's cache is removed whole before the next revision.
+    let seen = extractor_cache_sweep(root, user.path(), "1000");
+    let counts: Vec<&str> = seen.iter().map(|cell| cell[5].as_str()).collect();
+    assert_eq!(counts, ["0", "1", "2", "0", "1", "2"]);
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    extractor_cache_sweep(root, user.path(), "1000000");
+    let prune = |budget: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(["cache", "prune", "--json"])
+            .current_dir(root)
+            .env("PROJECTIONS_CACHE_DIR", root.join(".git/test-cache"))
+            .env("PROJECTIONS_EXTRACTOR_CACHE_BYTES", budget)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        let pruned: Value = serde_json::from_slice(&output.stdout).unwrap();
+        pruned["caches"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|cache| cache["id"] == "extractor")
+            .unwrap()
+            .clone()
+    };
+    let within = prune("1000000");
+    assert_eq!(
+        (within["before"].as_u64(), within["removed"].as_u64()),
+        (Some(2400), Some(0)),
+        "{within}"
+    );
+    let trimmed = prune("1000");
+    assert_eq!(
+        (trimmed["after"].as_u64(), trimmed["removed"].as_u64()),
+        (Some(0), Some(1)),
+        "{trimmed}"
+    );
+    let caches = fs::read_dir(root.join(".git/test-cache/extractor-caches")).unwrap();
+    // Only where a trim moves directories to remove them is left.
+    let left: Vec<_> = caches
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().is_dir())
+        .map(|entry| entry.file_name())
+        .collect();
+    assert!(left.iter().all(|name| name == ".evicting"), "{left:?}");
+}
+
 /// A sweep over `revisions` revisions of a repository whose extractor acts as `go` does with a module cache: each
 /// revision (the commit its request names) downloads its own version of a module into `$GOMODCACHE`, read-only, and
 /// builds in its temporary directory. Returns, per revision, the module cache, the temporary directory, the toolchain
@@ -2676,6 +2934,11 @@ fn module_sweep(root: &Path, revisions: usize, environment: &[(&str, &Path)], gr
         .collect()
 }
 
+/// The toolchain caches the runner listed, without the Cargo target directory it lists for an extraction in place.
+fn without_cargo(listed: &str) -> &str {
+    listed.strip_suffix(",CARGO_TARGET_DIR").unwrap_or(listed)
+}
+
 /// Makes the read-only module versions a test left writable, so its temporary directory can be removed.
 fn writable(path: &Path) {
     Command::new("chmod").arg("-R").arg("u+w").arg(path).status().unwrap();
@@ -2687,10 +2950,11 @@ fn a_sweep_shares_one_module_cache_across_its_cells_and_keeps_it_within_its_budg
     let seen = module_sweep(root.path(), 6, &[], &["GOMODCACHE"]);
     assert_eq!(seen.len(), 6, "every revision is extracted: {seen:?}");
     let cache = root.path().join(".git/test-cache/toolchains/go-modules");
-    // One module cache for every cell, Projections' own, which the runner lists.
+    // One module cache for every cell, Projections' own, which the runner lists (with Cargo's target directory for the
+    // clean HEAD, extracted in place).
     assert!(
         seen.iter()
-            .all(|cell| cell[0] == cache.to_string_lossy() && cell[2] == "GOCACHE,GOMODCACHE"),
+            .all(|cell| cell[0] == cache.to_string_lossy() && without_cargo(&cell[2]) == "GOCACHE,GOMODCACHE"),
         "{seen:?}"
     );
     // Each cell builds in its own temporary directory, removed as it ends.
@@ -2712,7 +2976,8 @@ fn a_module_cache_the_user_set_and_granted_is_used_as_it_is_and_never_trimmed() 
     let modules = user.path().join("mod");
     let seen = module_sweep(root.path(), 4, &[("GOMODCACHE", &modules)], &["GOMODCACHE"]);
     assert!(
-        seen.iter().all(|cell| cell[0] == modules.to_string_lossy() && cell[2] == "GOCACHE"),
+        seen.iter()
+            .all(|cell| cell[0] == modules.to_string_lossy() && without_cargo(&cell[2]) == "GOCACHE"),
         "{seen:?}"
     );
     assert_eq!(

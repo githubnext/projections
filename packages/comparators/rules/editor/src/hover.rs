@@ -1,7 +1,7 @@
 //! Hovers: what a token in an expression is, with its signature or type and
 //! its documentation.
 
-use crate::docs::{self, INPUTS};
+use crate::docs;
 use crate::resolve::{field, local_type, type_at};
 use crate::tokens::{Role, classify};
 use crate::{Analysis, Cel};
@@ -40,12 +40,9 @@ pub fn function_markdown(analysis: &Analysis, name: &str) -> Option<String> {
 }
 
 /// An input's type and what it is.
-pub fn input_markdown(name: &str, ty: &Ty) -> String {
-    let doc = INPUTS
-        .iter()
-        .find(|(input, _)| *input == name)
-        .map(|(_, doc)| format!("\n\n{doc}"))
-        .unwrap_or_default();
+pub fn input_markdown(analysis: &Analysis, name: &str, ty: &Ty) -> String {
+    let doc = analysis.input_doc(name);
+    let doc = if doc.is_empty() { String::new() } else { format!("\n\n{doc}") };
     format!("{}{doc}", code(&format!("{name}: {ty}")))
 }
 
@@ -66,7 +63,7 @@ fn describe(analysis: &Analysis, cel: &Cel, index: usize, role: &Role) -> Option
                 .collect();
             format!("The named values in scope: {}.", names.join(", "))
         }
-        Role::Input(name) => input_markdown(name, scope.names().get(name)?),
+        Role::Input(name) => input_markdown(analysis, name, scope.names().get(name)?),
         Role::Param(name) => {
             let (_, ty) = analysis.params(&cel.path).into_iter().find(|(param, _)| param == name)?;
             code(&format!("(parameter) {name}: {ty}"))
@@ -87,6 +84,15 @@ fn describe(analysis: &Analysis, cel: &Cel, index: usize, role: &Role) -> Option
             "{}\n\nA comparator option, as the definition passes it.",
             code(&format!("options.{name}: dyn"))
         ),
+        Role::Namespace(name) if name == "tables" && analysis.structural.is_some() => {
+            let tables: Vec<String> = analysis
+                .structural
+                .iter()
+                .flat_map(|structural| &structural.tables)
+                .map(|table| format!("`{table}`"))
+                .collect();
+            format!("The file's tables, each with `.row(entity)`: {}.", tables.join(", "))
+        }
         Role::Namespace(name) => {
             let functions: Vec<String> = docs::library_in(Some(name))
                 .map(|function| format!("`{}`", function.name))

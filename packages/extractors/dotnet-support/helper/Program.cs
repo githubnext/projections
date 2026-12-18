@@ -30,16 +30,20 @@ internal static class Program
             // The definition's project is the root its inputs are relative to.
             var project = repository.TryGetProperty("project", out var named) ? named.GetString() ?? "" : "";
             var root = Path.GetFullPath(Path.Combine(repository.GetProperty("root").GetString()!, project));
-            var extractor = definition.GetProperty("extractor").GetString();
-            var graph = extractor switch
+            // What to read: the built-in the extractor names, whatever the ID of the definition that runs it.
+            var extractor = Environment.GetEnvironmentVariable(Constants.ExtractorVariable) ?? definition.GetProperty("extractor").GetString();
+            var read = extractor switch
             {
                 "dotnet-public-api" => PublicApi(root, options),
                 "dotnet-di" or "efcore-schema" => await Composition.Collect(extractor, root, options, input),
                 _ => throw new InvalidOperationException($"Unsupported extractor: {extractor}"),
             };
-            graph.Entities.Sort((a, b) => StringComparer.Ordinal.Compare(a.Id, b.Id));
-            graph.Relationships.Sort((a, b) => StringComparer.Ordinal.Compare(a.Id, b.Id));
-            await output.WriteLineAsync(JsonSerializer.Serialize(graph, JsonOptions));
+            if (read is Graph graph)
+            {
+                graph.Entities.Sort((a, b) => StringComparer.Ordinal.Compare(a.Id, b.Id));
+                graph.Relationships.Sort((a, b) => StringComparer.Ordinal.Compare(a.Id, b.Id));
+            }
+            await output.WriteLineAsync(JsonSerializer.Serialize(read, read.GetType(), JsonOptions));
             return 0;
         }
         catch (Exception error)
@@ -103,10 +107,6 @@ internal sealed class Graph(string schema)
     }
     public void Link(string kind, string from, string to) =>
         Relationships.Add(new($"edge:{kind}:{JsonSerializer.Serialize(new[] { from, to })}", kind, from, to, []));
-    public void Link(string kind, string from, string to, Dictionary<string, object?> data) =>
-        Relationships.Add(new($"edge:{kind}:{JsonSerializer.Serialize(new[] { from, to })}", kind, from, to, data));
-    public void Link(string kind, string from, string to, string discriminator, Dictionary<string, object?> data, string confidence) =>
-        Relationships.Add(new($"edge:{kind}:{JsonSerializer.Serialize(new[] { from, to, discriminator })}", kind, from, to, data) { Confidence = confidence });
 }
 
 internal sealed record Node(string Id, string Kind, string Label, Dictionary<string, object?> Data)
@@ -116,7 +116,7 @@ internal sealed record Node(string Id, string Kind, string Label, Dictionary<str
 }
 internal sealed record Edge(string Id, string Kind, string From, string To, Dictionary<string, object?> Data)
 {
-    public string Confidence { get; init; } = "authoritative";
+    public string Confidence => "authoritative";
 }
 internal sealed record Evidence(string Kind, string Source, Location Location);
 internal sealed record Location(int Line, int Column);

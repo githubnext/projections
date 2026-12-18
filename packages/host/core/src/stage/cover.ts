@@ -46,6 +46,13 @@ export function insets(rects: readonly {y: number; height: number}[], height: nu
   }
 }
 
+/** The smallest rectangle holding both `a` and `b`. */
+const union = (a: DOMRect, b: DOMRect) => {
+  const left = Math.min(a.left, b.left)
+  const top = Math.min(a.top, b.top)
+  return new DOMRect(left, top, Math.max(a.right, b.right) - left, Math.max(a.bottom, b.bottom) - top)
+}
+
 /** The elements of the stage body that overlay its frames. */
 export const coverSelector = '[data-stage-cover]'
 
@@ -58,7 +65,8 @@ const sameCovers = (a: FrameCovers, b: FrameCovers) =>
   a.after?.insetBottom === b.after?.insetBottom
 
 /**
- * The cover of each frame: every element in `container` marked `data-stage-cover` that lies over the frame, in the
+ * The cover of each frame: every element in `container` marked `data-stage-cover` that lies over the frame (with
+ * `layered`, as swipe's are, over the area both shown frames take, so a cover over either layer covers both), in the
  * frame's own coordinates (its CSS px, which a transform on the page around the stage, such as a page that draws the
  * stage larger and scales it down to fit, makes differ from the page's), measured before paint and again whenever the
  * container, a cover or a frame resizes. The
@@ -70,6 +78,7 @@ export function useFrameCovers(
   frames: {readonly current: Readonly<Record<Side, {readonly iframe: HTMLIFrameElement} | null>>},
   key: unknown,
   reducedMotion: boolean,
+  layered = false,
 ): FrameCovers {
   const [covers, setCovers] = useState<FrameCovers>({})
   useLayoutEffect(() => {
@@ -89,13 +98,22 @@ export function useFrameCovers(
           return new DOMRect(rect.x, rect.y - moved, rect.width, rect.height)
         })
         .filter(rect => rect.width > 0 && rect.height > 0)
+      const kept = (side: Side) => Boolean(frames.current[side]?.iframe.closest(keptPaneSelector))
+      // Swipe's layers are one area: each is covered by what lies over either, measured to the taller one's foot, so
+      // two layers of almost one height agree on what covers them rather than each on what reaches its own edge.
+      const shown = (['before', 'after'] as const)
+        .map(side => frames.current[side]?.iframe)
+        .filter((frame): frame is HTMLIFrameElement => Boolean(frame?.isConnected && !frame.closest(keptPaneSelector)))
+        .map(frame => frame.getBoundingClientRect())
+      const area = layered && shown.length > 1 ? shown.reduce(union) : undefined
       const of = (side: Side): FrameCover | undefined => {
         const frame = frames.current[side]?.iframe
         if (!frame?.isConnected) return undefined
-        const box = frame.getBoundingClientRect()
+        const own = frame.getBoundingClientRect()
+        const box = area && !kept(side) ? new DOMRect(own.x, own.y, own.width, Math.max(own.height, area.bottom - own.top)) : own
         // The page's px per frame px, across and down: 1 unless a transform scales the stage.
         const across = frame.offsetWidth > 0 ? box.width / frame.offsetWidth : 1
-        const down = frame.offsetHeight > 0 ? box.height / frame.offsetHeight : 1
+        const down = frame.offsetHeight > 0 ? own.height / frame.offsetHeight : 1
         const rects = covering
           .filter(rect => rect.left < box.right && rect.right > box.left && rect.top < box.bottom && rect.bottom > box.top)
           .map(rect => ({
@@ -110,7 +128,6 @@ export function useFrameCovers(
           ...insets(rects, box.height / down),
         }
       }
-      const kept = (side: Side) => Boolean(frames.current[side]?.iframe.closest(keptPaneSelector))
       const measured = {before: of('before'), after: of('after')}
       setCovers(previous => {
         const next = {before: kept('before') ? previous.before : measured.before, after: kept('after') ? previous.after : measured.after}
@@ -134,7 +151,7 @@ export function useFrameCovers(
       observer.disconnect()
       window.removeEventListener('resize', measure)
     }
-  }, [container, frames, key, reducedMotion])
+  }, [container, frames, key, reducedMotion, layered])
   return covers
 }
 

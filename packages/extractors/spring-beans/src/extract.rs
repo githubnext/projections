@@ -22,6 +22,7 @@ pub const VOCABULARY: &str = "dependency-injection/v0";
 /// The extraction `passes` draw of `model`, read with `options`: the built-in's, for [`crate::defaults`]. Each item
 /// needs an ID and a kind.
 pub fn compose(model: Model, options: Options, passes: &Passes) -> Result<Value> {
+    passes.check()?;
     let mut container = Container::new(model, options);
     for pass in &passes.0 {
         pass.run(&mut container)?;
@@ -33,6 +34,7 @@ pub fn compose(model: Model, options: Options, passes: &Passes) -> Result<Value>
 /// pre-exported `inputs.snapshot` is the extraction as it is, without the passes. A revision without the declared
 /// snapshot or project (before it was added) has no beans.
 pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
+    passes.check()?;
     let mut extraction = extraction(cx, &passes)?;
     extraction["vocabularies"] = json!([VOCABULARY]);
     Ok(extraction)

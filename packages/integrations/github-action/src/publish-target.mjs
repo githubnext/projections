@@ -1,6 +1,6 @@
 // Where the publish command (publish.mjs) commits snapshots, and the checks it makes of them first. No dependencies.
 import {projectionId} from './artifact.mjs'
-import {commitSha, maxSnapshots, sha256, snapshotName, snapshotThemes} from './lib.mjs'
+import {animationName, commitSha, maxSnapshots, sha256, snapshotName, snapshotThemes} from './lib.mjs'
 
 /** The bytes every PNG starts with. */
 const pngSignature = Buffer.from('\x89PNG\r\n\x1a\n', 'latin1')
@@ -10,13 +10,13 @@ export const maxImageBytes = 10 * 1024 * 1024
 export const maxImagesBytes = 100 * 1024 * 1024
 
 /** A directory in the repository for committed snapshots, such as `.github/projections/snapshots`. */
-export function repositoryDirectory(text, input = 'path') {
+export function repositoryDirectory(text) {
   const value = String(text ?? '')
     .trim()
     .replaceAll(/^\/+|\/+$/gu, '')
   const parts = value.split('/')
   if (!value || value.length > 200 || parts.some(part => !/^[\w.-]+$/u.test(part) || part === '.' || part === '..' || part === '.git')) {
-    throw new Error(`${input} must be a relative directory such as .github/projections/snapshots, not ${JSON.stringify(text)}`)
+    throw new Error(`path must be a relative directory such as .github/projections/snapshots, not ${JSON.stringify(text)}`)
   }
   return value
 }
@@ -85,15 +85,15 @@ const pullRequestImages = {
  *   fork's `pull_request` run, whose token is read-only.
  *
  * A dedicated branch is created without history when missing, and is never the default branch or the pull request's
- * base or head. `names` are the inputs to name in errors.
+ * base or head.
  */
-export function publishTarget(subject, event, {branch, path, message, of = 'run'}, repository, names = {branch: 'branch', path: 'path'}) {
+export function publishTarget(subject, event, {branch, path, message, of = 'run'}, repository) {
   const defaultBranch = event?.repository?.default_branch
   const pull = event?.pull_request
   if (branch) {
-    if (!branchName.test(branch)) throw new Error(`${names.branch} ${JSON.stringify(branch)} is not a valid branch name`)
+    if (!branchName.test(branch)) throw new Error(`branch ${JSON.stringify(branch)} is not a valid branch name`)
     if (eventBranches(event).includes(branch)) {
-      throw new Error(`${names.branch} must be a dedicated branch, not the pull request base, head or default branch`)
+      throw new Error(`branch must be a dedicated branch, not the pull request base, head or default branch`)
     }
   }
   // A fork's pull_request run gets a read-only token, whatever the snapshots claim to be.
@@ -102,32 +102,20 @@ export function publishTarget(subject, event, {branch, path, message, of = 'run'
     if (typeof defaultBranch !== 'string' || subject.ref !== `refs/heads/${defaultBranch}`) {
       return {reason: `snapshots are committed only for pushes to the default branch${defaultBranch ? ` (${defaultBranch})` : ''}`}
     }
-    const directory = repositoryDirectory(path || defaultSnapshotsPath, names.path)
+    const directory = repositoryDirectory(path || defaultSnapshotsPath)
     const text = message || defaultSnapshotsMessage
     if (!branch) return {branch: defaultBranch, directory, expected: subject.revision, message: text}
     return {branch, directory, orphan: true, message: text}
   }
-  if (!branch) return {reason: `a pull request's snapshots are committed only to a dedicated branch, and ${names.branch} is not set`}
+  if (!branch) return {reason: `a pull request's snapshots are committed only to a dedicated branch, and branch is not set`}
   const {directory, message: text} = pullRequestImages[of](subject.number)
   return {branch, directory, orphan: true, message: text}
 }
 
 /**
- * The publish command's options from the Projections Action's deprecated snapshots-commit, snapshots-path,
- * snapshots-commit-message and snapshots-branch inputs, which kept the behaviour they had: snapshots-commit for pushes
- * to the default branch, snapshots-branch for pull requests. `{reason}` when neither applies.
- */
-export function deprecatedPublishOptions(subject, {commit, path, branch, message}) {
-  if (subject.kind === 'push') return commit ? {branch: '', path, message} : {reason: 'snapshots-commit is not true'}
-  return branch ? {branch, path, message} : {reason: 'snapshots-branch is not set'}
-}
-
-/** The inputs that name the publish command's options in deprecatedPublishOptions' errors. */
-export const deprecatedPublishNames = {branch: 'snapshots-branch', path: 'snapshots-path'}
-
-/**
  * Checks a snapshots index before its images are committed, throwing on anything unexpected: each image is
- * `<id>.<theme>.png` for a valid projection ID and theme, is a PNG and has the SHA-256 the index lists, and its size
+ * `<id>.<theme>.png` for a valid projection ID and theme (or, in a comparison's, `animated` and
+ * `<id>.<theme>.animated.png`, the compare command's apng), is a PNG and has the SHA-256 the index lists, and its size
  * (and theirs together) is within bounds. `size` says how big one of its files is, before `read` reads it, so an
  * artifact can't make publish read more than it commits.
  */
@@ -143,12 +131,21 @@ export function checkSnapshots(index, read, size) {
   if (index.subject.kind === 'pull-request' && (!Number.isSafeInteger(index.subject.number) || index.subject.number < 1)) {
     fail('the index names no pull request')
   }
-  if (!Array.isArray(index.snapshots) || index.snapshots.length > maxSnapshots * snapshotThemes.length) fail('the index lists no snapshots')
+  // A comparison's may list each projection's animated images beside its stills.
+  const comparison = index.of === 'comparison'
+  const kinds = comparison ? 2 : 1
+  if (!Array.isArray(index.snapshots) || index.snapshots.length > maxSnapshots * snapshotThemes.length * kinds) {
+    fail('the index lists no snapshots')
+  }
   let total = 0
   return index.snapshots.map(snapshot => {
     if (!projectionId.test(snapshot?.id ?? '') || !snapshotThemes.includes(snapshot.theme)) fail(`${snapshot?.path} is not a snapshot`)
-    if (snapshot.path !== snapshotName(snapshot.id, snapshot.theme)) {
-      fail(`${snapshot.path} is not ${snapshot.id}'s ${snapshot.theme} snapshot`)
+    if (snapshot.animated !== undefined && !(comparison && snapshot.animated === true)) {
+      fail(`${snapshot.path} is not a comparison's animation`)
+    }
+    const name = snapshot.animated ? animationName : snapshotName
+    if (snapshot.path !== name(snapshot.id, snapshot.theme)) {
+      fail(`${snapshot.path} is not ${snapshot.id}'s ${snapshot.theme} ${snapshot.animated ? 'animation' : 'snapshot'}`)
     }
     total += size(snapshot.path)
     if (size(snapshot.path) > maxImageBytes) fail(`${snapshot.path} is over ${maxImageBytes} bytes`)

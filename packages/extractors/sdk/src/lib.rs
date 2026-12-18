@@ -4,6 +4,7 @@
 
 pub mod apart;
 mod context;
+mod contract;
 pub mod database;
 mod descriptor;
 mod entry;
@@ -13,6 +14,7 @@ mod paths;
 mod process;
 pub mod relevance;
 mod report;
+pub mod schema;
 mod source;
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -20,8 +22,10 @@ mod values;
 mod yaml;
 
 pub use context::{
-    ComparisonRequest, Context, Invocation, MAX_REQUEST_BYTES, MAX_UPSTREAM_BYTES, TOOLCHAIN_CACHES, execute, execute_reporting, run,
+    ComparisonRequest, Context, EXTRACTOR_CACHE, Invocation, MAX_REQUEST_BYTES, MAX_UPSTREAM_BYTES, TOOLCHAIN_CACHES, execute,
+    execute_reporting, run,
 };
+pub use contract::{DEFAULT_SCHEMA, PROTOCOL_VERSION};
 pub use descriptor::{Access, Descriptor, Determinism, Program, Trust};
 pub use entry::{main, serve};
 pub use generation::{Basis, Generations, MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS, basis_digest, sha256};

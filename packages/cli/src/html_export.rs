@@ -17,6 +17,10 @@ use flate2::{Compression, write::GzEncoder};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+mod pr_artifact;
+
+pub use pr_artifact::{PrArtifact, STILL_SCALE, STILL_WIDTH, still_height};
+
 use crate::{
     artifact, assets,
     document_renderer::{self, definition},
@@ -41,6 +45,16 @@ pub struct Request {
     pub definition_revision: Option<String>,
     /// A saved document's custom renderer as a built bundle directory, used instead of the repository's.
     pub renderer_bundle: Option<PathBuf>,
+    /// Where the page is shown.
+    pub target: Target,
+}
+
+/// Where an exported page is shown.
+pub enum Target {
+    /// A browser, from `file://` or any static server.
+    File,
+    /// A pull request's Artifacts tab on GitHub (an `embedded_html` artifact).
+    PrArtifact(PrArtifact),
 }
 
 pub struct Exported {
@@ -295,29 +309,66 @@ pub fn export(request: &Request) -> Result<Exported> {
         ),
         "--html presents a projections.extraction or projections.comparison document"
     );
-    let (custom, withheld) = custom_renderer(request)?;
+    let artifact = match &request.target {
+        Target::PrArtifact(artifact) => Some(artifact),
+        Target::File => None,
+    };
+    let (custom, withheld) = match artifact {
+        // Repository code isn't published into a pull request's artifacts.
+        Some(_) => (
+            None,
+            document_renderer::bundle(&request.document).map(|bundle| {
+                format!("The custom renderer {bundle} isn't put in a pull request artifact; the page uses the built-in renderer for its schema instead")
+            }),
+        ),
+        None => custom_renderer(request)?,
+    };
     let (catalog, documents) = builtin_renderers(&request.document, custom.is_some())?;
     let notices = packed(notices(custom.as_ref().and_then(|custom| custom.notices.as_deref()))?.as_bytes())?;
+    let engine = match artifact {
+        Some(_) => json!({
+            "script": packed(&asset("engine/engine.factory.js")?)?,
+            "comparatorDigest": format!("sha256:{}", hex(&Sha256::digest(asset("engine/default-comparator.wasm")?))),
+        }),
+        None => json!({
+            "worker": packed(&asset("export/engine-worker.js")?)?,
+            "wasm": packed(&asset("engine/engine.wasm")?)?,
+            "comparator": packed(&asset("engine/default-comparator.wasm")?)?,
+        }),
+    };
     let mut data = json!({
         "format": "projections.html-export",
         "version": 0,
         "document": packed(&serde_json::to_vec(&request.document)?)?,
-        "engine": {
-            "worker": packed(&asset("export/engine-worker.js")?)?,
-            "wasm": packed(&asset("engine/engine.wasm")?)?,
-            "comparator": packed(&asset("engine/default-comparator.wasm")?)?,
-        },
+        "engine": engine,
         "renderers": {"catalog": catalog, "documents": documents},
     });
     if let Some(custom) = custom {
         data["custom"] = json!(packed(custom.html.as_bytes())?);
     }
+    if artifact.is_some() {
+        data["theme"] = json!("github");
+        data["frames"] = json!("srcdoc");
+        data["details"] = json!("panel");
+    }
     let data = script_json(&data)?;
     let script = raw_text(&text_asset("export/page.js")?, "\\x3C");
     let style = raw_text(&text_asset("mount.css")?, "\\3C ");
-    // A digest of what the page holds, so the same document exports the same file.
-    let nonce = hex(&Sha256::new().chain_update(&data).chain_update(&script).finalize()[..16]);
-    let html = format!(
+    let html = match artifact {
+        Some(artifact) => pr_artifact::html(&request.document, artifact, &data, &notices, &script, &style),
+        None => file_html(&request.document, &data, &notices, &script, &style),
+    };
+    Ok(Exported {
+        html: html.into_bytes(),
+        notices: withheld.into_iter().collect(),
+    })
+}
+
+/// The page for a browser: its scripts allowed by a nonce, a digest of what it holds, so the same document exports
+/// the same file.
+fn file_html(document: &Value, data: &str, notices: &str, script: &str, style: &str) -> String {
+    let nonce = hex(&Sha256::new().chain_update(data).chain_update(script).finalize()[..16]);
+    format!(
         r#"<!doctype html>
 {comment}
 <html lang="en">
@@ -342,12 +393,8 @@ html, body {{ margin: 0; min-height: 100%; }}
         comment = license_comment(),
         policy = policy(&nonce),
         version = html_text(crate::VERSION),
-        title = html_text(&title(&request.document)),
-    );
-    Ok(Exported {
-        html: html.into_bytes(),
-        notices: withheld.into_iter().collect(),
-    })
+        title = html_text(&title(document)),
+    )
 }
 
 fn hex(bytes: &[u8]) -> String {

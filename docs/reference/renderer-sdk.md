@@ -72,7 +72,7 @@ A nested renderer frame, from `embedRenderer`: what to send it, and how to stop 
 | `iframe` | `readonly iframe: HTMLIFrameElement` | The sandboxed frame, transparent until the nested renderer has painted. |
 | `ready` | `readonly ready: Promise<RendererCapabilities>` | Resolves with the nested renderer's capabilities once it is ready; rejects when it fails. |
 | `select` | `select: (id: null \| string) => void` | Selects an item, by the nested renderer's own selection ID, or clears the selection (`null`). |
-| `setEnvironment` | `setEnvironment: (environment: RendererEnvironment) => void` | Sends a new theme, motion preference, locale or pane; `sizing` stays `fill` unless it says otherwise. |
+| `setEnvironment` | `setEnvironment: (environment: RendererEnvironment) => void` | Sends a new theme, motion preference, locale or pane; `sizing` stays `fill` unless it says otherwise, and a view it doesn't hold to a pane, mark `static` or make unselectable is a single, live and selectable view again. |
 | `setInit` | `setInit: (init: InitPayload, progress?: ProgressPayload) => void` | Replaces what it presents (a new `init`), and optionally the position. |
 | `setOptions` | `setOptions: (options: RendererOptions) => void` | Replaces its settings. |
 | `setProgress` | `setProgress: (progress: ProgressPayload) => void` | Sends a new position to draw. |
@@ -299,6 +299,18 @@ filteredAttribute: "data-projections-filtered"
 
 Attribute the controller sets on every entity element the host's filter excludes.
 
+### `hostScrollEvent`
+
+```ts
+hostScrollEvent: "projections-host-scroll"
+```
+
+The event the controller dispatches on a scroll container (the document's scroller for the document) as soon as it
+has scrolled it for the host: to reveal a selection from the host, or to mirror the host's `scroll`. It doesn't
+bubble, and comes before the `scroll` event the browser fires later. A renderer that places its own view, keeping it
+at an opening until the person scrolls, counts it as the view moved: a re-render placing the opening again after
+it would undo the host's scroll.
+
 ### `hoveredAttribute`
 
 ```ts
@@ -361,6 +373,17 @@ scrollAttribute: "data-projections-scroll"
 ```
 
 Attribute that names a scroll container for mirroring between panes.
+
+### `selectionAttribute`
+
+```ts
+selectionAttribute: "data-projections-selection"
+```
+
+Set by the controller on the renderer's root to the item the renderer says it shows selected (`setSelected`, which a
+renderer calls once it has rendered its selection; the kit's `useInteractions` does), and empty while it shows none.
+Absent until the renderer first says. A check that selects an item from the host waits for it, so it measures what
+the renderer drew for that selection rather than what it drew before.
 
 ### `unitAttribute`
 
@@ -578,16 +601,19 @@ Every scope with its display label, in menu order.
 ### `compileTimeline`
 
 ```ts
-compileTimeline<T>(steps: Array<T>, options?: { lead?: (step: T) => boolean; tail?: (step: T) => boolean }): Array<T & { hold: number; lead: number; radius: number; tail: number; time: number }>
+compileTimeline<T>(steps: Array<T>, options?: { lead?: (step: T) => boolean; tail?: (step: T) => boolean }): Array<T & { hold: number; lead: number; radius: number; slots: number; tail: number; time: number }>
 ```
 
 Turns ordered steps into windows on [0, 1], separated by holds. Comparisons
 carry order and grouping only; this presentation timing is the renderer's.
-Each step's slot is `gap` wide: its motion window takes `1 - stepHoldShare`
-of the slot and the rest is a hold shared with its neighbour, so no step
+Each step's slot is `gap` wide (`slots` of them for a step that sets
+`PresentedStep.slots`): its motion window takes the slot less `stepHoldShare`
+of a gap, and the rest is a hold shared with its neighbour, so no step
 begins before the previous one has finished and settled. A step `lead`
 accepts gets a reading lead of `readingShare` slots before its motion, and
-one `tail` accepts a reading tail as long after it. Positions depend only
+one `tail` accepts a reading tail as long after it. A step of 0 slots takes
+no time: it has no window, hold or reading, and sits where its neighbours
+meet, so the others are placed exactly as without it. Positions depend only
 on the sequence and are centred on the midpoint, so reversing a sequence
 mirrors its timeline exactly.
 
@@ -1178,6 +1204,7 @@ own label.
 | `kind` | `kind: StepKind` | The kind the step animates as, inferred from its entity rows. |
 | `relationships` | `relationships: Array<string>` | Presented relationship row IDs that change in this step. |
 | `removes` | `removes?: boolean` | Whether the step removes an entity or relationship (absent: whether `kind` is `remove`). |
+| `slots` | `slots?: number` | How many step slots of playback the step takes (absent: 1). A renderer sets it, never a comparison: 0 for a step that changes nothing the renderer draws, which then takes no time (no window, hold, reading or step end), or more than 1 for a step whose motion needs longer. Values between 0 and 1 count as 1. |
 | `summary` | `summary?: string` | The comparator's one-line description of the step, for captions; absent when it gave none. |
 
 ### `presentOrder`
@@ -1415,6 +1442,7 @@ to leave is emphasized and read before it goes.
 | `radius` | `radius: number` | Half-width of the step's window, its reading lead and tail included. |
 | `relationships` | `relationships: Array<string>` | Presented relationship row IDs that change in this step. |
 | `removes` | `removes?: boolean` | Whether the step removes an entity or relationship (absent: whether `kind` is `remove`). |
+| `slots` | `slots?: number` | How many step slots of playback the step takes (absent: 1). A renderer sets it, never a comparison: 0 for a step that changes nothing the renderer draws, which then takes no time (no window, hold, reading or step end), or more than 1 for a step whose motion needs longer. Values between 0 and 1 count as 1. |
 | `summary` | `summary?: string` | The comparator's one-line description of the step, for captions; absent when it gave none. |
 | `tail` | `tail?: number` | Length of the still part at the end of the step's window (highest progress): an explicit reverse step played backward reads what it takes away (the forward additions) there. 0 or absent otherwise. |
 | `time` | `time: number` | Centre of the step's window, in [0, 1]. |
@@ -1538,7 +1566,7 @@ stepEnds(schedule: Array<Pick<ScheduledStep, "hold" | "radius" | "time">>, direc
 Progress values where a host may hold between steps: for each step, the
 middle of the hold that follows it in the direction of travel (forward,
 after its window; backward, before it), so seeking there always shows a
-settled frame. Endpoints are omitted because hosts always stop there.
+settled frame. Endpoints, and steps of 0 slots, are omitted.
 Report them with `client.steps`.
 
 ### `stepHolds`
@@ -1765,16 +1793,26 @@ sumQuantities(values: Array<number | undefined>): number | undefined
 
 The total of `values`, or `undefined` when any is missing or the sum isn't finite: a partial total would mislead.
 
+### `takesTime`
+
+```ts
+takesTime(step: Pick<ScheduledStep, "hold" | "radius">): boolean
+```
+
+Whether a scheduled step takes time: one of 0 slots (`PresentedStep.slots`) has neither window nor hold, and changes
+at one progress. What moves the whole picture (a layout clock, a graph's layout) follows only the steps that take
+time, so nothing moves while the host holds.
+
 ### `timelineSlots`
 
 ```ts
-timelineSlots(schedule: Array<Pick<ScheduledStep, "hold" | "lead" | "tail">>): number
+timelineSlots(schedule: Array<Pick<ScheduledStep, "hold" | "lead" | "tail"> & { slots?: number }>): number
 ```
 
-How many step slots a schedule spans: one per step, plus its reading parts.
-Report it with the step ends (`client.steps(ends, slots)`) so the host's
-default pace gives every slot the same time, and reading never speeds up
-the motion around it.
+How many step slots a schedule spans: each step's (`PresentedStep.slots`, one
+when absent), plus its reading parts. Report it with the step ends
+(`client.steps(ends, slots)`) so the host's default pace gives every slot the
+same time, and reading never speeds up the motion around it.
 
 ### `unit`
 
@@ -2084,14 +2122,22 @@ A badge's disc by default (`--projections-icon-badge`): a solid circle filling t
 ### `badgeIconNames`
 
 ```ts
-badgeIconNames: Array<"added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload">
+badgeIconNames: Array<"added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload">
 ```
 
-The icons drawn as badges, a solid disc with the glyph cut out of it, so they read as marks rather than text: the
-change kinds (`added` to `moved`, and a version's `upgraded`, `downgraded` or `changed`), the planned actions
-(`replace` to `blocked`) and `breaking`, which sits beside them in a change's status. Every other icon is an
-outline glyph: severity, compatibility levels, the policy and coverage notes a comparator adds after a change's
-status, and `varied`. A note asks for an outline icon of its own, never a change kind's.
+The icons drawn as badges by default, a solid disc with the glyph cut out of it so they read as marks rather than
+text (`defaultIconVariant` is `filled`): every drawn icon (`variantIconNames`). Every other icon is an outline glyph.
+A note asks for an outline icon of its own, never a change kind's.
+
+### `bareIconValues`
+
+```ts
+bareIconValues: Readonly<Record<"added" | "blocked" | "breaking" | "changed" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "upgraded", string>>
+```
+
+Each drawn icon's bare glyph as an icon image: its badge's glyph drawn again on the outline icons' grid, at their
+stroke (`outlineIconStrokeWidth`), padding and optical size, Lucide's own drawing where Lucide has one. The default
+of `--projections-icon-<name>-bare`, which a host sets to draw its own, as it sets the disc and the ring.
 
 ### `ColorMode`
 
@@ -2201,6 +2247,14 @@ defaultComparisonModes: Array<"animated" | "diff" | "side-by-side" | "swipe">
 ```
 
 The modes a renderer supports when it declares none: every progress-driven mode.
+
+### `defaultIconVariant`
+
+```ts
+defaultIconVariant(name: string): "bare" | "filled" | "outline"
+```
+
+The variant an icon is drawn in when none is asked for: `filled` for a drawn icon (`variantIconNames`), else `bare`.
 
 ### `defaultThemeTokens`
 
@@ -2430,22 +2484,35 @@ Every message a host sends a renderer, without its envelope (`HostEnvelope`), as
 `connectRenderer` hands each to the matching `RendererHandlers` member; a renderer receives `init` first and again
 whenever the document changes, and every other message may arrive at any time after it.
 
+### `iconGlyphScale`
+
+```ts
+iconGlyphScale(name: string, variant?: "bare" | "filled" | "outline"): number
+```
+
+How much icon `name` in `variant` (by default its own) scales its glyph from its token's size, about the centre: the
+outline variant draws its badge's glyph, drawn at `badgeStrokeWidth`, scaled to `outlineIconStrokeWidth` inside its
+ring. 1 for every other variant and every other icon: a badge's glyph is its token's size, and a bare glyph its own.
+
 ### `iconMaskStyle`
 
 ```ts
-iconMaskStyle(name: string): Record<string, string>
+iconMaskStyle(name: string, variant?: "bare" | "filled" | "outline"): Record<string, string>
 ```
 
 The mask that draws icon `name` where the SDK's icons.css doesn't apply, such as a host's own UI, exactly as
-icons.css draws it in a frame: its token (`--projections-icon-<name>`, defined on the element or an ancestor) and,
-for a badge (`badgeIconNames`), the disc (`--projections-icon-badge`, a circle by default) with the glyph cut out.
-Camel-cased CSS properties for a style object; give the element a size and a `currentColor` background. A name the
-theme lacks draws nothing.
+icons.css draws it in a frame, in `variant` (`iconVariants`; by default the icon's own, `defaultIconVariant`): its
+token (`--projections-icon-<name>`, defined on the element or an ancestor) and, for a drawn icon
+(`variantIconNames`), filled with the disc (`--projections-icon-badge`, a circle by default) with the glyph cut out,
+outline inside the ring (`--projections-icon-ring`), or bare, its own glyph (`--projections-icon-<name>-bare`, by
+default `bareIconValues`). An icon without variants is its glyph whatever
+`variant` asks for. Camel-cased CSS properties for a style object; give the element a size and a `currentColor`
+background. A name the theme lacks draws nothing.
 
 ### `IconName`
 
 ```ts
-type IconName = "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"
+type IconName = "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"
 ```
 
 A name in the icon vocabulary (`iconNames`); validate untrusted input with `isIconName`.
@@ -2453,7 +2520,7 @@ A name in the icon vocabulary (`iconNames`); validate untrusted input with `isIc
 ### `iconNames`
 
 ```ts
-iconNames: readonly ["added", "removed", "modified", "renamed", "moved", "warning", "error", "breaking", "info", "unknown", "additive", "compatible", "upgraded", "downgraded", "changed", "enforced", "unenforced", "include", "exclude", "visible", "hidden", "expand", "collapse", "rescoped", "settings", "agent", "replace", "redeploy", "import", "read", "blocked", "varied", "generated", "host", "policy", "workload", "credential", "process", "file", "network", "module", "bytecode", "namespace", "application", "route", "command", "package", "table", "schema", "event", "job", "symbol", "page", "plugin", "setting", "other", "extractor", "comparator", "renderer"]
+iconNames: readonly ["added", "removed", "modified", "renamed", "moved", "warning", "error", "breaking", "info", "unknown", "additive", "compatible", "upgraded", "downgraded", "changed", "enforced", "unenforced", "include", "exclude", "visible", "hidden", "expand", "collapse", "rescoped", "settings", "agent", "replace", "redeploy", "import", "read", "blocked", "varied", "generated", "host", "policy", "workload", "credential", "process", "file", "network", "module", "bytecode", "namespace", "application", "route", "command", "package", "table", "schema", "event", "job", "symbol", "page", "plugin", "setting", "other", "extractor", "comparator", "renderer", "rules"]
 ```
 
 The icon vocabulary: semantic names a renderer asks for, never a specific
@@ -2490,15 +2557,29 @@ never carries meaning alone: it always accompanies its word.
   step), `symbol` (a function, type or other API member), `page` (a UI page
   or view), `plugin` (a plugin or adapter), `setting` (a config key or
   flag; the same gear as `settings`, the note) and `other`.
-- Projection parts: `extractor`, `comparator`, `renderer`. Their own
-  drawings, not Lucide's: a dot is the extraction, the same size in all
-  three; strokes converge on it (extract), two dots sit either side of a
-  dashed divider (compare), and strokes leave it (render).
+- Projection parts: `extractor`, `comparator`, `renderer`, and a
+  projection's structural `rules`. Their own drawings, not Lucide's: a dot
+  is the extraction, the same size in all four; strokes converge on it
+  (extract), two dots sit either side of a dashed divider (compare),
+  strokes leave it (render), and three arcs ring it (the rules judge it).
+
+The change kinds, the version changes, the planned actions and `breaking`
+are drawn by Projections in three variants (`iconVariants`, `variantIconNames`):
+filled (a badge, by default), outline (in a ring) and bare (the glyph alone).
+
+### `iconRingValue`
+
+```ts
+iconRingValue: string
+```
+
+An outline variant's ring by default (`--projections-icon-ring`), as in icons.css: a circle at the outline icons'
+stroke (`outlineIconStrokeWidth`), its outer edge on the badge's disc's.
 
 ### `iconToken`
 
 ```ts
-iconToken(name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"): "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-schema" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload"
+iconToken(name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"): "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-rules" | "icon-schema" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload"
 ```
 
 The theme token that holds an icon's image.
@@ -2514,10 +2595,41 @@ The longest icon token value a host may send (an SVG data URL), in UTF-16 code u
 ### `IconTokenName`
 
 ```ts
-type IconTokenName = "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-schema" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload"
+type IconTokenName = "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-rules" | "icon-schema" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload"
 ```
 
 The theme token that holds an icon's image, `icon-<name>` (`iconToken`).
+
+### `IconVariant`
+
+```ts
+type IconVariant = "bare" | "filled" | "outline"
+```
+
+A way to draw a drawn icon (`iconVariants`): filled, outline or bare.
+
+### `iconVariants`
+
+```ts
+iconVariants: readonly ["filled", "outline", "bare"]
+```
+
+How an icon Projections draws itself (`variantIconNames`) is drawn, each from the same glyph:
+
+- `filled`: a badge, a solid disc with the glyph cut out of it, so it reads as a mark rather than text;
+- `outline`: the glyph inside an unfilled ring, both at the outline icons' stroke (`outlineIconStrokeWidth`);
+- `bare`: the glyph alone, drawn again on the outline icons' grid (`bareIconValues`) so that it matches them, as
+  Lucide draws its icons: the same stroke, padding and optical size.
+
+Every other icon has one form, its glyph alone, which is `bare`.
+
+### `iconVariantsOf`
+
+```ts
+iconVariantsOf(name: string): Array<"bare" | "filled" | "outline">
+```
+
+The variants an icon can be drawn in: all of them for a drawn icon (`variantIconNames`), else only `bare`.
 
 ### `InitPayload`
 
@@ -2566,7 +2678,7 @@ Whether a value is an envelope for this protocol version and channel.
 ### `isIconName`
 
 ```ts
-isIconName(value: unknown): value is "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"
+isIconName(value: unknown): value is "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"
 ```
 
 Whether a value is in the icon vocabulary.
@@ -2596,6 +2708,14 @@ isSubjectIconName(value: unknown): value is "application" | "bytecode" | "comman
 ```
 
 Whether a value names a subject icon (`subjectIconNames`).
+
+### `isVariantIconName`
+
+```ts
+isVariantIconName(name: string): name is "added" | "blocked" | "breaking" | "changed" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "upgraded"
+```
+
+Whether an icon is drawn in every variant (`variantIconNames`).
 
 ### `LegendItem`
 
@@ -2910,6 +3030,7 @@ The host's presentation context: theme, motion preference, locale and frame role
 | Member | Signature | Description |
 |---|---|---|
 | `locale` | `locale: string` | BCP 47 locale for formatting, for example `en-US`. |
+| `medium` | `medium?: RendererMedium` | The medium the frame is drawn for. `static` while it is drawn as a static image or recording rather than shown to a person (the CLI's `--png`, `--apng` and `--frames`, and so a pull request's images): nothing can be clicked, zoomed or scrolled. The signal changes nothing by itself; a renderer can use it to leave out controls that only act (a "Show all", an expander), or to open at a readable size rather than fitted. Absent or `interactive`: a live view. The SDK marks a static frame's document root `data-medium="static"`. |
 | `pane` | `pane?: "after" \| "before"` | Set while the frame is one held pane of a two-pane comparison mode (side by side or swipe): it shows only the `before` (progress 0) or `after` (progress 1) revision, which the host labels. Narration of the transition, such as step captions, doesn't apply there; omit it. Absent for a single frame (animated, diff or an extraction). |
 | `reducedMotion` | `reducedMotion: boolean` | Whether the person prefers reduced motion: skip the renderer's own animations (pulses, eased transitions) and draw each `progress` as it arrives. `applyEnvironment` marks it as `data-reduced-motion`. |
 | `selectable` | `selectable?: boolean` | `false` while nothing can be selected in the host's view, such as a read-only embed or a picture: the host sends no `select` or `hover`, and the renderer neither selects nor reports hover, and keeps no room for what a selection would show. The host sets it for the whole view, so every pane of a comparison receives the same value. Absent or `true`: selectable. The SDK marks a read-only view's document root `data-selectable="false"`. |
@@ -3009,6 +3130,14 @@ Manifest each renderer bundle ships as `renderer.json` beside its `index.html`.
 | `nouns` | `nouns?: Readonly<Record<string, DeclaredNoun \| false>>` | The renderer's words for the kinds it draws; absent means it declares none. See `DeclaredNouns`. |
 | `title` | `title: string` | The renderer's human-readable name, which hosts show in their messages and menus; 1 to 200 characters. |
 | `version` | `version: 0` | The manifest format version; hosts reject any other. |
+
+### `RendererMedium`
+
+```ts
+type RendererMedium = "interactive" | "static"
+```
+
+The medium a frame is drawn for (`RendererEnvironment.medium`): a live view, or a static image or recording.
 
 ### `RendererMessage`
 
@@ -3131,6 +3260,14 @@ them to renderer CSS as `--projections-<name>`.
 | `colorMode` | `colorMode: ColorMode` | The host's color mode, which `applyEnvironment` sets as the document's `color-scheme`. |
 | `tokens` | `tokens: Record<string, string>` | Token values by name, at most `rendererLimits.themeTokens`, each at most `rendererLimits.tokenLength` characters; `icon-*` tokens hold icon values (`isIconValue`). Read them through `resolveThemeTokens`, which fills in defaults. |
 | `version` | `version?: number` | The token set the host follows (`themeTokenSetVersion`). Missing tokens fall back to that set's defaults. |
+
+### `resolveIconVariant`
+
+```ts
+resolveIconVariant(name: string, variant?: "bare" | "filled" | "outline"): "bare" | "filled" | "outline"
+```
+
+The variant icon `name` is drawn in when `variant` is asked for: that variant if the icon has it, else its default.
 
 ### `resolveThemeTokens`
 
@@ -3297,7 +3434,7 @@ An SVG document as a CSS image value, for an icon token.
 ### `ThemeTokenName`
 
 ```ts
-type ThemeTokenName = "border-width" | "border-width-thick" | "chart-1" | "chart-10" | "chart-11" | "chart-12" | "chart-13" | "chart-14" | "chart-15" | "chart-16" | "chart-2" | "chart-3" | "chart-4" | "chart-5" | "chart-6" | "chart-7" | "chart-8" | "chart-9" | "color-accent" | "color-accent-emphasis" | "color-accent-muted" | "color-added" | "color-added-border" | "color-added-emphasis" | "color-added-highlight" | "color-added-inset" | "color-added-muted" | "color-bg" | "color-bg-inset" | "color-bg-overlay" | "color-bg-subtle" | "color-border" | "color-border-emphasis" | "color-border-muted" | "color-divider" | "color-fg" | "color-fg-muted" | "color-fg-on-emphasis" | "color-fg-subtle" | "color-focus" | "color-highlight" | "color-modified" | "color-modified-border" | "color-modified-emphasis" | "color-modified-highlight" | "color-modified-inset" | "color-modified-muted" | "color-moved" | "color-moved-border" | "color-moved-emphasis" | "color-moved-highlight" | "color-moved-inset" | "color-moved-muted" | "color-removed" | "color-removed-border" | "color-removed-emphasis" | "color-removed-highlight" | "color-removed-inset" | "color-removed-muted" | "color-surface-canvas" | "color-surface-header" | "color-surface-inset" | "color-surface-raised" | "control-height" | "control-height-lg" | "control-height-sm" | "focus-ring-offset" | "focus-ring-width" | "font-family" | "font-family-mono" | "font-size" | "font-size-lg" | "font-size-sm" | "font-size-xl" | "font-size-xs" | "font-weight-bold" | "font-weight-medium" | "font-weight-normal" | "font-weight-semibold" | "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-schema" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload" | "label-font-size" | "label-font-weight" | "label-height" | "label-padding-x" | "label-radius" | "line-height" | "line-height-relaxed" | "line-height-tight" | "radius" | "radius-full" | "radius-lg" | "radius-sm" | "shadow-lg" | "shadow-md" | "shadow-sm" | "space-1" | "space-2" | "space-3" | "space-4" | "space-5" | "space-6" | "space-7" | "space-8"
+type ThemeTokenName = "border-width" | "border-width-thick" | "chart-1" | "chart-10" | "chart-11" | "chart-12" | "chart-13" | "chart-14" | "chart-15" | "chart-16" | "chart-2" | "chart-3" | "chart-4" | "chart-5" | "chart-6" | "chart-7" | "chart-8" | "chart-9" | "color-accent" | "color-accent-emphasis" | "color-accent-muted" | "color-added" | "color-added-border" | "color-added-emphasis" | "color-added-highlight" | "color-added-inset" | "color-added-muted" | "color-bg" | "color-bg-inset" | "color-bg-overlay" | "color-bg-subtle" | "color-border" | "color-border-emphasis" | "color-border-muted" | "color-divider" | "color-fg" | "color-fg-muted" | "color-fg-on-emphasis" | "color-fg-subtle" | "color-focus" | "color-highlight" | "color-modified" | "color-modified-border" | "color-modified-emphasis" | "color-modified-highlight" | "color-modified-inset" | "color-modified-muted" | "color-moved" | "color-moved-border" | "color-moved-emphasis" | "color-moved-highlight" | "color-moved-inset" | "color-moved-muted" | "color-removed" | "color-removed-border" | "color-removed-emphasis" | "color-removed-highlight" | "color-removed-inset" | "color-removed-muted" | "color-surface-canvas" | "color-surface-header" | "color-surface-inset" | "color-surface-raised" | "control-height" | "control-height-lg" | "control-height-sm" | "focus-ring-offset" | "focus-ring-width" | "font-family" | "font-family-mono" | "font-size" | "font-size-lg" | "font-size-sm" | "font-size-xl" | "font-size-xs" | "font-weight-bold" | "font-weight-medium" | "font-weight-normal" | "font-weight-semibold" | "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-rules" | "icon-schema" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload" | "label-font-size" | "label-font-weight" | "label-height" | "label-padding-x" | "label-radius" | "line-height" | "line-height-relaxed" | "line-height-tight" | "radius" | "radius-full" | "radius-lg" | "radius-sm" | "shadow-lg" | "shadow-md" | "shadow-sm" | "space-1" | "space-2" | "space-3" | "space-4" | "space-5" | "space-6" | "space-7" | "space-8"
 ```
 
 The name of a theme token in the current set (`themeTokenNames`), without its `--projections-` prefix: a color,
@@ -3339,6 +3476,26 @@ tokenVar(name: ThemeTokenName): string
 
 `var(--projections-<name>)`: a theme token as a CSS value, for the rare inline style.
 
+### `VariantIconName`
+
+```ts
+type VariantIconName = "added" | "blocked" | "breaking" | "changed" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "upgraded"
+```
+
+A drawn icon's name (`variantIconNames`): one Projections draws itself, in every variant.
+
+### `variantIconNames`
+
+```ts
+variantIconNames: Array<"added" | "blocked" | "breaking" | "changed" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "upgraded">
+```
+
+The icons Projections draws itself, each in every variant (`iconVariants`): the change kinds (`added` to `moved`,
+and a version's `upgraded`, `downgraded` or `changed`), the planned actions (`replace` to `blocked`) and
+`breaking`, which sits beside them in a change's status. Each glyph is drawn for its disc at one stroke, so it fits
+the disc and the ring alike. Every other icon (severity, compatibility levels, the notes a comparator adds after a
+change's status, `varied`, the subjects and the projection parts) has one form, its glyph alone.
+
 ## React (`@githubnext/projections-sdk/renderer/react`)
 
 ### `ExtractionAccepted`
@@ -3349,6 +3506,17 @@ type ExtractionAccepted<A extends Array<RendererAccepts> | undefined> = A extend
 
 The extraction a renderer that accepts `A` receives: any extraction when it declares nothing.
 
+### `Interactive`
+
+```ts
+Interactive({ children, still }: { children: ReactNode; still?: ReactNode }): ReactNode
+```
+
+UI that only means something to a person who can act on it, such as Show all, an expand glyph or a menu's trigger.
+In a static medium (`useMedium`) it draws `still`, its static form (what the control says, without the call to act on
+it), or nothing. The choice is made as it renders, not hidden afterwards, so the layout is the medium's own. HTML and
+SVG alike: wrap a `<g>` as readily as a `<button>`.
+
 ### `isDiff`
 
 ```ts
@@ -3356,6 +3524,16 @@ isDiff(init: InitPayload | undefined): boolean
 ```
 
 Whether the host presents this comparison in `diff` mode: one static frame, no `progress`.
+
+### `Medium`
+
+```ts
+Medium(props: ProviderProps<RendererMedium>): ReactNode
+```
+
+The medium the views below are drawn for: `interactive` unless a host says `static` (`RendererEnvironment.medium`).
+The renderer kit provides it from the host's environment, and the host's own views from their projection; a renderer
+without the kit provides `renderer.environment?.medium ?? 'interactive'` around what it draws.
 
 ### `refusal`
 
@@ -3410,6 +3588,15 @@ annotation badges. Pass the renderer's current selection so its anchor
 follows it, and `options.select` (usually the renderer's own select
 handler, which also calls `client.select`) so activating a badge updates
 it. Declare `interactionCapabilities` in `useRenderer`'s capabilities.
+
+### `useMedium`
+
+```ts
+useMedium(): RendererMedium
+```
+
+What the view is drawn for (`Medium`): `static` in an image or recording, where nothing can be clicked, zoomed or
+scrolled, else `interactive`. Read it, never guess it.
 
 ### `useRenderer`
 

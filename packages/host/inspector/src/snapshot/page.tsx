@@ -12,6 +12,7 @@ import {
   withCatalogFailure,
   stepHoldMs,
   twoPaneMode,
+  githubThemeTokens,
   useProjection,
   type PaneKey,
   type RendererEntry,
@@ -20,6 +21,7 @@ import {
   type WithheldRenderer,
 } from '@githubnext/projections-host'
 import {sideLabel} from '../app/revisions.js'
+import {applyAppTheme} from '../viewer/theme.js'
 import type {ComparisonReview} from '@githubnext/projections-schemas'
 import type {SnapshotDocument} from './document.js'
 import {SnapshotFrame} from './frames.js'
@@ -58,6 +60,11 @@ export function SnapshotPage({
   // The query's theme, until a capture switches it in place (`snapshotThemeEvent`).
   const theme = useSnapshotTheme(requestedSettings.theme)
   const settings = useMemo(() => ({...requestedSettings, theme}), [requestedSettings, theme])
+  // GitHub's look: its tokens for the renderers, and the page's chrome in its colors, as an artifact's page has them.
+  const themeTokens = useMemo(() => (settings.look === 'github' ? githubThemeTokens(theme) : undefined), [settings.look, theme])
+  useEffect(() => {
+    if (themeTokens) applyAppTheme(document, {colorMode: theme, tokens: themeTokens})
+  }, [themeTokens, theme])
   const comparing = snapshot.format === 'projections.comparison'
   const shown = comparing ? snapshot.after : snapshot
   const requested = shown.projection.renderer
@@ -108,8 +115,11 @@ export function SnapshotPage({
     rendererNotice: resolution.notice,
     presentation,
     ...(settings.focus ? {focus: settings.focus} : {}),
+    // A snapshot is a static image or recording (`RendererEnvironment.medium`).
+    medium: 'static',
     ...scope,
     colorMode: settings.theme,
+    ...(themeTokens ? {themeTokens} : {}),
     ...initialModeOption(settings),
     progress: settings.progress ?? 1,
     ...(settings.direction ? {direction: settings.direction} : {}),

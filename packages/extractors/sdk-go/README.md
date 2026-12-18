@@ -101,6 +101,9 @@ declares, with evidence.
   - `Inputs()` and `DecodeInputs(&v)`: the definition's inputs, as a map or
     decoded into your own type; `Definition()` and `ID()`;
   - `Checkout()`: where the project's dependencies are installed, if anywhere;
+  - `CacheDirectory()`: the extractor's own cache directory for its projection,
+    kept across runs and revisions for what it builds and downloads, never its
+    extractions;
   - `Trusted()`: whether the run is trusted (`--trust`); check it before running
     repository code or ecosystem tools;
   - `Upstream`: the upstream built-in extractions the definition names.
@@ -137,9 +140,12 @@ a request from another protocol version fails with a message saying so.
 `go test ./...` in this directory runs its tests, which include the cases the
 TypeScript and Python helpers share
 ([`extractor-helpers.json`](../../schemas/fixtures/extractor-helpers.json)) and
-checks that its constants and types match the JSON Schemas and the other SDKs.
-From the repository's root, `npm run tools -- test packages/extractors/sdk-go`
-does the same and `npm run tools -- check --only go` runs gofmt and go vet.
+checks that its types match the JSON Schemas. Its constants, shared messages and
+protocol types (`contract.go`, `protocol.go`) are generated from the SDK
+contract and the schemas by `tools/sdkgen`; their methods are written by hand
+beside them. From the repository's root,
+`npm run tools -- test packages/extractors/sdk-go` does the same and
+`npm run tools -- check --only go` runs gofmt and go vet.
 
 The SDKs in every language share their concepts and names, differing only where
 a language's idioms require it; a change to one is checked against the others in

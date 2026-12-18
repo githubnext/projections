@@ -3,7 +3,10 @@ import assert from 'node:assert/strict'
 import {comparisonModel, compileTimeline, createGraphTransition, scheduleSteps} from '../dist/index.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
 
-const {emptiedBoundaries} = await import('../browser/fixtures.ts')
+const {emptiedBoundaries, massRemoval, wideFanOut} = await import('../browser/fixtures.ts')
+const {turnMorphs} = await import('../dist/graph-transition/turn-morph.js')
+const {cornerMorphs} = await import('../dist/graph-transition/corner-morph.js')
+const {roundedSpline} = await import('../dist/layout/geometry.js')
 
 /** Both directions of a comparison, as compound graph transitions. */
 /**
@@ -157,6 +160,58 @@ test('Before and After draw their own boundaries, even when components move betw
         .toSorted()
       const expected = transition(t).nodes.some(node => node.id === 'storage') ? ['application', 'storage'] : ['application']
       assert.deepEqual(groups, expected, `boundaries at ${t}`)
+    }
+  }
+})
+
+test('a relationship drawn in full between the same cards at both ends stays drawn in full while its route changes', async () => {
+  // A wide fan-out's tools move into a block and their routes to a scope take a detour; a mass removal's kept link
+  // reroutes past cards that have already faded out. Both used to fade their unchanged relationships out mid-move.
+  for (const {name, before, after} of [wideFanOut(), massRemoval()]) {
+    const model = comparisonModel(before, after, await compare(before, after))
+    const transition = await createGraphTransition(model, scheduleSteps(model))
+    const full = frame => new Map(frame.edges.filter(edge => edge.opacity >= 0.999).map(edge => [edge.key, `${edge.fromId} ${edge.toId}`]))
+    const [first, last] = [full(transition(0)), full(transition(1))]
+    const kept = [...first].filter(([key, ends]) => last.get(key) === ends).map(([key]) => key)
+    assert.ok(kept.length > 0, name)
+    const dropped = []
+    for (const progress of [...samples, ...samples.toReversed()]) {
+      const drawn = new Map(transition(progress).edges.map(edge => [edge.key, edge.opacity]))
+      for (const key of kept) if ((drawn.get(key) ?? 0) < 0.999) dropped.push(`${name} ${progress}: ${key} at ${drawn.get(key) ?? 0}`)
+    }
+    assert.deepEqual(dropped.slice(0, 10), [], `${dropped.length} dropped`)
+  }
+})
+
+test('a route morphed by its corners or turn by turn keeps its runs on their axes, grows a detour out of an end, and draws each layout exactly', () => {
+  // A straight route, and one that detours round a card to its right, as the layout rounds them.
+  const straight = roundedSpline([
+    {x: 0, y: 0},
+    {x: 0, y: 300},
+  ])
+  const detour = roundedSpline([
+    {x: 50, y: 0},
+    {x: 50, y: 90},
+    {x: 150, y: 90},
+    {x: 150, y: 210},
+    {x: 50, y: 210},
+    {x: 50, y: 300},
+  ])
+  const morphs = [...cornerMorphs(straight, detour), turnMorphs(straight, detour)[0]]
+  assert.equal(morphs.length, 4, 'three ways to grow the detour by its corners, and one turn by turn')
+  for (const morph of morphs) {
+    assert.deepEqual(morph.at(0), straight)
+    assert.deepEqual(morph.at(1), detour)
+    for (const mix of [0.1, 0.5, 0.9]) {
+      const route = morph.at(mix)
+      // Every straight segment runs along an axis, and the route leaves from between the two layouts' starts.
+      for (let index = 0; index + 3 < route.length; index += 3) {
+        const segment = route.slice(index, index + 4)
+        const [dx, dy] = [segment[3].x - segment[0].x, segment[3].y - segment[0].y]
+        const straightSegment = segment.every(point => Math.abs((point.x - segment[0].x) * dy - (point.y - segment[0].y) * dx) < 1e-6)
+        if (straightSegment && Math.hypot(dx, dy) > 1e-6) assert.ok(Math.abs(dx) < 1e-6 || Math.abs(dy) < 1e-6, `${mix}: a slanted run`)
+      }
+      assert.deepEqual(route[0], {x: 50 * mix, y: 0})
     }
   }
 })

@@ -44,7 +44,7 @@ Register all referenced schemas together when validating.
 | `comparison` | `https://schemas.projections.githubnext.com/comparison/v0.json` | Comparator output |
 | `comparison-document` | `https://schemas.projections.githubnext.com/comparison-document/v0.json` | Saved comparison |
 | `scenarios` | `https://schemas.projections.githubnext.com/scenarios/v0.json` | Authored renderer scenarios (`scenarios.json`) |
-| `artifact` | `https://schemas.projections.githubnext.com/artifact/v1.json` (and `v0.json`, still read) | [CI artifact](contracts/saved-documents.md#ci-artifacts) manifest, `projections.artifact.json` |
+| `artifact` | `https://schemas.projections.githubnext.com/artifact/v2.json` (`v0.json` and `v1.json` still read) | [CI artifact](contracts/saved-documents.md#ci-artifacts) manifest, `projections.artifact.json` |
 | `rules` | `https://schemas.projections.githubnext.com/rules/v0.json` | [Structural rules](contracts/structural-rules.md), `<id>/rules.yaml` |
 | `rule-tests` | `https://schemas.projections.githubnext.com/rule-tests/v0.json` | [Rule tests](contracts/structural-rules.md#rule-tests), `<id>/rules.test.yaml` |
 | `verification` | `https://schemas.projections.githubnext.com/verification/v0.json` | [Verification document](contracts/structural-rules.md#the-verification-document), what enforcing rules found |
@@ -225,9 +225,12 @@ text view keep them. `@githubnext/projections-sdk/schemas` exports `proseSpans`,
 ## Trust
 
 Running code that comes from a repository requires explicit trust (`--trust` on
-the CLI, or the trust confirmation in the Inspector). **Code from the reviewed
-revision runs freely; code that only a comparison's head supplies needs explicit
-trust.**
+the CLI, or the trust confirmation in the Inspector). **Projections' own code
+and declarative data run freely; repository code needs explicit trust, whichever
+revision supplies it—a comparison's base, its head, or the working tree.**
+Granting trust doesn't change whose definition applies: a comparison applies the
+base revision's definition to both sides unless `--definition head` picks the
+head's.
 
 - An **extractor** needs trust whenever it runs a custom command or a built-in
   extractor that invokes a toolchain (surfaced as `requiresTrust` in

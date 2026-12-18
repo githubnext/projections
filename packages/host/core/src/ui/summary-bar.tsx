@@ -7,7 +7,9 @@ import {
   summaryDeltaWords,
   type SummaryDelta,
 } from '@githubnext/projections-renderer-sdk/presentation'
-import {iconMaskStyle} from '@githubnext/projections-renderer-sdk/protocol'
+import {iconMaskStyle, type IconVariant} from '@githubnext/projections-renderer-sdk/protocol'
+import {Interactive, Medium} from '@githubnext/projections-renderer-sdk/react'
+import {summaryFactIconVariant} from '../constants.js'
 import type {ProjectionController} from '../projection.js'
 import {
   figureText,
@@ -21,9 +23,9 @@ import {
   type SummaryFigure,
 } from '../summary.js'
 import {Popover, PopoverAnchor, PopoverContent, PopoverTrigger} from './components/popover.js'
-import {scopeHiddenShort, scopeHiddenText} from '../scope.js'
+import {scopeHiddenFigure, scopeHiddenShort, scopeHiddenText} from '../scope.js'
 import {cn} from './lib/utils.js'
-import {figureButton, figureButtonBase} from './summary-button.js'
+import {figureButton, figureButtonBase, figureStill, figureStillLabel, fixedFigure} from './summary-button.js'
 import {VerificationFigure, verificationFitKey} from './verification.js'
 
 const deltaTone: Record<SummaryDelta, string> = {
@@ -36,13 +38,25 @@ const deltaTone: Record<SummaryDelta, string> = {
 const Separator = () => <span aria-hidden="true" className="ph-summary-separator" />
 
 /**
- * A figure's row: inline in the bar, or in the "…" popover (`menu`) a full-width row of its grid, highlighted as a
- * whole on hover, its total in the first column and its change counts in one column each, aligned down the rows.
+ * A figure's row in the "…" popover: a full-width row of its grid, highlighted as a whole on hover, its total in the
+ * first column and its change counts in one column each, aligned down the rows.
  */
-const rowClass = (menu: boolean | undefined) =>
-  menu
-    ? 'ph-summary-figure ph-summary-row pj:col-span-full pj:grid pj:grid-cols-subgrid pj:items-center pj:rounded-sm pj:pr-1 pj:transition-colors pj:hover:bg-accent pj:hover:text-foreground'
-    : 'ph-summary-figure pj:flex pj:shrink-0 pj:items-center'
+const menuRow =
+  'ph-summary-figure ph-summary-row pj:col-span-full pj:grid pj:grid-cols-subgrid pj:items-center pj:rounded-sm pj:pr-1 pj:transition-colors pj:hover:bg-accent pj:hover:text-foreground'
+
+/**
+ * A figure's row inline in the bar: never narrower than its words, except in a static medium (`still`), where it may be
+ * narrower than the bar, its words wrapping (`figureStill`) rather than running past the bar's edge, and its change
+ * counts, each whole, taking lines of their own when even one beside its words leaves no room.
+ */
+const inlineRow = (still: boolean) => cn('ph-summary-figure pj:flex pj:items-center', still ? 'pj:min-w-0 pj:flex-wrap' : 'pj:shrink-0')
+
+/** A figure's row: inline in the bar, or in the "…" popover (`menu`). */
+const rowClass = (menu: boolean | undefined, still: boolean) => (menu ? menuRow : inlineRow(still))
+
+/** Marks a static figure as one whose words may wrap, so `summaryBarLeast` measures its longest word (`data-summary-wraps`). */
+const wraps = (still: boolean) => (still ? '' : undefined)
+
 /** In the popover, its buttons leave the hover to their row. */
 const buttonClass = (menu: boolean | undefined) => (menu ? `${figureButtonBase} pj:justify-self-start` : figureButton)
 
@@ -71,16 +85,43 @@ function deltaCells(figure: SummaryFigure, menu: boolean | undefined, cell: (del
 }
 
 /**
- * A fact's icon: its theme icon token drawn in the text color, a badge (`badgeIconNames`: a change kind, a planned
- * action or breaking) as its disc with the glyph cut out, as in the renderer; nothing for a name the theme lacks.
+ * A fact's icon: its theme icon token drawn in the text color, a drawn icon (`variantIconNames`: a change kind, a
+ * planned action or breaking) in `variant` (by default filled, its disc with the glyph cut out), as in the renderer;
+ * nothing for a name the theme lacks.
  */
-const factIcon = (icon: string): CSSProperties => ({
+const factIcon = (icon: string, variant: IconVariant | undefined): CSSProperties => ({
   width: 12,
   height: 12,
   flex: 'none',
   backgroundColor: 'currentColor',
-  ...iconMaskStyle(icon),
+  ...iconMaskStyle(icon, variant),
 })
+
+/** A fact figure that doesn't filter, or any in a static medium: its icon, count and noun as text, in its tone. */
+function FactText({
+  figure,
+  tone,
+  content,
+  still,
+}: {
+  figure: SummaryFigure
+  tone: string | undefined
+  content: ReactNode
+  /** In a static medium, beside change counts it may wrap around (`figureStillLabel`). */
+  still: boolean
+}) {
+  return (
+    <span
+      className={cn(figureStill, still && figureStillLabel, 'pj:gap-1', tone)}
+      title={summaryFactTitle(figure)}
+      data-summary-total={figure.count}
+      data-tone={figure.tone}
+    >
+      {content}
+      {figure.description && <span className="pj:sr-only">, {figure.description}</span>}
+    </span>
+  )
+}
 
 /**
  * A fact figure: its icon, count and noun, in its tone; a filter toggle when it names its items. In a comparison its
@@ -92,55 +133,61 @@ function Fact({
   first,
   measure,
   menu,
+  iconVariant,
 }: {
   projection: ProjectionController
   figure: SummaryFigure
   first: boolean
   measure?: boolean
   menu?: boolean
+  /** The variant of its icon (the SDK's `iconVariants`); by default the icon's own. */
+  iconVariant?: IconVariant | undefined
 }) {
   const {pressed, next} = summaryToggle(p.summaryFilter, figure)
   const descriptionId = useId()
   const tone = figure.tone && figure.tone !== 'neutral' ? deltaTone[figure.tone] : undefined
   const content = (
     <>
-      {figure.icon && <span aria-hidden="true" data-icon={figure.icon} style={factIcon(figure.icon)} />}
+      {figure.icon && (
+        <span aria-hidden="true" data-icon={figure.icon} data-icon-variant={iconVariant} style={factIcon(figure.icon, iconVariant)} />
+      )}
       <span className="ph-cap">{figureText(figure, figure.count)}</span>
     </>
   )
   const filterable = summaryFilterable(figure)
+  const still = p.medium === 'static'
   return (
-    <li className={rowClass(menu)} data-summary-figure="" data-summary-key={figure.key} data-summary-fact="">
+    <li
+      className={rowClass(menu, still)}
+      data-summary-figure=""
+      data-summary-wraps={wraps(still)}
+      data-summary-key={figure.key}
+      data-summary-fact=""
+    >
       {!first && <Separator />}
       {filterable ? (
-        <button
-          type="button"
-          className={cn(buttonClass(menu), 'pj:gap-1', tone)}
-          aria-pressed={pressed}
-          aria-describedby={figure.description ? descriptionId : undefined}
-          title={summaryFactTitle(figure, pressed)}
-          data-summary-total={figure.count}
-          data-tone={figure.tone}
-          tabIndex={measure ? -1 : undefined}
-          onClick={() => p.setSummaryFilter(next)}
-        >
-          {content}
-          {figure.description && (
-            <span id={descriptionId} hidden>
-              {figure.description}
-            </span>
-          )}
-        </button>
+        <Interactive still={<FactText figure={figure} tone={tone} content={content} still />}>
+          <button
+            type="button"
+            className={cn(buttonClass(menu), 'pj:gap-1', tone)}
+            aria-pressed={pressed}
+            aria-describedby={figure.description ? descriptionId : undefined}
+            title={summaryFactTitle(figure, pressed)}
+            data-summary-total={figure.count}
+            data-tone={figure.tone}
+            tabIndex={measure ? -1 : undefined}
+            onClick={() => p.setSummaryFilter(next)}
+          >
+            {content}
+            {figure.description && (
+              <span id={descriptionId} hidden>
+                {figure.description}
+              </span>
+            )}
+          </button>
+        </Interactive>
       ) : (
-        <span
-          className={cn('pj:inline-flex pj:h-5 pj:items-center pj:gap-1 pj:px-1 pj:whitespace-nowrap', tone)}
-          title={summaryFactTitle(figure)}
-          data-summary-total={figure.count}
-          data-tone={figure.tone}
-        >
-          {content}
-          {figure.description && <span className="pj:sr-only">, {figure.description}</span>}
-        </span>
+        <FactText figure={figure} tone={tone} content={content} still={still} />
       )}
       {p.comparing &&
         deltaCells(figure, menu, delta => (
@@ -175,46 +222,76 @@ function Figure({
   menu?: boolean
 }) {
   if (figure.type === 'fact') {
-    return <Fact projection={p} figure={figure} first={first} {...(measure ? {measure} : {})} {...(menu ? {menu} : {})} />
+    return (
+      <Fact
+        projection={p}
+        figure={figure}
+        first={first}
+        iconVariant={summaryFactIconVariant}
+        {...(measure ? {measure} : {})}
+        {...(menu ? {menu} : {})}
+      />
+    )
   }
   const toggle = (status?: SummaryDelta) => p.setSummaryFilter(summaryToggle(p.summaryFilter, figure, status).next)
   const pressed = (status?: SummaryDelta) => summaryToggle(p.summaryFilter, figure, status).pressed
   const total = figureText(figure, figure.count)
   const tab = measure ? -1 : undefined
+  const still = p.medium === 'static'
   return (
     <li
-      className={rowClass(menu)}
+      className={rowClass(menu, still)}
       data-summary-figure=""
+      data-summary-wraps={wraps(still)}
       data-summary-key={figure.key}
       data-kinds={figure.kinds.map(kind => kind.kind).join(' ')}
     >
       {!first && <Separator />}
-      <button
-        type="button"
-        className={buttonClass(menu)}
-        aria-pressed={pressed()}
-        title={summaryToggleTitle(figure, pressed())}
-        data-summary-total={figure.count}
-        tabIndex={tab}
-        onClick={() => toggle()}
+      <Interactive
+        still={
+          <span className={cn(figureStill, figureStillLabel)} data-summary-total={figure.count}>
+            <span className="ph-cap">{total}</span>
+          </span>
+        }
       >
-        <span className="ph-cap">{total}</span>
-      </button>
+        <button
+          type="button"
+          className={buttonClass(menu)}
+          aria-pressed={pressed()}
+          title={summaryToggleTitle(figure, pressed())}
+          data-summary-total={figure.count}
+          tabIndex={tab}
+          onClick={() => toggle()}
+        >
+          <span className="ph-cap">{total}</span>
+        </button>
+      </Interactive>
       {p.comparing &&
         deltaCells(figure, menu, delta => (
-          <button
+          <Interactive
             key={delta}
-            type="button"
-            className={cn(buttonClass(menu), 'pj:px-0.5 pj:tabular-nums', deltaTone[delta])}
-            aria-pressed={pressed(delta)}
-            aria-label={`${figureText(figure, figure[delta])} ${delta}`}
-            title={summaryDeltaTitle(figure, delta, pressed(delta))}
-            data-summary-delta={delta}
-            tabIndex={tab}
-            onClick={() => toggle(delta)}
+            still={
+              <span className={cn(figureStill, 'pj:shrink-0 pj:px-0.5 pj:tabular-nums', deltaTone[delta])} data-summary-delta={delta}>
+                <span aria-hidden="true" className="ph-cap">
+                  {summaryDeltaText(delta, figure[delta])}
+                </span>
+                <span className="pj:sr-only">{summaryDeltaWords(delta, figure[delta])}</span>
+              </span>
+            }
           >
-            <span className="ph-cap">{summaryDeltaText(delta, figure[delta])}</span>
-          </button>
+            <button
+              type="button"
+              className={cn(buttonClass(menu), 'pj:px-0.5 pj:tabular-nums', deltaTone[delta])}
+              aria-pressed={pressed(delta)}
+              aria-label={`${figureText(figure, figure[delta])} ${delta}`}
+              title={summaryDeltaTitle(figure, delta, pressed(delta))}
+              data-summary-delta={delta}
+              tabIndex={tab}
+              onClick={() => toggle(delta)}
+            >
+              <span className="ph-cap">{summaryDeltaText(delta, figure[delta])}</span>
+            </button>
+          </Interactive>
         ))}
     </li>
   )
@@ -222,7 +299,8 @@ function Figure({
 
 /**
  * What the Changes scope leaves out, at the bar's end: "57 unchanged tables hidden" (every kind in its tooltip) and Show
- * all, which shows every item. Nothing while another scope shows, or when Changes hides nothing.
+ * all, which shows every item. Nothing while another scope shows, or when Changes hides nothing. A static medium says it
+ * among the figures instead (`ScopeHiddenSegment`).
  */
 function ScopeHiddenFigure({projection: p}: {projection: ProjectionController}) {
   const short = p.comparing && p.scope === 'changes' ? scopeHiddenShort(p.scopeHidden) : undefined
@@ -235,10 +313,31 @@ function ScopeHiddenFigure({projection: p}: {projection: ProjectionController}) 
       <span className="ph-cap pj:min-w-0 pj:overflow-x-clip pj:text-ellipsis pj:whitespace-nowrap" title={scopeHiddenText(p.scopeHidden)}>
         {short}
       </span>
-      <button type="button" className={cn(figureButton, 'ph-scope-show-all pj:text-foreground')} onClick={() => p.setScope('all')}>
-        <span className="ph-cap">Show all</span>
-      </button>
+      <Interactive>
+        <button type="button" className={cn(figureButton, 'ph-scope-show-all pj:text-foreground')} onClick={() => p.setScope('all')}>
+          <span className="ph-cap">Show all</span>
+        </button>
+      </Interactive>
     </span>
+  )
+}
+
+/**
+ * What the Changes scope leaves out, in a static medium: one more of the summary's figures, after the others, naming each
+ * kind it hides when it hides several (`scopeHiddenFigure`), with nothing to press, measured with them
+ * (`summaryBarWidth`). Nothing while another scope shows, or when Changes hides nothing.
+ */
+function ScopeHiddenSegment({projection: p, first}: {projection: ProjectionController; first: boolean}) {
+  const words = p.comparing && p.scope === 'changes' ? scopeHiddenFigure(p.scopeHidden) : undefined
+  if (!words) return null
+  return (
+    // It may wrap its own words, when narrower than them, rather than be cut (`summaryBarLeast` reads it so).
+    <li data-summary-figure="" data-summary-wraps="" data-scope-hidden="" className="ph-summary-figure pj:flex pj:min-w-0 pj:items-center">
+      {!first && <Separator />}
+      <span className="pj:inline-flex pj:min-h-5 pj:min-w-0 pj:items-center pj:px-1">
+        <span className="ph-cap">{words}</span>
+      </span>
+    </li>
   )
 }
 
@@ -273,10 +372,24 @@ function PresenceLead({change, text, separated}: {change: string; text: string; 
  * tolerance sits at its end as the same kind of toggle, and so does the count of items whose generated values were
  * regenerated from the same inputs ("N regenerated"), after what the Changes scope hides ("57 unchanged tables hidden ·
  * Show all") and, with a verification, the structural rule violations (`VerificationFigure`). Figures that don't fit
- * move into a "…" popover, unless the bar wraps (`wrap`): then every figure shows, on as many lines as it takes, as a
- * static image needs, which can't open the popover. `summaryBarWidth` says how wide it is with every figure on one line.
+ * move into a "…" popover, unless the bar wraps (`wrap`): then every figure shows, on as many lines as it takes. In a
+ * static medium (`ProjectionOptions.medium`, an image) nothing can be pressed: the bar always wraps, its figures are text
+ * rather than toggles, and what the Changes scope hides is one more figure, without Show all (`ScopeHiddenSegment`).
+ * `summaryBarWidth` says how wide it is with every figure on one line.
  */
-export function SummaryBar({
+export function SummaryBar(props: SummaryBarProps) {
+  return (
+    <Medium value={props.projection.medium}>
+      <SummaryBarContent {...props} />
+    </Medium>
+  )
+}
+
+/** The props of `SummaryBar`. */
+type SummaryBarProps = Parameters<typeof SummaryBarContent>[0]
+
+/** What `SummaryBar` draws, in its view's medium. */
+function SummaryBarContent({
   projection: p,
   className,
   room,
@@ -305,7 +418,10 @@ export function SummaryBar({
     `${sentence}|${within}|${regenerated}|${rules}|${p.comparing}|${p.scope === 'changes' ? (scopeHiddenShort(p.scopeHidden) ?? '') : ''}`,
     room,
   )
-  const shown = wrap ? figures.length : fitted
+  // A static medium (an image) can't open the "…" popover: its bar wraps, showing every figure.
+  const still = p.medium === 'static'
+  const wrapping = wrap || still
+  const shown = wrapping ? figures.length : fitted
   const hidden = figures.slice(shown)
   // Without a foot to open against, the popover opens above the "…" and the legend's band (`bandAnchor`), read when placed.
   const band = useRef({getBoundingClientRect: () => bandAnchor(bar.current)})
@@ -319,10 +435,12 @@ export function SummaryBar({
       className={cn(
         'ph-summary-bar pj:relative pj:flex pj:h-[calc(1.75rem_+_1px)] pj:min-w-0 pj:shrink-0 pj:items-center pj:gap-1 pj:overflow-hidden pj:border-t pj:border-divider pj:bg-surface-header pj:[--pj-summary-surface:var(--pj-surface-header)] pj:px-[calc((1.75rem_-_1cap)/2_-_0.25rem_-_0.1em)] pj:text-xs pj:text-muted-foreground',
         className,
-        // Wrapping, the fixed content at the end takes a line of its own when the figures leave it no room.
-        wrap && 'pj:h-auto pj:min-h-[calc(1.75rem_+_1px)] pj:flex-wrap pj:py-0.5',
+        // Wrapping, the fixed content at the end takes a line of its own when the figures leave it no room, and the bar
+        // grows to every line, even where its container sets the height of its first row (`StageFoot`'s `first:h-7`).
+        wrapping && 'pj:h-auto pj:min-h-[calc(1.75rem_+_1px)] pj:flex-wrap pj:py-0.5 pj:first:h-auto',
       )}
-      data-wrap={wrap ? '' : undefined}
+      data-wrap={wrapping ? '' : undefined}
+      data-medium={still ? 'static' : undefined}
     >
       {/* Every figure once more, unseen and clipped to the bar, for measuring what fits (useSummaryFit). */}
       <div
@@ -334,31 +452,33 @@ export function SummaryBar({
           {figures.map((figure, index) => (
             <Figure key={figure.key} projection={p} figure={figure} first={index === 0} measure />
           ))}
+          {still && <ScopeHiddenSegment projection={p} first={figures.length === 0} />}
           <li data-summary-more="" className="pj:inline-flex pj:size-5 pj:shrink-0" />
         </ul>
       </div>
       {/* With the trailing spacer, centres the figures and their "…" in the bar (the toggles stay at its end); it gives
-          way first where the end needs more room. */}
+        way first where the end needs more room. */}
       <span aria-hidden="true" className="ph-summary-lead pj:min-w-0 pj:flex-1" />
       {/* Tight, the figures' "…" keeps its room, unless the presence lead is here to give way instead. */}
       <span
         className={cn(
           'ph-summary-centre pj:flex pj:min-w-0 pj:items-center pj:gap-1',
-          !lead && !wrap && 'pj:in-data-tight:shrink-0',
-          wrap && 'pj:flex-wrap pj:justify-center',
+          !lead && !wrapping && 'pj:in-data-tight:shrink-0',
+          wrapping && 'pj:flex-wrap pj:justify-center',
         )}
       >
         {lead && <PresenceLead change={p.presence.change} text={lead} separated={figures.length > 0} />}
         <ul
           className={cn(
             'ph-summary-figures pj:flex pj:min-w-0 pj:items-center pj:overflow-x-clip',
-            wrap && 'pj:flex-wrap pj:justify-center pj:overflow-x-visible',
+            wrapping && 'pj:flex-wrap pj:justify-center pj:overflow-x-visible',
           )}
           aria-label={sentence}
         >
           {figures.slice(0, shown).map((figure, index) => (
             <Figure key={figure.key} projection={p} figure={figure} first={index === 0} />
           ))}
+          {still && <ScopeHiddenSegment projection={p} first={figures.length === 0} />}
         </ul>
         {hidden.length > 0 && (
           <Popover>
@@ -390,50 +510,70 @@ export function SummaryBar({
         )}
       </span>
       {/* As wide as the lead spacer, so the figures stay centred; the fixed content sits at its end, on one line, never
-          narrower than it. */}
+        narrower than it. */}
       <span
         data-summary-trail=""
         className={cn(
           'ph-summary-trail pj:flex pj:flex-1 pj:items-center pj:justify-end pj:gap-1 pj:whitespace-nowrap pj:has-[*]:ps-2',
           // Tight, its words give way to the "…"; wrapping, there is none: it keeps them whole, wrapping its figures too.
-          wrap ? 'pj:flex-wrap' : 'pj:in-data-tight:min-w-0',
+          wrapping ? 'pj:flex-wrap' : 'pj:in-data-tight:min-w-0',
+          // Static, it is never wider than the bar: a figure wider than that wraps its words instead (`fixedFigure`).
+          still && 'pj:max-w-full',
           // As wide as its content (in the stage's foot), the bar keeps as much after its end as the lead's gap before
           // the figures, so it sits evenly around them.
           room && 'pj:has-[*]:pe-1',
         )}
       >
-        <ScopeHiddenFigure projection={p} />
+        {!still && <ScopeHiddenFigure projection={p} />}
         <VerificationFigure projection={p} />
         {regenerated > 0 && (
-          <span data-summary-fixed="" className="pj:flex pj:shrink-0">
-            <button
-              type="button"
-              className={cn(figureButton, 'ph-regenerated-toggle pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')}
-              aria-pressed={p.regeneratedOnly}
-              title={
-                p.regeneratedOnly ? 'Show every item' : 'Show only the items whose generated values were regenerated from the same inputs'
+          <span data-summary-fixed="" data-summary-wraps={wraps(still)} className={fixedFigure(still)}>
+            <Interactive
+              still={
+                <span className={cn(figureStill, 'pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')} data-regenerated={regenerated}>
+                  <Sparkle aria-hidden="true" />
+                  <span className="ph-cap">{regenerated.toLocaleString()} regenerated</span>
+                </span>
               }
-              data-regenerated={regenerated}
-              onClick={() => p.setRegeneratedOnly(!p.regeneratedOnly)}
             >
-              <Sparkle aria-hidden="true" />
-              <span className="ph-cap">{regenerated.toLocaleString()} regenerated</span>
-            </button>
+              <button
+                type="button"
+                className={cn(figureButton, 'ph-regenerated-toggle pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')}
+                aria-pressed={p.regeneratedOnly}
+                title={
+                  p.regeneratedOnly ? 'Show every item' : 'Show only the items whose generated values were regenerated from the same inputs'
+                }
+                data-regenerated={regenerated}
+                onClick={() => p.setRegeneratedOnly(!p.regeneratedOnly)}
+              >
+                <Sparkle aria-hidden="true" />
+                <span className="ph-cap">{regenerated.toLocaleString()} regenerated</span>
+              </button>
+            </Interactive>
           </span>
         )}
         {within > 0 && (
-          <span data-summary-fixed="" className="pj:flex pj:shrink-0">
-            <button
-              type="button"
-              className={cn(figureButton, 'ph-varied-toggle pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')}
-              aria-pressed={p.variedOnly}
-              title={p.variedOnly ? 'Show every item' : 'Show only the items that varied within tolerance'}
-              data-varied-within={within}
-              onClick={() => p.setVariedOnly(!p.variedOnly)}
+          <span data-summary-fixed="" data-summary-wraps={wraps(still)} className={fixedFigure(still)}>
+            <Interactive
+              still={
+                <span className={cn(figureStill, 'pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')} data-varied-within={within}>
+                  <Activity aria-hidden="true" />
+                  <span className="ph-cap">{within.toLocaleString()} varied within tolerance</span>
+                </span>
+              }
             >
-              <Activity aria-hidden="true" />
-              <span className="ph-cap">{within.toLocaleString()} varied within tolerance</span>
-            </button>
+              <button
+                type="button"
+                className={cn(figureButton, 'ph-varied-toggle pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')}
+                aria-pressed={p.variedOnly}
+                title={p.variedOnly ? 'Show every item' : 'Show only the items that varied within tolerance'}
+                data-varied-within={within}
+                onClick={() => p.setVariedOnly(!p.variedOnly)}
+              >
+                <Activity aria-hidden="true" />
+                <span className="ph-cap">{within.toLocaleString()} varied within tolerance</span>
+              </button>
+            </Interactive>
           </span>
         )}
       </span>

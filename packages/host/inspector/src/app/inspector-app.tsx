@@ -1,4 +1,5 @@
 import {useCallback, useMemo, useState} from 'react'
+import {noticesAbout} from '../notices.js'
 import {LoadingStatus, ProjectionView} from '@githubnext/projections-host/ui'
 import {createControllerStore} from '../details.js'
 import {useInspectorHost} from '../host.js'
@@ -53,8 +54,10 @@ export function InspectorApp({
   chrome = 'workbench',
   banner,
   aside,
+  detailsPanel = false,
   toolbarStart,
   utilityArea = false,
+  noticeStorage = 'local',
   refresh = 'auto',
   initialResults,
   definitionRevision: openedDefinitionRevision,
@@ -425,6 +428,7 @@ export function InspectorApp({
   )
 
   const bare = chrome !== 'workbench'
+  const details = {store: controllers, onOpen, beforeLabel: pair.subjectLabels.before ?? 'A', afterLabel: pair.subjectLabels.after ?? 'B'}
   const rendererNotice = viewer && pair.resolution.notice && mentionsPath(pair.resolution.notice) ? undefined : pair.resolution.notice
   const body = (
     <InspectorBody
@@ -432,6 +436,7 @@ export function InspectorApp({
       onDismissError={() => setError(null)}
       viewer={viewer}
       bare={bare}
+      docked={detailsPanel}
       invalid={definitions?.invalid ?? []}
       failures={{
         sides,
@@ -451,7 +456,6 @@ export function InspectorApp({
         artifact,
         colorMode: theme.colorMode,
         themeTokens: theme.themeTokens,
-        notices,
         rendererNotice,
         onOpen,
         controllers,
@@ -459,6 +463,10 @@ export function InspectorApp({
         ...(api ? {running: running ?? null} : {}),
         ...(bare && toolbarStart !== undefined ? {toolbarStart} : {}),
         ...(bare && utilityArea ? {utilityArea} : {}),
+        // Its notices are remembered under the shown document's projection, in this repository (`noticeMemoryOf`).
+        noticeScope: {repository: repoKey, storage: noticeStorage},
+        // Its notices, less any the surface already says, which About this projection keeps.
+        ...noticesAbout(notices, host.revisionsNamed === true),
       }}
       empty={{
         Loading,
@@ -482,11 +490,7 @@ export function InspectorApp({
     />
   )
   if (bare) {
-    return (
-      <BareFrame colorMode={theme.colorMode} viewer={viewer} mode={mode} banner={banner} aside={aside}>
-        {body}
-      </BareFrame>
-    )
+    return <BareFrame {...{colorMode: theme.colorMode, viewer, mode, banner, aside, details, dock: detailsPanel}}>{body}</BareFrame>
   }
   return (
     <InspectorWorkbench
@@ -504,12 +508,7 @@ export function InspectorApp({
         commands,
         'data-mode': mode,
       }}
-      details={{
-        store: controllers,
-        onOpen,
-        beforeLabel: pair.subjectLabels.before ?? 'A',
-        afterLabel: pair.subjectLabels.after ?? 'B',
-      }}
+      details={details}
       notes={{
         definitions: api ? definitions : undefined,
         opened: Boolean(initialDocument),

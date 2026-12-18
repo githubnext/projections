@@ -13,6 +13,7 @@ import type {Artifact} from './artifacts.js'
 import {TrustPrompt} from './cards.js'
 import {partPath} from './definitions.js'
 import {refName} from './revisions.js'
+import {noticeMemoryOf} from '../notices.js'
 import {keyed, presenceLabel, type SubjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
 
 const pathStart = /(?:^|[\s("'\x60])(?:\/|~\/|\.{1,2}\/|[A-Za-z]:\\)/u
@@ -156,11 +157,24 @@ export function ComparisonFailure({error, onRetry}: {error: ComparisonError | Er
  * Where the presented view details its selection (`ProjectionViewProps.details`). In a bare view (`chrome` `none` or
  * `viewer`: an editor tab, an HTML export, the viewer's page), which has no panel, the view's own detail card, anchored
  * to the selected item: what changed, the structural rules it breaks with their messages and its connections. In the
- * workbench `none`: its docked Details panel (`DetailsDock`) presents it.
+ * workbench `none`: its docked Details panel (`DetailsDock`) presents it, as a bare view's docked panel
+ * (`docked`, `DockedDetails`) does.
  */
-export function selectionDetails(bare: boolean): 'card' | 'none' {
-  return bare ? 'card' : 'none'
+export function selectionDetails(bare: boolean, docked = false): 'card' | 'none' {
+  return bare && !docked ? 'card' : 'none'
 }
+
+/**
+ * How the presented view labels side by side's and swipe's panes (`ProjectionViewProps.paneLabels`): in the workbench,
+ * chips on the frames, as its snapshots draw them, while playback keeps its toolbar row; a bare view's as its utility
+ * area has them.
+ */
+export function presentedPaneLabels(bare: boolean): 'chips' | undefined {
+  return bare ? undefined : 'chips'
+}
+
+/** Notices dismissed from a view of no known repository are remembered only while the page is open. */
+const pageOnly = {repository: '', storage: 'page'} as const
 
 /** The projection's view of the presented pair (or one extraction), its selection shown as its frame says (`selectionDetails`). */
 export function PresentedView({
@@ -175,6 +189,8 @@ export function PresentedView({
   colorMode,
   themeTokens,
   notices,
+  aboutNotices,
+  noticeScope = pageOnly,
   banner,
   rendererNotice,
   onOpen,
@@ -199,6 +215,10 @@ export function PresentedView({
   themeTokens?: Record<string, string> | undefined
   /** The notices shown with the view: the artifact's, or the last job's. */
   notices: readonly string[]
+  /** Notices About this projection keeps from the start (`ProjectionViewProps.aboutNotices`). */
+  aboutNotices?: readonly string[]
+  /** The repository the view remembers dismissed notices in, and how long (`noticeMemoryOf`); by default none. */
+  noticeScope?: {repository: string; storage: 'local' | 'page'}
   /** A panel under the view's toolbar, such as a side that didn't extract while the other is shown. */
   banner?: ReactNode
   rendererNotice: ComparisonPair['resolution']['notice']
@@ -217,6 +237,7 @@ export function PresentedView({
   /** Whether its details say where in the code the item is (`ProjectionViewProps.evidence`). */
   evidence: boolean
 }) {
+  const paneLabels = presentedPaneLabels(bare)
   return (
     <div
       className={cn(
@@ -245,6 +266,8 @@ export function PresentedView({
         colorMode={colorMode}
         {...(themeTokens ? {themeTokens} : {})}
         {...(notices.length ? {notices} : {})}
+        {...(aboutNotices && aboutNotices.length > 0 ? {aboutNotices} : {})}
+        noticeMemory={noticeMemoryOf(noticeScope.repository, document.projection.id, noticeScope.storage)}
         {...(banner !== undefined ? {banner} : {})}
         {...(pair.outcome.status === 'compared' ? {comparator: pair.outcome.result.comparator} : {})}
         {...(onOpen ? {onOpen} : {})}
@@ -255,6 +278,7 @@ export function PresentedView({
         {...(running !== undefined ? {running} : {})}
         {...(toolbarStart !== undefined && subject.mode !== 'comparison' ? {toolbarStart} : {})}
         {...(utilityArea ? {utilityArea} : {})}
+        {...(paneLabels ? {paneLabels} : {})}
       />
     </div>
   )

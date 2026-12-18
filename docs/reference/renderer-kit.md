@@ -20,6 +20,15 @@ The two lists aligned item by item, in order: a longest common subsequence of eq
 removed (Before's) or added (After's), a stretch's removed items before its added ones. Lists longer than `limit`
 (`listDiffMaxItems` by default) are aligned only where they start and end alike.
 
+### `alignSplines`
+
+```ts
+alignSplines(before: Spline, after: Spline): [Spline, Spline]
+```
+
+Two chains split into the same number of segments that correspond by position along each route (see `align`), so
+each control point of one has its counterpart in the other: the same curves, ready to interpolate point by point.
+
 ### `architectureIcon`
 
 ```ts
@@ -360,6 +369,14 @@ boundedLegend(legend: RendererLegend): RendererLegend
 Fits a legend to the protocol's bounds: labels are clipped, and past
 `rendererLimits.legendItems` the remainder folds into one "N more" item.
 
+### `boxAround`
+
+```ts
+boxAround(a: FaceBox, b: FaceBox): FaceBox
+```
+
+The box around two boxes: what a box moving and resizing steadily from one to the other sweeps.
+
 ### `boxEdge`
 
 ```ts
@@ -426,6 +443,14 @@ The S a downward `boxEdge` arrow turns on (its band and middle, see
 `sTurn`), for spreading arrows that share a gap onto separate tracks
 (`routeTracks`) before routing them. Undefined unless the arrow leaves a
 card's bottom for another's top.
+
+### `boxTravel`
+
+```ts
+boxTravel(a: FaceBox, b: FaceBox): number
+```
+
+How far any edge of a box moves, both axes together, from `a` to `b`: its corner's move and its change of size.
 
 ### `busiestWindow`
 
@@ -608,10 +633,12 @@ cardLabelWrapRoom(label: string, room: number, fits: number, lines?: number): nu
 
 The card label wrap rule: the characters a line of a label holds on a card whose label lines hold `fits` (both
 counted in the label's own style), when it may wrap onto `lines` lines on lines of `room` characters (a line of the
-widest card). Where it wraps onto a narrower balanced block (`wrappedLabelRoom`, the block `cardLabelWidth` sizes
-the card for), it breaks at that block's width, so where an unchanged card's label breaks depends on the label
-alone, never on the width its graph's cards share. Otherwise (one line, a label that fits, or a word longer than a
-line, which no narrower block holds) it uses all the card holds, `fits`.
+widest card, see `cardWidthRange`). A label that fits the card's line stays on one line. A longer one breaks at the
+balanced block it wraps onto (`wrappedLabelRoom`, the block `cardLabelWidth` sizes the card for) on the widest line
+a card reaches: `room`, or this card's own `fits` where the graph's shared width is wider still (a header metric
+on another card widens them all), so it takes no more lines than its card needs. Where it breaks then depends only on
+the label and the card's width, which is the same at every progress, in every mode that draws the card that wide.
+Otherwise (one line, or a word longer than a line, which no narrower block holds) it uses all the card holds, `fits`.
 
 ### `CardMetric`
 
@@ -1102,16 +1129,19 @@ same extraction and every row is unchanged.
 ### `compileTimeline`
 
 ```ts
-compileTimeline<T>(steps: Array<T>, options?: { lead?: (step: T) => boolean; tail?: (step: T) => boolean }): Array<T & { hold: number; lead: number; radius: number; tail: number; time: number }>
+compileTimeline<T>(steps: Array<T>, options?: { lead?: (step: T) => boolean; tail?: (step: T) => boolean }): Array<T & { hold: number; lead: number; radius: number; slots: number; tail: number; time: number }>
 ```
 
 Turns ordered steps into windows on [0, 1], separated by holds. Comparisons
 carry order and grouping only; this presentation timing is the renderer's.
-Each step's slot is `gap` wide: its motion window takes `1 - stepHoldShare`
-of the slot and the rest is a hold shared with its neighbour, so no step
+Each step's slot is `gap` wide (`slots` of them for a step that sets
+`PresentedStep.slots`): its motion window takes the slot less `stepHoldShare`
+of a gap, and the rest is a hold shared with its neighbour, so no step
 begins before the previous one has finished and settled. A step `lead`
 accepts gets a reading lead of `readingShare` slots before its motion, and
-one `tail` accepts a reading tail as long after it. Positions depend only
+one `tail` accepts a reading tail as long after it. A step of 0 slots takes
+no time: it has no window, hold or reading, and sits where its neighbours
+meet, so the others are placed exactly as without it. Positions depend only
 on the sequence and are centred on the midpoint, so reversing a sequence
 mirrors its timeline exactly.
 
@@ -2977,6 +3007,7 @@ up front; the transition itself is a pure function of progress.
 | `call` | `(progress: number): GraphFrame` |  |
 | `diff` | `diff: GraphFrame` | Diff mode's static frame: the union layout with every entity and relationship of both revisions at full presence, survivors in their After version, and a rewired relationship drawn twice, on its old route and its new one (`TransitionEdge.part`). An extraction's frame is its own layout. |
 | `layouts` | `layouts: Array<GraphLayout>` | Every layout a frame interpolates between, in step order (Before first, After last). Frames stay inside their combined bounds, so framing from them never changes while scrubbing. |
+| `paired` | `paired?: Array<GraphLayout>` | A held pane's (`GraphTransitionOptions.held`): both revisions' own layouts, Before first. The pane is framed to the larger of them, its own drawing centred across, so side by side's and swipe's panes, each drawing one revision, fit at one scale and line up at the top. |
 
 ### `GraphTransitionOptions`
 
@@ -2994,7 +3025,7 @@ How `createGraphTransition` lays out a comparison.
 | `footer` | `footer?: boolean` | Whether cards reserve a status footer (`cardFooterHeight`): a comparison's do; one revision's have no status, so by default an extraction's don't. |
 | `grow` | `grow?: ReadonlyMap<string, number>` | How much taller a row's card is than its kind's in every layout, for rows that draw more (badge rows, say). |
 | `heights` | `heights?: ReadonlyMap<string, number>` | Cards of a fixed height in every layout, whatever their kind, footer, growth or diff text, and whatever their layer's depth (they take no `layerBands` depth, nor a left-to-right layer's width), such as compact cards (`compactCard`). |
-| `held` | `held?: "after" \| "before"` | Lay out only the revision a held pane shows (`RendererEnvironment.pane`): every frame is that revision, placed in the union's order as the full transition places it, at the cost of two layouts instead of three. Its `layouts` hold that revision's alone, so a pane frames what it draws. |
+| `held` | `held?: "after" \| "before"` | Lay out only the revision a held pane shows (`RendererEnvironment.pane`): every frame is that revision, placed in the union's order as the full transition places it. Its `layouts` hold that revision's alone, and its `paired` both revisions', so both panes are framed alike. |
 | `include` | `include?: ReadonlySet<string>` | Entity rows to present; relationships need both endpoints. Defaults to every row. |
 | `junctions` | `junctions?: boolean` | Join complete shared-prerequisite stages (DAGs); see `GraphLayoutOptions.junctions`. |
 | `orientation` | `orientation?: "horizontal" \| "vertical"` | The layers' direction: `vertical` (the default) runs top to bottom, `horizontal` left to right. |
@@ -3017,6 +3048,17 @@ groupRows<R>(rows: Array<R>, groupOf: (row: R) => string | undefined): Array<Row
 A table's rows in groups (`DataTable`'s `group`): each group where its first row comes, in `rows`' order, its rows in
 that order too, so a sort orders the rows within each group and never splits one. Rows of no group (`undefined`)
 form one group of their own, first.
+
+### `grownPoint`
+
+```ts
+grownPoint(point: Point, then: Point, now: Point, share: Point): Point
+```
+
+Where a point of a piece only one drawing has is drawn while that piece grows out of an end: its offset from the end
+in that drawing (`then`) kept from where the end is now (`now`), scaled by how far out it has grown on each axis
+(`share`, 0 collapsed onto the end and 1 full size). Every point of a grown piece scales alike, so a run along an
+axis stays along it.
 
 ### `hasIcon`
 
@@ -3077,7 +3119,7 @@ The methods of a route's method: one (`GET`), or each of several it shares (`POS
 ### `IconName`
 
 ```ts
-type IconName = "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"
+type IconName = "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"
 ```
 
 A name in the icon vocabulary (`iconNames`); validate untrusted input with `isIconName`.
@@ -3276,6 +3318,14 @@ isFold(id: string): boolean
 ```
 
 Whether an item is a fold of left-out parts (`scopedModel` with `parts: 'fold'`), which opens with `ScopeView.expand`.
+
+### `isGrown`
+
+```ts
+isGrown<T>(slot: MorphSlot<T>): slot is "head" | "tail"
+```
+
+Whether a slot holds an end's placeholder rather than a piece of the drawing's own.
 
 ### `isIdenticalGroup`
 
@@ -3683,6 +3733,22 @@ type LegendShape = "circle" | "dashed" | "dotted" | "line" | "square"
 
 One of `legendShapes`: a filled `square` or `circle`, or a solid, `dashed` or `dotted` stroke for relationships.
 
+### `lerpBox`
+
+```ts
+lerpBox(a: FaceBox, b: FaceBox, mix: number): FaceBox
+```
+
+A box `mix` of the way from `a` to `b`.
+
+### `lerpPoint`
+
+```ts
+lerpPoint(a: Point, b: Point, mix: number): Point
+```
+
+A point `mix` of the way from `a` to `b`.
+
 ### `lineSpline`
 
 ```ts
@@ -3969,6 +4035,47 @@ Only unambiguous containment-only entities of the boundary kinds (default `modul
 names boundaries that stay boundaries with nothing left in them (a transition keeps its union's, so a module
 emptied by removals stays a boundary rather than turning into a card).
 
+### `MorphCard`
+
+```ts
+interface MorphCard
+```
+
+A card a morphing route must keep clear of.
+
+| Member | Signature | Description |
+|---|---|---|
+| `at` | `at: (mix: number) => FaceBox` | Its box `mix` of the way through the move. |
+| `own` | `own: boolean` | Whether the route runs from or to it: its ports sit on its edges, so it is checked without a margin, inset instead. |
+| `shown` | `shown?: (mix: number) => boolean` | Whether it is drawn `mix` of the way through the move (one that isn't is never in the way); drawn throughout if absent. |
+| `swept` | `swept: FaceBox` | The box its box sweeps over the whole move (moving and resizing steadily, the box around its two ends). |
+| `travel` | `travel: number` | How far any of its edges moves over the whole move, both axes together (`boxTravel`). |
+
+### `MorphSlot`
+
+```ts
+type MorphSlot<T> = "head" | "tail" | T
+```
+
+One drawing's piece in a morph: its own, or one only the other drawing has, at the route's start or its end.
+
+### `morphStaysClear`
+
+```ts
+morphStaysClear(route: (mix: number) => Spline, routeTravel: number, cards: Array<MorphCard>): boolean
+```
+
+Whether every frame of a morph (`route`, the drawing `mix` of the way through the move) keeps it out of every card
+drawn then.
+
+Frames are checked so closely that no point of the route moves more than `morphStep` relative to any card between
+two checks (`routeTravel` is how far any of its control points moves over the whole move, each moving steadily from
+one end to the other), and each checked route is sampled at most `morphStep` apart along its length. So every point
+the route passes through between two checks lies within `morphStep` of a sampled point; a check that keeps the
+sampled points that far from every card therefore keeps the whole move clear, corners included, however long it is.
+The route's own two cards are checked inset by `morphClearance` instead: its ports sit on their edges and move with
+them. Only cards the route's hull reaches are sampled against.
+
 ### `motionWindow`
 
 ```ts
@@ -4156,6 +4263,14 @@ otherToken: "color-border-emphasis"
 ```
 
 The neutral color of categories past the palette.
+
+### `padSlots`
+
+```ts
+padSlots<T>(items: Array<T>, head: number, tail: number): Array<MorphSlot<T>>
+```
+
+A drawing's pieces with `head` slots before them and `tail` slots after, for the pieces only the other drawing has.
 
 ### `pairRewords`
 
@@ -4395,6 +4510,14 @@ A point or a vector in drawing units, with y growing downward.
 | `x` | `x: number` | Distance rightward. |
 | `y` | `y: number` | Distance downward. |
 
+### `pointTravel`
+
+```ts
+pointTravel(a: Point, b: Point): number
+```
+
+How far apart two points are along both axes together: at least as far as the straight distance.
+
 ### `polylineCrossings`
 
 ```ts
@@ -4587,6 +4710,15 @@ changes need no reading part: an arrival fades in already emphasized and
 stays so through the hold after its step until the host's endpoint fade, and
 a change that stays is emphasized as it changes. This is the one place
 reading time is decided; renderers never add their own.
+
+### `redrawPresence`
+
+```ts
+redrawPresence(mix: number): number
+```
+
+A redrawn route fades out on its old course, is absent mid-move, and fades in on its new one: what a renderer draws
+for a route no morph carries clear of the cards (see `morphStaysClear`).
 
 ### `refinedNouns`
 
@@ -4974,6 +5106,7 @@ to leave is emphasized and read before it goes.
 | `radius` | `radius: number` | Half-width of the step's window, its reading lead and tail included. |
 | `relationships` | `relationships: Array<string>` | Presented relationship row IDs that change in this step. |
 | `removes` | `removes?: boolean` | Whether the step removes an entity or relationship (absent: whether `kind` is `remove`). |
+| `slots` | `slots?: number` | How many step slots of playback the step takes (absent: 1). A renderer sets it, never a comparison: 0 for a step that changes nothing the renderer draws, which then takes no time (no window, hold, reading or step end), or more than 1 for a step whose motion needs longer. Values between 0 and 1 count as 1. |
 | `summary` | `summary?: string` | The comparator's one-line description of the step, for captions; absent when it gave none. |
 | `tail` | `tail?: number` | Length of the still part at the end of the step's window (highest progress): an explicit reverse step played backward reads what it takes away (the forward additions) there. 0 or absent otherwise. |
 | `time` | `time: number` | Centre of the step's window, in [0, 1]. |
@@ -5384,7 +5517,7 @@ Rendered status draws `statusIcons` instead, always beside the word.
 ### `statusIcons`
 
 ```ts
-statusIcons: Record<"added" | "modified" | "removed" | "renamed", "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload">
+statusIcons: Record<"added" | "modified" | "removed" | "renamed", "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload">
 ```
 
 The icon that accompanies each change's word (see `Icon`).
@@ -5411,7 +5544,7 @@ as long as glyph and word say what the color says.
 |---|---|---|
 | `explainsChange` | `explainsChange?: boolean` | The label describes the actual change in prose, not just its classification. |
 | `glyph` | `glyph: string` | The part as a text glyph, for plain-text contexts (titles, keys); rendered status shows `icon`. |
-| `icon` | `icon: "added" \| "additive" \| "agent" \| "application" \| "blocked" \| "breaking" \| "bytecode" \| "changed" \| "collapse" \| "command" \| "comparator" \| "compatible" \| "credential" \| "downgraded" \| "enforced" \| "error" \| "event" \| "exclude" \| "expand" \| "extractor" \| "file" \| "generated" \| "hidden" \| "host" \| "import" \| "include" \| "info" \| "job" \| "modified" \| "module" \| "moved" \| "namespace" \| "network" \| "other" \| "package" \| "page" \| "plugin" \| "policy" \| "process" \| "read" \| "redeploy" \| "removed" \| "renamed" \| "renderer" \| "replace" \| "rescoped" \| "route" \| "schema" \| "setting" \| "settings" \| "symbol" \| "table" \| "unenforced" \| "unknown" \| "upgraded" \| "varied" \| "visible" \| "warning" \| "workload"` | The icon drawn beside the word (see `Icon`). |
+| `icon` | `icon: "added" \| "additive" \| "agent" \| "application" \| "blocked" \| "breaking" \| "bytecode" \| "changed" \| "collapse" \| "command" \| "comparator" \| "compatible" \| "credential" \| "downgraded" \| "enforced" \| "error" \| "event" \| "exclude" \| "expand" \| "extractor" \| "file" \| "generated" \| "hidden" \| "host" \| "import" \| "include" \| "info" \| "job" \| "modified" \| "module" \| "moved" \| "namespace" \| "network" \| "other" \| "package" \| "page" \| "plugin" \| "policy" \| "process" \| "read" \| "redeploy" \| "removed" \| "renamed" \| "renderer" \| "replace" \| "rescoped" \| "route" \| "rules" \| "schema" \| "setting" \| "settings" \| "symbol" \| "table" \| "unenforced" \| "unknown" \| "upgraded" \| "varied" \| "visible" \| "warning" \| "workload"` | The icon drawn beside the word (see `Icon`). |
 | `label` | `label: string` | The word, in sentence case (`Added`, or a domain's own such as `Replace`). |
 | `status` | `status: ChangeClassification` | The change this part stands for, which chooses its color. |
 
@@ -5450,7 +5583,7 @@ stepEnds(schedule: Array<Pick<ScheduledStep, "hold" | "radius" | "time">>, direc
 Progress values where a host may hold between steps: for each step, the
 middle of the hold that follows it in the direction of travel (forward,
 after its window; backward, before it), so seeking there always shows a
-settled frame. Endpoints are omitted because hosts always stop there.
+settled frame. Endpoints, and steps of 0 slots, are omitted.
 Report them with `client.steps`.
 
 ### `stepHolds`
@@ -5837,6 +5970,7 @@ A table row: one item across a comparison, as the kit's model pairs it (`EntityC
 | Member | Signature | Description |
 |---|---|---|
 | `after` | `after?: T \| undefined` | The item in After; absent for a removal. |
+| `aliases` | `aliases?: Array<string> \| undefined` | The other selection IDs the row presents besides its own (its `data-entity-aliases`, the SDK's `entityAliasesAttribute`): a row that stands for more than one entity or relationship, such as one whose cells are relationships. The host's hover, selection and filter of an alias find the row, and the renderer checks count the aliases as drawn by it, its status and changed cells included. |
 | `before` | `before?: T \| undefined` | The item in Before; absent for an addition. |
 | `id` | `id: string` | The row's selection ID, its `data-entity-id`. |
 | `renamed` | `renamed?: boolean \| undefined` | True when the item kept its identity under another ID. |
@@ -5902,6 +6036,16 @@ type TableValue = boolean | null | number | string | undefined
 
 A cell's value, as a column reads it from one version of a row: what it sorts by and, by default, shows.
 
+### `takesTime`
+
+```ts
+takesTime(step: Pick<ScheduledStep, "hold" | "radius">): boolean
+```
+
+Whether a scheduled step takes time: one of 0 slots (`PresentedStep.slots`) has neither window nor hold, and changes
+at one progress. What moves the whole picture (a layout clock, a graph's layout) follows only the steps that take
+time, so nothing moves while the host holds.
+
 ### `textBreaks`
 
 ```ts
@@ -5955,13 +6099,13 @@ direction on both sides.
 ### `timelineSlots`
 
 ```ts
-timelineSlots(schedule: Array<Pick<ScheduledStep, "hold" | "lead" | "tail">>): number
+timelineSlots(schedule: Array<Pick<ScheduledStep, "hold" | "lead" | "tail"> & { slots?: number }>): number
 ```
 
-How many step slots a schedule spans: one per step, plus its reading parts.
-Report it with the step ends (`client.steps(ends, slots)`) so the host's
-default pace gives every slot the same time, and reading never speeds up
-the motion around it.
+How many step slots a schedule spans: each step's (`PresentedStep.slots`, one
+when absent), plus its reading parts. Report it with the step ends
+(`client.steps(ends, slots)`) so the host's default pace gives every slot the
+same time, and reading never speeds up the motion around it.
 
 ### `titleLines`
 
@@ -6865,7 +7009,7 @@ gets the same by giving it the class `pk-stage`.
 ### `DataTable`
 
 ```ts
-DataTable<T>({ label, columns, rows, comparing, diff, progress, rowProgress, emphasis, tone, selectedId, onSelect, sort, changesFirst, onSortChange, locale, frozen, striped, headingLines, scope, noun, group }: DataTableProps<T>): Element
+DataTable<T>({ label, columns, rows, comparing, statusPlacement, diff, progress, rowProgress, emphasis, tone, selectedId, onSelect, sort, changesFirst, onSortChange, locale, frozen, striped, headingLines, scope, noun, group }: DataTableProps<T>): Element
 ```
 
 A data table: a row per item and a column per property, the first column frozen when it scrolls sideways, every
@@ -6887,8 +7031,9 @@ One column of a `DataTable`: its heading, what its cells show and how it sorts.
 
 | Member | Signature | Description |
 |---|---|---|
-| `align` | `align?: "end" \| "start"` | The cells' alignment: `end` for numbers (the default for a numeric `sort`), else `start`. |
+| `align` | `align?: TableAlign` | The cells' and heading's alignment: `end` for numbers (the default for a numeric `sort`), `center` for short marks or values read down the column (a yes or no, a count of a few), else `start`. |
 | `changed` | `changed?: (before: T, after: T) => boolean` | Whether the cell changed between a row's two versions: drawn as a value change (was, now) in the diff and tinted in the progress modes. By default, whether `value` differs. |
+| `divider` | `divider?: boolean` | A line at the column's leading edge, in the frame's edge color and twice as thick as the lines between rows, to divide the columns before it from those after: drawn in every row, its heading's included, under the frame's edges. The first column's leading edge is the frame's, so it draws none. |
 | `firstDirection` | `firstDirection?: SortDirection` | The direction a first click on the heading sorts in; `ascending` by default. |
 | `font` | `font?: "code" \| "text" \| ((item: T) => "code" \| "text")` | `code` for identifiers and other symbols (names, paths, versions), in the monospace font; `text` (default) for words. A function chooses it per row, for a column whose rows hold code in some and words in others. |
 | `headingLines` | `headingLines?: null \| number` | This column's heading's most lines, over the table's (`DataTableProps.headingLines`); `null` for no limit. |
@@ -6896,8 +7041,9 @@ One column of a `DataTable`: its heading, what its cells show and how it sorts.
 | `label` | `label: string` | The column's heading, in words. |
 | `render` | `render?: (item: T) => ReactNode` | A cell's content for one version of a row; the formatted `value` by default. |
 | `sort` | `sort?: ColumnSort<T>` | How the column orders rows (see `ColumnSort`). |
+| `tint` | `tint?: boolean` | A quiet tint over the column's body cells, to set a column apart (the one a reader compares the others against, say): the header band's surface, partly, over each row's own, so the column reads as one band down the table with the stripes still showing through it, drawn under the row's lines and the frame's edges, and edged on both sides, its heading included, by a hairline quieter than a `divider`, so the band never looks accidental. A row in a change's hue (added, removed, renamed) takes no tint, so hues never stack on it, and the tint returns as the hue fades; a row drawn neutral around its changed cells keeps it. |
 | `value` | `value?: (item: T) => TableValue` | The cell's value in one version of a row: what the column sorts by, and shows unless the column renders its own. |
-| `width` | `width?: "fill" \| "fit"` | `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content, up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. Where the frame has less room, a `fit` column of words or code narrows further, down to its longest word, so the table stays within its frame; a numeric one (`align: 'end'`) never wraps, and only what can't narrow scrolls sideways. When every column fits, the spare width is left blank before the Change column (`tableTracks`), so the table still fills its frame. |
+| `width` | `width?: "equal" \| "fill" \| "fit"` | `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content, up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. Where the frame has less room, a `fit` column of words or code narrows further, down to its longest word, so the table stays within its frame; a numeric one (`align: 'end'`) never wraps, and only what can't narrow scrolls sideways. When every column fits, the spare width is left blank before the Change column (`tableTracks`), so the table still fills its frame. |
 | `wrap` | `wrap?: boolean` | Content that wraps within the column rather than widening the table: a list of values (`ValueList`), a passage. The column takes the width the table has to spare, at least `--pk-table-wrap-min` (12rem), and its cells wrap there; their content doesn't widen it (table.css), so the columns after it stay in view. Its `width` doesn't apply, and the other `fill` columns fit their content instead (`wrapsTable`), as `fit` ones do. |
 
 ### `DataTableProps`
@@ -6912,7 +7058,7 @@ Props of `DataTable`.
 |---|---|---|
 | `changesFirst` | `changesFirst?: boolean` | Changed rows before the rest. |
 | `columns` | `columns: Array<DataTableColumn<T>>` | The columns, in order; the first is the row's heading, frozen when the table scrolls sideways. |
-| `comparing` | `comparing?: boolean` | A comparison: a status column says each row's change in words. |
+| `comparing` | `comparing?: boolean` | A comparison: each row says its change, in a status column by default (`statusPlacement`). |
 | `diff` | `diff?: boolean` | Diff mode: both versions at once, changed values as was/now pills and added and removed rows marked. |
 | `emphasis` | `emphasis?: (row: TableRow<T>) => number` | A row's change emphasis (`RendererProps.emphasis`): 0 at both endpoints and before its step. |
 | `frozen` | `frozen?: boolean` | Keep the first column in view when the table scrolls sideways; on by default. |
@@ -6929,6 +7075,7 @@ Props of `DataTable`.
 | `scope` | `scope?: ChangesScope \| undefined` | The Changes scope (`RendererProps.scope`): each run of rows it doesn't show, in the sorted order, folds into one row that opens in place. |
 | `selectedId` | `selectedId?: null \| string` | The host's selection (`RendererProps.selectedId`). |
 | `sort` | `sort?: TableSort` | The sort; the rows' own order when `null` or absent. |
+| `statusPlacement` | `statusPlacement?: TableStatusPlacement` | Where a comparison says each row's change: `column` (the default), in words, in a Change column at the table's right edge; `heading`, as its icon (`ChangeGlyph`) at the end of the row's heading cell, for a table with no room for a column of words. The icon's words are its tooltip and what assistive technology hears, and its room is reserved on every row, so nothing moves as it fades in or out. |
 | `striped` | `striped?: boolean` | Stripe every other row on the subtle canvas, for reading across a long table; on by default. Styling only: a stripe says nothing about a row, and a row in a change's hue keeps its own surface. |
 | `tone` | `tone?: (item: T) => Tone` | A row's tone (`Tone`), from the version it shows: `quiet` mutes a lesser row's text, `flag` sets a flagged row's text semibold. A changed cell's value change keeps its own colors. |
 
@@ -7046,7 +7193,7 @@ and `children` explaining why, for example that a search matched nothing.
 ### `EntityCard`
 
 ```ts
-EntityCard({ id, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change: given, emphasis, mark, presence, holdsChanges, joinsChanges, children }: EntityCardProps): Element
+EntityCard({ id, aliases, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change: given, emphasis, mark, presence, holdsChanges, joinsChanges, children }: EntityCardProps): Element
 ```
 
 One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
@@ -7067,6 +7214,7 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 
 | Member | Signature | Description |
 |---|---|---|
+| `aliases` | `aliases?: Array<string> \| undefined` | The other selection IDs the card presents besides its own (its `data-entity-aliases`, the SDK's `entityAliasesAttribute`), as a graph card's `aliases` does: a card that stands for more than one entity or relationship. The host's hover, selection and filter of an alias find the card, and the renderer checks count the aliases as drawn by it; what the card reports (a click) is still its own `id`. |
 | `aside` | `aside?: ReactNode` | A muted fact at the end of the card's first line (the `meta` role), such as a timeout ("40 min"). |
 | `change` | `change?: { renamed?: boolean \| undefined; status: ChangeStatus }` | The row, for its change status: stated in words in the footer, and its edge and fill in its hue, in proportion to `emphasis` (in a held pane, only for a change on its side). |
 | `children` | `children?: ReactNode` | Relationships and fields, below the name. |
@@ -7285,7 +7433,7 @@ and lays out again only when that changes.
 | `kindIcons` | `kindIcons?: ReadonlyMap<string, string> \| undefined` | Icon overrides declared by the definition for its entry points. |
 | `kindLabel` | `kindLabel?: ((kind: string) => string \| undefined) \| undefined` | A kind's word on its cards' kind line where `kindLine` gives none, exactly as declared ("Workspace", "Data source"): the renderer's own literal, since no casing is derived from a kind. The definition's declared singular for the kind (`presentation.kinds.<kind>.noun`) comes first, and without either the kind line is the kind as written (`entityKindLine`): the order counts and folds take (`useKindLabel`). |
 | `kindLine` | `kindLine?: ((entity: Entity) => KindLineText \| undefined) \| undefined` | A card's kind line (and a boundary's heading) instead of the entity's kind, for example a resource type. `identifier` draws it in the monospace font. `note` follows it in the text font (`aws_db_instance · Replace`). The kind is the more important label: where the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end. |
-| `labelLines` | `labelLines?: number \| undefined` | Most lines a card's label takes (`titleLines`, 3, by default), by the wrap-before-truncating rule. A label longer than the widest card holds on one line wraps between its words, after its dots, slashes and other separators, onto up to this many lines (see `cardLabelLines`), and only a label that needs more is cut, keeping its end (`cutKeepingEnd`); the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either revision needs, and the layout places it at that height. The graph's shared card width holds only its labels' widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows them whole. A file card's path stays on one line; a diff card's label wraps whole, however many lines it takes, but its width likewise holds only the widest line of the block it wraps onto in this many lines. Pass 1 only where a card has no room to grow. |
+| `labelLines` | `labelLines?: number \| undefined` | Most lines a card's label takes (`titleLines`, 3, by default), by the wrap-before-truncating rule. A label longer than its card holds on one line wraps between its words, after its dots, slashes and other separators, onto a balanced block of up to this many lines (see `cardLabelWrapRoom`, `cardLabelLines`), and only a label that needs more is cut, keeping its end (`cutKeepingEnd`); the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either revision needs, and the layout places it at that height. The graph's shared card width holds only its labels' widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows them whole. A file card's path stays on one line; a diff card's label wraps whole, however many lines it takes, but its width likewise holds only the widest line of the block it wraps onto in this many lines. Pass 1 only where a card has no room to grow. |
 | `locale` | `locale: string` | BCP 47 locale for formatting numbers and dates, for example `en-US`. |
 | `metrics` | `metrics?: CardMetrics \| undefined` | Muted, right-aligned values with units and optional card icons, after the kind and any detail. The diff shows changed values as `was → now unit`; during playback each slot keeps its wider value's width. |
 | `model` | `model: ComparisonModel` | `init` resolved for presentation (see `createModel`): rows keyed by identity, built once per document. |
@@ -7376,7 +7524,7 @@ Props of `Group`: only `title` and `children` are required.
 | `emphasis` | `emphasis?: number` | The host's emphasis for `change` (`props.emphasis(row)`): 0 at both endpoints and before its step. |
 | `flush` | `flush?: boolean` | The body is the renderer's own rows, which pad their cells and reach the group's sides under its header band, as a kit table's do. By default only a kit table or fold runs edge to edge, and other content keeps the band's inset. |
 | `holdsChanges` | `holdsChanges?: boolean` | Changes are drawn inside it that no `data-change` marks (a nested renderer's frame): drawn neutral, as `EntityCard`'s. |
-| `icon` | `icon?: "added" \| "additive" \| "agent" \| "application" \| "blocked" \| "breaking" \| "bytecode" \| "changed" \| "collapse" \| "command" \| "comparator" \| "compatible" \| "credential" \| "downgraded" \| "enforced" \| "error" \| "event" \| "exclude" \| "expand" \| "extractor" \| "file" \| "generated" \| "hidden" \| "host" \| "import" \| "include" \| "info" \| "job" \| "modified" \| "module" \| "moved" \| "namespace" \| "network" \| "other" \| "package" \| "page" \| "plugin" \| "policy" \| "process" \| "read" \| "redeploy" \| "removed" \| "renamed" \| "renderer" \| "replace" \| "rescoped" \| "route" \| "schema" \| "setting" \| "settings" \| "symbol" \| "table" \| "unenforced" \| "unknown" \| "upgraded" \| "varied" \| "visible" \| "warning" \| "workload" \| undefined` | The subject the group holds, as an icon before its title (`file` for files, `table` for tables; the SDK's `subjectIconNames`): muted and decorative, since the title names it, so the eye lands on what kind of thing the group holds before reading. Give every group of a view one, or none. |
+| `icon` | `icon?: "added" \| "additive" \| "agent" \| "application" \| "blocked" \| "breaking" \| "bytecode" \| "changed" \| "collapse" \| "command" \| "comparator" \| "compatible" \| "credential" \| "downgraded" \| "enforced" \| "error" \| "event" \| "exclude" \| "expand" \| "extractor" \| "file" \| "generated" \| "hidden" \| "host" \| "import" \| "include" \| "info" \| "job" \| "modified" \| "module" \| "moved" \| "namespace" \| "network" \| "other" \| "package" \| "page" \| "plugin" \| "policy" \| "process" \| "read" \| "redeploy" \| "removed" \| "renamed" \| "renderer" \| "replace" \| "rescoped" \| "route" \| "rules" \| "schema" \| "setting" \| "settings" \| "symbol" \| "table" \| "unenforced" \| "unknown" \| "upgraded" \| "varied" \| "visible" \| "warning" \| "workload" \| undefined` | The subject the group holds, as an icon before its title (`file` for files, `table` for tables; the SDK's `subjectIconNames`): muted and decorative, since the title names it, so the eye lands on what kind of thing the group holds before reading. Give every group of a view one, or none. |
 | `id` | `id?: string` | The selection ID of the item the group presents: the group becomes a ring unit and its title selects it. |
 | `level` | `level?: 2 \| 3 \| 4` | The title's heading level; 2 by default. |
 | `mark` | `mark?: ChangeClassification \| { renamed?: boolean \| undefined; status: ChangeStatus }` | In diff mode: the change the group marks (`changeMark`); a removed group's title is struck through and muted. |
@@ -7456,13 +7604,15 @@ Props of `HttpRoute`.
 ### `Icon`
 
 ```ts
-Icon({ name, className }: { className?: string; name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" }): Element
+Icon({ name, variant, className }: { className?: string; name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"; variant?: "bare" | "filled" | "outline" }): Element
 ```
 
 An icon from the host's icon vocabulary (the SDK's `iconNames`): a
 `data-icon` element the SDK's `icons.css` draws as a mask of the theme token
-`--projections-icon-<name>` in `currentColor`, 1em square. It is hidden from
-assistive technology: always put the word it stands for beside it.
+`--projections-icon-<name>` in `currentColor`, 1em square. A drawn icon (the
+SDK's `variantIconNames`) is drawn in `variant` (`filled`, `outline` or
+`bare`; by default its own, `filled`); any other icon has one form. It is
+hidden from assistive technology: always put the word it stands for beside it.
 
 ### `Identifier`
 
@@ -7491,6 +7641,17 @@ Inline({ children, gap, align, as: As }: { align?: "baseline" | "center" | "end"
 ```
 
 Children in a row that wraps, `gap` steps of the space scale apart.
+
+### `Interactive`
+
+```ts
+Interactive({ children, still }: { children: ReactNode; still?: ReactNode }): ReactNode
+```
+
+UI that only means something to a person who can act on it, such as Show all, an expand glyph or a menu's trigger.
+In a static medium (`useMedium`) it draws `still`, its static form (what the control says, without the call to act on
+it), or nothing. The choice is made as it renders, not hidden afterwards, so the layout is the medium's own. HTML and
+SVG alike: wrap a `<g>` as readily as a `<button>`.
 
 ### `KindLegend`
 
@@ -7658,6 +7819,7 @@ How `mountRenderer` connects a renderer component to its host.
 | `nounsOf` | `nounsOf?: SummaryNounsOf` | The renderer's words for the summary bar computed from the document (`SummaryNounsOf`), refining `nouns` once the document is read: each kind takes its words here where these give any, else from `nouns` (`refinedNouns`). The shell computes them from the whole model whether the renderer's picture or `NoChanges` is drawn, so the summary's words don't depend on either; `declareNouns` still replaces them from the picture. |
 | `scope` | `scope?: { context?: (all: ComparisonModel, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts } \| { layout: "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner when nothing else shown relates to it (the one entity every relationship into it comes from, whatever relationships leave it: a changed event's publisher; and whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to, and keeps the connection rule (`connectingContext`): a card it draws keeps a line whenever All draws one, through its unchanged neighbours, one step out (an endpoint whose style changed keeps `IRepository → CatalogItem`). With `groups`, a canvas that draws group cards (the graph canvas) gets the neighbours nothing else needs as one card per card, direction and relationship kind (`NeighbourGroup`: `3 unchanged packages`), which `scope.expand` opens; without it, every neighbour is drawn. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. The kit tells the host what it adds (`RendererClient.scope`), so the host doesn't count it among what the Changes scope hides. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
 | `steps` | `steps?: "manual" \| "schedule"` | `schedule` (default) reports the end of each scheduled step to the host; `manual` leaves it to the component through `reportSteps`. |
+| `stepSlots` | `stepSlots?: StepSlotsOf` | How many step slots of playback each comparison step takes (`StepSlotsOf`, `PresentedStep.slots`): 0 for a step that changes nothing the renderer draws, such as one whose rows it folds into another step's change, which then takes no time (no window, hold or step end), or more than 1 for a step whose motion needs longer. The shell applies it before scheduling, so the step ends and slots it reports, the emphasis and `RendererProps.schedule` all follow it. Omit it for one slot per step. |
 | `subjectLabel` | `subjectLabel?: string` | `subjectNoun` as it starts a title, exactly as declared ("Workflow"): "Workflow not added yet", "Workflow removed". Without it, the noun as written ("workflow removed"); no casing is derived from it. |
 | `subjectNoun` | `subjectNoun?: string` | What the projection describes, as a noun as written mid-sentence ("workflow", "schema", "API"), for the state of a revision that doesn't have it (`AbsentDomain`): "No workflow at this revision". Without it, "Not in this revision". A title that starts with it uses `subjectLabel`, else the noun as written. The Changes scope of a comparison without changes (`NoChanges`) doesn't read it: it says what the definition declares (`presentation.noun`, else its title), as the host and the CLI do. |
 | `uncheckedSurfaces` | `uncheckedSurfaces?: Readonly<Record<string, string>>` | The renderer's reviewed exceptions to the `unchecked-surfaces` check, in one place: each CSS selector names something it draws outside the kit's marked primitives (a line, band or status of its own) and maps to why. The check reports what they match as exempt, with the reason, rather than failing. Prefer the kit's primitives. |
@@ -7977,6 +8139,16 @@ content and `.pk-status-tab`). It fades with `emphasis` and is absent at 0.
 The pill's accessible name carries the status, so the tab is hidden from
 assistive technology.
 
+### `StepSlotsOf`
+
+```ts
+type StepSlotsOf = (steps: Array<PresentedStep>, context: { controls: Record<string, ControlValue>; model: ComparisonModel; travel: -1 | 1 }) => Array<number | undefined>
+```
+
+How many step slots of playback each step takes in a renderer (`MountOptions.stepSlots`), in the order given: `steps`
+are the forward steps (`travel` 1) or an explicit reverse order's (`travel` -1), `model` the model the renderer
+presents and `controls` the value of every declared control. An entry left out keeps the step at one slot.
+
 ### `SvgChangeStatus`
 
 ```ts
@@ -8005,7 +8177,7 @@ row's `tspan`s (spacing between them with `dx` is centred with them). Lay its te
 ### `SvgIcon`
 
 ```ts
-SvgIcon({ name, x, y, size, className }: { className?: string; name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"; size: number; x: number; y: number }): Element
+SvgIcon({ name, variant, x, y, size, className }: { className?: string; name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"; size: number; variant?: "bare" | "filled" | "outline"; x: number; y: number }): Element
 ```
 
 An icon inside SVG: a `size` square whose top-left corner is at `x`, `y`,
@@ -8013,7 +8185,8 @@ drawn in the SVG's `color`. It is SVG throughout (a rect in `currentColor`
 under an SVG mask of the icon's images, which the SDK's `icons.css`
 resolves from the theme tokens), so it follows every transform the
 drawing is under: CSS masks inside a `foreignObject` don't in WebKit. A
-badge is its disc with the glyph cut out.
+drawn icon is drawn in `variant` as `Icon` draws it: filled, its disc with the
+glyph cut out; outline, the glyph in its ring; bare, the glyph alone.
 
 ### `SvgValueChange`
 
@@ -8036,6 +8209,14 @@ Swatch({ category, color, size }: { category: string; color: string; size?: "md"
 A category's color as a small dot, marked `data-projections-category` so the renderer checks read it as a
 categorical color. `color` is the category's paint (`Categories.color(key)`).
 
+### `TableAlign`
+
+```ts
+type TableAlign = "center" | "end" | "start"
+```
+
+How a `DataTable` column aligns its cells and heading (`DataTableColumn.align`).
+
 ### `TablePropsSource`
 
 ```ts
@@ -8057,6 +8238,14 @@ What `useTableProps` reads from a kit renderer's props.
 | `scope` | `scope?: ChangesScope \| undefined` | The Changes scope, which the table folds by (`RendererProps.scope`). |
 | `selectedId` | `selectedId: null \| string` | The host's selection (`RendererProps.selectedId`). |
 | `setControl` | `setControl: (id: string, value: ControlValue) => void` | Sets a control from the content, as a heading does the sort (`RendererProps.setControl`). |
+
+### `TableStatusPlacement`
+
+```ts
+type TableStatusPlacement = "column" | "heading"
+```
+
+Where a `DataTable` says each row's change in a comparison (`statusPlacement`).
 
 ### `Tag`
 
@@ -8330,6 +8519,15 @@ stays open while the same `document` is shown (by default the Changes scope's `a
 scope's views of it included. `options.byNeighbours: false` folds top-level items that share one namespace, such as a
 database schema's tables, by status and kind alone (`MassFoldOptions.byNeighbours`). A single revision folds nothing.
 
+### `useMedium`
+
+```ts
+useMedium(): RendererMedium
+```
+
+What the view is drawn for (`Medium`): `static` in an image or recording, where nothing can be clicked, zoomed or
+scrolled, else `interactive`. Read it, never guess it.
+
 ### `useOpeningFloor`
 
 ```ts
@@ -8385,9 +8583,13 @@ Keeps the point at the middle of a scroll container in the middle when the
 content's scale changes (fit, zoom, resize). While `opening` (the person has
 neither zoomed nor scrolled), content that overflows stays at `start` (by
 default its top left, where reading begins) rather than cut through the middle.
+The host scrolling it (revealing a selection, or mirroring another pane:
+`hostScrollEvent`) ends the opening as the person's own scrolling does, so a
+later render never puts the view back at `start` over what the host showed.
 `onMove` is called when the person first scrolls, drags, taps or presses a
-scroll key in content that overflows: the moment they start to pan.
-Returns a function that keeps the view where its caller just scrolled it.
+scroll key in content that overflows, or the host scrolls it: the moment it
+starts to pan. Returns a function that keeps the view where its caller just
+scrolled it.
 
 ### `useScrolledPadding`
 
@@ -8658,7 +8860,7 @@ other change, so an item that varied only within tolerance stays unchanged.
 ### `ViewOptions`
 
 ```ts
-type ViewOptions = { absent?: "renderer" | "shell"; controls?: readonly RendererControl[]; details?: DetailsOf; facts?: SummaryFacts; interactions?: false; nouns?: SummaryNouns; nounsOf?: SummaryNounsOf; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; steps?: "manual" | "schedule"; subjectLabel?: string; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; }
+type ViewOptions = { absent?: "renderer" | "shell"; controls?: readonly RendererControl[]; details?: DetailsOf; facts?: SummaryFacts; interactions?: false; nouns?: SummaryNouns; nounsOf?: SummaryNounsOf; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; stepSlots?: StepSlotsOf; steps?: "manual" | "schedule"; subjectLabel?: string; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; }
 ```
 
 What a view module may export as `options` beside its `View`, for the entry `rendererConfig({view})` generates: the

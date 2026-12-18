@@ -20,6 +20,7 @@ import {
   nodeSpacing,
   sampleSpline,
   scheduleSteps,
+  stepHolds,
   wrapAcross,
 } from '../dist/index.js'
 import {wrapRows} from '../dist/layout/wraps.js'
@@ -617,6 +618,71 @@ test('a card that loses or gains its last relationship moves nothing else, and k
         isolated.map(frame => `${Math.round(frame.get('x').x - frame.get('c').x)},${Math.round(frame.get('x').y - frame.get('c').y)}`),
       )
       assert.equal(offsets.size, 1, `${name}: x keeps beside c (${[...offsets]})`)
+    }
+  }
+})
+
+test('a step of 0 slots, first or last, moves no card while the host holds: the timed steps move the layout', async () => {
+  const from = extraction(
+    'graph/v0',
+    ['a', 'b', 'c'].map(id => entity(id)),
+    [relationship('a->b', 'a', 'b'), relationship('b->c', 'b', 'c')],
+  )
+  const to = extraction(
+    'graph/v0',
+    ['a', 'b', 'd', 'e'].map(id => entity(id)),
+    [relationship('a->b', 'a', 'b'), relationship('a->d', 'a', 'd'), relationship('a->e', 'a', 'e')],
+  )
+  const model = comparisonModel(from, to, await compare(from, to))
+  assert.ok(model.steps.length >= 2, 'the comparison has a step to give 0 slots and one that moves')
+  for (const zero of [0, model.steps.length - 1]) {
+    const weighted = {...model, steps: model.steps.map((step, index) => (index === zero ? {...step, slots: 0} : step))}
+    for (const direction of [1, -1]) {
+      const schedule = scheduleSteps(weighted, direction)
+      const transition = await createGraphTransition(weighted, schedule)
+      // The cards both revisions have: only a layout move moves them (the step's own cards come and go at its time).
+      const places = t =>
+        transition(t)
+          .nodes.filter(node => node.id === 'a' || node.id === 'b')
+          .map(node => `${node.id}:${Math.round(node.x)},${Math.round(node.y)}`)
+          .toSorted()
+          .join(' ')
+      for (const {start, end} of stepHolds(schedule)) {
+        const reference = places((start + end) / 2)
+        for (let index = 0; index <= 20; index++) {
+          const t = start + ((end - start) * index) / 20
+          assert.equal(places(t), reference, `step ${zero} of 0 slots, direction ${direction}: cards move at ${t} in ${start}..${end}`)
+        }
+      }
+    }
+  }
+})
+
+test('where every step has 0 slots, the layout changes at once: no card is ever between its two places', async () => {
+  const from = extraction(
+    'graph/v0',
+    ['a', 'b', 'c'].map(id => entity(id)),
+    [relationship('a->b', 'a', 'b'), relationship('b->c', 'b', 'c')],
+  )
+  const to = extraction(
+    'graph/v0',
+    ['a', 'b', 'd', 'e'].map(id => entity(id)),
+    [relationship('a->b', 'a', 'b'), relationship('a->d', 'a', 'd'), relationship('a->e', 'a', 'e')],
+  )
+  const model = comparisonModel(from, to, await compare(from, to))
+  const weighted = {...model, steps: model.steps.map(step => ({...step, slots: 0}))}
+  for (const direction of [1, -1]) {
+    const schedule = scheduleSteps(weighted, direction)
+    const transition = await createGraphTransition(weighted, schedule)
+    const places = t =>
+      transition(t)
+        .nodes.filter(node => node.id === 'a' || node.id === 'b')
+        .map(node => `${node.id}:${Math.round(node.x)},${Math.round(node.y)}`)
+        .toSorted()
+        .join(' ')
+    const ends = new Set([places(0), places(1)])
+    for (let index = 0; index <= 100; index++) {
+      assert.ok(ends.has(places(index / 100)), `direction ${direction}: cards between their places at ${index / 100}`)
     }
   }
 })
@@ -1760,6 +1826,22 @@ test('held side-by-side panes keep the union’s cells, so when one of seven wra
   }
 })
 
+test('held side-by-side panes keep both revisions’ layouts, so both panes are framed to one height', async () => {
+  const before = wideLayer(7, 'framed')
+  const after = wideLayer(7, 'framed', new Set(['framed:job03']))
+  const model = comparisonModel(before, after, await compare(before, after))
+  const widths = await cardWidths(model.entities, true)
+  const panes = await Promise.all(['before', 'after'].map(held => createGraphTransition(model, scheduleSteps(model), {widths, held})))
+  const points = layout => [...layout.points].map(([id, point]) => [id, point.x, point.y])
+  for (const [index, pane] of panes.entries()) {
+    // It frames across only what it draws, and keeps both revisions' layouts for its height.
+    assert.equal(pane.layouts.length, 1)
+    assert.equal(pane.paired.length, 2)
+    assert.deepEqual(points(pane.layouts[0]), points(pane.paired[index]))
+  }
+  for (const index of [0, 1]) assert.deepEqual(points(panes[0].paired[index]), points(panes[1].paired[index]))
+})
+
 test('routes out of one card into a wrapped layer share a trunk when drawn alike, leaving tracks for those drawn differently', async () => {
   // 22 jobs that all start on push, one traded for another: push's unchanged routes, and its added and removed one, all
   // jog in the gap below it, which holds four tracks.
@@ -2395,7 +2477,7 @@ test('a corridor attempt the polish budget runs out on tests no more routes and 
     all: () => [],
     polishing: () => polishing,
   }
-  const attempt = corridorAttempt(ctx, segment, [], 200, 600, segment.end)
+  const attempt = corridorAttempt(ctx, segment, [], 200, 600, segment.start, segment.end)
   assert.equal(attempt.route(300, 200, 600), undefined)
   assert.equal(tested, 0)
   // With budget left, the same attempt is scored against every route.

@@ -15,7 +15,7 @@ import {EntityCard} from './entity-card.js'
 import {GraphFooter, noStrip, useFocusBackOnClose, type StripRoom} from './graph-footer.js'
 import {EdgeOrigins} from './edge-origins.js'
 import {Arrowheads, drawnLinks, GraphLink, linkRecedes, RaisedLink, raisedLinks} from './graph-link.js'
-import {GroupNode} from './group-node.js'
+import {GroupLabels, GroupNode} from './group-node.js'
 import {BlockTray} from './block-tray.js'
 import type {TransitionEdge} from '../../graph-transition.js'
 import {foldsOf, provisional, useViewChange, type Drawn} from './moving-view.js'
@@ -184,8 +184,15 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
           tabIndex={0}
           ref={scroller}
           data-zoom={zoom}
-          // What reveals a card (the SDK's `revealAlong`) keeps it clear of the strip floating over the stage's foot.
-          style={{'--pk-fit-top': `${top}px`, '--pk-fit-bottom': `${bottom}px`, scrollPaddingBottom: `${strip.reach}px`} as CSSProperties}
+          // What reveals a card (the SDK's `revealAlong`) keeps it clear of the strip floating over the stage's foot, and
+          // of what the host overlays there while no strip shows.
+          style={
+            {
+              '--pk-fit-top': `${top}px`,
+              '--pk-fit-bottom': `${bottom}px`,
+              scrollPaddingBottom: `max(${strip.reach}px, var(--projections-stage-inset-bottom, 0px))`,
+            } as CSSProperties
+          }
         >
           {!nodes.length ? (
             <div className="empty-state" role="status">
@@ -239,6 +246,8 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
               {keyed(inView.junctions, point => `${point.x},${point.y}`).map(([key, point]) => (
                 <circle key={key} className="graph-junction" cx={point.x} cy={point.y} r="2.5" aria-hidden="true" />
               ))}
+              {/* Boundaries' headings over the relationships that cross them, whose outlines are under them. */}
+              <GroupLabels groups={inView.nodes.filter(node => node.group)} drawing={draw} holding={holding} />
               {inView.nodes
                 .filter(node => !node.group)
                 .map(node => (

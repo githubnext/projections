@@ -28,6 +28,8 @@ export interface ComparisonExplorerProps
       | 'durationMs'
       | 'diagnostics'
       | 'notices'
+      | 'aboutNotices'
+      | 'noticeMemory'
       | 'onOpen'
       | 'onSelectionChange'
       | 'annotations'
@@ -67,6 +69,7 @@ export interface ComparisonExplorerProps
       | 'features'
       | 'actions'
       | 'utilityArea'
+      | 'paneLabels'
       | 'utility'
       | 'fill'
       | 'className'
@@ -166,6 +169,8 @@ export function ComparisonExplorer(props: ComparisonExplorerProps) {
           {...(props.durationMs !== undefined && props.durationMs !== 0 ? {durationMs: props.durationMs} : {})}
           {...(props.diagnostics ? {diagnostics: props.diagnostics} : {})}
           {...(props.notices ? {notices: props.notices} : {})}
+          {...(props.aboutNotices ? {aboutNotices: props.aboutNotices} : {})}
+          {...(props.noticeMemory ? {noticeMemory: props.noticeMemory} : {})}
           {...(props.onOpen ? {onOpen: props.onOpen} : {})}
           {...(props.selectable === false ? {selectable: false} : {})}
           {...(props.onSelectionChange ? {onSelectionChange: props.onSelectionChange} : {})}
@@ -184,6 +189,7 @@ export function ComparisonExplorer(props: ComparisonExplorerProps) {
           {...(props.features ? {features: props.features} : {})}
           {...(props.actions !== undefined ? {actions: props.actions} : {})}
           {...(props.utilityArea !== undefined ? {utilityArea: props.utilityArea} : {})}
+          {...(props.paneLabels !== undefined ? {paneLabels: props.paneLabels} : {})}
           {...(props.utility !== undefined ? {utility: props.utility} : {})}
           {...(props.controlValues ? {controlValues: props.controlValues} : {})}
           {...(props.onControlChange ? {onControlChange: props.onControlChange} : {})}

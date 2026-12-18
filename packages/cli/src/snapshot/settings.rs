@@ -45,6 +45,16 @@ impl Mode {
     }
 }
 
+/// Whose look the image is drawn in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Look {
+    /// Projections' own.
+    #[default]
+    Projections,
+    /// GitHub's colors and fonts, as a pull request artifact's page shows the view.
+    Github,
+}
+
 /// How the image frames what it shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Frame {

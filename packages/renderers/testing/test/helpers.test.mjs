@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 55)
+  assert.equal(allChecks.length, 56)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -2026,6 +2026,117 @@ test('stage-frame names an edge around the stage, a nested scroller and a tall i
   assert.equal(selected.status, 'fail')
   assert.equal(selected.details.length, 1)
   assert.match(selected.details[0], /^With "card:a" selected, body .* draws an edge along both sides of the frame/u)
+})
+
+test('foot-clear names content under the foot, zooms a fitted drawing in and reveals an item clear of the foot', async () => {
+  const line = 594
+  const footDriver = ({rest, end = rest, zoomed = [], target = null, revealedBottom = 500, controls = [], action = true}) => {
+    const calls = []
+    const loads = []
+    let scrolled = 'start'
+    let zooms = 0
+    return {
+      calls,
+      loads,
+      load: async (_subject, options) => {
+        loads.push(options)
+        scrolled = 'start'
+        zooms = 0
+        return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
+      },
+      state: async () => ({controls}),
+      measure: async (call, args) => {
+        if (call === 'scrollStage') scrolled = args
+        if (call === 'footClear') {
+          if (zooms) return zoomed[Math.min(zooms, zoomed.length) - 1]
+          return scrolled === 'end' ? end : rest
+        }
+        if (call === 'footTarget') return target
+        if (call === 'revealed') return {top: 300, bottom: revealedBottom, allowance: 12, foot: line}
+        return undefined
+      },
+      select: id => void calls.push(['select', id]),
+      ...(action
+        ? {
+            action: id => {
+              calls.push(['action', id])
+              zooms++
+            },
+          }
+        : {}),
+      sleep: () => Promise.resolve(),
+    }
+  }
+  const at = (bottom, extra = {}) => ({inset: 56, line, lowest: {element: 'div.card', bottom}, ...extra})
+  // A document scrolled to its end, ending above the foot: passes, in a fixed frame under the host's band.
+  const clear = footDriver({rest: at(900), end: at(594.5)})
+  assert.equal((await runChecks(clear, subject, {checks: ['foot-clear']}))[0].status, 'pass')
+  assert.deepEqual(
+    clear.loads.filter(options => options.tokens).map(({width, height, tokens, comparisonMode}) => [width, height, tokens, comparisonMode]),
+    [
+      [1280, 650, {'stage-inset-bottom': '56px', 'stage-cover': '0 602 1280 40'}, 'diff'],
+      [390, 700, {'stage-inset-bottom': '56px', 'stage-cover': '0 652 390 40'}, 'diff'],
+    ],
+  )
+  // Ending under the foot fails, at both widths, naming what ends there and the fix.
+  const [under] = await runChecks(footDriver({rest: at(900), end: at(638)}), subject, {checks: ['foot-clear']})
+  assert.equal(under.status, 'fail')
+  assert.equal(under.details.length, 2)
+  assert.match(
+    under.details[0],
+    /^At 1280 by 650px, scrolled to its end, div\.card ends 638px from the frame's top, 44px under what the host overlays at its foot \(the 56px below 594px: stage-inset-bottom\); pad the content's end/u,
+  )
+  // Revealing the item nearest under the foot leaves it under the foot: fails, and the selection is cleared again.
+  const hidden = footDriver({rest: at(900), end: at(580), target: {id: 'card:b', bottom: 620}, revealedBottom: 620})
+  const [unrevealed] = await runChecks(hidden, subject, {checks: ['foot-clear']})
+  assert.equal(unrevealed.status, 'fail')
+  assert.match(
+    unrevealed.details[0],
+    /selecting "card:b" from the host .* leaves it ending 620px from the top, 26px under .*scroll-padding-bottom/u,
+  )
+  assert.deepEqual(
+    hidden.calls.filter(([kind]) => kind === 'select'),
+    [
+      ['select', 'card:b'],
+      ['select', null],
+      ['select', 'card:b'],
+      ['select', null],
+    ],
+  )
+  // A fitted drawing under the foot fails at its fit.
+  const fitted = (bottom, extra = {}) => at(bottom, {fitted: 'div.canvas', zoom: 1, scrolls: false, ...extra})
+  const [fit] = await runChecks(footDriver({rest: fitted(610)}), subject, {checks: ['foot-clear']})
+  assert.equal(fit.status, 'fail')
+  assert.match(fit.details[0], /^At 1280 by 650px, fitted \(div\.canvas\), div\.card ends 610px .*useCoveredPadding/u)
+  // Zoomed in through its zoom action until it scrolls, then scrolled to its end, its last row ends under the foot.
+  const zoomControls = [{id: 'zoom-in', type: 'action'}]
+  const zooming = footDriver({
+    rest: fitted(560),
+    zoomed: [fitted(560, {zoom: 1.2}), fitted(640, {zoom: 1.44, scrolls: true})],
+    controls: zoomControls,
+  })
+  const [zoomed] = await runChecks(zooming, subject, {checks: ['foot-clear']})
+  assert.equal(zoomed.status, 'fail')
+  assert.match(zoomed.details[0], /^At 1280 by 650px, zoomed in \(zoom 1\.44\) and scrolled to its end, div\.card ends 640px/u)
+  assert.equal(zooming.calls.filter(([kind]) => kind === 'action').length, 4)
+  // Without a zoom action (or a driver that can act), only the fit is measured, and that is said.
+  const [unzoomed] = await runChecks(footDriver({rest: fitted(560), action: false, controls: zoomControls}), subject, {
+    checks: ['foot-clear'],
+  })
+  assert.equal(unzoomed.status, 'pass')
+  assert.match(unzoomed.details[0], /wasn't zoomed in until it scrolls/u)
+  // A selected item that is no longer drawn isn't revealed: fails rather than passing for want of a measurement.
+  const dropped = footDriver({rest: at(900), end: at(580), target: {id: 'card:b', bottom: 620}, revealedBottom: null})
+  const [gone] = await runChecks(dropped, subject, {checks: ['foot-clear']})
+  assert.equal(gone.status, 'fail')
+  assert.match(gone.details[0], /selecting "card:b" from the host leaves nothing drawn for it/u)
+  // A frame whose document never got the band it was sent (a driver that drops `tokens`) fails, measuring nothing.
+  const [unsent] = await runChecks(footDriver({rest: at(560, {inset: 0, line: 650})}), subject, {checks: ['foot-clear']})
+  assert.equal(unsent.status, 'fail')
+  assert.match(unsent.details[0], /was sent a stage-inset-bottom of 56px but its document reads 0px/u)
+  // Nothing drawn: skipped.
+  const [empty] = await runChecks(footDriver({rest: {inset: 56, line}}), subject, {checks: ['foot-clear']})
+  assert.equal(empty.status, 'skip')
 })
 
 test('ring probes measure each state and settle once after clearing the final selection', async () => {

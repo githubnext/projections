@@ -250,10 +250,10 @@ while progress continues advancing.
 The timeline API exposes these building blocks:
 
 - `compileTimeline(steps, {lead, tail})` computes
-  `{time, radius, hold, lead, tail}` windows centered around 0.5, attaching
-  reading leads and tails to the steps selected by `lead` and `tail`
-  (`scheduleSteps` passes removing and adding steps). Reversing a sequence
-  mirrors its timeline.
+  `{time, radius, hold, lead, tail, slots}` windows centered around 0.5, giving
+  each step its `slots` (`MountOptions.stepSlots`: 0 takes no time at all, more
+  moves longer), attaching reading leads and tails to the steps selected by
+  `lead` and `tail` (`scheduleSteps` passes removing and adding steps).
 - `scheduleSteps(model, direction)` returns the forward schedule, or for
   `explicit` reverse order when `direction === -1`, places `reverseSteps` so the
   first reverse step runs first when leaving progress 1.
@@ -457,13 +457,13 @@ tall tab). These hooks let spatial renderers handle both cleanly:
   fits can be read. The hook wires up host `zoomControls` actions (`zoom-in`,
   `zoom-out`, `zoom-fit`), Ctrl/⌘-wheel, and pinch, and preserves the viewport
   center across scale changes via `useScrollAnchor` (which also pins
-  not-yet-fitted content to top-left until interaction). Put `data-zoom` on the
-  scroll container and draw at `scale`. Inside a content-sized frame with
-  `stage-max-height`, the stage avoids hijacking page scroll: it switches to
-  drag panning (mouse, pen, horizontal touch drag, or focused arrow keys;
-  `data-pan="drag"` hides overflow and `data-pannable` marks oversized content)
-  so vertical wheel and touch swipes scroll the page while Ctrl/⌘-wheel and
-  pinch still zoom.
+  not-yet-fitted content to top-left until interaction or a host scroll, such as
+  revealing a selection). Put `data-zoom` on the scroll container and draw at
+  `scale`. Inside a content-sized frame with `stage-max-height`, the stage
+  avoids hijacking page scroll: it switches to drag panning (mouse, pen,
+  horizontal touch drag, or focused arrow keys; `data-pan="drag"` hides overflow
+  and `data-pannable` marks oversized content) so vertical wheel and touch
+  swipes scroll the page while Ctrl/⌘-wheel and pinch still zoom.
 
   Opening fitted with an 8 px floor is a deliberate product choice. Before
   2026-11-10, any stage whose fit shrank text below 11 CSS px opened zoomed to

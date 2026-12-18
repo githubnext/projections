@@ -2,6 +2,7 @@ package publicapi_test
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -47,6 +48,52 @@ func TestAPatternsDirectoryIsCheckedCleaned(t *testing.T) {
 	}
 	if extraction.Presence != extractor.Absent || len(extraction.Entities) != 0 {
 		t.Errorf("a missing directory: %s %s", extraction.Presence, entityIDs(extraction))
+	}
+}
+
+func TestACompositionThatChangesItsOptionsDoesntChangeWhatLoads(t *testing.T) {
+	var seen []string
+	compose := func(options publicapi.Options) publicapi.Passes {
+		options.Patterns[0] = "./api/..."
+		return publicapi.Default(options).After(publicapi.PassFields, publicapi.Pass{Name: "mine", Run: func(api *publicapi.API) error {
+			seen = api.Options.Patterns
+			return nil
+		}})
+	}
+	extraction, err := publicapi.Extract(request(t, map[string]any{"patterns": []string{"./exp/..."}}), compose)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(seen, " ") != "./api/..." {
+		t.Errorf("the passes saw %v, not the options the composition was given", seen)
+	}
+	if extraction.Presence != extractor.Present || !strings.Contains(entityIDs(extraction), "go:example.com/ledger/exp/rebalance.Rebalance") {
+		t.Errorf("%s %s", extraction.Presence, entityIDs(extraction))
+	}
+}
+
+func TestExtractChecksTheCompositionBeforeTheModuleLoads(t *testing.T) {
+	root := t.TempDir()
+	for name, text := range map[string]string{"go.mod": "module example.com/broken\n\ngo 1.21\n", "broken.go": "package broken\n\nfunc {\n"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	text, err := json.Marshal(map[string]any{"protocolVersion": 0,
+		"projection":   map[string]any{"id": "api", "definition": map[string]any{"inputs": map[string]any{}}},
+		"repository":   map[string]any{"mode": "materialized", "root": root, "revision": map[string]any{"kind": "working-tree"}},
+		"capabilities": map[string]any{"trusted": true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := extractor.ReadRequest(strings.NewReader(string(text)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	compose := func(options publicapi.Options) publicapi.Passes { return publicapi.Default(options).After("nope") }
+	_, err = publicapi.Extract(request, compose)
+	if err == nil || !strings.Contains(err.Error(), `a pass after "nope", which it doesn't have`) {
+		t.Errorf("got %v", err)
 	}
 }
 

@@ -19,6 +19,8 @@ import {
   type RendererOptions,
 } from './protocol.js'
 
+export {Interactive, Medium, useMedium} from './medium.js'
+
 /** The host state `useRenderer` keeps, each field as the host last sent it. */
 export interface RendererState<X extends Extraction = Extraction> {
   /** The extraction or comparison to present; undefined until the host sends `init`, or when the renderer doesn't accept it. */
@@ -189,6 +191,7 @@ export function useRenderer<const A extends readonly RendererAccepts[] | undefin
                 ...(init.pane === undefined ? {} : {pane: init.pane}),
                 ...(init.sizing === undefined ? {} : {sizing: init.sizing}),
                 ...(init.selectable === undefined ? {} : {selectable: init.selectable}),
+                ...(init.medium === undefined ? {} : {medium: init.medium}),
               },
               progress: progressFor(init, previous.progress),
             }))

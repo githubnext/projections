@@ -11,7 +11,7 @@ This file guides you, a coding agent, to add the Projections GitHub Action to th
 3. Decide where the step belongs, as “Where it goes” below explains. The default is a step in the job that already sets up the toolchains and installs the dependencies (in a repository with one build, test and lint workflow, that job), after its install, build and test steps, so nothing is installed twice and the step can read what they produced.
 4. Propose a workflow of its own only when no job sets up what the extractors need, every projection only reads files, or the job can’t take the step.
 5. Adapt the step to that job: change its checkout to `persist-credentials: false`; guard the step with `if:` when the workflow runs on events other than `pull_request` and `push`; run it in one matrix entry only; add `working-directory` for a project in a subdirectory.
-6. Keep the default shallow checkout: the step projects only the commit the job checked out and never compares. Add `comment: true` only when the person asks for pull request comments.
+6. Keep the default shallow checkout: the step projects only the commit the job checked out and never compares. Only when the person asks for pull request comments, add the pull request workflow ([Pull request comments](#pull-request-comments)) in a workflow of its own, never on this step.
 7. Add `trust: true` only for projections that need it, in a job with read-only permissions and no secrets. Check what the checkout change affects, such as a later step that pushes with the checkout’s credentials, and pick the narrowest fix.
 8. Show the person the diff and why you chose that place over the alternatives, including what it costs (a step before or after the tests) and what it projects (below). Write it only once they agree; never change CI on your own.
 9. Commit only if they ask. After the change is merged, each push and pull request run uploads its commit’s extractions, which `projections compare --ci` and viewers compare.
@@ -88,12 +88,12 @@ The Action is a set of commands, each its own action in this repository, like
 `actions/cache/restore` and `actions/cache/save`. Each runs in a job with only
 the permissions it needs:
 
-| `uses:`                             | Command | What it does                                                                                                                                                                           | Permissions                                              |
-| ----------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `githubnext/projections@v0`         | project | Projects the commit the job checked out, and only that commit, and uploads the artifact (plus, optionally, its attestation, SARIF, snapshots and the job summary). Reads no other ref. | `contents: read`                                         |
-| `githubnext/projections/publish@v0` | publish | Commits the snapshots a run rendered: [Publishing snapshots](#publishing-snapshots).                                                                                                   | `contents: write`                                        |
-| `githubnext/projections/compare@v0` | compare | Compares a pull request run's artifact with the base branch's and draws what changed. Never extracts or touches Git.                                                                   | `actions: read`, `contents: read`, `pull-requests: read` |
-| `githubnext/projections/comment@v0` | comment | Keeps one pull request comment with the comparison.                                                                                                                                    | `pull-requests: write`                                   |
+| `uses:`                             | Command | What it does                                                                                                                                                                           | Permissions                                                                                                                  |
+| ----------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `githubnext/projections@v0`         | project | Projects the commit the job checked out, and only that commit, and uploads the artifact (plus, optionally, its attestation, SARIF, snapshots and the job summary). Reads no other ref. | `contents: read`                                                                                                             |
+| `githubnext/projections/publish@v0` | publish | Commits the snapshots a run rendered: [Publishing snapshots](#publishing-snapshots).                                                                                                   | `contents: write`                                                                                                            |
+| `githubnext/projections/compare@v0` | compare | Compares a pull request run's artifact with the base branch's and draws what changed. Never extracts or touches Git.                                                                   | `actions: read`, `pull-requests: read`; `contents: read` for legacy custom comparators, historical merges or `expected-base` |
+| `githubnext/projections/comment@v0` | comment | Keeps one pull request comment with the comparison.                                                                                                                                    | `pull-requests: write`                                                                                                       |
 
 Most repositories need only the project step, and, for pull request comments,
 [the pull request workflow](#pull-request-comments), which wires compare,
@@ -258,7 +258,6 @@ installs the Action's version: `@v0.7.0` installs v0.7.0, and `@v0` the release
 |---|---|---|
 | `trust` | `false` | Pass `--trust`, so extractors that run repository code run. See below. |
 | `summary` | `true` | Write what was projected, each projection's status and its verification results to the job summary. |
-| `comment` | `false` | Deprecated: [the pull request workflow](#pull-request-comments) replaces it. |
 | `retention-days` | repository default | How long GitHub keeps the artifact. |
 | `artifact-profile` | none | A JSON file of the limits a destination of the artifact accepts (an [artifact profile](https://github.com/githubnext/projections/blob/main/docs/contracts/saved-documents.md#limits-and-profiles)). The artifact is checked against it before it's uploaded, and the step fails, naming what exceeds which limit, rather than publish one that destination would reject. |
 | `attest` | `false` | Attest the artifact's manifest with [GitHub artifact attestations](#attesting-the-artifact). Needs `id-token: write` and `attestations: write`. |
@@ -267,7 +266,6 @@ installs the Action's version: `@v0.7.0` installs v0.7.0, and `@v0` the release
 | `sarif` | `false` | Upload the structural verification to [code scanning](https://github.com/githubnext/projections/blob/main/docs/guides/structural-verification.md#sarif-and-code-scanning) instead of annotating its violations. Needs `security-events: write`, and in a private repository `actions: read` and GitHub Code Security. Skipped from forks' pull requests. |
 | `snapshots` | none | Projection IDs to render as PNG [snapshots](#snapshots), light and dark. |
 | `max-width` | none | The most each snapshot's width is, in CSS pixels; wider content is scaled down to fit. By default each image hugs its content, up to the CLI's 4000. GitHub shows images in a comment or summary at its column's width anyway, so lowering it mainly changes the full-size image you get on click. |
-| `snapshots-commit`, `snapshots-path`, `snapshots-commit-message`, `snapshots-branch` | | Deprecated: the [publish command](#publishing-snapshots) replaces them. |
 | `version` | the Action's version | A CLI release such as `v0.7.0`, a major version such as `v0` (on an Action at that tag), or `latest`, which trusts github.com's redirect to pick the version (never older than the Action's own): pin an exact tag for rollback resistance. |
 | `build-from-source` | `false` | Build the CLI from the Action's source instead (needs Rust), for testing unreleased versions. |
 | `cli-path` | none | A CLI an earlier step installed and verified, which the Action neither downloads nor verifies: for GitHub Enterprise Server syncing actions with actions-sync (no release assets), or a runner that can't reach github.com's release assets or Sigstore ([more](https://github.com/githubnext/projections/blob/main/docs/setup/action-cli.md#a-cli-the-action-doesnt-install)). |
@@ -418,14 +416,13 @@ start fresh.
 Its inputs and outputs are in the
 [GitHub Action reference](https://github.com/githubnext/projections/blob/main/docs/reference/github-action.md#publish).
 
-**Migrating from `snapshots-commit` and `snapshots-branch`.** Earlier versions
-committed the snapshots from the step itself, with `snapshots-commit` (and
-`snapshots-path` and `snapshots-commit-message`) and `snapshots-branch`. They
-still work in this release, with a warning naming the job that replaces them,
-and will be removed in the next: move them to a publish job as above, where
-`snapshots-path` becomes `path`, `snapshots-commit-message` becomes `message`
-and `snapshots-branch` becomes `branch`, and drop `contents: write` from the job
-that projects.
+**Migrating from `snapshots-commit` and `snapshots-branch`.** 0.8.0 removed
+these inputs, with `snapshots-path`, `snapshots-commit-message` and the
+`snapshots-commit` output, and a step that still sets one fails, showing the
+publish job that replaces it. Move them to a publish job as above:
+`snapshots-path` becomes `path`, `snapshots-commit-message` becomes `message`,
+`snapshots-branch` becomes `branch`, and the output becomes publish's `commit`.
+Then drop `contents: write` from the job that projects.
 
 ## Reviewing the results
 
@@ -551,12 +548,14 @@ changed and keeps one comment, each in a job with only the permission it needs,
 and never checks out or extracts the pull request.
 [Pull request comments](https://github.com/githubnext/projections/blob/main/docs/setup/pull-request-comments.md) shows the workflow and what
 each job does, and [Draw a comparison as Mermaid](https://github.com/githubnext/projections/blob/main/docs/guides/mermaid.md) posts a
-Mermaid diagram instead.
+Mermaid diagram instead. [Pull request artifacts](https://github.com/githubnext/projections/blob/main/docs/setup/pull-request-artifacts.md)
+adds an interactive viewer of each changed projection to the pull request's
+**Artifacts** tab.
 
-**Migrating from `comment: true`.** The step's `comment` input posted the run's
-own summary as a comment. It still works in this release, with a warning, and
-will be removed in the next: add that workflow instead, and drop
-`pull-requests: write` from the job that projects.
+**Migrating from `comment: true`.** 0.8.0 removed the step's `comment` input,
+which posted the run's own summary, and a step that still sets it fails, showing
+the workflow that replaces it. Add that workflow, remove `comment` from the
+step, and drop `pull-requests: write` from the job that projects.
 
 ## Trust
 

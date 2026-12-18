@@ -198,6 +198,15 @@ export const kindExamples = 3
 /** Kinds of difference `ci replay` lists, the most common first. */
 export const kindsListed = 20
 
+// Browser job diagnostics (lib/ci-browser-deaths.ts, tools/scripts/browser-diagnostics.mjs)
+
+/** How often a browser job samples the runner's memory, ms: a test's 90 s stage bound sees many samples. */
+export const memorySampleIntervalMs = 5_000
+/** The processes each memory sample names, the largest first. */
+export const memorySampleProcesses = 4
+/** Kernel and WebKit lines a failed browser job prints of each kind; the artifact keeps them all. */
+export const browserDeathLinesShown = 20
+
 /**
  * Runner-minutes per check: medians of the last 8 full runs on main and of pull request runs (narrowed harness jobs,
  * docs), and `browser (rest)` as its setup and build plus each suite it runs. Measured 2026-11-21; public-product and
@@ -211,6 +220,11 @@ export const ciPrices = {
     'public-product (ubuntu-latest, Node)': 11.1,
     'public-product (ubuntu-latest, Rust)': 15,
     'public-product (macos-latest, Rust)': 17.9,
+    // The two nextest slices that replaced it (2026-12-17), estimated from its measured phases: the build, half the
+    // tests, and with slice 1 the doctests, rules coverage, rustfmt and Clippy. The unsliced price stays for replays of
+    // earlier bases.
+    'public-product (macos-latest, Rust 1/2)': 12.4,
+    'public-product (macos-latest, Rust 2/2)': 10.3,
     'public-product (macos-latest, Node)': 22.4,
     verus: 2,
     windows: 21.1,
@@ -226,8 +240,12 @@ export const ciPrices = {
     'public-product (ubuntu-latest)': 36.8,
     'windows-integration': 32.8,
   } as Record<string, number>,
-  /** A shard of a job the workflow shards (the rules' `shards`), by job. */
-  shards: {'mutants-diff': 2.1} as Record<string, number>,
+  /**
+   * A shard of a job the workflow shards (the rules' `shards`), by job. A windows shard (2026-12-17) is the build and
+   * half the Rust suites, the doctests with shard 0, estimated from the unsharded job, whose price (checks.windows)
+   * stays for replays of earlier bases.
+   */
+  shards: {'mutants-diff': 2.1, windows: 15.5} as Record<string, number>,
   /** A browser job by suite, or by Playwright project for the renderer harness. */
   browser: {
     'packages/host/core': 21.9,

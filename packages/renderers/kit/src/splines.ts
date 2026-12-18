@@ -160,6 +160,14 @@ const aligned = new WeakMap<Spline, WeakMap<Spline, [Spline, Spline]>>()
  * morphs into the matching stretch of the other, never into an unrelated leg.
  * Symmetric, so a reversed morph draws the same frames.
  */
+/**
+ * Two chains split into the same number of segments that correspond by position along each route (see `align`), so
+ * each control point of one has its counterpart in the other: the same curves, ready to interpolate point by point.
+ */
+export function alignSplines(before: Spline, after: Spline): [Spline, Spline] {
+  return align(before, after)
+}
+
 function align(before: Spline, after: Spline): [Spline, Spline] {
   const cached = aligned.get(before)?.get(after)
   if (cached) return cached

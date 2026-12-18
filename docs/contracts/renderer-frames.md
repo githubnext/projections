@@ -38,7 +38,7 @@ handshake by sending `ready`.
   (`{status, reviewable, content, identity, variation}`; a malformed one refuses
   the `init`). It also includes `projection {id, title, renderer}`,
   `theme {colorMode, tokens}`, `reducedMotion`, `locale`, and optional `pane`
-  (`before` or `after`), `sizing` (`content` or `fill`), `selectable`,
+  (`before` or `after`), `sizing` (`content` or `fill`), `selectable`, `medium`,
   `generation`, a number the host gives each `init` it sends, and `paintSize`
   (`true` when the host reads the size each paint was made at; see `rendered`).
 - `progress` drives animated playback with `progress` (0–1), `highlighting`
@@ -49,10 +49,27 @@ handshake by sending `ready`.
   settings.
 - `viewport` reports the frame's `width` and `height`.
 - `environment` updates `theme`, `reducedMotion`, `locale`, and optional `pane`,
-  `sizing` and `selectable`. `selectable: false` disables selection for
-  read-only views such as embeds or static images. The host sets it for the
+  `sizing`, `selectable` and `medium`. `selectable: false` disables selection
+  for read-only views such as embeds or static images. The host sets it for the
   whole view so every pane receives the same value, and sends no `select` or
-  `hover` messages.
+  `hover` messages. `medium: 'static'` says the frame is drawn as a static image
+  or recording (the CLI's `--png`, `--apng` and `--frames`) rather than shown to
+  a person: nothing can be clicked, zoomed or scrolled. It changes nothing by
+  itself; a renderer can use it to leave out controls that only act, or to open
+  at a readable size rather than fitted. Absent or `interactive`, the view is
+  live. The SDK marks a static frame's document root `data-medium="static"`, and
+  kit renderers read it with `useMedium()`. Declare a control that only acts
+  once, where it is defined, with the React SDK's `Interactive` (the kit exports
+  it too):
+  `<Interactive still={<span>28 unchanged packages</span>}>…</Interactive>`
+  draws the control in a live view and, in a static one, its static form (what
+  it says, without the call to act) or nothing. It chooses as it renders, so the
+  layout is the medium's own. It wraps SVG as readily as HTML, and a renderer
+  without the kit provides the medium around what it draws, from `useRenderer()`
+  (whose `environment` is undefined until `init`):
+  `<Medium value={renderer.environment?.medium ?? 'interactive'}>`. The host's
+  own chrome uses it the same way: Show all and the summary bar's "…" aren't
+  drawn in an image.
 - `hover` * relays the hovered entity (`id` or `null`) from any pane.
 - `scroll` * asks a container to scroll to `x`, `y` (CSS px), with an optional
   `key`, to mirror another pane.
@@ -234,10 +251,10 @@ display order, each with a `type`:
   `rendererLimits.summaryDescription` characters) provides a one-sentence
   tooltip and accessible description, such as the rules behind the
   classification. Hosts render facts as sent—with muted icon and text unless
-  `tone` is set, and badge icons (`badgeIconNames`) on their disc as in a frame
-  (`iconMaskStyle`). Renderer checks verify each fact's shape, confirm its `ids`
-  exist, ensure single-extraction facts carry no changes, and check that added
-  or modified counts don't exceed `count`.
+  `tone` is set, and the SDK's drawn icons (`variantIconNames`) in their bare
+  variant (`iconMaskStyle(name, 'bare')`). Renderer checks verify each fact's
+  shape, confirm its `ids` exist, ensure single-extraction facts carry no
+  changes, and check that added or modified counts don't exceed `count`.
 
 The summary represents the entire document rather than a single pane or
 animation timestamp: renderers emit the same summary at every progress value,

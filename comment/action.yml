@@ -17,7 +17,9 @@ inputs:
     description: The comparison artifact to download when comparison is empty (the compare command's comparison-artifact-name)
     default: projections-comparison
   images:
-    description: The publish command's images output, for the comparison's images. Empty links the comparison artifact instead.
+    description: >-
+      The publish command's images output, for the comparison's images (and, with compare's apng, its animated images,
+      shown in place of the stills). Empty links the comparison artifact instead.
     default: ''
   artifact-url:
     description: URL of the comparison artifact, for the comment to link (the compare command's artifact-url output)
@@ -26,6 +28,11 @@ inputs:
     description: >-
       URL of the interactive viewers' artifact, for the comment to link (the compare command's html-artifact-url output,
       with html). Empty leaves the viewers out of the comment.
+    default: ''
+  pr-artifacts:
+    description: >-
+      The artifact command's artifacts output, for the comment to link each projection's pull request artifact in the
+      Artifacts tab. Empty links none.
     default: ''
   token:
     description: >-
@@ -57,4 +64,5 @@ runs:
         PROJECTIONS_IMAGES: ${{ inputs.images }}
         PROJECTIONS_ARTIFACT_URL: ${{ inputs.artifact-url }}
         PROJECTIONS_HTML_ARTIFACT_URL: ${{ inputs.html-artifact-url }}
+        PROJECTIONS_PR_ARTIFACTS: ${{ inputs.pr-artifacts }}
       run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/pull-request/post.mjs"

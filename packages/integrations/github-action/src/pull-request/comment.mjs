@@ -1,10 +1,12 @@
 // The comment command's sticky comment, and the checks it makes of the index the compare command wrote before it
 // trusts any of it. Repository text is escaped; the body fits GitHub's limit. No dependencies.
 import {commentLimit, commitSha, htmlText, markdownCode, markdownText, projectionId} from '../lib.mjs'
-import {invalidBaseField} from './base-state.mjs'
-import {htmlName, imageName, maxChangeText, maxNoteText, maxNotes, themes} from './lib.mjs'
+import {baseState, invalidBaseField} from './base-state.mjs'
+import {invalidPrArtifact} from './artifacts.mjs'
+import {picture} from './picture.mjs'
+import {animationName, htmlName, imageName, listsImages, maxChangeText, maxNoteText, maxNotes} from './lib.mjs'
 
-/** Starts the sticky comment, so a later run finds and updates it; the Action's own `comment` input uses another. */
+/** Starts the sticky comment, so a later run finds and updates it. */
 export const comparisonMarker = '<!-- projections:pull-request-comparison -->'
 /** The most projections an index lists: every projection either side's artifact (at most 60 each) has. */
 const maxIndexed = 120
@@ -21,6 +23,7 @@ const statuses = new Set([
   'unavailable',
   'error',
   'custom-comparator',
+  'withheld',
 ])
 
 /**
@@ -50,43 +53,37 @@ export function checkIndex(index) {
     if (projection.counts !== undefined && !['added', 'removed', 'modified'].every(key => count(projection.counts?.[key]))) {
       fail(`${projection.id}'s change counts are invalid`)
     }
-    for (const image of projection.images ?? []) {
-      if (
-        !themes.includes(image.theme) ||
-        image.path !== imageName(projection.id, image.theme) ||
-        !/^[0-9a-f]{64}$/u.test(image.sha256 ?? '')
-      ) {
-        fail(`${projection.id} lists an invalid image`)
-      }
-    }
+    if (!listsImages(projection.id, projection.images, imageName)) fail(`${projection.id} lists an invalid image`)
+    if (!listsImages(projection.id, projection.animations, animationName)) fail(`${projection.id} lists an invalid animation`)
     if (
       projection.html !== undefined &&
       (projection.html?.path !== htmlName(projection.id) || !/^[0-9a-f]{64}$/u.test(projection.html?.sha256 ?? ''))
     ) {
       fail(`${projection.id} lists an invalid viewer`)
     }
+    if (invalidPrArtifact(projection)) fail(`${projection.id} lists an invalid pull request artifact`)
   }
   return index
 }
 
 /**
  * The comment's record of what it shows, on the line after its marker: the pull request head it compared, and the base
- * commit it compared with, or `missing` while it waited for one.
+ * commit it compared with, `missing` while it waited for one, or `partial` when, in a stack, the base from the pull
+ * request below's run left some projections uncompared (`base.withheld`).
  */
 export function comparisonState(index) {
-  return `<!-- projections:compared head=${index.head.head} base=${index.base.missing ? 'missing' : index.base.revision} -->`
+  return `<!-- projections:compared head=${index.head.head} base=${baseState(index.base)} -->`
 }
 
 /** What an earlier comment recorded it shows (comparisonState): `{head, base}`, or undefined when it recorded none. */
 export function shownState(body) {
   const [, head, base] =
-    /^<!-- projections:compared head=([0-9a-f]{40,64}) base=([0-9a-f]{40,64}|missing) -->$/mu.exec(String(body ?? '')) ?? []
+    /^<!-- projections:compared head=([0-9a-f]{40,64}) base=([0-9a-f]{40,64}|missing|partial) -->$/mu.exec(String(body ?? '')) ?? []
   return head ? {head, base} : undefined
 }
 
 const short = sha => markdownCode(String(sha).slice(0, 7))
 const plural = (number, one, many) => `${number} ${number === 1 ? one : many}`
-const attribute = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 /** A fenced code block holding any text: its fence is longer than any run of backticks in it. */
 function fenced(text) {
   const fence = '`'.repeat(Math.max(3, ...(text.match(/\x60+/gu) ?? []).map(run => run.length + 1)))
@@ -124,19 +121,8 @@ const tableResult = {
   'not-produced': 'not produced at the head',
   unavailable: 'not extracted at the base',
   error: "couldn't be compared",
-  'custom-comparator': "not compared: its custom comparator isn't in the artifacts",
-}
-
-/** A projection's images: light, switching to dark with the reader's theme, linked to the full-size light image. */
-function picture(projection, images) {
-  const url = theme => images?.[imageName(projection.id, theme)]
-  if (!url('light')) return []
-  const alt = `${projection.title ?? projection.id}: ${projection.status === 'changed' ? 'what this pull request changes' : 'at the head'}`
-  const dark = url('dark') ? `<source media="(prefers-color-scheme: dark)" srcset="${attribute(url('dark'))}">` : ''
-  return [
-    '',
-    `<a href="${attribute(url('light'))}"><picture>${dark}<img src="${attribute(url('light'))}" alt="${attribute(alt)}"></picture></a>`,
-  ]
+  'custom-comparator': 'not compared: its custom comparator was unavailable',
+  withheld: 'not compared: the base came from the pull request below',
 }
 
 /**
@@ -145,11 +131,12 @@ function picture(projection, images) {
  * artifact's URL (`htmlArtifactUrl`), it links the interactive viewers the index lists. Repository text is escaped;
  * everything fits GitHub's limit.
  * @param {any} index The compare command's index (checkIndex).
- * @param {{images?: Record<string, string>, artifactUrl?: string, htmlArtifactUrl?: string, runUrl?: string, server?: string, limit?: number}} [options]
+ * With the artifact command's links (`prArtifacts`, by projection ID), each projection links its pull request artifact.
+ * @param {{images?: Record<string, string>, artifactUrl?: string, htmlArtifactUrl?: string, prArtifacts?: Record<string, string>, runUrl?: string, server?: string, limit?: number}} [options]
  */
 export function comparisonComment(
   index,
-  {images, artifactUrl, htmlArtifactUrl, runUrl, server = 'https://github.com', limit = commentLimit} = {},
+  {images, artifactUrl, htmlArtifactUrl, prArtifacts, runUrl, server = 'https://github.com', limit = commentLimit} = {},
 ) {
   const commit = sha => `[${short(sha)}](${server}/${index.repository}/commit/${sha})`
   const run = id => (id ? ` ([run](${server}/${index.repository}/actions/runs/${id}))` : '')
@@ -165,6 +152,8 @@ export function comparisonComment(
     head.push(
       `This pull request affects ${plural(shown.length, 'projection', 'projections')}: ${shown.map(projection => markdownCode(projection.id)).join(', ')}.`,
     )
+  } else if (rest.some(projection => projection.status === 'withheld')) {
+    head.push('This pull request changes none of the projections it could be compared in.')
   } else head.push('This pull request changes no projection.')
   const withImages = shown.filter(projection => projection.images?.length)
   const published = withImages.every(projection => images?.[imageName(projection.id, 'light')])
@@ -188,6 +177,9 @@ export function comparisonComment(
       '',
       resultLines[projection.status]?.(projection) ?? '',
       ...picture(projection, published ? images : undefined),
+      ...(prArtifacts && Object.hasOwn(prArtifacts, projection.id)
+        ? ['', `[Open in the Artifacts tab](${prArtifacts[projection.id]}) to explore it interactively.`]
+        : []),
     ]
     const notes = (projection.notes ?? []).slice(0, maxNotes).map(note => `> ${markdownText(String(note).slice(0, maxNoteText))}`)
     if (notes.length) block.push('', ...notes)
@@ -210,10 +202,15 @@ export function comparisonComment(
     : []
   // Bounded, like everything outside the projections' sections, so the comment fits GitHub's limit.
   const notes = (index.notes ?? []).slice(0, maxNotes).map(note => `> ${markdownText(String(note).slice(0, maxNoteText))}`)
+  // In a stack, the pull request below's run projected the base commit's files: its merge commit has the same tree.
+  const stackedBy =
+    index.base.stacked && index.base.run
+      ? ` (projected by pull request #${index.base.stacked}'s run, whose merge commit has its files)`
+      : ''
   const tail = [
     ...(notes.length ? ['', ...notes] : []),
     '',
-    `<sub>Compared ${commit(index.base.revision)}${run(index.base.run)}, the base branch commit, with ${commit(index.head.revision)}${run(index.head.run)}, the merge commit of head ${short(index.head.head)}${index.cli ? `, using Projections ${markdownText(String(index.cli).slice(0, maxVersionText))}` : ''}.${runUrl ? ` [Comparison run](${runUrl}).` : ''}</sub>`,
+    `<sub>Compared ${commit(index.base.revision)}${run(index.base.run)}, the base branch commit${stackedBy}, with ${commit(index.head.revision)}${run(index.head.run)}, the merge commit of head ${short(index.head.head)}${index.cli ? `, using Projections ${markdownText(String(index.cli).slice(0, maxVersionText))}` : ''}.${runUrl ? ` [Comparison run](${runUrl}).` : ''}</sub>`,
   ]
   // A projection's change list goes first when the comment would be too long, then whole projections.
   const size = lines => lines.join('\n').length + 1

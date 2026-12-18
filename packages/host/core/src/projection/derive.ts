@@ -16,7 +16,7 @@ import {resolveTarget, rowTargets, type ProjectionSelection, type ProjectionTarg
 import {themeStyle} from '../theme.js'
 import {resolveSummaryFilter, rowViolations, verificationAnnotations, verificationView} from '../verification.js'
 import {type RequestChange, type ValueOf, speedRange, unit} from './controllable.js'
-import {createHostEnvironment, noMedia, type Media} from './environment.js'
+import {createHostEnvironment, mediumOf, noMedia, viewSelectable, type Media} from './environment.js'
 import {bothPanesDrawn, createRowFilter, filterActions, filterState} from './filtering.js'
 import {initialInteraction, type Interaction, type InteractionEvent} from './interaction.js'
 import {createMemos} from './memo.js'
@@ -236,7 +236,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
     const changesScope = !renderer || !capabilities || Boolean(capabilities.changesScope && capabilities.filter)
     const filters = filterState(comparing, value, changesScope)
     // Where nothing can be selected, nothing is: the views and the frames agree on no selection.
-    const selectable = options.selectable !== false
+    const selectable = viewSelectable(options)
     const selectedId = selectable ? value('selectedId') : null
     const {position, progress, toPosition, nextStep, previousStep} = timing
     const plan: PlaybackRun = {
@@ -354,6 +354,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
       summaryFilter: filters.summaryFilter,
       connector: value('connector'),
       selectable,
+      medium: mediumOf(options),
       search: filters.search,
       selectedId,
       selection,

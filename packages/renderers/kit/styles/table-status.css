@@ -1,0 +1,63 @@
+/*
+ * A data table's row status at the end of its heading (`DataTable` with `statusPlacement="heading"`): a row's change at the end of its heading (`statusPlacement: 'heading'`): its icon (`ChangeGlyph`) at the cell's end,
+ * a gap after the heading's content, in an even square as wide and tall as the icon on every row, so nothing moves as
+ * it fades in or out. The heading's button fills its cell, so the icon is inside the control that selects the row.
+ */
+.pk .pk-table-first[data-status='heading'],
+.pk .pk-table-first[data-status='heading'] > .pk-table-select {
+  column-gap: var(--projections-space-2);
+}
+.pk .pk-table-first[data-status='heading'] > .pk-table-select {
+  flex: 1 1 auto;
+}
+.pk .pk-table-glyph {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: round(nearest, 1em, 2px);
+  height: round(nearest, 1em, 2px);
+  margin-inline-start: auto;
+}
+/*
+ * In an end-aligned heading (`align: 'end'`, a numeric first column's default) the heading's content ends against the
+ * icon, both at the cell's end, rather than the icon taking the spare width before it.
+ */
+.pk .pk-table-first[data-status='heading'][data-align='end'] > .pk-table-select {
+  justify-content: flex-end;
+}
+.pk .pk-table-first[data-status='heading'][data-align='end'] .pk-table-glyph {
+  margin-inline-start: 0;
+}
+/*
+ * With no Change column, a row's last cell draws the frame's right edge, as its first cell draws the left (table.css):
+ * the row draws no right line of its own, and the last row's last cell follows the frame's bottom-right corner, so a
+ * changed last row's hued edge turns that corner as a border painted over its cell, never thinned by the fill under it.
+ */
+.pk .pk-table:has(> .pk-table-row > .pk-table-first[data-status='heading']) > .pk-table-row {
+  border-right: 0;
+}
+.pk
+  .pk-table:has(> .pk-table-row > .pk-table-first[data-status='heading'])
+  > .pk-table-row
+  > :is(.pk-table-cell, .pk-table-fold-cell, .pk-table-group-cell):last-child {
+  box-shadow: inset calc(-1 * var(--stroke)) 0 0 var(--pk-table-edge);
+}
+.pk
+  .pk-table:has(> .pk-table-row > .pk-table-first[data-status='heading'])
+  > .pk-table-row:last-child
+  > :is(.pk-table-cell, .pk-table-fold-cell, .pk-table-group-cell):last-child {
+  border-bottom-right-radius: var(--projections-radius);
+}
+.pk .pk-table:has(> .pk-table-row > .pk-table-first[data-status='heading']) > .pk-table-head > .pk-table-cell:last-child {
+  border-top-right-radius: var(--projections-radius);
+}
+/* A row of one cell across (a fold, a group's heading) draws both edges. */
+.pk
+  .pk-table:has(> .pk-table-row > .pk-table-first[data-status='heading'])
+  > .pk-table-row
+  > :is(.pk-table-cell, .pk-table-fold-cell, .pk-table-group-cell):first-child:last-child {
+  box-shadow:
+    inset var(--stroke) 0 0 var(--pk-table-edge),
+    inset calc(-1 * var(--stroke)) 0 0 var(--pk-table-edge);
+}

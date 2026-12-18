@@ -1,8 +1,11 @@
 package requestflows_test
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"go/types"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -33,6 +36,9 @@ func TestACompositionFailsSayingWhatToFix(t *testing.T) {
 	}{
 		{"a missing pass", defaults.Before("rech", requestflows.Pass{Name: "x", Run: func(*requestflows.Flow) error { return nil }}),
 			`was to run a pass before "rech", which it doesn't have; its passes are flag-checks, flags, routes, reach`},
+		{"a missing pass after one that fails", defaults.Before(requestflows.PassFlagChecks, requestflows.Pass{Name: "fails", Run: func(*requestflows.Flow) error {
+			return errors.New("an earlier pass failed")
+		}}).After("nope"), `was to run a pass after "nope", which it doesn't have`},
 		{"a panic", defaults.After(requestflows.PassRoutes, requestflows.Pass{Name: "broken", Run: func(*requestflows.Flow) error {
 			var entries []*requestflows.Entry
 			_ = entries[1]
@@ -75,6 +81,83 @@ func TestACompositionFailsSayingWhatToFix(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: got %v, want it to say %q", c.name, err, c.says)
 		}
+	}
+}
+
+func TestTheFirstMissingPassIsReportedAndCannotBeLeftOut(t *testing.T) {
+	mine := requestflows.Pass{Name: "mine", Run: func(*requestflows.Flow) error { return nil }}
+	passes := requestflows.Default(requestflows.Options{}).Replace("nope", mine).Without("missing nope").Before("also-nope")
+	says := `was to run a pass in place of "nope", which it doesn't have; its passes are flag-checks, flags,`
+	if err := passes.Check(); err == nil || !strings.Contains(err.Error(), says) {
+		t.Errorf("Check: got %v, want it to say %q", err, says)
+	}
+	if err := run(t, passes); err == nil || !strings.Contains(err.Error(), says) || strings.Contains(err.Error(), "missing nope") {
+		t.Errorf("Run: got %v, want it to say %q", err, says)
+	}
+}
+
+func TestACompositionThatChangesItsOptionsDoesntChangeWhatLoads(t *testing.T) {
+	root, err := filepath.Abs(filepath.Join("testdata", "tools"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := json.Marshal(map[string]any{"protocolVersion": 0,
+		"projection":   map[string]any{"id": "flows", "definition": map[string]any{"id": "flows", "inputs": map[string]any{"flagChecks": []string{"enabled"}}}},
+		"repository":   map[string]any{"mode": "materialized", "root": root, "revision": map[string]any{"kind": "working-tree"}},
+		"capabilities": map[string]any{"trusted": true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := extractor.ReadRequest(strings.NewReader(string(text)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var seen []string
+	compose := func(options requestflows.Options) requestflows.Passes {
+		options.Patterns[0] = "./missing/..."
+		options.FlagChecks[0] = "mine"
+		passes := requestflows.Default(options)
+		return passes.After(passes[len(passes)-1].Name, requestflows.Pass{Name: "mine", Run: func(flow *requestflows.Flow) error {
+			seen = flow.Options.FlagChecks
+			return nil
+		}})
+	}
+	extraction, err := requestflows.Extract(request, compose)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(seen, " ") != "mine" {
+		t.Errorf("the passes saw %v, not the options the composition was given", seen)
+	}
+	if extraction.Presence != extractor.Present || len(extraction.Entities) == 0 {
+		t.Errorf("%s: %d entities", extraction.Presence, len(extraction.Entities))
+	}
+}
+
+func TestExtractChecksTheCompositionBeforeTheModuleLoads(t *testing.T) {
+	root := t.TempDir()
+	for name, text := range map[string]string{"go.mod": "module example.com/broken\n\ngo 1.21\n", "broken.go": "package broken\n\nfunc {\n"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	text, err := json.Marshal(map[string]any{"protocolVersion": 0,
+		"projection":   map[string]any{"id": "flows", "definition": map[string]any{"id": "flows", "inputs": map[string]any{}}},
+		"repository":   map[string]any{"mode": "materialized", "root": root, "revision": map[string]any{"kind": "working-tree"}},
+		"capabilities": map[string]any{"trusted": true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := extractor.ReadRequest(strings.NewReader(string(text)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	compose := func(options requestflows.Options) requestflows.Passes {
+		return requestflows.Default(options).After("nope")
+	}
+	_, err = requestflows.Extract(request, compose)
+	if err == nil || !strings.Contains(err.Error(), `a pass after "nope", which it doesn't have`) {
+		t.Errorf("got %v", err)
 	}
 }
 

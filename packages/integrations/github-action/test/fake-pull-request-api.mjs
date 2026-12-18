@@ -3,13 +3,14 @@
 // files at its commits, pull requests, issue comments and the Git database the images are committed through. For the tests only, and the Action's
 // end-to-end check (test/e2e/), which runs it as a server: `node test/fake-pull-request-api.mjs STATE_FILE OWNER/NAME
 // SETUP_FILE` serves the runs, commits and pull requests SETUP_FILE lists (JSON: `{runs, commits, pulls}`), prints its
-// URL and writes the comments and branches to STATE_FILE after every request.
+// URL and writes the comments and branches to STATE_FILE as it answers each request, before the response.
 import {createServer} from 'node:http'
 import {createHash} from 'node:crypto'
-import {readFileSync, readdirSync, statSync, writeFileSync} from 'node:fs'
+import {readFileSync, readdirSync, statSync} from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {crc32, deflateRawSync} from 'node:zlib'
+import {writeState} from './state-file.mjs'
 
 /** A ZIP archive of `files` (`[[name, bytes], …]`): stored, or deflated when `deflate` says so. */
 export function zip(files, {deflate = false} = {}) {
@@ -66,14 +67,16 @@ const gitBlobSha = bytes => createHash('sha1').update(`blob ${bytes.length}\0`).
 /**
  * The fake API for `repository`. `state` holds what it serves, and tests change it between runs: `runs` (workflow
  * runs, each with its `artifacts`: `{id, name, directory}`), `commits` (sha → parents), `files` (a commit's sha →
- * its files, path → contents, served raw), `pulls` (number → pull request), `comments` (issue comments), and the Git
- * database's `refs`.
+ * its files, path → contents, served raw), `trees` (a commit's sha → its tree's, for the Git database), `pulls` (number → pull request), `comments` (issue comments), and the Git
+ * database's `refs`. `onRequest(response)` runs once a request is handled and before its response is sent, so a client
+ * that has the response finds what the request changed.
  */
 export async function fakeGitHub(repository, {onRequest} = {}) {
   const state = {
     runs: [],
     commits: new Map(),
     files: new Map(),
+    trees: new Map(),
     pulls: new Map(),
     comments: [],
     refs: new Map(),
@@ -97,9 +100,9 @@ export async function fakeGitHub(repository, {onRequest} = {}) {
       body,
     })
     const reply = (status, value) => {
+      onRequest?.(response)
       response.writeHead(status, {'content-type': 'application/json'})
       response.end(status === 204 ? undefined : JSON.stringify(value ?? {}))
-      onRequest?.()
     }
     let match
     if ((match = /^\/blobs\/(\d+)$/u.exec(url.pathname))) {
@@ -194,16 +197,17 @@ export async function fakeGitHub(repository, {onRequest} = {}) {
     if (request.method === 'GET' && (match = /^\/contents\/(.+)$/u.exec(route)) && state.files.has(url.searchParams.get('ref'))) {
       const file = state.files.get(url.searchParams.get('ref')).get(match[1].split('/').map(decodeURIComponent).join('/'))
       if (file === undefined) return reply(404)
+      onRequest?.(response)
       response.writeHead(200, {'content-type': 'application/vnd.github.raw'})
-      response.end(file)
-      return onRequest?.()
+      return response.end(file)
     }
     if (request.method === 'GET' && (match = /^\/contents\/(.+)$/u.exec(route))) {
       const blob = trees.get(gitCommits.get(url.searchParams.get('ref'))?.tree)?.get(match[1].split('/').map(decodeURIComponent).join('/'))
       return blob ? reply(200, {sha: blob}) : reply(404)
     }
     if (request.method === 'GET' && (match = /^\/git\/commits\/(.+)$/u.exec(route))) {
-      return reply(200, {tree: {sha: gitCommits.get(match[1]).tree}})
+      const tree = gitCommits.get(match[1])?.tree ?? state.trees.get(match[1])
+      return tree ? reply(200, {sha: match[1], tree: {sha: tree}}) : reply(404)
     }
     if (request.method === 'POST' && route === '/git/blobs') return reply(201, {sha: gitBlobSha(Buffer.from(body.content, 'base64'))})
     if (request.method === 'POST' && route === '/git/trees') {
@@ -240,8 +244,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [stateFile, repository, setupFile] = process.argv.slice(2)
   if (!setupFile) throw new Error('Usage: fake-pull-request-api.mjs STATE_FILE OWNER/NAME SETUP_FILE')
   const setup = JSON.parse(readFileSync(setupFile, 'utf8'))
-  const save = served =>
-    writeFileSync(stateFile, JSON.stringify({comments: served.state.comments, refs: Object.fromEntries(served.state.refs)}))
+  const save = served => writeState(stateFile, {comments: served.state.comments, refs: Object.fromEntries(served.state.refs)})
   const api = await fakeGitHub(repository, {onRequest: () => save(api)})
   api.state.runs.push(...setup.runs)
   for (const [sha, parents] of Object.entries(setup.commits ?? {})) api.state.commits.set(sha, parents)

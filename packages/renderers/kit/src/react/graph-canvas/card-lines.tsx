@@ -4,7 +4,9 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {TransitionNode} from '../../graph-transition.js'
 import {
   cardLabelLines,
+  cardLabelWrapRoom,
   cardTextMetrics,
+  cardWidthRange,
   cardTextWidth,
   contextLength,
   cutText,
@@ -12,13 +14,14 @@ import {
   entityKindLine,
   kindNote,
   kindText,
+  labelRoom as roomOnCard,
   type KindLineText,
 } from '../../card-text.js'
 import {cardIconRoom, hasIcon} from '../../card-icons.js'
 import {metricLayout} from '../../card-metrics.js'
 import {KindLine} from './cards.js'
 import type {Drawing} from './drawing.js'
-import {relabelRise, minimumKind, minimumNote} from '../../constants.js'
+import {relabelRise, minimumKind, minimumNote} from '../../constants/react.js'
 import {rollRounded, versionColumns, versionRollRuns, type VersionColumn} from '../../version-roll.js'
 
 /** What comes between a kind line and its note (see `KindLine`). */
@@ -116,8 +119,11 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
     ((fileNode ? textRight : labelRight) - textLeft - besideLabel) / cardTextWidth('x', prose ? 'label' : 'mono', textScale),
   )
   const lineLimit = fileNode ? 1 : props.labelLines
-  const shown = cardLabelLines(entity.label, labelRoom, lineLimit)
-  const labels = [node.before, node.after].map(side => (side ? cardLabelLines(side.label, labelRoom, lineLimit) : shown))
+  // Where a label breaks: the card label wrap rule, as a diff card's label breaks (see `cardLabelWrapRoom`).
+  const widest = roomOnCard(cardWidthRange.max, prose, textScale)
+  const labelLinesOf = (label: string) => cardLabelLines(label, cardLabelWrapRoom(label, widest, labelRoom, lineLimit), lineLimit)
+  const shown = labelLinesOf(entity.label)
+  const labels = [node.before, node.after].map(side => (side ? labelLinesOf(side.label) : shown))
   const labelBottom = labelY + (Math.max(...labels.map(lines => lines.length)) - 1) * cardTextMetrics.labelLine
   const cutDetails = details.filter((text, index) => text !== undefined && fileDetails[index] !== shownDetails[index])
   const whole = [

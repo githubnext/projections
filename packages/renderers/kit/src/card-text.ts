@@ -6,7 +6,7 @@ import {cardIconRoom, hasIcon} from './card-icons.js'
 import {metricLayout, type CardMetrics} from './card-metrics.js'
 import {wrapCut, wrapText} from './wrap.js'
 import {cutKeepingEnd} from './cut.js'
-import {cardTextMetrics, cardWidthRange, subtitleMetrics, kindLineLength, titleLines} from './constants.js'
+import {cardTextMetrics, cardWidthRange, cardWidthStep, titleLines, kindLineLength, subtitleMetrics} from './constants.js'
 export {cardTextMetrics, cardWidthRange, subtitleMetrics, kindLineLength, titleLines} from './constants.js'
 
 /** A card's kind line, the small text above its label (see `GraphCanvasProps.kindLine` and `entityKindLine`). */
@@ -161,14 +161,18 @@ export function cardLabelWidth(label: string, style: 'mono' | 'label', room: num
 /**
  * The card label wrap rule: the characters a line of a label holds on a card whose label lines hold `fits` (both
  * counted in the label's own style), when it may wrap onto `lines` lines on lines of `room` characters (a line of the
- * widest card). Where it wraps onto a narrower balanced block (`wrappedLabelRoom`, the block `cardLabelWidth` sizes
- * the card for), it breaks at that block's width, so where an unchanged card's label breaks depends on the label
- * alone, never on the width its graph's cards share. Otherwise (one line, a label that fits, or a word longer than a
- * line, which no narrower block holds) it uses all the card holds, `fits`.
+ * widest card, see `cardWidthRange`). A label that fits the card's line stays on one line. A longer one breaks at the
+ * balanced block it wraps onto (`wrappedLabelRoom`, the block `cardLabelWidth` sizes the card for) on the widest line
+ * a card reaches: `room`, or this card's own `fits` where the graph's shared width is wider still (a header metric
+ * on another card widens them all), so it takes no more lines than its card needs. Where it breaks then depends only on
+ * the label and the card's width, which is the same at every progress, in every mode that draws the card that wide.
+ * Otherwise (one line, or a word longer than a line, which no narrower block holds) it uses all the card holds, `fits`.
  */
 export function cardLabelWrapRoom(label: string, room: number, fits: number, lines: number = titleLines): number {
-  const block = wrappedLabelRoom(label, room, lines)
-  return lines > 1 && block < room ? Math.min(fits, block) : fits
+  if (lines <= 1 || label.length <= fits) return fits
+  const reach = Math.max(room, fits)
+  const block = wrappedLabelRoom(label, reach, lines)
+  return block < reach ? Math.min(fits, block) : fits
 }
 
 /**
@@ -272,7 +276,10 @@ export function graphCardWidth(row: EntityChange<Entity>, text: GraphCardText = 
     need = Math.max(need, 2 * m.inset + svgStatusWidth(parts, row, scale))
   }
   // An icon takes room of its own: the widest card is that much wider, so its text keeps the room it had.
-  return Math.min(cardWidthRange.max + Math.ceil(iconRoom + reserve), Math.max(cardWidthRange.min, Math.ceil(need / 4) * 4))
+  return Math.min(
+    cardWidthRange.max + Math.ceil(iconRoom + reserve),
+    Math.max(cardWidthRange.min, Math.ceil(need / cardWidthStep) * cardWidthStep),
+  )
 }
 
 /** The one width a graph's cards share: the widest any of its rows' text needs (see `graphCardWidth`). */

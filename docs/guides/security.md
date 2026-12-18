@@ -47,7 +47,7 @@ no network access, a read-only filesystem, and dropped capabilities.
 Learn more: [the extractor process](../contracts/extractors.md#process) and
 [container isolation](../runner/environments.md#optional-container-isolation).
 
-## Layer 2: Head code runs only with explicit trust
+## Layer 2: Repository code runs only with explicit trust
 
 Built-in extractors that only read files always run freely because their code
 ships inside the Projections executable, not in your repository. By contrast, a
@@ -79,7 +79,8 @@ rules interpreter validates it on load and evaluates it under a deterministic
 cost budget. Because CEL has no filesystem access, network, clock, randomness,
 or unbounded loops, a comparator file can only compute a comparison from the two
 extractions it receives. It never needs trust, and because it is deterministic,
-anyone can rerun it to verify a saved comparison.
+anyone can rerun it to verify a saved comparison. These same limits apply to
+files carried in CI artifacts: they supply data, never an executable module.
 
 As defence in depth against bugs in the interpreter or its underlying CEL
 implementation, the interpreter itself (`rules.wasm`, a WebAssembly module with
@@ -146,14 +147,14 @@ head as its second parent.
 
 Next, the view checks every file's digest and recomputes every extraction's
 digest. When it compares extractions, it uses either the default comparator or
-the comparator file named in the definition. It never trusts a comparator file
-from an artifact; instead, it fetches the file directly from the repository at
-the pull request's base and head. Because the **base** revision's comparator
-judges the pull request, an author can't alter how their own PR is judged. If
-the PR edits the comparator file, the view notes that and shows the head's
-comparison only on request. Any mismatch in the manifest or archive rejects the
-entire artifact, while a single document that fails its own checks is withheld
-and only its projection is marked as failing verification.
+the comparator file named in the definition. The **base branch's push run**
+supplies the file in its verified artifact. For v0 and v1, the view reads the
+file at that commit instead. Because the **base** revision's comparator judges
+the pull request, an author can't alter how their own PR is judged. If the PR
+edits the comparator file, the view notes that and shows the head's comparison
+only on request. Any mismatch in the manifest or archive rejects the entire
+artifact, while a single document that fails its own checks is withheld and only
+its projection is marked as failing verification.
 
 Locally, the CLI applies the same digest, commit, and definition checks before
 reusing CI extractions, and marks an extraction as official only when it is
@@ -171,12 +172,12 @@ Learn more: [CI artifacts](../contracts/saved-documents.md#ci-artifacts) and
 ## Layer 6: Nothing from your repository runs in a hosted view
 
 A hosted view never runs extractors or repository code (remember, comparator
-files are data interpreted inside the sandbox above). It never collects
-extractions on demand, accepts no uploads, and never loads custom renderers
-named in an artifact—those projections always use the built-in renderer for
-their schema. Every read uses the viewer's own read-only GitHub permissions and
-re-checks access on each request, so a repository's projections are only visible
-to people who can already read that repository.
+files from artifacts are data interpreted inside the sandbox above). It never
+collects extractions on demand, accepts no uploads, and never loads custom
+renderers named in an artifact—those projections always use the built-in
+renderer for their schema. Every read uses the viewer's own read-only GitHub
+permissions and re-checks access on each request, so a repository's projections
+are only visible to people who can already read that repository.
 
 Hosted views are separate services built on the published
 [CI artifact contract](../contracts/saved-documents.md#ci-artifacts); none is
@@ -191,8 +192,8 @@ projections and run workflows or hosts:
 | Surface | Author and operator responsibility |
 |---|---|
 | Extractor toolchain | Projections uses whatever toolchain is on `PATH` and never installs or pins one. Pin and review it as you would for a build, declare only the environment variables an extractor needs, and use [container isolation](../runner/environments.md#optional-container-isolation) for code you haven't reviewed. |
-| Trust for head code | Grant `--trust` (or `trust: true` in the Action) only for code you've reviewed, or inside a workflow triggered by the plain `pull_request` event with no secrets, read-only permissions, and `persist-credentials: false`. |
-| Comparators | Review comparator file edits like any other pull request change, since they control how diffs are classified. The comparator file is part of the definition's digest, and hosted views always judge a PR with the base revision's comparator. |
+| Trust for repository code | Grant `--trust` (or `trust: true` in the Action) only for code you've reviewed, or inside a workflow triggered by the plain `pull_request` event with no secrets, read-only permissions, and `persist-credentials: false`. |
+| Comparators | Review edits to classification rules. Verify the base push artifact's file digest and use its rules, never the PR artifact's, for the default judgment. |
 | Renderer sandbox | If you [embed Projections in your app](embedding.md#embedding-projections-in-your-own-app), serve renderer bundles with [the renderer response headers](host.md#serving-renderer-bundles) and never weaken the frame's sandbox or content security policy. Load custom renderers only when the repository is trusted, matching the CLI. |
 | Artifact digests | Don't add or edit files inside a `projections` artifact after the Action uploads it—an unlisted file rejects the whole artifact, and a modified document fails verification. Any custom viewer you build should verify documents with the Engine's loader. |
 | Hosted views | Grant a hosted view access only to repositories whose projections readers should be able to view. Artifacts expire according to your repository's retention settings. |
@@ -202,7 +203,7 @@ projections and run workflows or hosts:
 
 ```text
   pull request head ──▶ your CI runner (the Projections Action)
-                          ├─ extractors: your toolchain; head code only with trust  Layers 1, 2
+                          ├─ extractors: your toolchain; repo code only with trust  Layers 1, 2
                           └─ comparator files: interpreted in a wasmi sandbox       Layer 3
                                    │
                                    ▼

@@ -2,8 +2,10 @@
 //! the built-in's default composition, through the public library alone, without changing the built-in. Its passes are
 //! the example the README's "Extending" section shows.
 
-use projections_extractor_openapi::{PASS_SECURITY, Pass, Passes, defaults, extract_with, schema_id, type_of};
+use projections_extractor_openapi::{Options, PASS_SECURITY, Pass, Passes, collect, defaults, extract_with, schema_id, type_of};
+use projections_extractor_sdk::testing;
 use serde_json::{Map, Value, json};
+use std::path::Path;
 
 /// An API with an internal operation, whose own parameter and inline response properties are members of it, and an
 /// audience on an operation and a schema.
@@ -148,6 +150,36 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
 }
 
 #[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let error = extract_with(
+        "openapi.json",
+        &document(),
+        defaults(&[])
+            .before("extensions", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before("paths", [conventions()]),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("a pass before `paths`, which it doesn't have"), "{error}");
+}
+
+#[test]
+fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+    let composition = || {
+        defaults(&[])
+            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .without("missing nope")
+            .before("also-nope", vec![])
+    };
+    let checked = format!("{:#}", composition().check().unwrap_err());
+    let error = extract_with("openapi.json", &document(), composition()).unwrap_err().to_string();
+    for error in [checked, error] {
+        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(!error.contains("missing nope"), "{error}");
+    }
+}
+
+#[test]
 fn an_extension_writes_its_own_declarations_as_the_built_in_does() {
     // Each audience a declaration names is a declaration of its own, listing the schemas it may use.
     let audiences = Pass::new("audiences", |api| {
@@ -160,4 +192,30 @@ fn an_extension_writes_its_own_declarations_as_the_built_in_does() {
     });
     let (extended, _) = extraction(defaults(&[]).after(PASS_SECURITY, [audiences]));
     assert_eq!(extended["audience:public"]["data"]["signature"], "schema:Pet: { name?: string }");
+}
+
+#[test]
+fn a_missing_pass_fails_before_the_document_is_read_or_parsed() {
+    let missing = |options: &Options| defaults(&options.extensions).before("paths", [conventions()]);
+    // The document isn't JSON, so parsing it fails, but the composition's failure comes first.
+    let parsed = format!("{:#}", extract_with("openapi.json", "{ not json", defaults(&[])).unwrap_err());
+    assert!(!parsed.contains("which it doesn't have"), "{parsed}");
+    let options = Options {
+        document: "openapi.json".into(),
+        extensions: vec![],
+    };
+    let error = format!("{:#}", extract_with("openapi.json", "{ not json", missing(&options)).unwrap_err());
+    assert!(error.contains("a pass before `paths`, which it doesn't have"), "{error}");
+
+    // The document is a directory, so reading it fails, but the composition's failure comes first.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let definition = json!({"id": "api", "extractor": "openapi-spec", "inputs": {"document": "src"}});
+    let cx = || testing::context(root, definition.clone());
+    let read = format!(
+        "{:#}",
+        testing::extract(&cx(), |cx| collect(cx, |options| defaults(&options.extensions))).unwrap_err()
+    );
+    assert!(!read.contains("which it doesn't have"), "{read}");
+    let error = format!("{:#}", testing::extract(&cx(), |cx| collect(cx, missing)).unwrap_err());
+    assert!(error.contains("a pass before `paths`, which it doesn't have"), "{error}");
 }

@@ -4,7 +4,8 @@
 // rather than guessing from stderr. The Python module, Rust SDK and Go SDK report the same shapes.
 import {writeSync} from 'node:fs'
 import {MAX_WARNINGS} from './constants.ts'
-import {described, isObject, quoted} from './messages.ts'
+import {PROTOCOL_VERSION} from './constants/contract.generated.ts'
+import {described, isObject, quoted, say} from './messages.ts'
 
 export {MAX_WARNINGS} from './constants.ts'
 
@@ -25,7 +26,7 @@ const reported: Diagnostic[] = []
 /** A diagnostic's optional text field, `name`, checked. */
 function optionalText(label: string, name: string, field: unknown): string | undefined {
   if (field === undefined) return undefined
-  if (typeof field !== 'string') throw new TypeError(`${label}'s ${name} must be a string, not ${quoted(field)}`)
+  if (typeof field !== 'string') throw new TypeError(say('diagnosticFieldNotString', {label, field: name, value: quoted(field)}))
   return field
 }
 
@@ -33,7 +34,7 @@ function optionalText(label: string, name: string, field: unknown): string | und
 function optionalPosition(label: string, name: string, field: unknown): number | undefined {
   if (field === undefined) return undefined
   if (typeof field !== 'number' || !Number.isInteger(field) || field < 1) {
-    throw new TypeError(`${label}'s ${name} must be a whole number from 1, not ${quoted(field)}`)
+    throw new TypeError(say('diagnosticFieldNotPositive', {label, field: name, value: quoted(field)}))
   }
   return field
 }
@@ -41,10 +42,10 @@ function optionalPosition(label: string, name: string, field: unknown): number |
 /** `given` checked and without its unset fields: a message (a string is one), and a location and code if it has them. */
 function diagnostic(given: Diagnostic | string, label: string): Diagnostic {
   const value: unknown = typeof given === 'string' ? {message: given} : given
-  if (!isObject(value)) throw new TypeError(`${label} must be a string or an object with a message, not ${described(value)}`)
+  if (!isObject(value)) throw new TypeError(say('diagnosticNotObject', {label, kind: described(value)}))
   const {message} = value
   if (typeof message !== 'string' || !message.trim()) {
-    throw new TypeError(`${label} needs a message, a nonempty string, not ${quoted(message ?? null)}`)
+    throw new TypeError(say('diagnosticNeedsMessage', {label, message: quoted(message ?? null)}))
   }
   const path = optionalText(label, 'path', value.path)
   const line = optionalPosition(label, 'line', value.line)
@@ -90,11 +91,11 @@ export const warnings = (): readonly Diagnostic[] => reported
  */
 export function fail(summary: string, first?: Diagnostic | string): never {
   if (typeof summary !== 'string' || !summary.trim()) {
-    throw new TypeError(`fail() needs a summary, a nonempty string, not ${quoted(summary)}`)
+    throw new TypeError(say('failNeedsSummary', {function: 'fail()', summary: quoted(summary)}))
   }
   const located = first === undefined ? undefined : diagnostic(first, 'The first error')
   const report = {
-    protocolVersion: 0,
+    protocolVersion: PROTOCOL_VERSION,
     failure: {summary, ...(located ? {first: located} : {})},
     ...(reported.length ? {warnings: reported} : {}),
   }

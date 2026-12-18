@@ -23,11 +23,13 @@ import {
   type ViewKind,
 } from '../blocks.js'
 import {useToolbarLayout, type ToolbarAction} from '../toolbar-layout.js'
+import {fullscreenAllowed} from '../../fullscreen.js'
 import {cn} from '../lib/utils.js'
 import type {ProjectionViewProps} from './props.js'
 import {ToolbarMore} from './toolbar-more.js'
 import {filterFitsRow} from './toolbar-room.js'
 import {SidesToolbar, sidesOf} from './toolbar-sides.js'
+import type {ViewNotice} from '../../notice-memory.js'
 
 export interface ViewToolbarProps {
   projection: ProjectionController
@@ -47,6 +49,8 @@ export interface ViewToolbarProps {
   afterLabel: string
   /** Space toggles playback while the toolbar has focus. */
   space: KeyboardEventHandler | undefined
+  /** The notices About this projection ends with: those dismissed from above the stage, and those kept there. */
+  notices: readonly ViewNotice[]
 }
 
 /**
@@ -68,10 +72,12 @@ export function ViewToolbar({
   beforeLabel,
   afterLabel,
   space,
+  notices,
 }: ViewToolbarProps) {
   const {comparing, renderer, mode} = p
   const features = props.features
   const on = (name: Exclude<keyof ProjectionFeatures, 'modes'>) => featureOn(features, name)
+  const showFullscreen = on('fullscreen') && fullscreenAllowed(document)
   // The scope beside the mode: which part of the comparison, as the mode is how its revisions relate.
   const showScope = comparing && p.changesScope && on('changesOnly')
   const row = useRef<HTMLDivElement>(null)
@@ -86,7 +92,7 @@ export function ViewToolbar({
         ...(showVaried ? (['varied'] as const) : []),
         ...(showZoom ? (['zoom'] as const) : []),
         ...(on('info') ? (['info'] as const) : []),
-        ...(on('fullscreen') ? (['fullscreen'] as const) : []),
+        ...(showFullscreen ? (['fullscreen'] as const) : []),
         ...(on('search') ? (['filter'] as const) : []),
       ],
     },
@@ -108,11 +114,11 @@ export function ViewToolbar({
     />
   )
   const settings = hasSettings(p, features, showAs) && <SettingsMenu projection={p} features={features} showAs={showAs} />
-  const info = on('info') && <InfoButton projection={p} comparator={props.comparator} diagnostics={props.diagnostics} />
+  const info = on('info') && <InfoButton projection={p} comparator={props.comparator} diagnostics={props.diagnostics} notices={notices} />
   const fullscreenState = useViewFullscreen(root)
   // The filter's open state outlives the toolbar's re-plans, which move the Filter block.
   const [filterOpen, setFilterOpen] = useState(false)
-  const fullscreen = on('fullscreen') && <FullscreenButton target={root} fullscreen={fullscreenState} />
+  const fullscreen = showFullscreen && <FullscreenButton target={root} fullscreen={fullscreenState} />
   const playback = showPlayback && (
     <div data-toolbar-region="playback" data-fit="row" className="ph-toolbar-playback pj:flex pj:min-w-0 pj:flex-1">
       <Playback

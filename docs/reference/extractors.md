@@ -27,6 +27,7 @@ timeout that applies.
 | [`go-request-flows`](#go-request-flows) | `architecture/v0` | `architecture` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`swift-public-api`](#swift-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`python-public-api`](#python-public-api) | `api/v0` | `api` | No (`none`) |
+| [`php-public-api`](#php-public-api) | `api/v0` | `api` | No (`none`) |
 | [`cargo-dependencies`](#cargo-dependencies) | `graph/v0` | `dependencies` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`swift-package-dependencies`](#swift-package-dependencies) | `graph/v0` | `dependencies` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`xcode-modules`](#xcode-modules) | `graph/v0` | `dependencies` | No (`none`) |
@@ -39,6 +40,7 @@ timeout that applies.
 | [`terraform-infrastructure`](#terraform-infrastructure) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`terraform-modules`](#terraform-modules) | `architecture/v0` | `infrastructure` | No (`none`) |
 | [`azure-what-if`](#azure-what-if) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`kubernetes-resources`](#kubernetes-resources) | `architecture/v0` | `infrastructure` | No (`none`) |
 | [`aspire-app-model`](#aspire-app-model) | `architecture/v0` | `architecture` | No (`none`) |
 | [`github-actions-jobs`](#github-actions-jobs) | `dag/v0` | `github-actions` | No (`none`) |
 | [`github-agentic-workflows`](#github-agentic-workflows) | `architecture/v0` | `agentic-workflows` | No (`none`) |
@@ -59,8 +61,12 @@ timeout that applies.
 | [`rails-routes`](#rails-routes) | `api/v0` | `api` | No (`none`) |
 | [`ecto-schema`](#ecto-schema) | `database/v0` | `database` | No (`none`) |
 | [`phoenix-routes`](#phoenix-routes) | `api/v0` | `api` | No (`none`) |
+| [`laravel-schema`](#laravel-schema) | `database/v0` | `database` | No (`none`) |
+| [`laravel-routes`](#laravel-routes) | `api/v0` | `api` | No (`none`) |
 | [`go-orm-schema`](#go-orm-schema) | `database/v0` | `database` | No (`none`) |
+| [`sql-schema`](#sql-schema) | `database/v0` | `database` | No (`none`) |
 | [`openapi-spec`](#openapi-spec) | `api/v0` | `api` | No (`none`) |
+| [`graphql-schema`](#graphql-schema) | `api/v0` | `api` | No (`none`) |
 | [`renderer-scenarios`](#renderer-scenarios) | `graph/v0` | `gallery` | No (`none`) |
 | [`scip-file-references`](#scip-file-references) | `graph/v0` | `graph` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`command-output`](#command-output) | `graph/v0` | `text-diff` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
@@ -339,6 +345,31 @@ A definition to start from:
   "id": "python-public-api",
   "renderer": "api",
   "title": "Python public API"
+}
+```
+
+## `php-public-api`
+
+**PHP public API.** A Composer package's public namespaces, classes, interfaces, traits, enums, functions and constants, parsed without running PHP. See [its page](../builtins/extractors/php-public-api.md).
+
+- Schema: `api/v0`
+- Default renderer: `api`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `namespaces` | Namespaces to read (`Acme\\Ledger`), each with the namespaces inside it; default every namespace the package autoloads. |
+| `root` | The package's directory, holding composer.json, relative to the repository; default the root. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "php-public-api",
+  "id": "php-public-api",
+  "renderer": "api",
+  "title": "PHP public API"
 }
 ```
 
@@ -742,6 +773,33 @@ A definition to start from:
   },
   "renderer": "infrastructure",
   "title": "Azure infrastructure"
+}
+```
+
+## `kubernetes-resources`
+
+**Kubernetes resources.** The objects a repository's Kubernetes manifests declare, by namespace, and the references between them (Ingresses, Services, workloads, configuration, autoscalers and role bindings), read from plain or committed rendered YAML. See [its page](../builtins/extractors/kubernetes-resources.md).
+
+- Schema: `architecture/v0`
+- Default renderer: `infrastructure`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `exclude` | Array of globs to skip. |
+| `namespace` | Namespace of the objects that name none; custom resources are left without one. |
+| `paths` | Array of globs selecting the manifests to read; default every .yaml and .yml file. Files without Kubernetes objects, and Helm charts' templates, are skipped. |
+| `renderedManifestsPath` | A committed file of rendered manifests (helm template or kustomize build output) to read instead of paths. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "kubernetes-resources",
+  "id": "kubernetes-resources",
+  "renderer": "infrastructure",
+  "title": "Kubernetes resources"
 }
 ```
 
@@ -1363,6 +1421,56 @@ A definition to start from:
 }
 ```
 
+## `laravel-schema`
+
+**Laravel schema.** The tables a Laravel application's migrations build: columns, keys, indexes and foreign keys. See [its page](../builtins/extractors/laravel-schema.md).
+
+- Schema: `database/v0`
+- Default renderer: `database`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `application` | The Laravel application's directory; otherwise every application whose composer.json requires laravel/framework. |
+| `dump` | The schema dump to start from; default the application's database/schema/<connection>-schema.sql. |
+| `paths` | More migration directories, as a service provider's loadMigrationsFrom adds them. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "laravel-schema",
+  "id": "laravel-schema",
+  "renderer": "database",
+  "title": "Laravel schema"
+}
+```
+
+## `laravel-routes`
+
+**Laravel routes.** A Laravel application's routes: each route's verbs, path, controller action, name and middleware. See [its page](../builtins/extractors/laravel-routes.md).
+
+- Schema: `api/v0`
+- Default renderer: `api`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `application` | The Laravel application's directory; otherwise every application whose composer.json requires laravel/framework. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "laravel-routes",
+  "id": "laravel-routes",
+  "renderer": "api",
+  "title": "Laravel routes"
+}
+```
+
 ## `go-orm-schema`
 
 **Go ORM schema.** Tables, columns, keys and indexes of the xorm and GORM models a Go application registers, read from their struct tags. See [its page](../builtins/extractors/go-orm-schema.md).
@@ -1386,6 +1494,34 @@ A definition to start from:
   "id": "go-orm-schema",
   "renderer": "database",
   "title": "Go ORM schema"
+}
+```
+
+## `sql-schema`
+
+**SQL schema.** The tables a schema written in SQL declares, or its migrations build: columns, keys, indexes, checks, foreign keys, views and enums. See [its page](../builtins/extractors/sql-schema.md).
+
+- Schema: `database/v0`
+- Default renderer: `database`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `dialect` | postgresql, mysql, sqlite, sqlserver or oracle; otherwise sqlc's engine, or detected from the files' syntax. |
+| `exclude` | Globs of more table names to leave out, beside the migration tools' bookkeeping tables. |
+| `layout` | How the migrations are named and run: flyway, golang-migrate, dbmate, goose, liquibase, atlas, dbup or numbered; otherwise detected from the files. |
+| `migrations` | Migration directories to replay in order; otherwise the repository's one migrations or migration directory. |
+| `schema` | Schema files to read, or globs of them; otherwise an SSDT project's files, or the repository's one schema.sql when it has no migration directory. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "sql-schema",
+  "id": "sql-schema",
+  "renderer": "database",
+  "title": "SQL schema"
 }
 ```
 
@@ -1414,6 +1550,32 @@ A definition to start from:
   },
   "renderer": "api",
   "title": "OpenAPI"
+}
+```
+
+## `graphql-schema`
+
+**GraphQL schema.** The types, fields, arguments, enum values and directives a GraphQL schema declares, read from its committed SDL files, extensions folded in. See [its page](../builtins/extractors/graphql-schema.md).
+
+- Schema: `api/v0`
+- Default renderer: `api`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `exclude` | Array of globs to skip. |
+| `paths` | Array of globs selecting the SDL files that make up the schema; default every .graphql, .graphqls and .gql file. Files with only operations or fragments are skipped. |
+
+A definition to start from:
+
+```json
+{
+  "comparator": "api-compatibility",
+  "extractor": "graphql-schema",
+  "id": "graphql-schema",
+  "renderer": "api",
+  "title": "GraphQL schema"
 }
 ```
 

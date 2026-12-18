@@ -1,0 +1,169 @@
+{
+  "changes": [
+    {
+      "after": [
+        "directive:tag"
+      ],
+      "before": [
+        "directive:tag"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "directive:tag",
+      "status": "modified",
+      "summary": "Additive: Can now be used on `OBJECT`; Can now be used on `FIELD_DEFINITION`."
+    },
+    {
+      "after": [
+        "schema"
+      ],
+      "before": [
+        "schema"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "schema",
+      "status": "modified",
+      "summary": "Breaking: Its query root type, `Query`, was removed; every query fails."
+    },
+    {
+      "after": [
+        "schema:admin"
+      ],
+      "before": [
+        "schema:admin"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "schema:admin",
+      "status": "modified",
+      "summary": "Additive: Now has a query root type, `Admin`."
+    },
+    {
+      "after": [],
+      "before": [
+        "schema:old"
+      ],
+      "collection": "entities",
+      "correspondence": "none",
+      "id": "schema:old",
+      "status": "removed",
+      "summary": "Breaking: `old` was removed."
+    },
+    {
+      "after": [
+        "type:Result"
+      ],
+      "before": [
+        "type:Result"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "type:Result",
+      "status": "modified",
+      "summary": "Breaking: `A` was removed from the union; fragments on it no longer match; `B` was removed from the union; fragments on it no longer match."
+    }
+  ],
+  "metadata": {
+    "compatibility": {
+      "changes": {
+        "directive:tag": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Can now be used on `OBJECT`",
+              "rule": "directive-location-added"
+            },
+            {
+              "level": "additive",
+              "reason": "Can now be used on `FIELD_DEFINITION`",
+              "rule": "directive-location-added"
+            }
+          ],
+          "level": "additive",
+          "reason": "Can now be used on `OBJECT`; Can now be used on `FIELD_DEFINITION`"
+        },
+        "schema": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Its query root type, `Query`, was removed; every query fails",
+              "rule": "root-removed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Its query root type, `Query`, was removed; every query fails"
+        },
+        "schema:admin": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Now has a query root type, `Admin`",
+              "rule": "root-added"
+            }
+          ],
+          "level": "additive",
+          "reason": "Now has a query root type, `Admin`"
+        },
+        "schema:old": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "`old` was removed",
+              "rule": "removed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "`old` was removed"
+        },
+        "type:Result": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "`A` was removed from the union; fragments on it no longer match",
+              "rule": "TYPE_REMOVED_FROM_UNION"
+            },
+            {
+              "level": "breaking",
+              "reason": "`B` was removed from the union; fragments on it no longer match",
+              "rule": "TYPE_REMOVED_FROM_UNION"
+            }
+          ],
+          "level": "breaking",
+          "reason": "`A` was removed from the union; fragments on it no longer match; `B` was removed from the union; fragments on it no longer match"
+        }
+      },
+      "counts": {
+        "additive": 2,
+        "breaking": 3,
+        "compatible": 0,
+        "unknown": 0
+      },
+      "ecosystem": "graphql",
+      "notices": [],
+      "rules": "graphql-js findBreakingChanges, reproduced",
+      "version": 0
+    }
+  },
+  "order": {
+    "reverse": "mirror"
+  },
+  "protocolVersion": 0,
+  "steps": [
+    {
+      "changes": [
+        "schema:old"
+      ],
+      "kind": "remove"
+    },
+    {
+      "changes": [
+        "directive:tag",
+        "schema",
+        "schema:admin",
+        "type:Result"
+      ],
+      "kind": "restructure"
+    }
+  ]
+}

@@ -2,12 +2,13 @@
 // whether the pull request changed each projection (comment.mjs writes the comment command's comment). It compares
 // saved extractions only: CI runs project their own commits, and nothing here extracts or checks out the pull
 // request. No dependencies; Node 20 or later.
-import {builtinComparators} from '../builtin-comparators.generated.mjs'
+import {artifactContract} from '../artifact-contract.generated.mjs'
 import {pageSize} from '../github.mjs'
-import {artifactManifest, commitSha, markdownText} from '../lib.mjs'
+import {artifactManifest, commitSha, markdownText, snapshotNotes} from '../lib.mjs'
 import {compareTags} from '../release.mjs'
 
 export {artifactManifest, compareTags}
+export {comparatorFile} from '../artifact.mjs'
 /** The comparison's index, beside its images in the artifact the compare command uploads. */
 export const comparisonIndex = 'comparison.json'
 /** What resolve.mjs hands render.mjs, beside the two artifacts and the CLI. */
@@ -20,8 +21,11 @@ export const savedDocumentPath = /^projections\/[a-zA-Z0-9][\w.-]{0,99}\.json$/u
 export const maxArtifactBytes = 1024 * 1024 * 1024
 /** Pages of a base branch commit's push runs, of the compared run's workflow, read: there is one, but for re-runs. */
 export const baseRunPages = 1
-/** The most finished base runs a comparison records: every run on those pages. */
-export const maxBaseRuns = baseRunPages * pageSize
+/**
+ * The most finished base runs a comparison records: every run on those pages, of the base branch's push runs and of the
+ * pull request runs of the pull request below in a stack (stackedRuns).
+ */
+export const maxBaseRuns = 2 * baseRunPages * pageSize
 /**
  * Pages of open pull requests into the pushed branch a base branch run's completion reads, most recently updated first:
  * room for maxFanOut once those that don't merge into the pushed commit, or have no completed run at their head, are
@@ -38,11 +42,15 @@ export const maxCliOutput = 4 * 1024 * 1024
 export const maxChangeText = 4000
 /** The most bytes of one image the comment shows; a larger one stays in the artifact. */
 export const maxImageBytes = 10 * 1024 * 1024
+/**
+ * The most seconds the compare command spends recording animations (apng), about a second a recorded frame: none starts
+ * after it, so the comparison finishes with its stills well within the pull request workflow's 30-minute compare job.
+ */
+export const maxAnimationSeconds = 15 * 60
 /** The themes each changed projection is drawn in, the comment showing the reader's. */
 export const themes = ['light', 'dark']
 
-/** The artifact manifest versions the compare command reads: what the Action writes, and before it, version 0. */
-const artifactVersions = new Set([0, 1])
+const artifactVersions = new Set(artifactContract.versions)
 
 const releaseVersion = /^projections (\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]{1,50})?$/u
 
@@ -131,6 +139,26 @@ export function baseRuns(runs, {revision, branch, repository, workflowId}) {
     .toSorted((a, b) => Number(b.workflow_id === workflowId) - Number(a.workflow_id === workflowId) || b.id - a.id)
 }
 
+/**
+ * In a stack, where the base branch is the head of the pull request below (`number`): that pull request's runs that may
+ * have projected the base commit, newest first. Only pull_request runs of `workflowId` at `revision` from the base
+ * branch in this repository (never a fork's) that list `number` when they list any pull request. Whether one projected
+ * the base commit's files is for its merge commit's tree to say.
+ */
+export function stackedRuns(runs, {revision, branch, repository, workflowId, number}) {
+  return runs
+    .filter(
+      run =>
+        run.event === 'pull_request' &&
+        run.head_sha === revision &&
+        run.head_branch === branch &&
+        run.head_repository?.full_name === repository &&
+        run.workflow_id === workflowId &&
+        (!run.pull_requests?.length || run.pull_requests.some(value => value.number === number)),
+    )
+    .toSorted((a, b) => b.id - a.id)
+}
+
 /** The comparison's base: the base branch commit the merge commit merges into, its first parent; it must merge `head`. */
 export function mergeParents(commit, head) {
   const parents = (commit?.parents ?? []).map(parent => parent?.sha)
@@ -141,14 +169,17 @@ export function mergeParents(commit, head) {
 /**
  * What to do with a projection given its entries in the base and head manifests (either may be missing): `compare`
  * both extractions, draw the head alone (`draw: 'head'`), or only report it. `notable` projections keep the comment.
+ * `withheld`, in a stack, says its base extraction came from the pull request below's run and a push run might not
+ * have matched it: it would be compared, but isn't.
  */
-export function projectionPlan(base, head) {
+export function projectionPlan(base, head, withheld = false) {
   if (!head) return {status: 'removed', notable: true}
   // A failure is news unless the base failed too: a projection new in this pull request that fails is shown.
   if (head.status === 'error') return {status: 'failed', notable: base?.status !== 'error'}
   if (head.status === 'not-produced') return {status: 'not-produced', notable: false}
   if (!base) return {status: 'added', notable: true, draw: 'head'}
   if (base.status !== 'extracted') return {status: 'unavailable', notable: false}
+  if (withheld) return {status: 'withheld', notable: false}
   return {status: 'compare'}
 }
 
@@ -159,21 +190,10 @@ export function changeCounts(comparison) {
   return counts
 }
 
-/**
- * The custom comparator a saved extraction's definition compares with: its comparator file's path, as the definition
- * writes it, or undefined for the default or a built-in comparator. A string that is a built-in comparator's ID
- * (`"comparator": "api-compatibility"`) names a comparator that ships with the CLI, as the CLI reads it.
- */
-export function comparatorFile(document) {
-  const comparator = document?.provenance?.definition?.comparator
-  if (typeof comparator === 'string') return builtinComparators.includes(comparator) ? undefined : comparator
-  return typeof comparator?.file === 'string' ? comparator.file : undefined
-}
-
 /** The most bytes of a comparator file the compare command reads: every host's limit (docs/contracts/comparisons.md). */
-export const maxComparatorBytes = 1024 * 1024
+export const maxComparatorBytes = artifactContract.comparator.maxBytes
 /** The longest comparator file path, from the repository's root, the compare command reads: a definition's longest path. */
-const maxComparatorPath = 1024
+const maxComparatorPath = artifactContract.comparator.maxPathLength
 /** What a comparator file is named: `comparator.yaml`, or `<name>.comparator.yaml` (or `.yml`), as the schema says. */
 const comparatorName = /(?:^|[/.])comparator\.ya?ml$/u
 
@@ -184,7 +204,7 @@ const comparatorName = /(?:^|[/.])comparator\.ya?ml$/u
  * project (`working-directory`) names a file the repository's root doesn't have.
  */
 export function comparatorPath(file) {
-  if (typeof file !== 'string' || file.length > maxComparatorPath || /[\\\0]/u.test(file)) return undefined
+  if (typeof file !== 'string' || [...file].length > maxComparatorPath || /[\\\0]/u.test(file) || /^[A-Za-z]:/u.test(file)) return undefined
   const segments = file.split('/').filter(segment => segment !== '.')
   if (segments.some(segment => segment === '' || segment === '..')) return undefined
   const joined = segments.join('/')
@@ -207,11 +227,39 @@ export const redefined = message => /different projection definitions/u.test(mes
 
 /** Whether the comparison has anything to show: else the sticky comment is deleted. */
 export function notable(index) {
-  return Boolean(index.base?.missing) || index.projections.some(projection => projection.notable)
+  // A projection the pull request below's run supplied no comparable base for may have changed: the comment says so.
+  return Boolean(index.base?.missing) || index.projections.some(projection => projection.notable || projection.status === 'withheld')
 }
 
 /** A projection's interactive viewer, with html: `<id>.html`. */
 export const htmlName = id => `${id}.html`
+/** Where the compare command writes each projection's pull request artifact page, in the comparison directory. */
+export const prArtifactDirectory = 'pr-artifacts'
+/** A projection's pull request artifact page, in `prArtifactDirectory`. */
+export const prArtifactPath = id => `${prArtifactDirectory}/${id}.html`
+/** The largest artifact body GitHub accepts: 16 MiB (`422 body exceeds the size limit` above it). */
+export const maxPrArtifactBytes = 16 * 1024 * 1024
 
 /** A projection's image in the artifact and on the snapshots branch: a snapshot's own name. */
 export {snapshotName as imageName} from '../lib.mjs'
+
+/** A changed projection's animated image, with apng, in the artifact and on the snapshots branch. */
+export {animationName} from '../lib.mjs'
+
+/**
+ * Whether `files` (a projection's images, or its animations with apng) are absent, or a list whose every entry names a
+ * theme, its file at `name` and a SHA-256.
+ */
+export function listsImages(id, files, name) {
+  const valid = file => themes.includes(file?.theme) && file.path === name(id, file.theme) && /^[0-9a-f]{64}$/u.test(file.sha256 ?? '')
+  return files === undefined || (Array.isArray(files) && files.every(valid))
+}
+
+/** Adds the notes and warnings the CLI printed drawing `id` to `notes`, once each, warning of its warnings. */
+export function keepNotes(id, stderr, notes) {
+  for (const note of snapshotNotes(stderr)) {
+    if (note.severity === 'warning') console.log(annotation('warning', `Projection ${id}`, note.message))
+    // The sandbox is the runner's own business.
+    if (!/sandbox is off/u.test(note.message) && !notes.includes(note.message)) notes.push(note.message)
+  }
+}

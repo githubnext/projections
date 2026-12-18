@@ -25,8 +25,6 @@ import {
   artifactManifest,
   artifactPath,
   artifactProblems,
-  commentBody,
-  commentMarker,
   drawThemes,
   eventSubject,
   expectedDigest,
@@ -48,17 +46,10 @@ import {
   summaryMarkdown,
   writerProfile,
 } from '../src/lib.mjs'
-import {deprecationWarnings} from '../src/deprecated.mjs'
 import {maxWidthInput} from '../src/max-width.mjs'
-import {
-  deprecatedPublishNames,
-  deprecatedPublishOptions,
-  maxImageBytes,
-  publishTarget,
-  repositoryDirectory,
-  subjectProblem,
-} from '../src/publish-target.mjs'
+import {maxImageBytes, publishTarget, repositoryDirectory, subjectProblem} from '../src/publish-target.mjs'
 import {releaseSignerPattern} from '../src/release.mjs'
+import {removedInputErrors, removedInputs} from '../src/removed.mjs'
 import {executableOnPath} from '../src/tools.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -70,12 +61,12 @@ const cliVersion = existsSync(cli)
       .stdout.trim()
       .replace(/^projections /u, '')
   : JSON.parse(readFileSync(path.join(root, 'packages/cli/package.json'), 'utf8')).version
-// The manifest the Action writes is version 1's, which refers to version 0's shared definitions.
+// The current manifest refers to earlier versions' shared definitions.
 const artifactSchemas = new Ajv2020({strict: true, strictTuples: false})
-for (const version of [0, 1]) {
+for (const version of [0, 1, 2]) {
   artifactSchemas.addSchema(JSON.parse(readFileSync(path.join(root, `packages/schemas/schemas/artifact/v${version}.json`), 'utf8')))
 }
-const validateManifest = artifactSchemas.getSchema('https://schemas.projections.githubnext.com/artifact/v1.json')
+const validateManifest = artifactSchemas.getSchema('https://schemas.projections.githubnext.com/artifact/v2.json')
 const validateVerification = new Ajv2020({strict: true, strictTuples: false}).compile(
   JSON.parse(readFileSync(path.join(root, 'packages/schemas/schemas/verification/v0.json'), 'utf8')),
 )
@@ -317,7 +308,7 @@ test('events: a pull request projects the checked-out merge commit, a push its c
   )
 })
 
-test('a batch splits into one verified document per projection, error items keep bounded diagnostics, and the comment summarizes them', () => {
+test('a batch splits into one verified document per projection, error items keep bounded diagnostics, and the summary summarizes them', () => {
   const subject = {kind: 'pull-request', number: 7, base: repeatedSha('a'), head: repeatedSha('b'), revision: repeatedSha('e')}
   const extraction = {format: 'projections.extraction', version: 0, projection: {id: 'services', title: 'Services'}}
   const batch = {
@@ -386,8 +377,7 @@ test('a batch splits into one verified document per projection, error items keep
   const documents = new Map(
     [...files].filter(([file]) => file !== artifactManifest).map(([file, bytes]) => [file.slice(12, -5), JSON.parse(bytes)]),
   )
-  const body = commentBody(manifest, documents)
-  assert.ok(body.startsWith(commentMarker))
+  const body = summaryMarkdown(manifest, documents)
   assert.match(body, /Projected \x60eeeeeee\x60 \(the merge commit of pull request #7\): 1 extracted, 1 failed, 1 not produced\./u)
   assert.match(body, /\| \x60api-usage\x60 \| Not produced \|/u)
   assert.match(body, /<strong>Feature flags<\/strong> \(<code>flags<\/code>\): failed/u)
@@ -402,11 +392,11 @@ test('a batch splits into one verified document per projection, error items keep
   // A hosted view is linked only when one is configured.
   assert.doesNotMatch(body, /https?:\/\//u)
   assert.match(
-    commentBody(manifest, documents, {hostedUrl: 'https://projections.example/'}),
+    summaryMarkdown(manifest, documents, {hostedUrl: 'https://projections.example/'}),
     /\[View them on projections\.example\]\(https:\/\/projections\.example\/octo-org\/delivery\/pull\/7\)/u,
   )
   // eslint-disable-next-line no-script-url -- The script URL is the input the test refuses.
-  assert.throws(() => commentBody(manifest, documents, {hostedUrl: 'javascript:alert(1)'}), /http\(s\) origin/u)
+  assert.throws(() => summaryMarkdown(manifest, documents, {hostedUrl: 'javascript:alert(1)'}), /http\(s\) origin/u)
 
   // A push says which ref, and compares with the commit's parent.
   const push = {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')}
@@ -436,6 +426,35 @@ const splitOptions = {
   trust: false,
 }
 
+test('shared custom comparators are stored once and counted against both destination limits', () => {
+  const batch = verifiedBatch(['one', 'two'])
+  const resolved = 'nested/shared.comparator.yaml'
+  const bytes = Buffer.from('version: 0\n')
+  for (const item of batch.results) {
+    item.extraction.provenance = {definition: {comparator: '../shared.comparator.yaml'}}
+    item.comparator = {path: resolved, project: 'nested/app', rules: bytes.toString('base64')}
+  }
+  const {manifest, files} = splitBatch(batch, splitOptions)
+  assert.ok(validateManifest(manifest), JSON.stringify(validateManifest.errors))
+  assert.deepEqual(manifest.comparators, [{path: resolved, sha256: sha256(bytes), bytes: bytes.length}])
+  assert.equal(manifest.project, 'nested/app')
+  assert.deepEqual(
+    manifest.projections.map(entry => entry.comparator),
+    [resolved, resolved],
+  )
+  assert.deepEqual(files.get(`comparators/${sha256(bytes)}.yaml`), bytes)
+  assert.equal(files.size, 6)
+  const total = [...files.values()].reduce((sum, file) => sum + file.length, 0)
+  for (const limits of [{files: 5}, {totalBytes: total - 1}]) {
+    assert.throws(
+      () => splitBatch(batch, {...splitOptions, profile: {name: 'small', limits: {...writerProfile, ...limits}}}),
+      /exceeds the artifact profile/u,
+    )
+  }
+  for (const item of batch.results) delete item.comparator
+  assert.equal(splitBatch(batch, splitOptions).manifest.version, 1)
+})
+
 test("every document has its role's own path, whatever the IDs, in either order, within the manifest grammar", () => {
   const long = ['x'.repeat(87), 'y'.repeat(88), 'z'.repeat(100)]
   for (const ids of [
@@ -444,7 +463,7 @@ test("every document has its role's own path, whatever the IDs, in either order,
   ]) {
     const {manifest, files} = splitBatch(verifiedBatch(ids), splitOptions)
     assert.equal(validateManifest(manifest), true, JSON.stringify(validateManifest.errors))
-    assert.equal(manifest.version, 1)
+    assert.equal(manifest.version, 2)
     // A manifest and two documents per projection, none replacing another.
     assert.equal(files.size, 1 + ids.length * 2)
     for (const entry of manifest.projections) {
@@ -1653,8 +1672,11 @@ test('action.yml passes inputs through the environment, pins its actions and kee
   )
   assert.doesNotMatch(JSON.stringify(collectStep.env), /COMPARE|BASE_ARTIFACT/u)
   assert.equal(action.outputs['not-produced'].value, '${{ steps.collect.outputs.not-produced }}')
-  const comment = action.runs.steps.find(step => step.run?.includes('comment.mjs'))
-  assert.match(comment.if, /^inputs\.comment == 'true' && /u)
+  // The project command neither comments nor commits: the comment and publish commands do.
+  assert.equal(
+    action.runs.steps.some(step => /\/(?:comment|publish)\.mjs/u.test(step.run ?? '')),
+    false,
+  )
   // Neither extraction nor rendering (which runs renderer code in a browser) sees a token.
   for (const id of ['collect', 'snapshots']) {
     const step = action.runs.steps.find(candidate => candidate.id === id)
@@ -1664,16 +1686,15 @@ test('action.yml passes inputs through the environment, pins its actions and kee
     )
   }
   assert.equal(action.inputs.snapshots.default, '')
-  assert.equal(action.inputs['snapshots-commit'].default, 'false')
-  assert.equal(action.inputs['snapshots-branch'].default, '')
-  // The summary and comment read saved documents only, and link a hosted view only when one is configured.
+  for (const {input} of removedInputs) assert.equal(action.inputs[input], undefined, input)
+  assert.equal(action.outputs['snapshots-commit'], undefined)
+  // The summary reads saved documents only, and links a hosted view only when one is configured.
   const summary = action.runs.steps.find(step => step.id === 'summary')
   assert.equal(
     Object.keys(summary.env).some(name => /TOKEN/u.test(name)),
     false,
   )
   assert.equal(action.inputs.summary.default, 'true')
-  assert.equal(action.inputs.comment.default, 'false')
   assert.equal(action.inputs['hosted-url'].default, '')
   assert.doesNotMatch(action.description, /githubnext\.com/u)
   // Snapshots go to their own artifact, so the artifact holds only the files its manifest lists.
@@ -1830,17 +1851,7 @@ test('snapshots: listed IDs, file names, what each projection renders, and where
   for (const name of ['main', 'feature', '-x', 'a..b', 'a.lock', 'a b']) {
     assert.throws(() => publishTarget(pull, pullEvent, {...inputs, branch: name}, 'octo-org/delivery'), /^Error: branch /u)
   }
-  // The Action's deprecated inputs keep their behaviour, and their names, until they are removed.
-  const deprecated = {commit: true, path: 'docs', branch: 'projections-snapshots', message: ''}
-  assert.deepEqual(deprecatedPublishOptions(push, deprecated), {branch: '', path: 'docs', message: ''})
-  assert.match(deprecatedPublishOptions(push, {...deprecated, commit: false}).reason, /snapshots-commit/u)
-  assert.deepEqual(deprecatedPublishOptions(pull, deprecated), {branch: 'projections-snapshots', path: 'docs', message: ''})
-  assert.match(deprecatedPublishOptions(pull, {...deprecated, branch: ''}).reason, /snapshots-branch/u)
-  assert.throws(
-    () => publishTarget(pull, pullEvent, {...inputs, branch: 'main'}, 'o/r', deprecatedPublishNames),
-    /^Error: snapshots-branch /u,
-  )
-  assert.throws(() => publishTarget(push, event, {...inputs, path: '../x'}, 'o/r', deprecatedPublishNames), /^Error: snapshots-path /u)
+  assert.throws(() => publishTarget(push, event, {...inputs, path: '../x'}, 'o/r'), /^Error: path /u)
   // Git's own blob ID.
   const bytes = Buffer.from('snapshot\n')
   const directory = mkdtempSync(path.join(tmpdir(), 'projections-blob-'))
@@ -1848,7 +1859,7 @@ test('snapshots: listed IDs, file names, what each projection renders, and where
   assert.equal(gitBlobSha(bytes), git(directory, 'hash-object', 'file'))
 })
 
-test('the pull request comment shows each projection snapshot, theme-aware, or links the snapshots artifact', () => {
+test('the summary links the snapshots artifact, naming the projections it has snapshots of', () => {
   const manifest = {
     repository: {owner: 'octo-org', name: 'delivery'},
     subject: {kind: 'pull-request', number: 7, base: repeatedSha('a'), head: repeatedSha('b'), revision: repeatedSha('e')},
@@ -1861,24 +1872,13 @@ test('the pull request comment shows each projection snapshot, theme-aware, or l
   }
   const snapshots = ['files', 'routes'].flatMap(id => ['light', 'dark'].map(theme => ({id, theme, path: snapshotName(id, theme)})))
   const index = {snapshots}
-  const images = Object.fromEntries(
-    snapshots.map(file => [file.path, `https://github.com/octo-org/delivery/raw/${repeatedSha('f')}/pull/7/${file.path}`]),
-  )
-  const body = commentBody(manifest, new Map(), {snapshots: {index, images, artifactUrl: 'https://example.invalid/artifact'}})
-  assert.match(body, /#### Snapshots/u)
-  assert.match(
-    body,
-    /\*\*\x60files\x60\*\*\n\n<picture><source media="\(prefers-color-scheme: dark\)" srcset="[^"]+\/pull\/7\/files\.dark\.png"><img src="[^"]+\/pull\/7\/files\.light\.png" alt="files" width="420"><\/picture>/u,
-  )
-  assert.match(body, /\*\*\x60routes\x60\*\*\n\n<picture>/u)
-  assert.doesNotMatch(body, /Before|After|snapshots artifact/u)
-  const linked = commentBody(manifest, new Map(), {snapshots: {index, artifactUrl: 'https://example.invalid/artifact'}})
+  const linked = summaryMarkdown(manifest, new Map(), {snapshots: {index, artifactUrl: 'https://example.invalid/artifact'}})
   assert.match(
     linked,
     /Snapshots of \x60files\x60, \x60routes\x60 are in the \[snapshots artifact\]\(https:\/\/example\.invalid\/artifact\)\./u,
   )
   assert.doesNotMatch(linked, /<picture>/u)
-  assert.equal(commentBody(manifest, new Map(), {snapshots: {index}}), commentBody(manifest, new Map()))
+  assert.equal(summaryMarkdown(manifest, new Map(), {snapshots: {index}}), summaryMarkdown(manifest, new Map()))
 })
 
 test('the snapshot script renders the projected commit with the real CLI', t => {
@@ -2271,40 +2271,43 @@ test('when a base branch run triggered the comparison, publish takes the compare
   }
 })
 
-test("the Action's deprecated snapshots inputs keep their behaviour until they are removed, and name what replaces them", async () => {
-  const revision = repeatedSha('d')
-  const api = await fakeGitHub({branches: {main: revision}})
-  try {
-    const push = snapshotDirectory({kind: 'push', ref: 'refs/heads/main', revision}, [['files.light.png', 'light']])
-    const event = {repository: {default_branch: 'main'}}
-    // snapshots-branch never redirects a push: snapshots-commit commits it to the default branch, as before.
-    const deprecated = {
-      INPUT_SNAPSHOTS_COMMIT: 'true',
-      INPUT_SNAPSHOTS_PATH: 'docs/snapshots',
-      INPUT_SNAPSHOTS_COMMIT_MESSAGE: 'Snapshots',
-      INPUT_SNAPSHOTS_BRANCH: 'projections-snapshots',
-    }
-    const committed = await publish(api, push, event, deprecated)
-    assert.equal(committed.status, 0, committed.stderr)
-    assert.deepEqual([...api.trees.get(api.commits.get(api.refs.get('main')).tree).keys()], ['docs/snapshots/files.light.png'])
-    assert.equal(api.commits.get(api.refs.get('main')).message, 'Snapshots')
-    assert.equal(api.refs.get('projections-snapshots'), undefined)
-    const off = await publish(api, push, event, {...deprecated, INPUT_SNAPSHOTS_COMMIT: 'false'})
-    assert.match(off.stdout, /snapshots-commit is not true/u)
-  } finally {
-    api.close()
-  }
-  assert.deepEqual(deprecationWarnings({}), [])
-  assert.deepEqual(deprecationWarnings({'snapshots-commit': 'false', 'snapshots-branch': ''}), [])
-  const [warning, ...more] = deprecationWarnings({
+/** Runs the project command's removed-inputs step with `inputs`, its environment as action.yml sets it. */
+function removedInputsStep(inputs) {
+  return spawnSync(process.execPath, [fileURLToPath(new URL('../src/removed-inputs.mjs', import.meta.url))], {
+    encoding: 'utf8',
+    env: {PATH: process.env.PATH, ...inputs},
+  })
+}
+
+test("the Action's removed inputs fail the step, naming what replaces them, with their values carried over", async () => {
+  // A removed input a workflow doesn't set reads as empty, and the step passes without a word.
+  const none = removedInputsStep({INPUT_COMMENT: '', INPUT_SNAPSHOTS_COMMIT: '', INPUT_ARTIFACT_NAME: 'projections'})
+  assert.equal(none.status, 0, none.stderr)
+  assert.equal(none.stdout, '')
+  const failed = removedInputsStep({INPUT_COMMENT: 'true', INPUT_SNAPSHOTS_COMMIT: 'true', INPUT_ARTIFACT_NAME: 'projections'})
+  assert.equal(failed.status, 1)
+  assert.equal(failed.stdout.trim().split('\n').length, 2, failed.stdout)
+  assert.match(failed.stdout, /^::error title=Projections: removed input::comment was removed from the Projections Action in 0\.8\.0/mu)
+  assert.match(failed.stdout, /^::error title=Projections: removed input::snapshots-commit was removed/mu)
+
+  assert.deepEqual(removedInputErrors({}), [])
+  assert.deepEqual(removedInputErrors({'snapshots-commit': '', 'snapshots-branch': ''}), [])
+  const clean = value => value.replaceAll('%0A', '\n').replaceAll('%25', '%')
+  const [error, ...more] = removedInputErrors({
     'snapshots-commit': 'true',
     'snapshots-path': 'docs/100%',
     'snapshots-branch': 'projections-snapshots',
   })
   assert.deepEqual(more, [])
-  const text = warning.replaceAll('%0A', '\n').replaceAll('%25', '%')
-  assert.match(text, /^::warning title=Projections: deprecated input::snapshots-commit, snapshots-path, snapshots-branch are deprecated/u)
-  assert.match(text, /docs\/setup\/ci\.md#publishing-snapshots/u)
+  const text = clean(error)
+  assert.match(
+    text,
+    /^::error title=Projections: removed input::snapshots-commit, snapshots-path, snapshots-branch were removed from the Projections Action in 0\.8\.0/u,
+  )
+  assert.match(
+    text,
+    /Remove them from the step, and use githubnext\/projections\/publish@v0 .*\(docs\/setup\/ci\.md#publishing-snapshots\)/u,
+  )
   // The example job carries the workflow's values over, quoted where YAML would read them otherwise.
   const {parse} = await import('yaml')
   const job = parse(text.slice(text.indexOf('publish:')))
@@ -2314,10 +2317,9 @@ test("the Action's deprecated snapshots inputs keep their behaviour until they a
     {if: "github.event_name == 'push'", uses: 'githubnext/projections/publish@v0', with: {path: 'docs/100%'}},
     {if: "github.event_name == 'pull_request'", uses: 'githubnext/projections/publish@v0', with: {branch: 'projections-snapshots'}},
   ])
-  const clean = value => value.replaceAll('%0A', '\n').replaceAll('%25', '%')
-  const steps = values => parse(clean(deprecationWarnings(values)[0]).split('\n\n')[1] ?? '')?.publish?.steps
+  const steps = (values, artifact) => parse(clean(removedInputErrors(values, artifact)[0]).split('\n\n')[1] ?? '')?.publish?.steps
   // Values YAML would read as numbers stay strings, and a renamed artifact's snapshots are the ones downloaded.
-  assert.deepEqual(steps({'snapshots-commit': 'true', 'snapshots-path': '1e3', 'artifact-name': 'architecture'}), [
+  assert.deepEqual(steps({'snapshots-commit': 'true', 'snapshots-path': '1e3'}, 'architecture'), [
     {
       if: "github.event_name == 'push'",
       uses: 'githubnext/projections/publish@v0',
@@ -2328,17 +2330,22 @@ test("the Action's deprecated snapshots inputs keep their behaviour until they a
   assert.deepEqual(steps({'snapshots-path': 'docs', 'snapshots-branch': 'images'}), [
     {if: "github.event_name == 'pull_request'", uses: 'githubnext/projections/publish@v0', with: {branch: 'images'}},
   ])
-  const [inert] = deprecationWarnings({'snapshots-path': 'docs'})
-  assert.match(clean(inert), /snapshots-path is deprecated .* Without snapshots-commit, it does nothing: remove it\.$/u)
+  // An input set to what did nothing still fails, so no removed input lingers in a workflow.
+  const [inert] = removedInputErrors({'snapshots-path': 'docs'})
+  assert.match(clean(inert), /snapshots-path was removed .* It did nothing as set, even before: remove it from the step\.$/u)
+  const [off] = removedInputErrors({comment: 'false'})
+  assert.match(clean(off), /::comment was removed .* It did nothing as set, even before: remove it from the step\.$/u)
   // The comment input's replacement is the pull request workflow, which compares with the base branch.
-  const [comment] = deprecationWarnings({comment: 'true'})
-  const commentText = comment.replaceAll('%0A', '\n').replaceAll('%25', '%')
-  assert.match(commentText, /::comment is deprecated .*githubnext\/projections\/comment@v0 through the pull request workflow/u)
+  const [comment] = removedInputErrors({comment: 'true'}, 'architecture')
+  const commentText = clean(comment)
+  assert.match(commentText, /::comment was removed .*githubnext\/projections\/comment@v0 through the pull request workflow/u)
+  assert.match(commentText, /\(docs\/setup\/pull-request-comments\.md\)/u)
   const workflow = parse(commentText.slice(commentText.indexOf('on:')))
   assert.deepEqual(workflow.on, {workflow_run: {workflows: ['Projections'], types: ['completed']}})
   assert.equal(workflow.jobs['pull-request'].uses, 'githubnext/projections/.github/workflows/pull-request.yml@v0')
   assert.deepEqual(workflow.jobs['pull-request'].permissions, {actions: 'read', contents: 'write', 'pull-requests': 'write'})
-  assert.equal(deprecationWarnings({comment: 'true', 'snapshots-commit': 'true'}).length, 2)
+  assert.deepEqual(workflow.jobs['pull-request'].with, {'artifact-name': 'architecture'})
+  assert.equal(removedInputErrors({comment: 'true', 'snapshots-commit': 'true'}).length, 2)
 })
 
 test("the Action's presence reading gives the engine's answer on the shared corpus", () => {
@@ -2636,9 +2643,9 @@ test('annotations and the summary say to record a moved exception, not remove it
   const annotations = verificationAnnotations(manifest, verifications)
   const rule = id => annotations.filter(line => line.includes(`title=Rule ${id} (services)`)).map(line => line.split('::').at(-1))
   assert.deepEqual(rule('ui-never-uses-db'), [
-    "\x60ui-dashboard\x60 depends \x60db\x60: the rule's \x60from\x60 never reaches the rule's \x60to\x60 (ui-never-uses-db).",
-    "\x60ui-reports\x60 depends \x60db\x60: the rule's \x60from\x60 never reaches the rule's \x60to\x60 (ui-never-uses-db). The entry at /rules/0/exceptions/1 matches but doesn't accept it: a relationship of the violation is outside the entry's \x60via\x60.",
-    "\x60ui-settings\x60 depends \x60db\x60: the rule's \x60from\x60 never reaches the rule's \x60to\x60 (ui-never-uses-db).",
+    '\x60ui-dashboard\x60 depends on \x60db\x60 directly (ui-never-uses-db). The UI reaches the database only through the API.',
+    "\x60ui-reports\x60 depends on \x60db\x60 directly (ui-never-uses-db). The UI reaches the database only through the API. The entry at /rules/0/exceptions/1 matches but doesn't accept it: a relationship of the violation is outside the entry's \x60via\x60.",
+    '\x60ui-settings\x60 depends on \x60db\x60 directly (ui-never-uses-db). The UI reaches the database only through the API.',
     'The exception at /rules/0/exceptions/2 matches no violation: the debt it recorded is gone, so remove it (projections enforce --record).',
     'The exception at /rules/0/exceptions/3 names items the extraction declares renamed (ui-old → ui-dashboard); projections enforce --record moves it, keeping its reason.',
   ])

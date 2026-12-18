@@ -130,11 +130,6 @@ export const lastBend = -2
 /** Points in a route that runs along a gutter lane: its two ends and the lane's two turns. */
 export const laneRoutePoints = 4
 
-// fading.ts
-
-/** A link drawn another way in the next stage fades out over this first share of the move and in over the same last share. */
-export const redrawFade = 0.35
-
 // link-geometry.ts
 
 /** Points closer than this are one: no straight piece is drawn between them. */
@@ -153,6 +148,14 @@ export const linkWeight = 1.5
 
 /** Columns past its loop a self link's arrowhead takes to the right of its card. */
 export const selfLoopClearance = 4
+
+// link-morph.ts
+
+/**
+ * Room along the axis, CSS px, a growing S needs before it bends: below it the S runs straight out of its end (the
+ * kit's `sTurn` draws no S in under 2), and its bend grows with its room beyond it.
+ */
+export const growingBendRoom = 4
 
 // measure.tsx
 

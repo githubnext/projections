@@ -2,6 +2,7 @@
 // view opens at and the dot grid behind the content.
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject} from 'react'
 import {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
+import {hostScrollEvent} from '@githubnext/projections-renderer-sdk/interactions'
 import {placedAttribute} from '../focus.js'
 import {
   clampZoom,
@@ -20,7 +21,8 @@ import {inputEvents, scrollKeys} from './scroll-input.js'
 import {useStageCover, useStageInsetTop} from './shell/frame.js'
 import {useControlActions} from './shell/mount.js'
 import type {RendererProps} from './shell/props.js'
-import {viewCentre} from '../constants.js'
+import {cssPrecision, wheelZoomScale, zoomPrecision} from '../constants.js'
+import {viewCentre} from '../constants/react.js'
 
 const topLeft: ScrollStart = {x: 0, y: 0}
 
@@ -29,9 +31,13 @@ const topLeft: ScrollStart = {x: 0, y: 0}
  * content's scale changes (fit, zoom, resize). While `opening` (the person has
  * neither zoomed nor scrolled), content that overflows stays at `start` (by
  * default its top left, where reading begins) rather than cut through the middle.
+ * The host scrolling it (revealing a selection, or mirroring another pane:
+ * `hostScrollEvent`) ends the opening as the person's own scrolling does, so a
+ * later render never puts the view back at `start` over what the host showed.
  * `onMove` is called when the person first scrolls, drags, taps or presses a
- * scroll key in content that overflows: the moment they start to pan.
- * Returns a function that keeps the view where its caller just scrolled it.
+ * scroll key in content that overflows, or the host scrolls it: the moment it
+ * starts to pan. Returns a function that keeps the view where its caller just
+ * scrolled it.
  */
 export function useScrollAnchor(
   scrollerRef: RefObject<HTMLElement | null>,
@@ -42,8 +48,8 @@ export function useScrollAnchor(
   clearCover = true,
 ): () => void {
   const center = useRef({x: viewCentre, y: viewCentre})
-  // Whether the person has scrolled: only their own input counts, never a scroll the browser makes (clamping the
-  // offset when the frame resizes) or the view's own placement.
+  // Whether the person (or the host) has scrolled: only their own input and the host's scrolls count, never a scroll the
+  // browser makes (clamping the offset when the frame resizes) or the view's own placement.
   const moved = useRef(false)
   // Under a host's cover, a view that opens scrolled keeps the band the cover takes clear (`stage-inset-top`), so its
   // first row opens below the cover rather than under it; it still pans under it.
@@ -95,7 +101,15 @@ export function useScrollAnchor(
       // Content in view has nothing to pan: a click on a fitted card keeps the view following the frame.
       if (element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1) current.current.onMove?.()
     }
+    // The host's scroll is told at once, before the browser's `scroll` event: a render between the two places the view
+    // from where the host left it, not from the middle it had before.
+    const onHostScroll = () => {
+      moved.current = true
+      center.current = middle(element)
+      current.current.onMove?.()
+    }
     element.addEventListener('scroll', onScroll, {passive: true})
+    element.addEventListener(hostScrollEvent, onHostScroll)
     for (const type of inputEvents) element.addEventListener(type, onInput, {passive: true})
     // While the view opens, a frame that settles to another size (a content-sized host answering the requested
     // height) keeps it at its start, rather than where the browser clamped it.
@@ -103,6 +117,7 @@ export function useScrollAnchor(
     observer.observe(element)
     return () => {
       element.removeEventListener('scroll', onScroll)
+      element.removeEventListener(hostScrollEvent, onHostScroll)
       for (const type of inputEvents) element.removeEventListener(type, onInput)
       observer.disconnect()
     }
@@ -148,7 +163,7 @@ export function useOpeningFloor(rootRef: RefObject<Element | null>, key: unknown
       if (size > 0 && size < smallest && drawnText(text)) smallest = size
     }
     // To a millionth, so measuring the same text again doesn't render again.
-    setScale(Number.isFinite(smallest) ? Math.round((openingFloorPx / smallest) * 1e6) / 1e6 : 0)
+    setScale(Number.isFinite(smallest) ? Math.round((openingFloorPx / smallest) * zoomPrecision) / zoomPrecision : 0)
   }, [rootRef, key])
   return scale
 }
@@ -213,7 +228,7 @@ export function useStageZoom(
     const onWheel = (event: globalThis.WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return
       event.preventDefault()
-      choose(stepZoom(current.current, Math.exp(-event.deltaY / 400), fitted.current))
+      choose(stepZoom(current.current, Math.exp(-event.deltaY / wheelZoomScale), fitted.current))
     }
     element.addEventListener('wheel', onWheel, {passive: false})
     return () => element.removeEventListener('wheel', onWheel)
@@ -273,7 +288,7 @@ function useDotGrid(scroller: RefObject<HTMLElement | null>, scale: number): voi
       const set = (name: string, value: string) => {
         if (element.style.getPropertyValue(name) !== value) element.style.setProperty(name, value)
       }
-      const px = (value: number) => `${Math.round(value * 1000) / 1000}px`
+      const px = (value: number) => `${Math.round(value * cssPrecision) / cssPrecision}px`
       set('--pk-grid-spacing', px(grid.spacing))
       // A tile's dot is at its centre: the tiles start half a spacing before each dot.
       set('--pk-grid-x', px(grid.x - grid.spacing / 2))

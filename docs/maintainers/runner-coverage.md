@@ -105,11 +105,13 @@ run on Linux and macOS.
 Linux, `ubuntu-latest, checks` (static checks, types, lint and the
 self-projection), `ubuntu-latest, Node` (the Node suites, installed proofs, the
 Action end to end and generated documentation) and `ubuntu-latest, Rust` (the
-Rust, native tool and Docker suites); on macOS, `macos-latest, Rust` and
-`macos-latest, Node` (everything else). `windows-integration` runs as two
-parallel jobs too: `browser` (the browser suites and the Action) and `VS Code`.
-This table describes what pushes to `main` and the nightly run cover; pull
-requests run only the jobs their changes reach
+Rust, native tool and Docker suites); on macOS, `macos-latest, Rust 1/2` and
+`macos-latest, Rust 2/2` (the Rust suites in two nextest slices) and
+`macos-latest, Node` (everything else). `windows` runs the Rust suites in two
+nextest slices too. `windows-integration` runs as two parallel jobs too:
+`browser` (the browser suites and the Action) and `VS Code`. This table
+describes what pushes to `main` and the nightly run cover; pull requests run
+only the jobs their changes reach
 ([what CI runs](../../CONTRIBUTING.md#what-ci-runs)). Browser suites run in full
 and sharded on Linux. On Windows, we run the full CLI browser suite (which
 exercises the CLI server and process handling) plus one renderer suite as a
@@ -207,6 +209,11 @@ but missing tools or broken native tests fail explicitly when enabled.
   locals, `dynamic` and `for` scopes, `depends_on`, `moved` renames, redaction
   of literal secrets and sensitive defaults, include and exclude globs, and
   parse errors; explore's choice between it and `terraform-infrastructure`.
+- `kubernetes-resources`: Golden extractions of a shop's manifests at two
+  revisions, covering Ingress, Service, workload, autoscaler and RBAC
+  references, namespaces, redaction of Secrets and literal secrets, lists,
+  repeated objects, retired API groups, chart templates, rendered manifests and
+  absence; explore's detection of manifests.
 - `terraform-infrastructure`: Real Terraform 1.14 and OpenTofu 1.12 plan and
   state JSON plus a production-like AWS change covering sensitive and unknown
   redaction (including unmarked copies of sensitive values), count and for_each
@@ -283,6 +290,43 @@ but missing tools or broken native tests fail explicitly when enabled.
   nesting, `live` routes and live sessions, `match :*`, `forward`,
   `alias: false`, plus unresolved library macros and computed paths, conditions,
   and other macros' blocks.
+- `laravel-routes`: Static route-file evaluation of a synthetic Laravel 11
+  helpdesk at two revisions, registered by `bootstrap/app.php`'s `withRouting`
+  (`web`, `api`, `health` and `then`), and a Laravel 10 application registered
+  by its `RouteServiceProvider` with an `Http\Kernel`, its route table checked
+  against `route:list`'s expansion rules: verbs, views and redirects, chained
+  and array groups with prefixes, names, middleware, controllers, namespaces,
+  domains and constraints, `require`d files, resources, API resources,
+  singletons, nesting, `shallow`, `only`, `except` and `middlewareFor`, a loop
+  over a literal list, conditions, the middleware groups, aliases and settings
+  configured, an unregistered route file, plus unresolved package routes and an
+  absent subject.
+- `laravel-schema`: Static migration replay of a synthetic Laravel 11 helpdesk
+  at two revisions and of an application squashed into a MySQL schema dump:
+  Blueprint columns with Laravel's default arguments, modifiers, `change()`,
+  `after()`, `foreignId()->constrained()`, `foreignIdFor`,
+  `foreign()->references()->on()`, morphs, composite keys, named indexes,
+  column, index and table renames and drops, `Schema::hasColumn` conditions, the
+  dump's tables with only later migrations applied, plus unresolved raw SQL and
+  dump statements, skipped row changes, applications found by
+  `laravel/framework` and an absent subject.
+- `sql-schema`: Static DDL replay of synthetic projects: golang-migrate
+  migrations of a PostgreSQL billing service at two revisions, Flyway migrations
+  of a MySQL catalog (versions in numeric order, a repeatable view, an ignored
+  undo file, `MODIFY`, `CHANGE` and `RENAME TABLE`), dbmate's up sections on
+  SQLite (`STRICT`, `WITHOUT ROWID`, a composite key), a hand-written PostgreSQL
+  `schema.sql` (identity and generated columns, enum types, partial and
+  expression indexes, another schema's table, views and a materialized view,
+  plus a skipped function and trigger), and goose migrations an sqlc
+  configuration names with its engine; Flyway migrations of a SQL Server CRM at
+  two revisions (`GO` batches, brackets, `IDENTITY`, `DEFAULT ... FOR`,
+  `sp_addextendedproperty` descriptions, a procedure's batch skipped whole);
+  Liquibase formatted SQL of an Oracle library at two revisions (identity,
+  `VARCHAR2`, `NUMBER`, `CLOB`, a sequence, a PL/SQL trigger to its `/`); an
+  SSDT project; constraint and index renames that share a name; plus Liquibase,
+  Atlas and DbUp directories, renames and drops that keys follow, bounded
+  diagnostics for unread statements, an untokenizable file, dialect assumptions,
+  several candidates and an absent subject.
 - `ecto-schema`: Static reading of a Phoenix storefront's Ecto schemas and
   migrations at two revisions: `__using__` defaults, binary IDs, composite and
   absent primary keys, `source:` columns, `Ecto.Enum`, `belongs_to` with
@@ -304,6 +348,12 @@ but missing tools or broken native tests fail explicitly when enabled.
   constraints, nullability, form and body parameters, security schemes and
   requirements, webhooks, shared `operationId`s, a missing document and
   unsupported versions; explore's detection by name or top-level version.
+- `graphql-schema`: Golden extractions of a storefront's schema split across
+  files at two revisions, beside a file of queries: every kind of type
+  definition, `extend type` across files, arguments with defaults, applied
+  directives and `@deprecated`, descriptions, repeated definitions, skipped
+  operations and syntax errors; a change of every kind the GraphQL compatibility
+  rules classify; explore's detection of schema files.
 - `django-migrations`: Static replay of a synthetic three-app project's
   migrations: dependency order across apps, `apps.py` labels, a squashed
   migration, renamed models and fields, a swappable user model (configured and
@@ -343,7 +393,7 @@ the public root:
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install -r packages/extractors/django-schema/helper/requirements.txt
+.venv/bin/python -m pip install -r packages/extractors/django-models/helper/requirements.txt
 PROJECTIONS_DJANGO_PYTHON="$PWD/.venv/bin/python" \
   cargo test -p projections-cli --test native_tools native_django
 ```

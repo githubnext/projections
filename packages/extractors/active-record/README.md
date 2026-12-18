@@ -24,14 +24,15 @@ fn main() -> std::process::ExitCode {
 
 It reads Ruby with [`ruby-support`](../ruby-support/README.md)'s reader (whose
 syntax types it re-exports: `Arg`, `Block`, `Call`, `Expr`, `Kind`, `Stmt`,
-`parse`, and `Inflections`), SQL with sqlparser, and uses the
-[Rust extractor SDK](../sdk/README.md). Add it from this repository at the
-release of the Projections that runs it:
+`parse`, and `Inflections`), SQL with [`sql-ddl`](../sql-ddl/README.md)
+(sqlparser), and uses the [Rust extractor SDK](../sdk/README.md). Add it from
+this repository at the release of the Projections that runs it:
 
 ```toml
 [dependencies]
 projections-extractor-active-record = { git = "https://github.com/githubnext/projections", tag = "v<version>" }
 projections-extractor-sdk = { git = "https://github.com/githubnext/projections", tag = "v<version>" }
+serde_json = "1"
 ```
 
 ## The core
@@ -40,7 +41,8 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   `Schema`: its `Table`s (and views), each with `Column`s and `Constraint`s, its
   `ForeignKey`s, its enums and extensions (`Named`), and the statements it
   `skipped`. `read_schema(path, source, inflections, dsl)` reads either format,
-  `db/structure.sql` with sqlparser.
+  `db/structure.sql` with `sql-ddl`, mapping its SQL types and defaults to the
+  Rails types and values `schema.rb` writes.
 - `Dsl` is the schema DSL: each top-level statement's `Declaration`, by name.
   `Dsl::active_record()` is Active Record's schema dumper's (`create_table`,
   `add_index`, `add_check_constraint`, `add_foreign_key`, `create_enum`,

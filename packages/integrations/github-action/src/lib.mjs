@@ -1,14 +1,23 @@
 // Pure helpers for the Projections GitHub Action. No dependencies; Node 20 or later.
 import {createHash} from 'node:crypto'
 import {join as joinPath} from 'node:path'
-import {artifactManifest, artifactPath, artifactProblems, artifactVersion, place, projectionId, writerProfile} from './artifact.mjs'
+import {
+  artifactManifest,
+  artifactPath,
+  artifactProblems,
+  artifactVersion,
+  comparatorCopy,
+  comparatorFile,
+  place,
+  projectionId,
+  writerProfile,
+} from './artifact.mjs'
 import {explainMaxWidth, maxWidthArguments} from './max-width.mjs'
 import {extractionPresence, extractionSize} from './presence.mjs'
 import {proseSpans} from './prose.mjs'
 import {verificationMarkdown, withVerification} from './verification.mjs'
 
 export {artifactManifest, artifactPath, artifactProblems, projectionId, readProfile, writerProfile} from './artifact.mjs'
-export const commentMarker = '<!-- projections:sticky-comment -->'
 export const commitSha = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
 /** The diagnostic the CLI reports when a definition's build outputs aren't on disk: nothing in this job produced them. */
 export const buildOutputsUnavailable = 'BUILD_OUTPUTS_UNAVAILABLE'
@@ -120,6 +129,12 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
   }
   const files = new Map()
   const projections = []
+  const comparators = new Map()
+  let project
+  // A pinned older CLI has no comparator bytes in its batch. Keep its whole artifact on the previous layout.
+  const legacy = batch.results.some(
+    item => item?.status === 'extracted' && comparatorFile(item.extraction) !== undefined && !item.comparator,
+  )
   for (const item of batch.results) {
     const id = item?.id
     if (typeof id !== 'string' || !projectionId.test(id) || projections.some(value => value.id === id)) {
@@ -142,14 +157,27 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
     const document = item.extraction
     if (document?.format !== 'projections.extraction') throw new Error(`Projection ${id} has status extracted but no extraction document`)
     const bytes = Buffer.from(`${JSON.stringify(document)}\n`)
+    const reference = {}
+    if (!legacy && item.comparator) {
+      const {path, rules} = item.comparator
+      project = item.comparator.project
+      const contents = Buffer.from(rules, 'base64')
+      const digest = sha256(contents)
+      const copy = comparatorCopy(digest)
+      if (comparators.has(path) && comparators.get(path).sha256 !== digest) throw new Error(`Conflicting comparator copies for ${path}`)
+      if (!files.has(copy)) place(files, copy, contents)
+      comparators.set(path, {path, sha256: digest, bytes: contents.length})
+      reference.comparator = path
+    }
     const path = artifactPath(id, 'extraction')
     place(files, path, bytes)
     const verification = withVerification(id, item, (file, contents) => place(files, file, contents))
-    projections.push({id, status: item.status, path, sha256: sha256(bytes), ...notices(item.notices), ...verification})
+    projections.push({id, status: item.status, path, sha256: sha256(bytes), ...reference, ...notices(item.notices), ...verification})
   }
   const manifest = {
     format: 'projections.artifact',
-    version: artifactVersion,
+    version: legacy ? 1 : artifactVersion,
+    ...(!legacy && {comparators: [...comparators.values()], ...(project && {project})}),
     protocolVersion: 0,
     producer: {cli: truncate(cli, 100), ...(action ? {action: truncate(action, 200)} : {})},
     repository: {provider: 'github', id: repository.id, owner: repository.owner, name: repository.name},
@@ -270,10 +298,9 @@ export function hostedLink(manifest, hostedUrl) {
 }
 
 /**
- * The run's projections in Markdown, for the job summary and the pull request comment: what was projected, a table
- * of results, then why each projection failed or wasn't produced, and how to compare them.
- * `documents` maps each projection ID to its document from the artifact. Details that don't fit `limit` bytes
- * are left out, with a note.
+ * The run's projections in Markdown, for the job summary: what was projected, a table of results, then why each
+ * projection failed or wasn't produced, and how to compare them. `documents` maps each projection ID to its document
+ * from the artifact. Details that don't fit `limit` bytes are left out, with a note.
  */
 /**
  * @param {any} manifest
@@ -354,11 +381,6 @@ export function summaryMarkdown(manifest, documents, options = {}) {
   return [...head, ...body, ...tail].join('\n')
 }
 
-/** The sticky pull request comment: the same summary, with any snapshots. */
-export function commentBody(manifest, documents, options = {}) {
-  return `${commentMarker}\n${summaryMarkdown(manifest, documents, {...options, limit: commentLimit - commentMarker.length - 1})}`
-}
-
 export const snapshotIndex = 'snapshots.json'
 export const maxSnapshots = 20
 export const snapshotThemes = ['light', 'dark']
@@ -407,6 +429,44 @@ export async function drawThemes(directory, id, run, {maxWidth} = {}) {
   return runs
 }
 
+/**
+ * An animated image's file name: `<id>.<theme>.animated.png`. It ends in `.png`, as an animated PNG may, so GitHub
+ * serves it as an image, and never names a still (`snapshotName`), whose theme comes last.
+ */
+export function animationName(id, theme) {
+  return `${id}.${theme}.animated.png`
+}
+
+/**
+ * Draws the playback of the comparison `id` in every theme (`snapshotThemes`) into `directory`, as one looping animated
+ * PNG each at its `animationName`, by calling `run` with the `show` options that say what to draw where: the CLI
+ * records one theme a run (`--apng FILE --theme THEME`), with the same `maxWidth` as `drawThemes`. A CLI from before
+ * `--apng` refuses it before doing anything (`predatesAnimation`), and the next theme isn't tried. Returns each run's
+ * `{theme, result}`.
+ * @param {string} directory
+ * @param {string} id
+ * @param {(drawing: string[]) => any} run
+ * @param {{maxWidth?: string}} [options]
+ */
+export async function drawAnimations(directory, id, run, {maxWidth} = {}) {
+  const sizing = maxWidthArguments(maxWidth)
+  const runs = []
+  for (const theme of snapshotThemes) {
+    const result = explainMaxWidth(await run(['--apng', joinPath(directory, animationName(id, theme)), '--theme', theme, ...sizing]))
+    runs.push({theme, result})
+    if (result.status !== 0) break
+  }
+  return runs
+}
+
+/** Whether a CLI run refused `--apng`, as a CLI from before it (0.7.0) does (see `drawAnimations`). */
+export function predatesAnimation(result) {
+  return result.status === 2 && /unexpected argument '--apng'/u.test(String(result.stderr ?? ''))
+}
+
+/** Whether a CLI run refused an option a newer CLI takes, `--theme light,dark` or `--apng`, before doing anything. */
+export const refusedOption = result => predatesBothThemes(result) || predatesAnimation(result)
+
 /** Whether a CLI run refused `--theme light,dark`, as a CLI from before it does (see `drawThemes`). */
 export function predatesBothThemes(result) {
   return result.status === 2 && /invalid value '[a-z,]+' for '--theme/u.test(String(result.stderr ?? ''))
@@ -447,35 +507,16 @@ export function gitBlobSha(bytes) {
   return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex')
 }
 
-const attribute = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-
-/** A light snapshot that switches to its dark one with the viewer's theme. */
-function picture(light, dark, alt) {
-  return `<picture>${dark ? `<source media="(prefers-color-scheme: dark)" srcset="${attribute(dark)}">` : ''}<img src="${attribute(light)}" alt="${attribute(alt)}" width="420"></picture>`
-}
-
 /**
- * The comment's snapshot section: one thumbnail of each projection of the projected commit, where their images were
- * published, else a link to the snapshots artifact.
+ * The summary's snapshot section: which projections of the projected commit have snapshots, linking the snapshots
+ * artifact.
  */
 /**
  * @param {any} index
- * @param {{images?: any, artifactUrl?: string}} [options]
+ * @param {{artifactUrl?: string}} [options]
  */
-export function snapshotSection(index, {images, artifactUrl} = {}) {
-  const files = index?.snapshots ?? []
-  const ids = [...new Set(files.map(file => file.id))]
-  if (!ids.length) return []
-  const url = name => images?.[name]
-  const published = files.every(file => url(file.path))
-  if (!published) {
-    return artifactUrl ? ['', `Snapshots of ${ids.map(id => `\`${id}\``).join(', ')} are in the [snapshots artifact](${artifactUrl}).`] : []
-  }
-  const lines = ['', '#### Snapshots']
-  for (const id of ids) {
-    const light = files.find(file => file.id === id && file.theme === 'light')
-    const dark = files.find(file => file.id === id && file.theme === 'dark')
-    lines.push('', `**\`${id}\`**`, '', light ? picture(url(light.path), dark && url(dark.path), id) : '—')
-  }
-  return lines
+export function snapshotSection(index, {artifactUrl} = {}) {
+  const ids = [...new Set((index?.snapshots ?? []).map(file => file.id))]
+  if (!ids.length || !artifactUrl) return []
+  return ['', `Snapshots of ${ids.map(id => `\`${id}\``).join(', ')} are in the [snapshots artifact](${artifactUrl}).`]
 }

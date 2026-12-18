@@ -1,7 +1,5 @@
-import {ramp, smoothstep, type StepWindows} from '@githubnext/projections-renderer-kit'
+import {lerpBox as kitLerpBox, ramp, smoothstep, type StepWindows} from '@githubnext/projections-renderer-kit'
 import type {SchemaBox} from './schema.js'
-import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
-import {redrawFade} from './constants.js'
 export {VISIBLE} from './constants.js'
 
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
@@ -27,17 +25,8 @@ export function longestIncreasing(values: readonly number[]): Set<number> {
   for (let index = tails.at(-1) ?? -1; index >= 0; index = previous[index]!) result.add(index)
   return result
 }
-export const lerpBox = (a: SchemaBox, b: SchemaBox, t: number): SchemaBox => ({
-  x: lerp(a.x, b.x, t),
-  y: lerp(a.y, b.y, t),
-  width: lerp(a.width, b.width, t),
-  height: lerp(a.height, b.height, t),
-})
-
-/** A link drawn another way in the next stage fades out on its old drawing, is absent mid-move, and fades in on its new one. */
-export function redrawPresence(mix: number): number {
-  return showsAfter(mix) ? smooth(Math.max(0, (mix - (1 - redrawFade)) / redrawFade)) : 1 - smooth(Math.min(1, mix / redrawFade))
-}
+/** A box `t` of the way from `a` to `b`: the kit's. */
+export const lerpBox: (a: SchemaBox, b: SchemaBox, t: number) => SchemaBox = kitLerpBox
 
 /**
  * Opacity of something whose existence per stage is `exists`: each change of

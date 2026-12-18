@@ -134,15 +134,16 @@ fn a_teams_naming_strategy_composes_on_the_default() {
             "purchase_order_gift_notes",
         ])
     );
-    // Every table the strategy names is prefixed: an entity's, a collection table's, and a join table's, named from
-    // its owner's. A quoted name is kept as written.
+    // Every table the strategy names is prefixed: an entity's, a collection table's, and a join table's, whose implicit
+    // name is built from its owner's prefixed name and prefixed again, as Hibernate does. A quoted name is kept as
+    // written.
     assert_eq!(
         tables(&extended),
         set(&[
             "LegacyCoupon",
             "shop_customer",
             "shop_purchase_order",
-            "shop_purchase_order_applied_coupons",
+            "shop_shop_purchase_order_applied_coupons",
             "shop_purchase_order_gift_notes",
         ])
     );
@@ -170,4 +171,52 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
         error.contains("a pass after `tables`") && error.contains("files, schema, entities"),
         "{error}"
     );
+}
+
+#[test]
+fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+    let root = tempfile::tempdir().unwrap();
+    let definition = json!({"id": "schema", "extractor": "jpa-schema", "inputs": {}});
+    let cx = testing::context(root.path(), definition).with_files(vec![]);
+    let error = extract(
+        &cx,
+        defaults()
+            .before("files", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .after("tables", [shop_naming()]),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("a pass after `tables`, which it doesn't have"), "{error}");
+}
+
+#[test]
+fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+    let composition = || {
+        defaults()
+            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .without("missing nope")
+            .before("also-nope", vec![])
+    };
+    let checked = format!("{:#}", composition().check().unwrap_err());
+    let root = tempfile::tempdir().unwrap();
+    let definition = json!({"id": "schema", "extractor": "jpa-schema", "inputs": {}});
+    let cx = testing::context(root.path(), definition).with_files(vec![]);
+    let error = extract(&cx, composition()).unwrap_err().to_string();
+    for error in [checked, error] {
+        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(!error.contains("missing nope"), "{error}");
+    }
+}
+
+#[test]
+fn a_missing_pass_fails_before_a_snapshot_is_read() {
+    let root = tempfile::tempdir().unwrap();
+    fs::write(root.path().join("snapshot.json"), "not json").unwrap();
+    let definition = json!({"id": "schema", "extractor": "jpa-schema", "inputs": {"snapshot": "snapshot.json"}});
+    let cx = || testing::context(root.path(), definition.clone()).with_files(repository_files(root.path()).unwrap());
+    // The snapshot isn't JSON, so reading it fails, but the composition's failure comes first.
+    let read = format!("{:#}", extract(&cx(), defaults()).unwrap_err());
+    assert!(!read.contains("which it doesn't have"), "{read}");
+    let error = format!("{:#}", extract(&cx(), defaults().after("tables", [shop_naming()])).unwrap_err());
+    assert!(error.contains("a pass after `tables`, which it doesn't have"), "{error}");
 }

@@ -79,7 +79,8 @@ export default defineConfig([
         // import no React; the hooks import the SDK).
         includeDependenciesRecursively: false,
         groups: [
-          {name: 'react', test: /[\\/]renderers[\\/]sdk[\\/]dist[\\/]react\.js$/u},
+          // The React modules: the hooks and the medium's context (`Medium`, `Interactive`).
+          {name: 'react', test: /[\\/]renderers[\\/]sdk[\\/]dist[\\/](react|medium)\.js$/u},
           {name: 'languages', test: /[\\/]renderers[\\/]sdk[\\/]dist[\\/]languages\.js$/u},
           // Generated SDK modules (`*.generated.js`) belong to the SDK chunk too.
           {name: 'sdk', test: /[\\/]renderers[\\/]sdk[\\/]dist[\\/](?!vite\.js$)[a-z-]+(\.generated)?\.js$/u},

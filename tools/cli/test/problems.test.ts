@@ -21,6 +21,19 @@ test('TypeScript diagnostics, relative to the workspace npm ran in', () => {
   assert.deepEqual(parseProblems('src/a.ts(1,1): error TS1: m', root, 'cli'), [{file: 'cli/src/a.ts', line: 1, message: 'TS1: m'}])
 })
 
+test('MSBuild, C# compiler and dotnet format diagnostics, each once', () => {
+  const output = [
+    '/repo/sdk-dotnet/Lib/Say.cs(14,13): error CS0219: The variable x is assigned but never used [/repo/sdk-dotnet/Lib/Lib.csproj]',
+    '  /repo/sdk-dotnet/Lib/Say.cs(15,1): warning IDE0055: Fix formatting [/repo/sdk-dotnet/Lib/Lib.csproj]',
+    '/repo/sdk-dotnet/Lib/Say.cs(14,13): error CS0219: The variable x is assigned but never used [/repo/sdk-dotnet/Lib/Lib.csproj]',
+    'Build failed with exit code: 1.',
+  ].join('\n')
+  assert.deepEqual(parseProblems(output, root), [
+    {file: 'sdk-dotnet/Lib/Say.cs', line: 14, message: 'CS0219: The variable x is assigned but never used'},
+    {file: 'sdk-dotnet/Lib/Say.cs', line: 15, message: 'IDE0055: Fix formatting'},
+  ])
+})
+
 test('ESLint stylish output', () => {
   const output =
     "/repo/renderers/graph/src/x.ts\n  3:9  error  Expected '===' and instead saw '=='  eqeqeq\n\n✖ 1 problem (1 error, 0 warnings)\n"
@@ -122,6 +135,7 @@ test('oxfmt lists, stale reference pages, counts and tails', () => {
     ],
   )
   assert.deepEqual(counts('test result: ok. 12 passed; 0 failed; 0 ignored\n  3 passed (2.1s)\n  1 failed\n'), {passed: 15, failed: 1})
+  assert.deepEqual(counts('Test run summary: Failed!\n  total: 5\n  failed: 1\n  succeeded: 4\n  skipped: 0\n'), {passed: 4, failed: 1})
   assert.deepEqual(counts('nothing'), {})
   assert.deepEqual(tail('a\n\n\x1b[31mb\x1b[0m\nc\n', 2), ['b', 'c'])
   assert.equal(normalizePath('file:///repo/x/y.ts', root), 'x/y.ts')

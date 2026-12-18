@@ -546,6 +546,21 @@ Run `go run -overlay overlay.json ./projectionsprobe` in `root`, with
 `overlay.json` containing absolute paths:
 `{"Replace": {"<root>/projectionsprobe/main.go": "<temp>/main.go"}}`.
 
+If the extractor compiles a harness against the examined revision's own code (a
+Rust crate that depends on the revision's crates, say), build it in the
+extractor's cache directory (`request.cacheDirectory`, `cache_directory` in
+Python, `$PROJECTIONS_EXTRACTOR_CACHE`), which lasts across runs and the
+revisions of a sweep, not in its temporary directory, which goes with each run:
+otherwise every revision builds the harness and its dependencies from scratch.
+Write the harness's manifest in the temporary directory, depending on the
+revision's crates by their absolute paths under the revision's root, and build
+it with `--config "build.build-dir=\"$PROJECTIONS_EXTRACTOR_CACHE/cargo-build\""`
+and `--target-dir "$TMPDIR/target"` (Cargo 1.91 or later): its dependencies are
+built once and reused by every revision, each revision's crates build apart,
+and a concurrent extraction never replaces the binary before it runs. The cache holds
+build output and downloads, never the extraction: it must come out the same
+when the cache is empty.
+
 **If the extractor only reads the revision's files**, as the starters
 `projections init` writes do, keep `"access": "files"` in its `extractor`: other
 commits are then a quick copy, and none of the environment's prepare steps run

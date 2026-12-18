@@ -1,0 +1,793 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "comment": "People and companies we bill"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "db/migration/V1__customers.sql"
+        }
+      ],
+      "id": "table:Customers",
+      "kind": "table",
+      "label": "Customers"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "default": null,
+        "hasDefault": false,
+        "identity": true,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:Customers",
+        "type": "int"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migration/V1__customers.sql"
+        }
+      ],
+      "id": "column:table%3ACustomers/Id",
+      "kind": "column",
+      "label": "Id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:Customers",
+        "type": "nvarchar(320)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/migration/V1__customers.sql"
+        }
+      ],
+      "id": "column:table%3ACustomers/Email",
+      "kind": "column",
+      "label": "Email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": "(N'')",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:Customers",
+        "type": "nvarchar(200)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migration/V1__customers.sql"
+        }
+      ],
+      "id": "column:table%3ACustomers/Name",
+      "kind": "column",
+      "label": "Name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": "(sysutcdatetime())",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:Customers",
+        "type": "datetime2(7)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migration/V1__customers.sql"
+        }
+      ],
+      "id": "column:table%3ACustomers/CreatedAt",
+      "kind": "column",
+      "label": "CreatedAt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:Customers",
+        "type": "nvarchar(30)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "id": "column:table%3ACustomers/Phone",
+      "kind": "column",
+      "label": "Phone"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "Id"
+        ],
+        "databaseName": "PK_Customers",
+        "table": "table:Customers",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migration/V1__customers.sql"
+        }
+      ],
+      "id": "constraint:table%3ACustomers/primary-key/PK_Customers",
+      "kind": "constraint",
+      "label": "PK_Customers"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "Email"
+        ],
+        "databaseName": "IX_Customers_Email",
+        "table": "table:Customers",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/migration/V1__customers.sql"
+        }
+      ],
+      "id": "constraint:table%3ACustomers/unique/IX_Customers_Email",
+      "kind": "constraint",
+      "label": "IX_Customers_Email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "comment": "Each order a customer places"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "id": "table:Orders",
+      "kind": "table",
+      "label": "Orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "default": null,
+        "hasDefault": false,
+        "identity": true,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:Orders",
+        "type": "int"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "id": "column:table%3AOrders/Id",
+      "kind": "column",
+      "label": "Id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:Orders",
+        "type": "int"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "id": "column:table%3AOrders/CustomerId",
+      "kind": "column",
+      "label": "CustomerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:Orders",
+        "type": "decimal(12,2)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "id": "column:table%3AOrders/Total",
+      "kind": "column",
+      "label": "Total"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:Orders",
+        "type": "datetime2"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "id": "column:table%3AOrders/PlacedAt",
+      "kind": "column",
+      "label": "PlacedAt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "Id"
+        ],
+        "databaseName": "PK_Orders",
+        "table": "table:Orders",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "id": "constraint:table%3AOrders/primary-key/PK_Orders",
+      "kind": "constraint",
+      "label": "PK_Orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "CustomerId",
+          "PlacedAt"
+        ],
+        "databaseName": "IX_Orders_CustomerId_PlacedAt",
+        "include": [
+          "Total"
+        ],
+        "order": {
+          "PlacedAt": "desc"
+        },
+        "table": "table:Orders",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "id": "constraint:table%3AOrders/index/IX_Orders_CustomerId_PlacedAt",
+      "kind": "constraint",
+      "label": "IX_Orders_CustomerId_PlacedAt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "CustomerId"
+        ],
+        "databaseName": "FK_Orders_Customers",
+        "onDelete": "cascade",
+        "onUpdate": null,
+        "references": [
+          "Id"
+        ],
+        "table": "table:Orders",
+        "target": "table:Customers",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "id": "constraint:table%3AOrders/foreign-key/%5B%22CustomerId%22%5D%2Ftable%3ACustomers",
+      "kind": "constraint",
+      "label": "foreign-key (CustomerId)"
+    }
+  ],
+  "metadata": {
+    "authority": "SQL DDL, read by Projections with sqlparser",
+    "dialect": {
+      "detected": true,
+      "name": "sqlserver",
+      "signals": [
+        "[",
+        "NVARCHAR",
+        "IDENTITY(",
+        "DATETIME2",
+        "CLUSTERED",
+        "NONCLUSTERED",
+        "SP_ADDEXTENDEDPROPERTY",
+        "DBO.",
+        "GO"
+      ]
+    },
+    "extensions": [],
+    "ignored": [],
+    "layout": "flyway",
+    "limitations": [
+      "The schema the SQL files declare, applied in order without a database: not a live database's, and nothing is executed.",
+      "Functions, procedures, packages, triggers, policies, grants and statements that change rows are listed in metadata.skipped, not interpreted; so are statements the dialect's parser doesn't read. Sequences are listed in metadata.sequences.",
+      "Column types and defaults are shown as the SQL writes them, types lower-cased; a type a domain or another statement defines isn't resolved.",
+      "A migration tool's own bookkeeping tables (flyway_schema_history, schema_migrations, goose_db_version and the like) are left out.",
+      "1 statement isn't read (1 CREATE PROCEDURE); metadata.skipped lists each."
+    ],
+    "migrations": [
+      {
+        "source": "db/migration/V1__customers.sql",
+        "version": "1"
+      },
+      {
+        "source": "db/migration/V2__orders.sql",
+        "version": "2"
+      }
+    ],
+    "notes": [],
+    "sequences": [],
+    "skipped": [
+      {
+        "kind": "CREATE PROCEDURE",
+        "line": 21,
+        "source": "db/migration/V2__orders.sql",
+        "text": "CREATE PROCEDURE dbo.ArchiveOrders AS"
+      }
+    ],
+    "skippedCount": 1,
+    "sources": []
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migration/V1__customers.sql"
+        }
+      ],
+      "from": "table:Customers",
+      "id": "contains:table%3ACustomers/column%3Atable%253ACustomers%2FId/",
+      "kind": "contains",
+      "to": "column:table%3ACustomers/Id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/migration/V1__customers.sql"
+        }
+      ],
+      "from": "table:Customers",
+      "id": "contains:table%3ACustomers/column%3Atable%253ACustomers%2FEmail/",
+      "kind": "contains",
+      "to": "column:table%3ACustomers/Email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migration/V1__customers.sql"
+        }
+      ],
+      "from": "table:Customers",
+      "id": "contains:table%3ACustomers/column%3Atable%253ACustomers%2FName/",
+      "kind": "contains",
+      "to": "column:table%3ACustomers/Name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migration/V1__customers.sql"
+        }
+      ],
+      "from": "table:Customers",
+      "id": "contains:table%3ACustomers/column%3Atable%253ACustomers%2FCreatedAt/",
+      "kind": "contains",
+      "to": "column:table%3ACustomers/CreatedAt"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "from": "table:Customers",
+      "id": "contains:table%3ACustomers/column%3Atable%253ACustomers%2FPhone/",
+      "kind": "contains",
+      "to": "column:table%3ACustomers/Phone"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migration/V1__customers.sql"
+        }
+      ],
+      "from": "table:Customers",
+      "id": "contains:table%3ACustomers/constraint%3Atable%253ACustomers%2Fprimary-key%2FPK_Customers/",
+      "kind": "contains",
+      "to": "constraint:table%3ACustomers/primary-key/PK_Customers"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migration/V1__customers.sql"
+        }
+      ],
+      "from": "constraint:table%3ACustomers/primary-key/PK_Customers",
+      "id": "constrains:constraint%3Atable%253ACustomers%2Fprimary-key%2FPK_Customers/column%3Atable%253ACustomers%2FId/",
+      "kind": "constrains",
+      "to": "column:table%3ACustomers/Id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/migration/V1__customers.sql"
+        }
+      ],
+      "from": "table:Customers",
+      "id": "contains:table%3ACustomers/constraint%3Atable%253ACustomers%2Funique%2FIX_Customers_Email/",
+      "kind": "contains",
+      "to": "constraint:table%3ACustomers/unique/IX_Customers_Email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/migration/V1__customers.sql"
+        }
+      ],
+      "from": "constraint:table%3ACustomers/unique/IX_Customers_Email",
+      "id": "constrains:constraint%3Atable%253ACustomers%2Funique%2FIX_Customers_Email/column%3Atable%253ACustomers%2FEmail/",
+      "kind": "constrains",
+      "to": "column:table%3ACustomers/Email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "from": "table:Orders",
+      "id": "contains:table%3AOrders/column%3Atable%253AOrders%2FId/",
+      "kind": "contains",
+      "to": "column:table%3AOrders/Id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "from": "table:Orders",
+      "id": "contains:table%3AOrders/column%3Atable%253AOrders%2FCustomerId/",
+      "kind": "contains",
+      "to": "column:table%3AOrders/CustomerId"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "from": "table:Orders",
+      "id": "contains:table%3AOrders/column%3Atable%253AOrders%2FTotal/",
+      "kind": "contains",
+      "to": "column:table%3AOrders/Total"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "from": "table:Orders",
+      "id": "contains:table%3AOrders/column%3Atable%253AOrders%2FPlacedAt/",
+      "kind": "contains",
+      "to": "column:table%3AOrders/PlacedAt"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "from": "table:Orders",
+      "id": "contains:table%3AOrders/constraint%3Atable%253AOrders%2Fprimary-key%2FPK_Orders/",
+      "kind": "contains",
+      "to": "constraint:table%3AOrders/primary-key/PK_Orders"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "from": "constraint:table%3AOrders/primary-key/PK_Orders",
+      "id": "constrains:constraint%3Atable%253AOrders%2Fprimary-key%2FPK_Orders/column%3Atable%253AOrders%2FId/",
+      "kind": "constrains",
+      "to": "column:table%3AOrders/Id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "from": "table:Orders",
+      "id": "contains:table%3AOrders/constraint%3Atable%253AOrders%2Findex%2FIX_Orders_CustomerId_PlacedAt/",
+      "kind": "contains",
+      "to": "constraint:table%3AOrders/index/IX_Orders_CustomerId_PlacedAt"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "from": "constraint:table%3AOrders/index/IX_Orders_CustomerId_PlacedAt",
+      "id": "constrains:constraint%3Atable%253AOrders%2Findex%2FIX_Orders_CustomerId_PlacedAt/column%3Atable%253AOrders%2FCustomerId/",
+      "kind": "constrains",
+      "to": "column:table%3AOrders/CustomerId"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "from": "constraint:table%3AOrders/index/IX_Orders_CustomerId_PlacedAt",
+      "id": "constrains:constraint%3Atable%253AOrders%2Findex%2FIX_Orders_CustomerId_PlacedAt/column%3Atable%253AOrders%2FPlacedAt/",
+      "kind": "constrains",
+      "to": "column:table%3AOrders/PlacedAt"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "from": "table:Orders",
+      "id": "contains:table%3AOrders/constraint%3Atable%253AOrders%2Fforeign-key%2F%255B%2522CustomerId%2522%255D%252Ftable%253ACustomers/",
+      "kind": "contains",
+      "to": "constraint:table%3AOrders/foreign-key/%5B%22CustomerId%22%5D%2Ftable%3ACustomers"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "from": "constraint:table%3AOrders/foreign-key/%5B%22CustomerId%22%5D%2Ftable%3ACustomers",
+      "id": "constrains:constraint%3Atable%253AOrders%2Fforeign-key%2F%255B%2522CustomerId%2522%255D%252Ftable%253ACustomers/column%3Atable%253AOrders%2FCustomerId/",
+      "kind": "constrains",
+      "to": "column:table%3AOrders/CustomerId"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "from": "constraint:table%3AOrders/foreign-key/%5B%22CustomerId%22%5D%2Ftable%3ACustomers",
+      "id": "references:constraint%3Atable%253AOrders%2Fforeign-key%2F%255B%2522CustomerId%2522%255D%252Ftable%253ACustomers/table%3ACustomers/",
+      "kind": "references",
+      "to": "table:Customers"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/migration/V2__orders.sql"
+        }
+      ],
+      "from": "column:table%3AOrders/CustomerId",
+      "id": "foreign-key:column%3Atable%253AOrders%2FCustomerId/column%3Atable%253ACustomers%2FId/constraint%3Atable%253AOrders%2Fforeign-key%2F%255B%2522CustomerId%2522%255D%252Ftable%253ACustomers",
+      "kind": "foreign-key",
+      "to": "column:table%3ACustomers/Id"
+    }
+  ],
+  "schema": "database/v0"
+}

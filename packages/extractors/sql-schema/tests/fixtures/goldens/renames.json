@@ -1,0 +1,689 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "table:owners",
+      "kind": "table",
+      "label": "owners"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:owners",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aowners/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:owners",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Aowners/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": "owners_id_idx",
+        "table": "table:owners",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Aowners/index/owners_id_idx",
+      "kind": "constraint",
+      "label": "owners_id_idx"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "table:invoices",
+      "kind": "table",
+      "label": "invoices"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:invoices",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Ainvoices/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:invoices",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Ainvoices/owner_id",
+      "kind": "column",
+      "label": "owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:invoices",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Ainvoices/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "table:receipts",
+      "kind": "table",
+      "label": "receipts"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:receipts",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Areceipts/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:receipts",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Areceipts/owner_id",
+      "kind": "column",
+      "label": "owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:receipts",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Areceipts/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "owner_id"
+        ],
+        "databaseName": "invoices_owner_fk",
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:invoices",
+        "target": "table:owners",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Ainvoices/foreign-key/%5B%22owner_id%22%5D%2Ftable%3Aowners",
+      "kind": "constraint",
+      "label": "foreign-key (owner_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "owner_id"
+        ],
+        "databaseName": "owner_fk",
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:receipts",
+        "target": "table:owners",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Areceipts/foreign-key/%5B%22owner_id%22%5D%2Ftable%3Aowners",
+      "kind": "constraint",
+      "label": "foreign-key (owner_id)"
+    }
+  ],
+  "metadata": {
+    "authority": "SQL DDL, read by Projections with sqlparser",
+    "dialect": {
+      "assumed": "nothing in the files is only one dialect's syntax, so they are read as PostgreSQL",
+      "detected": true,
+      "name": "postgresql",
+      "signals": []
+    },
+    "extensions": [],
+    "ignored": [],
+    "layout": null,
+    "limitations": [
+      "The schema the SQL files declare, applied in order without a database: not a live database's, and nothing is executed.",
+      "Functions, procedures, packages, triggers, policies, grants and statements that change rows are listed in metadata.skipped, not interpreted; so are statements the dialect's parser doesn't read. Sequences are listed in metadata.sequences.",
+      "Column types and defaults are shown as the SQL writes them, types lower-cased; a type a domain or another statement defines isn't resolved.",
+      "A migration tool's own bookkeeping tables (flyway_schema_history, schema_migrations, goose_db_version and the like) are left out."
+    ],
+    "migrations": [],
+    "notes": [],
+    "sequences": [],
+    "skipped": [],
+    "skippedCount": 0,
+    "sources": [
+      "db/schema.sql"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:owners",
+      "id": "contains:table%3Aowners/column%3Atable%253Aowners%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aowners/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:owners",
+      "id": "contains:table%3Aowners/constraint%3Atable%253Aowners%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aowners/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Aowners/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aowners%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aowners%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aowners/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:owners",
+      "id": "contains:table%3Aowners/constraint%3Atable%253Aowners%2Findex%2Fowners_id_idx/",
+      "kind": "contains",
+      "to": "constraint:table%3Aowners/index/owners_id_idx"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Aowners/index/owners_id_idx",
+      "id": "constrains:constraint%3Atable%253Aowners%2Findex%2Fowners_id_idx/column%3Atable%253Aowners%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aowners/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:invoices",
+      "id": "contains:table%3Ainvoices/column%3Atable%253Ainvoices%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Ainvoices/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:invoices",
+      "id": "contains:table%3Ainvoices/column%3Atable%253Ainvoices%2Fowner_id/",
+      "kind": "contains",
+      "to": "column:table%3Ainvoices/owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:invoices",
+      "id": "contains:table%3Ainvoices/constraint%3Atable%253Ainvoices%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Ainvoices/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Ainvoices/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Ainvoices%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Ainvoices%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Ainvoices/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:receipts",
+      "id": "contains:table%3Areceipts/column%3Atable%253Areceipts%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Areceipts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:receipts",
+      "id": "contains:table%3Areceipts/column%3Atable%253Areceipts%2Fowner_id/",
+      "kind": "contains",
+      "to": "column:table%3Areceipts/owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:receipts",
+      "id": "contains:table%3Areceipts/constraint%3Atable%253Areceipts%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Areceipts/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Areceipts/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Areceipts%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Areceipts%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Areceipts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:invoices",
+      "id": "contains:table%3Ainvoices/constraint%3Atable%253Ainvoices%2Fforeign-key%2F%255B%2522owner_id%2522%255D%252Ftable%253Aowners/",
+      "kind": "contains",
+      "to": "constraint:table%3Ainvoices/foreign-key/%5B%22owner_id%22%5D%2Ftable%3Aowners"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Ainvoices/foreign-key/%5B%22owner_id%22%5D%2Ftable%3Aowners",
+      "id": "constrains:constraint%3Atable%253Ainvoices%2Fforeign-key%2F%255B%2522owner_id%2522%255D%252Ftable%253Aowners/column%3Atable%253Ainvoices%2Fowner_id/",
+      "kind": "constrains",
+      "to": "column:table%3Ainvoices/owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Ainvoices/foreign-key/%5B%22owner_id%22%5D%2Ftable%3Aowners",
+      "id": "references:constraint%3Atable%253Ainvoices%2Fforeign-key%2F%255B%2522owner_id%2522%255D%252Ftable%253Aowners/table%3Aowners/",
+      "kind": "references",
+      "to": "table:owners"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "column:table%3Ainvoices/owner_id",
+      "id": "foreign-key:column%3Atable%253Ainvoices%2Fowner_id/column%3Atable%253Aowners%2Fid/constraint%3Atable%253Ainvoices%2Fforeign-key%2F%255B%2522owner_id%2522%255D%252Ftable%253Aowners",
+      "kind": "foreign-key",
+      "to": "column:table%3Aowners/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:receipts",
+      "id": "contains:table%3Areceipts/constraint%3Atable%253Areceipts%2Fforeign-key%2F%255B%2522owner_id%2522%255D%252Ftable%253Aowners/",
+      "kind": "contains",
+      "to": "constraint:table%3Areceipts/foreign-key/%5B%22owner_id%22%5D%2Ftable%3Aowners"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Areceipts/foreign-key/%5B%22owner_id%22%5D%2Ftable%3Aowners",
+      "id": "constrains:constraint%3Atable%253Areceipts%2Fforeign-key%2F%255B%2522owner_id%2522%255D%252Ftable%253Aowners/column%3Atable%253Areceipts%2Fowner_id/",
+      "kind": "constrains",
+      "to": "column:table%3Areceipts/owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Areceipts/foreign-key/%5B%22owner_id%22%5D%2Ftable%3Aowners",
+      "id": "references:constraint%3Atable%253Areceipts%2Fforeign-key%2F%255B%2522owner_id%2522%255D%252Ftable%253Aowners/table%3Aowners/",
+      "kind": "references",
+      "to": "table:owners"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "column:table%3Areceipts/owner_id",
+      "id": "foreign-key:column%3Atable%253Areceipts%2Fowner_id/column%3Atable%253Aowners%2Fid/constraint%3Atable%253Areceipts%2Fforeign-key%2F%255B%2522owner_id%2522%255D%252Ftable%253Aowners",
+      "kind": "foreign-key",
+      "to": "column:table%3Aowners/id"
+    }
+  ],
+  "schema": "database/v0"
+}

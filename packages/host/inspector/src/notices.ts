@@ -1,4 +1,5 @@
 import {extractionPresence, presenceChange, type ExtractionDocument} from '@githubnext/projections-schemas'
+import type {NoticeMemory} from '@githubnext/projections-host'
 import {noticeNamed, shortCommit} from './constants.js'
 
 /**
@@ -174,4 +175,31 @@ export function failureMessage(message: string): string {
   // Nothing after the prefix: the process said nothing, so say which one by its name.
   const program = /^(?:[A-Za-z]:)?[\\/](?:\S*[\\/])?([^\\/\s]+)\s+(exited with [^:]+: [^:]+)(?::\s+|$)/u.exec(message)
   return program ? `${program[1]} ${program[2]}` : message.trim()
+}
+
+/**
+ * How the CLI's notice for a comparison of two saved extractions opens (`compare --before-extraction FILE
+ * --after-extraction FILE`, `compare_saved` in packages/cli/src/commands/show.rs): it names the file and revision of
+ * each side, and the document keeps it.
+ */
+const savedSidesNotice = 'Compared saved extractions: '
+
+/**
+ * The view's notices, as bands above the stage and as notices About this projection keeps (`aboutNotices`): on a
+ * surface that already names the revisions it compares (`InspectorHost.revisionsNamed`, a pull request's page), the
+ * CLI's notice naming the saved sides says what the surface says, so it is About this projection's, not a band.
+ */
+export function noticesAbout(notices: readonly string[], revisionsNamed: boolean): {notices: string[]; aboutNotices?: string[]} {
+  if (!revisionsNamed) return {notices: [...notices]}
+  const about = notices.filter(notice => notice.startsWith(savedSidesNotice))
+  return {notices: notices.filter(notice => !about.includes(notice)), ...(about.length ? {aboutNotices: about} : {})}
+}
+
+/**
+ * Where the view of a shown document remembers the notices dismissed from it (`ProjectionViewProps.noticeMemory`):
+ * under its repository and its own projection's ID, as `storage` says. A view whose repository is unknown (a saved
+ * document opened without a runner) remembers them only while the page is open, so it shares nothing with another.
+ */
+export function noticeMemoryOf(repository: string, projection: string, storage: 'local' | 'page'): NoticeMemory {
+  return {key: `inspector:${repository}:${projection}`, storage: repository ? storage : 'page'}
 }

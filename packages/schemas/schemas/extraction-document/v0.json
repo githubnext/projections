@@ -89,14 +89,23 @@
   "$defs": {
     "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "revision": {
+      "description": "The examined revision: a commit, or the working tree.",
       "type": "object",
       "additionalProperties": false,
       "required": ["kind", "ref", "commit", "dirty"],
       "properties": {
-        "kind": {"enum": ["commit", "working-tree"]},
-        "ref": {"type": "string", "minLength": 1},
-        "commit": {"type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"},
-        "dirty": {"type": "boolean"}
+        "kind": {"description": "A commit, or the working tree.", "enum": ["commit", "working-tree"]},
+        "ref": {
+          "description": "The revision as it was named, such as `HEAD` or a branch.",
+          "type": "string",
+          "minLength": 1
+        },
+        "commit": {
+          "description": "The commit's object ID; for the working tree, the commit it is based on.",
+          "type": "string",
+          "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+        },
+        "dirty": {"description": "Whether the working tree differs from `commit`.", "type": "boolean"}
       },
       "if": {"properties": {"kind": {"const": "commit"}}},
       "then": {"properties": {"dirty": {"const": false}}}

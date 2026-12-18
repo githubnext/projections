@@ -1,0 +1,7 @@
+<Project DefaultTargets="Build">
+  <ItemGroup>
+    <Build Include="dbo\Tables\Bins.sql" />
+    <Build Include="dbo\Tables\Items.sql" />
+    <PostDeploy Include="Scripts\Script.PostDeployment.sql" />
+  </ItemGroup>
+</Project>

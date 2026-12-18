@@ -81,7 +81,8 @@ const categoricalColors = (style: CSSStyleDeclaration) =>
  * (`data-projections-context`), which that reading leaves out, and a striped item (`data-projections-stripe`), whose
  * neutral surface it reads as `stripe`: the raised, subtle, or transparent background and any part's opaque
  * background the same as its own. The plain reading keeps the order, paint and context as drawn, for comparisons
- * within one revision.
+ * within one revision. What the renderer draws of the entity in a layer apart from its element (`drawnApart`) is
+ * read with it.
  */
 export type {ScaledMark} from './ordered.js'
 
@@ -97,7 +98,12 @@ const marked = '[data-projections-scale], [data-projections-order], [data-projec
 export function paintOf(
   element: Element,
   cache: OpacityCache = new Map(),
-): {paint: string; text: string; categories: Record<string, string>; across?: AcrossRevisions} {
+): {
+  paint: string
+  text: string
+  categories: Record<string, string>
+  across?: AcrossRevisions
+} {
   const plain = read(element, false, ['data-entity-id'], cache)
   const across =
     element.matches(marked) || element.querySelector(marked)
@@ -107,9 +113,20 @@ export function paintOf(
     paint: plain.paint,
     text: plain.text,
     categories: plain.categories,
-    ...(across ? {across: {paint: across.paint, text: across.text, scaled: across.scaled}} : {}),
+    ...(across
+      ? {
+          across: {
+            paint: across.paint,
+            text: across.text,
+            scaled: across.scaled,
+          },
+        }
+      : {}),
   }
 }
+
+/** The ground a heading drawn apart stands on, painted round its letters (`drawnApart`): not the heading's paint. */
+const haloGround = 'pk-group-halo'
 
 /** `element` read within one revision or across them (see `paintOf`), leaving out the parts marked with any of `skipped`. */
 function read(
@@ -130,6 +147,7 @@ function read(
     // `contextAttribute`) differs between views of one revision as what they show differs: it is read within one
     // revision, as it holds or changes there, but not across revisions, even when it is the element read.
     if (skipped.some(name => node.hasAttribute(name) && !(root && name === 'data-entity-id'))) return
+    if (node.classList.contains(haloGround)) return
     // Tooltips, metadata and SVG definitions aren't painted themselves.
     if (
       [
@@ -218,7 +236,25 @@ function read(
     appendCanonically(sink, items)
   }
   visit(element, true)
-  return {paint: sample.paint.join(';'), text: sample.text.join(' '), categories, scaled: sample.scaled}
+  for (const apart of drawnApart(element)) visit(apart, false)
+  return {
+    paint: sample.paint.join(';'),
+    text: sample.text.join(' '),
+    categories,
+    scaled: sample.scaled,
+  }
+}
+
+/**
+ * What a renderer draws of an entity in a layer apart from its element, read as the entity's own: the heading the kit
+ * draws over a boundary's relationships (`data-label-of`), whose copy in the boundary is unseen. Its halo
+ * (`haloGround`), the ground drawn round its letters, is left out.
+ */
+function drawnApart(element: Element): Element[] {
+  const id = element.getAttribute('data-entity-id')
+  if (id === null) return []
+  const scope = element.closest('svg') ?? element.ownerDocument
+  return [...scope.querySelectorAll(`[data-label-of="${CSS.escape(id)}"]`)]
 }
 
 export const px = (value: string) => Number.parseFloat(value) || 0

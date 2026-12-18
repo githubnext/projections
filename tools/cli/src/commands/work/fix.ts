@@ -10,6 +10,7 @@ import {tail} from '../../lib/problems.ts'
 import {git, run, type Command} from '../../lib/repo.ts'
 import {changeSet, split, UsageError} from './change-set.ts'
 import {fixChangedListed, fixFailureTailLines} from '../../constants.ts'
+import {solutionIn} from '../../lib/dotnet.ts'
 
 /** Dirty files and their content hashes, to tell what a fix changed. */
 function dirtyHashes(root: string): Map<string, string> {
@@ -67,6 +68,16 @@ export function fixPlan(
       ? {name: 'gofmt', commands: [{argv: ['gofmt', '-w', ...goTargets.map(unit => unit.path)]}]}
       : {name: 'gofmt', commands: [], reason: scoped ? 'no Go module changed' : 'no Go module'},
   )
+  const dotnetUnits = loadUnits(root).filter(unit => unit.kinds.includes('dotnet'))
+  const dotnetTargets = scoped ? dotnetUnits.filter(unit => files.some(path => path.startsWith(`${unit.path}/`))) : dotnetUnits
+  steps.push(
+    dotnetTargets.length
+      ? {
+          name: 'dotnet-format',
+          commands: dotnetTargets.map(unit => ({argv: ['dotnet', 'format', solutionIn(root, unit.path)], cwd: unit.path})),
+        }
+      : {name: 'dotnet-format', commands: [], reason: scoped ? 'no .NET solution changed' : 'no .NET solution'},
+  )
   const regenerate = new Set(set?.affected.regenerate.map(generator => generator.name))
   for (const generator of generators) {
     const asked = only.includes(generator.name)
@@ -78,7 +89,7 @@ export function fixPlan(
         : {name: generator.name, commands: generator.generate},
     )
   }
-  const known = new Set(['format', 'cargo-fmt', 'gofmt', ...generators.map(generator => generator.name)])
+  const known = new Set(['format', 'cargo-fmt', 'gofmt', 'dotnet-format', ...generators.map(generator => generator.name)])
   const unknown = only.filter(name => !known.has(name))
   if (unknown.length) throw new UsageError(`Unknown fix ${unknown.join(', ')}`, `One of: ${[...known].join(', ')}`)
   return only.length ? steps.filter(step => only.includes(step.name)) : steps

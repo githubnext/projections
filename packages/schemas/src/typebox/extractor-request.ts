@@ -1,0 +1,103 @@
+// The extractor request: the document an extractor receives on stdin, the published `extractor-request/v0.json`.
+import Type from 'typebox'
+import {maxBuildOutputFiles, maxPathLength} from '../constants.js'
+import {DefinitionSchema, Identifier} from './definition.js'
+import {NonEmpty, RevisionSchema, ScopePath, TreeSha} from './documents.js'
+import {ExtractorRunInputs} from './extractor-run.js'
+import {annotated, Closed, define} from './support.js'
+
+/** The JSON Schema of an `ExtractorRequest`, the root of the published `extractor-request/v0.json`. */
+export const ExtractorRequestSchema = define(
+  'extractor-request',
+  undefined,
+  Closed(
+    {
+      protocolVersion: Type.Literal(0, {description: "The extractor protocol's version."}),
+      projection: Closed(
+        {
+          id: annotated(Identifier, {description: "The projection's ID."}),
+          definition: annotated(DefinitionSchema, {description: "The projection's definition, as its definition file holds it."}),
+        },
+        {description: "The projection's ID and definition."},
+      ),
+      repository: Closed(
+        {
+          mode: Type.Enum(['in-place', 'workspace', 'materialized', 'git-objects'], {
+            description:
+              "How the revision is given: the user's checkout read in place, a reused workspace, a temporary materialization, or Git objects with nothing on disk.",
+          }),
+          root: Type.Optional(
+            Type.String({
+              minLength: 1,
+              description: 'The directory holding the examined revision. Absent in `git-objects` mode.',
+            }),
+          ),
+          git: Type.Optional(
+            Closed(
+              {
+                directory: annotated(NonEmpty, {description: 'The Git directory.'}),
+                tree: annotated(TreeSha(), {description: "The examined tree's object ID."}),
+              },
+              {description: 'In `git-objects` mode: the Git directory and the examined tree.'},
+            ),
+          ),
+          revision: annotated(RevisionSchema, {description: 'The examined revision.'}),
+          project: Type.Optional(
+            Type.String({
+              maxLength: maxPathLength,
+              pattern:
+                '^(?:[^/.\\\\][^/\\\\]*|\\.[^/.\\\\][^/\\\\]*|\\.\\.[^/\\\\]+)(?:/(?:[^/.\\\\][^/\\\\]*|\\.[^/.\\\\][^/\\\\]*|\\.\\.[^/\\\\]+))*$|^$',
+              description:
+                "The definition's project: the directory holding its `.github/projections` or `.projections`, relative to `root` (and to the Git tree in `git-objects` mode), `/`-separated; empty for the repository's root. The definition's paths and inputs are relative to it, and the extractor runs there. Absent means the root.",
+            }),
+          ),
+          checkout: Type.Optional(
+            Type.String({
+              minLength: 1,
+              description:
+                "Where the repository's dependencies (such as `node_modules`) are installed for this run: the root itself in place or in a prepared workspace, or the user's checkout when a materialized revision borrows them; a nested project's are in its `project` directory there. Absent under container isolation and in `git-objects` mode.",
+            }),
+          ),
+          scope: Type.Optional(
+            Type.Array(ScopePath(), {
+              description:
+                "The enforced scope, repository-relative (the definition's own, resolved from its project): files outside it are not listed and reads fail.",
+            }),
+          ),
+          buildOutputs: Type.Optional(
+            Type.Array(ScopePath(), {
+              maxItems: maxBuildOutputFiles,
+              description:
+                "Files under `root` that the definition's `execution.buildOutputs` matched, repository-relative: build output the revision doesn't track (Git may ignore them), which the extractor lists and reads with the revision's own files. Absent when the definition declares none.",
+            }),
+          ),
+          files: Type.Optional(
+            Closed(
+              {
+                file: Type.String({
+                  minLength: 1,
+                  description: 'A read-only JSON file holding an array of repository-relative, `/`-separated paths in byte order.',
+                }),
+              },
+              {
+                description:
+                  "The examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones Git doesn't ignore), listed before any prepare step ran, so installed dependencies and generated files are never among them, whatever the mode. " +
+                  "The SDKs' `files()` lists these, with `buildOutputs`, within `scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in `git-objects` mode, where the Git tree is the list.",
+              },
+            ),
+          ),
+        },
+        {description: 'Where the examined revision is and what it is.'},
+      ),
+      capabilities: Closed(
+        {
+          trusted: Type.Boolean({description: 'Whether the run is trusted (`--trust`).'}),
+          network: Type.Boolean({description: 'Whether the run may use the network.'}),
+        },
+        {description: 'Whether the run is trusted and may use the network.'},
+      ),
+      ...ExtractorRunInputs,
+    },
+    {description: 'The document an extractor receives on stdin.'},
+  ),
+)

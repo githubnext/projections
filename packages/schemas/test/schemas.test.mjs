@@ -6,6 +6,9 @@ import {schemaUrl} from '../dist/index.js'
 
 // Extractor argv intentionally has an executable prefix and an open argument tail.
 const ajv = new Ajv2020({allErrors: true, strictTuples: false})
+// A fact kind's `stability` (docs/contracts/facts.md) is an annotation, which validates nothing.
+const stability = {keyword: 'stability', schemaType: 'string'}
+ajv.addKeyword(stability)
 const directory = new URL('../schemas/', import.meta.url)
 // Every published document: `<name>/v<major>.json`, as `{name, version}`.
 const published = readdirSync(directory, {recursive: true})
@@ -77,6 +80,8 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     'extraction',
     'extraction-document',
     'extractor-request',
+    'facts',
+    'facts/source.location',
     'graph',
     'metrics',
     'renderer',
@@ -101,7 +106,7 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     ],
   )
   // Unknown keywords and formats are errors; artifact verification also enforces strict types.
-  const strict = new Ajv2020({strict: true, strictTuples: false, strictTypes: false, strictRequired: false})
+  const strict = new Ajv2020({strict: true, strictTuples: false, strictTypes: false, strictRequired: false}).addKeyword(stability)
   for (const entry of published) strict.addSchema(JSON.parse(readFileSync(schemaFile(entry), 'utf8')))
   const artifacts = new Ajv2020({strict: true, strictTuples: false})
   for (const version of [0, 1, 2]) artifacts.addSchema(JSON.parse(readFileSync(schemaFile({name: 'artifact', version}), 'utf8')))

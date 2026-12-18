@@ -92,21 +92,23 @@ export function smoothJoins(route: Spline): Spline {
   return result
 }
 
+/** Whether a route ends with the arrowhead's straight lead-in: a last segment `arrowHeadReach` long, its handles on it. */
+export function hasLeadIn(route: Spline): boolean {
+  if (route.length < runPoints) return false
+  const [p, c1, c2, q] = route.slice(-cubicPoints) as [Point, Point, Point, Point]
+  const length = Math.hypot(q.x - p.x, q.y - p.y)
+  if (Math.abs(length - arrowHeadReach) > positionTolerance) return false
+  const straight = (point: Point) => Math.abs((point.x - p.x) * (q.y - p.y) - (point.y - p.y) * (q.x - p.x)) / length < positionTolerance
+  return straight(c1) && straight(c2)
+}
+
 /**
  * Morphs two routes that both end with the arrowhead's straight lead-in: the
  * bodies morph by position along them and the lead-ins separately, so the
  * route still runs straight into its arrowhead in every frame.
  */
 export function morphRoute(a: Spline, b: Spline, mix: number): Spline {
-  const leadIn = (route: Spline) => {
-    if (route.length < runPoints) return false
-    const [p, c1, c2, q] = route.slice(-cubicPoints) as [Point, Point, Point, Point]
-    const length = Math.hypot(q.x - p.x, q.y - p.y)
-    if (Math.abs(length - arrowHeadReach) > positionTolerance) return false
-    const straight = (point: Point) => Math.abs((point.x - p.x) * (q.y - p.y) - (point.y - p.y) * (q.x - p.x)) / length < positionTolerance
-    return straight(c1) && straight(c2)
-  }
-  if (!leadIn(a) || !leadIn(b)) return interpolateSpline(a, b, mix)
+  if (!hasLeadIn(a) || !hasLeadIn(b)) return interpolateSpline(a, b, mix)
   const body = interpolateSpline(a.slice(0, -segmentPoints), b.slice(0, -segmentPoints), mix)
   const tail = a.slice(-segmentPoints).map((point, index) => ({
     x: interpolate(point.x, b.at(index - segmentPoints)!.x, mix),
@@ -115,7 +117,10 @@ export function morphRoute(a: Spline, b: Spline, mix: number): Spline {
   return [...body, ...tail]
 }
 
-/** A redrawn route fades out on its old course, is absent mid-move, and fades in on its new one. */
+/**
+ * A redrawn route fades out on its old course, is absent mid-move, and fades in on its new one: what a renderer draws
+ * for a route no morph carries clear of the cards (see `morphStaysClear`).
+ */
 export function redrawPresence(mix: number): number {
   return showsAfter(mix)
     ? smoothstep(Math.max(0, (mix - redrawFade.inFrom) / redrawFade.share))

@@ -403,6 +403,10 @@ file = "tools/scripts/tokens/synthetic.json"
 schema = "./packages/schemas/internal/token-corpus.json"
 
 [[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/contract.json"
+schema = "./packages/schemas/internal/sdk-contract.json"
+
+[[schemas.associations]]
 file = "packages/schemas/fixtures/missing-input-notices.json"
 schema = "./packages/schemas/internal/missing-input-notices.json"
 

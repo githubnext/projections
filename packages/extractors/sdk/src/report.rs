@@ -165,7 +165,7 @@ pub fn fail(summary: impl Into<String>, first: Option<Diagnostic>) -> anyhow::Er
 
 /// A failure report: `failure`, and the `warnings` reported before it.
 pub fn failure_report(failure: &Failed, warnings: &[Diagnostic]) -> Value {
-    let mut report = json!({"protocolVersion": 0, "failure": failure.json()});
+    let mut report = json!({"protocolVersion": crate::PROTOCOL_VERSION, "failure": failure.json()});
     if !warnings.is_empty() {
         report["warnings"] = warnings.iter().map(Diagnostic::json).collect();
     }
@@ -179,7 +179,7 @@ pub fn read_failure_report(stdout: &[u8]) -> Option<(Failed, Vec<Diagnostic>)> {
         return None;
     }
     let value: Value = serde_json::from_slice(stdout).ok()?;
-    if value["protocolVersion"] != 0 {
+    if value["protocolVersion"] != crate::PROTOCOL_VERSION {
         return None;
     }
     let failure = Failed::from_json(&value["failure"])?;
@@ -248,8 +248,7 @@ fn bounded(text: &str) -> String {
     }
 }
 
-/// The most warnings one extraction reports; the rest are dropped.
-pub const MAX_WARNINGS: usize = 20;
+pub use crate::contract::MAX_WARNINGS;
 /// The most characters a summary, message, path or code keeps: a reason is one line someone reads.
 const MAX_TEXT_CHARS: usize = 1000;
 /// The most bytes a failure report may take on stdout.

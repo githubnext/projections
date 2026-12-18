@@ -22,7 +22,7 @@ export function frameEdges(input: {
   t: number
 }): TransitionEdge[] {
   const {points, nodes, stages, timing, axis, t} = input
-  const {from, to, mix, redraw} = input.geometry
+  const {from, to, mix, redraw, morphs} = input.geometry
   const opacities = new Map(nodes.map(node => [node.id, node.opacity]))
   const sizes = new Map(nodes.map(node => [node.id, node]))
   // How far a card has moved from where a layout placed it.
@@ -40,6 +40,9 @@ export function frameEdges(input: {
     const held = (layout: GraphLayout) =>
       directRoute(key, layout, layout, 0, source, target, axis) ??
       smoothJoins(followEndpoints(layout.routes.get(key)!, offset(edge.from, layout), offset(edge.to, layout)))
+    // A route a plain morph would take through a card, morphed turn by turn clear of them (`clearMorphs`).
+    const morph = morphs?.get(key)
+    if (morph) return morph(mix)
     if (a && b && redraw?.has(key)) return held(showsAfter(mix) ? to : from)
     // A route that is one S stays one S between its moving cards.
     const direct = directRoute(key, from, to, mix, source, target, axis)

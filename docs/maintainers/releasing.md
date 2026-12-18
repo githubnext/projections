@@ -193,19 +193,20 @@ first release:
 
 1. Merge the version bump (above), which writes the
    [release notes](#release-notes). Pull requests merge into `main` directly,
-   with no merge queue, once their own checks pass. The release is cut from that
-   commit. Other pull requests keep merging meanwhile, with no freeze on `main`:
-   a change to the release version must leave no fragment in `changelog.d/`,
-   which the `release-fragments` gate checks (`npm run check:release-fragments`,
-   part of `tools check`). CI's `release-fragments` job runs it on every pull
-   request, comparing the release version with the commit the change adds to,
-   and `ci-ok`, the required check, fails with it. The failure names each
-   fragment left behind: run `npm run tools -- version <version>` again on the
-   release branch to fold them into the same section. The check sees only what
-   had merged when it ran, so merge the release pull request as soon as its
-   checks pass; if a pull request with a fragment merged since, update the
-   release branch and let the checks run again first. A pull request that merges
-   after the release keeps its fragment for the next release.
+   with no [merge queue](merging.md), once their own checks pass. The release is
+   cut from that commit. Other pull requests keep merging meanwhile, with no
+   freeze on `main`: a change to the release version must leave no fragment in
+   `changelog.d/`, which the `release-fragments` gate checks
+   (`npm run check:release-fragments`, part of `tools check`). CI's
+   `release-fragments` job runs it on every pull request, comparing the release
+   version with the commit the change adds to, and `ci-ok`, the required check,
+   fails with it. The failure names each fragment left behind: run
+   `npm run tools -- version <version>` again on the release branch to fold them
+   into the same section. The check sees only what had merged when it ran, so
+   merge the release pull request as soon as its checks pass; if a pull request
+   with a fragment merged since, update the release branch and let the checks
+   run again first. A pull request that merges after the release keeps its
+   fragment for the next release.
 2. Wait for `main`'s own CI to pass at the release's commit: a release is tagged
    only from a commit whose checks on `main` are all green.
 3. Create and push the tag. Tag rulesets restrict `v*.*.*` creation to

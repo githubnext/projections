@@ -19,14 +19,10 @@ pub struct Output {
     pub stderr: String,
 }
 
-/// What a tool may write to stdout unless the definition's
-/// `execution.maxOutputBytes` raises it: what the extractor itself may write.
-pub const DEFAULT_STDOUT: usize = 64 * 1024 * 1024;
-/// The most a tool may write to stdout: the Engine's extraction limit, the most
-/// `execution.maxOutputBytes` may allow.
-pub const MAX_STDOUT: usize = projections_engine::MAX_EXTRACTION_BYTES;
-/// How much of a tool's stderr is kept: its end, as a build's warnings can run far longer.
-pub const MAX_STDERR: usize = 64 * 1024;
+pub use crate::contract::{DEFAULT_STDOUT, MAX_STDERR, MAX_STDOUT};
+
+// The most a tool may write to stdout is the Engine's extraction limit.
+const _: () = assert!(MAX_STDOUT == projections_engine::MAX_EXTRACTION_BYTES);
 
 /// What precedes the kept end of a longer stderr.
 const OMITTED: &str = "[earlier output omitted]\n";

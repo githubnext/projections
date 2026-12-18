@@ -2477,7 +2477,7 @@ test('a corridor attempt the polish budget runs out on tests no more routes and 
     all: () => [],
     polishing: () => polishing,
   }
-  const attempt = corridorAttempt(ctx, segment, [], 200, 600, segment.end)
+  const attempt = corridorAttempt(ctx, segment, [], 200, 600, segment.start, segment.end)
   assert.equal(attempt.route(300, 200, 600), undefined)
   assert.equal(tested, 0)
   // With budget left, the same attempt is scored against every route.

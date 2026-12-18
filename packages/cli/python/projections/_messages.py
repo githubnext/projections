@@ -1,7 +1,15 @@
 """How the module names values in its messages."""
 
 import json
+import re
 from collections.abc import Mapping
+
+from ._contract import MESSAGES
+
+
+def _say(name, **values):
+    """The shared message `name` (the SDK contract's, in snake_case), each of its `{placeholder}`s filled from `values`."""
+    return re.sub(r"\{([a-zA-Z]+)\}", lambda match: str(values[match[1]]) if match[1] in values else match[0], MESSAGES[name])
 
 
 # Messages name values in JSON's terms, as the JavaScript helpers' do (packages/schemas/fixtures/extractor-helpers.json).

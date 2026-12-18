@@ -1,0 +1,32 @@
+name: Projections Rust suites
+description: The Rust suites with cargo-nextest, all of them or one shard, and the doctests, after the workspace is built
+inputs:
+  shard:
+    description: >-
+      `i/n`: run only nextest's slice i+1 of n (https://nexte.st/docs/ci-features/partitioning/), and the doctests only
+      with shard 0. Empty runs every suite and the doctests.
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: taiki-e/install-action@v2.90.0
+      with:
+        tool: cargo-nextest@0.9.152
+    - shell: bash
+      env:
+        SHARD: ${{ inputs.shard }}
+      run: |
+        # Which Python launchers this runner has: the Python suites run python3 through the CLI's resolution
+        # (packages/cli/src/python.rs), which finds python or py -3 where python3 is missing.
+        for launcher in python3 python py; do echo "$launcher: $(command -v "$launcher" || echo none)"; done
+        # Each test in its own process, in parallel across the test binaries (.config/nextest.toml); then the doctests,
+        # which nextest doesn't run.
+        partition=()
+        if [ -n "$SHARD" ]; then
+          index=${SHARD%/*} count=${SHARD#*/}
+          partition=(--partition "slice:$((index + 1))/$count")
+        fi
+        cargo nextest run --locked --workspace --no-fail-fast "${partition[@]}"
+        if [ -z "$SHARD" ] || [ "$index" = 0 ]; then
+          cargo test --locked --workspace --doc
+        fi

@@ -1,22 +1,18 @@
 // Two direct routes into one card that cross, swapped with their trunks.
 import type {RoutingContext, Segment} from './context.js'
+import {replan} from './segment.js'
 import {build} from './build.js'
 import {runAt} from './runs.js'
-import {samePoint} from '../../tolerance.js'
-import {hidingOverlap, pixelTolerance, sameRunReach, sharedEndRadius} from '../../constants.js'
+import {drawnDifferently, sameTrunk, spansOverlap} from './keys.js'
+import {acceptance, accepts} from './objective.js'
+import {sameRunReach, sharedEndRadius} from '../../constants.js'
 
 /** A route's trunk: every route leaving the same port the same way, turning at the same place. */
 function trunkOf(ctx: RoutingContext, segment: Segment): Segment[] {
   const signOf = (member: Segment) => Math.sign(ctx.across(member.end!) - ctx.across(member.start))
-  return ctx
-    .all()
-    .filter(
-      other =>
-        other.band &&
-        samePoint(other.start, segment.start) &&
-        signOf(other) === signOf(segment) &&
-        Math.abs(runAt(ctx, other) - runAt(ctx, segment)) < pixelTolerance,
-    )
+  const place = (member: Segment) => ({start: member.start, sign: signOf(member), run: runAt(ctx, member)})
+  const own = place(segment)
+  return ctx.all().filter(other => other.band && sameTrunk(place(other), own))
 }
 
 /**
@@ -49,14 +45,17 @@ export function swapTrunks(ctx: RoutingContext, a: Segment, b: Segment): boolean
   const hiddenBefore = hidden(ctx, moving)
   const saved = moving.map(segment => segment.run)
   const [ra, rb] = [runAt(ctx, a), runAt(ctx, b)]
-  for (const segment of trunkA) segment.run = rb - along(segment.start)
-  for (const segment of trunkB) segment.run = ra - along(segment.start)
+  for (const segment of trunkA) replan(segment, {run: rb - along(segment.start)})
+  for (const segment of trunkB) replan(segment, {run: ra - along(segment.start)})
   moving.forEach(segment => build(ctx, segment))
-  const after = crossingsWithin(ctx, moving)
-  if (after !== undefined && after < before && hidden(ctx, moving) <= hiddenBefore) return true
+  const swapped = accepts(
+    acceptance.trunkSwap,
+    {converging: before, hidden: hiddenBefore},
+    {converging: () => crossingsWithin(ctx, moving), hidden: () => hidden(ctx, moving)},
+  )
+  if (swapped) return true
   moving.forEach((segment, index) => {
-    if (saved[index] === undefined) delete segment.run
-    else segment.run = saved[index]
+    replan(segment, {run: saved[index]})
     build(ctx, segment)
   })
   return false
@@ -74,14 +73,8 @@ function hidden(ctx: RoutingContext, moving: readonly Segment[]): number {
       (segment.route ? ctx.crossRuns(segment.route) : []).filter(run =>
         others.some(
           ({other, route}) =>
-            (other.bundle ?? '') !== (segment.bundle ?? '') &&
-            ctx
-              .crossRuns(route)
-              .some(
-                near =>
-                  Math.abs(near.along - run.along) < sameRunReach &&
-                  Math.min(near.high, run.high) - Math.max(near.low, run.low) > hidingOverlap,
-              ),
+            drawnDifferently(other, segment) &&
+            ctx.crossRuns(route).some(near => Math.abs(near.along - run.along) < sameRunReach && spansOverlap(near, run)),
         ),
       ).length,
     0,

@@ -24,7 +24,40 @@ pub(super) fn entries(kind: &Kind, path: &Path) -> Vec<Entry> {
     match kind.layout {
         Layout::Files => files(path),
         Layout::Modules => modules(path),
+        Layout::Directories => directories(path),
     }
+}
+
+/// Each directory in the cache's own, with its marker ([`super::marker`]), last used when it was last marked; what a
+/// trim was removing when it was stopped ([`remove`]) and markers left without their directory go first.
+fn directories(path: &Path) -> Vec<Entry> {
+    let mut found = abandoned(path);
+    for entry in fs::read_dir(path).into_iter().flatten().flatten() {
+        let directory = entry.path();
+        let Ok(metadata) = fs::symlink_metadata(&directory) else { continue };
+        if directory == evicting(&Layout::Directories, path) {
+            continue;
+        }
+        if !metadata.is_dir() {
+            let marker = directory.extension().is_some_and(|extension| extension == "used");
+            if marker && fs::symlink_metadata(directory.with_extension("")).is_err() {
+                found.push(Entry {
+                    bytes: metadata.len(),
+                    used: SystemTime::UNIX_EPOCH,
+                    paths: vec![directory],
+                });
+            }
+            continue;
+        }
+        let marker = super::marker(&directory);
+        let used = fs::symlink_metadata(&marker).map_or_else(|_| modified(&metadata), |marked| modified(&marked));
+        found.push(Entry {
+            bytes: tree_size(&directory),
+            used,
+            paths: vec![directory, marker],
+        });
+    }
+    found
 }
 
 /// Every file in a directory below the cache's own, where a toolchain keeps its
@@ -140,20 +173,36 @@ fn modules(root: &Path) -> Vec<Entry> {
             });
         }
     }
-    // What a trim was removing when it was stopped ([`remove`]), removed first.
-    for entry in fs::read_dir(evicting(root)).into_iter().flatten().flatten() {
-        found.push(Entry {
-            bytes: tree_size(&entry.path()),
-            used: SystemTime::UNIX_EPOCH,
-            paths: vec![entry.path()],
-        });
-    }
+    found.extend(abandoned_in(&evicting(&Layout::Modules, root)));
     found
 }
 
-/// Where the module cache at `root` moves directories to remove them, out of Go's sight.
-fn evicting(root: &Path) -> PathBuf {
-    root.join("cache").join("evicting")
+/// What a trim of the keyed directories at `root` was removing when it was stopped ([`remove`]), removed first.
+fn abandoned(root: &Path) -> Vec<Entry> {
+    abandoned_in(&evicting(&Layout::Directories, root))
+}
+
+/// Each directory in `evicting`, least recently used of all.
+fn abandoned_in(evicting: &Path) -> Vec<Entry> {
+    fs::read_dir(evicting)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| Entry {
+            bytes: tree_size(&entry.path()),
+            used: SystemTime::UNIX_EPOCH,
+            paths: vec![entry.path()],
+        })
+        .collect()
+}
+
+/// Where a cache at `root` moves directories to remove them, out of sight of what uses it: Go's module cache under its
+/// own `cache/`, keyed directories in `.evicting`, which no key is named.
+fn evicting(layout: &Layout, root: &Path) -> PathBuf {
+    match layout {
+        Layout::Directories => root.join(".evicting"),
+        _ => root.join("cache").join("evicting"),
+    }
 }
 
 /// The size in bytes of the files at or below `path`, links never followed.
@@ -174,17 +223,19 @@ fn modified(metadata: &fs::Metadata) -> SystemTime {
     metadata.modified().unwrap_or(SystemTime::UNIX_EPOCH)
 }
 
-/// Removes `entry`'s files and directories, in order, from the `kind` cache at `root`. A module cache's directory is
-/// first moved out of where Go looks, whole ([`evict`]), so a trim stopped halfway never leaves Go a module version
-/// missing files it would take as complete; its read-only directories are then made writable, as
-/// `go clean -modcache` does. A build cache's never are.
+/// Removes `entry`'s files and directories, in order, from the `kind` cache at `root`. A module cache's directory, and a
+/// keyed directory, is first moved out of where it's used, whole ([`evict`]), so a trim stopped halfway never leaves Go
+/// a module version, or an extractor its cache, missing files it would take as complete; its read-only directories are
+/// then made writable, as `go clean -modcache` does. A build cache's never are.
 pub(super) fn remove(kind: &Kind, root: &Path, entry: &Entry) -> std::io::Result<()> {
     for path in &entry.paths {
         let Ok(metadata) = fs::symlink_metadata(path) else { continue };
         if !metadata.is_dir() {
             fs::remove_file(path)?;
-        } else if kind.layout == Layout::Modules {
-            let evicted = evict(root, path)?;
+        } else if kind.layout != Layout::Files {
+            // Moved whole out of where it's used first, so a trim stopped halfway never leaves an extraction a
+            // directory missing files; what a toolchain or an extractor left read-only is removed too.
+            let evicted = evict(&kind.layout, root, path)?;
             crate::runtime::remove_tree(&evicted);
             if fs::symlink_metadata(&evicted).is_ok() {
                 return Err(std::io::Error::other("its directory could not be removed"));
@@ -196,12 +247,12 @@ pub(super) fn remove(kind: &Kind, root: &Path, entry: &Entry) -> std::io::Result
     Ok(())
 }
 
-/// Moves the module cache directory `path` into the cache's [`evicting`] directory under a name of its own, in one
+/// Moves the directory `path` of the cache at `root` into its [`evicting`] directory under a name of its own, in one
 /// rename, unless it is there already, and returns where it is. Its own permissions first let it move, which a
 /// read-only directory's don't on Linux.
-fn evict(root: &Path, path: &Path) -> std::io::Result<PathBuf> {
+fn evict(layout: &Layout, root: &Path, path: &Path) -> std::io::Result<PathBuf> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    let evicting = evicting(root);
+    let evicting = evicting(layout, root);
     if path.parent() == Some(evicting.as_path()) {
         return Ok(path.to_path_buf());
     }

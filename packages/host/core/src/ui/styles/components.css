@@ -167,6 +167,22 @@
   }
 
   /*
+   * A static summary figure's words (`figureStill` in summary-button.ts) keep the room a 20px row leaves above and below
+   * a capital however many lines they wrap onto, so a wrapped figure's last line clears the next row as a one-line
+   * figure does. Engines without `text-box`, whose labels are a cap high a line, take 20px lines instead, so wrapped
+   * lines don't run into each other; one line is 20px either way.
+   */
+  .pj-root .ph-summary-still > .ph-cap {
+    padding-block: calc(10px - 0.5cap);
+  }
+  @supports not (text-box: trim-both cap alphabetic) {
+    .pj-root .ph-summary-still > .ph-cap {
+      padding-block: 0;
+      line-height: 20px;
+    }
+  }
+
+  /*
    * The prebuilt views' roots (ScopedRoot elements, which utilities can't style): a column of the toolbar row,
    * notices, the workspace and the summary bar, flat and edge to edge, with no gutter between them: the toolbar and the
    * summary bar are bands of the header's surface, and each boundary is one hairline in the divider colour. Filling

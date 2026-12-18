@@ -6,7 +6,10 @@ icon: pickaxe
 # Extractors
 
 Each built-in extractor is its own Rust crate, `projections-extractor-<id>`,
-with its code, README, fixtures and any ecosystem helper together:
+with its code, README, fixtures and any ecosystem helper together. To add one,
+read
+[contribute a built-in extractor](../../docs/guides/contribute-a-built-in-extractor.md)
+first.
 
 <!-- Per-built-in entries (a built-in's library, its status) belong in .built-ins and the built-in's README, not here. -->
 <!-- prettier-ignore -->
@@ -142,9 +145,10 @@ Configure these keys inside a projection's `inputs`. Paths to executable tools
 can be absolute, including portable SDK installations. SDK environment variables
 must be listed in `execution.environment` (for example `RUSTUP_HOME`,
 `CARGO_HOME`, `GOMODCACHE`, `GOOS`, `GOARCH`, `GOFLAGS`); the runner gives every
-extractor Projections' own Go build cache in `GOCACHE`. Tool execution can
-compile repository code and download dependencies; only trust reviewed
-repositories. Normal fixture tests do not execute ecosystem tools.
+extractor Projections' own Go build cache in `GOCACHE` and a Cargo target
+directory in `CARGO_TARGET_DIR`. Tool execution can compile repository code and
+download dependencies; only trust reviewed repositories. Normal fixture tests do
+not execute ecosystem tools.
 
 ### Verification and CI
 

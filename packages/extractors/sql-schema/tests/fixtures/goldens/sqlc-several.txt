@@ -1,0 +1,1 @@
+sqlc.yaml has 2 sql entries, each its own schema; select one with inputs.schema or inputs.migrations (and inputs.dialect)

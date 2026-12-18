@@ -50,6 +50,7 @@ Built-in extractors that use it by default:
 | [`phoenix-routes`](../extractors/phoenix-routes.md)               | `api`                  |
 | [`laravel-routes`](../extractors/laravel-routes.md)               | `api`                  |
 | [`openapi-spec`](../extractors/openapi-spec.md)                   | `api`                  |
+| [`graphql-schema`](../extractors/graphql-schema.md)               | `api`                  |
 
 <!-- end generated: extractors -->
 

@@ -335,8 +335,9 @@
   flex: none;
 }
 /*
- * Change status sits in a fixed-width cell at the end of each header and row, reserved at all times, so names and
- * types never reflow: the word in a header, the icon alone (the word for assistive technology) in a column row.
+ * Change status sits in a fixed-width cell at the end of each header and row, reserved throughout a comparison, so names
+ * and types never reflow: the word in a header, the icon alone (the word for assistive technology) in a column row. A
+ * single extraction has no status to show, so its rows have no cell (text.ts `withoutStatus`).
  */
 .database-status {
   /* Room for this card's own status words (layout.ts measures them); a card the comparison doesn't change reserves none. */

@@ -37,16 +37,20 @@ export const tableLinePrecedence: TableLayerList = {
       why: "A ringed row (hovered, selected or focused): its ring is its edge while it shows, the heading's rule included.",
     },
     {
-      name: 'heading-rule',
-      why: "The heading's rule is the frame's, so it is the frame's color whichever row the sort puts under it (githubnext/projections#71).",
-    },
-    {
       name: 'change-hue',
-      why: "A changed row whose lines carry its hue (added, removed, renamed, or modified with no changed cells): a change's hue wins over gray.",
+      why: "A changed row whose lines carry its hue (added, removed, renamed, or modified with no changed cells): a change's hue wins over every neutral line, so the row is outlined on all four sides.",
     },
     {
       name: 'held-change',
-      why: 'A row drawn around its changed cells: a modified one keeps its amber edge, under a neighbour drawn wholly in its hue.',
+      why: 'A modified row drawn around its changed cells keeps its amber edge on all four sides, under a neighbour drawn wholly in its hue.',
+    },
+    {
+      name: 'heading-rule',
+      why: "The heading's rule is the frame's, so between neutral rows it is the frame's color whichever row the sort puts under it (githubnext/projections#71).",
+    },
+    {
+      name: 'held-neutral',
+      why: 'A row drawn neutral around its changed cells (renamed, its new name a changed cell): gray, so the heading keeps its rule over it.',
     },
     {
       name: 'frame-foot',

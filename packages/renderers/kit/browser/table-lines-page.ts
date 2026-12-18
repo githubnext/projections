@@ -1,8 +1,9 @@
-// The table lines page's script (table-lines.spec.ts bundles it): four `DataTable`s whose rows and columns put every
+// The table lines page's script (table-lines.spec.ts bundles it): five `DataTable`s whose rows and columns put every
 // pair of the table's line kinds side by side or across each other, in the diff, each row's change in its heading.
 // `lines`: unchanged rows only. `changes`: added, unchanged, modified around a changed cell, removed. `held`: rows
-// modified around a changed cell first and last, an unchanged one between. `ringed`: a selected row (the SDK's ring,
-// whose stylesheet the spec adds) under the heading. Each has a tinted column and, after it, a
+// modified around a changed cell first and last, an unchanged one between. `renamed`: the same, renamed (drawn neutral
+// around their changed names). `ringed`: a selected row (the SDK's ring, whose stylesheet the spec adds) under the
+// heading. Each has a tinted column and, after it, a
 // column with a divider.
 import {createElement as h} from 'react'
 import {flushSync} from 'react-dom'
@@ -34,6 +35,14 @@ const service = (name: string, version = '1.0.0'): Service => ({name, owner: 'Pl
 const unchanged = (name: string): TableRow<Service> => ({id: name, before: service(name), after: service(name), status: 'unchanged'})
 const modified = (name: string): TableRow<Service> => ({id: name, before: service(name), after: service(name, '1.1.0'), status: 'modified'})
 
+const renamed = (name: string): TableRow<Service> => ({
+  id: name,
+  before: service(`old-${name}`),
+  after: service(name),
+  status: 'unchanged',
+  renamed: true,
+})
+
 const tables: Record<string, TableRow<Service>[]> = {
   lines: [unchanged('alpha'), unchanged('bravo')],
   ringed: [unchanged('ringed'), unchanged('plain')],
@@ -44,6 +53,7 @@ const tables: Record<string, TableRow<Service>[]> = {
     {id: 'removed', before: service('removed'), status: 'removed'},
   ],
   held: [modified('first'), unchanged('middle'), modified('last')],
+  renamed: [renamed('first'), unchanged('middle'), renamed('last')],
 }
 
 const container = document.getElementById('root')

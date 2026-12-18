@@ -141,6 +141,7 @@ function crossings(): Crossing[] {
     row('changes', 'removed'),
   ]
   const [first, last] = [row('held', 'first'), row('held', 'last')]
+  const [renamedFirst, renamedLast] = [row('renamed', 'first'), row('renamed', 'last')]
   return [
     crossing("row rule meets the heading's rule", across(alpha), top(alpha), [rowLine(alpha, 'Top'), rowLine(head('lines'), 'Bottom')]),
     crossing("a ring meets the heading's rule", across(ringed), top(ringed), [ring(ringed), rowLine(head('ringed'), 'Bottom')]),
@@ -169,6 +170,14 @@ function crossings(): Crossing[] {
     crossing("divider crosses a change's hue", start(steady, 3), top(steady), [column(steady, 3), rowLine(added, 'Bottom')]),
     crossing("held change meets the heading's rule", across(first), top(first), [rowLine(first, 'Top'), rowLine(head('held'), 'Bottom')]),
     crossing("held change meets the frame's foot", across(last), bottom(last), [rowLine(last, 'Bottom'), foot('held')]),
+    crossing("neutral holder meets the heading's rule", across(renamedFirst), top(renamedFirst), [
+      rowLine(renamedFirst, 'Top'),
+      rowLine(head('renamed'), 'Bottom'),
+    ]),
+    crossing("neutral holder meets the frame's foot", across(renamedLast), bottom(renamedLast), [
+      rowLine(renamedLast, 'Bottom'),
+      foot('renamed'),
+    ]),
   ]
 }
 
@@ -233,6 +242,12 @@ for (const colorMode of ['light', 'dark'] as const) {
       decided.add(what)
     })
     expect(failures).toEqual([])
+    // Every kind of line but the frame's top and a ring meets another here.
+    const met = new Set(found.flatMap(({lines}) => lines.map(line => kinds.get(line.z))))
+    const unmet = tableLinePrecedence.layers
+      .map(layer => layer.name)
+      .filter(name => !met.has(name) && name !== 'frame-top' && name !== 'ring')
+    expect(unmet).toEqual([])
     // Every crossing whose two lines differ in color was decided by its pixel: none was skipped as indistinct.
     expect(decided.size, [...decided].join('; ')).toBeGreaterThanOrEqual(found.length - 1)
   })

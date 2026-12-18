@@ -3,7 +3,8 @@
  * Each row's kind of line (`tableLinePrecedence`): `--pk-table-row-lines`, the layer of the lines it draws (which also
  * decides whether a column's lines cross them, table-columns.css), and `--pk-table-row-z`, its own layer, the same but
  * while ringed. These rules share one specificity, so the last that matches decides: an unchanged row's rules, a hued
- * row (`pk-region` with `data-change`), a row drawn around its changed cells (nesting.css), the heading, a ringed row.
+ * row (`pk-region` with `data-change`), a row drawn neutral around its changed cells, a modified one (amber, nesting.css),
+ * the heading, a ringed row.
  */
 .pk .pk-table > :where(.pk-table-row) {
   --pk-table-row-lines: var(--pk-table-layer-row-rule);
@@ -14,6 +15,9 @@
   --pk-table-row-lines: var(--pk-table-layer-change-hue);
 }
 .pk .pk-table > :where(.pk-table-row.pk-region[data-change]:has([data-change])) {
+  --pk-table-row-lines: var(--pk-table-layer-held-neutral);
+}
+.pk .pk-table > :where(.pk-table-row.pk-region[data-change='modified']:has([data-change])) {
   --pk-table-row-lines: var(--pk-table-layer-held-change);
 }
 .pk .pk-table > :where(.pk-table-head) {
@@ -31,4 +35,15 @@
       )
   ) {
   --pk-table-row-z: var(--pk-table-layer-ring);
+}
+/*
+ * A hued row's top line under the heading, and its bottom line on the frame's foot, are the frame's lines too: where its
+ * hue fades (`--pk-region-amount`, to nothing at the endpoints), they fade to the frame's color, not a rule's, so the
+ * heading's rule and the foot stay the frame's color there (githubnext/projections#71).
+ */
+.pk .pk-table > .pk-table-head + .pk-table-row.pk-region[data-change] {
+  border-top-color: var(--pk-table-edge);
+}
+.pk .pk-table > .pk-table-row.pk-region[data-change]:last-child {
+  border-bottom-color: var(--pk-table-edge);
 }

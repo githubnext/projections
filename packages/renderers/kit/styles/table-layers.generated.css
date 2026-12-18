@@ -6,15 +6,17 @@
 .pk {
   /* Where lines meet, which is on top, top to bottom; row-rule at 0. */
   /* The frame's top edge and corners, drawn again over everything outside the scroll box, so the curve they follow isn't thinned by clipping. */
-  --pk-table-layer-frame-top: 8;
+  --pk-table-layer-frame-top: 9;
   /* A ringed row (hovered, selected or focused): its ring is its edge while it shows, the heading's rule included. */
-  --pk-table-layer-ring: 7;
-  /* The heading's rule is the frame's, so it is the frame's color whichever row the sort puts under it (githubnext/projections#71). */
-  --pk-table-layer-heading-rule: 6;
-  /* A changed row whose lines carry its hue (added, removed, renamed, or modified with no changed cells): a change's hue wins over gray. */
-  --pk-table-layer-change-hue: 5;
-  /* A row drawn around its changed cells: a modified one keeps its amber edge, under a neighbour drawn wholly in its hue. */
-  --pk-table-layer-held-change: 4;
+  --pk-table-layer-ring: 8;
+  /* A changed row whose lines carry its hue (added, removed, renamed, or modified with no changed cells): a change's hue wins over every neutral line, so the row is outlined on all four sides. */
+  --pk-table-layer-change-hue: 7;
+  /* A modified row drawn around its changed cells keeps its amber edge on all four sides, under a neighbour drawn wholly in its hue. */
+  --pk-table-layer-held-change: 6;
+  /* The heading's rule is the frame's, so between neutral rows it is the frame's color whichever row the sort puts under it (githubnext/projections#71). */
+  --pk-table-layer-heading-rule: 5;
+  /* A row drawn neutral around its changed cells (renamed, its new name a changed cell): gray, so the heading keeps its rule over it. */
+  --pk-table-layer-held-neutral: 4;
   /* The frame's bottom edge and corners, over the last row's bottom line, whichever row the sort puts there. */
   --pk-table-layer-frame-foot: 3;
   /* A column's divider (`divider`), where a tinted column's hairline would share its edge. */

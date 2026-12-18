@@ -63,7 +63,10 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   const frame: Frame = {props, side, comparing, strength, joined, hiddenNeeds: hidden}
   const canvas = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
-  const sizes = useCardSizes(canvas, graph)
+  const sizes = useCardSizes(
+    canvas,
+    useMemo(() => new Set(graph.nodes.map(row => row.id)), [graph]),
+  )
   // The cards' text is the same whichever way they run, so its floor is known once they are measured.
   const floor = useOpeningFloor(scroller, sizes)
   const chosen = useChooser(graph, diffGraph, sizes, floor, frame)

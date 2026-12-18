@@ -24,16 +24,13 @@ export interface LaidOutScope<L> {
 export function useLaidOutScope<L>(scope: string, laidOut: L | undefined): LaidOutScope<L> {
   const [state, send] = useMachine(scopeLayoutMachine, {state: scopeLayoutStart(scope)})
   const [held, setHeld] = useState(laidOut)
+  if (laidOut !== undefined && held !== laidOut) setHeld(laidOut)
   useLayoutEffect(() => send({type: 'asked', scope}), [scope, send])
   useLayoutEffect(() => {
     if (laidOut !== undefined) send({type: 'laid', scope})
   }, [laidOut, scope, send])
-  // Derived in the render that draws it, once the machine has heard the scope asked for (resting on it, or laying it
-  // out): the view changes with the layout it draws. A layout already to hand as another scope is asked for lands in
-  // the render after, the old one drawn until then, so what the switch began from is what it moves from.
-  const landed = laidOut !== undefined && (state.kind === 'resting' ? state.scope === scope : state.to === scope)
-  // Only a landed layout is the one to keep drawing through the next switch.
-  if (landed && held !== laidOut) setHeld(laidOut)
+  // Derived in the render that draws it, before the machine hears of it: the view changes with the layout it draws.
+  const landed = laidOut !== undefined && (state.kind === 'resting' || state.to === scope)
   if (landed) return {layout: laidOut, laidScope: scope, switching: false}
   if (state.kind === 'laying') return {layout: held, laidScope: state.from, switching: true}
   // Asked for another scope in this very render, before the machine hears of it: the old layout stays drawn from now.

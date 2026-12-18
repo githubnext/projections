@@ -1,5 +1,8 @@
-// Toolchains: what the repository requires (package.json engines, .node-version, rust-toolchain.toml, global.json and
-// the optional native toolchains the CI check action installs) against what is installed.
+// Toolchains: what the repository requires (package.json engines, .node-version, rust-toolchain.toml, global.json, the
+// .NET SDK each .NET solution's global.json pins and the optional native toolchains the CI check action installs)
+// against what is installed.
+import {dotnetSdk} from './dotnet.ts'
+import {loadUnits} from './packages.ts'
 import {probe, readJson, readText} from './repo.ts'
 import {compareVersions, satisfies, versionIn} from './versions.ts'
 import {firstGroups, isString, optional, shape} from './guards.ts'
@@ -13,6 +16,10 @@ export interface Toolchain {
   status: Status
   source: string
   optional: boolean
+  /** What an optional toolchain is for, when it isn't the native extractor suites. */
+  purpose?: string
+  /** How to install it, when `install <name> <required>` doesn't say. */
+  fix?: string
 }
 
 /** `channel = "1.97.1"` and the components and targets of rust-toolchain.toml. */
@@ -78,8 +85,27 @@ export function toolchains(root: string, options: {optional?: boolean} = {}): To
       optional: false,
     })
   }
-  if (options.optional) found.push(...optionalToolchains(root, globalJson?.sdk?.version !== undefined))
+  if (options.optional) found.push(...optionalToolchains(root, globalJson?.sdk?.version !== undefined), ...dotnetSolutionSdks(root))
   return found
+}
+
+/** The .NET SDK each .NET solution's global.json pins (the .NET extractor SDK's); a missing one only warns. */
+export function dotnetSolutionSdks(root: string): Toolchain[] {
+  return loadUnits(root)
+    .filter(unit => unit.kinds.includes('dotnet'))
+    .map(unit => {
+      const sdk = dotnetSdk(root, unit.path)
+      return {
+        name: `dotnet (${unit.path})`,
+        required: sdk.version,
+        installed: sdk.installed,
+        status: sdk.installed ? 'ok' : 'warn',
+        source: `${unit.path}/global.json`,
+        optional: true,
+        purpose: `for ${unit.path}`,
+        fix: `install ${sdk.wanted} from https://dotnet.microsoft.com/download`,
+      } satisfies Toolchain
+    })
 }
 
 /** The native extractor suites' toolchains, as the CI check action installs them; missing ones only warn. */

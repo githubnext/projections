@@ -846,8 +846,12 @@ tiers, and a team uses the lowest one that can say what it means:
    manifest as `object`, as it would here. A hook sees one item and the facts,
    which it queries by kind and ID the same way in every built-in
    (`facts.ofKind('efcore.property')`, `facts.byId(id)`; an unknown field is
-   absent to `has()`, never an error). It runs in the same sandbox, and needs no
-   `--trust`: it can't read files, run tools or reach the network.
+   absent to `has()`, never an error). It runs on the same interpreter and cost
+   meter as comparators, linked into the extractor natively rather than in their
+   WebAssembly sandbox, and needs no `--trust`: there are no I/O functions by
+   construction, so it can't read files, run tools or reach the network. A test
+   holds the native interpreter to `rules.wasm`'s results. Natively, a team that
+   moves a convention into a tier 3 library keeps its other hooks.
 3. **A code library**, the deep fallback: a convention that joins across items,
    reads another file in the repository, follows calls, or needs state. It is a
    custom extractor, needs `--trust`, and is written in the library's language:
@@ -862,8 +866,9 @@ convention builds a named pass that the tier 3 library also exports, so a team
 that outgrows a convention moves it into code without changing the extraction.
 Each built-in's conformance test gains an equivalence check: the convention and
 the hand-written pass it builds give the same extraction. Conventions and hooks
-are part of the definition, so its digest covers them, and the rules
-interpreter's identity joins the cache key, as it does for comparator files.
+are part of the definition, so its digest covers them. The interpreter is linked
+into the built-in, so the Projections build that the cache key already names
+covers it, as a custom extractor's sources cover the library it links.
 
 There is one `inputs.conventions` shape across built-ins: shared sections
 (`fields`, `groups`, `references`, `exclude`, `mark`) mean the same everywhere,
@@ -1469,6 +1474,15 @@ The owner's decisions on the open questions of earlier revisions:
     gate checks stable kinds against the last release, and only the envelope has
     a document version ([the shape of facts](#the-shape-of-facts),
     [how facts change](#how-facts-change)).
+16. **Hooks run natively.** A built-in's tier 2 hooks run on the rules
+    interpreter linked into its library: the same crate, standard library,
+    checker and cost meter as `rules.wasm`, which a test holds to the same
+    results, with no I/O functions by construction. A comparator runs in the
+    WebAssembly sandbox because a pull request's base judges its head in the
+    reviewer's process; a convention is the extracted commit's own
+    configuration, read by the extractor that reads that commit, so it is in the
+    extractor's position. Linking natively keeps tier 2 working inside a tier 3
+    library, so a team that moves one convention into code keeps the others.
 
 ## Open questions
 

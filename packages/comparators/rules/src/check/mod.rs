@@ -193,6 +193,22 @@ impl Checker {
         Checker::empty().with_functions(functions)
     }
 
+    /// A checker for expressions outside a rules file, such as an extractor's hooks, that can also call `natives`:
+    /// functions the host registers, each its name, parameter types and result type.
+    pub fn with_natives<'a>(natives: impl IntoIterator<Item = (&'a str, &'a [Ty], &'a Ty)>) -> Self {
+        let mut checker = Checker::empty();
+        for (name, params, returns) in natives {
+            checker.functions.insert(
+                name.to_owned(),
+                Signature {
+                    params: params.to_vec(),
+                    returns: returns.clone(),
+                },
+            );
+        }
+        checker
+    }
+
     fn empty() -> Self {
         Checker {
             functions: HashMap::new(),

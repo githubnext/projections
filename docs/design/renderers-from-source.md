@@ -782,15 +782,16 @@ the renderer:
   `check` says so before CI does.
 - **16 MiB.** The runtimes and build are gzipped and base64'd as the page's
   other parts are. The [size spike](#size-spike-pull-request-artifact-pages)
-  below put real custom bundles into real pages: they add 0.10 to 0.41 MB to
-  pages of 3.7 to 4.5 MB, so the limit leaves room. If a page would still exceed
-  it with the renderer, compare writes it with the built-in renderer, rather
-  than skipping the projection, and the page says so in its info banner, since
-  the reader is looking at a degraded result. The banner names the renderer and
-  gives its size against the limit, and says what to do, for example: "Drawn
-  with the built-in graph renderer: with the custom renderer Service map (5.2
-  MiB), this page would be 17.1 MiB, over GitHub's 16 MiB limit for an artifact.
-  Keep the renderer's build under 4 MiB, or view this comparison locally with
+  below put real custom bundles into real pages: with one, a page is 8.0 to 9.8
+  MB, about half the limit, because it carries every built-in renderer too. The
+  encoded page's size is what decides: if a page would exceed the limit with the
+  renderer, compare writes it with the built-in renderer, rather than skipping
+  the projection, and the page says so in its info banner, since the reader is
+  looking at a degraded result. The banner names the renderer and gives its size
+  against the limit, and says what to do, for example: "Drawn with the built-in
+  graph renderer: with the custom renderer Service map (5.2 MiB), this page
+  would be 17.1 MiB, over GitHub's 16 MiB limit for an artifact. Keep the
+  renderer's build under 4 MiB, or view this comparison locally with
   `projections compare --trust`." The comment's images say the same in one line.
   Nothing else about the renderer goes in the banner: a page drawn with the
   custom renderer as expected shows only its usual label.
@@ -809,61 +810,73 @@ in the pull request's run.
 
 Measured on 2026-12-17. The pages are the two `--pr-artifact` pages from this
 repository's own pull request workflow (run 50167752242), for
-`self-code-breakdown` and `self-topology`. Each real custom bundle was put into
-each page as the CLI's export embeds one: its `index.html` gzipped at the best
-level and base64'd into the page's data (`custom`), and its notices appended to
-the page's. "Packed" is that encoding.
+`self-code-breakdown` and `self-topology`. A page with a custom renderer carries
+every built-in renderer, not only the one for the schema, because a custom
+renderer may ask for any of them (`requestDocument`; `needed` in
+`packages/cli/src/html_export.rs`). So each page was rebuilt the way the CLI's
+export builds one with a custom renderer: the renderer catalog and documents,
+and the notices, taken from the 0.8.0 CLI's own `--html` export of
+`self-code-breakdown`'s comparison with its custom renderer, and each custom
+bundle's `index.html` gzipped at the best level and base64'd into the page
+(`custom`), its notices appended. "Packed" is that encoding.
 
-What every page holds whatever it draws (3.70 MB):
+What every page holds whatever it draws:
 
-| Part                                            | Size    |
-| ----------------------------------------------- | ------- |
-| Page script (`export/page.js`, inline)          | 1.73 MB |
-| Built-in `graph` renderer, packed (2.66 MB raw) | 1.15 MB |
-| Engine as JavaScript, packed (1.45 MB raw)      | 0.54 MB |
-| Other page scripts, stylesheet and notices      | 0.28 MB |
+| Part                                                             | Size    |
+| ---------------------------------------------------------------- | ------- |
+| Page script (`export/page.js`, inline)                           | 1.73 MB |
+| Engine as JavaScript, packed (1.45 MB raw)                       | 0.54 MB |
+| Other page scripts, stylesheet and notices                       | 0.28 MB |
+| Built-in renderers: only the schema's `graph` (2.66 MB raw)      | 1.15 MB |
+| Built-in renderers: all 11, with a custom renderer (11.1 MB raw) | 5.32 MB |
 
-On top of that, `self-code-breakdown`'s page holds its comparison (0.02 MB
-packed, 0.12 MB raw) and no stills, for 3.73 MB; `self-topology`'s holds its
-comparison (0.11 MB packed, 1.05 MB raw) and two stills (0.66 MB), for 4.47 MB.
+So a page is 3.70 MB before its content with built-ins only, and 7.87 MB with a
+custom renderer. Today, `self-code-breakdown`'s page is 3.73 MB (22.2% of
+GitHub's 16 MiB, 16,777,216 bytes) and `self-topology`'s, with a 1.05 MB
+comparison and two stills, 4.47 MB (26.6%).
 
-With each custom bundle (GitHub's limit is 16 MiB, 16,777,216 bytes):
+With each custom bundle:
 
 | Custom bundle                                                       | Raw     | Packed  | `self-code-breakdown` page | `self-topology` page |
 | ------------------------------------------------------------------- | ------- | ------- | -------------------------- | -------------------- |
-| `examples/renderers/minimal`, plain DOM on the SDK, built today     | 0.27 MB | 0.10 MB | 3.83 MB (22.8%)            | 4.57 MB (27.2%)      |
-| A demo request-flow renderer (kit, React), committed                | 0.37 MB | 0.15 MB | 3.88 MB (23.1%)            | 4.62 MB (27.5%)      |
-| `self-code-breakdown`'s own renderer (kit, React, graph), committed | 0.84 MB | 0.41 MB | 4.13 MB (24.6%)            | 4.87 MB (29.0%)      |
-| The built-in `graph` renderer, as a heavy stand-in                  | 2.66 MB | 1.15 MB | 4.88 MB (29.1%)            | 5.62 MB (33.5%)      |
+| `examples/renderers/minimal`, plain DOM on the SDK, built today     | 0.27 MB | 0.10 MB | 8.01 MB (47.7%)            | 8.75 MB (52.1%)      |
+| A demo request-flow renderer (kit, React), committed                | 0.37 MB | 0.15 MB | 8.05 MB (48.0%)            | 8.79 MB (52.4%)      |
+| `self-code-breakdown`'s own renderer (kit, React, graph), committed | 0.84 MB | 0.41 MB | 8.31 MB (49.5%)            | 9.05 MB (53.9%)      |
+| The built-in `graph` renderer, as a heavy stand-in                  | 2.66 MB | 1.15 MB | 9.05 MB (54.0%)            | 9.79 MB (58.4%)      |
 
 What it says:
 
-- **Custom renderers fit.** The real case, `self-code-breakdown`'s page with its
-  own renderer, is 4.13 MB, a quarter of the limit. Even the heaviest stand-in
-  leaves more than 11 MB.
-- **Packing more than halves a bundle.** Packed sizes are 0.37 to 0.49 of raw.
-  Splitting a bundle into a runtime and a build doesn't change a page much,
-  since a page holds both; it matters for what's committed, cached and stored in
-  artifacts.
-- **The fixed part dominates.** The page script, the engine and the built-in
-  fallback are 3.70 MB of every page. Comparisons pack about tenfold (1.05 MB to
-  0.11 MB), so a comparison of roughly 100 MB raw would still fit beside a
-  custom renderer.
-- **Built-ins are the bigger lever.** The built-in `graph` renderer alone is
-  2.66 MB raw. Moving built-ins onto the shared runtime (phase 5) would shrink
-  every page more than custom renderers grow them.
+- **Custom renderers fit, with about half the page left.** The real case,
+  `self-code-breakdown`'s page with its own renderer, is 8.31 MB. Even the heavy
+  stand-in leaves 7 MB for the comparison and stills.
+- **The built-ins a custom renderer brings are most of the growth.** They add
+  4.17 MB to every such page; the custom bundle adds 0.10 to 1.15 MB. On a pull
+  request artifact page, carrying only the built-in for the schema (the switch's
+  fallback) plus any a custom renderer declares it nests would give that back.
+  That's a manifest addition to design with the implementation (proposed, not
+  decided); until then the page carries them all.
+- **Packing ratios are samples, not bounds.** These bundles packed to 0.37 to
+  0.49 of their raw size, but inline images and fonts compress much less, and
+  base64 alone is 1.33 times raw. So no per-file limit guarantees a page fits:
+  compare measures the encoded page, and that check decides.
+- **Built-ins are the bigger lever.** The built-ins are 11.1 MB raw; moving them
+  onto the shared runtime (phase 5) would shrink every page more than custom
+  renderers grow them.
 
 #### Limits (decided)
 
-Decided on 2026-12-17 from the spike above:
+Decided on 2026-12-17 from the spike above. The per-file limits bound what a
+build, runtime or bundle may hold; they're guards, not a promise that a page
+fits. What decides whether a page carries the custom renderer is its encoded
+size against GitHub's limit, measured when compare writes it.
 
-| What                                                | Limit                                 | Why                                                                                                                                                                       |
-| --------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A source renderer's build (its module and CSS, raw) | 4 MiB                                 | 5 times the largest real custom bundle and 1.5 times the largest built-in. At most about 2 MB packed, which leaves at least 11 MB of a page for the comparison and stills |
-| Each shared runtime (raw)                           | 2 MiB                                 | A whole SDK-only renderer is 0.27 MB and a React kit renderer 0.84 MB, runtime included. It's Projections' own code, so the limit guards against a broken release         |
-| A prebuilt, self-contained bundle (`{bundle}`, raw) | 8 MiB                                 | About 4 MB packed, so a page with one stays under about 8 MB before its content                                                                                           |
-| A pull request artifact page                        | GitHub's 16 MiB, unchanged            | Compare measures the page with the custom renderer; over it, it draws with the built-in renderer and says so in the banner, as above                                      |
-| An artifact (`writer` profile)                      | The existing `files` and `totalBytes` | Each distinct build, runtime and prebuilt document counts once                                                                                                            |
+| What                                                | Limit                                 | Why                                                                                                                                                               |
+| --------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A source renderer's build (its module and CSS, raw) | 4 MiB                                 | 5 times the largest real custom bundle and 1.5 times the largest built-in renderer                                                                                |
+| Each shared runtime (raw)                           | 2 MiB                                 | A whole SDK-only renderer is 0.27 MB and a React kit renderer 0.84 MB, runtime included. It's Projections' own code, so the limit guards against a broken release |
+| A prebuilt, self-contained bundle (`{bundle}`, raw) | 8 MiB                                 | Room for a bundle with its own framework and assets; at the sampled ratios about 4 MB packed, though only the page check is authoritative                         |
+| A pull request artifact page                        | GitHub's 16 MiB, unchanged            | Compare measures the encoded page with the custom renderer; over the limit, it draws with the built-in renderer and says so in the banner                         |
+| An artifact (`writer` profile)                      | The existing `files` and `totalBytes` | Each distinct build, runtime and prebuilt document counts once                                                                                                    |
 
 These are the package's constants, with a comment each, when they're built.
 

@@ -385,6 +385,10 @@ glob that names it, with `subject_exists`/`subject_matches` in the Rust SDK,
 missing anchor in `missingInputs`. At the end, the extraction is `absent` when
 no anchor checked exists and `present` otherwise. An extractor that finds none
 of its subject but still returns items fails with a message naming the anchors.
+An anchor outside the definition's declared scope is an error, not a missing
+anchor, since the revision's files there aren't listed: a path, or a glob
+without a wildcard, must be in the scope, and a glob with one must reach into
+it, as only the folders before its first wildcard can hold what it matches.
 Check auxiliary inputs, whose absence leaves the subject in place, with Rust's
 `input_exists` instead; they never affect `presence`. An extractor that checks
 no anchor reports no `presence` unless it sets it itself, and hosts read an

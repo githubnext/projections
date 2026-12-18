@@ -322,6 +322,26 @@ fn alternative_discovery_globs_anchor_those_the_revision_uses_or_every_one_when_
 }
 
 #[test]
+fn alternative_discovery_globs_outside_the_scope_are_left_out_unless_every_one_is() {
+    let (root, tree) = repository();
+    let cx = objects(root.path(), &tree, Some(json!(["src"])));
+    let files = cx.files().unwrap().to_vec();
+    assert!(!cx.subject_matches_any(&["src/*.yaml", "deploy/*.yaml"], &files).unwrap());
+    let absent = cx.finish(empty()).unwrap();
+    assert_eq!(absent["presence"], "absent");
+    assert_eq!(absent["missingInputs"], json!(["src/*.yaml"]));
+    let cx = objects(root.path(), &tree, Some(json!(["src"])));
+    let error = cx
+        .subject_matches_any(&["deploy/*.yaml", "ci/*.yml"], &files)
+        .unwrap_err()
+        .to_string();
+    assert_eq!(
+        error,
+        "The anchor \"deploy/*.yaml\" is outside the declared scope (src); declare it in the definition's scope"
+    );
+}
+
+#[test]
 fn a_subject_some_of_whose_anchors_exist_is_present_and_names_the_rest() {
     let (root, _) = repository();
     let cx = checkout(root.path());

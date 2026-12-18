@@ -197,7 +197,8 @@ its codes become generated constants. #1179's shared `Redaction` utility and its
   `git cat-file --batch` process.
 - Subject anchors: `subjectExists`, `subjectMatches`; `presence` and
   `missingInputs` are derived from them. An anchor outside the scope is an
-  error.
+  error: a path or a glob without a wildcard outside it, or a glob whose folders
+  before its first wildcard are.
 - `checkout`, where the project's dependencies are installed; `trusted`.
 
 ### Source locations

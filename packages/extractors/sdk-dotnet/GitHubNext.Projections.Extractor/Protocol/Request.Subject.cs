@@ -28,17 +28,14 @@ public sealed partial class Request
     /// <summary>
     /// <see cref="SubjectExists"/> for a glob anchor: whether <paramref name="pattern"/> (<c>*</c> within a folder,
     /// <c>**</c> across folders, <c>?</c> one character) matches one of the project's <see cref="Files"/>. One that
-    /// matches none is recorded as a missing input. A literal outside the declared scope raises the same error as
-    /// <see cref="SubjectExists"/>.
+    /// matches none is recorded as a missing input. One outside the declared scope raises the same error as
+    /// <see cref="SubjectExists"/>: a literal names one path, and a pattern with a wildcard can only match below the
+    /// folders before it.
     /// </summary>
     public bool SubjectMatches(string pattern)
     {
         var name = AnchorName(pattern, glob: true);
-        if (!name.Contains('*') && !name.Contains('?'))
-        {
-            CheckAnchorScope(name);
-        }
-
+        CheckAnchorScope(name);
         var expression = Glob(name);
         var matches = Listing().Any(expression.IsMatch);
         Record(name, matches);
@@ -49,7 +46,7 @@ public sealed partial class Request
     {
         // An anchor outside a declared scope is an error, not absence: the revision's files there aren't listed.
         var repositoryPath = Project.Length == 0 ? name : $"{Project}/{name}";
-        if (name.Length > 0 && Repository.Scope is { } scope && !InScope(repositoryPath))
+        if (name.Length > 0 && Repository.Scope is { } scope && !Reachable(name, repositoryPath, scope))
         {
             throw new ArgumentException(Messages.Say(
                 Messages.AnchorOutsideScope,
@@ -57,6 +54,29 @@ public sealed partial class Request
                 ("scope", string.Join(", ", scope))));
         }
     }
+
+    /// <summary>
+    /// Whether the anchor <paramref name="name"/> can name a file in <paramref name="scope"/>: a path, or a pattern
+    /// without a wildcard, must be in it; a pattern with one need only reach into it, since it can match only below the
+    /// folders before its first wildcard.
+    /// </summary>
+    private bool Reachable(string name, string repositoryPath, List<string> scope)
+    {
+        var segments = name.Split('/');
+        var wildcard = Array.FindIndex(segments, segment => segment.IndexOfAny(Wildcards) >= 0);
+        if (wildcard < 0)
+        {
+            return InScope(repositoryPath);
+        }
+
+        var folder = string.Join('/', Project.Length == 0 ? segments[..wildcard] : [Project, .. segments[..wildcard]]);
+        return folder.Length == 0 || scope.Any(entry =>
+            entry == folder
+            || entry.StartsWith(folder + "/", StringComparison.Ordinal)
+            || folder.StartsWith(entry + "/", StringComparison.Ordinal));
+    }
+
+    private static readonly char[] Wildcards = ['*', '?'];
 
     private void Record(string name, bool exists)
     {

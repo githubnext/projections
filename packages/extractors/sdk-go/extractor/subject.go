@@ -104,15 +104,8 @@ func (r *Request) SubjectExists(path string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	// As the other SDKs do, an anchor outside a declared scope is an error, not absence: its files aren't listed.
-	repositoryPath := name
-	if r.Project() != "" {
-		repositoryPath = r.Project() + "/" + name
-	}
-	if scope := r.Repository.Scope; name != "" && scope != nil && !slices.ContainsFunc(scope, func(entry string) bool {
-		return repositoryPath == entry || strings.HasPrefix(repositoryPath, entry+"/")
-	}) {
-		return false, errors.New(say(messageAnchorOutsideScope, "anchor", quoted(repositoryPath), "scope", strings.Join(scope, ", ")))
+	if err := r.requireInScope(name); err != nil {
+		return false, err
 	}
 	files, err := r.listing()
 	if err != nil {
@@ -127,9 +120,14 @@ func (r *Request) SubjectExists(path string) (bool, error) {
 
 // SubjectMatches is [Request.SubjectExists] for a glob anchor: whether pattern (* within a folder, ** across folders,
 // ? one character) matches one of the project's [Request.Files]. One that matches none is recorded as a missing input.
+// Like a path anchor, one outside a declared scope is an error: a pattern without a wildcard names one path, and one
+// with a wildcard can only match below the folders before it.
 func (r *Request) SubjectMatches(pattern string) (bool, error) {
 	name, err := anchorName(pattern, true)
 	if err != nil {
+		return false, err
+	}
+	if err := r.requireInScope(name); err != nil {
 		return false, err
 	}
 	files, err := r.listing()

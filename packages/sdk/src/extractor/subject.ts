@@ -47,6 +47,25 @@ export function anchorName(anchor: unknown, {glob = false} = {}): string {
   return name
 }
 
+/**
+ * Fails when the anchor `name` of the project `project` is outside `scope`, when one is declared: an error, not
+ * absence, since the revision's files there aren't listed. A path, or a pattern without a wildcard, must be in the
+ * scope; a pattern with one, only reach into it, since it can match only below the folders before its first wildcard.
+ */
+export function requireInScope(name: string, project: string, scope: readonly string[] | undefined): void {
+  if (!name || !scope) return
+  const repositoryPath = project ? `${project}/${name}` : name
+  const segments = name.split('/')
+  const wildcard = segments.findIndex(segment => /[*?]/u.test(segment))
+  let reachable: boolean
+  if (wildcard < 0) reachable = scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`))
+  else {
+    const folder = [...(project ? [project] : []), ...segments.slice(0, wildcard)].join('/')
+    reachable = !folder || scope.some(entry => entry === folder || entry.startsWith(`${folder}/`) || folder.startsWith(`${entry}/`))
+  }
+  if (!reachable) throw new RangeError(say('anchorOutsideScope', {anchor: quoted(repositoryPath), scope: scope.join(', ')}))
+}
+
 /** Records that the anchor `name` of the subject exists, or doesn't. */
 export function recordAnchor(name: string, exists: boolean): void {
   const subject = currentSubject()

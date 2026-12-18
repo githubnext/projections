@@ -16,6 +16,8 @@ const slowCpu = 4
 declare global {
   /** The part the test focused while the move was under way. */
   var focusedPart: Element | undefined
+  /** Whether a part of an arriving card took the focus on the first frame of the move. */
+  var focusedMidMove: Promise<boolean> | undefined
 }
 
 test('a card reached by the keyboard as a scope switch brings it in keeps the focus as the move ends', async ({page}, info) => {
@@ -29,19 +31,30 @@ test('a card reached by the keyboard as a scope switch brings it in keeps the fo
     progress: 1,
   })
   const canvas = page.frameLocator('#stage-frame iframe').locator('.di-canvas')
-  const before = await canvas.evaluate(svg => [...svg.querySelectorAll('[data-unit-id]')].map(card => card.getAttribute('data-unit-id')))
+  // On the first frame the move is under way (the canvas drawing past its bounds), a part of a card only All draws
+  // takes the focus.
+  await canvas.evaluate(svg => {
+    const shown = new Set([...svg.querySelectorAll('[data-unit-id]')].map(card => card.getAttribute('data-unit-id')))
+    globalThis.focusedPart = undefined
+    globalThis.focusedMidMove = new Promise(resolve => {
+      const look = () => {
+        if (svg.style.overflow !== 'visible') {
+          requestAnimationFrame(look)
+          return
+        }
+        const card = [...svg.querySelectorAll('[data-unit-id]')].find(each => !shown.has(each.getAttribute('data-unit-id')))
+        const part = card?.querySelector<SVGGElement>('[tabindex="0"]') ?? undefined
+        part?.focus()
+        globalThis.focusedPart = part
+        resolve(part !== undefined && document.activeElement === part)
+      }
+      requestAnimationFrame(look)
+    })
+  })
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Emulation.setCPUThrottlingRate', {rate: slowCpu})
   await stage.filter(all)
-  // While the move is under way (the canvas drawing past its bounds), a part of a card only All draws takes the focus.
-  const focused = await canvas.evaluate((svg, shown) => {
-    const card = [...svg.querySelectorAll('[data-unit-id]')].find(each => !shown.includes(each.getAttribute('data-unit-id')))
-    const part = card?.querySelector<SVGGElement>('[tabindex="0"]') ?? undefined
-    part?.focus()
-    globalThis.focusedPart = part
-    return {moving: svg.style.overflow === 'visible', focused: part !== undefined && document.activeElement === part}
-  }, before)
-  expect(focused, 'focused an arriving card mid-move').toEqual({moving: true, focused: true})
+  expect(await canvas.evaluate(() => globalThis.focusedMidMove), 'focused an arriving card mid-move').toBe(true)
   await expect.poll(() => canvas.evaluate(svg => svg.style.overflow)).toBe('')
   const kept = await canvas.evaluate(
     () => globalThis.focusedPart?.isConnected === true && document.activeElement === globalThis.focusedPart,

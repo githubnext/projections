@@ -37,7 +37,7 @@ available stage names, no later than execution. Stage names are stable extension
 points. Duplicated names are rejected, so a target is unambiguous. Run stages in
 order and stop at the first failure, identifying the failing stage; do not
 return a partial extraction as success. The SDKs share these primitives and
-their words (the SDK contract's `passMissing` and `passDuplicate` messages):
+their words (the SDK contract's `stageMissing` and `stageDuplicate` messages):
 Rust's `projections_extractor_sdk::pipeline` and Go's `extractor/pipeline`
 record a missing target or a second stage with one name where the operation
 meets it and fail the composition with the first, when it is checked or run,

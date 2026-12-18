@@ -11,17 +11,22 @@ page says about it.
 ## Decision
 
 **A pull request artifact page carries the comparison CI made, with the
-projection's own comparator. Every other surface compares in the browser. No
-surface ever substitutes a comparator for the one the definition declares.**
+projection's own comparator. Every other surface compares in the browser where
+it can. No surface ever substitutes a comparator for the one the definition
+declares.**
 
 - **Why the artifact page is the exception.** Comparing in the browser lets a
   surface compare any two revisions a reader picks while it runs: the Inspector,
-  the viewer, the VS Code extension and an `--html` page all do. A pull request
-  artifact always compares the same two extractions, the pull request's base and
-  head, so comparing them again in every reader's browser only costs size and
-  time. GitHub's preview frame also allows no WebAssembly or Workers, so a
-  comparator would run there only as slow JavaScript, and a page that held one
-  would be larger, closer to GitHub's 16 MiB limit for an artifact.
+  the viewer, the VS Code extension and an `--html` page all do. Given a saved
+  comparison, they compare its extractions again with its comparator, except
+  where they can't: a custom comparator whose file they weren't given, or
+  another version's default comparator. That one they present as saved, checked
+  against both extractions, as an artifact page does. A pull request artifact
+  always compares the same two extractions, the pull request's base and head, so
+  comparing them again in every reader's browser only costs size and time.
+  GitHub's preview frame also allows no WebAssembly or Workers, so a comparator
+  would run there only as slow JavaScript, and a page that held one would be
+  larger, closer to GitHub's 16 MiB limit for an artifact.
 - **The projection's own comparator, always.** The compare job runs the
   comparator the definition declares: the default comparator with its options, a
   built-in comparator, or a custom comparator file, which reaches the job in the
@@ -42,7 +47,9 @@ surface ever substitutes a comparator for the one the definition declares.**
 - **The page says so.** About this projection names the comparator the
   comparison records and says the comparison was made when the page was, then
   checked in the page against both extractions. It never says it compared in
-  this browser. Other surfaces keep saying they did, because they do.
+  this browser. Other surfaces keep their wording, which names the comparator
+  and says it compared in the browser; for the saved comparisons above that they
+  can't compare again, that wording is still to be qualified.
 
 ## What the page can't check
 

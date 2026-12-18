@@ -14,10 +14,10 @@ categories = ["development-tools"]
 [dependencies]
 anyhow = "1"
 # The Engine's strict JSON parser, which rejects duplicate keys and unsafe numbers.
-projections-engine = { path = "../../engine", version = "0.8.0", default-features = false }
-projections-tokens = { path = "../../tokens", version = "0.8.0" }
+projections-engine = { path = "../../engine", version = "0.9.0", default-features = false }
+projections-tokens = { path = "../../tokens", version = "0.9.0" }
 # CEL hooks (the `hooks` feature): the rules interpreter, linked natively.
-projections-comparator-rules = { path = "../../comparators/rules", version = "0.8.0", default-features = false, optional = true }
+projections-comparator-rules = { path = "../../comparators/rules", version = "0.9.0", default-features = false, optional = true }
 regex = "1"
 # The typed `schema` module's structs.
 serde = { version = "1", features = ["derive"] }

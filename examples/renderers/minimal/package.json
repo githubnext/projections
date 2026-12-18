@@ -13,7 +13,7 @@
     "renderer": "dist"
   },
   "dependencies": {
-    "@githubnext/projections-sdk": "0.8.0"
+    "@githubnext/projections-sdk": "0.9.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0",

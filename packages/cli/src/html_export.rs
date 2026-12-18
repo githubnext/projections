@@ -82,10 +82,36 @@ fn text_asset(name: &str) -> Result<String> {
     String::from_utf8(asset(name)?).with_context(|| format!("The Inspector's {name} isn't UTF-8"))
 }
 
-/// A custom renderer the page draws with: its document, and the license notices its build wrote beside it.
+/// A custom renderer the page draws with: its document, the license notices its build wrote beside it, and the
+/// built-in renderers its manifest declares it nests.
 struct Custom {
     html: String,
     notices: Option<Vec<u8>>,
+    nests: Vec<String>,
+}
+
+/// Which built-in renderers a page carries besides those that can draw its document, for a custom renderer that nests
+/// them (`document-request`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Nested {
+    /// No custom renderer: none.
+    None,
+    /// Every built-in renderer, as an `--html` page carries for a custom renderer, which may ask for any.
+    All,
+    /// Only those the custom renderer's manifest declares (`nests`), by name or a name one handles: a pull request
+    /// artifact page keeps within GitHub's size limit this way.
+    Declared(Vec<String>),
+}
+
+/// The built-in renderers `manifest` (a bundle's `renderer.json`) declares it nests; none when it has no manifest.
+fn declared_nests(manifest: Option<Vec<u8>>) -> Result<Vec<String>> {
+    let Some(bytes) = manifest else { return Ok(Vec::new()) };
+    let manifest =
+        crate::fixtures::renderer_manifest(&serde_json::from_slice(&bytes).context("The custom renderer's renderer.json isn't JSON")?)?;
+    Ok(manifest["nests"]
+        .as_array()
+        .map(|names| names.iter().filter_map(Value::as_str).map(str::to_owned).collect())
+        .unwrap_or_default())
 }
 
 /// The custom renderer the page draws with, and why it doesn't when it is withheld.
@@ -93,7 +119,7 @@ fn custom_renderer(request: &Request) -> Result<(Option<Custom>, Option<String>)
     let Some(bundle) = document_renderer::bundle(&request.document) else {
         return Ok((None, None));
     };
-    let (html, notices) = if let Some(directory) = &request.renderer_bundle {
+    let (html, notices, manifest) = if let Some(directory) = &request.renderer_bundle {
         let notices = directory.join("THIRD_PARTY_NOTICES.txt");
         let notices = std::fs::symlink_metadata(&notices)
             .is_ok_and(|metadata| metadata.is_file())
@@ -102,7 +128,8 @@ fn custom_renderer(request: &Request) -> Result<(Option<Custom>, Option<String>)
             .with_context(|| format!("Cannot read {}", notices.display()))?;
         let html = std::fs::read(directory.join("index.html"))
             .with_context(|| format!("Cannot read {}", directory.join("index.html").display()))?;
-        (html, notices)
+        let manifest = std::fs::read(directory.join("renderer.json")).ok();
+        (html, notices, manifest)
     } else {
         let revision = request
             .definition_revision
@@ -122,10 +149,12 @@ fn custom_renderer(request: &Request) -> Result<(Option<Custom>, Option<String>)
         (
             runner.renderer_file(id, &found.revision, "index.html")?,
             runner.renderer_notices(id, &found.revision)?,
+            runner.renderer_file(id, &found.revision, "renderer.json").ok(),
         )
     };
     let html = String::from_utf8(html).with_context(|| format!("The custom renderer {bundle} isn't UTF-8"))?;
-    Ok((Some(Custom { html, notices }), None))
+    let nests = declared_nests(manifest)?;
+    Ok((Some(Custom { html, notices, nests }), None))
 }
 
 /// The licenses of everything the page bundles: Projections' own (MIT), the Inspector build's third-party notices
@@ -153,7 +182,7 @@ fn license_comment() -> String {
 
 /// The built-in renderers the page offers: the Inspector build's catalog, narrowed to the renderers that can draw the
 /// document (see [`needed`]), and each one's document by name.
-fn builtin_renderers(document: &Value, custom: bool) -> Result<(Value, serde_json::Map<String, Value>)> {
+fn builtin_renderers(document: &Value, nested: &Nested) -> Result<(Value, serde_json::Map<String, Value>)> {
     let mut catalog: Value =
         serde_json::from_slice(&asset("renderers/index.json")?).context("The Inspector's renderers/index.json is invalid")?;
     ensure!(
@@ -161,7 +190,7 @@ fn builtin_renderers(document: &Value, custom: bool) -> Result<(Value, serde_jso
         "The Inspector's renderers/index.json is invalid"
     );
     let manifests = catalog["renderers"].as_array().cloned().unwrap_or_default();
-    let names = needed(&manifests, document, custom);
+    let names = needed(&manifests, document, nested);
     let kept: Vec<Value> = manifests
         .into_iter()
         .filter(|manifest| manifest["name"].as_str().is_some_and(|name| names.contains(name)))
@@ -182,10 +211,11 @@ fn builtin_renderers(document: &Value, custom: bool) -> Result<(Value, serde_jso
 /// definition names (by name, else the first that handles it), and the one for the extraction's schema that the host
 /// falls back to (named for its family, else handling it, else declaring it accepts the schema). A renderer can present
 /// other built-in renderers' documents in frames of its own (`requestDocument`), as the gallery does, and a custom
-/// renderer may name any of them, so either brings them all.
-fn needed(manifests: &[Value], document: &Value, custom: bool) -> std::collections::BTreeSet<String> {
+/// renderer may name any of them, so either brings them all, unless the custom renderer declares the ones it nests
+/// ([`Nested::Declared`]).
+fn needed(manifests: &[Value], document: &Value, nested: &Nested) -> std::collections::BTreeSet<String> {
     let name = |manifest: &Value| manifest["name"].as_str().unwrap_or_default().to_owned();
-    if custom {
+    if *nested == Nested::All {
         return manifests.iter().map(name).collect();
     }
     let handles = |manifest: &Value, wanted: &str| {
@@ -193,12 +223,23 @@ fn needed(manifests: &[Value], document: &Value, custom: bool) -> std::collectio
             .as_array()
             .is_some_and(|list| list.iter().any(|item| item == wanted))
     };
+    let mut names = std::collections::BTreeSet::new();
+    if let Nested::Declared(declared) = nested {
+        for wanted in declared {
+            if let Some(found) = manifests
+                .iter()
+                .find(|manifest| manifest["name"] == wanted.as_str())
+                .or_else(|| manifests.iter().find(|manifest| handles(manifest, wanted)))
+            {
+                names.insert(name(found));
+            }
+        }
+    }
     let sides: Vec<&Value> = if document["format"] == "projections.comparison" {
         vec![&document["before"], &document["after"]]
     } else {
         vec![document]
     };
-    let mut names = std::collections::BTreeSet::new();
     for side in sides {
         if let Some(requested) = side["projection"]["renderer"].as_str()
             && let Some(found) = manifests
@@ -323,7 +364,12 @@ pub fn export(request: &Request) -> Result<Exported> {
         ),
         None => custom_renderer(request)?,
     };
-    let (catalog, documents) = builtin_renderers(&request.document, custom.is_some())?;
+    let nested = match (&custom, artifact) {
+        (None, _) => Nested::None,
+        (Some(custom), Some(_)) => Nested::Declared(custom.nests.clone()),
+        (Some(_), None) => Nested::All,
+    };
+    let (catalog, documents) = builtin_renderers(&request.document, &nested)?;
     let notices = packed(notices(custom.as_ref().and_then(|custom| custom.notices.as_deref()))?.as_bytes())?;
     let engine = match artifact {
         Some(_) => json!({
@@ -449,7 +495,10 @@ mod tests {
         ];
         let side = |renderer: Value, schema: &str| json!({"projection": {"renderer": renderer}, "extraction": {"schema": schema}});
         let comparison = |renderer: Value, schema: &str| json!({"format": "projections.comparison", "before": side(renderer.clone(), schema), "after": side(renderer, schema)});
-        let names = |document: &Value, custom: bool| needed(&manifests, document, custom).into_iter().collect::<Vec<_>>();
+        let names = |document: &Value, custom: bool| {
+            let nested = if custom { Nested::All } else { Nested::None };
+            needed(&manifests, document, &nested).into_iter().collect::<Vec<_>>()
+        };
         // Named by what it handles, with the schema's own renderer to fall back to.
         assert_eq!(names(&comparison(json!("dependencies"), "graph/v0"), false), ["graph"]);
         assert_eq!(names(&comparison(json!("text-diff"), "graph/v0"), false), ["graph", "text-diff"]);
@@ -461,6 +510,42 @@ mod tests {
         assert_eq!(names(&comparison(custom, "graph/v0"), false), ["graph"]);
         // The gallery draws the others.
         assert_eq!(names(&side(json!("gallery"), "graph/v0"), false).len(), 4);
+    }
+
+    #[test]
+    fn a_custom_renderer_that_declares_its_nests_brings_only_those() {
+        let manifests = vec![
+            json!({"name": "graph", "handles": ["graph", "dag"], "accepts": [{"schema": "graph/v0"}]}),
+            json!({"name": "text-diff", "handles": ["text-diff"], "accepts": [{"schema": "graph/v0"}]}),
+            json!({"name": "database", "handles": ["database"], "accepts": [{"schema": "database/v0"}]}),
+            json!({"name": "api", "handles": ["api"], "accepts": [{"schema": "api/v0"}]}),
+        ];
+        let side = json!({"projection": {"renderer": {"bundle": "r/dist"}}, "extraction": {"schema": "graph/v0"}});
+        let names = |declared: &[&str]| {
+            let nested = Nested::Declared(declared.iter().map(|name| (*name).to_owned()).collect());
+            needed(&manifests, &side, &nested).into_iter().collect::<Vec<_>>()
+        };
+        // The schema's renderer, the host's fallback, always comes; the declared ones by name or a name one handles.
+        assert_eq!(names(&[]), ["graph"]);
+        assert_eq!(names(&["database"]), ["database", "graph"]);
+        assert_eq!(names(&["dag", "api"]), ["api", "graph"]);
+        // A name no built-in renderer answers to brings nothing.
+        assert_eq!(names(&["unknown"]), ["graph"]);
+    }
+
+    #[test]
+    fn a_custom_renderers_manifest_declares_its_nests() {
+        let manifest = |nests: Value| {
+            serde_json::to_vec(
+                &json!({"format": "projections.renderer", "version": 0, "name": "x", "title": "X", "handles": [], "nests": nests}),
+            )
+            .ok()
+        };
+        assert_eq!(declared_nests(manifest(json!(["graph", "api"]))).unwrap(), ["graph", "api"]);
+        assert!(declared_nests(None).unwrap().is_empty());
+        for invalid in [json!([]), json!(["graph", "graph"]), json!(["Graph"]), json!(["a/b"])] {
+            assert!(declared_nests(manifest(invalid.clone())).is_err(), "{invalid}");
+        }
     }
 
     #[test]

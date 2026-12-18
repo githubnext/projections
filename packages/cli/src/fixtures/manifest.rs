@@ -29,6 +29,7 @@ pub fn renderer_manifest(value: &Value) -> Result<Value> {
             "comparisonModes",
             "accepts",
             "nouns",
+            "nests",
         ],
         "Renderer manifest",
     )?;
@@ -104,7 +105,33 @@ pub fn renderer_manifest(value: &Value) -> Result<Value> {
         );
         manifest["nouns"] = nouns.clone();
     }
+    if let Some(nests) = value.get("nests") {
+        let valid = nests.as_array().is_some_and(|names| {
+            !names.is_empty()
+                && names.len() <= MAX_NESTS
+                && names
+                    .iter()
+                    .enumerate()
+                    .all(|(index, name)| name.as_str().is_some_and(nested_name) && !names[..index].contains(name))
+        });
+        ensure!(
+            valid,
+            "Renderer manifest nests must be 1-{MAX_NESTS} distinct built-in renderer names"
+        );
+        manifest["nests"] = nests.clone();
+    }
     Ok(manifest)
+}
+
+/// The most built-in renderers a manifest declares it nests, as renderer/v0's `nests` allows.
+const MAX_NESTS: usize = 32;
+
+/// A name a `document-request` can ask for, as the frame protocol's renderer name pattern allows.
+fn nested_name(name: &str) -> bool {
+    let mut characters = name.chars();
+    name.len() <= 64
+        && characters.next().is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && characters.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
 /// The most kinds a manifest declares nouns for, as renderer/v0's `nouns` allows.

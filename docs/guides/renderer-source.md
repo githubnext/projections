@@ -26,8 +26,8 @@ export default defineConfig(rendererConfig())
 ```
 
 It holds the manifest's own fields (`name`, `title`, `handles` and optionally
-`comparisonModes`, `accepts` and `nouns`) and how to build the renderer, none of
-which assumes React:
+`comparisonModes`, `accepts`, `nouns` and `nests`, the built-in renderers it
+runs nested) and how to build the renderer, none of which assumes React:
 
 - `runtime`: `react` for a renderer on the kit's React half, `sdk` for one on
   the framework-free SDK and kit, with or without a framework of its own, or

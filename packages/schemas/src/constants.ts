@@ -146,6 +146,8 @@ export const maxRendererHandles = 100
 export const maxRendererAccepts = 32
 /** The most kinds one renderer bundle declares nouns for (`nouns`). */
 export const maxRendererNouns = 256
+/** The most built-in renderers one renderer bundle declares it nests (`nests`). */
+export const maxRendererNests = 32
 /**
  * The shared runtimes a renderer's source declares (`runtime` in its source `renderer.json`): `sdk`, the
  * framework-free renderer SDK and kit; `react`, React and the kit's React half on top of `sdk`; `none`, nothing, so its

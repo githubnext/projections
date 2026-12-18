@@ -319,6 +319,7 @@ test("a renderer's source renderer.json declares its build as data, and the buil
       entry: 'src/main.jsx',
       jsx: {factory: 'h', fragment: 'Fragment'},
       styles: ['src/outline.css'],
+      nests: ['graph'],
     }),
     'renderer/src/outline.css': '.outline { color: rebeccapurple }\n',
     'renderer/src/main.jsx': [
@@ -343,6 +344,7 @@ test("a renderer's source renderer.json declares its build as data, and the buil
       title: 'Outline',
       handles: [],
       comparisonModes: ['side-by-side'],
+      nests: ['graph'],
     })
   } finally {
     delete globalThis.drawn

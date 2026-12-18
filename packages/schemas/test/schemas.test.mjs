@@ -719,6 +719,7 @@ test('the renderer manifest schema follows parseRendererManifest: names, handles
   assert.equal(validate('renderer', valid), true)
   assert.equal(validate('renderer', {...valid, title: '🧭'.repeat(200)}), true)
   assert.equal(validate('renderer', {format: 'projections.renderer', version: 0, name: 'x', title: 'X', handles: []}), true)
+  assert.equal(validate('renderer', {...valid, nests: ['graph', 'dag']}), true)
   for (const invalid of [
     {...valid, extra: true},
     {...valid, name: 'Basic'},
@@ -732,6 +733,9 @@ test('the renderer manifest schema follows parseRendererManifest: names, handles
     {...valid, accepts: [{schema: 'graph/v9'}]},
     {...valid, accepts: [{schema: 'graph/v0', vocabulary: 'unknown/v0'}]},
     {...valid, accepts: [{schema: 'graph/v0'}, {schema: 'graph/v0'}]},
+    {...valid, nests: []},
+    {...valid, nests: ['graph', 'graph']},
+    {...valid, nests: ['a/b']},
   ]) {
     assert.equal(validate('renderer', invalid), false, JSON.stringify(invalid))
   }

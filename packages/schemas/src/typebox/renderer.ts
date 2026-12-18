@@ -9,6 +9,7 @@ import {
   maxJsxNameLength,
   maxPackageNameLength,
   maxRendererHandles,
+  maxRendererNests,
   maxRendererPaceStepMs,
   minRendererPaceStepMs,
   maxRendererSourcePathLength,
@@ -31,6 +32,15 @@ const manifestProperties = {
     maxItems: maxRendererHandles,
     description: 'The definition renderer names the bundle presents, such as `["graph", "dag"]`.',
   }),
+  nests: Type.Optional(
+    Type.Array(Type.String({pattern: '^[a-z0-9][a-z0-9-]{0,63}$'}), {
+      minItems: 1,
+      maxItems: maxRendererNests,
+      uniqueItems: true,
+      description:
+        'The built-in renderers the bundle runs in frames of its own (`document-request`), by name or a name one handles. A host supplies a custom renderer only these; a page that carries a custom renderer carries only these besides the one for its schema.',
+    }),
+  ),
   comparisonModes: Type.Optional(
     Type.Array(Type.Enum([...comparisonModes]), {
       minItems: 1,

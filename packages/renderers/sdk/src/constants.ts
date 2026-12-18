@@ -1,6 +1,6 @@
 // SDK-wide constants: named sizes, thresholds, limits and timings (docs/maintainers/linting.md#rules-of-our-own), grouped
 // by the module that uses them.
-import {maxRendererPaceStepMs, minRendererPaceStepMs} from '@githubnext/projections-schemas'
+import {maxRendererNests, maxRendererPaceStepMs, minRendererPaceStepMs} from '@githubnext/projections-schemas'
 
 /** Steps per CSS pixel that coordinates and sizes a renderer reports are rounded to: hundredths of a pixel. */
 export const pixelSteps = 100
@@ -312,6 +312,8 @@ export const protocolLimits = {
   title: 200,
   handles: 100,
   nouns: 256,
+  /** Most built-in renderers one manifest declares it nests (`nests`), as `renderer/v0.json` allows. */
+  nests: maxRendererNests,
   label: 80,
 }
 

@@ -76,6 +76,7 @@ export {
   kindTones,
   maxJsxNameLength,
   maxPackageNameLength,
+  maxRendererNests,
   maxRendererPaceStepMs,
   maxRendererSourcePathLength,
   maxRendererStyles,

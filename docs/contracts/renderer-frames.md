@@ -3,9 +3,10 @@
 Every renderer ships as a static bundle: a single self-contained `index.html`
 and a `renderer.json` manifest
 (`{"format": "projections.renderer", "version": 0, "name", "title", "handles"}`,
-with optional `comparisonModes` and `accepts`). `accepts` declares which
-extractions the renderer can display, with each entry naming a domain `schema`
-and an optional `vocabulary` the extraction must declare (for example,
+with optional `comparisonModes`, `accepts`, `nouns` and `nests`). `accepts`
+declares which extractions the renderer can display, with each entry naming a
+domain `schema` and an optional `vocabulary` the extraction must declare (for
+example,
 `[{"schema": "architecture/v0", "vocabulary": "dependency-injection/v0"}]`). If
 `accepts` is omitted, the renderer accepts any extraction. Hosts never send a
 renderer an extraction it doesn't accept—instead, they explain what the renderer
@@ -214,6 +215,14 @@ renderer cannot access anything the outer one cannot; its URL fragment is set
 from inside the document before it connects. Since built-in renderers are
 Projections' own code and only receive data the outer renderer already has,
 nesting them introduces no new trust requirement.
+
+A custom renderer declares the built-in renderers it nests in its manifest's
+`nests` (by name, or a name one handles; `rendererConfig`'s `nests` writes it).
+A page that carries a custom renderer for a pull request's Artifacts tab, which
+GitHub limits to 16 MiB, carries only those built-in renderers besides the one
+for the extraction's schema, so a request for an undeclared one gets an `error`
+there. An `--html` page, and the CLI's own hosts, still carry and supply every
+built-in renderer.
 
 **Summary bar.** Hosts render a compact summary bar across every projection
 view, whether showing a single revision (`12 workspaces · 18 dependencies`) or a

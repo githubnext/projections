@@ -52,6 +52,7 @@ export function rendererSourceOptions(source: RendererSource, file: string, outD
     ...(source.comparisonModes ? {comparisonModes: source.comparisonModes} : {}),
     ...(source.accepts ? {accepts: source.accepts} : {}),
     ...(source.nouns ? {nouns: source.nouns} : {}),
+    ...(source.nests ? {nests: source.nests} : {}),
     ...(changeHighlighting ? {changeHighlighting} : {}),
     ...(Object.keys(capabilities).length ? {capabilities} : {}),
     ...(source.jsx ? {jsx: source.jsx} : {}),

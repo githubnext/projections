@@ -481,8 +481,7 @@ The shared vocabulary (`iconNames`) covers:
   `settings`, `agent`, `replace`, `redeploy`, `import`, `read`, `blocked`, and
   `varied` (drawn in neutral text color beside a change status when a volatile
   value shifted beyond tolerance).
-- **Marks**, answers in a table's cells and legend, drawn bare beside a word:
-  `check` (yes), `search` (found by searching) and `x` (no).
+- **Marks**, a table's answers: `check` (yes), `search` (found) and `x` (no).
 - **Subjects** (`subjectIconNames`: what kind of thing a section holds or a card
   is, shown before a section's title or a card's kind word, never in its place):
   `host` (a service, app or server, or the nodes a system runs on), `policy`,
@@ -541,16 +540,13 @@ glyph. Give the element explicit dimensions and a `currentColor` background;
 unknown icon names render nothing.
 
 Icons the SDK draws itself (`variantIconNames`: change kinds, version changes,
-planned actions, `breaking` and the marks) come in three variants
-(`iconVariants`): `filled`, the default badge; `outline`, the glyph in a ring at
-the outline icons' stroke (`outlineIconValues`); and `bare`, a second glyph set
-on Lucide's grid (`bareIconValues`) that matches the Lucide icons beside it. Ask
-with `data-icon-variant="bare"`, the kit's `<Icon variant>` and
-`<SvgIcon variant>`, or `iconMaskStyle(name, variant)`; other icons ignore it.
-Hosts can replace the ring (`--projections-icon-ring`), outline glyphs
-(`--projections-icon-<name>-outline`) and bare glyphs
-(`--projections-icon-<name>-bare`). Summary bars draw their facts' icons bare; a
-card's status keeps its filled badge.
+planned actions, `breaking`, marks) come in three variants (`iconVariants`):
+`filled`, the default badge; `outline`, the glyph in a ring
+(`outlineIconValues`); and `bare`, a glyph set on Lucide's grid
+(`bareIconValues`). Ask with `data-icon-variant`, the kit's `<Icon variant>` and
+`<SvgIcon variant>`, or `iconMaskStyle(name, variant)`. Hosts can replace the
+ring (`--projections-icon-ring`) and glyphs (`--projections-icon-<name>-outline`
+and `-bare`). Summary bars draw facts' icons bare; card statuses stay filled.
 
 By default, the SDK ships Lucide icons (ISC) alongside its badge glyphs. Hosts
 with their own icon set swap in their outline icons—VS Code supplies codicons—so

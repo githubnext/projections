@@ -405,7 +405,11 @@ test('views are cards of their columns, labeled as views', () => {
     /data-projections-identifier=""><span class="pk-icon database-header-icon" data-icon="table" aria-hidden="true"><\/span><span class="database-name pk-label"><span class="database-line">summary<\/span>/u,
   )
   assert.match(markup, /data-projections-identifier=""><span class="pk-label"><span class="database-line">id<\/span>/u)
-  assert.match(markup, /<code class="pk-label" data-projections-identifier=""><span class="database-line">Int<\/span><\/code>/u)
+  // A type declares that it is code (`typeFont`), however its words read.
+  assert.match(
+    markup,
+    /<code class="pk-label" data-projections-identifier=""><span class="database-line" data-projections-font="code">Int<\/span><\/code>/u,
+  )
   assert.doesNotMatch(markup, /class="database-kind"[^>]*data-projections-identifier/u)
 })
 

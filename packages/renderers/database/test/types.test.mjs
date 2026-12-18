@@ -126,9 +126,9 @@ test("a column's type declares it is code, whatever its words: in its row and in
       rendererName: 'database',
     }),
   )
-  const declared = new Set(
-    [...html.matchAll(/<span class="database-line"[^>]*data-projections-font="code"[^>]*>(.*?)<\/span>/gu)].map(match => plain(match[1])),
-  )
+  // Each value whose lines are declared code, its lines (where the layout wrapped it) read together.
+  const line = '<span class="database-line"[^>]*data-projections-font="code"[^>]*>[^<]*</span>'
+  const declared = new Set([...html.matchAll(new RegExp(`(?:${line})+`, 'gu'))].map(match => plain(match[0])))
   // Rows: a multi-word type, nullable or not.
   for (const type of ['timestamp with time zone?', 'timestamp with time zone', 'double precision?', 'character varying(255)']) {
     assert.ok(declared.has(type), type)

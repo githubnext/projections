@@ -101,6 +101,27 @@ export {
   variedWords,
 } from '@githubnext/projections-renderer-sdk/presentation'
 export {plainProse, proseSpans} from '@githubnext/projections-schemas'
+// The SDK's text diffs, so a renderer built on the kit segments, aligns and compares text with them rather than its own.
+export {
+  alignSequences,
+  alignedItems,
+  keptShare,
+  lineDiff,
+  passageDiff,
+  sentenceTokens,
+  splitLines,
+  wordDiff,
+  wordTokens,
+} from '@githubnext/projections-renderer-sdk/presentation'
+export type {
+  AlignOptions,
+  AlignStep,
+  Alignment,
+  PassageDiffOptions,
+  PassageDiffResult,
+  PassageHunk,
+  PassagePart,
+} from '@githubnext/projections-renderer-sdk/presentation'
 // The document types the kit's functions take, so a renderer built on the kit needn't import them from the schemas too.
 export type {Entity, Extraction, ProseSpan, Relationship} from '@githubnext/projections-schemas'
 export {token, tokenVar} from '@githubnext/projections-renderer-sdk/protocol'

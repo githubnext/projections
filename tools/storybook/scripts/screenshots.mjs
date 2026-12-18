@@ -15,6 +15,7 @@ const stories = {
   'default-components': 'default-ui-components--forms',
   'core-stage': 'core-projection-stage--side-by-side',
   'kit-word-diff': 'renderer-kit-prose--word-diff',
+  'kit-passage-diff': 'renderer-kit-prose--passages',
   'kit-lines': 'renderer-kit-prose--lines',
   'kit-unpainted': 'renderer-kit-prose--unpainted',
   'renderer-details': 'default-ui-building-blocks--renderer-details',

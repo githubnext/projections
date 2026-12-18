@@ -279,6 +279,29 @@ export interface RouteMeasurement {
   crossing: {id: string; crosses: string[]}[]
   /** Each link that crowds its arrowhead or a boundary round cards (see `RouteCraft`). */
   craft?: RouteCraft[]
+  /** Each link whose path isn't straight runs across or along the page joined by standard quarter turns (see `RouteShape`). */
+  shape?: RouteShape[]
+}
+
+/**
+ * How a routed link's path breaks the kit's shape (`link-shape`), in its drawing units: only what it breaks is set.
+ */
+export interface RouteShape {
+  /** The link: its `data-entity-id`, or its `data-edge-key`. */
+  id: string
+  /** The length of each straight run that is neither horizontal nor vertical. */
+  diagonal?: number[]
+  /** Each curve that isn't a quarter circle square to the page: how far it turns and its radius. */
+  curves?: {degrees: number; radius: number}[]
+  /** Each quarter turn's radius that is neither the standard one nor a smaller one using up a short leg. */
+  radii?: number[]
+  /**
+   * Each S that shifts sideways by less than two standard turns with bends and a slant, but stretches further along
+   * than a brief S may (two standard turns), slants longer, or bends wider: how far it shifts, reaches and slants.
+   */
+  swoops?: {shift: number; extent: number; slant: number}[]
+  /** How many corners are drawn without a turn: two straight runs meeting at an angle. */
+  kinks?: number
 }
 
 /**
@@ -765,6 +788,7 @@ export type CheckId =
   | 'centred-pixels'
   | 'link-routes'
   | 'link-craft'
+  | 'link-shape'
   | 'touching'
   | 'repeated-headers'
   | 'status-bands'

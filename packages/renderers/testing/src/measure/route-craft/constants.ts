@@ -47,3 +47,54 @@ export const straightStep = 0.5
 export const straightPrecision = 0.05
 /** How closely where a route crosses an outline is found, in drawing units along the route. */
 export const crossingPrecision = 0.05
+
+/**
+ * The shape every routed link takes (`routeShapeOf`), in the route's own drawing units: the kit's, straight runs across
+ * or along the page joined by quarter turns of one radius.
+ */
+export const routeShapeLimits = {
+  /** The radius of every turn: the kit's `routeRadius`. */
+  standardRadius: 20,
+  /** How far a turn's radius, or a handle's reach, may stray from what it should be: the rounding of path data. */
+  radius: 0.5,
+  /** The longest straight run into an arrowhead after a smaller turn that meets it: the kit's `arrowHeadReach`, and a half. */
+  leadIn: 17.5,
+  /** How far the tangents at a join may turn, in degrees, before the join counts as a kink. */
+  degrees: 2,
+  /** How far a run may stray from across or along the page, in degrees, and still be square to it. */
+  squareDegrees: 0.5,
+  /** How far off square a run may stray, in drawing units, too little to see: a tenth of a pixel. */
+  unseen: 0.1,
+  /**
+   * The widest sideways jog, in drawing units, whose bends path data rounded to hundredths can't draw: under a pixel
+   * across, they read as short straight pieces. Such a jog between two runs the same way passes as unseen.
+   */
+  unseenJog: 1,
+  /** How near a point lies to a line, or to another point, to count as on it: the rounding of path data. */
+  tolerance: 0.05,
+  /** How far a quarter circle's cubic handles reach along its tangents, as a share of its radius. */
+  quarterHandle: (4 / 3) * Math.tan(Math.PI / 8),
+  /** How far a circular arc's cubic handles reach along its tangents, as a share of its radius, for `angle` radians. */
+  arcHandle: (angle: number) => (4 / 3) * Math.tan(angle / 4),
+  /**
+   * The longest straight slant of a brief S (the kit's `briefSpline`, whose slant is at most about a third of a
+   * standard turn's radius): a longer one is a swoop.
+   */
+  briefSlant: 10,
+  /**
+   * How far a brief S's bends may differ from each other, or from a circular arc, as a share: the rounding of path data
+   * weighs more on a bend that turns only a few degrees.
+   */
+  briefLeeway: 0.1,
+  /** Reported lengths and angles are rounded to this fraction of a unit. */
+  precision: 10,
+}
+
+/** How many numbers each path command takes (`pathCubics`): the commands the kit's routes draw. */
+export const pathArguments: Readonly<Record<string, number>> = {M: 2, L: 2, H: 1, V: 1, C: 6, Z: 0}
+/** Where a straight command's handles lie along it, as a cubic: its thirds. */
+export const lineHandles = [1 / 3, 2 / 3] as const
+/** A cubic's point halfway along its parameter, as weights of its ends and of its handles: 1/8 and 3/8. */
+export const cubicMiddleWeights = [1 / 8, 3 / 8] as const
+/** Degrees in half a turn, for reading angles in degrees. */
+export const halfTurnDegrees = 180

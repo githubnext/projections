@@ -34,34 +34,6 @@ plan. Remove both the flag and the entry once the fix lands.
   Cargo doesn't let us disable default features on a transitive build
   dependency. **Exit plan:** wait for a tokei release whose build script drops
   tera or disables its default features. Don't fork tokei for this.
-- [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf) is a
-  ReDoS issue in `picomatch` through 4.0.7 involving single-branch repeated
-  extglobs like `+(*)`. Because 4.0.7 is currently the latest release, no
-  version bump or override fixes it yet. It is only used by dev build tooling
-  (`vite`, `tsdown`, `tinyglobby`, `fdir`, and `@rollup/pluginutils`) against
-  globs in our own config files rather than user input, and no published package
-  depends on it. **Exit plan:** update once a picomatch release after 4.0.7
-  ships, using `npm update picomatch` (adding a scoped override only if a
-  dependant's range blocks that version).
-- [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w) is a
-  cache-poisoning issue in `minimatch` 11.0.6 through 11.0.9: an `options`
-  object with an own `__proto__` key (for example, one produced by `JSON.parse`)
-  is cached by the `minimatch()` function under the same key as default options,
-  so later callers matching the same pattern string can receive a matcher with
-  the wrong case sensitivity. It does not affect us. Only dev tooling depends on
-  minimatch 11 (`eslint`, `@eslint/config-array`,
-  `@typescript-eslint/typescript-estree`, `eslint-plugin-import-x`, and `glob`
-  through the Storybook docgen plugin), and no published package depends on it.
-  Of these, only `typescript-estree` and `eslint-plugin-import-x` call the
-  cached `minimatch()` function, and both pass option objects written as
-  literals in their own source; the others construct `Minimatch` directly, which
-  bypasses the shared cache. The patterns come from our own configuration rather
-  than user input, and none of these callers passes parsed or untrusted options.
-  The fix is in minimatch 11.0.10, but the npm feed we install from
-  (packagefeedproxy; see
-  [Package sources](../../CONTRIBUTING.md#package-sources)) offers only up to
-  11.0.9 so far. **Exit plan:** once the feed offers 11.0.10, run
-  `npm update minimatch` and remove the allow.
 
 ## Overrides
 

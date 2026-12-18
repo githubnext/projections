@@ -131,8 +131,8 @@ cap). Values must be colors as `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()` or
 The artifact derives its whole theme from these colors as it does for a
 [theme seed](../runner/agent-tools.md#a-theme-seed-for-another-apps-browser-pane),
 keeping its change colors and their contrast, so a theme can only ever recolor
-it. If the person chose a light or dark theme in the artifact itself, that
-choice wins over the embedder's color mode.
+it. From the first valid `theme` on, the embedder's color mode replaces the
+reader's system preference, which the artifact otherwise follows.
 
 ## Caps
 

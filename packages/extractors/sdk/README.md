@@ -137,6 +137,13 @@ example with tests.
   may use either.
 - `Scratch::temporary`: a private build directory in the system's temporary
   directory, removed on drop.
+- With the `hooks` feature, `hooks`: CEL hooks for an extractor's conventions,
+  on the rules interpreter that runs comparator files, linked natively.
+  `hooks::Environment::compile` checks a hook against the declared types of what
+  it sees, and `Hook::evaluate` runs it under a cost budget. A hook can call
+  CEL's functions, the standard library's pure ones and helpers you declare, and
+  nothing that reads files, runs programs or reaches the network. It needs Rust
+  1.86.
 - With the `testing` feature, `testing::context` and `testing::trusted` build a
   context for a directory without a runner, and `golden` compares JSON with a
   golden file. `Context::with_tools`, `with_environment` and `with_files`

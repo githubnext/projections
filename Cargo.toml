@@ -13,7 +13,7 @@ members = [
   "examples/extractors/cargo-features",
 ]
 # The Go extractor SDK is a Go module, not a crate.
-exclude = ["packages/extractors/sdk-go"]
+exclude = ["packages/extractors/sdk-go", "packages/extractors/sdk-dotnet"]
 resolver = "2"
 
 [workspace.package]

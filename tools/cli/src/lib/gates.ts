@@ -3,6 +3,7 @@ import type {Affected} from './affected.ts'
 import {TOOLS} from './invocation.ts'
 import {cliBinary, unmet} from './needs.ts'
 import {linkProblems} from './links.ts'
+import {dotnetPlan} from './dotnet.ts'
 import {crateName, inDependencyOrder, npmName, readmeProblems, type Unit, unitsAt} from './packages.ts'
 import {parseConsidered, parseFormatCheck, parseProblems, parseStalePages, tail, type Problem} from './problems.ts'
 import {display, onPath, posix, run, type Command} from './repo.ts'
@@ -291,6 +292,14 @@ export const gates: Gate[] = [
     description: 'Go modules are formatted as gofmt formats them and pass go vet (npm run check:go)',
     plan: goPlan,
     fix: `${TOOLS} fix --only gofmt`,
+  },
+  {
+    name: 'dotnet',
+    fast: true,
+    description:
+      '.NET solutions build with warnings as errors and their lock files, and are formatted as dotnet format formats them (npm run check:dotnet)',
+    plan: dotnetPlan,
+    fix: `${TOOLS} fix --only dotnet-format`,
   },
   {
     name: 'build',

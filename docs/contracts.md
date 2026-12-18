@@ -49,6 +49,7 @@ Register all referenced schemas together when validating.
 | `rules` | `https://schemas.projections.githubnext.com/rules/v0.json` | [Structural rules](contracts/structural-rules.md), `<id>/rules.yaml` |
 | `rule-tests` | `https://schemas.projections.githubnext.com/rule-tests/v0.json` | [Rule tests](contracts/structural-rules.md#rule-tests), `<id>/rules.test.yaml` |
 | `verification` | `https://schemas.projections.githubnext.com/verification/v0.json` | [Verification document](contracts/structural-rules.md#the-verification-document), what enforcing rules found |
+| `facts` | `https://schemas.projections.githubnext.com/facts/v0.json`, and each kind's at `facts/<kind>/v0.json` | [Facts](contracts/facts.md) a gatherer collects for a library to read |
 
 ### Versioning and publishing
 
@@ -199,6 +200,8 @@ rules shared across all of them.
   exceptions and tests, outcomes and enforcement, and the verification document.
 - [Renderer frame protocol](contracts/renderer-frames.md) defines the message
   protocol between a host and a renderer iframe.
+- [Facts](contracts/facts.md) specifies the facts a gatherer collects for an
+  extractor library to read, their kinds and how kinds change.
 
 ## Text with inline code
 

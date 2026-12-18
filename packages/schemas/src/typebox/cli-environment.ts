@@ -232,7 +232,10 @@ export const CliCachePruneSchema = define(
     {
       caches: Type.Array(
         Closed({
-          id: Type.String({description: 'The cache: `go` for the Go build cache.'}),
+          id: Type.String({
+            description:
+              "The cache: `go` for the Go build cache, `goModules` for the Go module cache, `cargoTarget` for the Cargo target directories and `extractor` for the custom extractors' caches.",
+          }),
           title: Type.String(),
           path: Type.String(),
           budget: Count,
@@ -241,7 +244,10 @@ export const CliCachePruneSchema = define(
           removed: Count,
           busy: Type.Boolean({description: 'Whether another Projections process was extracting with it, so it was left alone.'}),
         }),
-        {description: 'Each toolchain cache Projections keeps, trimmed oldest files first to three quarters of its budget when over it.'},
+        {
+          description:
+            'Each cache Projections keeps for extractors, trimmed least recently used entries first to three quarters of its budget when over it.',
+        },
       ),
     },
     {description: 'The toolchain caches `projections cache prune --json` trimmed to their budgets.'},

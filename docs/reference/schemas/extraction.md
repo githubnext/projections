@@ -9,15 +9,15 @@ definitions into [`packages/schemas/schemas/extraction/v0.json`](../../../packag
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `protocolVersion` | `0` | Yes |  |
-| `schema` | [`domainSchema`](#domainschema) | Yes |  |
+| `protocolVersion` | `0` | Yes | The extractor protocol's version. |
+| `schema` | [`domainSchema`](#domainschema) | Yes | The domain schema the extraction follows, such as `graph/v0`. |
 | `vocabularies` | array of [`vocabulary`](#vocabulary) |  | Vocabularies the extraction follows: typed conventions over its schema, such as `dependency-injection/v0` over `architecture/v0`. The engine checks their rules too. Items are unique. |
 | `entities` | array of [`entity`](#entity) | Yes | The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at most 250,000. At most 250000 items. |
-| `relationships` | array of [`relationship`](#relationship) | Yes | At most 500000 items. |
+| `relationships` | array of [`relationship`](#relationship) | Yes | The extraction's relationships: directed links between its entities, by their IDs. At most 500000 items. |
 | `volatile` | array of [`volatile`](#volatile) |  | Data that may vary between runs at the same revision, such as durations or measurements, and how much. Part of the digest. At most 256 items. |
 | `missingInputs` | array of string |  | Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. At most 256 items. Items are unique. |
 | `presence` | `"present"` or `"absent"` |  | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
-| `metadata` | [`data`](#data) |  |  |
+| `metadata` | [`data`](#data) |  | Data about the extraction as a whole. |
 
 No other properties are allowed.
 
@@ -51,6 +51,8 @@ Type: `"dependency-injection/v0"` or `"infrastructure/v0"` or `"runtime-policy/v
 
 ### `confidence`
 
+How an item is known: `authoritative`, read from the source of truth such as a compiler or a lockfile; `derived`, computed from authoritative facts; or `inferred`, a heuristic guess.
+
 Type: `"authoritative"` or `"derived"` or `"inferred"`.
 
 ### `previousIds`
@@ -59,43 +61,49 @@ Type: array of [`text`](#text). Items are unique.
 
 ### `evidence`
 
+Where an item was found: a file and, optionally, a place in it.
+
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `kind` | [`text`](#text) | Yes |  |
-| `source` | [`text`](#text) | Yes |  |
-| `location` | object |  |  |
-| `location.line` | integer | Yes | At least 1. At most 9007199254740991. |
-| `location.column` | integer |  | At least 1. At most 9007199254740991. |
+| `kind` | [`text`](#text) | Yes | What the source is, such as `file`. |
+| `source` | [`text`](#text) | Yes | The file or other source, relative to the project for a file. |
+| `location` | object |  | The place in the source, when known. |
+| `location.line` | integer | Yes | The line, from 1. At least 1. At most 9007199254740991. |
+| `location.column` | integer |  | The column in the line, from 1. At least 1. At most 9007199254740991. |
 
 No other properties are allowed.
 
 ### `entity`
 
+One thing an extraction describes.
+
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `id` | [`text`](#text) | Yes |  |
-| `kind` | [`text`](#text) | Yes |  |
-| `label` | string | Yes |  |
-| `data` | [`data`](#data) |  |  |
-| `previousIds` | [`previousIds`](#previousids) |  |  |
-| `evidence` | array of [`evidence`](#evidence) |  |  |
-| `confidence` | [`confidence`](#confidence) |  |  |
+| `id` | [`text`](#text) | Yes | Identifies the item across revisions; entities and relationships share one set of IDs. |
+| `kind` | [`text`](#text) | Yes | What the entity is, such as `package`, `service` or `flag`; renderers and comparators key on it. |
+| `label` | string | Yes | The entity's name as people read it. |
+| `data` | [`data`](#data) |  | What the renderer shows, as JSON. |
+| `previousIds` | [`previousIds`](#previousids) |  | IDs the item had at earlier revisions, so a rename is not a removal and an addition. |
+| `evidence` | array of [`evidence`](#evidence) |  | Where the item was found. |
+| `confidence` | [`confidence`](#confidence) |  | How the item is known. |
 
 No other properties are allowed.
 
 ### `relationship`
 
+A directed link between two entities, by their IDs.
+
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `id` | [`text`](#text) | Yes |  |
-| `kind` | [`text`](#text) | Yes |  |
-| `from` | [`text`](#text) | Yes |  |
-| `to` | [`text`](#text) | Yes |  |
-| `label` | string |  |  |
-| `data` | [`data`](#data) |  |  |
-| `previousIds` | [`previousIds`](#previousids) |  |  |
-| `evidence` | array of [`evidence`](#evidence) |  |  |
-| `confidence` | [`confidence`](#confidence) |  |  |
+| `id` | [`text`](#text) | Yes | Identifies the item across revisions; entities and relationships share one set of IDs. |
+| `kind` | [`text`](#text) | Yes | What the link is, such as `depends-on` or `contains`. |
+| `from` | [`text`](#text) | Yes | The ID of the entity the link starts at. |
+| `to` | [`text`](#text) | Yes | The ID of the entity the link ends at. |
+| `label` | string |  | The link's name as people read it, if it has one. |
+| `data` | [`data`](#data) |  | What the renderer shows, as JSON. |
+| `previousIds` | [`previousIds`](#previousids) |  | IDs the item had at earlier revisions, so a rename is not a removal and an addition. |
+| `evidence` | array of [`evidence`](#evidence) |  | Where the item was found. |
+| `confidence` | [`confidence`](#confidence) |  | How the item is known. |
 
 No other properties are allowed.
 
@@ -123,7 +131,7 @@ Values that may vary between runs at one revision. Without a tolerance any diffe
 | `collection` | `"entities"` or `"relationships"` |  | Defaults to `entities`. |
 | `kinds` | array of [`text`](#text) |  | The kinds it applies to; absent for every kind. At least 1 item. Items are unique. |
 | `path` | string | Yes | A JSON pointer under `/data/`, with RFC 6901 escapes; a `*` segment matches any object key or array index, so a key that is literally `*` cannot be addressed. Pattern `^/data/([^~]\|~[01])*$`. At most 1024 characters. |
-| `tolerance` | [`tolerance`](#tolerance) |  |  |
+| `tolerance` | [`tolerance`](#tolerance) |  | How much a number may vary; absent for any difference. |
 | `generated` | `true` |  | A generated value, such as a summary a language model wrote: judged by its `basis`, not its wording. Requires `basis`; has no `tolerance`. |
 | `basis` | string |  | A pointer under `/data/` into the same item naming the generated value's basis: an object of 1 to 16 named parts (`input`, `prompt`, `model`, ...), each a nonempty string of at most 256 bytes. Equal bases make any rewording expected variation; a changed part makes a change. Its `*` segments take the keys the path's `*` segments matched, in order, and it can't be volatile itself. Pattern `^/data/([^~]\|~[01])*$`. At most 1024 characters. |
 

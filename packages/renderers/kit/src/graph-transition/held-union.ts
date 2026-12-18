@@ -91,7 +91,7 @@ export function heldUnion(
  * is held, whatever is drawn when (`heldRoutesCross`, `heldRoutesOverlap`), and across each move into and out of it
  * (`moves`, see `heldSamples`). Then the relationships both ends draw alike between cards that stay put keep that
  * route throughout (`heldRoutes`), on the same terms; `redrawn` is the routes the transition redraws over a move
- * between two layouts rather than morphing them.
+ * between two layouts (in its window) rather than morphing them.
  */
 export function holdUnion(
   stages: GraphLayout[],
@@ -101,7 +101,7 @@ export function holdUnion(
   moves: readonly MoveWindow[],
   looks: ReadonlyMap<string, string>,
   frame: (stages: readonly GraphLayout[]) => (progress: number) => GraphFrame,
-  redrawn: (before: GraphLayout, after: GraphLayout) => ReadonlySet<string> = () => new Set(),
+  redrawn: (before: GraphLayout, after: GraphLayout, move: MoveWindow) => ReadonlySet<string> = () => new Set(),
 ): void {
   const [first, last] = [stages[0], stages.at(-1)]
   if (!first || !last || stages.length <= 2) return
@@ -167,7 +167,7 @@ function keepRoutes(
   moves: readonly MoveWindow[],
   looks: ReadonlyMap<string, string>,
   frame: (stages: readonly GraphLayout[]) => (progress: number) => GraphFrame,
-  redrawn: (before: GraphLayout, after: GraphLayout) => ReadonlySet<string>,
+  redrawn: (before: GraphLayout, after: GraphLayout, move: MoveWindow) => ReadonlySet<string>,
 ): void {
   const skip = new Set<string>()
   for (let attempt = 0; attempt < heldUnionAttempts; attempt++) {
@@ -185,7 +185,7 @@ function keepRoutes(
     const drawnAt = drawnRoutes(frame(trial))
     const samples = heldSamples(trial, moves, routed, (from, to, move) => {
       const drawn = new Set([...drawnAt(move.time - move.radius), ...drawnAt(move.time + move.radius)])
-      const unmorphed = new Set([...from.routes.keys()].filter(key => redrawn(from, to).has(key) || !drawn.has(key)))
+      const unmorphed = new Set([...from.routes.keys()].filter(key => redrawn(from, to, move).has(key) || !drawn.has(key)))
       return linesTravel(from, to, near, looks, unmorphed)
     })
     if (!samples) return

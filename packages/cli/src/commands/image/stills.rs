@@ -46,7 +46,7 @@ pub(super) async fn pr_artifact_pictures(
             fitted: false,
             frame: snapshot::Frame::None,
             matte: None,
-            size: snapshot::Size::exact(html_export::STILL_WIDTH, html_export::STILL_HEIGHT),
+            size: snapshot::Size::exact(html_export::STILL_WIDTH, html_export::still_height(document)),
             scale: html_export::STILL_SCALE,
             browser: browser::find(png.browser.as_deref())?,
             transport: browser::Transport::default(),

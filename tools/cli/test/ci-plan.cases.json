@@ -11,6 +11,7 @@
           "docs": true,
           "public-product": [],
           "verus": false,
+          "dotnet": false,
           "windows": false,
           "windows-node": false,
           "windows-integration": [],
@@ -23,6 +24,15 @@
         },
         "browser": [],
         "macos": []
+      }
+    },
+    {
+      "name": "A change to the .NET extractor SDK runs the .NET job",
+      "files": ["packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract/Say.cs"],
+      "expect": {
+        "docsOnly": false,
+        "jobs": {"dotnet": true, "verus": false},
+        "changedInclude": ["packages/extractors/sdk-dotnet"]
       }
     },
     {
@@ -89,7 +99,7 @@
       "expect": {
         "renderers": ["graph"],
         "suitesInclude": ["packages/renderers/harness"],
-        "harnessJobs": 13
+        "harnessJobs": 15
       }
     },
     {
@@ -107,7 +117,7 @@
       "expect": {
         "renderers": [],
         "suitesInclude": ["packages/renderers/harness"],
-        "harnessJobs": 13
+        "harnessJobs": 15
       }
     },
     {
@@ -120,7 +130,8 @@
             "ubuntu-latest, checks",
             "ubuntu-latest, Node",
             "ubuntu-latest, Rust",
-            "macos-latest, Rust",
+            "macos-latest, Rust 1/2",
+            "macos-latest, Rust 2/2",
             "macos-latest, Node"
           ],
           "windows": true,
@@ -274,7 +285,8 @@
             "ubuntu-latest, checks",
             "ubuntu-latest, Node",
             "ubuntu-latest, Rust",
-            "macos-latest, Rust",
+            "macos-latest, Rust 1/2",
+            "macos-latest, Rust 2/2",
             "macos-latest, Node"
           ],
           "windows-node": true,
@@ -323,7 +335,7 @@
         "Cargo.lock"
       ],
       "expect": {
-        "productIncludes": ["macos-latest, Rust", "macos-latest, Node"]
+        "productIncludes": ["macos-latest, Rust 1/2", "macos-latest, Rust 2/2", "macos-latest, Node"]
       }
     },
     {
@@ -365,7 +377,7 @@
       "files": ["packages/renderers/sdk/src/protocol.ts", "packages/schemas/src/domains.ts", "packages/engine/js/src/index.ts"],
       "expect": {
         "renderers": [],
-        "harnessJobs": 13
+        "harnessJobs": 15
       }
     },
     {

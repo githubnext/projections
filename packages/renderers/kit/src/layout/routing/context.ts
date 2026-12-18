@@ -8,6 +8,9 @@ import type {LayoutEdge} from '../model.js'
 import {straightRuns} from '../geometry.js'
 import {leaveByBundle} from './departures.js'
 import {clearance, routeClearance} from './clearance.js'
+import {replan, Segment} from './segment.js'
+
+export {replan, Segment, type DrawnRoute, type RoutePlan} from './segment.js'
 
 export interface RouteBox {
   /** Centre. */
@@ -37,32 +40,6 @@ export interface RoutingInput {
 }
 
 export {routeClearance}
-
-/** One ELK edge's stretch of a relationship's route. */
-export interface Segment {
-  key: string
-  from: string
-  to: string
-  lead: boolean
-  start: Point
-  end?: Point
-  route?: Spline
-  bend?: readonly [number, number]
-  /** Where its turns are confined (distances from `start`), for a direct S. */
-  band?: readonly [number, number]
-  /** Where its crossing run should be, as a distance from `start`, when it shares a gap (or must turn early or late). */
-  run?: number
-  /** Its crossing run's offset from the chosen band's middle (see `RouteOptions.track`). */
-  track?: number
-  /** Turns in a later gap rather than with its card's trunk, to keep clear of a converging route. */
-  late?: boolean
-  /** Follows ELK's course around the cards rather than one S, to keep clear of a converging route. */
-  around?: boolean
-  /** Leaves its card's out face across from its port (see `slide`), being the card's only route out. */
-  slides?: boolean
-  /** How its relationship's route is drawn (`LayoutEdge.bundle`): only routes of one bundle share a port. */
-  bundle?: string | undefined
-}
 
 export interface RoutingContext {
   input: RoutingInput
@@ -110,15 +87,26 @@ export interface RoutingContext {
   /** How much wider the layer gap must grow for parallel runs to keep full turns. */
   crowding: number
   /**
+   * The polish budget of the pass running now: from `crossingWork.walked` at `from`, `samples` more (see
+   * `passPolishSamples`). The pipeline gives each pass its own; outside it, routing has every pass's together
+   * (`routePolishSamples`).
+   */
+  budget: PolishBudget
+  /**
    * Whether this pass may still polish its routes (corridors, track orders, untangling, trunk swaps, unhiding): until
-   * it has walked `routePolishSamples` samples testing routes for crossings.
+   * it has spent its budget (`budget`) testing routes for crossings.
    */
   polishing: () => boolean
 }
 
+/** Crossing work a pass may spend: from `crossingWork.walked` at `from`, `samples` more. */
+export interface PolishBudget {
+  readonly from: number
+  readonly samples: number
+}
+
 export function routingContext(input: RoutingInput): RoutingContext {
   const {boxes, cards, direction} = input
-  const walked = crossingWork.walked
   const axis = direction === 'DOWN' ? {x: 0, y: 1} : {x: 1, y: 0}
   const along = (point: Point) => point.x * axis.x + point.y * axis.y
   const across = (point: Point) => point.x * axis.y + point.y * axis.x
@@ -136,10 +124,10 @@ export function routingContext(input: RoutingInput): RoutingContext {
     const keys = input.parts.get(edge.id)!
     const list = keys.map((key, index): Segment => {
       const {from, to} = input.ends.get(key)!
-      return {key, from, to, lead: index === keys.length - 1, start: outPort(from), bundle: edge.bundle}
+      return new Segment(key, from, to, index === keys.length - 1, edge.bundle, {start: outPort(from)})
     })
     for (const segment of list) {
-      if (!cards.has(segment.to)) segment.end = {x: box(segment.to).x, y: box(segment.to).y}
+      if (!cards.has(segment.to)) replan(segment, {end: {x: box(segment.to).x, y: box(segment.to).y}})
       else incoming.set(segment.to, [...(incoming.get(segment.to) ?? []), segment])
     }
     segments.set(edge.id, list)
@@ -161,7 +149,7 @@ export function routingContext(input: RoutingInput): RoutingContext {
   const leavers = new Map<string, number>()
   for (const segment of all()) leavers.set(segment.from, (leavers.get(segment.from) ?? 0) + 1)
   for (const segment of all()) {
-    if (cards.has(segment.from) && cards.has(segment.to) && leavers.get(segment.from) === 1) segment.slides = true
+    if (cards.has(segment.from) && cards.has(segment.to) && leavers.get(segment.from) === 1) replan(segment, {slides: true})
   }
 
   // Each route's samples and bounds, kept while the route is unchanged: crossing tests skip routes that can't touch.
@@ -252,7 +240,7 @@ export function routingContext(input: RoutingInput): RoutingContext {
     }
     return value
   }
-  return {
+  const ctx: RoutingContext = {
     input,
     cards,
     axis,
@@ -277,6 +265,8 @@ export function routingContext(input: RoutingInput): RoutingContext {
     firstGap,
     previousLayer,
     crowding: 0,
-    polishing: () => crossingWork.walked - walked < routePolishSamples,
+    budget: {from: crossingWork.walked, samples: routePolishSamples},
+    polishing: () => crossingWork.walked - ctx.budget.from < ctx.budget.samples,
   }
+  return ctx
 }

@@ -3,6 +3,7 @@ import {trackSpacing} from '../../routes/tracks.js'
 import {straightRuns} from '../geometry.js'
 import type {RoutingContext, Segment} from './context.js'
 import {fitsBands, moveRun, runAt, type Run} from './runs.js'
+import {drawnAs, placedTrunkKey, portKey, spansOverlap} from './keys.js'
 import {positionTolerance, trunkMoveFailures, trunkMoveStep} from '../../constants.js'
 
 /** Each segment's port, while its start stays the same point. */
@@ -35,7 +36,7 @@ export function moveTrunksOff(ctx: RoutingContext, all: readonly Segment[], runs
         .filter(run => Math.abs(along(run.to) - along(run.from)) < positionTolerance)
         .map(run => ({
           port: portOf(segment),
-          bundle: segment.bundle ?? '',
+          bundle: drawnAs(segment),
           along: along(run.from),
           low: Math.min(across(run.from), across(run.to)),
           high: Math.max(across(run.from), across(run.to)),
@@ -43,8 +44,7 @@ export function moveTrunksOff(ctx: RoutingContext, all: readonly Segment[], runs
     )
   // A trunk moves as one: every route leaving its port the same way turns at the same place.
   const middleOf = (segment: Segment) => runAt(ctx, segment)
-  const trunkOf = (segment: Segment) =>
-    `${segment.start.x.toFixed(1)},${segment.start.y.toFixed(1)},${runs.get(segment)!.sign},${middleOf(segment).toFixed(0)}`
+  const trunkOf = (segment: Segment) => placedTrunkKey(segment.start, runs.get(segment)!.sign, middleOf(segment))
   const groups = new Map<string, Segment[]>()
   for (const segment of banded) groups.set(trunkOf(segment), [...(groups.get(trunkOf(segment)) ?? []), segment])
   for (const trunk of groups.values()) {
@@ -55,7 +55,7 @@ export function moveTrunksOff(ctx: RoutingContext, all: readonly Segment[], runs
         .filter(segment => !trunk.includes(segment))
         .map(segment => ({
           port: portOf(segment),
-          bundle: segment.bundle ?? '',
+          bundle: drawnAs(segment),
           along: middleOf(segment),
           low: runs.get(segment)!.low,
           high: runs.get(segment)!.high,
@@ -69,7 +69,7 @@ export function moveTrunksOff(ctx: RoutingContext, all: readonly Segment[], runs
       if (list) list.push(other)
       else tracks.set(track, [other])
     }
-    const members = trunk.map(segment => ({run: runs.get(segment)!, port: portOf(segment), bundle: segment.bundle ?? ''}))
+    const members = trunk.map(segment => ({run: runs.get(segment)!, port: portOf(segment), bundle: drawnAs(segment)}))
     // Beside another's run (`hiding`: only one drawn differently, which it would hide or be hidden under).
     const close = (position: number, hiding = false) => {
       const track = Math.floor(position / trackSpacing)
@@ -80,7 +80,7 @@ export function moveTrunksOff(ctx: RoutingContext, all: readonly Segment[], runs
             other.port !== port &&
             (!hiding || other.bundle !== bundle) &&
             Math.abs(other.along - position) < trackSpacing - positionTolerance &&
-            Math.min(other.high, run.high) - Math.max(other.low, run.low) > 2,
+            spansOverlap(other, run),
         ),
       )
     }
@@ -119,7 +119,7 @@ export function moveTrunksOff(ctx: RoutingContext, all: readonly Segment[], runs
 function portOf(segment: Segment): string {
   const known = ports.get(segment)
   if (known?.start === segment.start) return known.port
-  const port = `${segment.start.x.toFixed(1)},${segment.start.y.toFixed(1)}`
+  const port = portKey(segment.start)
   ports.set(segment, {start: segment.start, port})
   return port
 }

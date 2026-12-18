@@ -25,7 +25,8 @@ import {DefinitionSchema, DeterminismClass, Identifier, RendererReference, Repro
 import {ExtractionSchema} from './extraction.js'
 import {annotated, Closed, define, Dictionary} from './support.js'
 
-const NonEmpty = Type.String({minLength: 1})
+/** A nonempty string. */
+export const NonEmpty = Type.String({minLength: 1})
 const Notice = Type.String({minLength: 1, maxLength: maxMessageLength})
 
 // Saved extraction ------------------------------------------------------------------------------------------------
@@ -38,13 +39,24 @@ export const RevisionSchema = define(
   'extraction-document',
   'revision',
   Closed(
-    {kind: Type.Enum(['commit', 'working-tree']), ref: NonEmpty, commit: CommitSha(), dirty: Type.Boolean()},
-    {if: {properties: {kind: {const: 'commit'}}}, then: {properties: {dirty: {const: false}}}},
+    {
+      kind: Type.Enum(['commit', 'working-tree'], {description: 'A commit, or the working tree.'}),
+      ref: annotated(NonEmpty, {description: 'The revision as it was named, such as `HEAD` or a branch.'}),
+      commit: annotated(CommitSha(), {description: "The commit's object ID; for the working tree, the commit it is based on."}),
+      dirty: Type.Boolean({description: 'Whether the working tree differs from `commit`.'}),
+    },
+    {
+      description: 'The examined revision: a commit, or the working tree.',
+      if: {properties: {kind: {const: 'commit'}}},
+      then: {properties: {dirty: {const: false}}},
+    },
   ),
 )
 
-const TreeSha = () => Type.String({pattern: '^(?:[0-9a-f]{40}|[0-9a-f]{64})$'})
-const ScopePath = () =>
+/** A Git tree's object ID. */
+export const TreeSha = () => Type.String({pattern: '^(?:[0-9a-f]{40}|[0-9a-f]{64})$'})
+/** A repository-relative file or directory. */
+export const ScopePath = () =>
   Type.String({
     minLength: 1,
     maxLength: maxPathLength,
@@ -322,98 +334,6 @@ export const ComparisonDocumentSchema = define(
 )
 
 // Extractor stdin ------------------------------------------------------------------------------------------------
-
-/** The JSON Schema of an `ExtractorRequest`, the root of the published `extractor-request/v0.json`. */
-export const ExtractorRequestSchema = define(
-  'extractor-request',
-  undefined,
-  Closed(
-    {
-      protocolVersion: Type.Literal(0),
-      projection: Closed({id: Identifier, definition: DefinitionSchema}),
-      repository: Closed({
-        mode: Type.Enum(['in-place', 'workspace', 'materialized', 'git-objects'], {
-          description:
-            "How the revision is given: the user's checkout read in place, a reused workspace, a temporary materialization, or Git objects with nothing on disk.",
-        }),
-        root: Type.Optional(
-          Type.String({
-            minLength: 1,
-            description: 'The directory holding the examined revision. Absent in `git-objects` mode.',
-          }),
-        ),
-        git: Type.Optional(
-          Closed({directory: NonEmpty, tree: TreeSha()}, {description: 'In `git-objects` mode: the Git directory and the examined tree.'}),
-        ),
-        revision: RevisionSchema,
-        project: Type.Optional(
-          Type.String({
-            maxLength: maxPathLength,
-            pattern:
-              '^(?:[^/.\\\\][^/\\\\]*|\\.[^/.\\\\][^/\\\\]*|\\.\\.[^/\\\\]+)(?:/(?:[^/.\\\\][^/\\\\]*|\\.[^/.\\\\][^/\\\\]*|\\.\\.[^/\\\\]+))*$|^$',
-            description:
-              "The definition's project: the directory holding its `.github/projections` or `.projections`, relative to `root` (and to the Git tree in `git-objects` mode), `/`-separated; empty for the repository's root. The definition's paths and inputs are relative to it, and the extractor runs there. Absent means the root.",
-          }),
-        ),
-        checkout: Type.Optional(
-          Type.String({
-            minLength: 1,
-            description:
-              "Where the repository's dependencies (such as `node_modules`) are installed for this run: the root itself in place or in a prepared workspace, or the user's checkout when a materialized revision borrows them; a nested project's are in its `project` directory there. Absent under container isolation and in `git-objects` mode.",
-          }),
-        ),
-        scope: Type.Optional(
-          Type.Array(ScopePath(), {
-            description:
-              "The enforced scope, repository-relative (the definition's own, resolved from its project): files outside it are not listed and reads fail.",
-          }),
-        ),
-        buildOutputs: Type.Optional(
-          Type.Array(ScopePath(), {
-            maxItems: maxBuildOutputFiles,
-            description:
-              "Files under `root` that the definition's `execution.buildOutputs` matched, repository-relative: build output the revision doesn't track (Git may ignore them), which the extractor lists and reads with the revision's own files. Absent when the definition declares none.",
-          }),
-        ),
-        files: Type.Optional(
-          Closed(
-            {
-              file: Type.String({
-                minLength: 1,
-                description: 'A read-only JSON file holding an array of repository-relative, `/`-separated paths in byte order.',
-              }),
-            },
-            {
-              description:
-                "The examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones Git doesn't ignore), listed before any prepare step ran, so installed dependencies and generated files are never among them, whatever the mode. " +
-                "The SDKs' `files()` lists these, with `buildOutputs`, within `scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in `git-objects` mode, where the Git tree is the list.",
-            },
-          ),
-        ),
-      }),
-      capabilities: Closed({trusted: Type.Boolean(), network: Type.Boolean()}),
-      upstream: Type.Optional(
-        Dictionary(ExtractionSchema, {
-          description:
-            "The normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the definition gives them. Present only when it declares some.",
-        }),
-      ),
-      generations: Type.Optional(
-        Closed(
-          {
-            file: Type.String({
-              minLength: 1,
-              description:
-                'A read-only JSON Lines snapshot of the generation store: one `{"path", "basis", "value"}` per line, keyed by a generated declaration\'s `path` and its basis digest.',
-            }),
-          },
-          {description: 'Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.'},
-        ),
-      ),
-    },
-    {description: 'The document an extractor receives on stdin.'},
-  ),
-)
 
 // CI artifact manifest -------------------------------------------------------------------------------------------
 

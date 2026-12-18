@@ -299,3 +299,21 @@ pub fn within(scope: &[String], relative: &str) -> bool {
         .iter()
         .any(|path| relative == path || relative.starts_with(&format!("{path}/")))
 }
+
+/// The revision's own files the runner listed in `listing`: a JSON array of
+/// repository-relative paths. Sorted by bytes, as [`Reader::list`] sorts them.
+pub(crate) fn listed_files(listing: &Path) -> Result<Vec<String>> {
+    let bytes = crate::paths::read_file(listing, 1024 * 1024 * 1024)
+        .with_context(|| format!("Cannot read the revision's file list {}", listing.display()))?;
+    let mut files: Vec<String> =
+        serde_json::from_slice(&bytes).with_context(|| format!("Invalid file list {}: expected an array of paths", listing.display()))?;
+    for file in &files {
+        ensure!(
+            !file.is_empty() && crate::paths::repository_path(file).is_ok_and(|normalized| &normalized == file),
+            "The revision's file list names {file}, which isn't a normalized repository-relative path"
+        );
+    }
+    files.sort();
+    files.dedup();
+    Ok(files)
+}

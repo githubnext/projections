@@ -45,12 +45,14 @@ Type: string. Pattern `^[0-9a-f]{64}$`.
 
 ### `revision`
 
+The examined revision: a commit, or the working tree.
+
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `kind` | `"commit"` or `"working-tree"` | Yes |  |
-| `ref` | string | Yes | At least 1 character. |
-| `commit` | string | Yes | Pattern `^(?:[0-9a-f]{40}\|[0-9a-f]{64})$`. |
-| `dirty` | boolean | Yes |  |
+| `kind` | `"commit"` or `"working-tree"` | Yes | A commit, or the working tree. |
+| `ref` | string | Yes | The revision as it was named, such as `HEAD` or a branch. At least 1 character. |
+| `commit` | string | Yes | The commit's object ID; for the working tree, the commit it is based on. Pattern `^(?:[0-9a-f]{40}\|[0-9a-f]{64})$`. |
+| `dirty` | boolean | Yes | Whether the working tree differs from `commit`. |
 
 No other properties are allowed.
 

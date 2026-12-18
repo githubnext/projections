@@ -9,6 +9,8 @@
 // needs nothing installed (packages/cli/node); installing the package adds its types.
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
+import {MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS} from './extractor/constants/contract.generated.ts'
+import {say} from './extractor/messages.ts'
 
 export {DEFAULT_SCHEMA, PROTOCOL_VERSION, extraction, result} from './extractor/result.ts'
 export type {ExtractionFields, Items} from './extractor/result.ts'
@@ -25,10 +27,7 @@ export type Basis = Readonly<Record<string, string>>
 /** JSON values, as an extraction holds them. */
 export type Json = null | boolean | number | string | readonly Json[] | {readonly [key: string]: Json}
 
-/** The most named parts one basis may have. */
-export const MAX_BASIS_PARTS = 16
-/** The longest value of one basis part, in UTF-8 bytes. */
-export const MAX_BASIS_PART_BYTES = 256
+export {MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS} from './extractor/constants/contract.generated.ts'
 
 const partName = /^[A-Za-z][\w-]{0,63}$/u
 
@@ -64,17 +63,15 @@ export function sha256(text: string): string {
 export function basis(parts: Readonly<Record<string, Json>>, {verbatim = ['model']}: {verbatim?: readonly string[]} = {}): Basis {
   const names = Object.keys(parts)
   if (names.length === 0 || names.length > MAX_BASIS_PARTS) {
-    throw new RangeError(`A basis has 1 to ${MAX_BASIS_PARTS} parts, not ${names.length}`)
+    throw new RangeError(say('basisPartCount', {maxBasisParts: MAX_BASIS_PARTS, count: names.length}))
   }
   const result: Record<string, string> = {}
   for (const name of names) {
-    if (!partName.test(name)) throw new RangeError(`Basis part ${JSON.stringify(name)}: a letter, then up to 63 letters, digits, _ or -`)
+    if (!partName.test(name)) throw new RangeError(say('basisPartName', {name: JSON.stringify(name)}))
     const value = parts[name]!
     if (verbatim.includes(name)) {
       if (typeof value !== 'string' || !value || Buffer.byteLength(value) > MAX_BASIS_PART_BYTES) {
-        throw new RangeError(
-          `Basis part ${name} is kept verbatim, so it must be a nonempty string of at most ${MAX_BASIS_PART_BYTES} bytes`,
-        )
+        throw new RangeError(say('basisVerbatimPart', {name, maxBasisPartBytes: MAX_BASIS_PART_BYTES}))
       }
       result[name] = value
     } else {

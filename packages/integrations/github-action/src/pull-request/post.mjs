@@ -7,10 +7,10 @@
 import {appendFileSync, existsSync, readFileSync} from 'node:fs'
 import path from 'node:path'
 import {gitHub} from '../github.mjs'
-import {runPullRequest} from '../run-pull-request.mjs'
+import {comparedRun, runPullRequest} from '../run-pull-request.mjs'
 import {prArtifactLinks} from './artifacts.mjs'
 import {checkIndex, comparisonComment, comparisonMarker, shownState} from './comment.mjs'
-import {baseRunPages, comparisonIndex, notable} from './lib.mjs'
+import {baseRunPages, comparisonIndex, notable, stackedRuns} from './lib.mjs'
 
 const environment = process.env
 const directory = environment.PROJECTIONS_COMPARISON
@@ -37,11 +37,11 @@ const client = gitHub({api: environment.PROJECTIONS_TEST_API_URL || environment.
 const fail = why => {
   throw new Error(`The comparison can't be commented: ${why}`)
 }
-// A pull request's run that triggered this one is the compared run; a base branch run's completion triggers the
-// comparison of other runs, read from the API.
-const triggering = event.workflow_run?.event === 'pull_request' ? event.workflow_run : undefined
-if (triggering && triggering.id !== index.head.run) fail('it is not of the run that triggered this one')
-const run = triggering ?? (await client.request(`/actions/runs/${index.head.run}`))
+// A pull request's run that triggered this one is the compared run; a base branch run's completion, or that of this
+// repository's pull request run below the compared one in a stack, triggers the comparison of other runs, read from the
+// API.
+const {run, problem: untriggered} = await comparedRun(client.request, event, index.head.run, repository)
+if (untriggered) fail(untriggered)
 if (run.event !== 'pull_request' || run.head_sha !== index.head.head) fail(`it is not of a pull request at the head run ${run.id} ran for`)
 const {pull, problem: unbound} = await runPullRequest(client.request, run, index.number)
 if (unbound) fail(unbound)
@@ -53,30 +53,41 @@ if (pull.head?.sha !== index.head.head) {
 /**
  * Whether the compared run's workflow has completed a push run of the base branch for the compared base commit since
  * the comparison (one it didn't see finished), as GitHub's API has it: that run's completion compares the head again.
+ * In a stack (`base.stacked`), so does a run of the pull request below at that commit, as resolve.mjs counts them.
  * Without actions: read (a comment job the pull request's run triggered needs only pull-requests: write), it can't
  * tell, and the comparison comments.
  */
 async function baseRunFinishedSince() {
-  let runs
+  const events = index.base.stacked ? ['push', 'pull_request'] : ['push']
+  const runs = []
   try {
-    runs = await client.list(`/actions/workflows/${run.workflow_id}/runs?head_sha=${index.base.revision}&event=push`, {
-      key: 'workflow_runs',
-      limit: baseRunPages,
-    })
+    for (const name of events) {
+      runs.push(
+        ...(await client.list(`/actions/workflows/${run.workflow_id}/runs?head_sha=${index.base.revision}&event=${name}`, {
+          key: 'workflow_runs',
+          limit: baseRunPages,
+        })),
+      )
+    }
   } catch (error) {
     if (error.status === 403 || error.status === 404) return false
     throw error
   }
   const seen = new Set(index.base.finished ?? [])
-  return runs.some(
+  const workflowId = run.workflow_id
+  const pushed = runs.filter(
     value =>
       value.event === 'push' &&
-      value.status === 'completed' &&
-      !seen.has(value.id) &&
-      value.workflow_id === run.workflow_id &&
+      value.workflow_id === workflowId &&
+      value.head_sha === index.base.revision &&
       value.head_branch === index.base.ref &&
       value.head_repository?.full_name === repository,
   )
+  // The pull request below's runs, as resolve.mjs counted them into `finished`.
+  const below = index.base.stacked
+    ? stackedRuns(runs, {revision: index.base.revision, branch: index.base.ref, repository, workflowId, number: index.base.stacked})
+    : []
+  return [...pushed, ...below].some(value => value.status === 'completed' && !seen.has(value.id))
 }
 
 /** The sticky comment an earlier run left, if any. */
@@ -108,10 +119,17 @@ try {
     console.log(`The comment on pull request #${index.number} isn't waiting on ${index.head.head.slice(0, 7)}'s base; left as it is.`)
     process.exit(0)
   }
-  // Waiting for a base branch run that has finished since: that run's comparison comments, even after one that found no
-  // change deleted the comment. A moved base is never compared again; the check above applies to it instead.
-  if (index.base.missing && !index.base.moved && (await baseRunFinishedSince())) {
-    console.log(`The base branch's run for ${index.base.revision.slice(0, 7)} has finished since; its comparison comments.`)
+  // In a stack, a comparison that left projections uncompared never replaces one that compared them all.
+  const partial = Boolean(index.base.withheld?.length)
+  if (partial && shown?.head === index.head.head && !['missing', 'partial'].includes(shown.base)) {
+    console.log(`The comment on pull request #${index.number} already compares all of ${index.head.head.slice(0, 7)}; left as it is.`)
+    process.exit(0)
+  }
+  // Waiting for a base branch run that has finished since, or partial when one may have: that run's comparison
+  // comments, even after one that found no change deleted the comment. A moved base is never compared again; the check
+  // above applies to it instead.
+  if (((index.base.missing && !index.base.moved) || partial) && (await baseRunFinishedSince())) {
+    console.log(`A run for the base commit ${index.base.revision.slice(0, 7)} has finished since; its comparison comments.`)
     process.exit(0)
   }
   const runUrl = `${server}/${repository}/actions/runs/${environment.GITHUB_RUN_ID}`

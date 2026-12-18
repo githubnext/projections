@@ -1,8 +1,10 @@
 // A direct segment's run across its gap: where it is, and moving it.
 import {routeRadius, sTurn, type Turn} from '../../routes/s-bend.js'
 import type {RoutingContext, Segment} from './context.js'
+import {replan} from './segment.js'
 import {build} from './build.js'
-import {drawnAlikeSomewhere} from './drawn.js'
+import {drawnAlikeSomewhere} from './keys.js'
+import {acceptance, accepts} from './objective.js'
 import {positionTolerance, runPositionTolerance} from '../../constants.js'
 
 /** A direct segment's run across the gap it turns in. */
@@ -39,20 +41,24 @@ export function moveRun(ctx: RoutingContext, segment: Segment, position: number,
   const counted = alike ? (other: Segment) => drawnAlikeSomewhere(other, segment) : undefined
   const counting = ctx.polishing()
   const before = counting ? ctx.crossingsOf(segment, counted) : 0
-  segment.run = position - ctx.along(segment.start)
+  replan(segment, {run: position - ctx.along(segment.start)})
   build(ctx, segment)
-  const crossesNoMore = () => !counting || ctx.crossingsOf(segment, counted) <= before
+  const crossesNoMore = () => {
+    if (!counting) return true
+    const after = () => ctx.crossingsOf(segment, counted)
+    return alike
+      ? accepts(acceptance.moveRunAlike, {alike: before}, {alike: after})
+      : accepts(acceptance.moveRun, {converging: before}, {converging: after})
+  }
   if (segment.band && Math.abs(runAt(ctx, segment) - position) < runPositionTolerance && crossesNoMore()) return true
-  if (saved === undefined) delete segment.run
-  else segment.run = saved
+  replan(segment, {run: saved})
   build(ctx, segment)
   return false
 }
 
 /** Puts a segment's run back where it was (`run` undefined: its band's middle), and rebuilds it. */
 export function restoreRun(ctx: RoutingContext, segment: Segment, run: number | undefined): void {
-  if (run === undefined) delete segment.run
-  else segment.run = run
+  replan(segment, {run})
   build(ctx, segment)
 }
 

@@ -67,7 +67,7 @@ const gitBlobSha = bytes => createHash('sha1').update(`blob ${bytes.length}\0`).
 /**
  * The fake API for `repository`. `state` holds what it serves, and tests change it between runs: `runs` (workflow
  * runs, each with its `artifacts`: `{id, name, directory}`), `commits` (sha → parents), `files` (a commit's sha →
- * its files, path → contents, served raw), `pulls` (number → pull request), `comments` (issue comments), and the Git
+ * its files, path → contents, served raw), `trees` (a commit's sha → its tree's, for the Git database), `pulls` (number → pull request), `comments` (issue comments), and the Git
  * database's `refs`. `onRequest(response)` runs once a request is handled and before its response is sent, so a client
  * that has the response finds what the request changed.
  */
@@ -76,6 +76,7 @@ export async function fakeGitHub(repository, {onRequest} = {}) {
     runs: [],
     commits: new Map(),
     files: new Map(),
+    trees: new Map(),
     pulls: new Map(),
     comments: [],
     refs: new Map(),
@@ -205,7 +206,8 @@ export async function fakeGitHub(repository, {onRequest} = {}) {
       return blob ? reply(200, {sha: blob}) : reply(404)
     }
     if (request.method === 'GET' && (match = /^\/git\/commits\/(.+)$/u.exec(route))) {
-      return reply(200, {tree: {sha: gitCommits.get(match[1]).tree}})
+      const tree = gitCommits.get(match[1])?.tree ?? state.trees.get(match[1])
+      return tree ? reply(200, {sha: match[1], tree: {sha: tree}}) : reply(404)
     }
     if (request.method === 'POST' && route === '/git/blobs') return reply(201, {sha: gitBlobSha(Buffer.from(body.content, 'base64'))})
     if (request.method === 'POST' && route === '/git/trees') {

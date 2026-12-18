@@ -66,6 +66,13 @@ export interface InspectorAppProps {
   /** In a bare view, the stage's utility area (see `ProjectionViewProps.utilityArea`): labels and playback over the stage. */
   utilityArea?: boolean
   /**
+   * How long a notice the person dismisses stays dismissed (`ProjectionViewProps.noticeMemory`), by kind and per
+   * repository and projection: `local` (the default) in `localStorage`, across visits, as the Inspector remembers its
+   * pairs; `page` only while the page is open, for a page that is a file someone shares (an HTML export, a pull request
+   * artifact), so it opens for each reader as it was made.
+   */
+  noticeStorage?: 'local' | 'page'
+  /**
    * `auto` (the default) extracts the shown pair again when the working tree or the projection's code changes, and
    * compares again when its comparator does. `compare` extracts nothing on its own but compares again when the
    * comparator changes. `manual` leaves results as they are until the host calls the handle's

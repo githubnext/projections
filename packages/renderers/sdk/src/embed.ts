@@ -16,6 +16,7 @@ import {
 } from './protocol.js'
 import type {RendererClient} from './client.js'
 import {hexRadix, tokenBytes} from './constants.js'
+import {queuedEnvironment, readyInit, withEnvironment} from './embed/environment.js'
 
 const noop = () => undefined
 
@@ -59,7 +60,10 @@ export interface EmbeddedRenderer {
   select: (id: string | null) => void
   /** Sent only when the nested renderer declares `hover`. */
   hover: (id: string | null) => void
-  /** Sends a new theme, motion preference, locale or pane; `sizing` stays `fill` unless it says otherwise. */
+  /**
+   * Sends a new theme, motion preference, locale or pane; `sizing` stays `fill` unless it says otherwise, and a view it
+   * doesn't hold to a pane, mark `static` or make unselectable is a single, live and selectable view again.
+   */
   setEnvironment: (environment: RendererEnvironment) => void
   /** Replaces its settings. */
   setOptions: (options: RendererOptions) => void
@@ -147,6 +151,8 @@ export function embedRenderer(
   let progress = typeof options.progress === 'function' ? undefined : options.progress
   let settings = options.options
   let selection: string | null = null
+  // An environment sent before a capability-based `init` exists, applied to it once `options.init` returns.
+  let pendingEnvironment: RendererEnvironment | undefined
   let capabilities: RendererCapabilities | undefined
   let disposed = false
   let failed = false
@@ -191,7 +197,8 @@ export function embedRenderer(
       if (capabilities) return
       capabilities = message.capabilities
       view.clearTimeout(timer)
-      if (typeof initial === 'function') init = {sizing: 'fill', ...initial(capabilities)}
+      init = readyInit(init, initial, capabilities, pendingEnvironment)
+      pendingEnvironment = undefined
       if (typeof options.progress === 'function') progress = options.progress(capabilities)
       readiness.resolve(capabilities)
       if (init) send({type: 'init', ...init})
@@ -231,6 +238,7 @@ export function embedRenderer(
     ready,
     setInit(next, position) {
       init = {sizing: 'fill', ...next}
+      pendingEnvironment = undefined
       progress = position
       send({type: 'init', ...init})
       if (position) send({type: 'progress', ...position})
@@ -248,7 +256,8 @@ export function embedRenderer(
     },
     setEnvironment(environment) {
       const sizing = environment.sizing ?? init?.sizing ?? 'fill'
-      if (init) init = {...init, ...environment, sizing}
+      if (init) init = withEnvironment(init, environment)
+      else pendingEnvironment = queuedEnvironment(pendingEnvironment, environment)
       send({type: 'environment', ...environment, sizing})
     },
     setOptions(next) {

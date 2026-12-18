@@ -1,0 +1,1 @@
+inputs.dialect is db2; it can be postgresql, mysql, sqlite, sqlserver or oracle

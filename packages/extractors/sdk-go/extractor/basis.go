@@ -5,18 +5,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
-
-// MaxBasisParts is the most named parts one basis may have.
-const MaxBasisParts = 16
-
-// MaxBasisPartBytes is the longest value of one basis part, in UTF-8 bytes.
-const MaxBasisPartBytes = 256
 
 // Basis is what a generated value was generated from: named parts, each a nonempty string of at most
 // [MaxBasisPartBytes] bytes. Store it in the item's data beside the value, and declare it with a [Volatile] whose
@@ -52,7 +48,7 @@ func NewBasis(parts map[string]any, options ...BasisOption) (Basis, error) {
 		option(&settings)
 	}
 	if len(parts) == 0 || len(parts) > MaxBasisParts {
-		return nil, fmt.Errorf("A basis has 1 to %d parts, not %d", MaxBasisParts, len(parts))
+		return nil, errors.New(say(messageBasisPartCount, "maxBasisParts", strconv.Itoa(MaxBasisParts), "count", strconv.Itoa(len(parts))))
 	}
 	names := make([]string, 0, len(parts))
 	for name := range parts {
@@ -62,14 +58,13 @@ func NewBasis(parts map[string]any, options ...BasisOption) (Basis, error) {
 	basis := make(Basis, len(parts))
 	for _, name := range names {
 		if !partName.MatchString(name) {
-			return nil, fmt.Errorf("Basis part %s: a letter, then up to 63 letters, digits, _ or -", quoted(name))
+			return nil, errors.New(say(messageBasisPartName, "name", quoted(name)))
 		}
 		value := parts[name]
 		if slices.Contains(settings.verbatim, name) {
 			text, ok := value.(string)
 			if !ok || text == "" || len(text) > MaxBasisPartBytes {
-				return nil, fmt.Errorf("Basis part %s is kept verbatim, so it must be a nonempty string of at most %d bytes",
-					name, MaxBasisPartBytes)
+				return nil, errors.New(say(messageBasisVerbatimPart, "name", name, "maxBasisPartBytes", strconv.Itoa(MaxBasisPartBytes)))
 			}
 			basis[name] = text
 			continue

@@ -1,0 +1,2889 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "macro",
+          "native": {
+            "locations": [
+              "FIELD_DEFINITION",
+              "INTERFACE",
+              "OBJECT"
+            ],
+            "repeatable": false
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "default": "CUSTOMER",
+                  "name": "requires",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Role"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": ""
+              }
+            }
+          ],
+          "term": "directive",
+          "visibility": "public"
+        },
+        "description": "Only callers with at least this role may read it.",
+        "signature": "@auth(requires: Role = CUSTOMER) on OBJECT | INTERFACE | FIELD_DEFINITION"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 10
+          },
+          "source": "schema/schema.graphql"
+        }
+      ],
+      "id": "directive:auth",
+      "kind": "directive",
+      "label": "@auth"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "module",
+          "native": {
+            "roots": {
+              "mutation": "Mutation",
+              "query": "Query"
+            }
+          },
+          "term": "schema",
+          "visibility": "public"
+        },
+        "description": "The storefront's public API.",
+        "signature": "schema { query: Query, mutation: Mutation }"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 4
+          },
+          "source": "schema/schema.graphql"
+        }
+      ],
+      "id": "schema",
+      "kind": "schema",
+      "label": "schema"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "term": "input",
+          "visibility": "public"
+        },
+        "signature": "input AddressInput"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 46
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:AddressInput",
+      "kind": "input",
+      "label": "AddressInput"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "input-field",
+          "type": {
+            "text": "String!"
+          },
+          "visibility": "public"
+        },
+        "signature": "city: String!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 49
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:AddressInput.city",
+      "kind": "field",
+      "label": "city"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "input-field",
+          "type": {
+            "text": "String!"
+          },
+          "visibility": "public"
+        },
+        "signature": "country: String!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 51
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:AddressInput.country",
+      "kind": "field",
+      "label": "country"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "input-field",
+          "type": {
+            "text": "String!"
+          },
+          "visibility": "public"
+        },
+        "signature": "line1: String!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 47
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:AddressInput.line1",
+      "kind": "field",
+      "label": "line1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "optional": true,
+          "term": "input-field",
+          "type": {
+            "text": "String"
+          },
+          "visibility": "public"
+        },
+        "signature": "line2: String"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 48
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:AddressInput.line2",
+      "kind": "field",
+      "label": "line2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "input-field",
+          "type": {
+            "text": "String!"
+          },
+          "visibility": "public"
+        },
+        "signature": "postalCode: String!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 50
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:AddressInput.postalCode",
+      "kind": "field",
+      "label": "postalCode"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "supertypes": [
+            {
+              "relation": "implements",
+              "type": "Node"
+            }
+          ],
+          "term": "object",
+          "visibility": "public"
+        },
+        "signature": "type Brand implements Node"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 38
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:Brand",
+      "kind": "object",
+      "label": "Brand"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "ID!"
+          },
+          "visibility": "public"
+        },
+        "signature": "id: ID!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 39
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:Brand.id",
+      "kind": "field",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "String!"
+          },
+          "visibility": "public"
+        },
+        "signature": "name: String!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 40
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:Brand.name",
+      "kind": "field",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "term": "object",
+          "visibility": "public"
+        },
+        "signature": "type Cart"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 13
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:Cart",
+      "kind": "object",
+      "label": "Cart"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "ID!"
+          },
+          "visibility": "public"
+        },
+        "signature": "id: ID!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 14
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:Cart.id",
+      "kind": "field",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "[CartLine!]!"
+          },
+          "visibility": "public"
+        },
+        "signature": "lines: [CartLine!]!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 15
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:Cart.lines",
+      "kind": "field",
+      "label": "lines"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "Int!"
+          },
+          "visibility": "public"
+        },
+        "signature": "total: Int!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 16
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:Cart.total",
+      "kind": "field",
+      "label": "total"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "term": "object",
+          "visibility": "public"
+        },
+        "signature": "type CartLine"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 19
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:CartLine",
+      "kind": "object",
+      "label": "CartLine"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "Product!"
+          },
+          "visibility": "public"
+        },
+        "signature": "product: Product!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 20
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:CartLine.product",
+      "kind": "field",
+      "label": "product"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "Int!"
+          },
+          "visibility": "public"
+        },
+        "signature": "quantity: Int!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 21
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:CartLine.quantity",
+      "kind": "field",
+      "label": "quantity"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "supertypes": [
+            {
+              "relation": "implements",
+              "type": "Node"
+            }
+          ],
+          "term": "object",
+          "visibility": "public"
+        },
+        "signature": "type Category implements Node"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 32
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:Category",
+      "kind": "object",
+      "label": "Category"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "ID!"
+          },
+          "visibility": "public"
+        },
+        "signature": "id: ID!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 33
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:Category.id",
+      "kind": "field",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "String!"
+          },
+          "visibility": "public"
+        },
+        "signature": "name: String!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 34
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:Category.name",
+      "kind": "field",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "after",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "String"
+                  },
+                  "variadic": false
+                },
+                {
+                  "default": "20",
+                  "name": "first",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "ProductConnection!"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "ProductConnection!"
+          },
+          "visibility": "public"
+        },
+        "signature": "products(first: Int = 20, after: String): ProductConnection!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 35
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:Category.products",
+      "kind": "field",
+      "label": "products"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "term": "input",
+          "visibility": "public"
+        },
+        "signature": "input CheckoutInput"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 39
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:CheckoutInput",
+      "kind": "input",
+      "label": "CheckoutInput"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "input-field",
+          "type": {
+            "text": "ID!"
+          },
+          "visibility": "public"
+        },
+        "signature": "cartId: ID!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 40
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:CheckoutInput.cartId",
+      "kind": "field",
+      "label": "cartId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "optional": true,
+          "term": "input-field",
+          "type": {
+            "text": "String"
+          },
+          "visibility": "public"
+        },
+        "signature": "note: String"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 43
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:CheckoutInput.note",
+      "kind": "field",
+      "label": "note"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "input-field",
+          "type": {
+            "text": "ID!"
+          },
+          "visibility": "public"
+        },
+        "signature": "paymentMethodId: ID!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 42
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:CheckoutInput.paymentMethodId",
+      "kind": "field",
+      "label": "paymentMethodId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "input-field",
+          "type": {
+            "text": "AddressInput!"
+          },
+          "visibility": "public"
+        },
+        "signature": "shippingAddress: AddressInput!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 41
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:CheckoutInput.shippingAddress",
+      "kind": "field",
+      "label": "shippingAddress"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "@auth",
+            "value": ""
+          }
+        ],
+        "contract": {
+          "declaration": "type",
+          "supertypes": [
+            {
+              "relation": "implements",
+              "type": "Node"
+            }
+          ],
+          "term": "object",
+          "visibility": "public"
+        },
+        "signature": "type Customer implements Node"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 5
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:Customer",
+      "kind": "object",
+      "label": "Customer"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "Cart"
+          },
+          "visibility": "public"
+        },
+        "signature": "cart: Cart"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 9
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:Customer.cart",
+      "kind": "field",
+      "label": "cart"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "String!"
+          },
+          "visibility": "public"
+        },
+        "signature": "email: String!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 7
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:Customer.email",
+      "kind": "field",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "ID!"
+          },
+          "visibility": "public"
+        },
+        "signature": "id: ID!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 6
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:Customer.id",
+      "kind": "field",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "String!"
+          },
+          "visibility": "public"
+        },
+        "signature": "name: String!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 8
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:Customer.name",
+      "kind": "field",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "[Order!]!"
+          },
+          "visibility": "public"
+        },
+        "signature": "orders: [Order!]!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 10
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:Customer.orders",
+      "kind": "field",
+      "label": "orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "@specifiedBy",
+            "value": "url: \"https://www.rfc-editor.org/rfc/rfc3339\""
+          }
+        ],
+        "contract": {
+          "declaration": "type",
+          "term": "scalar",
+          "visibility": "public"
+        },
+        "description": "A date and time, as an ISO 8601 string.",
+        "signature": "scalar DateTime"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 13
+          },
+          "source": "schema/schema.graphql"
+        }
+      ],
+      "id": "type:DateTime",
+      "kind": "scalar",
+      "label": "DateTime"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "term": "object",
+          "visibility": "public"
+        },
+        "signature": "type Money"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 12
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:Money",
+      "kind": "object",
+      "label": "Money"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "Int!"
+          },
+          "visibility": "public"
+        },
+        "signature": "amount: Int!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 13
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:Money.amount",
+      "kind": "field",
+      "label": "amount"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "String!"
+          },
+          "visibility": "public"
+        },
+        "signature": "currency: String!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 14
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:Money.currency",
+      "kind": "field",
+      "label": "currency"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "term": "object",
+          "visibility": "public"
+        },
+        "signature": "type Mutation"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 33
+          },
+          "source": "schema/schema.graphql"
+        }
+      ],
+      "id": "type:Mutation",
+      "kind": "object",
+      "label": "Mutation"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "@auth",
+            "value": ""
+          }
+        ],
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "productId",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "ID!"
+                  },
+                  "variadic": false
+                },
+                {
+                  "default": "1",
+                  "name": "quantity",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Cart!"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "Cart!"
+          },
+          "visibility": "public"
+        },
+        "signature": "addToCart(productId: ID!, quantity: Int = 1): Cart!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 34
+          },
+          "source": "schema/schema.graphql"
+        }
+      ],
+      "id": "type:Mutation.addToCart",
+      "kind": "field",
+      "label": "addToCart"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "@auth",
+            "value": ""
+          }
+        ],
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "id",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "ID!"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Order!"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "Order!"
+          },
+          "visibility": "public"
+        },
+        "signature": "cancelOrder(id: ID!): Order!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 36
+          },
+          "source": "schema/schema.graphql"
+        }
+      ],
+      "id": "type:Mutation.cancelOrder",
+      "kind": "field",
+      "label": "cancelOrder"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "@auth",
+            "value": ""
+          }
+        ],
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "input",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "CheckoutInput!"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Order!"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "Order!"
+          },
+          "visibility": "public"
+        },
+        "signature": "checkout(input: CheckoutInput!): Order!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 35
+          },
+          "source": "schema/schema.graphql"
+        }
+      ],
+      "id": "type:Mutation.checkout",
+      "kind": "field",
+      "label": "checkout"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "interface",
+          "term": "interface",
+          "visibility": "public"
+        },
+        "signature": "interface Node"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 21
+          },
+          "source": "schema/schema.graphql"
+        }
+      ],
+      "id": "type:Node",
+      "kind": "interface",
+      "label": "Node"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "ID!"
+          },
+          "visibility": "public"
+        },
+        "signature": "id: ID!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 22
+          },
+          "source": "schema/schema.graphql"
+        }
+      ],
+      "id": "type:Node.id",
+      "kind": "field",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "supertypes": [
+            {
+              "relation": "implements",
+              "type": "Node"
+            }
+          ],
+          "term": "object",
+          "visibility": "public"
+        },
+        "signature": "type Order implements Node"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 31
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:Order",
+      "kind": "object",
+      "label": "Order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "ID!"
+          },
+          "visibility": "public"
+        },
+        "signature": "id: ID!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 32
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:Order.id",
+      "kind": "field",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "DateTime!"
+          },
+          "visibility": "public"
+        },
+        "signature": "placedAt: DateTime!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 36
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:Order.placedAt",
+      "kind": "field",
+      "label": "placedAt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "OrderStatus!"
+          },
+          "visibility": "public"
+        },
+        "signature": "status: OrderStatus!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 33
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:Order.status",
+      "kind": "field",
+      "label": "status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "Int!"
+          },
+          "visibility": "public"
+        },
+        "description": "The total, in cents, with tax.",
+        "signature": "total: Int!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 35
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:Order.total",
+      "kind": "field",
+      "label": "total"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "enum",
+          "term": "enum",
+          "visibility": "public"
+        },
+        "signature": "enum OrderStatus"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 24
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:OrderStatus",
+      "kind": "enum",
+      "label": "OrderStatus"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "variant",
+          "term": "enum-value",
+          "visibility": "public"
+        },
+        "signature": "CANCELLED"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 28
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:OrderStatus.CANCELLED",
+      "kind": "value",
+      "label": "CANCELLED"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "variant",
+          "term": "enum-value",
+          "visibility": "public"
+        },
+        "signature": "PAID"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 26
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:OrderStatus.PAID",
+      "kind": "value",
+      "label": "PAID"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "variant",
+          "term": "enum-value",
+          "visibility": "public"
+        },
+        "signature": "PENDING"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 25
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:OrderStatus.PENDING",
+      "kind": "value",
+      "label": "PENDING"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "variant",
+          "term": "enum-value",
+          "visibility": "public"
+        },
+        "signature": "SHIPPED"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 27
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:OrderStatus.SHIPPED",
+      "kind": "value",
+      "label": "SHIPPED"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "term": "object",
+          "visibility": "public"
+        },
+        "signature": "type PageInfo"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 27
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:PageInfo",
+      "kind": "object",
+      "label": "PageInfo"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "String"
+          },
+          "visibility": "public"
+        },
+        "signature": "endCursor: String"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 29
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:PageInfo.endCursor",
+      "kind": "field",
+      "label": "endCursor"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "Boolean!"
+          },
+          "visibility": "public"
+        },
+        "signature": "hasNextPage: Boolean!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 28
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:PageInfo.hasNextPage",
+      "kind": "field",
+      "label": "hasNextPage"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "supertypes": [
+            {
+              "relation": "implements",
+              "type": "Node"
+            }
+          ],
+          "term": "object",
+          "visibility": "public"
+        },
+        "signature": "type Product implements Node"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 1
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:Product",
+      "kind": "object",
+      "label": "Product"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "[Category!]!"
+          },
+          "visibility": "public"
+        },
+        "signature": "categories: [Category!]!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 8
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:Product.categories",
+      "kind": "field",
+      "label": "categories"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "Money!"
+          },
+          "visibility": "public"
+        },
+        "signature": "cost: Money!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 6
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:Product.cost",
+      "kind": "field",
+      "label": "cost"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "String"
+          },
+          "visibility": "public"
+        },
+        "signature": "description: String"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 7
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:Product.description",
+      "kind": "field",
+      "label": "description"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "ID!"
+          },
+          "visibility": "public"
+        },
+        "signature": "id: ID!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 2
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:Product.id",
+      "kind": "field",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "Boolean!"
+          },
+          "visibility": "public"
+        },
+        "signature": "inStock: Boolean!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 9
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:Product.inStock",
+      "kind": "field",
+      "label": "inStock"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "String!"
+          },
+          "visibility": "public"
+        },
+        "signature": "name: String!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 3
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:Product.name",
+      "kind": "field",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "deprecated",
+            "value": "Use `cost`, which has a currency."
+          }
+        ],
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "Int!"
+          },
+          "visibility": "public"
+        },
+        "description": "The price, in cents.",
+        "signature": "price: Int!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 5
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:Product.price",
+      "kind": "field",
+      "label": "price"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "term": "object",
+          "visibility": "public"
+        },
+        "signature": "type ProductConnection"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 17
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:ProductConnection",
+      "kind": "object",
+      "label": "ProductConnection"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "[ProductEdge!]!"
+          },
+          "visibility": "public"
+        },
+        "signature": "edges: [ProductEdge!]!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 18
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:ProductConnection.edges",
+      "kind": "field",
+      "label": "edges"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "PageInfo!"
+          },
+          "visibility": "public"
+        },
+        "signature": "pageInfo: PageInfo!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 19
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:ProductConnection.pageInfo",
+      "kind": "field",
+      "label": "pageInfo"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "term": "object",
+          "visibility": "public"
+        },
+        "signature": "type ProductEdge"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 22
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:ProductEdge",
+      "kind": "object",
+      "label": "ProductEdge"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "String!"
+          },
+          "visibility": "public"
+        },
+        "signature": "cursor: String!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 23
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:ProductEdge.cursor",
+      "kind": "field",
+      "label": "cursor"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "Product!"
+          },
+          "visibility": "public"
+        },
+        "signature": "node: Product!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 24
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:ProductEdge.node",
+      "kind": "field",
+      "label": "node"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "term": "object",
+          "visibility": "public"
+        },
+        "signature": "type Query"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 25
+          },
+          "source": "schema/schema.graphql"
+        }
+      ],
+      "id": "type:Query",
+      "kind": "object",
+      "label": "Query"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "id",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "ID!"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Node"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "Node"
+          },
+          "visibility": "public"
+        },
+        "signature": "node(id: ID!): Node"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 26
+          },
+          "source": "schema/schema.graphql"
+        }
+      ],
+      "id": "type:Query.node",
+      "kind": "field",
+      "label": "node"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "@auth",
+            "value": ""
+          }
+        ],
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "id",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "ID!"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Order"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "Order"
+          },
+          "visibility": "public"
+        },
+        "signature": "order(id: ID!): Order"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 2
+          },
+          "source": "schema/orders.graphql"
+        }
+      ],
+      "id": "type:Query.order",
+      "kind": "field",
+      "label": "order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "id",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "ID!"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Product"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "Product"
+          },
+          "visibility": "public"
+        },
+        "signature": "product(id: ID!): Product"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 27
+          },
+          "source": "schema/schema.graphql"
+        }
+      ],
+      "id": "type:Query.product",
+      "kind": "field",
+      "label": "product"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "after",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "String"
+                  },
+                  "variadic": false
+                },
+                {
+                  "name": "categoryId",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "ID"
+                  },
+                  "variadic": false
+                },
+                {
+                  "default": "25",
+                  "name": "first",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "ProductConnection!"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "ProductConnection!"
+          },
+          "visibility": "public"
+        },
+        "signature": "products(first: Int = 25, after: String, categoryId: ID): ProductConnection!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 28
+          },
+          "source": "schema/schema.graphql"
+        }
+      ],
+      "id": "type:Query.products",
+      "kind": "field",
+      "label": "products"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "limit",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int!"
+                  },
+                  "variadic": false
+                },
+                {
+                  "name": "text",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "String!"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "[SearchResult!]!"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "[SearchResult!]!"
+          },
+          "visibility": "public"
+        },
+        "signature": "search(text: String!, limit: Int!): [SearchResult!]!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 29
+          },
+          "source": "schema/schema.graphql"
+        }
+      ],
+      "id": "type:Query.search",
+      "kind": "field",
+      "label": "search"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "@auth",
+            "value": ""
+          }
+        ],
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "Customer"
+          },
+          "visibility": "public"
+        },
+        "signature": "viewer: Customer"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 30
+          },
+          "source": "schema/schema.graphql"
+        }
+      ],
+      "id": "type:Query.viewer",
+      "kind": "field",
+      "label": "viewer"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "enum",
+          "term": "enum",
+          "visibility": "public"
+        },
+        "signature": "enum Role"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 15
+          },
+          "source": "schema/schema.graphql"
+        }
+      ],
+      "id": "type:Role",
+      "kind": "enum",
+      "label": "Role"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "variant",
+          "term": "enum-value",
+          "visibility": "public"
+        },
+        "signature": "ADMIN"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 18
+          },
+          "source": "schema/schema.graphql"
+        }
+      ],
+      "id": "type:Role.ADMIN",
+      "kind": "value",
+      "label": "ADMIN"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "variant",
+          "term": "enum-value",
+          "visibility": "public"
+        },
+        "signature": "CUSTOMER"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 16
+          },
+          "source": "schema/schema.graphql"
+        }
+      ],
+      "id": "type:Role.CUSTOMER",
+      "kind": "value",
+      "label": "CUSTOMER"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "variant",
+          "term": "enum-value",
+          "visibility": "public"
+        },
+        "signature": "STAFF"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 17
+          },
+          "source": "schema/schema.graphql"
+        }
+      ],
+      "id": "type:Role.STAFF",
+      "kind": "value",
+      "label": "STAFF"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "union",
+          "term": "union",
+          "type": {
+            "text": "Brand | Category | Product",
+            "union": [
+              {
+                "text": "Brand"
+              },
+              {
+                "text": "Category"
+              },
+              {
+                "text": "Product"
+              }
+            ]
+          },
+          "visibility": "public"
+        },
+        "signature": "union SearchResult = Product | Category | Brand"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 43
+          },
+          "source": "schema/catalog.graphql"
+        }
+      ],
+      "id": "type:SearchResult",
+      "kind": "union",
+      "label": "SearchResult"
+    }
+  ],
+  "metadata": {
+    "ecosystem": "graphql",
+    "files": [
+      "schema/catalog.graphql",
+      "schema/orders.graphql",
+      "schema/schema.graphql"
+    ],
+    "limitations": [
+      "Only SDL is read: an introspection result (schema.json) isn't, and a schema built in code shows only once it is printed and committed.",
+      "Built-in scalars and directives (Int, String, @deprecated, @include) aren't declarations unless the files define them.",
+      "Operations and fragments in the files are skipped: they use the schema rather than define it."
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:AddressInput",
+      "id": "contains:type%3AAddressInput:type%3AAddressInput.city",
+      "kind": "contains",
+      "to": "type:AddressInput.city"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:AddressInput",
+      "id": "contains:type%3AAddressInput:type%3AAddressInput.country",
+      "kind": "contains",
+      "to": "type:AddressInput.country"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:AddressInput",
+      "id": "contains:type%3AAddressInput:type%3AAddressInput.line1",
+      "kind": "contains",
+      "to": "type:AddressInput.line1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:AddressInput",
+      "id": "contains:type%3AAddressInput:type%3AAddressInput.line2",
+      "kind": "contains",
+      "to": "type:AddressInput.line2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:AddressInput",
+      "id": "contains:type%3AAddressInput:type%3AAddressInput.postalCode",
+      "kind": "contains",
+      "to": "type:AddressInput.postalCode"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Brand",
+      "id": "contains:type%3ABrand:type%3ABrand.id",
+      "kind": "contains",
+      "to": "type:Brand.id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Brand",
+      "id": "contains:type%3ABrand:type%3ABrand.name",
+      "kind": "contains",
+      "to": "type:Brand.name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Cart",
+      "id": "contains:type%3ACart:type%3ACart.id",
+      "kind": "contains",
+      "to": "type:Cart.id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Cart",
+      "id": "contains:type%3ACart:type%3ACart.lines",
+      "kind": "contains",
+      "to": "type:Cart.lines"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Cart",
+      "id": "contains:type%3ACart:type%3ACart.total",
+      "kind": "contains",
+      "to": "type:Cart.total"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:CartLine",
+      "id": "contains:type%3ACartLine:type%3ACartLine.product",
+      "kind": "contains",
+      "to": "type:CartLine.product"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:CartLine",
+      "id": "contains:type%3ACartLine:type%3ACartLine.quantity",
+      "kind": "contains",
+      "to": "type:CartLine.quantity"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Category",
+      "id": "contains:type%3ACategory:type%3ACategory.id",
+      "kind": "contains",
+      "to": "type:Category.id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Category",
+      "id": "contains:type%3ACategory:type%3ACategory.name",
+      "kind": "contains",
+      "to": "type:Category.name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Category",
+      "id": "contains:type%3ACategory:type%3ACategory.products",
+      "kind": "contains",
+      "to": "type:Category.products"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:CheckoutInput",
+      "id": "contains:type%3ACheckoutInput:type%3ACheckoutInput.cartId",
+      "kind": "contains",
+      "to": "type:CheckoutInput.cartId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:CheckoutInput",
+      "id": "contains:type%3ACheckoutInput:type%3ACheckoutInput.note",
+      "kind": "contains",
+      "to": "type:CheckoutInput.note"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:CheckoutInput",
+      "id": "contains:type%3ACheckoutInput:type%3ACheckoutInput.paymentMethodId",
+      "kind": "contains",
+      "to": "type:CheckoutInput.paymentMethodId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:CheckoutInput",
+      "id": "contains:type%3ACheckoutInput:type%3ACheckoutInput.shippingAddress",
+      "kind": "contains",
+      "to": "type:CheckoutInput.shippingAddress"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Customer",
+      "id": "contains:type%3ACustomer:type%3ACustomer.cart",
+      "kind": "contains",
+      "to": "type:Customer.cart"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Customer",
+      "id": "contains:type%3ACustomer:type%3ACustomer.email",
+      "kind": "contains",
+      "to": "type:Customer.email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Customer",
+      "id": "contains:type%3ACustomer:type%3ACustomer.id",
+      "kind": "contains",
+      "to": "type:Customer.id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Customer",
+      "id": "contains:type%3ACustomer:type%3ACustomer.name",
+      "kind": "contains",
+      "to": "type:Customer.name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Customer",
+      "id": "contains:type%3ACustomer:type%3ACustomer.orders",
+      "kind": "contains",
+      "to": "type:Customer.orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Money",
+      "id": "contains:type%3AMoney:type%3AMoney.amount",
+      "kind": "contains",
+      "to": "type:Money.amount"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Money",
+      "id": "contains:type%3AMoney:type%3AMoney.currency",
+      "kind": "contains",
+      "to": "type:Money.currency"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Mutation",
+      "id": "contains:type%3AMutation:type%3AMutation.addToCart",
+      "kind": "contains",
+      "to": "type:Mutation.addToCart"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Mutation",
+      "id": "contains:type%3AMutation:type%3AMutation.cancelOrder",
+      "kind": "contains",
+      "to": "type:Mutation.cancelOrder"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Mutation",
+      "id": "contains:type%3AMutation:type%3AMutation.checkout",
+      "kind": "contains",
+      "to": "type:Mutation.checkout"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Node",
+      "id": "contains:type%3ANode:type%3ANode.id",
+      "kind": "contains",
+      "to": "type:Node.id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Order",
+      "id": "contains:type%3AOrder:type%3AOrder.id",
+      "kind": "contains",
+      "to": "type:Order.id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Order",
+      "id": "contains:type%3AOrder:type%3AOrder.placedAt",
+      "kind": "contains",
+      "to": "type:Order.placedAt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Order",
+      "id": "contains:type%3AOrder:type%3AOrder.status",
+      "kind": "contains",
+      "to": "type:Order.status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Order",
+      "id": "contains:type%3AOrder:type%3AOrder.total",
+      "kind": "contains",
+      "to": "type:Order.total"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:OrderStatus",
+      "id": "contains:type%3AOrderStatus:type%3AOrderStatus.CANCELLED",
+      "kind": "contains",
+      "to": "type:OrderStatus.CANCELLED"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:OrderStatus",
+      "id": "contains:type%3AOrderStatus:type%3AOrderStatus.PAID",
+      "kind": "contains",
+      "to": "type:OrderStatus.PAID"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:OrderStatus",
+      "id": "contains:type%3AOrderStatus:type%3AOrderStatus.PENDING",
+      "kind": "contains",
+      "to": "type:OrderStatus.PENDING"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:OrderStatus",
+      "id": "contains:type%3AOrderStatus:type%3AOrderStatus.SHIPPED",
+      "kind": "contains",
+      "to": "type:OrderStatus.SHIPPED"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:PageInfo",
+      "id": "contains:type%3APageInfo:type%3APageInfo.endCursor",
+      "kind": "contains",
+      "to": "type:PageInfo.endCursor"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:PageInfo",
+      "id": "contains:type%3APageInfo:type%3APageInfo.hasNextPage",
+      "kind": "contains",
+      "to": "type:PageInfo.hasNextPage"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Product",
+      "id": "contains:type%3AProduct:type%3AProduct.categories",
+      "kind": "contains",
+      "to": "type:Product.categories"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Product",
+      "id": "contains:type%3AProduct:type%3AProduct.cost",
+      "kind": "contains",
+      "to": "type:Product.cost"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Product",
+      "id": "contains:type%3AProduct:type%3AProduct.description",
+      "kind": "contains",
+      "to": "type:Product.description"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Product",
+      "id": "contains:type%3AProduct:type%3AProduct.id",
+      "kind": "contains",
+      "to": "type:Product.id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Product",
+      "id": "contains:type%3AProduct:type%3AProduct.inStock",
+      "kind": "contains",
+      "to": "type:Product.inStock"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Product",
+      "id": "contains:type%3AProduct:type%3AProduct.name",
+      "kind": "contains",
+      "to": "type:Product.name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Product",
+      "id": "contains:type%3AProduct:type%3AProduct.price",
+      "kind": "contains",
+      "to": "type:Product.price"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:ProductConnection",
+      "id": "contains:type%3AProductConnection:type%3AProductConnection.edges",
+      "kind": "contains",
+      "to": "type:ProductConnection.edges"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:ProductConnection",
+      "id": "contains:type%3AProductConnection:type%3AProductConnection.pageInfo",
+      "kind": "contains",
+      "to": "type:ProductConnection.pageInfo"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:ProductEdge",
+      "id": "contains:type%3AProductEdge:type%3AProductEdge.cursor",
+      "kind": "contains",
+      "to": "type:ProductEdge.cursor"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:ProductEdge",
+      "id": "contains:type%3AProductEdge:type%3AProductEdge.node",
+      "kind": "contains",
+      "to": "type:ProductEdge.node"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.node",
+      "kind": "contains",
+      "to": "type:Query.node"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.order",
+      "kind": "contains",
+      "to": "type:Query.order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.product",
+      "kind": "contains",
+      "to": "type:Query.product"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.products",
+      "kind": "contains",
+      "to": "type:Query.products"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.search",
+      "kind": "contains",
+      "to": "type:Query.search"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.viewer",
+      "kind": "contains",
+      "to": "type:Query.viewer"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Role",
+      "id": "contains:type%3ARole:type%3ARole.ADMIN",
+      "kind": "contains",
+      "to": "type:Role.ADMIN"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Role",
+      "id": "contains:type%3ARole:type%3ARole.CUSTOMER",
+      "kind": "contains",
+      "to": "type:Role.CUSTOMER"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "type:Role",
+      "id": "contains:type%3ARole:type%3ARole.STAFF",
+      "kind": "contains",
+      "to": "type:Role.STAFF"
+    }
+  ],
+  "schema": "api/v0"
+}

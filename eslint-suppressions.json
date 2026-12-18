@@ -3071,9 +3071,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 4
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/sdk/src/extractor/request.ts": {

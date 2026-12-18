@@ -93,6 +93,12 @@ export const repositorySchemas: RepositorySchema[] = [
     schema: fixtures.TokenEstimatesSchema,
   },
   {
+    name: 'sdk-contract',
+    title: 'Extractor SDK contract',
+    files: 'packages/schemas/fixtures/sdk/contract.json',
+    schema: fixtures.SdkContractSchema,
+  },
+  {
     name: 'missing-input-notices',
     title: 'Missing input notice cases',
     files: 'packages/schemas/fixtures/missing-input-notices.json',

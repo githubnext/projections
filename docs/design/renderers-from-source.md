@@ -390,23 +390,30 @@ What it says:
 
 #### Rolldown or Oxc and Lightning CSS, side by side
 
-Measured on 2026-12-17, both linked into the CLI the same way: its release
+Measured on 2026-12-17, each linked into the CLI the same way: its release
 profile (fat LTO, one codegen unit, stripped), the same commit (`98286d02`),
-rustc 1.99.1, no embedded assets, with a reachable call so the linker keeps
-each. The Oxc build resolves imports with `oxc_resolver`, transforms
-(TypeScript, JSX) and minifies each module with Oxc, and bundles stylesheets
-with Lightning CSS.
+rustc 1.99.1, no embedded assets, with reachable calls so the linker keeps them.
+Rolldown no longer bundles CSS, so the fair comparison is Rolldown and Lightning
+CSS against Oxc and Lightning CSS; Rolldown alone is shown too. The Oxc build
+resolves imports with `oxc_resolver`, transforms (TypeScript, JSX) and minifies
+each module with Oxc, and bundles stylesheets with Lightning CSS.
 
-|                                                  | CLI without either | Rolldown 1.5.1                                      | Oxc 0.163 and Lightning CSS                    |
-| ------------------------------------------------ | ------------------ | --------------------------------------------------- | ---------------------------------------------- |
-| Binary                                           | 22.1 MB            | 32.2 MB (+10.0 MB)                                  | 27.6 MB (+5.5 MB)                              |
-| Compressed with `xz`, as releases are            | 6.4 MB             | 9.3 MB (+2.9 MB)                                    | 7.9 MB (+1.5 MB)                               |
-| The shipped macOS arm64 binary (48.2 MB) becomes |                    | about 58 MB (+21%)                                  | about 54 MB (+11%)                             |
-| Its 9.6 MB download becomes                      |                    | about 12.4 MB (+30%)                                | about 11.1 MB (+15%)                           |
-| CLI release build                                | 4.6 min            | 7.1 min                                             | 7.5 min                                        |
-| CSS                                              | –                  | Not bundled; needs Lightning CSS too (more size)    | Bundled and minified                           |
-| Linking modules into one program                 | –                  | Yes: scope hoisting, tree shaking, CommonJS interop | No: per-module output only; the linker is ours |
-| rustc                                            | 1.97.1             | 1.98 (1.3.2, on Oxc 0.158, may build on 1.97)       | 1.98 (Oxc 0.158 builds on 1.97)                |
+|                                                  | CLI without either | Rolldown 1.5.1 and Lightning CSS                    | Oxc 0.163 and Lightning CSS                    | Rolldown 1.5.1 alone |
+| ------------------------------------------------ | ------------------ | --------------------------------------------------- | ---------------------------------------------- | -------------------- |
+| Binary                                           | 22.1 MB            | 34.8 MB (+12.6 MB)                                  | 27.6 MB (+5.5 MB)                              | 32.2 MB (+10.0 MB)   |
+| Compressed with `xz`, as releases are            | 6.4 MB             | 9.9 MB (+3.4 MB)                                    | 7.9 MB (+1.5 MB)                               | 9.3 MB (+2.9 MB)     |
+| The shipped macOS arm64 binary (48.2 MB) becomes |                    | about 61 MB (+26%)                                  | about 54 MB (+11%)                             | about 58 MB (+21%)   |
+| Its 9.6 MB download becomes                      |                    | about 13.0 MB (+36%)                                | about 11.1 MB (+15%)                           | about 12.4 MB (+30%) |
+| CLI release build                                | 4.6 min            | 8.5 min                                             | 7.5 min                                        | 7.1 min              |
+| CSS                                              | –                  | Bundled and minified                                | Bundled and minified                           | Not bundled          |
+| Linking modules into one program                 | –                  | Yes: scope hoisting, tree shaking, CommonJS interop | No: per-module output only; the linker is ours | Yes                  |
+| Builds on the pinned rustc 1.97.1                | Yes                | 1.5.1 no (needs 1.98); 1.3.2 yes, see below         | 0.163 no (needs 1.98); 0.158 yes               | As the first column  |
+
+Rolldown 1.3.2 (on Oxc 0.158) builds on rustc 1.97.1, with one pin:
+`oxc_resolver` at 11.24.3, because 11.25.0 added fields that `rolldown_resolver`
+1.3.2 doesn't set, and Cargo picks 11.25.0 by default. It was only built, not
+run on renderers. Rolldown's crates make no semver promise, so pins like this
+one come with it.
 
 What the runtime case needs from each. With the SDK, kit and React supplied as
 runtimes, a renderer's own build is a handful of its own modules plus any
@@ -423,7 +430,7 @@ third-party packages it imports. On the same two renderers:
   self-contained `minimal` sums to 428 KB of modules, against Rolldown's
   tree-shaken 276 KB).
 
-So the trade is about 4.5 MB of binary (1.4 MB of download) against owning a
+So the trade is about 7.1 MB of binary (1.9 MB of download) against owning a
 linker. If renderers mostly import only what the runtimes supply, Oxc's
 per-module path and a small linker cover them; renderers with their own
 CommonJS-heavy packages are where Rolldown earns its size.
@@ -1150,9 +1157,11 @@ The project's owner settled these on 2026-12-16, except where marked.
 
 ## Still open
 
-1. **Rolldown or Oxc and Lightning CSS.** Linked into the CLI, Rolldown adds
-   10.0 MB (+21%) to the binary and 2.9 MB (+30%) to the download, and still
-   needs Lightning CSS for stylesheets; Oxc and Lightning CSS add 5.5 MB (+11%)
-   and 1.5 MB (+15%) but leave linking to us
+1. **Rolldown or Oxc and Lightning CSS.** Linked into the CLI, Rolldown and
+   Lightning CSS add 12.6 MB (+26%) to the binary and 3.4 MB (+36%) to the
+   download; Oxc and Lightning CSS add 5.5 MB (+11%) and 1.5 MB (+15%) but leave
+   linking to us
    ([side by side](#rolldown-or-oxc-and-lightning-css-side-by-side)).
-2. **The toolchain bump** to rustc 1.98 or later that Rolldown 1.5.1 needs.
+2. **The toolchain.** Rolldown 1.5.1 and Oxc 0.163 need rustc 1.98 or later;
+   Rolldown 1.3.2 (with `oxc_resolver` pinned) and Oxc 0.158 build on the pinned
+   1.97.1.

@@ -64,7 +64,9 @@ timeout that applies.
 | [`laravel-schema`](#laravel-schema) | `database/v0` | `database` | No (`none`) |
 | [`laravel-routes`](#laravel-routes) | `api/v0` | `api` | No (`none`) |
 | [`go-orm-schema`](#go-orm-schema) | `database/v0` | `database` | No (`none`) |
+| [`sql-schema`](#sql-schema) | `database/v0` | `database` | No (`none`) |
 | [`openapi-spec`](#openapi-spec) | `api/v0` | `api` | No (`none`) |
+| [`graphql-schema`](#graphql-schema) | `api/v0` | `api` | No (`none`) |
 | [`renderer-scenarios`](#renderer-scenarios) | `graph/v0` | `gallery` | No (`none`) |
 | [`scip-file-references`](#scip-file-references) | `graph/v0` | `graph` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`command-output`](#command-output) | `graph/v0` | `text-diff` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
@@ -1496,6 +1498,34 @@ A definition to start from:
 }
 ```
 
+## `sql-schema`
+
+**SQL schema.** The tables a schema written in SQL declares, or its migrations build: columns, keys, indexes, checks, foreign keys, views and enums. See [its page](../builtins/extractors/sql-schema.md).
+
+- Schema: `database/v0`
+- Default renderer: `database`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `dialect` | postgresql, mysql, sqlite, sqlserver or oracle; otherwise sqlc's engine, or detected from the files' syntax. |
+| `exclude` | Globs of more table names to leave out, beside the migration tools' bookkeeping tables. |
+| `layout` | How the migrations are named and run: flyway, golang-migrate, dbmate, goose, liquibase, atlas, dbup or numbered; otherwise detected from the files. |
+| `migrations` | Migration directories to replay in order; otherwise the repository's one migrations or migration directory. |
+| `schema` | Schema files to read, or globs of them; otherwise an SSDT project's files, or the repository's one schema.sql when it has no migration directory. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "sql-schema",
+  "id": "sql-schema",
+  "renderer": "database",
+  "title": "SQL schema"
+}
+```
+
 ## `openapi-spec`
 
 **OpenAPI.** The operations, schemas, shared parameters and responses, and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML. See [its page](../builtins/extractors/openapi-spec.md).
@@ -1521,6 +1551,32 @@ A definition to start from:
   },
   "renderer": "api",
   "title": "OpenAPI"
+}
+```
+
+## `graphql-schema`
+
+**GraphQL schema.** The types, fields, arguments, enum values and directives a GraphQL schema declares, read from its committed SDL files, extensions folded in. See [its page](../builtins/extractors/graphql-schema.md).
+
+- Schema: `api/v0`
+- Default renderer: `api`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `exclude` | Array of globs to skip. |
+| `paths` | Array of globs selecting the SDL files that make up the schema; default every .graphql, .graphqls and .gql file. Files with only operations or fragments are skipped. |
+
+A definition to start from:
+
+```json
+{
+  "comparator": "api-compatibility",
+  "extractor": "graphql-schema",
+  "id": "graphql-schema",
+  "renderer": "api",
+  "title": "GraphQL schema"
 }
 ```
 

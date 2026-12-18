@@ -88,7 +88,7 @@ Every input is optional.
 
 ## compare
 
-Compare a pull request's Projections run with the base branch's, from their artifacts alone: find both runs' artifacts, check them, compare each projection's saved extractions and draw what the pull request changes, light and dark. Uploads the comparison, with its images, as an artifact for the comment and publish commands. Never extracts, checks out or fetches a commit. Needs actions: read and pull-requests: read. The base push artifact supplies custom comparators. Allow contents: read for legacy custom comparators or to verify older merge commits and expected-base.
+Compare a pull request's Projections run with the base branch's, from their artifacts alone: find both runs' artifacts, check them, compare each projection's saved extractions and draw what the pull request changes, light and dark. Uploads the comparison, with its images, as an artifact for the comment and publish commands. Never extracts, checks out or fetches a commit. Needs actions: read and pull-requests: read. The base artifact supplies custom comparators. In a stack, where the base branch is the head of the pull request below, which gets no push runs, that pull request's run is the base's when its merge commit has exactly the base commit's files (the same Git tree), for the projections whose extraction a push run would have matched (a pure built-in, with no build outputs, prepare steps or granted variables); the rest aren't compared. Allow contents: read for legacy custom comparators, to verify older merge commits and expected-base, and to compare trees in a stack.
 
 ```yaml
 - uses: githubnext/projections/compare@v0
@@ -160,7 +160,7 @@ Every input is optional.
 
 ## artifact
 
-Publish each projection the compare command's comparison changes as a pull request artifact, in the pull request's Artifacts tab: its pr-artifacts page (compare with pr-artifacts), named <prefix>.<id> and tied to the compared head, updated on each run, and removed once the pull request no longer changes that projection. Skips a run the pull request has moved on from. Needs pull-requests: write, and nothing else.
+Publish each projection the compare command's comparison changes as a pull request artifact, in the pull request's Artifacts tab: its pr-artifacts page (compare with pr-artifacts), named <prefix>.<id> and tied to the compared head, updated on each run, and removed once the pull request no longer changes that projection. Skips a run the pull request has moved on from. Needs pull-requests: write, and nothing else. See [Pull request artifacts](../setup/pull-request-artifacts.md).
 
 ```yaml
 - uses: githubnext/projections/artifact@v0

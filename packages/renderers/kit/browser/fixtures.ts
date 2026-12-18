@@ -11,6 +11,11 @@ export interface FixturePair {
   renderer: string
   before: Extraction
   after: Extraction
+  /**
+   * The id of the scenario this pair draws in its renderer package's scenarios.json, when it draws one: what
+   * `known-fades.json` keys it by (see `scenarioOf`).
+   */
+  scenario?: string
   /** Entities (by after ID) the renderer stands for without drawing (the root a file packing holds everything in, which is the stage). */
   undrawn?: readonly string[]
 }

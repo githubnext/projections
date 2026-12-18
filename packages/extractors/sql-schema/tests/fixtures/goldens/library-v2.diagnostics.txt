@@ -1,0 +1,1 @@
+db/migrations/002-loans.sql:17: not a schema statement Projections reads (CREATE TRIGGER): CREATE OR REPLACE TRIGGER loans_due_trg

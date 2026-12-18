@@ -19,6 +19,8 @@ projections-tokens = { path = "../../tokens", version = "0.8.0" }
 # CEL hooks (the `hooks` feature): the rules interpreter, linked natively.
 projections-comparator-rules = { path = "../../comparators/rules", version = "0.8.0", default-features = false, optional = true }
 regex = "1"
+# The typed `schema` module's structs.
+serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 yaml-rust2 = { version = "0.13.0", default-features = false }
 

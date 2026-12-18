@@ -9,28 +9,30 @@ definitions into [`packages/schemas/schemas/extractor-request/v0.json`](../../..
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `protocolVersion` | `0` | Yes |  |
-| `projection` | object | Yes |  |
-| `projection.id` | [`identifier`](definition.md#identifier) | Yes |  |
-| `projection.definition` | [Projections projection definition](definition.md) | Yes |  |
-| `repository` | object | Yes |  |
+| `protocolVersion` | `0` | Yes | The extractor protocol's version. |
+| `projection` | object | Yes | The projection's ID and definition. |
+| `projection.id` | [`identifier`](definition.md#identifier) | Yes | The projection's ID. |
+| `projection.definition` | [Projections projection definition](definition.md) | Yes | The projection's definition, as its definition file holds it. |
+| `repository` | object | Yes | Where the examined revision is and what it is. |
 | `repository.mode` | `"in-place"` or `"workspace"` or `"materialized"` or `"git-objects"` | Yes | How the revision is given: the user's checkout read in place, a reused workspace, a temporary materialization, or Git objects with nothing on disk. |
 | `repository.root` | string |  | The directory holding the examined revision. Absent in `git-objects` mode. At least 1 character. |
 | `repository.git` | object |  | In `git-objects` mode: the Git directory and the examined tree. |
-| `repository.git.directory` | string | Yes | At least 1 character. |
-| `repository.git.tree` | string | Yes | Pattern `^(?:[0-9a-f]{40}\|[0-9a-f]{64})$`. |
-| `repository.revision` | [`revision`](extraction-document.md#revision) | Yes |  |
+| `repository.git.directory` | string | Yes | The Git directory. At least 1 character. |
+| `repository.git.tree` | string | Yes | The examined tree's object ID. Pattern `^(?:[0-9a-f]{40}\|[0-9a-f]{64})$`. |
+| `repository.revision` | [`revision`](extraction-document.md#revision) | Yes | The examined revision. |
 | `repository.project` | string |  | The definition's project: the directory holding its `.github/projections` or `.projections`, relative to `root` (and to the Git tree in `git-objects` mode), `/`-separated; empty for the repository's root. The definition's paths and inputs are relative to it, and the extractor runs there. Absent means the root. Pattern `^(?:[^/.\\][^/\\]*\|\.[^/.\\][^/\\]*\|\.\.[^/\\]+)(?:/(?:[^/.\\][^/\\]*\|\.[^/.\\][^/\\]*\|\.\.[^/\\]+))*$\|^$`. At most 1024 characters. |
 | `repository.checkout` | string |  | Where the repository's dependencies (such as `node_modules`) are installed for this run: the root itself in place or in a prepared workspace, or the user's checkout when a materialized revision borrows them; a nested project's are in its `project` directory there. Absent under container isolation and in `git-objects` mode. At least 1 character. |
 | `repository.scope` | array of string |  | The enforced scope, repository-relative (the definition's own, resolved from its project): files outside it are not listed and reads fail. |
 | `repository.buildOutputs` | array of string |  | Files under `root` that the definition's `execution.buildOutputs` matched, repository-relative: build output the revision doesn't track (Git may ignore them), which the extractor lists and reads with the revision's own files. Absent when the definition declares none. At most 10000 items. |
 | `repository.files` | object |  | The examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones Git doesn't ignore), listed before any prepare step ran, so installed dependencies and generated files are never among them, whatever the mode. The SDKs' `files()` lists these, with `buildOutputs`, within `scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in `git-objects` mode, where the Git tree is the list. |
 | `repository.files.file` | string | Yes | A read-only JSON file holding an array of repository-relative, `/`-separated paths in byte order. At least 1 character. |
-| `capabilities` | object | Yes |  |
-| `capabilities.trusted` | boolean | Yes |  |
-| `capabilities.network` | boolean | Yes |  |
+| `capabilities` | object | Yes | Whether the run is trusted and may use the network. |
+| `capabilities.trusted` | boolean | Yes | Whether the run is trusted (`--trust`). |
+| `capabilities.network` | boolean | Yes | Whether the run may use the network. |
 | `upstream` | map of [Projections extraction](extraction.md) |  | The normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the definition gives them. Present only when it declares some. |
 | `generations` | object |  | Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates. |
 | `generations.file` | string | Yes | A read-only JSON Lines snapshot of the generation store: one `{"path", "basis", "value"}` per line, keyed by a generated declaration's `path` and its basis digest. At least 1 character. |
+| `cache` | object |  | A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under container isolation. |
+| `cache.directory` | string | Yes | A directory the extractor may write, also named in `PROJECTIONS_EXTRACTOR_CACHE`: the projection's own, kept across runs and revisions and trimmed to a budget, or a private one removed when the run ends when there is none. At least 1 character. |
 
 No other properties are allowed.

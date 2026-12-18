@@ -1,0 +1,13 @@
+# The storefront's own queries: they use the schema, so the extractor skips them.
+query ProductPage($id: ID!) {
+  product(id: $id) {
+    ...ProductCard
+    description
+  }
+}
+
+fragment ProductCard on Product {
+  id
+  name
+  price
+}

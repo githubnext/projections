@@ -1,6 +1,6 @@
 // Routes out of one card drawn differently leave from ports of their own: a move that gives one up hides a line.
-import {portTolerance} from '../../constants.js'
 import type {RoutingContext, Segment} from './context.js'
+import {drawnDifferently, leavesPort} from './keys.js'
 
 /**
  * Whether `segment`'s route still leaves from the port it was given. Routes out of a card drawn differently leave from
@@ -11,6 +11,6 @@ import type {RoutingContext, Segment} from './context.js'
 export function keepsPort(ctx: Pick<RoutingContext, 'all'>, segment: Segment): boolean {
   const first = segment.route?.[0]
   if (!first) return true
-  const apart = ctx.all().some(other => other.from === segment.from && (other.bundle ?? '') !== (segment.bundle ?? ''))
-  return !apart || Math.hypot(first.x - segment.start.x, first.y - segment.start.y) <= portTolerance
+  const apart = ctx.all().some(other => other.from === segment.from && drawnDifferently(other, segment))
+  return !apart || leavesPort(first, segment.start)
 }

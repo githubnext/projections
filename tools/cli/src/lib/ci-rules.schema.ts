@@ -23,10 +23,10 @@ const Facts = {
 const Selector = Type.Union(
   [
     Type.String({minLength: 1, description: 'A glob of workspace and crate directories, or `@name`: another group'}),
-    Type.Object({kind: Type.Union([Type.Literal('crate'), Type.Literal('npm')])}, {additionalProperties: false}),
+    Type.Object({kind: Type.Union([Type.Literal('crate'), Type.Literal('npm'), Type.Literal('dotnet')])}, {additionalProperties: false}),
     Type.Object({facts: Type.Union([Type.Literal('coverage'), Type.Literal('harnessRenderers')])}, {additionalProperties: false}),
   ],
-  {description: `A glob, \`@group\`, {"kind": "crate" | "npm"}, or {"facts": …}: ${Facts.coverage}; ${Facts.harnessRenderers}`},
+  {description: `A glob, \`@group\`, {"kind": "crate" | "npm" | "dotnet"}, or {"facts": …}: ${Facts.coverage}; ${Facts.harnessRenderers}`},
 )
 
 const Strict = {additionalProperties: false}

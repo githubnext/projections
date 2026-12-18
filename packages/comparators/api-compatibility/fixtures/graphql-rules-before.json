@@ -1,0 +1,2328 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "module",
+          "native": {
+            "roots": {
+              "mutation": "Mutation",
+              "query": "Query"
+            }
+          },
+          "term": "schema",
+          "visibility": "public"
+        },
+        "signature": "schema { query: Query, mutation: Mutation }"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 1
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "schema",
+      "kind": "schema",
+      "label": "schema"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "union",
+          "term": "union",
+          "type": {
+            "text": "Image | Video",
+            "union": [
+              {
+                "text": "Image"
+              },
+              {
+                "text": "Video"
+              }
+            ]
+          },
+          "visibility": "public"
+        },
+        "signature": "union Attachment = Image | Video"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 46
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Attachment",
+      "kind": "union",
+      "label": "Attachment"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "term": "object",
+          "visibility": "public"
+        },
+        "signature": "type Author"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 44
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Author",
+      "kind": "object",
+      "label": "Author"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "ID!"
+          },
+          "visibility": "public"
+        },
+        "signature": "id: ID!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 44
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Author.id",
+      "kind": "field",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "String"
+          },
+          "visibility": "public"
+        },
+        "signature": "name: String"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 44
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Author.name",
+      "kind": "field",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "term": "scalar",
+          "visibility": "public"
+        },
+        "signature": "scalar Date"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 11
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Date",
+      "kind": "scalar",
+      "label": "Date"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "@tag",
+            "value": "(name: \"media\") (name: \"public\")"
+          }
+        ],
+        "contract": {
+          "declaration": "type",
+          "term": "object",
+          "visibility": "public"
+        },
+        "directives": [
+          "@tag(name: \"media\")",
+          "@tag(name: \"public\")"
+        ],
+        "signature": "type Image"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 48
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Image",
+      "kind": "object",
+      "label": "Image"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "arguments": {
+          "width": {
+            "description": "Its width, in pixels."
+          }
+        },
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "width",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "String!"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "String!"
+          },
+          "visibility": "public"
+        },
+        "signature": "url(width: Int): String!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 49
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Image.url",
+      "kind": "field",
+      "label": "url"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "union",
+          "term": "union",
+          "type": {
+            "text": "Image | Video",
+            "union": [
+              {
+                "text": "Image"
+              },
+              {
+                "text": "Video"
+              }
+            ]
+          },
+          "visibility": "public"
+        },
+        "signature": "union Media = Image | Video"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 47
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Media",
+      "kind": "union",
+      "label": "Media"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "term": "object",
+          "visibility": "public"
+        },
+        "signature": "type Mutation"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 29
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Mutation",
+      "kind": "object",
+      "label": "Mutation"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "input",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "PostInput!"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Post"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "Post"
+          },
+          "visibility": "public"
+        },
+        "signature": "publish(input: PostInput!): Post"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 29
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Mutation.publish",
+      "kind": "field",
+      "label": "publish"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "interface",
+          "term": "interface",
+          "visibility": "public"
+        },
+        "signature": "interface Node"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 9
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Node",
+      "kind": "interface",
+      "label": "Node"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "ID!"
+          },
+          "visibility": "public"
+        },
+        "signature": "id: ID!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 9
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Node.id",
+      "kind": "field",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "supertypes": [
+            {
+              "relation": "implements",
+              "type": "Node"
+            },
+            {
+              "relation": "implements",
+              "type": "Timestamped"
+            }
+          ],
+          "term": "object",
+          "visibility": "public"
+        },
+        "signature": "type Post implements Node & Timestamped"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 31
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Post",
+      "kind": "object",
+      "label": "Post"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "ID!"
+          },
+          "visibility": "public"
+        },
+        "signature": "id: ID!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 32
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Post.id",
+      "kind": "field",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "String!"
+          },
+          "visibility": "public"
+        },
+        "signature": "title: String!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 33
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Post.title",
+      "kind": "field",
+      "label": "title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "String"
+          },
+          "visibility": "public"
+        },
+        "signature": "body: String"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 34
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Post.body",
+      "kind": "field",
+      "label": "body"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "Author"
+          },
+          "visibility": "public"
+        },
+        "signature": "author: Author"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 35
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Post.author",
+      "kind": "field",
+      "label": "author"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "String!"
+          },
+          "visibility": "public"
+        },
+        "signature": "createdAt: String!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 36
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Post.createdAt",
+      "kind": "field",
+      "label": "createdAt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "Int"
+          },
+          "visibility": "public"
+        },
+        "signature": "score: Int"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 37
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Post.score",
+      "kind": "field",
+      "label": "score"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "[String!]"
+          },
+          "visibility": "public"
+        },
+        "signature": "labels: [String!]"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 38
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Post.labels",
+      "kind": "field",
+      "label": "labels"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "deprecated",
+            "value": "No longer supported"
+          }
+        ],
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "String"
+          },
+          "visibility": "public"
+        },
+        "signature": "summary: String"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 39
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Post.summary",
+      "kind": "field",
+      "label": "summary"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "deprecated",
+            "value": "Counted elsewhere."
+          }
+        ],
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "Int"
+          },
+          "visibility": "public"
+        },
+        "signature": "views: Int"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 40
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Post.views",
+      "kind": "field",
+      "label": "views"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "deprecated",
+            "value": "Unused."
+          }
+        ],
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "Int"
+          },
+          "visibility": "public"
+        },
+        "signature": "likes: Int"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 41
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Post.likes",
+      "kind": "field",
+      "label": "likes"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "term": "input",
+          "visibility": "public"
+        },
+        "signature": "input PostInput"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 55
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:PostInput",
+      "kind": "input",
+      "label": "PostInput"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "input-field",
+          "type": {
+            "text": "String!"
+          },
+          "visibility": "public"
+        },
+        "signature": "title: String!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 56
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:PostInput.title",
+      "kind": "field",
+      "label": "title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "optional": true,
+          "term": "input-field",
+          "type": {
+            "text": "String"
+          },
+          "visibility": "public"
+        },
+        "signature": "excerpt: String"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 57
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:PostInput.excerpt",
+      "kind": "field",
+      "label": "excerpt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "native": {
+            "default": "[]"
+          },
+          "optional": true,
+          "term": "input-field",
+          "type": {
+            "text": "[String!]!"
+          },
+          "visibility": "public"
+        },
+        "signature": "topics: [String!]! = []"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 58
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:PostInput.topics",
+      "kind": "field",
+      "label": "topics"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "input-field",
+          "type": {
+            "text": "String!"
+          },
+          "visibility": "public"
+        },
+        "signature": "body: String!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 59
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:PostInput.body",
+      "kind": "field",
+      "label": "body"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "native": {
+            "default": "PUBLIC"
+          },
+          "optional": true,
+          "term": "input-field",
+          "type": {
+            "text": "Visibility"
+          },
+          "visibility": "public"
+        },
+        "signature": "visibility: Visibility = PUBLIC"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 60
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:PostInput.visibility",
+      "kind": "field",
+      "label": "visibility"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "optional": true,
+          "term": "input-field",
+          "type": {
+            "text": "[String!]"
+          },
+          "visibility": "public"
+        },
+        "signature": "tags: [String!]"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 61
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:PostInput.tags",
+      "kind": "field",
+      "label": "tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "native": {
+            "default": "0"
+          },
+          "optional": true,
+          "term": "input-field",
+          "type": {
+            "text": "Int!"
+          },
+          "visibility": "public"
+        },
+        "signature": "priority: Int! = 0"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 62
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:PostInput.priority",
+      "kind": "field",
+      "label": "priority"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "native": {
+            "default": "false"
+          },
+          "optional": true,
+          "term": "input-field",
+          "type": {
+            "text": "Boolean"
+          },
+          "visibility": "public"
+        },
+        "signature": "pinned: Boolean = false"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 63
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:PostInput.pinned",
+      "kind": "field",
+      "label": "pinned"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "term": "object",
+          "visibility": "public"
+        },
+        "signature": "type Query"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 13
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Query",
+      "kind": "object",
+      "label": "Query"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "first",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int!"
+                  },
+                  "variadic": false
+                },
+                {
+                  "name": "sort",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "String"
+                  },
+                  "variadic": false
+                },
+                {
+                  "name": "tag",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "String"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "[Post]"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "[Post]"
+          },
+          "visibility": "public"
+        },
+        "signature": "feed(first: Int!, tag: String, sort: String): [Post]"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 14
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Query.feed",
+      "kind": "field",
+      "label": "feed"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "@cost",
+            "value": "weight: 1"
+          },
+          {
+            "name": "draft deprecated",
+            "value": "No longer supported"
+          }
+        ],
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "draft",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Boolean"
+                  },
+                  "variadic": false
+                },
+                {
+                  "name": "id",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "ID!"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Post"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "Post"
+          },
+          "visibility": "public"
+        },
+        "signature": "post(id: ID!, draft: Boolean): Post"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 15
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Query.post",
+      "kind": "field",
+      "label": "post"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "text",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "String"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "[Post]"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "[Post]"
+          },
+          "visibility": "public"
+        },
+        "signature": "search(text: String): [Post]"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 16
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Query.search",
+      "kind": "field",
+      "label": "search"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "default": "[]",
+                  "name": "ids",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "[Int!]!"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "[Post]"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "[Post]"
+          },
+          "visibility": "public"
+        },
+        "signature": "byIds(ids: [Int!]! = []): [Post]"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 17
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Query.byIds",
+      "kind": "field",
+      "label": "byIds"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "deprecated",
+            "value": "Use feed."
+          }
+        ],
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "[Post]"
+          },
+          "visibility": "public"
+        },
+        "signature": "legacyFeed: [Post]"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 18
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Query.legacyFeed",
+      "kind": "field",
+      "label": "legacyFeed"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "@legacy",
+            "value": ""
+          }
+        ],
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "Post"
+          },
+          "visibility": "public"
+        },
+        "signature": "oldest: Post"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 19
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Query.oldest",
+      "kind": "field",
+      "label": "oldest"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "default": "10",
+                  "name": "limit",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int!"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "[Post]"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "[Post]"
+          },
+          "visibility": "public"
+        },
+        "signature": "top(limit: Int! = 10): [Post]"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 20
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Query.top",
+      "kind": "field",
+      "label": "top"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "default": "5",
+                  "name": "limit",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "[Post]"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "[Post]"
+          },
+          "visibility": "public"
+        },
+        "signature": "recent(limit: Int = 5): [Post]"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 21
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Query.recent",
+      "kind": "field",
+      "label": "recent"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "a @foo",
+            "value": ""
+          },
+          {
+            "name": "b @bar",
+            "value": ""
+          }
+        ],
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "a",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int"
+                  },
+                  "variadic": false
+                },
+                {
+                  "name": "b",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "[Post]"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "[Post]"
+          },
+          "visibility": "public"
+        },
+        "signature": "mixed(a: Int, b: Int): [Post]"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 22
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Query.mixed",
+      "kind": "field",
+      "label": "mixed"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "@tag",
+            "value": "(n: 1) (n: 2)"
+          },
+          {
+            "name": "deprecated",
+            "value": "Old."
+          }
+        ],
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "q",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "String"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "[Post]"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "[Post]"
+          },
+          "visibility": "public"
+        },
+        "directives": [
+          "@tag(n: 1)",
+          "@deprecated(reason: \"Old.\")",
+          "@tag(n: 2)"
+        ],
+        "signature": "tagged(q: String): [Post]"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 23
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Query.tagged",
+      "kind": "field",
+      "label": "tagged"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "@tag",
+            "value": "(n: 1) (n: 2)"
+          },
+          {
+            "name": "deprecated",
+            "value": "No longer supported"
+          }
+        ],
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "[Post]"
+          },
+          "visibility": "public"
+        },
+        "directives": [
+          "@tag(n: 1)",
+          "@deprecated",
+          "@tag(n: 2)"
+        ],
+        "signature": "marked: [Post]"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 24
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Query.marked",
+      "kind": "field",
+      "label": "marked"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "arguments": {
+          "x": {
+            "directives": [
+              "@step(n: 1)",
+              "@other",
+              "@step(n: 2)"
+            ]
+          }
+        },
+        "attributes": [
+          {
+            "name": "x @step",
+            "value": "(n: 1) (n: 2)"
+          },
+          {
+            "name": "x @other",
+            "value": ""
+          }
+        ],
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "x",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "[Post]"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "[Post]"
+          },
+          "visibility": "public"
+        },
+        "signature": "steps(x: Int): [Post]"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 25
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Query.steps",
+      "kind": "field",
+      "label": "steps"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "attributes": [
+          {
+            "name": "@trace",
+            "value": "(level: 1) (level: 2)"
+          },
+          {
+            "name": "@audit",
+            "value": ""
+          }
+        ],
+        "contract": {
+          "declaration": "field",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "a",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int"
+                  },
+                  "variadic": false
+                },
+                {
+                  "name": "b",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "[Post]"
+              }
+            }
+          ],
+          "term": "field",
+          "type": {
+            "text": "[Post]"
+          },
+          "visibility": "public"
+        },
+        "directives": [
+          "@trace(level: 1)",
+          "@audit",
+          "@trace(level: 2)"
+        ],
+        "signature": "stream(b: Int, a: Int): [Post]"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 26
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Query.stream",
+      "kind": "field",
+      "label": "stream"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "interface",
+          "term": "interface",
+          "visibility": "public"
+        },
+        "signature": "interface Timestamped"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 10
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Timestamped",
+      "kind": "interface",
+      "label": "Timestamped"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "String!"
+          },
+          "visibility": "public"
+        },
+        "signature": "createdAt: String!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 10
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Timestamped.createdAt",
+      "kind": "field",
+      "label": "createdAt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "type",
+          "term": "object",
+          "visibility": "public"
+        },
+        "signature": "type Video"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 51
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Video",
+      "kind": "object",
+      "label": "Video"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "field",
+          "term": "field",
+          "type": {
+            "text": "String!"
+          },
+          "visibility": "public"
+        },
+        "signature": "url: String!"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 51
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Video.url",
+      "kind": "field",
+      "label": "url"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "enum",
+          "term": "enum",
+          "visibility": "public"
+        },
+        "signature": "enum Visibility"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 53
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Visibility",
+      "kind": "enum",
+      "label": "Visibility"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "variant",
+          "term": "enum-value",
+          "visibility": "public"
+        },
+        "signature": "PUBLIC"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 53
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Visibility.PUBLIC",
+      "kind": "value",
+      "label": "PUBLIC"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "variant",
+          "term": "enum-value",
+          "visibility": "public"
+        },
+        "signature": "PRIVATE"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 53
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Visibility.PRIVATE",
+      "kind": "value",
+      "label": "PRIVATE"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "variant",
+          "term": "enum-value",
+          "visibility": "public"
+        },
+        "signature": "INTERNAL"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 53
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "type:Visibility.INTERNAL",
+      "kind": "value",
+      "label": "INTERNAL"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "macro",
+          "native": {
+            "locations": [
+              "FIELD_DEFINITION"
+            ],
+            "repeatable": false
+          },
+          "term": "directive",
+          "visibility": "public"
+        },
+        "signature": "@audit on FIELD_DEFINITION"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 5
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "directive:audit",
+      "kind": "directive",
+      "label": "@audit"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "macro",
+          "native": {
+            "locations": [
+              "FIELD_DEFINITION",
+              "OBJECT"
+            ],
+            "repeatable": true
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "weight",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int!"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": ""
+              }
+            }
+          ],
+          "term": "directive",
+          "visibility": "public"
+        },
+        "signature": "@cost(weight: Int!) repeatable on FIELD_DEFINITION | OBJECT"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 3
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "directive:cost",
+      "kind": "directive",
+      "label": "@cost"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "macro",
+          "native": {
+            "locations": [
+              "FIELD_DEFINITION"
+            ],
+            "repeatable": false
+          },
+          "term": "directive",
+          "visibility": "public"
+        },
+        "signature": "@legacy on FIELD_DEFINITION"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 4
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "directive:legacy",
+      "kind": "directive",
+      "label": "@legacy"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "macro",
+          "native": {
+            "locations": [
+              "FIELD_DEFINITION"
+            ],
+            "repeatable": false
+          },
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "default": "10",
+                  "name": "burst",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int"
+                  },
+                  "variadic": false
+                },
+                {
+                  "default": "60",
+                  "name": "per",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int!"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": ""
+              }
+            }
+          ],
+          "term": "directive",
+          "visibility": "public"
+        },
+        "signature": "@rate(per: Int! = 60, burst: Int = 10) on FIELD_DEFINITION"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 7
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "directive:rate",
+      "kind": "directive",
+      "label": "@rate"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "macro",
+          "native": {
+            "locations": [
+              "FIELD_DEFINITION"
+            ],
+            "repeatable": true
+          },
+          "term": "directive",
+          "visibility": "public"
+        },
+        "signature": "@trace repeatable on FIELD_DEFINITION"
+      },
+      "evidence": [
+        {
+          "kind": "graphql",
+          "location": {
+            "line": 6
+          },
+          "source": "schema.graphql"
+        }
+      ],
+      "id": "directive:trace",
+      "kind": "directive",
+      "label": "@trace"
+    }
+  ],
+  "metadata": {
+    "ecosystem": "graphql",
+    "files": [
+      "schema.graphql"
+    ],
+    "limitations": [
+      "Only SDL is read: an introspection result (schema.json) isn't, and a schema built in code shows only once it is printed and committed.",
+      "Built-in scalars and directives (Int, String, @deprecated, @include) aren't declarations unless the files define them.",
+      "Operations and fragments in the files are skipped: they use the schema rather than define it."
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "type:Author",
+      "id": "contains:type%3AAuthor:type%3AAuthor.id",
+      "kind": "contains",
+      "to": "type:Author.id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Author",
+      "id": "contains:type%3AAuthor:type%3AAuthor.name",
+      "kind": "contains",
+      "to": "type:Author.name"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Image",
+      "id": "contains:type%3AImage:type%3AImage.url",
+      "kind": "contains",
+      "to": "type:Image.url"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Mutation",
+      "id": "contains:type%3AMutation:type%3AMutation.publish",
+      "kind": "contains",
+      "to": "type:Mutation.publish"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Node",
+      "id": "contains:type%3ANode:type%3ANode.id",
+      "kind": "contains",
+      "to": "type:Node.id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Post",
+      "id": "contains:type%3APost:type%3APost.id",
+      "kind": "contains",
+      "to": "type:Post.id"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Post",
+      "id": "contains:type%3APost:type%3APost.title",
+      "kind": "contains",
+      "to": "type:Post.title"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Post",
+      "id": "contains:type%3APost:type%3APost.body",
+      "kind": "contains",
+      "to": "type:Post.body"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Post",
+      "id": "contains:type%3APost:type%3APost.author",
+      "kind": "contains",
+      "to": "type:Post.author"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Post",
+      "id": "contains:type%3APost:type%3APost.createdAt",
+      "kind": "contains",
+      "to": "type:Post.createdAt"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Post",
+      "id": "contains:type%3APost:type%3APost.score",
+      "kind": "contains",
+      "to": "type:Post.score"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Post",
+      "id": "contains:type%3APost:type%3APost.labels",
+      "kind": "contains",
+      "to": "type:Post.labels"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Post",
+      "id": "contains:type%3APost:type%3APost.summary",
+      "kind": "contains",
+      "to": "type:Post.summary"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Post",
+      "id": "contains:type%3APost:type%3APost.views",
+      "kind": "contains",
+      "to": "type:Post.views"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Post",
+      "id": "contains:type%3APost:type%3APost.likes",
+      "kind": "contains",
+      "to": "type:Post.likes"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:PostInput",
+      "id": "contains:type%3APostInput:type%3APostInput.title",
+      "kind": "contains",
+      "to": "type:PostInput.title"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:PostInput",
+      "id": "contains:type%3APostInput:type%3APostInput.excerpt",
+      "kind": "contains",
+      "to": "type:PostInput.excerpt"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:PostInput",
+      "id": "contains:type%3APostInput:type%3APostInput.topics",
+      "kind": "contains",
+      "to": "type:PostInput.topics"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:PostInput",
+      "id": "contains:type%3APostInput:type%3APostInput.body",
+      "kind": "contains",
+      "to": "type:PostInput.body"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:PostInput",
+      "id": "contains:type%3APostInput:type%3APostInput.visibility",
+      "kind": "contains",
+      "to": "type:PostInput.visibility"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:PostInput",
+      "id": "contains:type%3APostInput:type%3APostInput.tags",
+      "kind": "contains",
+      "to": "type:PostInput.tags"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:PostInput",
+      "id": "contains:type%3APostInput:type%3APostInput.priority",
+      "kind": "contains",
+      "to": "type:PostInput.priority"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:PostInput",
+      "id": "contains:type%3APostInput:type%3APostInput.pinned",
+      "kind": "contains",
+      "to": "type:PostInput.pinned"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.feed",
+      "kind": "contains",
+      "to": "type:Query.feed"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.post",
+      "kind": "contains",
+      "to": "type:Query.post"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.search",
+      "kind": "contains",
+      "to": "type:Query.search"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.byIds",
+      "kind": "contains",
+      "to": "type:Query.byIds"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.legacyFeed",
+      "kind": "contains",
+      "to": "type:Query.legacyFeed"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.oldest",
+      "kind": "contains",
+      "to": "type:Query.oldest"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.top",
+      "kind": "contains",
+      "to": "type:Query.top"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.recent",
+      "kind": "contains",
+      "to": "type:Query.recent"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.mixed",
+      "kind": "contains",
+      "to": "type:Query.mixed"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.tagged",
+      "kind": "contains",
+      "to": "type:Query.tagged"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.marked",
+      "kind": "contains",
+      "to": "type:Query.marked"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.steps",
+      "kind": "contains",
+      "to": "type:Query.steps"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Query",
+      "id": "contains:type%3AQuery:type%3AQuery.stream",
+      "kind": "contains",
+      "to": "type:Query.stream"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Timestamped",
+      "id": "contains:type%3ATimestamped:type%3ATimestamped.createdAt",
+      "kind": "contains",
+      "to": "type:Timestamped.createdAt"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Video",
+      "id": "contains:type%3AVideo:type%3AVideo.url",
+      "kind": "contains",
+      "to": "type:Video.url"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Visibility",
+      "id": "contains:type%3AVisibility:type%3AVisibility.PUBLIC",
+      "kind": "contains",
+      "to": "type:Visibility.PUBLIC"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Visibility",
+      "id": "contains:type%3AVisibility:type%3AVisibility.PRIVATE",
+      "kind": "contains",
+      "to": "type:Visibility.PRIVATE"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "type:Visibility",
+      "id": "contains:type%3AVisibility:type%3AVisibility.INTERNAL",
+      "kind": "contains",
+      "to": "type:Visibility.INTERNAL"
+    }
+  ],
+  "schema": "api/v0"
+}

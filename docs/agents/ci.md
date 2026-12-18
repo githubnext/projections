@@ -548,7 +548,9 @@ changed and keeps one comment, each in a job with only the permission it needs,
 and never checks out or extracts the pull request.
 [Pull request comments](https://github.com/githubnext/projections/blob/main/docs/setup/pull-request-comments.md) shows the workflow and what
 each job does, and [Draw a comparison as Mermaid](https://github.com/githubnext/projections/blob/main/docs/guides/mermaid.md) posts a
-Mermaid diagram instead.
+Mermaid diagram instead. [Pull request artifacts](https://github.com/githubnext/projections/blob/main/docs/setup/pull-request-artifacts.md)
+adds an interactive viewer of each changed projection to the pull request's
+**Artifacts** tab.
 
 **Migrating from `comment: true`.** 0.8.0 removed the step's `comment` input,
 which posted the run's own summary, and a step that still sets it fails, showing

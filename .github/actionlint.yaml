@@ -3,7 +3,7 @@ paths:
   # The workflows run this repository's composite actions (and pull-request.yml the Action's commands, at its own
   # commit) with the self-repository syntax, `uses: $/<path>`, so the workflow dependency lockfile
   # (.github/workflows/actions.lock) locks the actions they use; actionlint rejects only that form of the step.
-  .github/workflows/{ci,engine-quality,projections,projections-pull-request,projections-pull-request-run,pull-request,pull-request-run}.yml:
+  .github/workflows/{ci,engine-quality,projections,pull-request,pull-request-run}.yml:
     ignore:
       - 'specifying action "\$/[\w./-]+" in invalid format because ref is missing'
   # A never-run step locks, for ci.yml and projections.yml, the actions of the GitHub Action they run as `uses: ./`.

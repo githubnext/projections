@@ -2,6 +2,7 @@ import {useId, useMemo, useState} from 'react'
 import {exceptionAdvice} from '@githubnext/projections-schemas'
 import {ListChecks, ShieldAlert, ShieldCheck} from 'lucide-react'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {Interactive, Medium} from '@githubnext/projections-renderer-sdk/react'
 import type {ProjectionController} from '../projection.js'
 import {rowTitles, type Row} from '../model.js'
 import {
@@ -26,7 +27,7 @@ import {
 import {Popover, PopoverContent, PopoverTrigger} from './components/popover.js'
 import {Prose} from './prose.js'
 import {cn} from './lib/utils.js'
-import {figureButton} from './summary-button.js'
+import {figureButton, figureStill, fixedFigure} from './summary-button.js'
 
 const subheading = 'pj:text-xs pj:font-semibold pj:text-muted-foreground'
 
@@ -239,14 +240,51 @@ export function verificationFitKey(p: ProjectionController): string {
  * The verification's figure at the summary bar's end: "2 rule violations", a toggle that shows only the items that
  * break a rule, and beside it a button that opens the whole verification (`VerificationPanel`). Without violating
  * items, that button alone says how the rules stand ("Rules pass", "1 rule inconclusive"), unless the toggle is on:
- * then it stays, pressed, so the filter can be turned off.
+ * then it stays, pressed, so the filter can be turned off. In a static medium both are text: the violations, or how the
+ * rules stand, with nothing that opens the verification (`Interactive`).
  */
-export function VerificationFigure({projection: p}: {projection: ProjectionController}) {
+export function VerificationFigure({projection}: {projection: ProjectionController}) {
+  const v = projection.verification
+  if (!v) return null
+  const still = projection.medium === 'static'
+  return (
+    <Medium value={projection.medium}>
+      <span
+        data-summary-fixed=""
+        data-summary-wraps={still ? '' : undefined}
+        data-verification={v.enforcement}
+        className={cn(fixedFigure(still), 'pj:items-center')}
+      >
+        <Interactive still={<VerificationStill verification={v} />}>
+          <VerificationControls projection={projection} verification={v} />
+        </Interactive>
+      </span>
+    </Medium>
+  )
+}
+
+/** A verification the summary bar shows (`ProjectionController.verification`). */
+type Shown = NonNullable<ProjectionController['verification']>
+
+/**
+ * The verification's figure in a static medium, with nothing to press: the violations while there are any, else how the
+ * rules stand ("Rules pass", "1 rule inconclusive").
+ */
+function VerificationStill({verification: v}: {verification: Shown}) {
+  const violating = v.violations > 0
+  return (
+    <span className={cn(figureStill, 'pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')} data-violations={v.violations}>
+      {violating || !verificationPasses(v) ? <ShieldAlert aria-hidden="true" /> : <ShieldCheck aria-hidden="true" />}
+      <span className="ph-cap">{violating ? violationsText(v.violations) : verificationStatus(v)}</span>
+    </span>
+  )
+}
+
+/** The verification's figure where it can be used: the violations toggle and the button that opens the panel. */
+function VerificationControls({projection: p, verification: v}: {projection: ProjectionController; verification: Shown}) {
   const [open, setOpen] = useState(false)
   // The panel's items, indexed once while it is open (`violationItemsOf`).
   const items = useMemo(() => (open ? violationItemsOf(p.subject, p.rows) : noItems), [open, p.subject, p.rows])
-  const v = p.verification
-  if (!v) return null
   const {pressed, filterable} = figureShown(p)
   const status = verificationStatus(v)
   // Showing an item from the panel selects it and opens its details, even if closed on it before, and closes the panel
@@ -262,7 +300,7 @@ export function VerificationFigure({projection: p}: {projection: ProjectionContr
       }
     : undefined
   return (
-    <span data-summary-fixed="" data-verification={v.enforcement} className="pj:flex pj:shrink-0 pj:items-center">
+    <>
       {filterable && (
         <button
           type="button"
@@ -304,6 +342,6 @@ export function VerificationFigure({projection: p}: {projection: ProjectionContr
           <VerificationPanel verification={v} showing={showing} />
         </PopoverContent>
       </Popover>
-    </span>
+    </>
   )
 }

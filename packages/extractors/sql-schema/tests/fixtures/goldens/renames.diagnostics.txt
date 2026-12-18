@@ -1,0 +1,1 @@
+Dialect: nothing in the files is only one dialect's syntax, so they are read as PostgreSQL; set inputs.dialect to choose one

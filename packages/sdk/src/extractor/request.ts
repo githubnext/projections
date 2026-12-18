@@ -7,7 +7,7 @@ import {lstatSync, readFileSync, readdirSync} from 'node:fs'
 import {join, sep} from 'node:path'
 import {isatty} from 'node:tty'
 import type {Definition, Extraction, ExtractorRequest} from '@githubnext/projections-schemas'
-import {quoted} from './messages.ts'
+import {quoted, say} from './messages.ts'
 import {PROTOCOL_VERSION} from './result.ts'
 import {anchorName, byBytes, globExpression, recordAnchor} from './subject.ts'
 import {type TokenEstimate, estimateTokens} from './tokens.ts'
@@ -57,7 +57,7 @@ function unlistedFiles(mode: string | undefined, root: string): string[] {
 function listedBefore(file: string): string[] {
   const names: unknown = JSON.parse(readFileSync(file, 'utf8'))
   if (!Array.isArray(names) || !names.every(name => typeof name === 'string')) {
-    throw new TypeError(`The revision's file list ${file} is not an array of paths`)
+    throw new TypeError(say('fileListNotPaths', {file}))
   }
   return names
 }
@@ -121,7 +121,7 @@ export class Request {
   get repositoryRoot(): string {
     const root = this.repository.root
     if (typeof root !== 'string' || !root) {
-      throw new Error("This request has no repository.root, so the extractor can't read the examined revision")
+      throw new Error(say('noRoot'))
     }
     return root
   }
@@ -171,9 +171,7 @@ export class Request {
     const scope = this.repository.scope
     const repositoryPath = this.project ? `${this.project}/${name}` : name
     if (name && scope && !scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`))) {
-      throw new RangeError(
-        `The anchor ${quoted(repositoryPath)} is outside the declared scope (${scope.join(', ')}); declare it in the definition's scope`,
-      )
+      throw new RangeError(say('anchorOutsideScope', {anchor: quoted(repositoryPath), scope: scope.join(', ')}))
     }
     const files = this.#listing()
     const exists = !name || files.some(file => file === name || file.startsWith(`${name}/`))
@@ -198,6 +196,16 @@ export class Request {
   get checkout(): string | undefined {
     const checkout = this.repository.checkout
     return typeof checkout === 'string' && checkout ? within(checkout, this.project) : undefined
+  }
+
+  /**
+   * The custom extractor's own cache directory for its projection (`cache.directory`, also `PROJECTIONS_EXTRACTOR_CACHE`):
+   * kept across runs and revisions for what it builds and downloads, never its extractions. Absent for a built-in and
+   * under container isolation.
+   */
+  get cacheDirectory(): string | undefined {
+    const directory = this.toJSON().cache?.directory
+    return typeof directory === 'string' && directory ? directory : undefined
   }
 
   /** The projection's ID. */
@@ -236,7 +244,7 @@ export class Request {
   estimateTokens(text: string, {family}: {family?: string} = {}): TokenEstimate {
     const settings = this.definition.tokens
     if (!settings) {
-      throw new Error('estimateTokens needs the definition to name a token estimator: add "tokens": {"estimator": "1"} to it')
+      throw new Error(say('tokensNeedEstimator', {function: 'estimateTokens'}))
     }
     return estimateTokens(text, {estimator: settings.estimator, family: family ?? settings.family})
   }
@@ -248,25 +256,23 @@ export class Request {
  */
 export function readRequest(fd = 0): Request {
   if (isatty(fd)) {
-    throw new Error(
-      'No extractor request on stdin. Projections sends one when it runs this extractor ' +
-        '(projections show -p <id> --trust); to run it by hand, pipe a request in',
-    )
+    throw new Error(say('noRequest'))
   }
   let value: unknown
   try {
     value = JSON.parse(readFileSync(fd, 'utf8'))
   } catch (error) {
-    throw new SyntaxError(`The extractor request on stdin is not JSON: ${(error as Error).message}`, {cause: error})
+    throw new SyntaxError(say('requestNotJson', {error: (error as Error).message}), {cause: error})
   }
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new TypeError('The extractor request on stdin is not a JSON object')
+    throw new TypeError(say('requestNotObject'))
   }
   const version = (value as {protocolVersion?: unknown}).protocolVersion
   if (version !== PROTOCOL_VERSION) {
     throw new RangeError(
-      `The extractor request has ${version === undefined ? 'no protocolVersion' : `protocolVersion ${quoted(version)}`}; ` +
-        `this module speaks ${PROTOCOL_VERSION}. Use the module of the Projections that runs the extractor`,
+      version === undefined
+        ? say('requestNoProtocolVersion', {protocolVersion: PROTOCOL_VERSION})
+        : say('requestProtocolVersion', {version: quoted(version), protocolVersion: PROTOCOL_VERSION}),
     )
   }
   return new Request(value as ExtractorRequest)

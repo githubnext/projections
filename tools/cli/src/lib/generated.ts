@@ -80,12 +80,13 @@ export const generators: Generator[] = [
   {
     name: 'schemas',
     description:
-      "The published JSON Schemas, the internal schemas (the runner API's and the repository files'), the engine data rules fixture, the CI artifact contract and the Action's built-in comparator IDs, from the TypeBox sources, src/artifact.ts and src/constants.ts",
+      "The published JSON Schemas, the internal schemas (the runner API's and the repository files'), the engine data rules fixture, the extractor SDK contract, the CI artifact contract and the Action's built-in comparator IDs, from the TypeBox sources, src/sdk.ts, src/artifact.ts and src/constants.ts",
     outputs: [
       'packages/schemas/schemas/**/*.json',
       'packages/schemas/internal/*.json',
       'packages/schemas/fixtures/data-rules.json',
       'packages/schemas/fixtures/artifact-contract.json',
+      'packages/schemas/fixtures/sdk/contract.json',
       'packages/integrations/github-action/src/artifact-contract.generated.mjs',
       'packages/integrations/github-action/src/builtin-comparators.generated.mjs',
     ],
@@ -112,16 +113,40 @@ export const generators: Generator[] = [
     fix: true,
   },
   {
-    name: 'token-weights',
-    description: "The token estimator's weight tables as modules of the SDKs that port it: TypeScript, the runner's Python module and Go",
+    name: 'sdkgen',
+    description:
+      "What every extractor SDK shares, from one source: the SDK contract's constants and shared messages and the token estimator's weight tables as modules of the TypeScript, Python, Go, Rust and .NET SDKs, the protocol's and domain schemas' types (Go's protocol structs, the Rust SDK's schema module, the Python module's TypedDicts, C# classes), and the concept table in the extractor contract",
     outputs: [
+      'packages/sdk/src/extractor/constants/contract.generated.ts',
       'packages/sdk/src/extractor/constants/token-weights.generated.ts',
+      'packages/cli/python/projections/_contract.py',
       'packages/cli/python/projections/_token_weights.py',
+      'packages/extractors/sdk-go/extractor/contract.go',
       'packages/extractors/sdk-go/extractor/token_weights.go',
+      'packages/extractors/sdk/src/contract.rs',
+      'packages/extractors/sdk-go/extractor/protocol.go',
+      'packages/extractors/sdk/src/schema.rs',
+      'packages/cli/python/projections/schema.py',
+      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract/Contract.cs',
+      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract/Messages.cs',
+      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/Protocol.cs',
+      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/Domains/Api.cs',
+      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/Domains/Database.cs',
+      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/Facts.cs',
+      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/SharedFacts.cs',
+      'docs/contracts/extractors.md',
     ],
-    inputs: ['packages/tokens/weights/*.json', 'tools/scripts/token-weights.mjs'],
-    generate: [node('tools/scripts/token-weights.mjs')],
-    check: {mode: 'script', commands: [node('tools/scripts/token-weights.mjs', '--check')]},
+    // The contract's and the schemas' sources too: `tools fix --affected` plans once, before the schemas generator
+    // rewrites what sdkgen reads.
+    inputs: [
+      'packages/schemas/src/**',
+      'packages/schemas/fixtures/sdk/contract.json',
+      'packages/schemas/schemas/**/*.json',
+      'packages/tokens/weights/*.json',
+      'tools/sdkgen/**',
+    ],
+    generate: [node('tools/sdkgen/sdkgen.mjs')],
+    check: {mode: 'script', commands: [node('tools/sdkgen/sdkgen.mjs', '--check')]},
     needs: [],
     fix: true,
   },
@@ -130,13 +155,16 @@ export const generators: Generator[] = [
     description:
       'packages/cli/node/extractor.mjs: @githubnext/projections-sdk/extractor bundled into one module, which the CLI gives extractors run with node',
     outputs: ['packages/cli/node/extractor.mjs'],
-    // The token weights reach the bundle through token-weights, which runs first.
+    // The contract's constants and messages and the token weights reach the bundle through sdkgen, which runs first.
     inputs: [
       'packages/sdk/src/extractor.ts',
       'packages/sdk/src/extractor/**',
       'packages/sdk/scripts/extractor-module.mjs',
+      'packages/schemas/src/sdk.ts',
+      'packages/schemas/src/constants.ts',
+      'packages/schemas/fixtures/sdk/contract.json',
       'packages/tokens/weights/*.json',
-      'tools/scripts/token-weights.mjs',
+      'tools/sdkgen/**',
     ],
     generate: [npm('run', 'generate:extractor', '--workspace', '@githubnext/projections-sdk')],
     check: {mode: 'script', commands: [node('packages/sdk/scripts/extractor-module.mjs', '--check')]},
@@ -350,7 +378,7 @@ export const generators: Generator[] = [
     description: "The api renderer's compatibility fixtures, from real projects with the real extractors",
     outputs: ['packages/renderers/api/fixtures/**'],
     inputs: ['packages/renderers/api/scripts/fixtures.mjs'],
-    generate: [node('packages/renderers/api/scripts/fixtures.mjs', 'dotnet', 'typescript', 'rust', 'go')],
+    generate: [node('packages/renderers/api/scripts/fixtures.mjs', 'dotnet', 'typescript', 'rust', 'go', 'graphql')],
     check: {mode: 'none', reason: "needs each ecosystem's toolchain"},
     needs: ['cli', 'toolchains'],
     fix: false,

@@ -179,6 +179,27 @@
   border-bottom: var(--projections-border-width) solid var(--border);
   font-size: var(--projections-font-size-xs);
 }
+/*
+ * The bands under the stage, so the drawing starts at the frame's top: the note on relationship labels that had no
+ * room (`EdgeLabelNote`) and a graph's notice (`Notice`, saying what a capped graph left out), whose rule is above it.
+ * The last of them keeps clear of what the host overlays at the frame's foot (`stage-inset-bottom`), and the footer
+ * strip then floats at the stage's foot, just above them. None shrinks below its lines: a notice's fixed `min-height`
+ * (a label's, status.css) would otherwise let the stage squeeze it, where `calc-size()` doesn't size it to them
+ * (WebKit), and its wrapped lines would run on under the host's foot.
+ */
+.graph-stage ~ :is(.graph-notice, .pk-edge-label-note) {
+  flex-shrink: 0;
+}
+.graph-stage ~ :is(.graph-notice, .pk-edge-label-note):last-child {
+  margin-bottom: var(--projections-stage-inset-bottom, 0px);
+}
+.graph-stage + .graph-notice {
+  border-bottom: none;
+  border-top: var(--projections-border-width) solid var(--border);
+}
+.graph-stage:has(~ :is(.graph-notice, .pk-edge-label-note)) > .graph-footer {
+  bottom: 0;
+}
 .domain-caption {
   padding: var(--projections-space-3) var(--projections-space-4);
   font-size: var(--projections-font-size-xs);

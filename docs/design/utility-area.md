@@ -92,7 +92,10 @@ declares it (`InspectorHost.revisionsNamed`, or the host's own toolbar leaves
 the pair out), and no revision pair is drawn beside the title. The CLI viewer
 and the canvas say nothing of the sort, so their header keeps the pair. The
 stage's chips still label side by side's and swipe's panes on every surface:
-they say which pane is which, not what is compared.
+they say which pane is which, not what is compared. For the same reason a pull
+request's page keeps a saved comparison's notice naming its two files and
+commits ("Compared saved extractions: …") in About this projection rather than
+in a band above the stage.
 
 ## How a renderer keeps clear of it
 
@@ -127,6 +130,11 @@ How a renderer uses them depends on how it lays out:
 The decision is made from the fit without the cover, so it can't oscillate.
 Renderers that only know `stage-inset-top` keep working: a host that sends
 `stage-cover` sends both.
+
+The renderer checks hold renderers to it: `content-top` and `stage-insets` at
+the top, and `foot-clear` at the foot, where a document scrolled to its end, a
+fitted drawing (fitted, and zoomed in and scrolled to its end) and an item the
+host reveals all end above `stage-inset-bottom`.
 
 ## Motion
 

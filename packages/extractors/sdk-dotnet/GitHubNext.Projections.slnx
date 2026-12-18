@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="GitHubNext.Projections.Extractor/GitHubNext.Projections.Extractor.csproj" />
+  <Folder Name="/test/">
+    <Project Path="test/GitHubNext.Projections.Extractor.Tests/GitHubNext.Projections.Extractor.Tests.csproj" />
+  </Folder>
+</Solution>

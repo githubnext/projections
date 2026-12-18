@@ -11,6 +11,6 @@ definitions into [`packages/schemas/schemas/cli/cache-prune/v0.json`](../../../p
 |---|---|---|---|
 | `format` | `"projections.cache-prune"` | Yes |  |
 | `version` | `0` | Yes |  |
-| `caches` | array of object | Yes | Each toolchain cache Projections keeps, trimmed oldest files first to three quarters of its budget when over it. |
+| `caches` | array of object | Yes | Each cache Projections keeps for extractors, trimmed least recently used entries first to three quarters of its budget when over it. |
 
 No other properties are allowed.

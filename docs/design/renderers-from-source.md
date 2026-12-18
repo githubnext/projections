@@ -228,10 +228,10 @@ and says so in its own words.
 The CLI service already runs a renderer package's `watch` or `build` script when
 its sources are saved (`packages/cli/src/renderer_builds/mod.rs`). That
 machinery runs `build.command` instead: when a view opens the projection and its
-`sources` (by default the package, less its output) changed since the last
-successful build, and on save while a view shows it. Its state (building, built,
-failed, with the command's output) reaches the viewer, VS Code's task terminal
-and Problems, and the agent, as today.
+`sources` (by default the package, less the output `build` writes) changed since
+the last successful build, and on save while a view shows it. Its state
+(building, built, failed, with the command's output) reaches the viewer, VS
+Code's task terminal and Problems, and the agent, as today.
 
 The build runs in place, in the checkout, because that's where the team's
 install is. So it builds the working tree. Drawing another revision's renderer
@@ -463,11 +463,13 @@ readers before the producer.
   `renderers/<sha256>.js`, `renderers/<sha256>.css`, `renderers/<sha256>.html`,
   `notices/<sha256>.txt` and `runtimes/<sha256>.js`. Every file is listed, as
   every file is today.
-- `inputs` is the digest of the renderer's `sources` at the projected commit (by
-  default the package, less its output), as Git tree and blob IDs. It changes
-  only when the renderer's sources change, so comparing the base's and the
-  head's tells a consumer that a pull request changed the renderer, however each
-  side's build happened to come out.
+- `inputs` is the digest of the renderer's `sources` at the projected commit, as
+  Git tree and blob IDs. By default that's the whole package, with its output
+  left out only when `build` declares it, since only then is the output
+  generated; a raw HTML renderer's file and committed output are its sources. It
+  changes only when the renderer's sources change, so comparing the base's and
+  the head's tells a consumer that a pull request changed the renderer, however
+  each side's build happened to come out.
 - `runtime` lists the digests of the runtimes the build was built against, in
   the order a frame loads them; it's empty for a self-contained document. The
   artifact carries only the runtimes its builds name, each once.
@@ -806,7 +808,9 @@ acceptable before 1.0. So is replacing #1302's build fields.
 - `projections migrate` converts a `{bundle: "<dir>/dist"}` definition into
   `{source: "<dir>"}`, filling the package's `renderer.json` from the committed
   `dist/renderer.json`, with `build` when the package has a `build` script and
-  `output: "dist"` otherwise. It doesn't delete `dist/`; it says it can be.
+  `output: "dist"` otherwise. It doesn't delete `dist/`. With `build`, which
+  regenerates it, it says the committed copy can go; with `output`, the
+  committed `dist/` is the renderer, so it stays.
 - `check` validates the package's `renderer.json` and its output's manifest
   without trust. With `--trust` it runs `build.command` when the output is
   missing or older than its `sources`, then runs the renderer checks, which gain

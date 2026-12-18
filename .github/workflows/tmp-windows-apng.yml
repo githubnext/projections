@@ -28,11 +28,15 @@ jobs:
         working-directory: packages/integrations/github-action
         run: |
           status=0
-          for i in 1 2 3 4 5; do
+          if [ "${{ matrix.shard }}" = 3 ]; then
+            for n in 1 2; do node -e 'for(;;){}' & done
+          fi
+          for i in 1 2 3 4 5 6; do
             echo "::group::iteration $i"
             node --test test/*.test.mjs > "$RUNNER_TEMP/run-$i.txt" 2>&1 && echo "pass $i" || { status=1; echo "FAIL $i"; }
-            grep -E "^✖|teams wasn't animated|Couldn't animate|Couldn't draw|^# Subtest" "$RUNNER_TEMP/run-$i.txt" | head -40
+            grep -E "^✖|teams wasn't animated|Couldn't animate|Couldn't draw|^# Subtest" "$RUNNER_TEMP/run-$i.txt" | head -40 || true
             echo "::endgroup::"
-            if grep -q "✖" "$RUNNER_TEMP/run-$i.txt"; then cat "$RUNNER_TEMP/run-$i.txt" | tail -400; fi
+            if grep -q "✖" "$RUNNER_TEMP/run-$i.txt"; then tail -400 "$RUNNER_TEMP/run-$i.txt"; fi
           done
+          kill $(jobs -p) 2>/dev/null || true
           exit $status

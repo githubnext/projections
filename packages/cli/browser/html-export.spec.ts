@@ -284,7 +284,10 @@ test('which saved files were compared is never a band, on the exported page or a
     // Once the renderer has drawn, every band the view has is up.
     const drawn = tab.locator('iframe.ph-frame').first().contentFrame().locator('[data-entity-id^="package:"]')
     await expect(drawn.first()).toBeVisible({timeout: 30_000})
-    await expect(tab.locator('[data-band="notices"]')).toHaveCount(0)
+    // A notice that needs attention keeps its band (these old fixtures' attribution note), and it doesn't name the files.
+    const band = tab.locator('[data-band="notices"]')
+    await expect(band).toContainText('saved before Projections recorded what produced them')
+    await expect(band).not.toContainText(saved)
     await expect(tab.getByText(saved)).toHaveCount(0)
   }
 })

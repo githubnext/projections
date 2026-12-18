@@ -98,7 +98,7 @@ in `inputs.conventions`, with no code and no `--trust`
 names keeps its name, and foreign keys, declared or inferred, follow the renamed
 tables.
 
-**Tier 1: a prefix, a suffix and a case.** The ORM's name, in `case` (`snake`,
+**Data: a prefix, a suffix and a case.** The ORM's name, in `case` (`snake`,
 `camel` or `pascal`) if given, between `prefix` and `suffix`:
 
 ```json
@@ -109,8 +109,9 @@ tables.
 }
 ```
 
-**Tier 2: a CEL hook.** `name` sees `logical`, the Go type's name, and `name`,
-the ORM's name for it, and returns the table's name, or `null` for the ORM's:
+**An expression: a CEL hook.** `name` sees `logical`, the Go type's name, and
+`name`, the ORM's name for it, and returns the table's name, or `null` for the
+ORM's:
 
 ```json
 {

@@ -187,9 +187,9 @@ rules shared across all of them.
   work.
 - [Projection definitions](contracts/definitions.md) documents the definition
   file format.
-- [Conventions](contracts/conventions.md) specifies `inputs.conventions`, a
-  built-in's conventions as data and CEL hooks, and the extractor CEL
-  environment.
+- [Conventions](contracts/conventions.md) specifies `inputs.conventions`, the
+  convention options built-ins share: data and, where a built-in offers them,
+  CEL hooks, with the CEL environment those hooks see.
 - [Saved extractions and CI artifacts](contracts/saved-documents.md) covers
   saved extraction documents and CI artifact manifests.
 - [Comparisons](contracts/comparisons.md) specifies the comparison document, the

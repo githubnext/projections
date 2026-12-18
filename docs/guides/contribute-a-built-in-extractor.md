@@ -130,22 +130,21 @@ contract:
 
 ## Where conventions go
 
-Teams customize a built-in at the lowest tier that can say what they mean.
+Teams customize a built-in with the first of these that can say what they mean.
 [Decomposable built-ins](../design/decomposable-built-ins.md) is the rule, and
 the
 [extractor SDKs proposal](../design/proposals/extractor-sdks.md#conventions-in-three-tiers)
 plans the tiers in full:
 
 <!-- prettier-ignore -->
-| Tier | What a team writes | Needs `--trust` | Today |
+| Level | What a team writes | Needs `--trust` | Today |
 |---|---|---|---|
-| 1. Configuration | The built-in's `inputs` in a projection definition (the configuration that runs the extractor), such as `openapi-spec`'s `extensions` | No | Available. Each built-in declares its own inputs |
-| 2. CEL hooks | A [CEL](https://cel.dev) expression for what tier 1 can't express: a computed name, a condition | No | Planned in the proposal; not yet available to extractors |
-| 3. Code | A custom extractor that composes the built-in's public library with a named pass of its own (see [passes](#the-library-and-its-passes)) | Yes | Available for every decomposed built-in |
+| 1. Configuration | The built-in's `inputs` in a projection definition (the configuration that runs the extractor), such as `openapi-spec`'s `extensions`. A built-in may accept an expression in an input as its own design: `prisma-schema` and `go-orm-schema` take [CEL](https://cel.dev) hooks in their [conventions](../contracts/conventions.md) | No | Available. Each built-in declares its own inputs |
+| 2. Code | A custom extractor that composes the built-in's public library with a named pass of its own (see [passes](#the-library-and-its-passes)) | Yes | Available for every decomposed built-in |
 
 For a contributor, that means:
 
-- **Tier 3 must work from your first pull request.** The built-in is a thin
+- **Code must work from your first pull request.** The built-in is a thin
   composition of a public, typed library, and a team adds a convention with a
   small pass on top: no forking, patching, swapping a helper or setting an
   environment variable. `npm run check:built-ins` enforces it (see

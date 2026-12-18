@@ -146,3 +146,59 @@ export function View(props: RendererProps) {
   their content beside it. In the diff, a changed value there is drawn whole,
   old and new, where other columns cut a long one with an ellipsis (its whole
   value in the tooltip).
+
+## How table lines layer
+
+Where two of a table's lines meet or cross, one is drawn on top. The kit makes
+every such decision in one place, the ordered lists in
+`packages/renderers/kit/src/table-layers.ts`, and derives every z-index in the
+table's CSS from them. To change which line wins, reorder a list and run
+`npm run tools -- fix`. It regenerates the layers
+(`styles/table-layers.generated.css`) and the lists below, and a kit test fails
+on a z-index the lists don't name.
+
+Each row is layered by the kind of line it draws: an unchanged row's rules, a
+changed row's hue, the heading's rule, and so on. A row's sides are the frame's
+sides there, drawn in the row's own kind. A column's own lines (a tinted
+column's hairlines, a divider) cross a row's rules only where they rank above
+them. They are drawn inside their row, so they can't rank above a line another
+row or the frame draws; the generator refuses a list that asks for that.
+
+The heading's rule ranks above the rows because of
+[#71](https://github.com/githubnext/projections/pull/71). The rule under the
+heading took the color of whichever row the sort put there, so it rarely matched
+the frame around the heading.
+
+<!-- table-layers:start -->
+
+**Where lines meet, which is on top**, top to bottom:
+
+| Layer             | Why                                                                                                                                       |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `frame-top`       | The frame's top edge and corners, drawn again over everything outside the scroll box, so the curve they follow isn't thinned by clipping. |
+| `ring`            | A ringed row (hovered, selected or focused): its ring is its edge while it shows, the heading's rule included.                            |
+| `heading-rule`    | The heading's rule is the frame's, so it is the frame's color whichever row the sort puts under it (githubnext/projections#71).           |
+| `change-hue`      | A changed row whose lines carry its hue (added, removed, renamed, or modified with no changed cells): a change's hue wins over gray.      |
+| `held-change`     | A row drawn around its changed cells: a modified one keeps its amber edge, under a neighbour drawn wholly in its hue.                     |
+| `frame-foot`      | The frame's bottom edge and corners, over the last row's bottom line, whichever row the sort puts there.                                  |
+| `divider`         | A column's divider (`divider`), where a tinted column's hairline would share its edge.                                                    |
+| `column-hairline` | A tinted column's hairlines (`tint`), unbroken over the quieter rules between rows.                                                       |
+| `row-rule`        | The rules between rows and an unchanged row's sides, the quietest lines.                                                                  |
+
+**A row's parts**, top to bottom:
+
+| Layer            | Why                                                                                                                                |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `sticky-edge`    | A fold's or group heading's own line for the frame's left edge, over the button it spans, in view as the table scrolls.            |
+| `row-content`    | The row's own paint and what it holds.                                                                                             |
+| `frozen-cell`    | The frozen first column and Change column, over the cells that scroll under them, and under the row, so they never cover its ring. |
+| `scrolling-cell` | The cells that scroll sideways under the frozen ones.                                                                              |
+
+**A group holding a table**, top to bottom:
+
+| Layer           | Why                                                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `group-paint`   | The group's own edge and ring.                                                                                           |
+| `group-content` | The table and a group stacked after it, under the group's paint, so they never cover its ring where they reach its edge. |
+
+<!-- table-layers:end -->

@@ -23,7 +23,7 @@ import {
   type SummaryFigure,
 } from '../summary.js'
 import {Popover, PopoverAnchor, PopoverContent, PopoverTrigger} from './components/popover.js'
-import {scopeHiddenFigure, scopeHiddenShort, scopeHiddenText} from '../scope.js'
+import {scopeHiddenShort, scopeHiddenText} from '../scope.js'
 import {cn} from './lib/utils.js'
 import {figureButton, figureButtonBase, figureStill, figureStillLabel, fixedFigure} from './summary-button.js'
 import {VerificationFigure, verificationFitKey} from './verification.js'
@@ -86,7 +86,7 @@ function deltaCells(figure: SummaryFigure, menu: boolean | undefined, cell: (del
 
 /**
  * A fact's icon: its theme icon token drawn in the text color, a drawn icon (`variantIconNames`: a change kind, a
- * planned action or breaking) in `variant` (by default filled, its disc with the glyph cut out), as in the renderer;
+ * planned action, breaking or a mark) in `variant` (by default filled, its disc with the glyph cut out), as in the renderer;
  * nothing for a name the theme lacks.
  */
 const factIcon = (icon: string, variant: IconVariant | undefined): CSSProperties => ({
@@ -323,12 +323,12 @@ function ScopeHiddenFigure({projection: p}: {projection: ProjectionController}) 
 }
 
 /**
- * What the Changes scope leaves out, in a static medium: one more of the summary's figures, after the others, naming each
- * kind it hides when it hides several (`scopeHiddenFigure`), with nothing to press, measured with them
- * (`summaryBarWidth`). Nothing while another scope shows, or when Changes hides nothing.
+ * What the Changes scope leaves out, in a static medium: one more of the summary's figures, after the others, in the
+ * live bar's words (`scopeHiddenShort`), with nothing to press, measured with them (`summaryBarWidth`). Nothing while
+ * another scope shows, or when Changes hides nothing.
  */
 function ScopeHiddenSegment({projection: p, first}: {projection: ProjectionController; first: boolean}) {
-  const words = p.comparing && p.scope === 'changes' ? scopeHiddenFigure(p.scopeHidden) : undefined
+  const words = p.comparing && p.scope === 'changes' ? scopeHiddenShort(p.scopeHidden) : undefined
   if (!words) return null
   return (
     // It may wrap its own words, when narrower than them, rather than be cut (`summaryBarLeast` reads it so).

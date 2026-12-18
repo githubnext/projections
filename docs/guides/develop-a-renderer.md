@@ -168,6 +168,12 @@ with or without React:
   with `rendererConfig({entry: 'src/main.ts', …})`. Nothing on this path imports
   React, keeping it out of your bundle.
 
+### Declare the build in renderer.json
+
+A renderer can declare its build as data in its own `renderer.json` instead of
+in `vite.config.ts`, and call `rendererConfig()` with no options: see
+[Declare a renderer's build as data](renderer-source.md).
+
 ## 1. Describe scenarios
 
 Create a `scenarios.json` file next to your renderer's `package.json`:

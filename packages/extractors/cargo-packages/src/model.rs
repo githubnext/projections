@@ -3,8 +3,10 @@
 
 use crate::constants::{LOCAL, METADATA_VERSION, NORMAL, PREFIX};
 use anyhow::{Context as _, Result, ensure};
+use projections_extractor_sdk::redaction::url_without_credentials;
 use projections_extractor_sdk::{array, key, object, percent, stable, strings, text};
 use serde_json::{Value, json};
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -73,10 +75,11 @@ pub fn model(metadata: &Value) -> Result<Model> {
     let workspace = text(&metadata["workspace_root"], "workspace_root")?;
     let mut packages = vec![];
     for p in array(&metadata["packages"], "Cargo packages")? {
+        // A Git source's URL can carry a token (`git+https://token@…`), which never belongs in an ID or the data.
         let source = if p["source"].is_null() {
-            LOCAL
+            LOCAL.to_owned()
         } else {
-            text(&p["source"], "package.source")?
+            url_without_credentials(text(&p["source"], "package.source")?).into_owned()
         };
         let place = if source == LOCAL {
             let manifest = text(&p["manifest_path"], "package.manifest_path")?;
@@ -89,22 +92,25 @@ pub fn model(metadata: &Value) -> Result<Model> {
             cargo_id: text(&p["id"], "package.id")?.to_owned(),
             name: text(&p["name"], "package.name")?.to_owned(),
             version: text(&p["version"], "package.version")?.to_owned(),
-            source: source.to_owned(),
+            source,
             place,
             member: false,
         });
     }
+    let (mut packages, aliases) = merge_copies(packages);
     let identities = package_ids(&packages)?;
     let mut ids = BTreeMap::new();
+    for (cargo_id, at) in aliases {
+        ensure!(ids.insert(cargo_id, identities[at].clone()).is_none(), "Duplicate Cargo package ID");
+    }
     for (package, id) in packages.iter_mut().zip(identities) {
-        ensure!(
-            ids.insert(package.cargo_id.clone(), id.clone()).is_none(),
-            "Duplicate Cargo package ID"
-        );
         package.id = id;
     }
     object(&metadata["resolve"], "Cargo resolve (a resolved metadata graph is required)")?;
-    let mut dependencies = vec![];
+    let mut dependencies: Vec<Dependency> = vec![];
+    // Where each dependency, by its dependent, target and name, is in `dependencies`: copies merged into one package
+    // make one dependency of the two that named them, with the kinds of both.
+    let mut drawn: BTreeMap<(String, String, String), usize> = BTreeMap::new();
     for n in array(&metadata["resolve"]["nodes"], "Cargo resolve.nodes")? {
         let from = ids
             .get(text(&n["id"], "resolve node.id")?)
@@ -131,14 +137,24 @@ pub fn model(metadata: &Value) -> Result<Model> {
                     target,
                 });
             }
-            kinds.sort_by_key(|kind| stable(&kind.to_json()));
-            dependencies.push(Dependency {
-                from: from.clone(),
-                to: to.clone(),
-                name: text(&dep["name"], "dependency.name")?.to_owned(),
-                kinds,
-            });
+            let name = text(&dep["name"], "dependency.name")?.to_owned();
+            match drawn.entry((from.clone(), to.clone(), name.clone())) {
+                Entry::Occupied(at) => dependencies[*at.get()].kinds.extend(kinds),
+                Entry::Vacant(at) => {
+                    at.insert(dependencies.len());
+                    dependencies.push(Dependency {
+                        from: from.clone(),
+                        to: to.clone(),
+                        name,
+                        kinds,
+                    });
+                }
+            }
         }
+    }
+    for dependency in &mut dependencies {
+        dependency.kinds.sort_by_key(|kind| stable(&kind.to_json()));
+        dependency.kinds.dedup();
     }
     let mut members = BTreeSet::new();
     for id in strings(&metadata["workspace_members"], "workspace_members")? {
@@ -148,6 +164,30 @@ pub fn model(metadata: &Value) -> Result<Model> {
         package.member = members.contains(&package.id);
     }
     Ok(Model { packages, dependencies })
+}
+
+/// `packages` with the copies that differ only in Cargo's ID merged into the first: two whose sources differ only in
+/// their credentials are one package once those are dropped. With each of Cargo's IDs and the index of the package it
+/// now names, so both of Cargo's IDs name its node.
+fn merge_copies(packages: Vec<Package>) -> (Vec<Package>, Vec<(String, usize)>) {
+    let mut unique: Vec<Package> = vec![];
+    let mut index: BTreeMap<(String, String, String, String), usize> = BTreeMap::new();
+    let mut aliases = vec![];
+    for package in packages {
+        let cargo_id = package.cargo_id.clone();
+        let same = (
+            package.name.clone(),
+            package.version.clone(),
+            package.source.clone(),
+            package.place.clone(),
+        );
+        let at = *index.entry(same).or_insert_with(|| {
+            unique.push(package);
+            unique.len() - 1
+        });
+        aliases.push((cargo_id, at));
+    }
+    (unique, aliases)
 }
 
 /// Where a package comes from, without what selects its version: a Git source's requested revision (`?rev=`,

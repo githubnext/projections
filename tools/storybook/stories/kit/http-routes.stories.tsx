@@ -5,7 +5,7 @@ import {KitPanels, type KitView} from '../../src/kit-panels.js'
 /**
  * A route as the request it answers (`HttpRoute`): its method in a pill, then its path. Every method, a path with
  * parameters and one too long for its room, in a card's list and as a card's name; an added route, a removed one and
- * one whose method changed; neutral and tinted, in the diff and each held pane, light and dark.
+ * one whose method changed, in the diff and each held pane, light and dark.
  */
 const meta = {
   title: 'Renderer kit/HTTP routes',
@@ -35,23 +35,23 @@ const methods: readonly Route[] = [
   {method: 'GET', path: longPath},
 ]
 
-function RouteLabel({route, tint}: {route: Route; tint: boolean}) {
-  return <HttpRoute method={route.method} path={route.path} was={route.was} tint={tint} />
+function RouteLabel({route}: {route: Route}) {
+  return <HttpRoute method={route.method} path={route.path} was={route.was} />
 }
 
-const item = (key: string, route: Route, tint: boolean, change?: ValueItem['change']): ValueItem => ({
+const item = (key: string, route: Route, change?: ValueItem['change']): ValueItem => ({
   key,
-  label: <RouteLabel route={route} tint={tint} />,
+  label: <RouteLabel route={route} />,
   ...(change === undefined ? {} : {change}),
 })
 
 /** A function card listing the routes it runs in, every method once. */
-function MethodsCard({tint}: {tint: boolean}) {
+function MethodsCard() {
   return (
     <EntityCard id="fn:orders" label="orders.Store.Get" titleFont="code" kind="Function" selected={false} onSelect={noop}>
       <Fields>
         <Field name="Runs in">
-          <ValueList label="Runs in" layout="stack" font="code" items={methods.map((route, index) => item(`m${index}`, route, tint))} />
+          <ValueList label="Runs in" layout="stack" font="code" items={methods.map((route, index) => item(`m${index}`, route))} />
         </Field>
       </Fields>
     </EntityCard>
@@ -59,12 +59,12 @@ function MethodsCard({tint}: {tint: boolean}) {
 }
 
 /** A changed function card: a route added, one removed, one whose method changed, one unchanged. */
-function ChangesCard({tint}: {tint: boolean}) {
+function ChangesCard() {
   const items = [
-    item('added', {method: 'POST', path: '/api/exports'}, tint, 'added'),
-    item('removed', {method: 'DELETE', path: '/api/carts/{id}'}, tint, 'removed'),
-    item('method', {method: 'PATCH', was: 'PUT', path: '/api/orders/{id}'}, tint, 'modified'),
-    item('same', {method: 'GET', path: '/api/orders/{id}'}, tint),
+    item('added', {method: 'POST', path: '/api/exports'}, 'added'),
+    item('removed', {method: 'DELETE', path: '/api/carts/{id}'}, 'removed'),
+    item('method', {method: 'PATCH', was: 'PUT', path: '/api/orders/{id}'}, 'modified'),
+    item('same', {method: 'GET', path: '/api/orders/{id}'}),
   ]
   return (
     <EntityCard
@@ -88,11 +88,11 @@ function ChangesCard({tint}: {tint: boolean}) {
 }
 
 /** A route's own card, its route the name. */
-function RouteCard({route, tint, status}: {route: Route; tint: boolean; status?: 'added' | 'removed' | 'modified'}) {
+function RouteCard({route, status}: {route: Route; status?: 'added' | 'removed' | 'modified'}) {
   return (
     <EntityCard
       id={`route:${route.method} ${route.path}`}
-      label={<RouteLabel route={route} tint={tint} />}
+      label={<RouteLabel route={route} />}
       titleFont="code"
       kind="Route"
       icon="route"
@@ -105,15 +105,15 @@ function RouteCard({route, tint, status}: {route: Route; tint: boolean; status?:
   )
 }
 
-function Routes({tint}: {tint: boolean}) {
+function Routes() {
   return (
     <Stack gap={3}>
-      <MethodsCard tint={tint} />
-      <ChangesCard tint={tint} />
-      <RouteCard tint={tint} route={{method: 'POST', path: '/api/exports'}} status="added" />
-      <RouteCard tint={tint} route={{method: 'DELETE', path: '/api/carts/{id}'}} status="removed" />
-      <RouteCard tint={tint} route={{method: 'PATCH', was: 'PUT', path: '/api/orders/{id}'}} status="modified" />
-      <RouteCard tint={tint} route={{method: 'GET', path: longPath}} />
+      <MethodsCard />
+      <ChangesCard />
+      <RouteCard route={{method: 'POST', path: '/api/exports'}} status="added" />
+      <RouteCard route={{method: 'DELETE', path: '/api/carts/{id}'}} status="removed" />
+      <RouteCard route={{method: 'PATCH', was: 'PUT', path: '/api/orders/{id}'}} status="modified" />
+      <RouteCard route={{method: 'GET', path: longPath}} />
     </Stack>
   )
 }
@@ -122,10 +122,5 @@ const views: readonly KitView[] = ['diff', 'before', 'after']
 
 export const Neutral: Story = {
   name: 'Neutral',
-  render: () => <KitPanels views={views} render={() => <Routes tint={false} />} />,
-}
-
-export const Tinted: Story = {
-  name: 'Tinted by what the request does',
-  render: () => <KitPanels views={views} render={() => <Routes tint />} />,
+  render: () => <KitPanels views={views} render={() => <Routes />} />,
 }

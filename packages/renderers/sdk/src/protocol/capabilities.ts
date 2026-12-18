@@ -1,4 +1,5 @@
 // A renderer's capabilities, as its `ready` message declares them.
+import {rendererCapabilityFlags} from '@githubnext/projections-schemas'
 import {parseComparisonModes} from './comparison-modes.js'
 import {parseControls} from './controls/declaration.js'
 import {rendererLimits} from './frame.js'
@@ -6,20 +7,7 @@ import type {RendererCapabilities, RendererPace} from './messages.js'
 import {keys, record} from './validation.js'
 
 /** The capabilities that are plain flags. */
-const flags = [
-  'toggleableRelationships',
-  'drawsRelationships',
-  'ownTimeline',
-  'hover',
-  'anchors',
-  'scrollSync',
-  'filter',
-  'changesScope',
-  'context',
-  'annotations',
-  'annotationShapes',
-  'properties',
-] as const
+const flags = rendererCapabilityFlags
 
 /** Validates a `pace` declaration: exactly `{stepMs}`, an integer within `rendererLimits.paceStepMs`. */
 export function parsePace(value: unknown): RendererPace | undefined {

@@ -11,6 +11,7 @@
           "docs": true,
           "public-product": [],
           "verus": false,
+          "dotnet": false,
           "windows": false,
           "windows-node": false,
           "windows-integration": [],
@@ -23,6 +24,15 @@
         },
         "browser": [],
         "macos": []
+      }
+    },
+    {
+      "name": "A change to the .NET extractor SDK runs the .NET job",
+      "files": ["packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract/Say.cs"],
+      "expect": {
+        "docsOnly": false,
+        "jobs": {"dotnet": true, "verus": false},
+        "changedInclude": ["packages/extractors/sdk-dotnet"]
       }
     },
     {

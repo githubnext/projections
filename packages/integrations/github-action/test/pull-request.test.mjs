@@ -1688,6 +1688,7 @@ test('end to end: compare joins a pull request run with its base run and draws w
     }
   }
   // With apng, the real CLI's playback of what changed: an animated PNG (its acTL chunk) a theme, and only teams's.
+  assert.ok(byId.teams.animations, `teams wasn't animated: ${JSON.stringify(byId.teams.notes)}\n${rendered.stdout}`)
   assert.deepEqual(
     byId.teams.animations.map(file => file.path),
     ['teams.light.animated.png', 'teams.dark.animated.png'],

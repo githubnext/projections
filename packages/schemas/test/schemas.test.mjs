@@ -6,6 +6,9 @@ import {schemaUrl} from '../dist/index.js'
 
 // Extractor argv intentionally has an executable prefix and an open argument tail.
 const ajv = new Ajv2020({allErrors: true, strictTuples: false})
+// A fact kind's `stability` (docs/contracts/facts.md) is an annotation, which validates nothing.
+const stability = {keyword: 'stability', schemaType: 'string'}
+ajv.addKeyword(stability)
 const directory = new URL('../schemas/', import.meta.url)
 // Every published document: `<name>/v<major>.json`, as `{name, version}`.
 const published = readdirSync(directory, {recursive: true})
@@ -70,6 +73,7 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     'comparator-tests',
     'comparison',
     'comparison-document',
+    'conventions',
     'dag',
     'database',
     'definition',
@@ -77,9 +81,12 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     'extraction',
     'extraction-document',
     'extractor-request',
+    'facts',
+    'facts/source.location',
     'graph',
     'metrics',
     'renderer',
+    'renderer-source',
     'rule-tests',
     'rules',
     'scenarios',
@@ -101,7 +108,7 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     ],
   )
   // Unknown keywords and formats are errors; artifact verification also enforces strict types.
-  const strict = new Ajv2020({strict: true, strictTuples: false, strictTypes: false, strictRequired: false})
+  const strict = new Ajv2020({strict: true, strictTuples: false, strictTypes: false, strictRequired: false}).addKeyword(stability)
   for (const entry of published) strict.addSchema(JSON.parse(readFileSync(schemaFile(entry), 'utf8')))
   const artifacts = new Ajv2020({strict: true, strictTuples: false})
   for (const version of [0, 1, 2]) artifacts.addSchema(JSON.parse(readFileSync(schemaFile({name: 'artifact', version}), 'utf8')))
@@ -374,6 +381,27 @@ test('comparison schema bounds shapes structurally without replacing engine vali
     validate('comparison-document', {format: 'projections.comparison', version: 0, before: document, after: document, comparison}),
     false,
   )
+})
+
+test('the conventions schema takes the shared sections, and rejects an unknown one, a second source or a tag with its @', () => {
+  const fields = {pii: {on: ['column'], tag: 'pii'}, retentionDays: {on: ['column'], value: 'int(field.tags.retention)'}}
+  assert.equal(validate('conventions', {fields, naming: {tables: {prefix: 'shop_'}, columns: {case: 'snake'}}}), true)
+  assert.equal(validate('conventions', {naming: {tables: {name: "logical + '_x'"}}}), true)
+  assert.equal(validate('conventions', {naming: {views: {prefix: 'v_'}}}), false)
+  assert.equal(validate('conventions', {fiedls: {}}), false)
+  // Lengths are in characters, as the built-ins count them.
+  const hook = length => ({fields: {x: {on: ['column'], value: `'${'é'.repeat(length - 2)}'`}}})
+  assert.equal(validate('conventions', hook(4096)), true)
+  assert.equal(validate('conventions', hook(4097)), false)
+  assert.equal(validate('conventions', {naming: {tables: {prefix: 'é'.repeat(128)}}}), true)
+  assert.equal(validate('conventions', {naming: {tables: {prefix: 'é'.repeat(129)}}}), false)
+  assert.equal(validate('conventions', {naming: {tables: {prefix: 'a_', name: 'name'}}}), false)
+  assert.equal(validate('conventions', {naming: {tables: {case: 'kebab'}}}), false)
+  assert.equal(validate('conventions', {naming: {tables: {}}}), false)
+  assert.equal(validate('conventions', {fields: {pii: {on: ['column'], tag: '@pii'}}}), false)
+  assert.equal(validate('conventions', {fields: {pii: {on: ['column'], tag: 'pii', value: 'true'}}}), false)
+  assert.equal(validate('conventions', {fields: {pii: {on: [], tag: 'pii'}}}), false)
+  assert.equal(validate('conventions', {fields: {'1st': {on: ['column'], tag: 'pii'}}}), false)
 })
 
 test("a definition's kinds present their fields: a phrase of 1 to 64 characters for each of at most 16 fields", () => {
@@ -706,6 +734,41 @@ test('the renderer manifest schema follows parseRendererManifest: names, handles
     {...valid, accepts: [{schema: 'graph/v0'}, {schema: 'graph/v0'}]},
   ]) {
     assert.equal(validate('renderer', invalid), false, JSON.stringify(invalid))
+  }
+})
+
+test('a renderer source is the manifest plus its build as data, and the manifest never takes the build fields', () => {
+  const manifest = {format: 'projections.renderer', version: 0, name: 'outline', title: 'Outline', handles: []}
+  const source = {...manifest, runtime: 'sdk', entry: 'src/main.tsx', jsx: {importSource: 'preact'}, styles: ['src/outline.css']}
+  assert.equal(validate('renderer-source', source), true)
+  assert.equal(validate('renderer-source', {...manifest, runtime: 'react', view: 'src/view.tsx', jsx: {factory: 'h', fragment: 'F'}}), true)
+  assert.equal(
+    validate('renderer-source', {
+      ...manifest,
+      runtime: 'react',
+      view: 'v.tsx',
+      capabilities: {changeHighlighting: 'none', hover: true, pace: {stepMs: 600}},
+    }),
+    true,
+  )
+  assert.equal(validate('renderer', source), false, 'a built manifest has no build fields')
+  for (const invalid of [
+    {...manifest, entry: 'src/main.tsx'},
+    {...source, runtime: 'vue'},
+    {...source, entry: '../main.tsx'},
+    {...source, entry: '/main.tsx'},
+    {...source, entry: 'src\\main.tsx'},
+    {...source, jsx: {importSource: 'preact', factory: 'h'}},
+    {...source, styles: []},
+    {...source, styles: ['a.css', 'a.css']},
+    {...source, capabilities: {controls: []}},
+    {...source, capabilities: {pace: {stepMs: 10}}},
+    {...manifest, runtime: 'sdk'},
+    {...source, view: 'src/view.tsx', runtime: 'react'},
+    {...manifest, runtime: 'sdk', view: 'src/view.tsx'},
+    {...source, capabilities: {hover: true}},
+  ]) {
+    assert.equal(validate('renderer-source', invalid), false, JSON.stringify(invalid))
   }
 })
 

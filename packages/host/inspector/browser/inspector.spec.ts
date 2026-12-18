@@ -952,7 +952,10 @@ test("a hugging snapshot marks its content's own width and wraps its summary bar
  * its interactive view and its snapshot page. `presentation` is the definition's (`presentation` in a definition file);
  * with `varied`, the unchanged services' latency, declared volatile, varies within its tolerance.
  */
-async function hidingHarness(context: BrowserContext, {presentation, varied = false}: {presentation?: object; varied?: boolean} = {}) {
+async function hidingHarness(
+  context: BrowserContext,
+  {presentation, varied = false, kinds = {}}: {presentation?: object; varied?: boolean; kinds?: Record<string, number>} = {},
+) {
   // The CLI refuses artifact paths through a symlink, as a temporary directory's can be (macOS's /var).
   const directory = await realpath(await mkdtemp(join(tmpdir(), 'projections-static-medium-')))
   const service = (id: string, layer = 'Application', latencyMs?: number) => ({
@@ -991,8 +994,12 @@ async function hidingHarness(context: BrowserContext, {presentation, varied = fa
   git('init', '--quiet')
   git('add', '.')
   git('commit', '--quiet', '-m', 'definition')
-  const before = names.map(id => service(id, 'Application', 100))
-  const after = names.map(id => service(id, 'Application', 110))
+  // With `kinds`, as many unchanged items of each other kind on both sides.
+  const others = Object.entries(kinds).flatMap(([kind, count]) =>
+    Array.from({length: count}, (_, index) => ({id: `${kind}-${index}`, kind, label: `${kind} ${index}`, data: {}})),
+  )
+  const before = [...names.map(id => service(id, 'Application', 100)), ...others]
+  const after = [...names.map(id => service(id, 'Application', 110)), ...others]
   await writeFile(join(directory, 'before.json'), JSON.stringify(extraction([...before, service('checkout')])))
   await writeFile(join(directory, 'after.json'), JSON.stringify(extraction([...after, service('checkout', 'Storage')])))
   const comparison = execFileSync(
@@ -1023,7 +1030,7 @@ async function hidingHarness(context: BrowserContext, {presentation, varied = fa
   }
 }
 
-test('a snapshot says what the Changes scope hides as one of its figures, with nothing to press; the live view keeps Show all', async ({
+test('a snapshot says what the Changes scope hides as the last of its figures, with nothing to press; the live view keeps Show all', async ({
   page,
   context,
 }) => {
@@ -1034,12 +1041,12 @@ test('a snapshot says what the Changes scope hides as one of its figures, with n
     await page.goto(hiding.url)
     await expect(bar.locator('[data-scope-hidden]')).toContainText('5 unchanged services hidden')
     await expect(bar.getByRole('button', {name: 'Show all'})).toBeVisible()
-    // The snapshot, drawn for a static medium: the same words, as one more of the summary's figures, and no control at
+    // The snapshot, drawn for a static medium: the same words, as the last of the summary's figures, and no control at
     // all, in the host's chrome or in the renderer's frame, which is told its medium and that nothing can be selected.
     await page.goto(hiding.url.replace('/#', '/?view=snapshot&mode=diff#'))
     await expect(page.locator('html')).toHaveAttribute('data-projections-snapshot', 'ready')
     await expect(bar).toHaveAttribute('data-medium', 'static')
-    await expect(bar.locator('.ph-summary-figures > [data-scope-hidden]')).toHaveText('5 unchanged services hidden')
+    await expect(bar.locator('.ph-summary-figures > [data-summary-figure]').last()).toHaveText('5 unchanged services hidden')
     await expect(bar.locator('[data-summary-trail] [data-scope-hidden]')).toHaveCount(0)
     await expect(page.getByRole('button')).toHaveCount(0)
     await expect(page.getByText('Show all')).toHaveCount(0)
@@ -1106,6 +1113,34 @@ test('a narrow page-frame snapshot wraps figures wider than the page within its 
     expect((await varied.boundingBox())?.height ?? 0).toBeGreaterThan(20)
   } finally {
     await named.close()
+  }
+})
+
+/**
+ * Kinds of a tool catalog beside the shop's services, each named, as a definition may name them: one of them a noun of
+ * things the catalog leaves out, which says nothing of what the Changes scope hides.
+ */
+const catalogNouns = {
+  kinds: {
+    service: {noun: {singular: 'service', plural: 'services'}},
+    tool: {noun: {singular: 'tool offered', plural: 'tools offered'}},
+    builtin: {noun: {singular: 'built-in tool kept out', plural: 'built-in tools kept out'}},
+  },
+}
+
+test("a snapshot hiding several kinds says so once, in the live bar's words, as its last figure", async ({page, context}) => {
+  const several = await hidingHarness(context, {presentation: catalogNouns, kinds: {tool: 139, builtin: 19}})
+  try {
+    await page.goto(several.url.replace('/#', '/?view=snapshot&mode=diff#'))
+    await expect(page.locator('html')).toHaveAttribute('data-projections-snapshot', 'ready')
+    const bar = page.getByRole('group', {name: 'Summary'})
+    await expect(bar).toHaveAttribute('data-medium', 'static')
+    // Not each kind again (the figures before it count them): the only figure that says "hidden".
+    const figures = bar.locator('.ph-summary-figures > [data-summary-figure]')
+    await expect(figures.last()).toHaveText('163 unchanged items hidden')
+    await expect(figures.filter({hasText: /hidden/u})).toHaveCount(1)
+  } finally {
+    await several.close()
   }
 })
 

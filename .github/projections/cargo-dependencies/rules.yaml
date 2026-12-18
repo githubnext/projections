@@ -36,7 +36,7 @@ tables:
       # The token estimator stands alone, so every host and SDK can use it.
       - {key: projections-tokens}
       # Its optional `hooks` feature re-exports the rules interpreter's hooks: CEL over one item, linked natively, with
-      # no I/O, for built-ins' and third parties' conventions alike (docs/design/proposals/extractor-sdks.md).
+      # no I/O, for built-ins' and third parties' conventions alike (docs/contracts/conventions.md).
       - {key: projections-extractor-sdk, production: [projections-engine, projections-tokens, projections-comparator-rules]}
       # Extractors use only the extractor SDK and each other; their tests may check extractions with the Engine and
       # the default comparator.

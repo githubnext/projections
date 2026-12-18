@@ -8,13 +8,10 @@
  * it (`pk-table-frame`, which never scrolls): a line clipped to the curve it follows is thinned by the clip's
  * antialiasing, and the top is always the heading's. The foot stays with the last row, above any scrollbar.
  *
- * Where two lines meet, a change's hue wins over gray: rows are layered by what their lines say. A changed row whose
- * lines carry its hue (`pk-region` with `data-change`: added, removed, renamed, or modified with no changed cells)
- * sits above the other rows; a row drawn neutral because it holds changed cells (nesting.css) above the unchanged rows
- * and the foot. The heading is the frame's: its lines, the rule under it included, are the frame's color and sit above
- * every row at rest, so a changed row under it keeps its hue on its own edges but never on the heading's. A ringed row
- * sits above everything while ringed, since its ring replaces its own edge. Every hue is mixed with its line's neutral
- * color by `--emphasis`, so nothing looks changed at the endpoints. The database renderer's rows follow the same rule.
+ * Where two lines meet, which is drawn on top is decided in one place, `tableLinePrecedence` (src/table-layers.ts),
+ * from which every z-index here is derived (`--pk-table-layer-*`, styles/table-layers.generated.css): rows are layered
+ * by the kind of line they draw (table-line-kinds.css). Every hue is mixed with its line's neutral color by `--emphasis`, so nothing
+ * looks changed at the endpoints. The database renderer's rows follow the same rule.
  */
 .pk .pk-table-frame {
   position: relative;
@@ -26,7 +23,7 @@
   content: '';
   position: absolute;
   inset: 0 0 auto;
-  z-index: 7;
+  z-index: var(--pk-table-layer-frame-top);
   height: var(--projections-radius);
   border: var(--stroke) solid var(--divider);
   border-bottom: 0;
@@ -125,7 +122,7 @@
 .pk .pk-table::after {
   content: '';
   position: relative;
-  z-index: 1;
+  z-index: var(--pk-table-layer-frame-foot);
   grid-column: 1 / -1;
   height: var(--projections-radius);
   margin-top: calc(-1 * var(--projections-radius));
@@ -139,33 +136,6 @@
   --pk-table-line: color-mix(in srgb, var(--pk-region-edge) var(--pk-region-amount), var(--border));
   --pk-table-edge: color-mix(in srgb, var(--pk-region-edge) var(--pk-region-amount), var(--divider));
   box-shadow: none;
-}
-/*
- * The layers (see above), each rule of the same specificity, so their order alone decides: a hued row, then a row
- * neutral because it holds changed cells (it matches both), then the heading, which is the frame's, then a ringed row,
- * whose ring replaces its own edge, the heading's rule included, while it shows.
- */
-.pk .pk-table > :where(.pk-table-row.pk-region[data-change]) {
-  z-index: 3;
-}
-.pk .pk-table > :where(.pk-table-row.pk-region[data-change]:has([data-change])) {
-  z-index: 2;
-}
-.pk .pk-table > :where(.pk-table-head) {
-  z-index: 5;
-}
-.pk
-  .pk-table
-  > :where(
-    .pk-table-row:not(.pk-table-head):is(
-        :hover,
-        [data-projections-ring-hover],
-        [data-projections-ring-selected],
-        :focus-visible,
-        :has(:focus-visible)
-      )
-  ) {
-  z-index: 6;
 }
 /*
  * While ringed (the SDK's hover or selection ring, or keyboard focus), a row's ring is its edge. A modified row around
@@ -208,7 +178,7 @@
 .pk .pk-table[data-frozen] > .pk-table-fold > .pk-table-fold-cell::before {
   content: '';
   position: sticky;
-  z-index: 1;
+  z-index: var(--pk-table-layer-sticky-edge);
   left: 0;
   grid-area: 1 / 1;
   width: var(--stroke);
@@ -249,7 +219,7 @@
 .pk .pk-table[data-frozen] > .pk-table-group > .pk-table-group-cell::before {
   content: '';
   position: sticky;
-  z-index: 1;
+  z-index: var(--pk-table-layer-sticky-edge);
   left: 0;
   grid-area: 1 / 1;
   width: var(--stroke);
@@ -371,11 +341,11 @@
  */
 .pk .pk-table[data-frozen] > .pk-table-row > .pk-table-cell {
   position: relative;
-  z-index: -2;
+  z-index: var(--pk-table-layer-scrolling-cell);
 }
 .pk .pk-table[data-frozen] > .pk-table-row > .pk-table-cell:first-child {
   position: sticky;
-  z-index: -1;
+  z-index: var(--pk-table-layer-frozen-cell);
   left: 0;
   background: linear-gradient(var(--pk-table-fill), var(--pk-table-fill)), var(--pk-table-surface);
   box-shadow:
@@ -384,7 +354,7 @@
 }
 .pk .pk-table[data-frozen] > .pk-table-row > .pk-table-status:last-child {
   position: sticky;
-  z-index: -1;
+  z-index: var(--pk-table-layer-frozen-cell);
   right: 0;
   background: linear-gradient(var(--pk-table-fill), var(--pk-table-fill)), var(--pk-table-surface);
   box-shadow:
@@ -618,7 +588,7 @@
  * straight in its body does (layout.css): its frame would otherwise cover the outer group's ring along that edge.
  */
 .pk .pk-group:has(> .pk-table-frame) > .pk-stack > .pk-group {
-  z-index: -1;
+  z-index: var(--pk-table-layer-group-content);
 }
 .pk .pk-group > .pk-table-frame,
 .pk .pk-group > .pk-table-frame > .pk-table-scroll {
@@ -633,7 +603,7 @@
  * that presents an item (`Group` with `id`) where it runs along the group's sides.
  */
 .pk .pk-group > .pk-table-frame {
-  z-index: -1;
+  z-index: var(--pk-table-layer-group-content);
 }
 .pk .pk-group > .pk-table-frame > .pk-table-scroll > .pk-table > .pk-table-head,
 .pk .pk-group > .pk-table-frame > .pk-table-scroll > .pk-table > .pk-table-head > .pk-table-cell:first-child,

@@ -42,6 +42,7 @@ pub use lockfile::{Lockfile, Requirement, Source, SourceKind, Spec, parse as par
 pub use passes::{PASS_FILES, PASS_GRAPH, PASS_READ, Pass, Passes, defaults};
 
 use anyhow::{Context as _, Result};
+use projections_extractor_sdk::redaction::url_without_credentials;
 use projections_extractor_sdk::{Context, extraction, input, key, parent, repository_path};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -322,7 +323,12 @@ pub fn lockfile_graph(lockfile: &Lockfile, path: &str) -> Graph {
     for (index, gem) in gems.iter().enumerate() {
         let spec = first(gem);
         let source = &lockfile.sources[spec.source];
-        let remote = source.remotes.join(" ");
+        let remote = source
+            .remotes
+            .iter()
+            .map(|remote| url_without_credentials(remote))
+            .collect::<Vec<_>>()
+            .join(" ");
         let mut data = json!({"version": spec.version});
         match source.kind {
             SourceKind::Gem => data["source"] = json!(remote),
@@ -452,5 +458,17 @@ mod tests {
         assert_eq!(manifest("apps/web/Gemfile.lock"), "Gemfile");
         assert_eq!(manifest("gems.locked"), "gems.rb");
         assert_eq!(manifest("gemfiles/rails_7.gemfile.lock"), "rails_7.gemfile");
+    }
+
+    #[test]
+    fn remotes_lose_their_credentials() {
+        let text = "GIT\n  remote: https://ghp_canary@example.test/o/tool.git\n  revision: abc123\n  specs:\n    tool (0.1.0)\n\nGEM\n  remote: https://user:canary-gem@gems.example.test/\n  specs:\n    rack (3.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  rack\n  tool!\n";
+        let graph = lockfile_graph(&parse_lockfile(text).unwrap(), "Gemfile.lock");
+        let written = serde_json::to_string(&graph.entities).unwrap();
+        assert!(!written.contains("canary"), "{written}");
+        assert!(
+            written.contains("git+https://example.test/o/tool.git") && written.contains("https://gems.example.test/"),
+            "{written}"
+        );
     }
 }

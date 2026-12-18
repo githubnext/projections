@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/renderer-source/v0.json",
+  "title": "Projections renderer source",
+  "description": "A renderer package's own `renderer.json`: the manifest its build writes, plus how to build it (its runtime, its view or entry, JSX and stylesheets), as data, so a build runs none of the package's code.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "name", "title", "handles", "runtime"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.renderer"},
+    "version": {"type": "number", "const": 0},
+    "name": {
+      "description": "The bundle directory name, such as `basic`.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+    },
+    "title": {
+      "description": "The renderer's name in hosts' messages and menus.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S",
+      "maxLength": 200
+    },
+    "handles": {
+      "description": "The definition renderer names the bundle presents, such as `[\"graph\", \"dag\"]`.",
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9/.-]{0,63}$"},
+      "maxItems": 100
+    },
+    "comparisonModes": {
+      "description": "The comparison modes the bundle supports; absent means side by side, animated and swipe.",
+      "type": "array",
+      "items": {"enum": ["diff", "side-by-side", "animated", "swipe"]},
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "accepts": {
+      "description": "The extractions the bundle presents, by domain schema and optional vocabulary; absent means any.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema"],
+        "properties": {
+          "schema": {
+            "enum": ["graph/v0", "dag/v0", "treemap/v0", "metrics/v0", "api/v0", "database/v0", "architecture/v0"]
+          },
+          "vocabulary": {
+            "enum": [
+              "dependency-injection/v0",
+              "infrastructure/v0",
+              "runtime-policy/v0",
+              "agentic-workflows/v0",
+              "aspire/v0",
+              "scenarios/v0"
+            ]
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true
+    },
+    "nouns": {
+      "description": "The renderer's words for the kinds it draws, keyed by kind or by collection and kind (`entities:index`): a singular and plural noun, or `false` for a kind it never draws.",
+      "type": "object",
+      "additionalProperties": {
+        "anyOf": [
+          {"type": "boolean", "const": false},
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["singular", "plural"],
+            "properties": {
+              "singular": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "\\S"},
+              "plural": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "\\S"},
+              "summary": {
+                "description": "The summary bar leaves the kind out, though the renderer names it.",
+                "type": "boolean",
+                "const": false
+              }
+            }
+          }
+        ]
+      },
+      "maxProperties": 256,
+      "propertyNames": {"pattern": "^(?:(?:entities|relationships):)?[\\s\\S]{1,256}$"}
+    },
+    "runtime": {
+      "description": "The shared runtime the host supplies: `react` (React and the kit's React half, on top of `sdk`), `sdk` (the framework-free renderer SDK and kit) or `none` (nothing; the build bundles everything it imports).",
+      "enum": ["react", "sdk", "none"]
+    },
+    "view": {
+      "description": "A module exporting the renderer's React component as `View` (or its default export), which the build mounts with the kit; only with `runtime: \"react\"`. Give exactly one of `view` and `entry`.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
+    },
+    "entry": {
+      "description": "The module that starts the renderer: it connects to the host itself, in any framework or none. Give exactly one of `view` and `entry`.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
+    },
+    "jsx": {
+      "description": "How to compile JSX; absent, the build reads `jsx` and `jsxImportSource` from `tsconfig.json`.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["importSource"],
+          "properties": {
+            "importSource": {
+              "description": "The package whose automatic JSX runtime compiles JSX, such as `react` or `preact`.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 214
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["factory"],
+          "properties": {
+            "factory": {
+              "description": "The function JSX elements call, such as `h`.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "fragment": {
+              "description": "The fragment JSX `<>` uses, such as `Fragment`.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        }
+      ]
+    },
+    "styles": {
+      "description": "Plain CSS stylesheets to include besides those its modules import.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512,
+        "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
+      },
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true
+    },
+    "capabilities": {
+      "description": "The capabilities the generated entry declares for a `view`; an `entry` declares its own when it connects.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "changeHighlighting": {
+          "description": "Whether the view emphasizes changes; absent means `supported`.",
+          "enum": ["supported", "none"]
+        },
+        "pace": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["stepMs"],
+          "properties": {"stepMs": {"type": "integer", "minimum": 300, "maximum": 5000}}
+        },
+        "toggleableRelationships": {"type": "boolean"},
+        "drawsRelationships": {"type": "boolean"},
+        "ownTimeline": {"type": "boolean"},
+        "hover": {"type": "boolean"},
+        "anchors": {"type": "boolean"},
+        "scrollSync": {"type": "boolean"},
+        "filter": {"type": "boolean"},
+        "changesScope": {"type": "boolean"},
+        "context": {"type": "boolean"},
+        "annotations": {"type": "boolean"},
+        "annotationShapes": {"type": "boolean"},
+        "properties": {"type": "boolean"}
+      }
+    }
+  },
+  "oneOf": [{"required": ["view"]}, {"required": ["entry"]}],
+  "allOf": [
+    {"if": {"required": ["view"]}, "then": {"properties": {"runtime": {"const": "react"}}}},
+    {"if": {"required": ["capabilities"]}, "then": {"required": ["view"]}}
+  ]
+}

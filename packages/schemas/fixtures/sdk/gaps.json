@@ -1,0 +1,43 @@
+{
+  "version": 0,
+  "description": "Per SDK, each conformance case it does not run (<family>/<case>) and why: a case about values its types rule out, or behaviour it does not implement yet. The runner (tools/scripts/sdk-conformance.mjs) fails a gap for a case that no longer exists. ceiling is how many there are: a gap can only be removed, lowering it.",
+  "ceiling": 32,
+  "gaps": {
+    "go": {
+      "protocol/items-that-are-a-string": "Extraction.Entities is a slice",
+      "protocol/items-that-are-a-number": "Extraction.Relationships is a slice",
+      "protocol/items-that-are-null": "a nil slice is no items",
+      "protocol/a-listed-item-that-is-an-array": "an item is a struct",
+      "protocol/a-listed-item-that-is-null": "an item is a struct",
+      "protocol/a-keyed-item-that-is-a-string": "an item is a struct",
+      "protocol/a-keyed-item-with-another-id": "items are listed, not keyed",
+      "protocol/a-listed-item-without-an-id": "an ID's zero value is the empty one",
+      "protocol/an-id-that-is-a-number": "ID is a string",
+      "protocol/an-entity-without-a-label": "Label is a string, and an empty label is allowed",
+      "protocol/a-field-an-extraction-has-not": "Extraction is a struct",
+      "protocol/missing-inputs-that-are-not-an-array-are-left-for-the-runner": "MissingInputs is a []string",
+      "protocol/missing-inputs-that-are-not-all-strings-are-left-for-the-runner": "MissingInputs is a []string"
+    },
+    "rust": {
+      "protocol/items-that-are-a-string": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
+      "protocol/items-that-are-a-number": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
+      "protocol/items-that-are-null": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
+      "protocol/a-listed-item-that-is-an-array": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
+      "protocol/a-listed-item-that-is-null": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
+      "protocol/a-keyed-item-that-is-a-string": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
+      "protocol/a-listed-item-without-an-id": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
+      "protocol/a-keyed-item-with-another-id": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
+      "protocol/an-id-that-is-a-number": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
+      "protocol/an-empty-id": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
+      "protocol/an-entity-without-a-label": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
+      "protocol/a-relationship-without-an-end": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
+      "protocol/an-id-shared-by-an-entity-and-a-relationship": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
+      "protocol/a-schema-that-is-not-a-domain-schema": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
+      "protocol/a-field-an-extraction-has-not": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
+      "protocol/items-keyed-or-listed-in-order-of-id": "The Rust SDK writes items in the order its extractor gives them, and the Engine sorts them",
+      "protocol/ids-in-utf-16-code-unit-order": "The Rust SDK writes items in the order its extractor gives them, and the Engine sorts them",
+      "protocol/no-root-in-git-objects-mode": "The Rust SDK opens the revision's Git objects when it reads the request, so a request that names none fails then",
+      "protocol/a-warning-without-a-message": "A Rust Diagnostic always has a message, so Context::warn has nothing to refuse"
+    }
+  }
+}

@@ -1,1 +1,1 @@
-Path must stay within the repository: ../schema.prisma
+The anchor "../schema.prisma" isn't within the project; name it relative to the project

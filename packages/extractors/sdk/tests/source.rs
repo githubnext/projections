@@ -301,7 +301,7 @@ fn a_subject_none_of_whose_anchors_exists_is_absent() {
     let error = cx.finish(items).unwrap_err().to_string();
     assert_eq!(
         error,
-        "t found none of its subject (.github/workflows/ci.yml, deploy/*.yaml) but returned items; return none when its subject is absent"
+        "None of the extractor's subject exists at the revision (.github/workflows/ci.yml, deploy/*.yaml), but its extraction has items; return none when its subject is absent"
     );
 }
 

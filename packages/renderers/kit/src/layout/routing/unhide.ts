@@ -2,7 +2,7 @@
 import {routeRadius} from '../../routes/s-bend.js'
 import {trackSpacing} from '../../routes/tracks.js'
 import {courseIndex} from '../../routes/courses.js'
-import type {RoutingContext, Segment} from './context.js'
+import {routing, type RoutingContext, type RoutingGeometry, type RoutingState, type Segment} from './context.js'
 import {build} from './build.js'
 import {drawnAs} from './keys.js'
 import {acceptance, accepts} from './objective.js'
@@ -15,8 +15,9 @@ import {positionTolerance, unhideAttempts} from '../../constants.js'
  * again with every other route in place. It crosses routes drawn differently if it must, as a hidden line is worse than
  * any crossing, and never comes to lie on a third route drawn differently. Each route is moved at most once.
  */
-export function unhide(ctx: RoutingContext): void {
-  const all = ctx.all().filter(segment => !!segment.route)
+export function unhide(geometry: RoutingGeometry, state: RoutingState): RoutingState {
+  const ctx = routing(geometry, state)
+  const all = ctx.state.all().filter(segment => !!segment.route)
   const index = courseIndex<Segment>(drawnAs)
   for (const segment of all) index.set(segment, segment.route ?? [])
   const tried = new Set<Segment>()
@@ -29,7 +30,7 @@ export function unhide(ctx: RoutingContext): void {
       },
     })
   for (const a of all) {
-    if (!ctx.polishing()) return
+    if (!ctx.state.polishing()) return state
     for (const b of index.along(a)) {
       for (const segment of [b, a]) {
         if (tried.has(segment)) continue
@@ -39,6 +40,7 @@ export function unhide(ctx: RoutingContext): void {
       }
     }
   }
+  return state
 }
 
 /** Moves a segment's run along its band, nearest places first, to the first where `clear` holds; whether it moved. */
@@ -70,14 +72,14 @@ function moveOff(ctx: RoutingContext, segment: Segment, clear: () => boolean): b
  */
 function reroute(ctx: RoutingContext, segment: Segment, clear: () => boolean): boolean {
   const saved = segment.drawn
-  const corridor = ctx.corridors.get(segment)
-  ctx.corridors.delete(segment)
+  const corridor = ctx.state.corridors.get(segment)
+  ctx.state.corridors.delete(segment)
   build(ctx, segment)
   if (clear()) return true
   // The route drawn before, leaving where the new one does.
   const now = segment.drawn
   if (now) segment.drawn = {...saved, route: saved?.route ?? now.route, ...(now.start ? {start: now.start} : {})}
-  if (corridor) ctx.corridors.set(segment, corridor)
+  if (corridor) ctx.state.corridors.set(segment, corridor)
   clear()
   return false
 }

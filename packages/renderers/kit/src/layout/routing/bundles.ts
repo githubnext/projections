@@ -28,7 +28,7 @@ export function separateBundles(ctx: RoutingContext, all: readonly Segment[], ru
   const lowest = Math.max(...group.map(segment => along(segment.start) + segment.band![0] + routeRadius))
   const highest = Math.min(...group.map(segment => along(segment.start) + segment.band![1] - routeRadius))
   const need = (bundles.size - 1) * trackSpacing
-  ctx.crowding = Math.max(ctx.crowding, need - (highest - lowest))
+  ctx.state.crowding = Math.max(ctx.state.crowding, need - (highest - lowest))
   // A bundle heading one way crosses the other's first leg unless the later-leaving one turns first.
   const key = (bundle: Segment[]) => {
     const run = runs.get(bundle[0]!)!

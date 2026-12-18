@@ -3,9 +3,11 @@
 Status: **adopted** for `api/v0`. Implemented by the
 [`api-compatibility` comparator](../../packages/comparators/api-compatibility),
 the `contract` facts produced by `dotnet-public-api`, `typescript-public-api`,
-`rust-public-api`, `go-public-api`, `graphql-schema` and `swift-public-api`
+`rust-public-api`, `go-public-api`, `graphql-schema`, `swift-public-api`
 (Swift's language-specific rules aren't modeled yet, so its changes use the
-shared rules), and the [`api` renderer](../../packages/renderers/api).
+shared rules) and `mcp-server` (an MCP server's surface; see
+[MCP](#mcp-calls-by-name)), and the
+[`api` renderer](../../packages/renderers/api).
 
 When reviewing an API projection, there is one question you want answered first:
 **does this change break anyone using the API?** This document explains where
@@ -527,6 +529,14 @@ argument's or input field's, when it only becomes nullable. Not reproduced:
 graphql-js's check of whether a changed default is equal after coercion (two
 defaults written differently are a change), and anything that needs the server,
 such as what an applied directive does.
+
+## MCP: calls by name
+
+An MCP server's surface (`mcp-server`) has no official rules: a client calls its
+tools and prompts by name, so the `mcp` rules compare parameters by name and
+their JSON Schema types by assignability, as TypeScript's rules do. The facts
+and every rule are in
+[API compatibility: MCP servers](api-compatibility-mcp.md).
 
 ## Renderer
 

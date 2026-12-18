@@ -4,7 +4,7 @@ import {routeRadius} from '../../routes/s-bend.js'
 import {routeCrossings, routesCross} from '../../routes/crossings.js'
 import {trackSpacing} from '../../routes/tracks.js'
 import type {Point} from '../../edge-arrows.js'
-import type {RoutingContext, Segment} from './context.js'
+import {routing, type RoutingContext, type RoutingGeometry, type RoutingState, type Segment} from './context.js'
 import {replan} from './segment.js'
 import {build} from './build.js'
 import {keepsPort} from './kept-ports.js'
@@ -12,9 +12,10 @@ import {acceptance, accepts} from './objective.js'
 import {assign, byLeaving} from './ports.js'
 import {swapTrunks} from './trunk-swaps.js'
 
-export function untangleConverging(ctx: RoutingContext): void {
-  for (const [target, list] of ctx.incoming) {
-    if (!ctx.polishing()) return
+export function untangleConverging(geometry: RoutingGeometry, state: RoutingState): RoutingState {
+  const ctx = routing(geometry, state)
+  for (const [target, list] of ctx.state.incoming) {
+    if (!ctx.state.polishing()) return state
     if (list.length < 2) continue
     // Ports in the order the routes come from (where they leave their sources), as `assign` placed them first.
     const ordered = byLeaving(ctx, list)
@@ -27,7 +28,7 @@ export function untangleConverging(ctx: RoutingContext): void {
       for (let i = 0; i < ordered.length; i++) {
         // Once the staggers are spent, only neighbouring ports can change places: farther pairs need no test.
         for (let j = i + 1; j < (staggers > 0 ? ordered.length : Math.min(ordered.length, i + 2)); j++) {
-          if (!ctx.polishing()) return
+          if (!ctx.state.polishing()) return state
           const [a, b] = [ordered[i], ordered[j]]
           if (!a || !b || !crosses(a, b)) continue
           // Keep the order they come from: turn one before the other, or route one another way.
@@ -54,6 +55,7 @@ export function untangleConverging(ctx: RoutingContext): void {
       if (!changed) break
     }
   }
+  return state
 }
 
 /** The points two routes into one card may meet at without crossing: their ports, and a source they share. */
@@ -75,7 +77,7 @@ function crossings(a: Segment, b: Segment): number {
 /** One route's turns moved early or late in its band, keeping the widest turns the band allows, then tighter ones. */
 function stagger(ctx: RoutingContext, a: Segment, b: Segment): boolean {
   // A move that untangles the pair but crosses another route sharing an end with either is no move.
-  const others = () => ctx.crossingsOf(a) + ctx.crossingsOf(b) - 2 * Number(crosses(a, b))
+  const others = () => ctx.state.crossingsOf(a) + ctx.state.crossingsOf(b) - 2 * Number(crosses(a, b))
   const before = {converging: others()}
   // Ports given up (see `keepsPort`): each hides a line.
   const portsLost = () => [a, b].filter(segment => !keepsPort(ctx, segment)).length
@@ -126,11 +128,11 @@ function shift(ctx: RoutingContext, segment: Segment, other: Segment, fixed: () 
  */
 function recorridor(ctx: RoutingContext, segment: Segment, fixed: () => boolean): boolean {
   if (segment.band || segment.around || !ctx.cards.has(segment.to)) return false
-  const saved = {route: segment.route, corridor: ctx.corridors.get(segment)}
-  ctx.corridors.delete(segment)
+  const saved = {route: segment.route, corridor: ctx.state.corridors.get(segment)}
+  ctx.state.corridors.delete(segment)
   build(ctx, segment)
   if (fixed()) return true
   if (saved.route && segment.drawn) segment.drawn = {...segment.drawn, route: saved.route}
-  if (saved.corridor) ctx.corridors.set(segment, saved.corridor)
+  if (saved.corridor) ctx.state.corridors.set(segment, saved.corridor)
   return false
 }

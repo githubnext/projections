@@ -34,6 +34,7 @@ mod jpa;
 mod kubernetes;
 mod laravel;
 mod lockfiles;
+mod mcp;
 mod named;
 mod needs;
 mod nestjs;

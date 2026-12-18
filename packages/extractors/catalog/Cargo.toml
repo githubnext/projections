@@ -60,6 +60,8 @@ projections-extractor-terraform-infrastructure = { path = "../terraform-infrastr
 projections-extractor-terraform-modules = { path = "../terraform-modules" }
 projections-extractor-tetragon-policies = { path = "../tetragon-policies" }
 projections-extractor-command-output = { path = "../command-output" }
+projections-extractor-mcp = { path = "../mcp" }
+projections-extractor-mcp-server = { path = "../mcp-server" }
 projections-extractor-xcode-modules = { path = "../xcode-modules" }
 projections-extractor-typescript-public-api = { path = "../typescript-public-api" }
 projections-extractor-workspace-dependencies = { path = "../workspace-dependencies" }

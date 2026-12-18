@@ -41,6 +41,15 @@
       "comparator": "../../comparators/api-compatibility/api-compatibility.comparator.yaml"
     },
     {
+      "id": "mcp-notes-compatibility",
+      "title": "Notes MCP server 1.1",
+      "group": "Compatibility",
+      "description": "An MCP server's surface, listed by starting it: a tool is added and one removed, one tool's input becomes required and another gains an optional one, and a prompt and a resource are reworded. Each table shows its rows' changes inline, with each definition's estimated tokens, and the MCP rules classify every change for a client that calls the server.",
+      "before": "fixtures/mcp-before.json",
+      "after": "fixtures/mcp-after.json",
+      "comparator": "../../comparators/api-compatibility/api-compatibility.comparator.yaml"
+    },
+    {
       "id": "python-ledgerkit-release",
       "title": "Ledger kit 2.0 (Python)",
       "description": "The python-public-api extraction of a src-layout package, parsed without importing it: Ledger's constructor gains a keyword-only strict flag and makes name positional-only, post gains an overload, label gains a setter and an async sync method arrives; open_ledger gains a Literal mode, *readers and **options, merge is removed, the Entry dataclass trades note for keyword-only tags and memo after KW_ONLY, Kind gains a member, MAX_ENTRIES doubles, and the formats package re-exports a new JSON writer and its TypedDict options.",

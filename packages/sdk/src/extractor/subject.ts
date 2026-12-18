@@ -1,7 +1,7 @@
 // What an extractor found of its subject, what the projection describes (a workflow, a manifest, a schema file):
 // `request.subjectExists()` and `request.subjectMatches()` record each anchor they check, and `extraction()` reports
 // the result as `presence` and `missingInputs`. The Python module and the Rust SDK (`Context::subject_exists`) do the
-// same, and packages/schemas/fixtures/extractor-helpers.json holds the helpers to it.
+// same, and packages/schemas/fixtures/sdk/protocol.json holds the helpers to it.
 import {AsyncLocalStorage} from 'node:async_hooks'
 import {quoted, say} from './messages.ts'
 

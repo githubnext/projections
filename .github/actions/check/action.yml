@@ -146,6 +146,8 @@ runs:
           npm test -- --except packages/cli
           (cd packages/cli && node --test test/*.test.mjs)
           npm run test:go
+          # Every extractor SDK against the shared conformance cases (.sdks/, docs/contracts/extractors.md#conformance).
+          npm run test:sdk-conformance
         fi
         # The opt-in native tool suites (packages/cli/tests/native_tools/) run once, with the Rust tests.
         if [ "$PROJECTIONS_CHECK_NATIVE" = true ]; then

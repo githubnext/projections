@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Extractor SDK conformance gaps (internal)",
+  "description": "Generated from packages/schemas/src/repository; internal and unversioned, never published. Validates packages/schemas/fixtures/sdk/gaps.json (see .dollarlint.toml).",
+  "type": "object",
+  "required": ["version", "description", "ceiling", "gaps"],
+  "properties": {
+    "version": {"type": "number", "const": 0},
+    "description": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "ceiling": {"type": "integer", "minimum": 0},
+    "gaps": {
+      "type": "object",
+      "properties": {
+        "typescript": {
+          "type": "object",
+          "propertyNames": {"pattern": "^[a-z-]+/[a-z0-9-]+$"},
+          "additionalProperties": {"type": "string", "minLength": 1, "pattern": "\\S"}
+        },
+        "python": {
+          "type": "object",
+          "propertyNames": {"pattern": "^[a-z-]+/[a-z0-9-]+$"},
+          "additionalProperties": {"type": "string", "minLength": 1, "pattern": "\\S"}
+        },
+        "rust": {
+          "type": "object",
+          "propertyNames": {"pattern": "^[a-z-]+/[a-z0-9-]+$"},
+          "additionalProperties": {"type": "string", "minLength": 1, "pattern": "\\S"}
+        },
+        "go": {
+          "type": "object",
+          "propertyNames": {"pattern": "^[a-z-]+/[a-z0-9-]+$"},
+          "additionalProperties": {"type": "string", "minLength": 1, "pattern": "\\S"}
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

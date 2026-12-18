@@ -1,0 +1,90 @@
+{
+  "version": 0,
+  "description": "The round-trip family of the extractor SDK conformance suite: a request or an extraction that uses every property the published schemas give it, which an SDK decodes into its types (Go's Request and Extraction, the Rust SDK's schema module, the TypeScript SDK's Request, the Python module's dicts) and encodes again. The value it writes must equal the one it read, so no SDK drops or renames a field. A runner adds new fields here when the schemas do.",
+  "cases": [
+    {
+      "id": "a-request-in-place-with-every-field",
+      "message": "request",
+      "value": {
+        "protocolVersion": 0,
+        "projection": {"id": "flags", "definition": {"id": "flags", "inputs": {"file": "flags.yaml", "limit": 3}, "tokens": {"estimator": "1"}}},
+        "repository": {
+          "mode": "in-place",
+          "root": "/repo",
+          "revision": {"kind": "working-tree", "ref": "HEAD", "commit": "0123456789abcdef0123456789abcdef01234567", "dirty": true},
+          "project": "services/api",
+          "checkout": "/repo",
+          "scope": ["services/api", "shared"],
+          "buildOutputs": ["services/api/dist/app.js"],
+          "files": {"file": "/tmp/projections/files.json"}
+        },
+        "capabilities": {"trusted": true, "network": false},
+        "upstream": {
+          "crates": {
+            "protocolVersion": 0,
+            "schema": "graph/v0",
+            "entities": [{"id": "crate:a", "kind": "crate", "label": "a"}],
+            "relationships": []
+          }
+        },
+        "generations": {"file": "/tmp/projections/generations.jsonl"},
+        "cache": {"directory": "/tmp/projections/cache/flags"}
+      }
+    },
+    {
+      "id": "a-request-as-git-objects",
+      "message": "request",
+      "value": {
+        "protocolVersion": 0,
+        "projection": {"id": "flags", "definition": {"id": "flags"}},
+        "repository": {
+          "mode": "git-objects",
+          "git": {"directory": "/repo/.git", "tree": "89abcdef0123456789abcdef0123456789abcdef"},
+          "revision": {"kind": "commit", "ref": "main", "commit": "0123456789abcdef0123456789abcdef01234567", "dirty": false}
+        },
+        "capabilities": {"trusted": false, "network": false}
+      }
+    },
+    {
+      "id": "an-extraction-with-every-field",
+      "message": "extraction",
+      "value": {
+        "protocolVersion": 0,
+        "schema": "database/v0",
+        "vocabularies": ["dependency-injection/v0"],
+        "entities": [
+          {
+            "id": "column:users.id",
+            "kind": "column",
+            "label": "id",
+            "data": {"type": "int", "nested": {"list": [1, 2.5, "three", null, true]}},
+            "previousIds": ["column:user.id"],
+            "evidence": [{"kind": "file", "source": "schema.prisma", "location": {"line": 3, "column": 5}}],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "references:orders->users",
+            "kind": "references",
+            "from": "table:orders",
+            "to": "table:users",
+            "label": "owner",
+            "data": {"columns": ["user_id"]},
+            "previousIds": ["references:order->user"],
+            "evidence": [{"kind": "file", "source": "schema.prisma"}],
+            "confidence": "derived"
+          }
+        ],
+        "volatile": [
+          {"collection": "entities", "kinds": ["column"], "path": "/data/rows", "tolerance": {"absolute": 2, "relative": 0.1}},
+          {"path": "/data/latency", "tolerance": {"spread": "/data/deviation", "factor": 3}},
+          {"collection": "relationships", "path": "/data/summary", "generated": true, "basis": "/data/basis"}
+        ],
+        "missingInputs": ["schema.sql"],
+        "presence": "present",
+        "metadata": {"generator": "prisma", "count": 1}
+      }
+    }
+  ]
+}

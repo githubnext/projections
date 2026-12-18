@@ -152,6 +152,7 @@ registry!(
     projections_extractor_renderer_scenarios => STATIC_TIMEOUT_MS,
     projections_extractor_scip_file_references => 180_000,
     projections_extractor_command_output => 180_000,
+    projections_extractor_mcp_server => 180_000,
 );
 
 /// The data attributes that hold only versions, by built-in extractor: written into its template as
@@ -226,6 +227,7 @@ pub const NOUNS: &[(&str, (&str, &str))] = &[
     ("typescript-public-api", ("API", "APIs")),
     ("openapi-spec", ("API", "APIs")),
     ("graphql-schema", ("API", "APIs")),
+    ("mcp-server", ("MCP server", "MCP servers")),
     ("phoenix-routes", ("route", "routes")),
     ("rails-routes", ("route", "routes")),
 ];
@@ -245,7 +247,13 @@ pub const COMPARATORS: &[(&str, &str)] = &[
     ("graphql-schema", "api-compatibility"),
     ("rust-public-api", "api-compatibility"),
     ("typescript-public-api", "api-compatibility"),
+    // Its `mcp` rules: a removed tool or a newly required input breaks a client.
+    ("mcp-server", "api-compatibility"),
 ];
+
+/// The token estimator each extractor that estimates tokens writes into its template (`tokens.estimator`), so the
+/// definition explore proposes names the version its estimates are pinned to.
+pub const TOKEN_ESTIMATORS: &[(&str, &str)] = &[("mcp-server", projections_extractor_mcp::TOKEN_ESTIMATOR)];
 
 fn template(descriptor: &Descriptor) -> Value {
     let mut template = json!({"id":descriptor.id,"title":descriptor.title,"extractor":descriptor.id,"renderer":descriptor.renderer});
@@ -260,6 +268,9 @@ fn template(descriptor: &Descriptor) -> Value {
     }
     if let Some((_, comparator)) = COMPARATORS.iter().find(|(id, _)| *id == descriptor.id) {
         template["comparator"] = json!(comparator);
+    }
+    if let Some((_, estimator)) = TOKEN_ESTIMATORS.iter().find(|(id, _)| *id == descriptor.id) {
+        template["tokens"] = json!({"estimator": estimator});
     }
     template
 }
@@ -391,6 +402,8 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("efcore-schema", Packages::Of(&[Ecosystem::DotNet])),
     ("go-public-api", Packages::Of(&[Ecosystem::Go])),
     ("go-request-flows", Packages::Of(&[Ecosystem::Go])),
+    // A server in any language, which runs with its installed packages.
+    ("mcp-server", Packages::Any),
     ("effect-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nestjs-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nuget-dependencies", Packages::Of(&[Ecosystem::DotNet])),
@@ -484,6 +497,7 @@ pub fn programs(definition: &Value) -> Vec<projections_extractor_sdk::Program> {
         Some(projections_extractor_nestjs_di::ID) => projections_extractor_nestjs_di::programs,
         Some(projections_extractor_spring_di::ID) => projections_extractor_spring_di::programs,
         Some(projections_extractor_command_output::ID) => projections_extractor_command_output::programs,
+        Some(projections_extractor_mcp_server::ID) => projections_extractor_mcp_server::programs,
         _ => return Vec::new(),
     };
     programs(inputs)

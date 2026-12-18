@@ -4,7 +4,7 @@
 
 pub mod apart;
 mod context;
-mod contract;
+pub mod contract;
 pub mod database;
 /// CEL hooks: single expressions over one item, the second tier of a built-in's conventions
 /// (docs/contracts/conventions.md), on the rules interpreter that runs comparator files, linked natively. They read only
@@ -20,6 +20,7 @@ mod process;
 pub mod redaction;
 pub mod relevance;
 mod report;
+mod say;
 pub mod schema;
 mod source;
 #[cfg(feature = "testing")]

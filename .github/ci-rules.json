@@ -27,7 +27,9 @@
         ".cargo/**",
         ".config/nextest.toml",
         "tools/cli/**",
-        "tools/scripts/**"
+        "tools/scripts/**",
+        "tools/sdkgen/**",
+        ".sdks/**"
       ],
       "class": "full"
     },

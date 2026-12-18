@@ -1,0 +1,1 @@
+mcp-server needs inputs.command (the server's argv) or inputs.configuration ({"file": ".vscode/mcp.json", "server": "<name>"})

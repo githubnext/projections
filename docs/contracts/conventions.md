@@ -22,9 +22,10 @@ that outgrows a convention moves it into code without changing what is drawn.
 
 Built-ins adopt conventions one at a time. These read them:
 
-| Built-in                                                   | Sections | Notes                                                                   |
-| ---------------------------------------------------------- | -------- | ----------------------------------------------------------------------- |
-| [`prisma-schema`](../builtins/extractors/prisma-schema.md) | `fields` | Documentation tags (`/// @pii`); no `naming`, since Prisma applies none |
+| Built-in                                                   | Sections | Notes                                                                         |
+| ---------------------------------------------------------- | -------- | ----------------------------------------------------------------------------- |
+| [`prisma-schema`](../builtins/extractors/prisma-schema.md) | `fields` | Documentation tags (`/// @pii`); no `naming`, since Prisma applies none       |
+| [`go-orm-schema`](../builtins/extractors/go-orm-schema.md) | `naming` | `tables` only: the tables xorm or GORM names, not those a `TableName()` names |
 
 A built-in that reads no conventions rejects `inputs.conventions` when its
 definition loads.
@@ -47,7 +48,7 @@ The schema is published at
 `https://schemas.projections.githubnext.com/conventions/v0.json`
 ([reference](../reference/schemas/conventions.md)). Its root is the union of the
 sections. A built-in that adopts conventions adds its own sections as a `$defs`
-entry named for it (`prismaSchema`), which the
+entry named for it (`prismaSchema`, `goOrmSchema`), which the
 [definition schema](../reference/schemas/definition.md) applies to a definition
 that names the built-in, so an editor completes and checks them.
 

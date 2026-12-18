@@ -151,6 +151,14 @@ cases:
           summary: 'Breaking: `old` was removed.'
     snapshot: snapshots/graphql-by-hand.json
 
+  - name: MCP changes are judged as a client calls the server (the mcp-server fixture server)
+    before: ../../renderers/api/fixtures/mcp-before.json
+    after: ../../renderers/api/fixtures/mcp-after.json
+    expect:
+      metadata: {compatibility: {ecosystem: mcp, counts: {breaking: 2, additive: 3, compatible: 1, unknown: 0}}}
+      changes: [{id: 'tool:get_note', summary: 'Breaking: Input `format` is now required; calls without it fail.'}]
+    snapshot: snapshots/mcp.json
+
   - name: without an ecosystem, only the shared rules apply
     before: ../../renderers/api/fixtures/http-client-v1.json
     after: ../../renderers/api/fixtures/http-client-v2.json
@@ -521,3 +529,12 @@ cases:
           summary: 'Unknown: The declaration changed, and it has no contract facts to classify the change.'
         - id: rust:kit::stop
           summary: 'Unknown: The declaration changed, and it has no contract facts to classify the change.'
+
+  - name: MCP inputs are compared by name, their types by assignability
+    # Inputs are a JSON object, so reordering them changes nothing; an integer is a number.
+    before: fixtures/mcp-rules-before.json
+    after: fixtures/mcp-rules-after.json
+    expect:
+      metadata: {compatibility: {ecosystem: mcp, counts: {breaking: 8, additive: 8, compatible: 8, unknown: 7}}}
+      changes: [{id: 'tool:search', summary: 'Additive: Input `limit` now also accepts `number`.'}]
+    snapshot: snapshots/mcp-rules.json

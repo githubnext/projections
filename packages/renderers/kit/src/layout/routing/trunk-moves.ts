@@ -111,7 +111,7 @@ export function moveTrunksOff(ctx: RoutingContext, all: readonly Segment[], runs
     // line is worse than any crossing, which leaves both in sight).
     const moved = search(position => !close(position), false) || (close(now, true) && search(position => !close(position, true), true))
     // No room to move off: the gap must grow by a track.
-    if (!moved) ctx.crowding = Math.max(ctx.crowding, trackSpacing)
+    if (!moved) ctx.state.crowding = Math.max(ctx.state.crowding, trackSpacing)
   }
 }
 

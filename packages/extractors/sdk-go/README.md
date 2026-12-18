@@ -137,13 +137,13 @@ a request from another protocol version fails with a message saying so.
 
 ## Development
 
-`go test ./...` in this directory runs its tests, which include the cases the
-TypeScript and Python helpers share
-([`extractor-helpers.json`](../../schemas/fixtures/extractor-helpers.json)) and
-checks that its types match the JSON Schemas. Its constants, shared messages and
-protocol types (`contract.go`, `protocol.go`) are generated from the SDK
-contract and the schemas by `tools/sdkgen`; their methods are written by hand
-beside them. From the repository's root,
+`go test ./...` in this directory runs its tests. The cases every SDK shares run
+through its conformance driver (`internal/conformance`) with
+`npm run tools -- test sdk-conformance`; see
+[conformance](../../../docs/contracts/extractors.md#conformance). Its constants,
+shared messages and protocol types (`contract.go`, `protocol.go`) are generated
+from the SDK contract and the schemas by `tools/sdkgen`; their methods are
+written by hand beside them. From the repository's root,
 `npm run tools -- test packages/extractors/sdk-go` does the same and
 `npm run tools -- check --only go` runs gofmt and go vet.
 

@@ -1,0 +1,107 @@
+//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's conventions composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its passes are the
+//! example the README's "Extending" section shows. It starts the `mcp-server` built-in's fixture server with Node.
+
+use projections_extractor_mcp::{PASS_ENTITIES, PASS_LIST, Pass, Passes, defaults, extract};
+use projections_extractor_sdk::testing;
+use serde_json::{Map, Value, json};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+/// The team's client asks a person before it runs a destructive tool, so those tools aren't offered to a model unasked:
+/// they aren't part of the surface the team reviews.
+fn offered() -> Pass {
+    Pass::new("offered", |results| {
+        results.surface.tools.retain(|tool| tool["annotations"]["destructiveHint"] != true);
+        Ok(())
+    })
+}
+
+/// The team holds each definition to a budget of estimated tokens, and each declaration says whether it fits.
+fn budget() -> Pass {
+    Pass::new("budget", |results| {
+        for entity in &mut results.entities {
+            let estimate = entity["data"]["tokens"]["estimate"].as_u64().unwrap_or_default();
+            entity["data"]["budget"] = json!(if estimate > 120 { "over" } else { "within" });
+        }
+        Ok(())
+    })
+}
+
+/// The conventions on top of the built-in.
+fn compose() -> Passes {
+    defaults().after(PASS_LIST, [offered()]).after(PASS_ENTITIES, [budget()])
+}
+
+/// The fixture server's After revision.
+fn server() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../mcp-server/tests/fixtures/notes/after")
+        .canonicalize()
+        .unwrap()
+}
+
+/// The extraction `passes` make of the fixture server, started as its configuration says, trusted or not.
+fn collect_with(passes: Passes, trusted: bool) -> anyhow::Result<Value> {
+    let definition = json!({"id": "notes", "extractor": "mcp-server",
+        "inputs": {"configuration": {"file": ".vscode/mcp.json", "server": "notes"}}});
+    let root = server();
+    let cx = if trusted {
+        testing::trusted(&root, definition)
+    } else {
+        testing::context(&root, definition)
+    };
+    let cx = cx.with_environment(BTreeMap::from([("PATH".to_owned(), std::env::var("PATH").unwrap_or_default())]));
+    testing::extract(&cx, |cx| extract(cx, passes))
+}
+
+fn collect(passes: Passes) -> anyhow::Result<Value> {
+    collect_with(passes, true)
+}
+
+fn by_id(extraction: &Value) -> Map<String, Value> {
+    extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entity| (entity["id"].as_str().unwrap().to_owned(), entity.clone()))
+        .collect()
+}
+
+#[test]
+fn a_teams_conventions_compose_on_the_built_in() {
+    let built_in = collect(defaults()).unwrap();
+    let extended = collect(compose()).unwrap();
+    let (before, after) = (by_id(&built_in), by_id(&extended));
+
+    // The destructive tool isn't offered, and each declaration says whether it fits the budget.
+    assert!(before.contains_key("tool:delete_note") && !after.contains_key("tool:delete_note"));
+    assert_eq!(after["tool:search_notes"]["data"]["budget"], "over");
+    assert_eq!(after["resource:notes://index"]["data"]["budget"], "within");
+
+    // Everything else is the built-in's, as it draws it, but for the budgets.
+    assert_eq!(after.len(), before.len() - 1);
+    for (id, entity) in &after {
+        let mut drawn = entity.clone();
+        drawn["data"].as_object_mut().unwrap().remove("budget").unwrap();
+        assert_eq!(Some(&drawn), before.get(id), "{id}");
+    }
+    assert_eq!(extended["metadata"], built_in["metadata"]);
+    assert_eq!(extended["presence"], built_in["presence"]);
+}
+
+#[test]
+fn the_server_starts_only_when_trusted() {
+    let error = format!("{:#}", collect_with(defaults(), false).unwrap_err());
+    assert!(error.contains("pass --trust"), "{error}");
+}
+
+#[test]
+fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
+    // Before any pass runs: untrusted, listing would fail first.
+    let error = format!("{:#}", collect_with(defaults().after("tokens", [budget()]), false).unwrap_err());
+    assert!(
+        error.contains("a pass after `tokens`") && error.contains("launch, list, entities"),
+        "{error}"
+    );
+}

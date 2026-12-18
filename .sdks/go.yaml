@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../packages/schemas/internal/sdks.json
+# The Go extractor SDK (docs/contracts/extractors.md#conformance).
+language: go
+title: Go
+root: packages/extractors/sdk-go
+packages: [packages/extractors/sdk-go/extractor]
+published: github.com/githubnext/projections/packages/extractors/sdk-go
+manifest: packages/extractors/sdk-go/go.mod
+driver:
+  build: {argv: [go, build, -o, '{out}/conformance', ./internal/conformance], cwd: packages/extractors/sdk-go}
+  run: {argv: ['{out}/conformance']}
+tiers: [core, generated-values, tokens]

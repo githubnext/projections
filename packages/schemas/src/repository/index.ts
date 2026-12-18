@@ -63,9 +63,9 @@ export const repositorySchemas: RepositorySchema[] = [
     schema: fixtures.ConformanceSchema,
   },
   {
-    name: 'extractor-helpers',
-    title: 'Extractor helper cases',
-    files: 'packages/schemas/fixtures/extractor-helpers.json',
+    name: 'sdk-protocol',
+    title: 'Extractor SDK protocol cases',
+    files: 'packages/schemas/fixtures/sdk/protocol.json',
     schema: fixtures.ExtractorHelpersSchema,
   },
   {
@@ -91,6 +91,19 @@ export const repositorySchemas: RepositorySchema[] = [
     title: 'Token estimate cases',
     files: 'packages/schemas/fixtures/token-estimates.json',
     schema: fixtures.TokenEstimatesSchema,
+  },
+  {name: 'sdks', title: 'Extractor SDKs', files: '.sdks/*.yaml', schema: tooling.SdkSchema},
+  {
+    name: 'sdk-round-trip',
+    title: 'Extractor SDK round-trip cases',
+    files: 'packages/schemas/fixtures/sdk/round-trip.json',
+    schema: fixtures.SdkRoundTripSchema,
+  },
+  {
+    name: 'sdk-gaps',
+    title: 'Extractor SDK conformance gaps',
+    files: 'packages/schemas/fixtures/sdk/gaps.json',
+    schema: fixtures.SdkGapsSchema,
   },
   {
     name: 'sdk-contract',

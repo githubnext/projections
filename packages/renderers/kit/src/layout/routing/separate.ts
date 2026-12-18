@@ -1,7 +1,7 @@
 // Separating parallel runs: routes leaving one port turn together, and runs sharing a gap take separate tracks.
 import {routeRadius} from '../../routes/s-bend.js'
 import {trackSpacing} from '../../routes/tracks.js'
-import type {RoutingContext, Segment} from './context.js'
+import {routing, type RoutingContext, type RoutingGeometry, type RoutingState, type Segment} from './context.js'
 import {moveRun, turnOf, type Run} from './runs.js'
 import {separateBundles} from './bundles.js'
 import {moveTrunksOff} from './trunk-moves.js'
@@ -12,9 +12,10 @@ import {positionTolerance, runJogLeast} from '../../constants.js'
  * Crossing runs that would lie on one another in a shared gap take separate tracks, in the order that crosses
  * least; runs already moved (a track, or a turn early or late) are taken where they are now.
  */
-export function separateRuns(ctx: RoutingContext): void {
+export function separateRuns(geometry: RoutingGeometry, state: RoutingState): RoutingState {
+  const ctx = routing(geometry, state)
   const {along, across} = ctx
-  const all = ctx.all()
+  const all = ctx.state.all()
   alignTrunks(ctx, all)
   // Crossing runs that would lie on one another in a shared gap take separate tracks, in the order that crosses least.
   const runs = new Map<Segment, Run>()
@@ -32,6 +33,7 @@ export function separateRuns(ctx: RoutingContext): void {
   }
   for (const group of overlappingClusters(ctx, runs)) separateBundles(ctx, all, runs, group)
   moveTrunksOff(ctx, all, runs)
+  return state
 }
 
 /** Routes leaving one port the same way turn together, as one trunk: at the earliest of their runs. */

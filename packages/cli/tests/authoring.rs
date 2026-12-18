@@ -1085,6 +1085,70 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
 }
 
 #[test]
+fn explore_proposes_an_mcp_server_its_configuration_starts_and_lists_its_surface_when_trusted() {
+    // A Node package that depends on the MCP SDK, and VS Code's configuration starting its committed server: the
+    // fixture server mcp-server's own tests start.
+    let repo = repository(None);
+    let root = repo.path();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/mcp-server/tests/fixtures/notes/after");
+    fs::write(
+        root.join("package.json"),
+        r#"{"name": "notes", "dependencies": {"@modelcontextprotocol/sdk": "^1.20.0"}}"#,
+    )
+    .unwrap();
+    fs::copy(fixture.join("server.mjs"), root.join("server.mjs")).unwrap();
+    fs::create_dir_all(root.join(".vscode")).unwrap();
+    fs::copy(fixture.join(".vscode/mcp.json"), root.join(".vscode/mcp.json")).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let proposed: Vec<&Value> = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|item| item["extractor"] == "mcp-server")
+        .collect();
+    assert_eq!(proposed.len(), 1, "{listed:#}");
+    let definition = &proposed[0]["definition"];
+    assert_eq!(proposed[0]["requiresTrust"], true);
+    assert_eq!(
+        definition["inputs"],
+        json!({"configuration": {"file": ".vscode/mcp.json", "server": "notes"}})
+    );
+    assert_eq!(definition["comparator"], "api-compatibility");
+    assert_eq!(definition["tokens"], json!({"estimator": "1"}));
+
+    // Untrusted, the trial doesn't start the server; trusted, it lists its tools.
+    let trial = |trust: bool| {
+        projections_cli::runtime::Runner::new(root.to_path_buf(), trust)
+            .with_executable(env!("CARGO_BIN_EXE_projections"))
+            .with_trials(vec![definition.clone()])
+            .unwrap()
+            .show("mcp-server", "HEAD", None)
+    };
+    let refused = format!("{:#}", trial(false).unwrap_err());
+    assert!(refused.contains("--trust"), "{refused}");
+    if !Command::new("node")
+        .arg("--version")
+        .output()
+        .is_ok_and(|output| output.status.success())
+    {
+        eprintln!("skipping the MCP server's trusted run: node is not on PATH");
+        return;
+    }
+    let shown = trial(true).unwrap();
+    let tools: Vec<&str> = shown["extraction"]["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["kind"] == "tool")
+        .map(|entity| entity["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(tools, ["create_note", "delete_note", "get_note", "search_notes"]);
+}
+
+#[test]
 fn explore_proposes_each_independent_prisma_schema_on_its_own() {
     // A monorepo's schema and an example app's, each with its own datasource: read together, they're one schema with
     // two datasources, which Prisma refuses.

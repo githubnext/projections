@@ -84,6 +84,32 @@ export const BuiltInsSchema = Closed({
   pending: Type.Array(BuiltIn, {uniqueItems: true}),
 })
 
+const Argv = Type.Array(Type.String({minLength: 1}), {minItems: 1})
+/** A command: its argv, run from `cwd` (repository-relative, the root by default), with `env` added. */
+const SdkCommand = Closed({
+  argv: Argv,
+  cwd: Type.Optional(RepositoryPath),
+  env: Type.Optional(Dictionary(Type.String())),
+})
+
+/**
+ * `.sdks/<language>.yaml`: an extractor SDK, as `.built-ins/` declares each built-in. Its root, packages, published
+ * name and manifest; its conformance driver (built once, then run once per case, `{out}` naming a directory the runner
+ * makes for its build, `{cargo-target}` Cargo's target directory and `{python}` the Python 3 launcher the runner finds);
+ * and the conformance tiers it implements (docs/contracts/extractors.md#conformance). The
+ * conformance runner (tools/scripts/sdk-conformance.mjs) and extractor-sdks.test.mjs read it.
+ */
+export const SdkSchema = Closed({
+  language: Type.Enum(['typescript', 'python', 'rust', 'go']),
+  title: Text,
+  root: RepositoryPath,
+  packages: Type.Array(RepositoryPath, {minItems: 1, description: "The directories of the SDK's public sources."}),
+  published: Type.Optional(Text),
+  manifest: Type.Optional(RepositoryPath),
+  driver: Closed({build: Type.Optional(SdkCommand), run: SdkCommand}),
+  tiers: Type.Array(Type.String({pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'}), {minItems: 1, uniqueItems: true}),
+})
+
 /** `packages/cli/clippy.toml`: the methods Clippy refuses in the CLI crate (`disallowed_methods`). */
 export const ClippySchema = Closed({
   'disallowed-methods': Type.Array(

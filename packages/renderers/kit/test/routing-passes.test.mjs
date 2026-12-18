@@ -31,7 +31,7 @@ test('ports: routes into one card enter it spread over its in face, in the order
     ]),
     'ports',
   )
-  passes.ports.run(ctx)
+  passes.ports.run(ctx, ctx.state)
   const ends = ['e1', 'e2', 'e0'].map(id => segmentOf(ctx, id).end)
   assert.deepEqual(
     ends.map(end => end.x),
@@ -42,13 +42,13 @@ test('ports: routes into one card enter it spread over its in face, in the order
 
 test('build: one S where the way is clear; past a card in the way, a route clear of it', () => {
   const clear = stateBefore(routingInput({a: [0, 0, 100, 40], t: [150, 200, 100, 40]}, [['a', 't']]), 'build')
-  passes.build.run(clear)
+  passes.build.run(clear, clear.state)
   const direct = segmentOf(clear, 'e0')
   assert.ok(direct.band, 'a direct S')
   assert.deepEqual([direct.route[0], direct.route.at(-1)], [direct.start, direct.end])
 
   const blocked = stateBefore(routingInput({a: [0, 0, 100, 40], m: [0, 150, 300, 40], t: [0, 300, 100, 40]}, [['a', 't']]), 'build')
-  passes.build.run(blocked)
+  passes.build.run(blocked, blocked.state)
   const around = segmentOf(blocked, 'e0')
   assert.equal(around.band, undefined)
   assert.ok(blocked.clear(around.route, ['a', 't']))
@@ -63,13 +63,13 @@ test('separate: runs sharing a gap take tracks apart, and a gap too short for th
   const roomy = stateBefore(routingInput(cards(), edges), 'separate')
   const [a, b] = [segmentOf(roomy, 'e0'), segmentOf(roomy, 'e1')]
   assert.equal(runAt(roomy, a), runAt(roomy, b), 'on one another before')
-  passes.separate.run(roomy)
+  passes.separate.run(roomy, roomy.state)
   assert.equal(Math.abs(runAt(roomy, a) - runAt(roomy, b)), trackSpacing)
-  assert.equal(roomy.crowding, 0)
+  assert.equal(roomy.state.crowding, 0)
 
   const short = stateBefore(routingInput(cards(105), edges), 'separate')
-  passes.separate.run(short)
-  assert.equal(short.crowding, trackSpacing)
+  passes.separate.run(short, short.state)
+  assert.equal(short.state.crowding, trackSpacing)
 })
 
 test('untangle: two routes into one card that cross no longer do', () => {
@@ -88,7 +88,7 @@ test('untangle: two routes into one card that cross no longer do', () => {
   build(ctx, a)
   build(ctx, b)
   assert.ok(cross(a, b))
-  passes.untangle.run(ctx)
+  passes.untangle.run(ctx, ctx.state)
   assert.ok(!cross(a, b))
 })
 
@@ -107,7 +107,7 @@ test('trunks: two direct routes into one card that cross trade runs', () => {
   build(ctx, a)
   build(ctx, b)
   assert.ok(cross(a, b))
-  passes.trunks.run(ctx)
+  passes.trunks.run(ctx, ctx.state)
   assert.ok(!cross(a, b))
   assert.ok(runAt(ctx, a) > runAt(ctx, b), 'the farther route turns last')
 })
@@ -126,25 +126,25 @@ test('unhide: of two routes drawn differently on one course, one moves off it', 
     build(ctx, segment)
   }
   assert.equal(hiding(a, [b]), 1)
-  passes.unhide.run(ctx)
+  passes.unhide.run(ctx, ctx.state)
   assert.equal(hiding(a, [b]), 0)
 })
 
 test('corridors: a route not through a corridor stays as it is', () => {
   const ctx = stateBefore(routingInput({a: [0, 0, 100, 40], t: [150, 200, 100, 40]}, [['a', 't']]), 'corridors')
   const route = segmentOf(ctx, 'e0').route
-  passes.corridors.run(ctx)
+  passes.corridors.run(ctx, ctx.state)
   assert.equal(segmentOf(ctx, 'e0').route, route)
 })
 
 /** Invariants every pass keeps, checked after each (see `explorePasses`). */
 const invariants = {
   'every route is drawn at finite points': ctx =>
-    ctx.all().every(segment => !segment.route || segment.route.every(point => Number.isFinite(point.x) && Number.isFinite(point.y))),
+    ctx.state.all().every(segment => !segment.route || segment.route.every(point => Number.isFinite(point.x) && Number.isFinite(point.y))),
   'a direct S keeps clear of every card but its own': ctx =>
-    ctx.all().every(segment => !segment.band || ctx.clear(segment.route, [segment.from, segment.to])),
+    ctx.state.all().every(segment => !segment.band || ctx.clear(segment.route, [segment.from, segment.to])),
   'a direct S runs from its port to its target’s': ctx =>
-    ctx.all().every(segment => !segment.band || (segment.route[0] === segment.start && segment.route.at(-1) === segment.end)),
+    ctx.state.all().every(segment => !segment.band || (segment.route[0] === segment.start && segment.route.at(-1) === segment.end)),
 }
 
 test('every pass keeps the invariants, on graphs that exercise them all', () => {
@@ -167,7 +167,7 @@ test('an invariant a pass breaks is reported with the pass that broke it', () =>
     ['a', 'ta'],
     ['b', 'tb'],
   ])
-  assert.throws(() => explorePasses(input, {'no run is moved': ctx => ctx.all().every(segment => segment.run === undefined)}), {
+  assert.throws(() => explorePasses(input, {'no run is moved': ctx => ctx.state.all().every(segment => segment.run === undefined)}), {
     message: '"no run is moved" no longer holds after step 2, the separate pass',
   })
 })

@@ -1724,7 +1724,7 @@ fn a_built_in_reading_through_the_sdk_enforces_its_scope() {
     // A read outside the declared scope fails loudly, naming the path.
     let error = format!("{:#}", runner.show("jobs", &head, None).unwrap_err());
     assert!(
-        error.contains(".github/workflows/ci.yml") && error.contains("outside its declared scope"),
+        error.contains(".github/workflows/ci.yml") && error.contains("outside the declared scope"),
         "{error}"
     );
     // A built-in's inputs imply its scope; an edit outside it is a cache hit.

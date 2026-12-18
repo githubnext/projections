@@ -80,6 +80,56 @@ The .NET SDK marks an experimental kind's class
 `[Experimental("PROJECTIONS0001")]`, so code that reads it gets a diagnostic it
 has to suppress, saying it knows.
 
+### The compatibility gate
+
+`npm run check:facts` holds stable kinds to the rules above. For each kind that
+was stable in the last release, the newest `vMAJOR.MINOR.PATCH` tag reachable
+from HEAD (release candidates don't count), it reads the kind's schema at that
+tag and compares it with this checkout's. A kind that didn't exist or was
+experimental in the release imposes nothing.
+
+The gate is conservative: it passes only what it can prove additive keyword by
+keyword, and reports any other change, naming the kind and the location of each
+problem. Stable kinds rarely change, so a maintainer can read a report that
+turns out to be harmless, but a breaking change that passed would reach every
+library built against the release. It fails on:
+
+- a property removed, or retyped: its `type` or `const` changed, an enum value
+  or null no longer allowed;
+- a newly required property;
+- a constraint added or tightened: a higher minimum, a lower maximum, a new or
+  changed `pattern`, `uniqueItems`, or `additionalProperties` turned false;
+- an `anyOf` branch removed or narrowed, paired by position (one added at the
+  end passes);
+- any change to a `oneOf`'s branches: `oneOf` rejects a value two branches
+  accept, and the gate doesn't try to prove that changed branches can't overlap;
+- an `anyOf`, `oneOf` or `$ref` added, or a `$ref` retargeted to a schema that
+  may reject more;
+- any change to a keyword the gate doesn't model, such as `allOf`, `not`, `if`,
+  `format` or `patternProperties`.
+
+Every keyword is compared as a constraint of its own, through nested properties,
+items, `additionalProperties`, `anyOf` branches and `$defs`: the keywords beside
+a `$ref` are compared as a schema of their own, and its target separately. A
+`$ref` to a schema this repository publishes (`facts/v0.json#/$defs/id`,
+`api/v0.json#/$defs/contract`) is followed into that schema as each revision has
+it, so a change to a shared definition counts against every stable kind that
+uses it. Each pair of targets is compared once, which also ends a recursive
+definition. A new kind, a new optional property (rule 1), a `$ref` or combinator
+removed and a constraint loosened pass.
+
+A stable kind can be dropped, or made experimental again, only once it is
+deprecated: its schema says `"deprecated": true` at its root (the kind generator
+can't write it yet). Before any release with facts, or with no stable kind, the
+gate passes and says so.
+
+Run it locally with `npm run check:facts`, or
+`node tools/scripts/check-facts-compatibility.mjs --base <revision>` to compare
+with another revision. `tools check` runs it when a schema or the gate changes.
+CI's checkouts are shallow and have no tags, so there the gate asks `origin` for
+its release tags and fetches the newest one at or below the checkout's release
+version alone.
+
 ## Reading facts in .NET
 
 `Facts.Read` reads a document with the kinds a library types; every other kind

@@ -90,6 +90,10 @@ function releaseFragmentsPlan(context: GateContext): Plan {
   }
 }
 
+/** Whether a change reaches the facts compatibility gate: a published schema (the schemas workspace) or the gate. */
+const touchesFacts = (affected: Affected) =>
+  affected.changed.includes('packages/schemas') || affected.unowned.some(path => path.startsWith('tools/scripts/check-facts-compatibility'))
+
 /** gofmt and go vet over each Go module, as problems; without Go, a problem in CI and a skip elsewhere. */
 function goPlan(context: GateContext): Plan {
   const modules = goModules(context)
@@ -249,6 +253,16 @@ export const gates: Gate[] = [
       'Every shipped manifest, their dependencies on each other and both lockfiles carry the release version (npm run check:versions)',
     plan: context => ({internal: () => versionProblems(context.root).map(({file, line, message}) => ({file, line, message}))}),
     fix: `${TOOLS} version <version>`,
+  },
+  {
+    name: 'facts',
+    fast: true,
+    description:
+      'Every fact kind stable in the last release changes only additively: its schema compared with the release tag’s (npm run check:facts)',
+    plan: context =>
+      context.affected && !touchesFacts(context.affected)
+        ? {skip: 'no facts schema or the gate changed'}
+        : {commands: [npm('run', '--silent', 'check:facts')]},
   },
   {
     name: 'changelog',

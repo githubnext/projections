@@ -93,6 +93,18 @@ test("the format gate runs CI's format check, whatever changed and however scope
   assert.match(scripts['check:no-test'] ?? '', /npm run format:check/u)
 })
 
+test('the facts gate runs when a published schema or the gate itself changes', () => {
+  const units = [unit('packages/schemas'), unit('app')]
+  const ci = ['npm run --silent check:facts']
+  assert.deepEqual(argvs(plan('facts', {root: '.', units})), ci)
+  assert.deepEqual(argvs(plan('facts', {root: '.', units, affected: affected(['packages/schemas'], [], ['ts'])})), ci)
+  const gate = {...affected([], [], ['ts']), unowned: ['tools/scripts/check-facts-compatibility/compare.mjs']}
+  assert.deepEqual(argvs(plan('facts', {root: '.', units, affected: gate})), ci)
+  assert.deepEqual(plan('facts', {root: '.', units, affected: affected(['app'], [], ['ts'])}), {
+    skip: 'no facts schema or the gate changed',
+  })
+})
+
 test('cargo check covers the changed crates with --fast, and their dependants with --affected', () => {
   const units = [
     unit('core', {kinds: ['crate'], names: ['core'], scripts: []}),

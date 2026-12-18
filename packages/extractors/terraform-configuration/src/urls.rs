@@ -5,7 +5,7 @@ use hcl::edit::expr::Expression;
 use hcl::edit::parser::parse_expr;
 use hcl::edit::visit_mut::{VisitMut, visit_expr_mut};
 use projections_extractor_sdk::redaction::{
-    template_url_without_credentials, template_value_without_credentials, template_without_credentials,
+    template_element_end, template_url_without_credentials, template_value_without_credentials, template_without_credentials,
 };
 use std::borrow::Cow;
 
@@ -89,8 +89,13 @@ impl UrlStrings {
         // for the end of an authority; a heredoc has none.
         let escapes = (!heredoc).then(|| Escapes::for_text(value));
         let view = escapes.map_or_else(|| value.to_owned(), |escapes| escapes.read(value));
+        // Every URL in it is cleaned here, nested ones (`?mirror=https://%s@…`) included, so a `format()` string's
+        // verbs are counted after all its credentials are gone.
         let cleaned = if known {
-            template_url_without_credentials(&view)
+            match template_url_without_credentials(&view) {
+                Cow::Borrowed(_) => template_without_credentials(&view),
+                Cow::Owned(url) => Cow::Owned(template_without_credentials(&url).into_owned()),
+            }
         } else {
             template_value_without_credentials(&view)
         };
@@ -138,16 +143,24 @@ impl Escapes {
     }
 
     /// `text`, as HCL quotes it, with `\\` read as a backslash and the other escapes as the stand-ins, none of which
-    /// ends a URL's authority.
+    /// ends a URL's authority. A template element (`${ f("a\\") }`) is HCL source, kept as written.
     fn read(self, text: &str) -> String {
         let mut out = String::with_capacity(text.len());
-        let mut chars = text.chars();
-        while let Some(c) = chars.next() {
+        let mut at = 0;
+        while let Some(c) = text[at..].chars().next() {
+            if let Some(end) = verbatim(text, at) {
+                out.push_str(&text[at..end]);
+                at = end;
+                continue;
+            }
+            at += c.len_utf8();
             if c != '\\' {
                 out.push(c);
                 continue;
             }
-            match chars.next() {
+            let next = text[at..].chars().next();
+            at += next.map_or(0, char::len_utf8);
+            match next {
                 Some('\\') => out.push('\\'),
                 Some('"') => out.push(self.quote),
                 // What web URL parsers ignore in a URL, read as itself so a scheme holding one is still seen.
@@ -161,10 +174,17 @@ impl Escapes {
         out
     }
 
-    /// [`Escapes::read`]'s text written back as HCL quotes it.
+    /// [`Escapes::read`]'s text written back as HCL quotes it, its template elements as they are.
     fn write(self, text: &str) -> String {
         let mut out = String::with_capacity(text.len());
-        for c in text.chars() {
+        let mut at = 0;
+        while let Some(c) = text[at..].chars().next() {
+            if let Some(end) = verbatim(text, at) {
+                out.push_str(&text[at..end]);
+                at = end;
+                continue;
+            }
+            at += c.len_utf8();
             match c {
                 '\\' => out.push_str("\\\\"),
                 '\t' => out.push_str("\\t"),
@@ -177,4 +197,14 @@ impl Escapes {
         }
         out
     }
+}
+
+/// Where the HCL source that starts at `at` and stays as written ends, if any does: a template element, or an opener
+/// written as literal text (`$${`), which a backslash never escapes.
+fn verbatim(text: &str, at: usize) -> Option<usize> {
+    let rest = &text[at..];
+    if rest.starts_with("$${") || rest.starts_with("%%{") {
+        return Some(at + "$${".len());
+    }
+    template_element_end(text, at)
 }

@@ -130,6 +130,14 @@ fn a_url_s_password_goes_whole_wherever_the_url_is_written() {
         ),
         (r#"url = "https://user:80\"b@example.test/x""#, r#""https://example.test/x""#),
         (r#"url = "ht\ttps://canary@example.test/x""#, r#""ht\ttps://example.test/x""#),
+        (
+            r#"url = "https://${f("a\\")}/x/${var.u}:dummy pass@example.test/y""#,
+            r#""https://${f("a\\")}/x/${var.u}:dummy pass@example.test/y""#,
+        ),
+        (
+            r#"url = "https://${f("a\\", "/")}:dummy pass@example.test/y""#,
+            r#""https://example.test/y""#,
+        ),
         (r#"url = "https://user:a\\b c@example.test/x\\y""#, r#""https://example.test/x\\y""#),
     ] {
         let values = block_values(&format!("{source}\n"));
@@ -149,6 +157,9 @@ fn a_value_that_can_t_be_cleaned_safely_is_withheld() {
         let values = block_values(&format!("{source}\n"));
         assert_eq!(values.values().next().unwrap(), "(sensitive value)", "{source}");
     }
+    // A URL nested in its query supplies credentials from an argument too.
+    let values = block_values("url = format(\"https://files.example.test/a?mirror=https://%s@m.example.test\", \"canary\")\n");
+    assert_eq!(values.values().next().unwrap(), "(sensitive value)");
     // A format string whose credentials hold no verb keeps its arguments.
     let values = block_values("url = format(\"https://u:dummy-password@example.test/%s\", var.path)\n");
     assert_eq!(values.values().next().unwrap(), "format(\"https://example.test/%s\", var.path)");

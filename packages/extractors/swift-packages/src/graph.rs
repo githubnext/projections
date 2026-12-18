@@ -3,7 +3,7 @@
 
 use crate::constants::{AUTHORITATIVE, DEPENDS_ON, INCLUDES, PREFIX, PRODUCT, TARGET};
 use crate::packages::Package;
-use projections_extractor_sdk::key;
+use projections_extractor_sdk::{key, stable};
 use projections_extractor_swift_support::Pin;
 use projections_extractor_swift_support::manifest::{Condition, Dependency, DependencyKind, Source, TargetDependency};
 use projections_extractor_swift_support::packages::Externals;
@@ -62,6 +62,7 @@ impl Graph {
             }
         }
         graph.entities.extend(externals.entities());
+        distinguish_conditions(&mut graph.relationships);
         graph.entities.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
         graph.relationships.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
         graph.relationships.dedup_by(|a, b| a["id"] == b["id"]);
@@ -122,6 +123,30 @@ fn shown_name<'a>(package: &'a Package, dependency: &'a TargetDependency) -> &'a
         .iter()
         .find(|declared| declared.alias.as_ref() == Some(&name))
         .map_or(&dependency.name, |declared| &declared.identity)
+}
+
+/// Relationships that share an ID but not their data (a target using one product of copies whose locations differ only
+/// in their credentials, under different conditions) each get their condition added to their ID, so neither condition
+/// is lost when the IDs are deduplicated.
+fn distinguish_conditions(relationships: &mut [Value]) {
+    let mut by_id: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    for (index, relationship) in relationships.iter().enumerate() {
+        by_id
+            .entry(relationship["id"].as_str().unwrap_or_default().to_owned())
+            .or_default()
+            .push(index);
+    }
+    for (id, indexes) in by_id {
+        let data = &relationships[indexes[0]]["data"];
+        if indexes.iter().all(|index| &relationships[*index]["data"] == data) {
+            continue;
+        }
+        for index in indexes {
+            let data = &relationships[index]["data"];
+            let condition = json!({"platforms": data["platforms"], "traits": data["traits"]});
+            relationships[index]["id"] = json!(key(&[&id, &stable(&condition)]));
+        }
+    }
 }
 
 /// The local packages `package` depends on that declare a product `name`.

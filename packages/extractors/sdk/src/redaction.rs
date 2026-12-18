@@ -4,7 +4,7 @@ use std::borrow::Cow;
 
 mod templates;
 
-use templates::{TEMPLATES, masked, template_end};
+use templates::{Piece, masked, piece};
 
 /// What ends a URL's authority (`user:password@host:port`) in any URL: the delimiters the WHATWG URL Standard and
 /// RFC 3986 end it with. Anything else, a caret, a brace or a quote among them, can be part of a password, so the
@@ -81,10 +81,13 @@ pub fn template_url_without_credentials(url: &str) -> Cow<'_, str> {
 /// starts with a link (`https://docs.example.test contact ops@example.test`) keeps its other words, unless they could
 /// be that URL's password (after a `:` in its user information): then they go with it, so none of a password is left.
 pub fn template_value_without_credentials(value: &str) -> Cow<'_, str> {
-    if one_url(value) {
-        template_url_without_credentials(value)
-    } else {
-        template_without_credentials(value)
+    if !one_url(value) {
+        return template_without_credentials(value);
+    }
+    // Then any URL its query or fragment holds, which the URL's own cleaning leaves as data.
+    match template_url_without_credentials(value) {
+        Cow::Borrowed(_) => template_without_credentials(value),
+        Cow::Owned(url) => Cow::Owned(template_without_credentials(&url).into_owned()),
     }
 }
 
@@ -107,7 +110,8 @@ fn one_url(value: &str) -> bool {
     };
     let transport = value[..scheme].chars().all(|c| c.is_ascii_alphanumeric() || "+.-:".contains(c));
     let bare = masked(value, true);
-    match bare.find(char::is_whitespace) {
+    // Tabs and line breaks are no more a separator than they are part of a URL: URL parsers drop them.
+    match bare.find(|c: char| c.is_whitespace() && !LINE_BREAKS.contains(&c)) {
         None => transport,
         Some(space) => {
             let user = bare[host..space.max(host)].split(AUTHORITY_ENDS).next().unwrap_or_default();
@@ -140,6 +144,17 @@ fn authority(text: &str, colon: usize, reading: Reading) -> Option<Authority> {
         host: text.len() - rest.len(),
         web,
     })
+}
+
+/// Where the template element (`${…}`, `%{…}`) that opens at `start` in a template language's text ends: just after
+/// its closing brace, with any quoted strings, comments and elements it holds read whole. `None` when none opens there
+/// (HCL's `$${` and `%%{` are literal text) or it never closes. For a caller that rewrites a template's literal text
+/// and must keep its elements as written.
+pub fn template_element_end(text: &str, start: usize) -> Option<usize> {
+    match piece(text, start)? {
+        Piece::Element(end) => Some(end),
+        Piece::Literal(_) => None,
+    }
 }
 
 /// How a text is read: whether whitespace ends a URL in it (running text), and whether `${…}` and `%{…}` in it are
@@ -192,8 +207,7 @@ fn user_end(text: &str, host: usize, reading: Reading, web: bool) -> Option<usiz
     let mut user = None;
     while let Some(c) = text[at..].chars().next() {
         if reading.templates
-            && TEMPLATES.iter().any(|open| text[at..].starts_with(open))
-            && let Some(end) = template_end(text, at)
+            && let Some(Piece::Element(end) | Piece::Literal(end)) = piece(text, at)
         {
             at = end;
             continue;
@@ -514,6 +528,38 @@ mod tests {
         assert_eq!(
             template_value_without_credentials("  https://user:dummy pass@example.test/x "),
             "  https://example.test/x "
+        );
+    }
+
+    #[test]
+    fn tabs_and_line_breaks_never_make_a_url_prose() {
+        assert_eq!(
+            template_value_without_credentials("ht\ttps://user:dummy pass@example.test/x"),
+            "ht\ttps://example.test/x"
+        );
+        assert_eq!(
+            template_value_without_credentials("https://user:dummy\tpass x@example.test/x"),
+            "https://example.test/x"
+        );
+    }
+
+    #[test]
+    fn an_escaped_template_opener_in_user_information_is_literal() {
+        assert_eq!(
+            template_without_credentials("https://user:a$${b@example.test/x"),
+            "https://example.test/x"
+        );
+        assert_eq!(
+            template_url_without_credentials("https://user:a%%{b@example.test/x"),
+            "https://example.test/x"
+        );
+    }
+
+    #[test]
+    fn a_nested_element_s_string_never_ends_the_outer_one() {
+        assert_eq!(
+            template_value_without_credentials(r#"https://${f("${g("}")}/x")}:dummy pass@example.test/y"#),
+            "https://example.test/y"
         );
     }
 

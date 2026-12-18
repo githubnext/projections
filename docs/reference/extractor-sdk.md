@@ -489,6 +489,17 @@ order mark as Node, npm and .NET do.
 pub fn read_source(root: &Path, relative: &str) -> Result<String>
 ```
 
+### `redaction::template_element_end`
+
+```rust
+pub fn template_element_end(text: &str, start: usize) -> Option<usize>
+```
+
+Where the template element (`${…}`, `%{…}`) that opens at `start` in a template language's text ends: just after
+its closing brace, with any quoted strings, comments and elements it holds read whole. `None` when none opens there
+(HCL's `$${` and `%%{` are literal text) or it never closes. For a caller that rewrites a template's literal text
+and must keep its elements as written.
+
 ### `redaction::template_url_without_credentials`
 
 ```rust
@@ -1025,6 +1036,7 @@ Keeping credentials out of what an extractor writes.
 
 | Member | Signature | Description |
 |---|---|---|
+| `template_element_end` | `pub fn template_element_end(text: &str, start: usize) -> Option<usize>` | Where the template element (`${…}`, `%{…}`) that opens at `start` in a template language's text ends: just after its closing brace, with any quoted strings, comments and elements it holds read whole. `None` when none opens there (HCL's `$${` and `%%{` are literal text) or it never closes. For a caller that rewrites a template's literal text and must keep its elements as written. |
 | `template_url_without_credentials` | `pub fn template_url_without_credentials(url: &str) -> Cow<'_, str>` | `url_without_credentials` for a template language's value that is a single URL, reading interpolations as `template_without_credentials` does. |
 | `template_value_without_credentials` | `pub fn template_value_without_credentials(value: &str) -> Cow<'_, str>` | `template_without_credentials` for a template language's value that may be one URL, such as an HCL string: when it reads as a single URL whose only whitespace outside template elements is in its password (after the user information's `:`), the one place a URL parser reads past one, it is cleaned as one (`template_url_without_credentials`), so the whole password goes. Otherwise it is running text, so text that only starts with a link (`https://docs.example.test contact ops@example.test`) keeps its other words, unless they could be that URL's password (after a `:` in its user information): then they go with it, so none of a password is left. |
 | `template_without_credentials` | `pub fn template_without_credentials(text: &str) -> Cow<'_, str>` | `without_credentials` for the text of a template language such as HCL, where a URL can hold an interpolation or directive (`https://${var.user}:${var.password}@host`): each is read whole, an `@` in it never ends user information, and a URL's password after one is removed all the same. A `${` that never closes is plain text. |

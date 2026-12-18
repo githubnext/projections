@@ -89,3 +89,24 @@ fn a_cleaned_identity_never_takes_a_name_another_package_declares() {
     let to: Vec<&str> = graph.relationships.iter().map(|edge| edge["to"].as_str().unwrap()).collect();
     assert_eq!(to, ["swiftpm:package:real"], "{to:?}");
 }
+
+#[test]
+fn copies_merged_by_their_cleaned_location_keep_each_condition() {
+    use projections_extractor_swift_support::manifest::statics;
+    let root = Package {
+        dir: "".into(),
+        place: ".".into(),
+        manifest: statics::read(
+            "let package = Package(name: \"App\", dependencies: [.package(url: \"https://one@kit.example.test/o/Kit.git\", from: \"1.0.0\"), .package(url: \"https://two@kit.example.test/o/Kit.git\", from: \"1.0.0\")], targets: [.target(name: \"App\", dependencies: [.product(name: \"Kit\", package: \"kit\", condition: .when(platforms: [.iOS])), .product(name: \"Kit\", package: \"kit\", condition: .when(platforms: [.macOS]))])])",
+        )
+        .unwrap(),
+        how: Read::Static,
+    };
+    let graph = graph::Graph::build(&[root], &[]);
+    let platforms: Vec<String> = graph
+        .relationships
+        .iter()
+        .map(|edge| edge["data"]["platforms"].to_string())
+        .collect();
+    assert_eq!(platforms.len(), 2, "{platforms:?}");
+}

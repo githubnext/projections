@@ -1,4 +1,4 @@
-// The extractor process: what runs @githubnext/projections-prisma, or a team's extension built on it, under Projections' custom
+// The extractor process: what runs @githubnext/projections-prisma, or a team's extractor built on it, under Projections' custom
 // extractor protocol. `@githubnext/projections-sdk/extractor`, which reads the request and writes the result, is the
 // module the runner preloads into an extractor it runs with `node`.
 import {fail, readRequest, result} from '@githubnext/projections-sdk/extractor'
@@ -10,7 +10,7 @@ import type {Options} from './read.ts'
 /**
  * Run a build as an extractor process: read the request on stdin, read (or, with `inputs.emit`, emit) the revision's
  * contract, and write the extraction to stdout. A failure exits nonzero, its first line on stdout's failure report and
- * all of it on stderr. `compose` gets the definition's options and returns the passes; by default, the extension's.
+ * all of it on stderr. `compose` gets the definition's options and returns the passes; by default, the package's.
  */
 export async function main(compose: (options: Options) => Passes<Analysis> = defaults): Promise<void> {
   try {

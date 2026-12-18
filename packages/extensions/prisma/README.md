@@ -1,10 +1,10 @@
 ---
-description: A Projections extension for Prisma. Reads Prisma 8's contract.json, or a Prisma 5–7 schema with the project's own Prisma, and builds its database schema. Experimental.
+description: A Projections extractor for Prisma. Reads Prisma 8's contract.json, or a Prisma 5–7 schema with the project's own Prisma, and builds its database schema. Experimental.
 ---
 
 # @githubnext/projections-prisma (experimental)
 
-A Projections extension for Prisma, versioned and installed separately from
+A Projections extractor for Prisma, versioned and installed separately from
 Projections: a project adds it with its package manager, like any other
 development dependency. It builds a `database/v0` extraction of a Prisma data
 model's tables, columns, keys, indexes, foreign keys and enums, which the
@@ -51,10 +51,10 @@ npm install --save-dev @githubnext/projections-prisma @githubnext/projections-sd
 | `config`   | With `emit`, the Prisma config to emit with; Prisma's default is `prisma.config.ts`.                                                                                                                        |
 
 A revision without the contract gives an absent extraction, so a comparison can
-add or remove one. A contract whose `formatVersion` is newer than the extension
+add or remove one. A contract whose `formatVersion` is newer than the extractor
 reads fails before anything else is read, naming the version. `emit` without the
 project's `@prisma/orm-toolchain` installed fails with what to install. The
-extension installs and downloads nothing.
+extractor installs and downloads nothing.
 
 It gives items the IDs `prisma-schema` gives the same tables, columns, enums and
 constraints, so a project moving from Prisma 7 keeps them. A column's
@@ -65,7 +65,7 @@ file without a line, since the contract records no source locations.
 
 ## Its building blocks
 
-Everything the default extractor runs is exported, so a team's own extension
+Everything the default extractor runs is exported, so a team's own extractor
 imports it and adds its conventions, without forking it:
 
 - **The reader.** `read(context)` reads the revision's contract (or emits it),
@@ -87,11 +87,11 @@ The default build's IDs start with `table:`, `column:`, `constraint:` and
 `enum:`. Add your items in a namespace of your own with `flow.graph.draw`, which
 rejects the default build's.
 
-## A team's extension
+## A team's extractor
 
 [`examples/extensions/prisma-soft-delete`](../../../examples/extensions/prisma-soft-delete/README.md)
 is a team's repository whose tables with a `deleted_at` column are soft-deleted.
-Its extension is one file that imports this package and adds one pass:
+Its extractor is one file that imports this package and adds one pass:
 
 ```ts
 import {defaults, main, PASS_TABLES, tableId, tables, type ContractPass} from '@githubnext/projections-prisma'
@@ -113,7 +113,7 @@ await main(options => defaults(options).after(PASS_TABLES, softDelete))
 ```
 
 Its definition runs that file instead of the default extractor. Its extraction
-keeps every item the extension builds and adds `soft-delete:customers`.
+keeps every item this package builds and adds `soft-delete:customers`.
 [`example.test.ts`](test/example.test.ts) runs both through the extractor
 protocol and checks exactly that.
 

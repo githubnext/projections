@@ -10,7 +10,7 @@ import type {Location} from './spans.ts'
 /** The flow the reader's passes share. */
 export type SchemaFlow = Flow<SchemaAnalysis>
 
-/** The ID namespaces the default build's items use, which an extension's own items can't: the contract reader's, and views. */
+/** The ID namespaces the default build's items use, which a team's own items can't: the contract reader's, and views. */
 export const RESERVED = [...CONTRACT_RESERVED, 'view'] as const
 
 /** Where an item came from: the scanned line of its block, field or block attribute. */

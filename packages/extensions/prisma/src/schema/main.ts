@@ -1,4 +1,4 @@
-// The Prisma 5–7 reader as an extractor process: what runs it, or a team's extension built on it, under Projections'
+// The Prisma 5–7 reader as an extractor process: what runs it, or a team's extractor built on it, under Projections'
 // custom extractor protocol.
 import {fail, readRequest, result} from '@githubnext/projections-sdk/extractor'
 import type {Passes} from '@githubnext/projections-sdk/decomposition'

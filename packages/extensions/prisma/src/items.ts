@@ -13,10 +13,10 @@ export interface Analysis {
   readonly emitted: boolean
 }
 
-/** The flow the extension's passes share. */
+/** The flow the package's passes share. */
 export type ContractFlow = Flow<Analysis>
 
-/** The ID namespaces the built-in's items use, which an extension's own items can't. */
+/** The ID namespaces the built-in's items use, which a team's own items can't. */
 export const RESERVED = [
   'table',
   'column',
@@ -30,12 +30,12 @@ export const RESERVED = [
   'many-to-many',
 ] as const
 
-/** Where everything the extension adds comes from: the contract, which carries no source lines. */
+/** Where everything this package adds comes from: the contract, which carries no source lines. */
 export function evidence(flow: ContractFlow): NonNullable<Node['evidence']> {
   return [{kind: 'prisma-contract', source: flow.analysis.source}]
 }
 
-/** Adds a built-in item, with the extension's confidence and evidence; returns its ID. */
+/** Adds a built-in item, with this package's confidence and evidence; returns its ID. */
 export function add(flow: ContractFlow, node: Omit<Node, 'evidence' | 'confidence'>): string {
   flow.graph.entity({...node, confidence: 'authoritative', evidence: evidence(flow)})
   return node.id

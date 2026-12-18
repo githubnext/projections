@@ -8,7 +8,7 @@ import {addEnums, addTables} from './tables.ts'
 import type {ContractJson} from './contract.ts'
 import {contractOptions, read, type ContractContext, type Options} from './read.ts'
 
-/** A named step of the extension's build. */
+/** A named step of the package's build. */
 export type ContractPass = Pass<Analysis>
 
 /** Adds each enum: database enum types and value sets. */
@@ -35,7 +35,7 @@ export const LIMITATIONS: readonly string[] = [
 
 const pass = (name: string, run: (flow: ContractFlow) => void): ContractPass => ({name, run})
 
-/** The default build: the extension's passes in order. No input changes them yet; `options` keeps the shape a build takes. */
+/** The default build: the package's passes in order. No input changes them yet; `options` keeps the shape a build takes. */
 export function defaults(_options: Options = {}): Passes<Analysis> {
   return new Passes([
     pass(PASS_ENUMS, addEnums),

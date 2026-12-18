@@ -1,6 +1,6 @@
-// @githubnext/projections-prisma: a Projections extension for Prisma 8. It reads the data contract a Prisma 8 project commits
+// @githubnext/projections-prisma: a Projections extractor for Prisma. It reads the data contract a Prisma 8 project commits
 // (contract.json) and builds a `database/v0` extraction of its tables, columns, keys, indexes, foreign keys and enums.
-// Its building blocks are public, so a team's own extension imports them and adds its conventions:
+// Its building blocks are public, so a team's own extractor imports them and adds its conventions:
 // - the reader, `read()`, and the typed contract it returns (`Contract`, `parseContract()`);
 // - the default build, `defaults()`: named passes (`PASS_TABLES` and the rest) whose bodies are the `add*()` functions,
 //   run by `build()`, with the IDs `tableId()`, `columnId()` and `enumId()` give;

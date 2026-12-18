@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/facts/v0.json",
+  "title": "Projections facts",
+  "description": "The facts a gatherer collected about one revision, for a library to read.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["factsVersion", "gatherer", "facts"],
+  "properties": {
+    "factsVersion": {
+      "description": "The facts envelope's version. Adding, changing or retiring a kind never changes it.",
+      "type": "number",
+      "const": 0
+    },
+    "gatherer": {
+      "description": "What gathered the facts.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": {
+          "description": "The name of the program that gathered the facts, such as `dotnet-helper`.",
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "description": "The gatherer's version: the Projections release it shipped in.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "facts": {
+      "description": "Every fact, flat, in a stable order: by kind, then ID, then each fact's canonical JSON, so the same revision gives the same bytes.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/fact"}
+    }
+  },
+  "$defs": {
+    "kind": {
+      "description": "The fact's kind, namespaced by the library that reads it (`efcore.entity`), or shared (`source.location`). A breaking change to a kind mints a new one (`efcore.entity.v2`).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+$"
+    },
+    "id": {
+      "description": "Identifies the fact, unique in its document: other facts refer to it by this ID.",
+      "type": "string",
+      "minLength": 1
+    },
+    "fact": {
+      "description": "A fact: its kind, its ID when other facts refer to it, and the kind's own fields (`facts/<kind>/v0.json`). Facts refer to each other by ID, never by nesting. A reader skips kinds and keeps fields it doesn't know.",
+      "type": "object",
+      "required": ["kind"],
+      "properties": {"kind": {"$ref": "#/$defs/kind"}, "id": {"$ref": "#/$defs/id"}}
+    }
+  }
+}

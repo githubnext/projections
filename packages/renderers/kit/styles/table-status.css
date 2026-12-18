@@ -29,3 +29,35 @@
 .pk .pk-table-first[data-status='heading'][data-align='end'] .pk-table-glyph {
   margin-inline-start: 0;
 }
+/*
+ * With no Change column, a row's last cell draws the frame's right edge, as its first cell draws the left (table.css):
+ * the row draws no right line of its own, and the last row's last cell follows the frame's bottom-right corner, so a
+ * changed last row's hued edge turns that corner as a border painted over its cell, never thinned by the fill under it.
+ */
+.pk .pk-table:has(> .pk-table-row > .pk-table-first[data-status='heading']) > .pk-table-row {
+  border-right: 0;
+}
+.pk
+  .pk-table:has(> .pk-table-row > .pk-table-first[data-status='heading'])
+  > .pk-table-row
+  > :is(.pk-table-cell, .pk-table-fold-cell, .pk-table-group-cell):last-child {
+  box-shadow: inset calc(-1 * var(--stroke)) 0 0 var(--pk-table-edge);
+}
+.pk
+  .pk-table:has(> .pk-table-row > .pk-table-first[data-status='heading'])
+  > .pk-table-row:last-child
+  > :is(.pk-table-cell, .pk-table-fold-cell, .pk-table-group-cell):last-child {
+  border-bottom-right-radius: var(--projections-radius);
+}
+.pk .pk-table:has(> .pk-table-row > .pk-table-first[data-status='heading']) > .pk-table-head > .pk-table-cell:last-child {
+  border-top-right-radius: var(--projections-radius);
+}
+/* A row of one cell across (a fold, a group's heading) draws both edges. */
+.pk
+  .pk-table:has(> .pk-table-row > .pk-table-first[data-status='heading'])
+  > .pk-table-row
+  > :is(.pk-table-cell, .pk-table-fold-cell, .pk-table-group-cell):first-child:last-child {
+  box-shadow:
+    inset var(--stroke) 0 0 var(--pk-table-edge),
+    inset calc(-1 * var(--stroke)) 0 0 var(--pk-table-edge);
+}

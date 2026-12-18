@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The extractor SDK's core: the protocol, its contract and the runtime an extractor's entry point needs, with the
+       base class library alone. -->
+  <PropertyGroup>
+    <RootNamespace>GitHubNext.Projections.Extractor</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GitHubNext.Projections.Extractor.Tests" />
+  </ItemGroup>
+</Project>

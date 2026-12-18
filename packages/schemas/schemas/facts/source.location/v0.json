@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/facts/source.location/v0.json",
+  "title": "Projections fact: source.location",
+  "description": "Where the subject of another fact is written: a file of the revision and, when known, a line and column.",
+  "type": "object",
+  "required": ["kind", "of", "path"],
+  "properties": {
+    "kind": {"description": "The fact's kind.", "type": "string", "const": "source.location"},
+    "of": {
+      "$ref": "https://schemas.projections.githubnext.com/facts/v0.json#/$defs/id",
+      "description": "The ID of the fact it locates."
+    },
+    "path": {
+      "description": "The file, relative to the project, `/`-separated.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024
+    },
+    "line": {"description": "The line, from 1.", "type": "integer", "minimum": 1},
+    "column": {"description": "The column, from 1.", "type": "integer", "minimum": 1}
+  },
+  "stability": "experimental"
+}

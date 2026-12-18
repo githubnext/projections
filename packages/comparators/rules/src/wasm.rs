@@ -3,7 +3,7 @@
 //! returning `(ptr << 32) | len` of the UTF-8 JSON output. Hosts instantiate a
 //! module per call, so allocations are released with the instance.
 
-use crate::{MAX_INPUT_BYTES, call, cover, inspect, structural};
+use crate::{MAX_INPUT_BYTES, call, cover, hook, inspect, structural};
 
 #[unsafe(no_mangle)]
 pub extern "C" fn projections_alloc(length: i32) -> i32 {
@@ -98,5 +98,20 @@ pub unsafe extern "C" fn projections_rules_test(pointer: i32, length: i32) -> i6
         _ => &[],
     };
     let output = Box::leak(structural::test(input).into_boxed_slice());
+    ((output.as_ptr() as u32 as i64) << 32) | output.len() as u32 as i64
+}
+
+/// Evaluates a hook: the input and output, packed as `projections_compare`'s,
+/// are [`hook`]'s.
+///
+/// # Safety
+/// As `projections_compare`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn projections_rules_hook(pointer: i32, length: i32) -> i64 {
+    let input = match usize::try_from(length) {
+        Ok(length) if pointer != 0 => unsafe { std::slice::from_raw_parts(pointer as u32 as *const u8, length) },
+        _ => &[],
+    };
+    let output = Box::leak(hook(input).into_boxed_slice());
     ((output.as_ptr() as u32 as i64) << 32) | output.len() as u32 as i64
 }

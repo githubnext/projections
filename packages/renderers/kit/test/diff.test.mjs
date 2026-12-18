@@ -895,6 +895,15 @@ test('PassageDiff draws a long passage where it changed, counting the unchanged 
     rewrite,
     /<ins class="pk-value-mark"[^>]*><span class="sr-only">Added: <\/span>Every region scales its own workers\.<\/ins>/u,
   )
+  // In a held pane a light edit is still one row of text, its marked words inline in it.
+  const editPane = renderToStaticMarkup(
+    createElement(
+      HeldPane.Provider,
+      {value: 'after'},
+      createElement(PassageDiff, {before: sentences({}), after: sentences({4: 'Step 4 runs as written.'})}),
+    ),
+  )
+  assert.match(editPane, /<span class="pk-passage-words">Step 3 runs as planned\. Step 4 runs as <span class="pk-value-mark"/u)
   // A held pane draws only its own side of a rewrite.
   const pane = renderToStaticMarkup(
     createElement(

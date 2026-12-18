@@ -101,7 +101,14 @@ export function PassageDiff({
             </span>
           )
         }
-        if (row.kind === 'words') return <ProseDiff key={key} before={row.before} after={row.after} {...marks} />
+        // Each row one element, so the stack lays out rows, not the runs and code spans a row's text is drawn in.
+        if (row.kind === 'words') {
+          return (
+            <span key={key} className="pk-passage-words">
+              <ProseDiff before={row.before} after={row.after} {...marks} />
+            </span>
+          )
+        }
         // A rewrite: the old sentences struck through, then the new ones; a held pane, its own side's.
         const sides = pane ? [pane] : (['before', 'after'] as const)
         return (

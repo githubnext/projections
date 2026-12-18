@@ -66,7 +66,11 @@ function explore(input, invariants) {
 /** A segment's fields that come from its plan or its drawn route, by the name `Pass.reads` and `Pass.writes` use. */
 const planFields = ['start', 'end', 'run', 'late', 'around', 'slides']
 const drawnFields = ['route', 'bend', 'band', 'track', 'start']
-const derived = ['start', 'end', 'run', 'late', 'around', 'slides', 'route', 'bend', 'band', 'track']
+/** Segment's getters, and the field each reads. */
+const derived = [
+  ...['start', 'end', 'run', 'late', 'around', 'slides', 'route', 'bend', 'band', 'track'].map(field => [field, field]),
+  ['plannedStart', 'start'],
+]
 
 /** Whether two field values are the same: points, pairs and routes compared number for number. */
 function same(a, b) {
@@ -76,21 +80,25 @@ function same(a, b) {
   return false
 }
 
-/** Every segment's plan and drawn fields now. */
+/** Every segment's plan and drawn fields now, copied, so a value changed in place still shows as written. */
 const snapshot = ctx =>
   new Map(
     ctx
       .all()
       .map(segment => [
         segment,
-        [...planFields.map(field => [field, segment.plan[field]]), ...drawnFields.map(field => [`drawn.${field}`, segment.drawn?.[field]])],
+        [
+          ...planFields.map(field => [field, structuredClone(segment.plan[field])]),
+          ...drawnFields.map(field => [`drawn.${field}`, structuredClone(segment.drawn?.[field])]),
+        ],
       ]),
   )
 
 /**
  * Watches every pass of every routing run while `work` runs: the fields each pass writes (a plan or drawn field it
- * left changed) and reads (through the segment's fields, `Segment.prototype`'s getters), by pass. Every pass must also
- * leave each segment drawn as its plan draws (`routingChecks.drawn`).
+ * left changed) and reads (through the segment's fields, `Segment.prototype`'s getters, which routing reads a plan or
+ * drawn route through: see `wholeReads`), by pass. Every pass must also leave each segment drawn as its plan draws
+ * (`routingChecks.drawn`).
  */
 export async function auditPasses(work) {
   const {Segment} = await import('../dist/layout/routing/segment.js')
@@ -98,9 +106,9 @@ export async function auditPasses(work) {
     writes = {}
   // The pass running now, whose reads the getters record.
   const running = {pass: undefined}
-  const getters = derived.map(field => [field, Object.getOwnPropertyDescriptor(Segment.prototype, field)])
-  for (const [field, descriptor] of getters) {
-    Object.defineProperty(Segment.prototype, field, {
+  const getters = derived.map(([getter, field]) => [getter, field, Object.getOwnPropertyDescriptor(Segment.prototype, getter)])
+  for (const [getter, field, descriptor] of getters) {
+    Object.defineProperty(Segment.prototype, getter, {
       ...descriptor,
       get() {
         if (running.pass) (reads[running.pass] ??= new Set()).add(field)
@@ -132,7 +140,14 @@ export async function auditPasses(work) {
   } finally {
     routingChecks.observers.splice(routingChecks.observers.indexOf(observer), 1)
     routingChecks.drawn = false
-    for (const [field, descriptor] of getters) Object.defineProperty(Segment.prototype, field, descriptor)
+    for (const [getter, , descriptor] of getters) Object.defineProperty(Segment.prototype, getter, descriptor)
   }
   return {reads, writes}
+}
+
+/** Runs one pass on a state, as the pipeline does for the observers watching it (see `auditPasses`). */
+export function runPass(ctx, pass) {
+  for (const observer of routingChecks.observers) observer.before?.(pass, ctx, -1)
+  passes[pass].run(ctx)
+  for (const observer of routingChecks.observers) observer.after?.(pass, ctx, -1)
 }

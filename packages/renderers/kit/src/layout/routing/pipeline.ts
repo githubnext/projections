@@ -205,8 +205,9 @@ export function runPipeline(ctx: RoutingContext, {stop, after}: PipelineOptions 
       const changed = state.all().flatMap(segment => (sameRoute(routes.get(segment), segment.route) ? [] : [segment.key]))
       routingTrace.log.push({pass: entry.pass, step, changed, walked, crowding: state.crowding, exhausted})
     }
-    if (routingChecks.drawn && !spent) checkDrawn(entry.pass, state)
+    // Observers see the pass as it left the state, before the check below draws anything again.
     for (const observer of routingChecks.observers) observer.after?.(entry.pass, state, step)
+    if (routingChecks.drawn && !spent) checkDrawn(entry.pass, state)
     after?.(entry.pass, state, step)
   }
   return {ctx: state}

@@ -107,7 +107,7 @@ impl RendererSource {
 
     /// The manifest's bytes, as a host reads `renderer.json`.
     pub fn manifest_bytes(&self) -> Vec<u8> {
-        serde_json::to_vec_pretty(&self.manifest).unwrap_or_default()
+        format!("{:#}", self.manifest).into_bytes()
     }
 }
 

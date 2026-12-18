@@ -26,6 +26,11 @@ const backtrack = 2
  */
 const slowCpu = 6
 
+declare global {
+  /** The cards drawn before a scope switch, in each frame it is laid out, and once it lands. */
+  var cardsAcrossSwitch: Promise<{before: string[]; busy: string[][]; after: string[]}> | undefined
+}
+
 async function open(page: Page) {
   const stage = await openStage(page, harnessInspector(), {
     scenario,
@@ -106,4 +111,56 @@ test('switching back before a scope switch lands moves the workflow back, nothin
     if (back) turned.push(`${item} at ${Math.round(back.ms)} ms`)
   }
   expect(turned, 'moved away from where it rests after heading there').toEqual([])
+})
+
+test("while a new scope is laid out, the old scope's cards stay drawn", async ({page}, info) => {
+  test.skip(info.project.name !== 'chromium-desktop', 'Reads one desktop browser.')
+  const stage = await openStage(page, harnessInspector(), {
+    scenario,
+    width: 1280,
+    height: 800,
+    comparisonMode: 'diff',
+    filter: all,
+    progress: 1,
+  })
+  const unplaced = () =>
+    scroll(page).evaluate(
+      scroller => [...scroller.querySelectorAll('[data-gha-node]')].filter(node => getComputedStyle(node).visibility === 'hidden').length,
+    )
+  // In All, every card it draws placed, however the stage opened.
+  await stage.filter(all)
+  await expect(scroll(page)).not.toHaveAttribute('aria-busy', 'true')
+  await expect.poll(unplaced).toBe(0)
+  await rested(page)
+  // Every frame from here: whether the stage is busy laying out the new scope, and the cards drawn.
+  await scroll(page).evaluate(scroller => {
+    const drawn = () =>
+      [...scroller.querySelectorAll<HTMLElement>('[data-gha-node]')]
+        .filter(node => getComputedStyle(node).visibility !== 'hidden')
+        .map(node => node.dataset.ghaNode ?? '')
+        .toSorted((a, b) => a.localeCompare(b))
+    const before = drawn()
+    const busy: string[][] = []
+    globalThis.cardsAcrossSwitch = new Promise(resolve => {
+      const sample = () => {
+        if (scroller.getAttribute('aria-busy') === 'true') busy.push(drawn())
+        else if (busy.length) {
+          resolve({before, busy, after: drawn()})
+          return
+        }
+        requestAnimationFrame(sample)
+      }
+      requestAnimationFrame(sample)
+    })
+  })
+  // Slowed, so the Changes scope takes a while to lay out.
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setCPUThrottlingRate', {rate: slowCpu})
+  await stage.filter(changes)
+  const sampled = await scroll(page).evaluate(() => globalThis.cardsAcrossSwitch)
+  if (!sampled) throw new Error('No cards were sampled')
+  const {before, busy, after} = sampled
+  expect(busy.length, 'the Changes scope took frames to lay out').toBeGreaterThan(0)
+  expect(before.filter(id => !after.includes(id)).length, 'All draws cards the Changes scope does not').toBeGreaterThan(0)
+  for (const shown of busy) expect(shown, 'every card All drew, until the Changes scope is laid out').toEqual(before)
 })

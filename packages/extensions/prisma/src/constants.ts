@@ -12,3 +12,18 @@ export const MAX_EMIT_OUTPUT_BYTES = 64 * 1024
 
 /** The base a percent-encoded byte is written in. */
 export const HEX_RADIX = 16
+
+/** The bytes a Prisma 5 schema engine call returns its result in, on the engine's stack: four 32-bit words. */
+export const ENGINE_STACK_BYTES = 16
+
+/** The 32-bit words a schema engine call returns: the result's pointer and length, an error, and whether it failed. */
+export const ENGINE_STACK_WORDS = 4
+
+/** The bytes of one of those words. */
+export const ENGINE_WORD_BYTES = 4
+
+/** The object heap entries wasm-bindgen reserves before its constants (Prisma 5's engine). */
+export const OBJECT_HEAP_RESERVED = 128
+
+/** The constants wasm-bindgen keeps after the reserved entries: undefined, null, true and false. */
+export const OBJECT_HEAP_CONSTANTS = 4

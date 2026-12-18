@@ -1,4 +1,4 @@
-// The reader: where @projections/prisma gets a contract: the committed `contract.json` the definition names or the revision holds, or,
+// The reader: where @githubnext/projections-prisma gets a contract: the committed `contract.json` the definition names or the revision holds, or,
 // with `inputs.emit`, one the project's own Prisma 8 emits for this run. Prisma 8 projects commit the contract (its
 // docs check it in CI with `git diff --exit-code`), so reading it runs nothing. Emitting runs the project's
 // configuration and contract source, its own code, so it needs `--trust`. Neither installs or downloads anything.
@@ -118,7 +118,7 @@ function toolchain(context: ContractContext): string {
     return createRequire(path.join(from, 'package.json')).resolve('@prisma/orm-toolchain/cli')
   } catch (error) {
     throw new Error(
-      `@projections/prisma's inputs.emit runs the project's own Prisma 8 (@prisma/orm-toolchain), which isn't installed in ${from}. ` +
+      `@githubnext/projections-prisma's inputs.emit runs the project's own Prisma 8 (@prisma/orm-toolchain), which isn't installed in ${from}. ` +
         "Install the project's dependencies (for example `npm ci`) before running Projections, or commit contract.json and leave out inputs.emit. Projections installs nothing.",
       {cause: error},
     )
@@ -129,7 +129,7 @@ function toolchain(context: ContractContext): string {
 export function emitted(context: ContractContext, options: Options): {source: string; text: string} {
   if (!context.trusted) {
     throw new Error(
-      "@projections/prisma's inputs.emit runs the project's Prisma config and contract source, its own code: run with --trust, or commit contract.json and leave out inputs.emit",
+      "@githubnext/projections-prisma's inputs.emit runs the project's Prisma config and contract source, its own code: run with --trust, or commit contract.json and leave out inputs.emit",
     )
   }
   const cli = toolchain(context)

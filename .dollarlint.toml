@@ -63,7 +63,7 @@ exclude = [
   # Its renderer.json is a package's source (renderer-source/v0.json, with `build`), not a built manifest, and its
   # {{name}} interpolation is replaced when the template is copied; scaffold tests parse the copy.
   "packages/cli/templates/renderer/renderer.json",
-  # Prisma 8 contracts, as Prisma 8.0.0-rc.28 emitted them for @projections/prisma's tests: Prisma's own format, which
+  # Prisma 8 contracts, as Prisma 8.0.0-rc.28 emitted them for @githubnext/projections-prisma's tests: Prisma's own format, which
   # the extension's `parseContract` reads; Prisma publishes no JSON Schema for it.
   "packages/extensions/prisma/test/fixtures/**/contract.json",
   # effect-di helper output goldens: their test-only status/stdout envelope has no published schema, and the tests

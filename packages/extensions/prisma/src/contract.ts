@@ -172,7 +172,7 @@ export function parseContract(text: string, source: string): Contract {
   }
   if (value.targetFamily !== 'sql') {
     throw new Error(
-      `${source} describes a ${JSON.stringify(value.targetFamily)} contract; @projections/prisma reads SQL contracts (PostgreSQL, MySQL, MariaDB and SQLite) for now.`,
+      `${source} describes a ${JSON.stringify(value.targetFamily)} contract; @githubnext/projections-prisma reads SQL contracts (PostgreSQL, MySQL, MariaDB and SQLite) for now.`,
     )
   }
   if (typeof value.target !== 'string' || !value.target) throw new Error(`${source} names no target database`)

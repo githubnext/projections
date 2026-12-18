@@ -1,5 +1,5 @@
 ---
-description: A team's own extension of @projections/prisma, adding its soft-delete convention
+description: A team's own extension of @githubnext/projections-prisma, adding its soft-delete convention
 ---
 
 # A team's Prisma 8 extension
@@ -18,7 +18,7 @@ table and links it to the table the extension built.
 custom extractor and draws the result with the built-in `database` renderer.
 
 ```sh
-npm install --save-dev @projections/prisma @githubnext/projections-sdk
+npm install --save-dev @githubnext/projections-prisma @githubnext/projections-sdk
 projections show -p schema --trust
 ```
 

@@ -1,4 +1,4 @@
-// The extractor process: what runs @projections/prisma, or a team's extension built on it, under Projections' custom
+// The extractor process: what runs @githubnext/projections-prisma, or a team's extension built on it, under Projections' custom
 // extractor protocol. `@githubnext/projections-sdk/extractor`, which reads the request and writes the result, is the
 // module the runner preloads into an extractor it runs with `node`.
 import {fail, readRequest, result} from '@githubnext/projections-sdk/extractor'

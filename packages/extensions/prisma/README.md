@@ -1,16 +1,23 @@
 ---
-description: A Projections extension for Prisma 8. Reads the contract.json a Prisma 8 project commits and builds its database schema. Experimental.
+description: A Projections extension for Prisma. Reads Prisma 8's contract.json, or a Prisma 5–7 schema with the project's own Prisma, and builds its database schema. Experimental.
 ---
 
-# @projections/prisma (experimental)
+# @githubnext/projections-prisma (experimental)
 
-A Projections extension for Prisma 8, versioned and installed separately from
+A Projections extension for Prisma, versioned and installed separately from
 Projections: a project adds it with its package manager, like any other
-development dependency. It reads the data contract a Prisma 8 project commits,
-`contract.json`, and builds a `database/v0` extraction of its tables, columns,
-keys, indexes, foreign keys and enums, which the built-in `database` renderer
-draws. `@projections/prisma` is a working name; the package isn't published yet,
-and it stays experimental until Prisma 8.0 ships.
+development dependency. It builds a `database/v0` extraction of a Prisma data
+model's tables, columns, keys, indexes, foreign keys and enums, which the
+built-in `database` renderer draws, with two readers:
+
+- **Prisma 8:** the data contract a Prisma 8 project commits, `contract.json`
+  (`@githubnext/projections-prisma`, below).
+- **Prisma 5, 6 and 7:** the project's `.prisma` files, read by the project's
+  own installed Prisma (`@githubnext/projections-prisma/schema`; see
+  [Prisma 5–7](#prisma-57)).
+
+The package isn't published yet, and it stays experimental until Prisma 8.0
+ships.
 
 Prisma 8 writes its schema in a new Prisma Schema Language or in TypeScript, and
 emits `contract.json` from either: a deterministic, versioned description of the
@@ -22,7 +29,7 @@ Prisma 8 projects commit it, so reading it runs nothing. The built-in
 ## Use it
 
 ```sh
-npm install --save-dev @projections/prisma @githubnext/projections-sdk
+npm install --save-dev @githubnext/projections-prisma @githubnext/projections-sdk
 ```
 
 `.github/projections/schema/projection.json` runs its default extractor:
@@ -31,7 +38,7 @@ npm install --save-dev @projections/prisma @githubnext/projections-sdk
 {
   "id": "schema",
   "title": "Database schema",
-  "extractor": {"command": ["node", "node_modules/@projections/prisma/dist/run.js"]},
+  "extractor": {"command": ["node", "node_modules/@githubnext/projections-prisma/dist/run.js"]},
   "renderer": "database",
   "inputs": {"contract": "prisma/contract.json"}
 }
@@ -87,7 +94,7 @@ is a team's repository whose tables with a `deleted_at` column are soft-deleted.
 Its extension is one file that imports this package and adds one pass:
 
 ```ts
-import {defaults, main, PASS_TABLES, tableId, tables, type ContractPass} from '@projections/prisma'
+import {defaults, main, PASS_TABLES, tableId, tables, type ContractPass} from '@githubnext/projections-prisma'
 
 const softDelete: ContractPass = {
   name: 'soft-delete',
@@ -109,3 +116,70 @@ Its definition runs that file instead of the default extractor. Its extraction
 keeps every item the extension builds and adds `soft-delete:customers`.
 [`example.test.ts`](test/example.test.ts) runs both through the extractor
 protocol and checks exactly that.
+
+## Prisma 5–7
+
+`@githubnext/projections-prisma/schema` reads Prisma 5, 6 and 7 schemas with the
+project's own Prisma: the schema engine its `prisma` CLI ships
+(`build/prisma_schema_build_bg.wasm`), which `prisma validate` and
+`prisma generate` run. A Prisma project installs no other Prisma package that
+parses schemas, so the reader drives that engine directly. The engine imports
+only functions that build error messages, so it can't read files, run anything
+or reach the network. It gives the items the built-in `prisma-schema` gives the
+same schema: same IDs, same data, same evidence lines.
+
+```json
+{
+  "id": "schema",
+  "title": "Database schema",
+  "extractor": {"command": ["node", "node_modules/@githubnext/projections-prisma/dist/run-schema.js"]},
+  "renderer": "database",
+  "inputs": {"schema": "prisma/schema.prisma"}
+}
+```
+
+`schema` names a schema file or a folder of them, and `schemas` several. With
+neither, the reader reads every `.prisma` file, as `prisma-schema` does. A
+revision without schema files gives an absent extraction. An invalid schema
+fails with Prisma's own message. Without the project's `prisma` installed, it
+fails with what to install; it installs and downloads nothing.
+
+- **The reader.** `read(context)` returns Prisma's data model (DMMF, typed as
+  `Datamodel`), the datasource's provider, the schema's files and their `spans`.
+  Prisma's DMMF has no source locations, so a light scanner records where each
+  block, field and block attribute is, and what DMMF leaves out: which blocks
+  are views, an enum's `@@schema`, and, for Prisma 5, `@db.*` native types and
+  `onUpdate`.
+- **The default build.** `schemaDefaults()` is the same named passes as the
+  Prisma 8 reader's (`PASS_ENUMS`, `PASS_TABLES`, `PASS_KEYS`,
+  `PASS_FOREIGN_KEYS`, `PASS_MANY_TO_MANY`); `tableId`, `columnId` and `enumId`
+  give their IDs.
+- **The default entry point.** `extractSchema(context, compose?)` reads and
+  builds; `mainSchema(compose?)` runs it as an extractor process.
+
+DMMF keeps each model's, field's and enum value's `///` documentation comments,
+so a team's pass reads its conventions there. This one marks each column whose
+field's comment says `@pii`:
+
+```ts
+import {columnId, mainSchema, PASS_TABLES, schemaDefaults, type SchemaPass} from '@githubnext/projections-prisma/schema'
+
+const pii: SchemaPass = {
+  name: 'pii',
+  run(flow) {
+    for (const model of flow.analysis.datamodel.models) {
+      for (const field of model.fields) {
+        if (!field.documentation?.split('\n').some(line => line.trim() === '@pii')) continue
+        const column = columnId(flow.analysis, model, field.name)
+        flow.graph.draw({id: `pii:${column}`, kind: 'pii', label: `${model.name}.${field.name}`})
+        flow.graph.connect({kind: 'marks', from: `pii:${column}`, to: column})
+      }
+    }
+  },
+}
+
+await mainSchema(() => schemaDefaults().after(PASS_TABLES, pii))
+```
+
+[`schema.test.ts`](test/schema.test.ts) checks the reader against every fixture
+`prisma-schema`'s own tests pin, and checks this pass.

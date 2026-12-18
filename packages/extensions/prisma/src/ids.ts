@@ -1,4 +1,4 @@
-// The IDs @projections/prisma gives what it adds: the same as prisma-schema's (packages/extractors/prisma), so a project
+// The IDs @githubnext/projections-prisma gives what it adds: the same as prisma-schema's (packages/extractors/prisma), so a project
 // that moves from Prisma 7 to Prisma 8 keeps its tables', columns' and constraints' identities where they are the same.
 import {HEX_RADIX} from './constants.ts'
 import type {Contract} from './contract.ts'

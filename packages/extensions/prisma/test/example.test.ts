@@ -15,7 +15,7 @@ const preload = path.join(repository, 'packages/cli/node/register.cjs')
 const shop = path.join(here, 'fixtures/shop')
 const files = ['prisma.config.ts', 'prisma/contract.json', 'prisma/contract.prisma']
 /** The extension's default extractor, as a definition's command names it in a project that installed it. */
-const defaultExtractor = createRequire(import.meta.url).resolve('@projections/prisma/run')
+const defaultExtractor = createRequire(import.meta.url).resolve('@githubnext/projections-prisma/run')
 /** A team's extension of it: examples/extensions/prisma-soft-delete. */
 const teamExtractor = path.join(repository, 'examples/extensions/prisma-soft-delete/.github/projections/schema/extract.ts')
 

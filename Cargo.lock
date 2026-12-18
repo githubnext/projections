@@ -1652,6 +1652,7 @@ dependencies = [
  "projections-extractor-code-statistics",
  "projections-extractor-command-output",
  "projections-extractor-composer-dependencies",
+ "projections-extractor-conventions",
  "projections-extractor-django-migrations",
  "projections-extractor-django-schema",
  "projections-extractor-dotnet-di",
@@ -1766,6 +1767,14 @@ dependencies = [
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-conventions"
+version = "0.8.0"
+dependencies = [
+ "projections-extractor-sdk",
+ "serde_json",
 ]
 
 [[package]]

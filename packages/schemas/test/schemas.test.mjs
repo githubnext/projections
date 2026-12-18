@@ -73,6 +73,7 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     'comparator-tests',
     'comparison',
     'comparison-document',
+    'conventions',
     'dag',
     'database',
     'definition',
@@ -379,6 +380,27 @@ test('comparison schema bounds shapes structurally without replacing engine vali
     validate('comparison-document', {format: 'projections.comparison', version: 0, before: document, after: document, comparison}),
     false,
   )
+})
+
+test('the conventions schema takes the shared sections, and rejects an unknown one, a second source or a tag with its @', () => {
+  const fields = {pii: {on: ['column'], tag: 'pii'}, retentionDays: {on: ['column'], value: 'int(field.tags.retention)'}}
+  assert.equal(validate('conventions', {fields, naming: {tables: {prefix: 'shop_'}, columns: {case: 'snake'}}}), true)
+  assert.equal(validate('conventions', {naming: {tables: {name: "logical + '_x'"}}}), true)
+  assert.equal(validate('conventions', {naming: {views: {prefix: 'v_'}}}), false)
+  assert.equal(validate('conventions', {fiedls: {}}), false)
+  // Lengths are in characters, as the built-ins count them.
+  const hook = length => ({fields: {x: {on: ['column'], value: `'${'é'.repeat(length - 2)}'`}}})
+  assert.equal(validate('conventions', hook(4096)), true)
+  assert.equal(validate('conventions', hook(4097)), false)
+  assert.equal(validate('conventions', {naming: {tables: {prefix: 'é'.repeat(128)}}}), true)
+  assert.equal(validate('conventions', {naming: {tables: {prefix: 'é'.repeat(129)}}}), false)
+  assert.equal(validate('conventions', {naming: {tables: {prefix: 'a_', name: 'name'}}}), false)
+  assert.equal(validate('conventions', {naming: {tables: {case: 'kebab'}}}), false)
+  assert.equal(validate('conventions', {naming: {tables: {}}}), false)
+  assert.equal(validate('conventions', {fields: {pii: {on: ['column'], tag: '@pii'}}}), false)
+  assert.equal(validate('conventions', {fields: {pii: {on: ['column'], tag: 'pii', value: 'true'}}}), false)
+  assert.equal(validate('conventions', {fields: {pii: {on: [], tag: 'pii'}}}), false)
+  assert.equal(validate('conventions', {fields: {'1st': {on: ['column'], tag: 'pii'}}}), false)
 })
 
 test("a definition's kinds present their fields: a phrase of 1 to 64 characters for each of at most 16 fields", () => {

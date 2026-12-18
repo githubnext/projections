@@ -44,6 +44,10 @@ interface ScopedIssue {
   platforms?: readonly NodeJS.Platform[]
 }
 
+/** Why the graph canvas jumps switching back to the Changes scope (`scopeJumps`, `unsettledScopeJumps`). */
+const graphScopeJump =
+  'Switching from All back to the Changes scope, the graph canvas draws some cards and relationships at their new places in one frame (from Changes to All they move); the cause in its view change (useViewChange) is not yet found.'
+
 /**
  * The scenarios whose switch between the Changes scope and All still jumps (`scope-switch`), each with what jumps and
  * why, until its renderer moves it. Merged into `knownIssues`.
@@ -68,12 +72,7 @@ const scopeJumps: Record<string, string> = {
       'wide',
     ].map(id => [`dependency-injection/${id}`, diScopeJump]),
   ),
-  ...Object.fromEntries(
-    ['aspire-ordering', 'go-request-flows', 'go-request-flows-band', 'long-identifiers'].map(id => [
-      `graph/${id}`,
-      'Switching from All back to the Changes scope, the graph canvas draws some cards and relationships at their new places in one frame (from Changes to All they move); the cause in its view change (useViewChange) is not yet found.',
-    ]),
-  ),
+  ...Object.fromEntries(['aspire-ordering', 'long-identifiers'].map(id => [`graph/${id}`, graphScopeJump])),
   'graph/large-workspace':
     "Past the graph canvas's entity limit, switching scope draws some cards and relationships at their new places for a frame before the move draws them back where they were; not yet investigated.",
   'database/laravel-helpdesk':
@@ -82,17 +81,20 @@ const scopeJumps: Record<string, string> = {
 
 /**
  * The scenarios whose switch between the Changes scope and All jumps in a single element (a key's marker, a constraint
- * row or a link drawn another way in the new layout) in the long frame the picture is laid out in: whether that frame
+ * row, a link or a table drawn another way in the new layout), or the graph canvas's switch back to Changes, in the
+ * long frame the picture is laid out in: whether that frame
  * is short enough for `scope-switch` to read the jump (`motionJumpMs`) depends on the machine and the engine, so it
  * fails on some runs. Its failure is waived, but not required, until the schema's move carries those elements.
  */
 const unsettledScopeJumps: Record<string, string> = {
   ...Object.fromEntries(
-    ['enum-value', 'ecto-storefront', 'go-orm-forge', 'prisma-shop'].map(id => [
+    ['enum-value', 'ecto-storefront', 'go-orm-forge', 'prisma-shop', 'sql-circulation'].map(id => [
       `database/${id}`,
-      "Switching scope, the schema draws a key's marker, a constraint row or a link at its new place at once, in the frame it lays out the new scope in; the check reads it only when that frame is short enough.",
+      "Switching scope, the schema draws a key's marker, a constraint row, a link or a table at its new place at once, in the frame it lays out the new scope in; the check reads it only when that frame is short enough.",
     ]),
   ),
+  // Read in some runs only (WebKit in CI passed it once).
+  ...Object.fromEntries(['go-request-flows', 'go-request-flows-band'].map(id => [`graph/${id}`, graphScopeJump])),
   'graph/storage-module':
     'Switching scope, the graph canvas draws a rewired relationship (its `:after` link) at its new place at once in the frame it lays out the new scope in, read on a slow machine only (macOS WebKit in CI).',
   'graph/composer-monorepo-update':

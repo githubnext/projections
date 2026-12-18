@@ -52,8 +52,8 @@ language-neutral format, it isn't. OpenAPI documents, Kubernetes manifests,
 GitHub Actions workflows and Terraform plans belong to no programming language,
 so #1309 bundles their extensions with the CLI, in Rust. A team's tier 3 for
 them is then a Rust crate: a `Cargo.toml` that depends on our crates by Git tag,
-a Rust toolchain in CI, a build before every run, and a custom extractor command
-that runs under `--trust`. The OpenAPI library's own
+a Rust toolchain in CI, a build before every run, and a custom extractor
+command. The OpenAPI library's own
 [extending example](../../../packages/extractors/openapi/README.md#extending) is
 exactly that. A platform team that writes YAML and Go, or a .NET team with one
 OpenAPI document, won't write it (inferred, but it's the premise of #1309's "in
@@ -946,21 +946,18 @@ from:
   process is the hard bound on resources; the extension's reader, its steps and
   the script run together in that worker, so nothing crosses a process boundary
   between steps.
-- **Trust.** A memory ceiling and a timeout contain exhaustion, not escape: a
-  worker that a malicious script compromised through an evaluator bug would
-  still have the user's filesystem and network, and starlark-rust's maintainers
+- **Trust.** A script is the repository's code, so it runs only with `--trust`,
+  like a custom extractor or a local extension in any language. Projections runs
+  code as a test runner does, and keeps its conservative trust model rather than
+  adding machinery to avoid it. Hermeticity (no I/O, a step budget, memory and
+  time limits) is there for determinism and robustness: the same script gives
+  the same extraction everywhere, and a runaway one fails its extraction, not
+  the CLI. It isn't a trust exemption, and starlark-rust's maintainers
   [say plainly](https://github.com/meta/starlark-rust/blob/1a230c6a80d68965592546414d70028bfbd786e8/starlark/src/eval/runtime/evaluator.rs#L982-L988)
-  it shouldn't be considered secure against malicious code. So a script runs
-  without `--trust` only in an OS sandbox: the CLI reads the files the bundled
-  reader selects and hands them to a worker that has no filesystem or network
-  access (Landlock and seccomp on Linux, the macOS sandbox, an AppContainer on
-  Windows; which of them is practical on each platform is inferred and needs a
-  spike). Where no such sandbox is available, a script needs `--trust`, as a
-  custom extractor does. Either way it applies today's model rather than
-  changing it: code that could reach the machine runs only with `--trust`. The
-  same argument may apply to tier 2 rules on the native interpreter, which is
-  our own code rather than a large third-party evaluator; that's #1309's to
-  weigh.
+  it shouldn't be considered secure against malicious code. A mode that runs a
+  script without `--trust`, in an OS-sandboxed worker with no filesystem or
+  network access, is a possible later refinement, as #1309 says of trust by
+  declared access; nothing here depends on it.
 - **Checking.** `projections check` parses and type-checks a definition's script
   and resolves its step names without extracting, so an agent setting a
   repository up gets the error before a run.
@@ -1032,8 +1029,7 @@ Its costs, plainly:
   feature flags its README says it might.
 - **Churn:** no API stability between releases, so each upgrade is work on our
   side (verified, its README).
-- **Best-effort limits:** the worker process is the real bound on resources, and
-  running without `--trust` needs an OS sandbox around it.
+- **Best-effort limits:** the worker process is the real bound on resources.
 - **A Python look-alike:** scripts that look like Python but aren't will trip
   people and agents (no `while`, no `try`), with located errors to recover from.
 
@@ -1061,9 +1057,10 @@ One at a time, in order; each later one assumes the earlier ones.
    step.
 4. **Extensions in code ecosystems don't offer scripts.** Proposed: they don't,
    until demand shows otherwise.
-5. **Trust.** Proposed: a script runs in a worker process under an extractor's
-   limits, and without `--trust` only where that worker is OS-sandboxed with no
-   filesystem or network access; elsewhere it needs `--trust`.
+5. **Trust.** Proposed: a script is repository code and runs only with
+   `--trust`, in a worker process under an extractor's limits; its hermeticity
+   is for determinism and robustness, not a trust exemption. A sandboxed mode
+   without `--trust` is at most a later refinement.
 6. **Versioning.** Proposed: the handle and step names are under the extension's
    semantic version, and a script may name a major version in its `load`, which
    fails before running on a mismatch.

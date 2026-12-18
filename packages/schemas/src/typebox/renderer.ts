@@ -21,10 +21,7 @@ import {annotated, Closed, Dictionary, NonBlank} from './support.js'
 
 const NounText = Type.String({minLength: 1, maxLength: maxKindNounLength, pattern: '\\S'})
 
-/**
- * The JSON Schema of `renderer.json`, the manifest a renderer bundle ships beside its `index.html`, as the renderer
- * SDK's `parseRendererManifest` reads it.
- */
+/** The manifest's fields, which a renderer's source holds too. */
 const manifestProperties = {
   format: Type.Literal('projections.renderer'),
   version: Type.Literal(0),
@@ -69,6 +66,10 @@ const manifestProperties = {
   ),
 }
 
+/**
+ * The JSON Schema of `renderer.json`, the manifest a renderer bundle ships beside its `index.html`, as the renderer
+ * SDK's `parseRendererManifest` reads it.
+ */
 export const RendererManifestSchema = Closed(manifestProperties, {
   description:
     '`renderer.json`, the manifest a renderer bundle ships beside its `index.html`: its name, the definition renderers it presents, and optionally the comparison modes and extractions it supports and its words for the kinds it draws.',

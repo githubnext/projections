@@ -169,8 +169,9 @@ export const rendererCapabilityFlags = [
   'annotationShapes',
   'properties',
 ] as const
-/** The shortest and longest step a renderer's `pace` declares, in milliseconds. */
+/** The shortest step a renderer's `pace` declares, in milliseconds. */
 export const minRendererPaceStepMs = 300
+/** The longest step a renderer's `pace` declares, in milliseconds. */
 export const maxRendererPaceStepMs = 5000
 /** The longest npm package name (npm's own limit), as a renderer's `jsx.importSource` names one. */
 export const maxPackageNameLength = 214

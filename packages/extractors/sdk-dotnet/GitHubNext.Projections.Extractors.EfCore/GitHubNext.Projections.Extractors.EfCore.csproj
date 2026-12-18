@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The library of EF Core's relational and entity models (efcore-schema): the facts the prebuilt .NET helper gathers, typed. -->
+  <PropertyGroup>
+    <RootNamespace>GitHubNext.Projections.Extractors.EfCore</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../GitHubNext.Projections.Extractor/GitHubNext.Projections.Extractor.csproj" />
+  </ItemGroup>
+</Project>

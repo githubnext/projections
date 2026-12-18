@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/facts/efcore.table/v0.json",
+  "title": "Projections fact: efcore.table",
+  "description": "A table of the application's relational model, as EF Core maps it. Its ID is `table:` and its schema and name as JSON (`table:[\"dbo\",\"Orders\"]`).",
+  "type": "object",
+  "required": ["kind", "id", "name"],
+  "properties": {
+    "kind": {"description": "The fact's kind.", "type": "string", "const": "efcore.table"},
+    "id": {"$ref": "https://schemas.projections.githubnext.com/facts/v0.json#/$defs/id"},
+    "name": {"description": "The table's name.", "type": "string", "minLength": 1},
+    "schema": {"description": "The table's schema, when it has one, as EF Core gives it.", "type": "string"},
+    "comment": {"description": "The table's comment.", "type": "string"}
+  },
+  "stability": "experimental"
+}

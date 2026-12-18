@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/facts/efcore.check-constraint/v0.json",
+  "title": "Projections fact: efcore.check-constraint",
+  "description": "A check constraint of a table.",
+  "type": "object",
+  "required": ["kind", "id", "table", "name"],
+  "properties": {
+    "kind": {"description": "The fact's kind.", "type": "string", "const": "efcore.check-constraint"},
+    "id": {"$ref": "https://schemas.projections.githubnext.com/facts/v0.json#/$defs/id"},
+    "table": {
+      "$ref": "https://schemas.projections.githubnext.com/facts/v0.json#/$defs/id",
+      "description": "The table it belongs to, by its `efcore.table`'s ID."
+    },
+    "name": {"description": "Its name in the database.", "type": "string", "minLength": 1},
+    "sql": {"description": "What it checks, as SQL.", "type": "string"}
+  },
+  "stability": "experimental"
+}

@@ -12,6 +12,7 @@ import * as extractorRequest from './extractor-request.js'
 import * as environment from './environment.js'
 import * as extraction from './extraction.js'
 import {factsSchemaDocuments} from './facts.js'
+import {dotnetFactsSchemaDocuments} from './facts-dotnet.js'
 import * as renderer from './renderer.js'
 import * as rules from './rules.js'
 import * as verification from './verification.js'
@@ -30,6 +31,7 @@ export * from './environment.js'
 export * from './domains.js'
 export * from './extraction.js'
 export * from './facts.js'
+export * from './facts-dotnet.js'
 export * from './renderer.js'
 export * from './rules.js'
 export * from './verification.js'
@@ -70,5 +72,6 @@ export const schemaDocuments: SchemaDocument[] = [
   {name: 'renderer-source', title: 'Projections renderer source', schema: renderer.RendererSourceSchema},
   ...domainSchemaDocuments,
   ...factsSchemaDocuments,
+  ...dotnetFactsSchemaDocuments,
   ...cliSchemaDocuments,
 ]

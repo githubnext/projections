@@ -35,6 +35,11 @@ return Extractor.Main(request =>
   and [facts](../../../docs/contracts/facts.md).
 - `GitHubNext.Projections.Extractor.Testing`: the extension conformance harness
   (`Preservation.Compose`).
+- `GitHubNext.Projections.Extractors.DotnetServices`, `.EfCore` and
+  `.PublicApi`: the libraries of the .NET built-ins (`dotnet-di`,
+  `efcore-schema` and `dotnet-public-api`). So far each holds the
+  [fact kinds](../../../docs/contracts/facts.md#kinds) the .NET helper gathers
+  for it, typed (`EfCoreFacts.Kinds`); their passes and `Defaults` come next.
 
 `tools/sdkgen` generates `GitHubNext.Projections.Extractor/Contract/` (the
 contract's constants, shared messages and token weights) and

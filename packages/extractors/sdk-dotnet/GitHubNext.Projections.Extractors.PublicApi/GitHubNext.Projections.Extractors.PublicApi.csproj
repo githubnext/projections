@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The library of a C# project's public API (dotnet-public-api): the facts the prebuilt .NET helper gathers, typed. -->
+  <PropertyGroup>
+    <RootNamespace>GitHubNext.Projections.Extractors.PublicApi</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../GitHubNext.Projections.Extractor/GitHubNext.Projections.Extractor.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/facts/efcore.foreign-key/v0.json",
+  "title": "Projections fact: efcore.foreign-key",
+  "description": "A foreign key constraint of a table, referring to a principal table's columns.",
+  "type": "object",
+  "required": ["kind", "id", "table", "name", "principalTable", "columns", "principalColumns", "onDelete"],
+  "properties": {
+    "kind": {"description": "The fact's kind.", "type": "string", "const": "efcore.foreign-key"},
+    "id": {"$ref": "https://schemas.projections.githubnext.com/facts/v0.json#/$defs/id"},
+    "table": {
+      "$ref": "https://schemas.projections.githubnext.com/facts/v0.json#/$defs/id",
+      "description": "The table it belongs to, by its `efcore.table`'s ID."
+    },
+    "name": {"description": "Its name in the database.", "type": "string", "minLength": 1},
+    "principalTable": {
+      "$ref": "https://schemas.projections.githubnext.com/facts/v0.json#/$defs/id",
+      "description": "The table it refers to, by its `efcore.table`'s ID."
+    },
+    "columns": {
+      "description": "Its columns, by name, in order.",
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    },
+    "principalColumns": {
+      "description": "The principal table's columns it refers to, by name, in order.",
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    },
+    "onDelete": {
+      "description": "What deleting a principal row does (`Cascade`, `SetNull`, `NoAction`, …), as EF Core names it.",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "stability": "experimental"
+}

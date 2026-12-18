@@ -17,7 +17,7 @@ an envelope naming the gatherer, around one flat array of facts.
   "factsVersion": 0,
   "gatherer": {"name": "dotnet-helper", "version": "0.8.0"},
   "facts": [
-    {"kind": "efcore.entity", "id": "entity:Billing.Invoice", "clrType": "Billing.Invoice", "table": "invoices"},
+    {"kind": "efcore.entity", "id": "entity:Billing.Invoice", "clrType": "Billing.Invoice", "name": "Billing.Invoice", "tables": ["table:[null,\"invoices\"]"]},
     {"kind": "source.location", "of": "entity:Billing.Invoice", "path": "src/Billing/Invoice.cs", "line": 12}
   ]
 }
@@ -52,9 +52,21 @@ its own rules, not by a new major.
    know, so a newer gatherer works with an older library, and an older extension
    with a newer built-in.
 
-| Kind              | Reads it      | Stability    |
-| ----------------- | ------------- | ------------ |
-| `source.location` | every library | experimental |
+| Kind                                                                                                           | Gathered from                                          | Read by                           | Stability    |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | --------------------------------- | ------------ |
+| `source.location`                                                                                              | any gatherer                                           | every library                     | experimental |
+| `di.registration`, `di.type`                                                                                   | the application's service collection (the .NET helper) | `DotnetServices` (`dotnet-di`)    | experimental |
+| `efcore.table`, `efcore.column`, `efcore.key`, `efcore.index`, `efcore.check-constraint`, `efcore.foreign-key` | EF Core's relational model (the .NET helper)           | `EfCore` (`efcore-schema`)        | experimental |
+| `efcore.entity`, `efcore.property`                                                                             | EF Core's entity model (the .NET helper)               | `EfCore` (`efcore-schema`)        | experimental |
+| `api.assembly`, `api.symbol`                                                                                   | the C# compilation (the .NET helper)                   | `PublicApi` (`dotnet-public-api`) | experimental |
+
+A kind becomes stable in the release where its library's `Defaults` draw the
+built-in from it, extraction for extraction, and an example convention reads it;
+until then it is experimental. The relational model's kinds and the entity
+model's are linked by ID (an `efcore.property` names its `efcore.column`s), so a
+convention can start from a CLR type and reach the table it maps to. An
+attribute's arguments (`di.type`) are typed constants, `{"type", "value"}`, so a
+convention matches on the argument's type as well as its value.
 
 ### Experimental kinds
 

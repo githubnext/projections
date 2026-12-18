@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/facts/efcore.index/v0.json",
+  "title": "Projections fact: efcore.index",
+  "description": "An index of a table.",
+  "type": "object",
+  "required": ["kind", "id", "table", "name", "columns", "unique"],
+  "properties": {
+    "kind": {"description": "The fact's kind.", "type": "string", "const": "efcore.index"},
+    "id": {"$ref": "https://schemas.projections.githubnext.com/facts/v0.json#/$defs/id"},
+    "table": {
+      "$ref": "https://schemas.projections.githubnext.com/facts/v0.json#/$defs/id",
+      "description": "The table it belongs to, by its `efcore.table`'s ID."
+    },
+    "name": {"description": "Its name in the database.", "type": "string", "minLength": 1},
+    "columns": {
+      "description": "Its columns, by name, in order.",
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    },
+    "unique": {"description": "Whether it is unique.", "type": "boolean"},
+    "filter": {"description": "Its filter, as SQL.", "type": "string"},
+    "descending": {
+      "description": "Each column's sort order, `true` for descending; absent when every column is ascending.",
+      "type": "array",
+      "items": {"type": "boolean"}
+    }
+  },
+  "stability": "experimental"
+}

@@ -1,6 +1,9 @@
 <Solution>
   <Project Path="GitHubNext.Projections.Extractor/GitHubNext.Projections.Extractor.csproj" />
   <Project Path="GitHubNext.Projections.Extractor.Testing/GitHubNext.Projections.Extractor.Testing.csproj" />
+  <Project Path="GitHubNext.Projections.Extractors.DotnetServices/GitHubNext.Projections.Extractors.DotnetServices.csproj" />
+  <Project Path="GitHubNext.Projections.Extractors.EfCore/GitHubNext.Projections.Extractors.EfCore.csproj" />
+  <Project Path="GitHubNext.Projections.Extractors.PublicApi/GitHubNext.Projections.Extractors.PublicApi.csproj" />
   <Folder Name="/conformance/">
     <Project Path="conformance/GitHubNext.Projections.Extractor.Conformance.csproj" />
   </Folder>

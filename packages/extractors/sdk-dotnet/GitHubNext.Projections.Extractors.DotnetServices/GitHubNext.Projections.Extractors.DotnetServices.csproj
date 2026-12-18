@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The library of dependency injection (dotnet-di): the application's service registrations and the types they name: the facts the prebuilt .NET helper gathers, typed. -->
+  <PropertyGroup>
+    <RootNamespace>GitHubNext.Projections.Extractors.DotnetServices</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../GitHubNext.Projections.Extractor/GitHubNext.Projections.Extractor.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/facts/di.type/v0.json",
+  "title": "Projections fact: di.type",
+  "description": "A type the service collection names: how it reads, where it is declared, what it derives from and implements, its attributes and, for one the container constructs, its public constructors. Its ID is its assembly's simple name and full name (`Fixture:Fixture.Message`), a closed generic type's arguments in brackets.",
+  "type": "object",
+  "required": ["kind", "id", "label", "name", "assembly", "openGeneric", "baseTypes", "interfaces", "attributes"],
+  "properties": {
+    "kind": {"description": "The fact's kind.", "type": "string", "const": "di.type"},
+    "id": {"$ref": "https://schemas.projections.githubnext.com/facts/v0.json#/$defs/id"},
+    "label": {
+      "description": "The type as .NET writes it (`Fixture.Repository`1[T]`).",
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {"description": "Its own name (`Repository`1`).", "type": "string", "minLength": 1},
+    "namespace": {"description": "Its namespace.", "type": "string", "minLength": 1},
+    "assembly": {"description": "Its assembly's simple name.", "type": "string", "minLength": 1},
+    "openGeneric": {
+      "description": "Whether it has unbound generic parameters, so the container constructs it only once closed.",
+      "type": "boolean"
+    },
+    "baseTypes": {
+      "description": "Its base types, nearest first, without `System.Object`, by their IDs.",
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    },
+    "interfaces": {
+      "description": "The interfaces it implements, by their IDs, in ID order.",
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    },
+    "attributes": {
+      "description": "The attributes declared on it.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/attributeData"}
+    },
+    "constructors": {
+      "description": "Its public constructors' parameters, in declaration order, for a type the container constructs.",
+      "type": "array",
+      "items": {"type": "array", "items": {"$ref": "#/$defs/parameter"}}
+    }
+  },
+  "stability": "experimental",
+  "$defs": {
+    "constant": {
+      "description": "A typed constant: an attribute argument as its type and its value, so a convention can match on either.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "value"],
+      "properties": {
+        "type": {
+          "description": "The constant's type, by its ID (`System.Private.CoreLib:System.String`), as the argument declares it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "description": "The constant's value: a string, number or boolean as it is; an enum by its member's name (`Scoped`); a `System.Type` by its ID; an array as its items, each a constant; `NaN` and the infinities of a floating-point type as .NET writes them (`NaN`, `Infinity`, `-Infinity`); null for null."
+        }
+      }
+    },
+    "parameter": {
+      "description": "What a constructor parameter asks the container for.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["position", "optional", "type", "collection"],
+      "properties": {
+        "name": {"description": "The parameter's name.", "type": "string", "minLength": 1},
+        "position": {"description": "The parameter's position, from 0.", "type": "integer", "minimum": 0},
+        "optional": {
+          "description": "Whether it has a default value, so the container calls the constructor without it.",
+          "type": "boolean"
+        },
+        "key": {
+          "description": "The key it asks for (`[FromKeyedServices]`): `unkeyed`, or a key's identity. Absent when its key has no stable identity.",
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "description": "The type it asks for, by its ID: a sequence's element type for an `IEnumerable<T>`.",
+          "type": "string",
+          "minLength": 1
+        },
+        "definition": {
+          "description": "The generic type definition of a closed generic `type`, which an open generic registration serves.",
+          "type": "string",
+          "minLength": 1
+        },
+        "collection": {
+          "description": "Whether it is an `IEnumerable<T>`, which every registration of `T` serves.",
+          "type": "boolean"
+        }
+      }
+    },
+    "attributeData": {
+      "description": "An attribute declared on the type, as its data: reading it never runs its constructor.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "arguments", "named"],
+      "properties": {
+        "type": {"description": "The attribute's type, by its ID.", "type": "string", "minLength": 1},
+        "arguments": {
+          "description": "Its constructor's arguments, in order.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/constant"}
+        },
+        "named": {
+          "description": "Its named arguments, by name.",
+          "type": "object",
+          "additionalProperties": {"$ref": "#/$defs/constant"}
+        }
+      }
+    }
+  }
+}

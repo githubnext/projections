@@ -129,6 +129,7 @@ test("a group's meta is a line of its own under its title, from the start, wrapp
     'Scheduled task triggers',
     'start a dev server in the current directory, watching every configured root for changes',
     'late shipments',
+    'tagged on main',
   ]
   for (const width of [1280, 390, 320]) {
     await target.evaluate(shown => globalThis.showMeta(shown), width)
@@ -138,12 +139,11 @@ test("a group's meta is a line of its own under its title, from the start, wrapp
       expect(meta.clipped, `${width}px: "${meta.text}" is whole`).toBe(false)
       expect(meta.height, `${width}px: "${meta.text}" is drawn`).toBeGreaterThan(0)
       expect(meta.below, `${width}px: "${meta.text}" is under its title`).toBe(true)
-      // Under a title with no icon, its text starts where the title's does, at the band's inset.
-      if (meta.iconBeside === undefined) {
-        expect(Math.abs(meta.inset), `${width}px: "${meta.text}" starts under the title's text`).toBeLessThan(1)
-      }
-      // The status keeps to the title's first line, not the middle of the band.
-      expect(Math.abs(meta.statusOffset), `${width}px: "${meta.text}"'s status is on the title's line`).toBeLessThan(1)
+      // Its text starts where the title's does: at the band's inset, or past the subject's icon.
+      expect(Math.abs(meta.inset), `${width}px: "${meta.text}" starts under the title's text`).toBeLessThan(1)
+      // The status and any action are centred on the title's line (its lines, where it wraps), not on the band's middle.
+      expect(Math.abs(meta.statusOffset), `${width}px: "${meta.text}"'s status is centred on the title`).toBeLessThan(1)
+      expect(Math.abs(meta.actionsOffset), `${width}px: "${meta.text}"'s action is centred on the title`).toBeLessThan(1)
     }
     // Short meta is one line however wide the band; meta longer than the band wraps between its words.
     expect(boxes[0]?.lines, `${width}px`).toBe(1)

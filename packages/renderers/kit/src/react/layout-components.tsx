@@ -15,6 +15,7 @@ import {changeMark} from '../diff/model.js'
 import {surfaceMark} from '../surfaces.js'
 import {listedMark} from '../counts.js'
 import {GroupCountLabel, groupCountAttributes, type GroupCount} from './group-count.js'
+import {GroupMeta, metaDescription} from './group-meta.js'
 import {Icon} from './icons.js'
 import {cardMemberMark} from './changed-value.js'
 import {statusRoomFor, useComparing, useHeldPane, useSelectable} from './shell/frame.js'
@@ -166,6 +167,7 @@ export function Group({
   // Room for a status only where there is one to show: a change is the same at every step of a comparison.
   const status = change && statusParts(change).length > 0 ? change : undefined
   const heading = useId()
+  const described = useId()
   const Heading: ElementType = `h${level}`
   const code = titleFont === 'code' ? identifierAttributes : {}
   const marks = mark !== undefined ? changeMark(mark) : {}
@@ -180,6 +182,7 @@ export function Group({
     <section
       className={join('pk-group', flushClass(flush), holdsChanges && 'pk-holds-changes', className)}
       aria-labelledby={heading}
+      aria-describedby={metaDescription(meta, described)}
       data-entity-id={id}
       {...groupCountAttributes(count)}
       {...surfaceMark('group')}
@@ -207,8 +210,8 @@ export function Group({
             )}
           </span>
           <GroupCountLabel count={count} />
-          {meta !== undefined && <span className="pk-group-meta pk-group-aside pk-label">{breakable(meta)}</span>}
         </Heading>
+        <GroupMeta meta={meta} id={described} />
         {actions !== undefined && <div className="pk-group-actions">{actions}</div>}
         {status && <ChangeStatus className="pk-group-status" change={status} emphasis={emphasis} />}
       </header>

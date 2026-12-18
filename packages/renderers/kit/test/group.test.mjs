@@ -40,7 +40,7 @@ test("the subject's icon leads the title, decorative, and only with the prop", (
   assert.doesNotMatch(html({title: 'Workloads'}), /data-icon/u)
 })
 
-test('meta closes the heading, then actions and the reserved status cell close the band', () => {
+test("meta is the band's line under the heading; actions and the reserved status cell end the title's line", () => {
   const markup = html({
     title: 'Files',
     meta: '3 hooks',
@@ -50,10 +50,14 @@ test('meta closes the heading, then actions and the reserved status cell close t
   })
   assert.match(
     markup,
-    /<\/span><span class="pk-group-meta pk-group-aside pk-label"><span class="pk-breakable">.*?<\/span><\/span><\/h2><div class="pk-group-actions"><button type="button" class="pk-button">Expand<\/button><\/div><span class="pk-change-status pk-group-status" data-change-footer="" data-projections-surface="status"><\/span><\/header>/u,
+    /<\/h2><span class="pk-group-meta pk-group-aside pk-label" id="([^"]+)"><span class="pk-breakable">.*?<\/span><\/span><div class="pk-group-actions"><button type="button" class="pk-button">Expand<\/button><\/div><span class="pk-change-status pk-group-status" data-change-footer="" data-projections-surface="status">.*?<\/span><\/header>/u,
   )
   // Text meta breaks between its words, as the title does, rather than being cut on one line (wrap before truncating).
-  const meta = markup.match(/<span class="pk-group-meta pk-group-aside pk-label">(.*?)<\/h2>/u)[1]
+  // The meta describes the group, outside the heading that names it.
+  const [, metaId] = markup.match(/<span class="pk-group-meta pk-group-aside pk-label" id="([^"]+)">/u)
+  assert.match(markup, new RegExp(`^<section class="pk-group" aria-labelledby="[^"]+" aria-describedby="${metaId}"`, 'u'))
+  assert.doesNotMatch(markup.match(/<h2.*?<\/h2>/u)[0], /pk-group-aside/u)
+  const meta = markup.match(/<span class="pk-group-meta pk-group-aside pk-label" id="[^"]+">(.*?)<\/span><div/u)[1]
   assert.match(meta, /^<span class="pk-breakable">3 <span class="pk-wbr"/u)
   assert.equal(plain(meta), '3 hooks')
   // An unchanged group has no status to show, so it reserves no room for one: its meta reaches the band's end.

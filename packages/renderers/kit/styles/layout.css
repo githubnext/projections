@@ -191,25 +191,28 @@
   margin-inline-start: var(--projections-space-1);
 }
 /*
- * The meta (`pk-group-aside`; not the count, which stays beside the title) is a line of its own under the title, from
- * the start, under the title's text (its start margin cancels the heading's), in every group alike, so it never sits
- * beside the title at some distance from it or from the band's edge. It wraps between its words there. The heading
- * takes the band's free room, so the meta's line is as wide as the band leaves it.
+ * The meta (`pk-group-aside`; not the count, which stays beside the title) is a line of the band's own under the title,
+ * in every group alike, so it never sits beside the title at some distance from it or from the band's edge. The band's
+ * first line (the heading, the actions and the status) is centred as a band of one line is, whatever the actions'
+ * height, and the meta wraps onto the next, last however it comes in the markup, starting under the title's text: at
+ * the band's inset, or past the subject's icon (its square, `[data-icon]`, and the spaces either side of it). It wraps
+ * between its words there.
  */
-.pk .pk-group-title:has(> .pk-group-aside) {
-  flex-grow: 1;
+.pk .pk-group-header:has(> .pk-group-aside) {
+  flex-wrap: wrap;
+  row-gap: 0;
 }
-.pk .pk-group-title > .pk-group-aside {
+/* The heading takes the first line's free room, from none, so it wraps its words beside the actions and the status there
+   rather than sending them onto a line of their own, as it would at its widest in a band that wraps. */
+.pk .pk-group-header:has(> .pk-group-aside) > .pk-group-title {
+  flex: 1 1 0;
+}
+.pk .pk-group-header > .pk-group-aside {
   flex-basis: 100%;
+  order: 1;
 }
-/*
- * With the meta under it, the title's line is the band's first: the actions and the status keep to it, centred on it
- * as on a band of one line, rather than on the band's middle. Their box is as tall as the title's label (its line and
- * the label's inset above and below it, as `pk-label` sizes it).
- */
-.pk .pk-group-header:has(.pk-group-aside) > :is(.pk-group-actions, .pk-group-status) {
-  align-self: flex-start;
-  min-height: calc(round(up, var(--projections-font-size-sm) * var(--projections-line-height), 1px) + 2 * var(--projections-space-1));
+.pk .pk-group-header:has(.pk-group-icon) > .pk-group-aside {
+  margin-inline-start: calc(round(nearest, var(--projections-font-size-sm), 2px) + 2 * var(--projections-space-1));
 }
 /* The name keeps the icon and the title on one line: a title too long for it wraps beside the icon, never under it. */
 .pk .pk-group-name {

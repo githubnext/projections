@@ -46,7 +46,7 @@ export type {
 export {paintState, paintedAtFrameSize} from './projection/paint.js'
 export type {PaintState, Painted} from './projection/paint.js'
 export {ProjectionStage} from './stage.js'
-export {nothingHiddenTitle, scopeHiddenFigure, scopeHiddenShort, scopeHiddenText} from './scope.js'
+export {nothingHiddenTitle, scopeHiddenShort, scopeHiddenText} from './scope.js'
 export {arrangementHysteresis, paneArrangement, paneGeometry} from './stage/arrangement.js'
 export {PaneLabel} from './stage/labels.js'
 export {ProjectionLegend} from './stage/legend.js'

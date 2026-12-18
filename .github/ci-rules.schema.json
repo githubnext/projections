@@ -153,6 +153,10 @@
                           {
                             "type": "string",
                             "const": "npm"
+                          },
+                          {
+                            "type": "string",
+                            "const": "dotnet"
                           }
                         ]
                       }
@@ -181,7 +185,7 @@
                     "additionalProperties": false
                   }
                 ],
-                "description": "A glob, `@group`, {\"kind\": \"crate\" | \"npm\"}, or {\"facts\": …}: The crates whose coverage gates (.cargo/coverage.json) run when a change reaches them; The renderers the renderer harness tests: packages/renderers/<name> with a scenarios.json"
+                "description": "A glob, `@group`, {\"kind\": \"crate\" | \"npm\" | \"dotnet\"}, or {\"facts\": …}: The crates whose coverage gates (.cargo/coverage.json) run when a change reaches them; The renderers the renderer harness tests: packages/renderers/<name> with a scenarios.json"
               },
               "minItems": 1
             },
@@ -209,6 +213,10 @@
                           {
                             "type": "string",
                             "const": "npm"
+                          },
+                          {
+                            "type": "string",
+                            "const": "dotnet"
                           }
                         ]
                       }
@@ -237,7 +245,7 @@
                     "additionalProperties": false
                   }
                 ],
-                "description": "A glob, `@group`, {\"kind\": \"crate\" | \"npm\"}, or {\"facts\": …}: The crates whose coverage gates (.cargo/coverage.json) run when a change reaches them; The renderers the renderer harness tests: packages/renderers/<name> with a scenarios.json"
+                "description": "A glob, `@group`, {\"kind\": \"crate\" | \"npm\" | \"dotnet\"}, or {\"facts\": …}: The crates whose coverage gates (.cargo/coverage.json) run when a change reaches them; The renderers the renderer harness tests: packages/renderers/<name> with a scenarios.json"
               }
             }
           },

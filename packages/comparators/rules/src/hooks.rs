@@ -1,5 +1,5 @@
 //! Hooks: CEL expressions an extractor evaluates over one item at a time, the second tier of a built-in's
-//! conventions (`docs/design/proposals/extractor-sdks.md`). A hook is checked against the declared types of what it can see when
+//! conventions (`docs/contracts/conventions.md`). A hook is checked against the declared types of what it can see when
 //! the definition that holds it loads, and evaluated under the same deterministic cost meter as rules files.
 //!
 //! Extractors link this crate natively: the same interpreter, standard library, checker and cost meter as rules files

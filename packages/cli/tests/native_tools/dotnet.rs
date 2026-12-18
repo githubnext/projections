@@ -998,8 +998,7 @@ fn native_nuget_restores_a_windows_only_project_on_any_operating_system() {
     );
 }
 
-/// A Windows-only WPF project's public API is read on every operating system, its
-/// build retried with EnableWindowsTargeting where the SDK refuses it (NETSDK1100).
+/// Direct function pointer overloads retain distinct IDs when reordered or extracted alone.
 #[test]
 fn native_dotnet_function_pointer_overloads_keep_stable_ids() {
     if !selected(&["PROJECTIONS_NATIVE_DOTNET", "PROJECTIONS_NATIVE_TESTS"]) {
@@ -1059,6 +1058,8 @@ fn native_dotnet_function_pointer_overloads_keep_stable_ids() {
     }
 }
 
+/// A Windows-only WPF project's public API is read on every operating system, its
+/// build retried with EnableWindowsTargeting where the SDK refuses it (NETSDK1100).
 #[test]
 fn native_dotnet_public_api_of_a_windows_only_project_on_any_operating_system() {
     if !selected(&["PROJECTIONS_NATIVE_DOTNET", "PROJECTIONS_NATIVE_TESTS"]) {

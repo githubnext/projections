@@ -139,7 +139,7 @@ plans the tiers in full:
 <!-- prettier-ignore -->
 | Level | What a team writes | Needs `--trust` | Today |
 |---|---|---|---|
-| 1. Configuration | The built-in's `inputs` in a projection definition (the configuration that runs the extractor), such as `openapi-spec`'s `extensions`. A built-in may accept an expression in an input as its own design: `prisma-schema` and `go-orm-schema` take [CEL](https://cel.dev) hooks in their [conventions](../contracts/conventions.md) | No | Available. Each built-in declares its own inputs |
+| 1. Configuration | The built-in's `inputs` in a projection definition (the configuration that runs the extractor), such as `openapi-spec`'s `extensions`. A built-in may take expressions as its own design, as `prisma-schema`'s and `go-orm-schema`'s [CEL hooks](../contracts/conventions.md) do | No | Available. Each built-in declares its own inputs |
 | 2. Code | A custom extractor that composes the built-in's public library with a named pass of its own (see [passes](#the-library-and-its-passes)) | Yes | Available for every decomposed built-in |
 
 For a contributor, that means:

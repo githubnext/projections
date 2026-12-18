@@ -111,6 +111,7 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
             document,
             definition_revision: Some(definition.clone()),
             renderer_bundle: input["savedBundle"].as_str().map(std::path::PathBuf::from),
+            custom_renderer: crate::snapshot::CustomRenderer::Defined,
             repo: service.repository().to_path_buf(),
             trust: service.trusted(),
             definition: if before.is_some() {

@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use super::{Png, Theme};
 use crate::{
-    assets, browser, document_renderer, html_export,
+    assets, browser, html_export,
     runtime::{DefinitionSource, Runner},
     snapshot,
 };
@@ -29,10 +29,11 @@ pub(super) async fn pr_artifact_pictures(
     let drawn = async {
         let inspector = assets::inspector_assets()?;
         let request = snapshot::Request {
-            // The page leaves custom renderers out, so its stills do too.
-            document: document_renderer::with_builtin_renderer(document),
+            document: document.clone(),
             definition_revision,
             renderer_bundle: None,
+            // The page leaves custom renderers out, so its stills do too.
+            custom_renderer: snapshot::CustomRenderer::LeftOut,
             repo: runner.repo.clone(),
             trust: runner.trust,
             definition: source,

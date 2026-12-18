@@ -333,6 +333,7 @@ pub(super) async fn sweep_thumbnail(state: &Arc<ServiceState>, query: Option<&st
         definition: DefinitionSource::Base,
         definition_revision: Some(WORKING_TREE.to_owned()),
         renderer_bundle: None,
+        custom_renderer: crate::snapshot::CustomRenderer::Defined,
         assets: assets.clone(),
         mode,
         progress: None,

@@ -377,10 +377,14 @@ What it says:
   (`elkjs/lib/elk-worker.min.js?raw`), so a `none` build that bundles the kit
   needs a small load hook for `?raw` imports. `sdk` and `react` builds don't
   meet it, since the kit is in the runtime.
-- **Binary size.** The spike's stripped binary is 19.1 MB (release, no LTO),
-  against 44.5 MB for the installed CLI, so linking Rolldown could add up to
-  about 40% before sharing dependencies or LTO. That's the main cost to weigh
-  before adopting it.
+- **Binary size, linked into the CLI.** Built with the CLI's release profile
+  (fat LTO, one codegen unit, stripped) from the same commit, with and without a
+  reachable Rolldown build, and without embedded assets: 22.1 MB without it,
+  32.2 MB with it, so Rolldown adds 10.0 MB. The shipped macOS arm64 binary
+  (0.8.0) is 48.2 MB, so it would be about 58 MB (+21%). Compressed with `xz` as
+  releases are, it adds 2.9 MB (6.4 MB to 9.3 MB for the code), taking the 9.6
+  MB download to about 12.4 MB (+30%). That's the main cost to weigh before
+  adopting it.
 - **Toolchain.** Rolldown 1.5.1's Oxc crates need rustc 1.98, newer than the
   pinned 1.97.1; the spike built with 1.99.1.
 
@@ -1106,8 +1110,9 @@ The project's owner settled these on 2026-12-16, except where marked.
 
 ## Still open
 
-1. **Rolldown's binary size.** The [bundler spike](#bundler-spike-rolldown)
-   measured up to about 19 MB on a 44.5 MB CLI before LTO or shared
-   dependencies. Measure it linked into the CLI with its release profile, and
-   compare an Oxc and Lightning CSS build, before choosing.
+1. **Whether Rolldown's size is worth it.** Linked into the CLI it adds 10.0 MB
+   (+21%) to the binary and 2.9 MB (+30%) to the download
+   ([bundler spike](#bundler-spike-rolldown)). Compare an Oxc and Lightning CSS
+   build, which shares Oxc but leaves out Rolldown's own linker and plugins,
+   before choosing.
 2. **The toolchain bump** to rustc 1.98 or later that Rolldown 1.5.1 needs.

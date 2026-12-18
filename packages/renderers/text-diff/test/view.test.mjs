@@ -141,8 +141,10 @@ test('an extraction and the unchanged outputs of a comparison are plain numbered
   const {model} = await comparison()
   const diff = render(props(model, 1))
   const section = (html, id) => html.match(new RegExp(`<section[^>]*data-entity-id="${id}".*?</section>`))?.[0]
-  // The unchanged output reads exactly as in the extraction alone: it has no status to show, so no cell for one.
-  assert.equal(section(diff, 'help'), section(markup, 'help'))
+  const reserved = '<span class="pk-change-status pk-group-status" data-change-footer="" data-projections-surface="status"></span>'
+  // The unchanged output reads exactly as in the extraction alone, with its status cell reserved and empty.
+  assert.ok(section(diff, 'help').includes(reserved))
+  assert.equal(section(diff, 'help').replace(reserved, ''), section(markup, 'help'))
 })
 
 test('the diff shows every output with both line sets, marked and spoken, and text is never HTML', async () => {
@@ -179,7 +181,7 @@ test('without highlighting the diff keeps its content and status cells, and drop
   assert.equal(strip(off), strip(on))
 })
 
-test("each changed output states its status as text in a cell at its header's end; an unchanged one reserves none", async () => {
+test("each changed output states its status as text in a reserved cell at its header's end", async () => {
   const {model} = await comparison()
   const markup = render(props(model, 1))
   const status = id =>
@@ -190,9 +192,7 @@ test("each changed output states its status as text in a cell at its header's en
         ),
       )[1],
     )
-  assert.deepEqual(['report', 'gone', 'new'].map(status), ['Modified', 'Removed', 'Added'])
-  // The unchanged output has no status to show, so it reserves no cell for one.
-  assert.doesNotMatch(markup.match(/<section[^>]*data-entity-id="help".*?<\/header>/u)[0], /pk-group-status/u)
+  assert.deepEqual(['report', 'gone', 'new', 'help'].map(status), ['Modified', 'Removed', 'Added', ''])
   assert.match(markup, /--pk-status-width:11ch/u)
 })
 

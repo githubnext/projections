@@ -72,7 +72,7 @@
  * A group (`Group`) is a titled frame: raised, edged with the divider, with its title in a header band inside its edge.
  * The band holds the title, which wraps between its words onto more lines where the band is too narrow for it (the
  * wrap-before-truncating rule), muted meta on a line of its own under it, which wraps so too, and at the end of the
- * title's line any actions and the status cell (`--pk-status-width`, reserved on a changed group in a comparison).
+ * title's line any actions and the status cell (`--pk-status-width`, reserved on every group in a comparison).
  */
 .pk .pk-group {
   display: flow-root;

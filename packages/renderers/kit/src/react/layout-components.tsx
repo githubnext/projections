@@ -20,7 +20,7 @@ import {Icon} from './icons.js'
 import {cardMemberMark} from './changed-value.js'
 import {statusRoomFor, useComparing, useHeldPane, useSelectable} from './shell/frame.js'
 import {useSelectControl} from './select-control.js'
-import {mixedChange, statusParts, type ChangeClassification} from '../emphasis.js'
+import {mixedChange, type ChangeClassification} from '../emphasis.js'
 import {cardMarks} from './card-marks.js'
 import {GridBand, GridFoldCard, GridFoldsProvider, useGridFolds, useGridSlot} from './grid-folds.js'
 import {DrawnContext, useDrawnCard, useDrawnGroup} from './drawn-report.js'
@@ -87,8 +87,7 @@ export interface GroupProps {
   count?: GroupCount | undefined
   /**
    * In a comparison, the change of the item the group presents: stated in words at the end of the title's line, in a
-   * cell of `--pk-status-width` that a changed group reserves throughout, so status fading in or out never moves the
-   * title. An unchanged group has no status to show at any step, so it reserves none, and its title has the room.
+   * cell of `--pk-status-width` that every group reserves, so status fading in or out never moves the title.
    */
   change?: {status: Status; renamed?: boolean | undefined; varied?: EntityChange<unknown>['varied'] | undefined}
   /** The host's emphasis for `change` (`props.emphasis(row)`): 0 at both endpoints and before its step. */
@@ -164,8 +163,6 @@ export function Group({
   children,
 }: GroupProps) {
   const change = statusRoomFor(given, useComparing())
-  // Room for a status only where there is one to show: a change is the same at every step of a comparison.
-  const status = change && statusParts(change).length > 0 ? change : undefined
   const heading = useId()
   const described = useId()
   const Heading: ElementType = `h${level}`
@@ -213,7 +210,7 @@ export function Group({
         </Heading>
         <GroupMeta meta={meta} id={described} />
         {actions !== undefined && <div className="pk-group-actions">{actions}</div>}
-        {status && <ChangeStatus className="pk-group-status" change={status} emphasis={emphasis} />}
+        {change && <ChangeStatus className="pk-group-status" change={change} emphasis={emphasis} />}
       </header>
       <GroupBody padded={padded} flush={flush}>
         {children}

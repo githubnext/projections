@@ -122,13 +122,11 @@ test('a single extraction reserves no room for change status: no card footer ban
         createElement('ul', null, createElement(EntityCard, {id: 'a', label: 'A', onSelect: () => undefined, change: row})),
       ),
     )
-  const group = (comparing, change = {id: 'a', status: 'modified'}) =>
-    renderToStaticMarkup(createElement(Comparing, {value: comparing}, createElement(Group, {title: 'G', change, emphasis: 0}, 'body')))
-  // In a comparison a card's band is reserved even while unchanged, and a changed group's cell even while its status is
-  // faded out, so status appearing never moves anything. An unchanged group never shows a status, so it reserves none.
+  const group = comparing =>
+    renderToStaticMarkup(createElement(Comparing, {value: comparing}, createElement(Group, {title: 'G', change: row}, 'body')))
+  // In a comparison the band and cell are reserved even while unchanged, so status appearing never moves anything.
   assert.match(card(true), /pk-entity-card-foot/u)
   assert.match(group(true), /pk-group-status/u)
-  assert.doesNotMatch(group(true, row), /pk-group-status/u)
   // An extraction has no status to show: its cards end at their content.
   assert.doesNotMatch(card(false), /pk-entity-card-foot|data-change-footer/u)
   assert.doesNotMatch(card(false), /pk-frame/u)

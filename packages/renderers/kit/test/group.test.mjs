@@ -60,11 +60,6 @@ test("meta is the band's line under the heading; actions and the reserved status
   const meta = markup.match(/<span class="pk-group-meta pk-group-aside pk-label" id="[^"]+">(.*?)<\/span><div/u)[1]
   assert.match(meta, /^<span class="pk-breakable">3 <span class="pk-wbr"/u)
   assert.equal(plain(meta), '3 hooks')
-  // An unchanged group has no status to show, so it reserves no room for one: its meta reaches the band's end.
-  for (const change of [{status: 'unchanged'}, {status: 'unchanged', varied: [{path: '/data/durationMs', within: true}]}]) {
-    assert.doesNotMatch(html({title: 'Files', meta: '3 hooks', change}), /pk-change-status/u)
-  }
-  assert.match(html({title: 'Files', change: {status: 'unchanged', renamed: true}}), /pk-change-status pk-group-status/u)
   // An empty value, as a condition gives it (`cond && text`), is no meta: no line under the title, no description.
   for (const empty of [null, false, '']) {
     assert.doesNotMatch(html({title: 'Files', meta: empty}), /pk-group-aside|aria-describedby/u)

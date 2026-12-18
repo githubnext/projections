@@ -4850,6 +4850,53 @@ fn adopt_and_doctor_warn_when_git_ignores_the_bookmarks() {
     assert!(!flagged(&doctor), "{doctor}");
 }
 
+/// Adopting a candidate that fails the same way on 3 consecutive revisions skips its other revisions, as the sweep
+/// does, rather than extracting each only to fail again: here a TypeScript package whose own TypeScript isn't
+/// installed, which fails identically on every change.
+#[test]
+fn adopt_skips_the_rest_of_a_candidate_that_fails_the_same_way_three_times_running() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::write(
+        root.join("package.json"),
+        r#"{"name": "lib", "version": "1.0.0", "types": "src/index.ts", "devDependencies": {"typescript": "^5.6.0"}}"#,
+    )
+    .unwrap();
+    fs::write(
+        root.join("tsconfig.json"),
+        r#"{"compilerOptions": {"strict": true}, "include": ["src"]}"#,
+    )
+    .unwrap();
+    fs::create_dir_all(root.join("src")).unwrap();
+    let mut source = String::new();
+    for number in 0..8 {
+        source.push_str(&format!("export const value{number} = {number};\n"));
+        fs::write(root.join("src/index.ts"), &source).unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", &format!("Add value {number} (#{})", number + 1)]);
+    }
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let id = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|candidate| candidate["extractor"] == "typescript-public-api")
+        .and_then(|candidate| candidate["id"].as_str())
+        .unwrap_or_else(|| panic!("{listed}"))
+        .to_owned();
+
+    for _ in 0..2 {
+        let adopted = fail(cli(root, &["adopt", &id, "--dry-run"]));
+        assert!(
+            adopted.contains(&format!(
+                "{id} failed the same way on 3 consecutive revisions, so the sweep skipped its other "
+            )) && adopted.contains(&format!("{id} isn't adopted: every extraction of it adopt just made failed"))
+                && adopted.contains("isn't installed"),
+            "{adopted}"
+        );
+    }
+}
+
 /// A candidate explore reports an unmet need for (here, a TypeScript package whose own TypeScript isn't installed)
 /// isn't extracted by a sweep: its row is `blocked` with that need. Named with `-p`, it's swept anyway.
 #[test]

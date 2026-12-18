@@ -190,7 +190,7 @@ fn an_invalid_definition_is_swept_and_fails_with_its_error() {
             changes: Vec::new(),
             cache: &Cache::default(),
             concurrency: 1,
-            stop_early: false,
+            stop_early: super::StopEarly::Never,
             reuse: None,
             sampling: None,
         },
@@ -686,7 +686,7 @@ fn a_projection_stops_once_it_fails_the_same_way_on_consecutive_revisions() {
             &json!({"error": "Extractor p exited with exit status: 1", "reason": reason}),
         );
     };
-    let stops = super::stops::Stops::new(true);
+    let stops = super::stops::Stops::new(super::StopEarly::OnRepeatedFailuresOrTimeouts);
     failed(&stops, 0, "no API");
     // Another reason, or a revision between that didn't fail, breaks a run.
     failed(&stops, 1, "TS2322");
@@ -702,11 +702,20 @@ fn a_projection_stops_once_it_fails_the_same_way_on_consecutive_revisions() {
     );
     assert!(stops.skip("other", "next").is_none());
     // Without a reason the runner's error is compared; a sweep that doesn't stop early never stops.
-    let stops = super::stops::Stops::new(false);
+    let stops = super::stops::Stops::new(super::StopEarly::Never);
     for index in 0..5 {
         failed(&stops, index, "no API");
     }
     assert!(stops.skip("p", "next").is_none());
+    // Adopt's sweep stops on repeated failures but not on timeouts, which it doesn't report as `timedOut`.
+    let stops = super::stops::Stops::new(super::StopEarly::OnRepeatedFailures);
+    let timeout = anyhow::Error::from(crate::runtime::ProcessFailure::timeout("/bin/sh"));
+    for index in 0..3 {
+        stops.failed("slow", index, &timeout, &json!({"error": "sh timed out"}));
+        failed(&stops, index, "no API");
+    }
+    assert!(stops.skip("slow", "next").is_none());
+    assert!(stops.skip("p", "next").is_some());
     assert_eq!(super::stops::same_reason(&json!({"error": "Not extracted"})), "Not extracted");
 }
 
@@ -1577,7 +1586,7 @@ fn counted_sweep(
             changes: changes.to_vec(),
             cache: &Cache::default(),
             concurrency: 2,
-            stop_early: false,
+            stop_early: super::StopEarly::Never,
             reuse: results,
             sampling: None,
         },
@@ -2671,7 +2680,7 @@ fn sweep_api(runner: &crate::runtime::Runner, changes: Vec<Change>, cache: &Cach
             changes,
             cache,
             concurrency: 1,
-            stop_early: false,
+            stop_early: super::StopEarly::Never,
             reuse: None,
             sampling: None,
         },

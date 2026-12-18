@@ -236,7 +236,7 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
                     changes,
                     cache: &cache,
                     concurrency: crate::sweep::DEFAULT_CONCURRENCY,
-                    stop_early: false,
+                    stop_early: crate::sweep::StopEarly::Never,
                     reuse: None,
                     sampling: None,
                 },

@@ -37,12 +37,12 @@ use std::{
 /// versions ([`super::versions`]), `bot` one a bot made ([`super::bots`]) and `outsideHints` one its projection sampled
 /// though it touched none of its relevance hints ([`super::sample::Sampling::mark`]). A cell
 /// `request.reuse` still holds is reported first, and its revisions are extracted only for the projections and changes
-/// that need them. With `stop_early`, a projection that timed out on
-/// [`CONSECUTIVE_TIMEOUTS`](super::CONSECUTIVE_TIMEOUTS) consecutive revisions has the rest skipped (their cells
-/// `failed` and `skipped`) and its row reported again once the sweep ends:
-/// `{projection, status: "timedOut", timeouts, skipped, error}`; one that failed the same way on
-/// [`CONSECUTIVE_FAILURES`](super::CONSECUTIVE_FAILURES) consecutive revisions has the rest skipped too, and the
-/// sweep's notes say so.
+/// that need them. Unless `stop_early` is [`StopEarly::Never`](super::StopEarly::Never), a projection that failed the
+/// same way on [`CONSECUTIVE_FAILURES`](super::CONSECUTIVE_FAILURES) consecutive revisions has the rest skipped (their
+/// cells `failed` and `skipped`), and the sweep's notes say so; with
+/// [`StopEarly::OnRepeatedFailuresOrTimeouts`](super::StopEarly::OnRepeatedFailuresOrTimeouts), one that timed out on
+/// [`CONSECUTIVE_TIMEOUTS`](super::CONSECUTIVE_TIMEOUTS) consecutive revisions has the rest skipped too, and its row
+/// reported again once the sweep ends: `{projection, status: "timedOut", timeouts, skipped, error}`.
 pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync), on_cell: &(dyn Fn(Cell) + Sync)) -> Result<Swept> {
     let sampling = request.sampling;
     // Each cell says whether its change touched none of its projection's relevance hints, a kept one as this sweep sampled it.
@@ -149,7 +149,7 @@ pub(super) fn comparison_with(runner: &Runner, projection: &str, change: &Change
             changes: vec![change.clone()],
             cache,
             concurrency: super::DEFAULT_CONCURRENCY,
-            stop_early: false,
+            stop_early: super::StopEarly::Never,
             reuse: None,
             sampling: None,
         },

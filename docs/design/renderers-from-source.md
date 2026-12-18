@@ -349,6 +349,41 @@ fallback if it fails the bar. The bar: every built-in renderer and the
 renderer harness unchanged; the CLI grows by less than an agreed size; a small
 renderer builds in well under a second cold.
 
+#### Bundler spike: Rolldown
+
+Measured on 2026-12-17 with Rolldown 1.5.1's Rust crates in a small standalone
+program (no plugins, IIFE output, minified, `NODE_ENV` defined as `production`),
+on an Apple-silicon Mac, against renderers in this repository:
+
+| Renderer                                             | What the build holds                       | Output | Time                |
+| ---------------------------------------------------- | ------------------------------------------ | ------ | ------------------- |
+| `examples/renderers/minimal`, `runtime: "none"`      | Its code and the SDK                       | 276 KB | 220 ms (3.2 s cold) |
+| `examples/renderers/minimal`, `runtime: "sdk"`       | Its code only; the SDK external            | 3.8 KB | 5 ms                |
+| `self-code-breakdown`'s renderer, `runtime: "react"` | Its code only; React, kit and SDK external | 9.1 KB | 9 ms                |
+| `self-code-breakdown`'s renderer, `runtime: "none"`  | Everything                                 | Fails  |                     |
+
+What it says:
+
+- **The shared runtime does what it promises.** A kit renderer's own build is
+  kilobytes and takes milliseconds; the self-contained minimal build matches
+  Vite's (274 KB).
+- **CSS needs its own path.** Rolldown has removed CSS bundling
+  ([rolldown#4271](https://github.com/rolldown/rolldown/issues/4271)). The spike
+  kept stylesheets out of the JavaScript graph; the CLI collects the stylesheets
+  the graph imports and bundles them with
+  [Lightning CSS](https://lightningcss.dev), as the fallback row of the table
+  above already planned.
+- **`?raw` needs a loader.** The kit inlines ELK's worker as text
+  (`elkjs/lib/elk-worker.min.js?raw`), so a `none` build that bundles the kit
+  needs a small load hook for `?raw` imports. `sdk` and `react` builds don't
+  meet it, since the kit is in the runtime.
+- **Binary size.** The spike's stripped binary is 19.1 MB (release, no LTO),
+  against 44.5 MB for the installed CLI, so linking Rolldown could add up to
+  about 40% before sharing dependencies or LTO. That's the main cost to weigh
+  before adopting it.
+- **Toolchain.** Rolldown 1.5.1's Oxc crates need rustc 1.98, newer than the
+  pinned 1.97.1; the spike built with 1.99.1.
+
 ### Third-party packages and workspaces
 
 Imports the declared runtime supplies resolve to it, and need nothing installed.
@@ -1058,6 +1093,8 @@ The project's owner settled these on 2026-12-16, except where marked.
 
 ## Still open
 
-1. **The bundler's own costs**: how much the CLI grows with Rolldown, and how
-   long a cold build takes. The bundler spike measures them; the
-   [limits](#limits-decided) don't depend on them.
+1. **Rolldown's binary size.** The [bundler spike](#bundler-spike-rolldown)
+   measured up to about 19 MB on a 44.5 MB CLI before LTO or shared
+   dependencies. Measure it linked into the CLI with its release profile, and
+   compare an Oxc and Lightning CSS build, before choosing.
+2. **The toolchain bump** to rustc 1.98 or later that Rolldown 1.5.1 needs.

@@ -77,9 +77,7 @@ Several props tailor how cards look and behave:
   Each metric reserves its wider value's width and shows both values in Diff.
 - `prose(entity)` marks human-language labels so they render in sans instead of
   monospace.
-- `method(entity)` names the request method a route's label leads with, drawn as
-  a pill (`SvgHttpMethod`) and measured with its room; a band item's `method`
-  too.
+- `method(entity)` draws a route's method as a pill; band items take `method`.
 - `synthetic(id)` marks presentation-only summary cards and links for collapsed
   items, giving them `data-graph-synthetic` instead of a selection ID.
 - `compact(row)` draws a card as one quiet line (`compactCard`): its icon, its

@@ -516,19 +516,15 @@ route is its tooltip); `HttpMethod` is the pill alone. `parseHttpRoute`
 `undefined` for a label that doesn't start with one of `httpMethods`. A route
 several methods share (`POST|PUT /webhooks/:provider`) gets a pill for each.
 
-- **Surface.** The pill is a chip: its fill takes the hue of the surface it
-  stands on at a low strength (an added item's green, a removed one's red,
-  neutral elsewhere) with a hairline of the text color, so it is never a gray
-  box on a change's fill. Its method stays in the text color.
+- **Surface.** The pill is a chip: its fill takes its surface's hue faintly (an
+  added item's green, a removed one's red, neutral elsewhere) under a hairline
+  of the text color, which its method keeps.
 - **Change.** The route's change is its container's (a `ValueList` item's
-  `change`, an `EntityCard`'s `mark`). In a removed item the pill follows the
-  text around it: struck through and muted, on a lighter fill.
+  `change`, an `EntityCard`'s `mark`); a removed item's pill is struck, muted.
 - **A changed method.** With `was`, the old pill is struck through, then the
   change arrow and the new pill, said in words. A held pane shows its own side.
-- **In SVG.** `SvgHttpMethod` draws the same box and chip, from the same tokens,
-  in a graph card's title and band rows, and a line it leads keeps room for it;
-  a route whose method alone changed draws the change pills and arrow
-  (`SvgHttpMethodChange`): see `method` in [graphs](renderer-kit-graphs.md).
+- **In SVG.** `SvgHttpMethod` and `SvgHttpMethodChange` draw these in graph
+  cards: see `method` in [graphs](renderer-kit-graphs.md).
 
 ## Data tables
 

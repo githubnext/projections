@@ -104,6 +104,8 @@ test('an extraction fills in the protocol and sorts its items by ID, as the Engi
     sorted.entities.map(entity => entity.id),
     ['a', '\u{1F600}', '\uFF5E'],
   )
+  // An extraction it built is fields it takes as they are, so an extractor can return one for result() to write.
+  assert.deepEqual(extraction(document), document)
 })
 
 test('an extraction explains what is wrong with its items', () => {
@@ -118,6 +120,7 @@ test('an extraction explains what is wrong with its items', () => {
     [() => extraction({entities: [entity], relationships: [{...entity, from: 'a', to: 'a'}]}), /Two items/u],
     [() => extraction({schema: 'graph' as never}), /domain schema/u],
     [() => extraction({colour: 'red'} as never), /no field "colour"/u],
+    [() => void Reflect.apply(extraction, undefined, [{protocolVersion: 1}]), /no field "protocolVersion"/u],
   ]
   for (const [call, message] of cases) assert.throws(call, message)
 })

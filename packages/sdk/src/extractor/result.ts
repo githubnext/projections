@@ -16,6 +16,8 @@ export type Items<Item extends {readonly id: string}> =
 
 /** What an extraction holds, for `extraction()` and `result()`. */
 export interface ExtractionFields extends Partial<Omit<Extraction, 'protocolVersion' | 'schema' | 'entities' | 'relationships'>> {
+  /** The protocol's version, as `extraction()` fills it in, so an extraction it built can be written as it is. */
+  readonly protocolVersion?: Extraction['protocolVersion'] | undefined
   /** The domain schema (default `graph/v0`). */
   readonly schema?: Extraction['schema'] | undefined
   readonly entities?: Items<Entity> | undefined
@@ -90,7 +92,12 @@ export function sortedItems(entities: Items<Entity>, relationships: Items<Relati
  * exists, which fails if there are items, else `present`.
  */
 export function extraction(fields: ExtractionFields = {}): Extraction {
-  const {schema = DEFAULT_SCHEMA, entities = [], relationships = [], ...optional} = fields
+  const {protocolVersion = PROTOCOL_VERSION, schema = DEFAULT_SCHEMA, entities = [], relationships = [], ...optional} = fields
+  // JavaScript callers can pass another version, which the type rules out.
+  const version: unknown = protocolVersion
+  if (version !== PROTOCOL_VERSION) {
+    throw new TypeError(say('extractionUnknownField', {field: quoted('protocolVersion'), fields: [...optionalFields].join(', ')}))
+  }
   if (typeof schema !== 'string' || !schema.includes('/')) {
     throw new RangeError(say('schemaNotDomain', {defaultSchema: quoted(DEFAULT_SCHEMA), schema: quoted(schema)}))
   }
@@ -112,7 +119,8 @@ export function extraction(fields: ExtractionFields = {}): Extraction {
 let written = false
 
 /**
- * Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON, with the warnings `warn()` reported
+ * Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON (so an extraction `extraction()` built
+ * is written as it is), with the warnings `warn()` reported
  * beside it. Call it once, with everything. A value
  * JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
  */

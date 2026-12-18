@@ -421,7 +421,14 @@ function sortedItems(entities, relationships) {
  * exists, which fails if there are items, else `present`.
  */
 function extraction(fields = {}) {
-  const {schema = DEFAULT_SCHEMA, entities = [], relationships = [], ...optional} = fields
+  const {protocolVersion = 0, schema = DEFAULT_SCHEMA, entities = [], relationships = [], ...optional} = fields
+  if (protocolVersion !== 0)
+    throw new TypeError(
+      say('extractionUnknownField', {
+        field: quoted('protocolVersion'),
+        fields: [...optionalFields].join(', '),
+      }),
+    )
   if (typeof schema !== 'string' || !schema.includes('/'))
     throw new RangeError(
       say('schemaNotDomain', {
@@ -448,7 +455,8 @@ function extraction(fields = {}) {
 }
 let written = false
 /**
- * Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON, with the warnings `warn()` reported
+ * Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON (so an extraction `extraction()` built
+ * is written as it is), with the warnings `warn()` reported
  * beside it. Call it once, with everything. A value
  * JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
  */

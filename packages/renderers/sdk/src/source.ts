@@ -99,12 +99,12 @@ function parseSourceCapabilities(value: unknown): RendererSourceCapabilities {
  */
 export function parseRendererSource(value: unknown): RendererSource {
   if (!record(value)) throw new Error('Unsupported renderer manifest')
-  const build: Record<string, unknown> = {}
-  const manifest: Record<string, unknown> = {}
-  for (const [name, field] of Object.entries(value)) {
-    if ((rendererSourceBuildFields as readonly string[]).includes(name)) build[name] = field
-    else manifest[name] = field
-  }
+  // `Object.fromEntries` defines each field as its own, so a `__proto__` key stays a field the manifest's check rejects
+  // as unknown, rather than setting the prototype.
+  const fields = Object.entries(value)
+  const isBuild = ([name]: [string, unknown]) => (rendererSourceBuildFields as readonly string[]).includes(name)
+  const build = Object.fromEntries(fields.filter(isBuild))
+  const manifest = Object.fromEntries(fields.filter(field => !isBuild(field)))
   const parsed = parseRendererManifest(manifest)
   const runtime = build.runtime
   if (!isRuntime(runtime)) {

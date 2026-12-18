@@ -397,6 +397,7 @@ test('a renderer source is checked strictly, naming its first problem', () => {
     [{...base, runtime: 'sdk', entry: 'main.ts', styles: ['a.css', 'a.css']}, /distinct/u],
     [{...base, runtime: 'sdk', entry: 'main.ts', styles: ['..\\a.css']}, /stylesheet paths inside the package/u],
     [{...base, runtime: 'sdk', entry: 'main.ts', kit: 'x'}, /unknown fields/u],
+    [JSON.parse(`{${JSON.stringify(base).slice(1, -1)}, "runtime": "sdk", "entry": "main.ts", "__proto__": {"x": 1}}`), /unknown fields/u],
   ]
   for (const [source, problem] of problems) assert.throws(() => parseRendererSource(source), problem, JSON.stringify(source))
 })

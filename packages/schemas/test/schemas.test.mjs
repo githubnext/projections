@@ -736,6 +736,10 @@ test('a renderer source is the manifest plus its build as data, and the manifest
     {...source, styles: ['a.css', 'a.css']},
     {...source, capabilities: {controls: []}},
     {...source, capabilities: {pace: {stepMs: 10}}},
+    {...manifest, runtime: 'sdk'},
+    {...source, view: 'src/view.tsx', runtime: 'react'},
+    {...manifest, runtime: 'sdk', view: 'src/view.tsx'},
+    {...source, capabilities: {hover: true}},
   ]) {
     assert.equal(validate('renderer-source', invalid), false, JSON.stringify(invalid))
   }

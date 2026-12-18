@@ -147,6 +147,13 @@ export const RendererSourceSchema = Closed(
   {
     description:
       "A renderer package's own `renderer.json`: the manifest its build writes, plus how to build it (its runtime, its view or entry, JSX and stylesheets), as data, so a build runs none of the package's code.",
+    // The rules between fields, as `parseRendererSource` checks them: exactly one of `view` and `entry`; a `view` only
+    // with `runtime: "react"`; `capabilities` only for a `view`.
+    oneOf: [{required: ['view']}, {required: ['entry']}],
+    allOf: [
+      {if: {required: ['view']}, then: {properties: {runtime: {const: 'react'}}}},
+      {if: {required: ['capabilities']}, then: {required: ['view']}},
+    ],
   },
 )
 

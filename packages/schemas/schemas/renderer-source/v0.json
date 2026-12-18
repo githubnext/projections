@@ -183,5 +183,10 @@
         "properties": {"type": "boolean"}
       }
     }
-  }
+  },
+  "oneOf": [{"required": ["view"]}, {"required": ["entry"]}],
+  "allOf": [
+    {"if": {"required": ["view"]}, "then": {"properties": {"runtime": {"const": "react"}}}},
+    {"if": {"required": ["capabilities"]}, "then": {"required": ["view"]}}
+  ]
 }

@@ -1,18 +1,22 @@
 // How routing judges a move: one shared score, and each pass's acceptance test written as a rule over it.
 
 /**
- * What a move can make worse, in the order the guide ranks them (most harmful first). Each pass counts a term over its
- * own scope (the routes it moves, the routes sharing an end with them, a group of runs), but a term always means the
- * same harm:
+ * What a move can make worse, most harmful first: the one order every comparison ranks by (see `ranked`). Each pass
+ * counts a term over its own scope (the routes it moves, the routes sharing an end with them, a group of runs), but a
+ * term always means the same harm:
  *
- * - `hidden`: lines hidden, a run lying on one drawn differently or a port given up for another's.
+ * - `hidden`: lines hidden, a run lying on one drawn differently or a port given up for another's. A hidden line is
+ *   worse than any crossing, which leaves both lines in sight.
  * - `alike`: crossings between routes that share an end and are drawn alike, which read as one line crossing itself.
  * - `converging`: crossings between routes that share an end (into one card, or out of one).
  * - `crossings`: places where any routes cross.
  * - `close`: runs beside another's, within a track.
  * - `length`: how far a route strays from its straightest course, in layout units.
  */
-export type Term = 'hidden' | 'alike' | 'converging' | 'crossings' | 'close' | 'length'
+export const harmOrder = ['hidden', 'alike', 'converging', 'crossings', 'close', 'length'] as const
+
+/** One harm a move can do (see `harmOrder`, which lists every one). */
+export type Term = (typeof harmOrder)[number]
 
 /** A move's score on some terms: lower is better on every one. */
 export type Score<T extends Term = Term> = Readonly<Record<T, number>>
@@ -107,13 +111,6 @@ function weighted<T extends Term>(weights: Weights<T>, value: (term: T) => numbe
   }
   return sum
 }
-
-/**
- * What a move can make worse, most harmful first: the one order every comparison ranks by (see `ranked`). A hidden line
- * is worse than any crossing, which leaves both lines in sight; a crossing of routes drawn alike reads as one line
- * crossing itself; then crossings of routes sharing an end, any crossing, crowding and, last, length.
- */
-export const harmOrder: readonly Term[] = ['hidden', 'alike', 'converging', 'crossings', 'close', 'length']
 
 /** Lower on `terms`, ranked by `harmOrder` (whatever order they're given in): the one way a pass compares two moves. */
 export function ranked<T extends Term>(...terms: T[]): Clause<T> {

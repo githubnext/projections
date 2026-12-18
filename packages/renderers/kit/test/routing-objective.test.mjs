@@ -50,7 +50,23 @@ test('every pass ranks the terms it compares in one order, the harms most harmfu
   )
 })
 
-test('ranked compares terms in harmOrder whatever order they are given in', async () => {
+test('ranked compares terms in the guide’s order of harms whatever order they are given in', async () => {
   const {ranked} = await import('../dist/layout/routing/objective.js')
+  assert.deepEqual(ranked('length', 'crossings', 'alike', 'close', 'hidden', 'converging').order, [
+    'hidden',
+    'alike',
+    'converging',
+    'crossings',
+    'close',
+    'length',
+  ])
   assert.deepEqual(ranked('length', 'alike', 'hidden').order, ['hidden', 'alike', 'length'])
+})
+
+test('a bundle order with fewer converging crossings wins however many crossing places it has, and ties go to fewer places', async () => {
+  const {acceptance} = await import('../dist/layout/routing/objective.js')
+  assert.equal(accepts(acceptance.bundleOrder, {converging: 1, crossings: 0}, {converging: 0, crossings: 5000}), true)
+  assert.equal(accepts(acceptance.bundleOrder, {converging: 0, crossings: 0}, {converging: 1, crossings: 0}), false)
+  assert.equal(accepts(acceptance.bundleOrder, {converging: 2, crossings: 7}, {converging: 2, crossings: 6}), true)
+  assert.equal(accepts(acceptance.bundleOrder, {converging: 2, crossings: 6}, {converging: 2, crossings: 6}), false)
 })

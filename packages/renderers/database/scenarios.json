@@ -75,6 +75,13 @@
       "after": "fixtures/go-orm-forge-after.json"
     },
     {
+      "id": "sql-billing",
+      "title": "SQL migrations: payments arrive with a foreign key and an index",
+      "description": "A billing service's golang-migrate migrations in plain PostgreSQL DDL, replayed by sql-schema without a database: a payments table arrives with a foreign key to invoices, a positive-amount check and an index on invoice and receipt time; invoices gain a commented due_on date and their number widens from varchar(32) to varchar(64); and the invoice_status enum gains uncollectible after paid.",
+      "before": "fixtures/sql-billing-before.json",
+      "after": "fixtures/sql-billing-after.json"
+    },
+    {
       "id": "prisma-licensing",
       "title": "Prisma: tables that reference each other",
       "description": "Users, licenses and stores reference each other (a user's current license and the license's user, a store's owner and the user's home store), as licensing schemas often do; a refunds table arrives. Every link still runs between ranks or in the left lanes, never behind a card.",

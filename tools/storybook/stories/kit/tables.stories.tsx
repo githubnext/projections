@@ -6,7 +6,9 @@ import {KitPanels, type KitView} from '../../src/kit-panels.js'
 /**
  * The renderer kit's `DataTable` as a renderer frame draws it, light and dark, in the diff and in each held pane of
  * side by side: a column of value lists that wraps within the width the table has to spare (`wrap`), so the columns
- * after it stay in view, and rows in groups (`group`), each group's heading once above its rows.
+ * after it stay in view; rows in groups (`group`), each group's heading once above its rows; and each row's status as
+ * an icon at the end of its heading (`statusPlacement="heading"`) in place of the Change column; and peer columns that
+ * share one width (`width: 'equal'`), centred, one tinted and one after a divider.
  */
 const meta = {
   title: 'Renderer kit/Tables',
@@ -140,6 +142,132 @@ export const RowGroups: Story = {
             emphasis={() => 1}
             group={grantOf}
             noun="clauses"
+          />
+        </Group>
+      )}
+    />
+  ),
+}
+
+interface Route {
+  method: string
+  path: string
+  handler: string
+  auth: string
+}
+
+/**
+ * Routes, each row standing for its route and the relationship to its handler (`aliases`), so the host's selection of
+ * either finds the row.
+ */
+const routeRows: TableRow<Route>[] = [
+  {
+    id: 'route:get-orders',
+    aliases: ['handles:get-orders'],
+    before: {method: 'GET', path: '/orders', handler: 'OrdersController#index', auth: 'Session'},
+    after: {method: 'GET', path: '/orders', handler: 'OrdersController#index', auth: 'Token'},
+    status: 'modified',
+  },
+  {
+    id: 'route:get-order',
+    aliases: ['handles:get-order'],
+    before: {method: 'GET', path: '/orders/{id}', handler: 'OrdersController#show', auth: 'Session'},
+    after: {method: 'GET', path: '/orders/{id}', handler: 'OrdersController#show', auth: 'Session'},
+    status: 'unchanged',
+  },
+  {
+    id: 'route:post-refund',
+    aliases: ['handles:post-refund'],
+    after: {method: 'POST', path: '/orders/{id}/refunds', handler: 'RefundsController#create', auth: 'Token'},
+    status: 'added',
+  },
+  {
+    id: 'route:delete-order',
+    aliases: ['handles:delete-order'],
+    before: {method: 'DELETE', path: '/orders/{id}', handler: 'OrdersController#destroy', auth: 'Session'},
+    status: 'removed',
+  },
+]
+const routeColumns: DataTableColumn<Route>[] = [
+  {id: 'route', label: 'Route', value: route => `${route.method} ${route.path}`, font: 'code'},
+  {id: 'handler', label: 'Handler', value: route => route.handler, font: 'code'},
+  {id: 'auth', label: 'Auth', value: route => route.auth},
+]
+
+export const HeadingStatus: Story = {
+  name: "Each row's status in its heading",
+  render: () => (
+    <KitPanels
+      views={views}
+      render={view => (
+        <Group title="Routes">
+          <DataTable
+            label="Routes"
+            columns={routeColumns}
+            rows={view === 'diff' ? routeRows : routeRows.filter(row => (view === 'before' ? row.before : row.after) !== undefined)}
+            comparing
+            statusPlacement="heading"
+            diff={view === 'diff'}
+            progress={progressOf[view]}
+            emphasis={() => 1}
+            onSelect={() => undefined}
+          />
+        </Group>
+      )}
+    />
+  ),
+}
+
+interface Deployment {
+  service: string
+  staging: string
+  production: string
+  canary: string
+}
+
+/** Services by environment: one column per environment, peers that share one width, centred, the canary set apart. */
+const deploymentRows: TableRow<Deployment>[] = [
+  {
+    id: 'service:orders',
+    before: {service: 'orders', staging: '2.4.0', production: '2.3.1', canary: '2.4.0'},
+    after: {service: 'orders', staging: '2.5.0', production: '2.4.0', canary: '2.5.0'},
+    status: 'modified',
+  },
+  {
+    id: 'service:billing',
+    before: {service: 'billing', staging: '1.9.2', production: '1.9.2', canary: '—'},
+    after: {service: 'billing', staging: '1.9.2', production: '1.9.2', canary: '—'},
+    status: 'unchanged',
+  },
+  {id: 'service:refunds', after: {service: 'refunds', staging: '0.1.0', production: '—', canary: '0.1.0'}, status: 'added'},
+]
+const deploymentColumns: DataTableColumn<Deployment>[] = [
+  {id: 'service', label: 'Service', value: row => row.service, font: 'code'},
+  {id: 'staging', label: 'Staging', value: row => row.staging, font: 'code', width: 'equal', align: 'center', divider: true},
+  {id: 'production', label: 'Production', value: row => row.production, font: 'code', width: 'equal', align: 'center'},
+  {id: 'canary', label: 'Canary', value: row => row.canary, font: 'code', width: 'equal', align: 'center', tint: true},
+]
+
+export const ColumnLayout: Story = {
+  name: 'Columns that share a width, centred, tinted and after a divider',
+  render: () => (
+    <KitPanels
+      views={views}
+      render={view => (
+        <Group title="Deployments">
+          <DataTable
+            label="Deployments"
+            columns={deploymentColumns}
+            rows={
+              view === 'diff' ? deploymentRows : deploymentRows.filter(row => (view === 'before' ? row.before : row.after) !== undefined)
+            }
+            comparing
+            statusPlacement="heading"
+            changesFirst
+            diff={view === 'diff'}
+            progress={progressOf[view]}
+            emphasis={() => 1}
+            onSelect={() => undefined}
           />
         </Group>
       )}

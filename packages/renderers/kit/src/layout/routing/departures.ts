@@ -2,6 +2,8 @@
 import {portInset, portSpacing, spreadPorts} from '../../routes/ports.js'
 import {compareIds} from '../model.js'
 import type {RoutingContext, Segment} from './context.js'
+import {replan} from './segment.js'
+import {drawnAs} from './keys.js'
 
 /**
  * Routes out of one card that are drawn differently (`Segment.bundle`: removed, added, plain…) leave from ports of their
@@ -23,7 +25,7 @@ export function leaveByBundle(
     if (cards.has(segment.from)) leaving.set(segment.from, [...(leaving.get(segment.from) ?? []), segment])
   }
   for (const [from, list] of leaving) {
-    if (new Set(list.map(segment => segment.bundle ?? '')).size < 2) continue
+    if (new Set(list.map(drawnAs)).size < 2) continue
     const middle = across(box(from))
     // The way a route heads: toward targets before the card's middle, straight on, or past it.
     const heading = (segment: Segment) => {
@@ -32,7 +34,7 @@ export function leaveByBundle(
     }
     const groups = new Map<string, {way: number; group: Segment[]}>()
     for (const segment of list) {
-      const id = `${heading(segment)}\u0000${segment.bundle ?? ''}`
+      const id = `${heading(segment)}\u0000${drawnAs(segment)}`
       groups.set(id, {way: heading(segment), group: [...(groups.get(id)?.group ?? []), segment]})
     }
     const toward = (group: readonly Segment[]) => group.reduce((sum, segment) => sum + across(box(segment.to)), 0) / group.length
@@ -43,7 +45,7 @@ export function leaveByBundle(
     )
     const face = along(outPort(from))
     for (const [index, [, {group}]] of order.entries()) {
-      for (const segment of group) segment.start = at(face, middle + (offsets[index] ?? 0))
+      for (const segment of group) replan(segment, {start: at(face, middle + (offsets[index] ?? 0))})
     }
   }
 }

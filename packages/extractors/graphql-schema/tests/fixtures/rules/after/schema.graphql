@@ -1,0 +1,63 @@
+schema { query: Query mutation: Changes }
+
+directive @cost(weight: Int!, max: Int) on FIELD_DEFINITION
+directive @rate(per: Int!, burst: Int) on FIELD_DEFINITION
+directive @audit repeatable on FIELD_DEFINITION
+directive @trace repeatable on FIELD_DEFINITION | OBJECT
+
+interface Node { id: ID! }
+interface Timestamped implements Node { id: ID! createdAt: String! }
+scalar Date @specifiedBy(url: "https://example.com/date")
+
+type Query {
+  feed(first: Int, tag: [String!], sort: String @deprecated(reason: "Unused.")): [Post!]
+  post(id: ID!, draft: Boolean): Post @cost(weight: 2)
+  search(text: String!): [Post]
+  byIds(ids: [Int]!): [Post]
+  oldest: Post @deprecated(reason: "Sort the feed instead.")
+  top(limit: Int!): [Post]
+  recent(limit: Int): [Post]
+  mixed(b: Int @bar, a: Int @foo): [Post]
+  tagged("What to find." q: String): [Post] @tag(n: 1) @deprecated(reason: "Older.") @tag(n: 2)
+  marked: [Post] @tag(n: 1) @tag(n: 2)
+  steps(x: Int @step(n: 1) @step(n: 2) @other): [Post]
+  stream(a: Int, b: Int): [Post] @trace(level: 1) @trace(level: 2) @audit
+}
+
+type Changes { publish(input: PostInput!): Post }
+
+type Post implements Node {
+  id: ID!
+  title: String
+  body: String
+  author: Author!
+  createdAt: String!
+  score: Float
+  labels: [String!]!
+  summary: String
+  views: Int @deprecated(reason: "Use the stats API.")
+  likes: Float @deprecated(reason: "Unused.")
+}
+
+interface Author { id: ID! name: String }
+
+union Attachment = Image
+union Media = Video | Image
+type Image @tag(name: "media") @tag(name: "partner") {
+  url("Its width, in CSS pixels." width: Int): String!
+}
+type Video { url: String! }
+
+enum Visibility { PUBLIC PRIVATE }
+
+input PostInput {
+  "The headline."
+  title: String!
+  topics: [String]!
+  draft: Boolean
+  body: String
+  visibility: Visibility = PRIVATE
+  tags: [String]
+  priority: Int!
+  pinned: Boolean
+}

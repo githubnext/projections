@@ -119,6 +119,15 @@ export const badgeTextDrop = 4
  */
 export const groupCard = {cornerRadius: 8, inset: 16, headingBaseline: 28, statusLift: 8} as const
 
+// react/graph-canvas/group-node.tsx
+
+/**
+ * How far a boundary's heading's halo reaches past its letters and icon, in the drawing's units: the ground the
+ * boundary draws there, painted round them over the relationships that cross it, so a line reads as passing behind
+ * the words.
+ */
+export const groupLabelHalo = 3
+
 // react/graph-canvas/framing.ts
 
 /** The bounds a graph canvas frames before it has laid anything out, in layout units. */
@@ -207,6 +216,11 @@ export const edgeLabelMetrics = {
  * column, so a long one never makes the header taller than the rows it heads.
  */
 export const tableHeadingLines = 3
+
+// react/data-table-equal.ts
+
+/** Columns that share one width (`width: 'equal'`) this many CSS pixels apart or less are already equal. */
+export const equalWidthSlack = 0.5
 
 // react/layout-fit.ts
 

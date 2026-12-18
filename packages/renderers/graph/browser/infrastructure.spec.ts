@@ -6,14 +6,15 @@ import type {FixturePair} from '../../kit/browser/fixtures.js'
 import {scrubSuite, selectionSuite} from '../../kit/browser/suite.js'
 
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8')) as Extraction
-const pair = (name: string, prefix: string): FixturePair => ({
+const pair = (name: string, prefix: string, scenario: string): FixturePair => ({
   name,
+  scenario,
   renderer: 'infrastructure',
   before: fixture(`${prefix}-before`),
   after: fixture(`${prefix}-after`),
 })
-const terraform = pair('terraform infrastructure', 'terraform')
-const azure = pair('azure infrastructure', 'azure')
+const terraform = pair('terraform infrastructure', 'terraform', 'terraform-database-replacement')
+const azure = pair('azure infrastructure', 'azure', 'bicep-private-endpoint')
 const database = 'module.database.aws_db_instance.main'
 
 scrubSuite([terraform, azure])

@@ -1,19 +1,19 @@
 // Routes a move redraws rather than morphs.
 import type {Point} from '../edge-arrows.js'
 import type {GraphLayout} from '../layout.js'
-import {inflections, largestTurn} from '../routes/turns.js'
 import {sampleSpline} from '../splines.js'
 import {hiddenMorphs} from './hidden-morphs.js'
 import {directRoute, interpolate, morphRoute, smoothJoins} from './morph.js'
-import {largestKink, longestDiagonal} from './quality.js'
-import {cellKeyOffset, cellKeyStride, crossingCell, morphSampleSpacing, scrubSamples, smoothKinkDegrees, wiggleSlack} from '../constants.js'
+import {morphWiggles} from './quality.js'
+import {cellKeyOffset, cellKeyStride, crossingCell, morphSampleSpacing, scrubSamples} from '../constants.js'
 
 /**
  * Routes that would pass through a card if their control points were
  * interpolated from one layout to the next, because they go round a card on
  * the other side or take another layer, or would run along a route drawn
- * differently (`drawn`, by route key). They are redrawn instead of morphed.
- * Samples the move symmetrically, so a transition and its mirror agree.
+ * differently (`drawn`, by route key). They are redrawn instead of morphed (`redraw`), those of them that would run
+ * along another (`hiddenMorphs`) listed again in `hidden`. Samples the move symmetrically, so a transition and its
+ * mirror agree.
  */
 export function crossingMorphs(
   before: GraphLayout,
@@ -21,9 +21,9 @@ export function crossingMorphs(
   ends: ReadonlyMap<string, {from: string; to: string}>,
   axis: Point,
   drawn?: ReadonlyMap<string, string>,
-): Set<string> {
+): {redraw: Set<string>; hidden: Set<string>} {
   const redraw = new Set<string>()
-  if (before === after) return redraw
+  if (before === after) return {redraw, hidden: new Set()}
   const cards = [...before.points.keys()].filter(id => after.points.has(id) && !before.groups.has(id) && !after.groups.has(id))
   // As finely as a scrub shows them: a route that clips a card for a fortieth of the move is seen doing it.
   const fine = Array.from({length: scrubSamples - 1}, (_, index) => (index + 1) / scrubSamples)
@@ -89,28 +89,24 @@ export function crossingMorphs(
     })
     // A morph that wiggles (turns back and forth more than either end does), doubles back or slants a straight run
     // is redrawn instead.
-    const wiggles = () => {
-      const allowed = Math.max(inflections(a), inflections(b))
-      const turning = Math.max(largestTurn(a), largestTurn(b)) + wiggleSlack.degrees
-      const slanted = Math.max(longestDiagonal(a), longestDiagonal(b)) + wiggleSlack.slant
-      return fine.some(mix => {
-        if (directRoute(key, before, after, mix, middle(edge.from, mix), middle(edge.to, mix), axis)) return false
-        const morph = smoothJoins(morphRoute(a, b, mix))
-        return (
-          inflections(morph) > allowed ||
-          largestTurn(morph) > turning ||
-          largestKink(morph) > smoothKinkDegrees ||
-          longestDiagonal(morph) > slanted
-        )
-      })
-    }
+    const wiggles = () =>
+      morphWiggles(
+        a,
+        b,
+        mix =>
+          directRoute(key, before, after, mix, middle(edge.from, mix), middle(edge.to, mix), axis)
+            ? undefined
+            : smoothJoins(morphRoute(a, b, mix)),
+        fine,
+      )
     if (crosses || wiggles()) redraw.add(key)
   }
   // And one of two whose morphs would meet on one course, drawn differently (see `hiddenMorphs`).
   // Every twentieth of the move: two routes on one course stay on it for longer than that.
   const coarse = fine.filter((_, index) => index % 2 === 1)
-  if (drawn) for (const key of hiddenMorphs(before, after, ends, axis, drawn, redraw, coarse)) redraw.add(key)
-  return redraw
+  const hidden = drawn ? hiddenMorphs(before, after, ends, axis, drawn, redraw, coarse) : new Set<string>()
+  for (const key of hidden) redraw.add(key)
+  return {redraw, hidden}
 }
 
 /**

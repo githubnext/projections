@@ -1,0 +1,903 @@
+{
+  "changes": [
+    {
+      "after": [
+        "directive:auth"
+      ],
+      "before": [
+        "directive:auth"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "directive:auth",
+      "status": "modified",
+      "summary": "Additive: Can now be used on `INTERFACE`."
+    },
+    {
+      "after": [
+        "type:Brand"
+      ],
+      "before": [],
+      "collection": "entities",
+      "correspondence": "none",
+      "id": "type:Brand",
+      "status": "added",
+      "summary": "Additive: `Brand` was added."
+    },
+    {
+      "after": [
+        "type:Brand.id"
+      ],
+      "before": [],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3ABrand:type%3ABrand.id",
+          "type:Brand"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "type:Brand.id",
+      "status": "added",
+      "summary": "Additive: `id` was added."
+    },
+    {
+      "after": [
+        "type:Brand.name"
+      ],
+      "before": [],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3ABrand:type%3ABrand.name",
+          "type:Brand"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "type:Brand.name",
+      "status": "added",
+      "summary": "Additive: `name` was added."
+    },
+    {
+      "after": [
+        "type:CheckoutInput.paymentMethodId"
+      ],
+      "before": [],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3ACheckoutInput:type%3ACheckoutInput.paymentMethodId",
+          "type:CheckoutInput"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "type:CheckoutInput.paymentMethodId",
+      "status": "added",
+      "summary": "Breaking: Required input field `paymentMethodId` was added to `CheckoutInput`; requests without it fail."
+    },
+    {
+      "after": [
+        "type:Customer.name"
+      ],
+      "before": [
+        "type:Customer.name"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3ACustomer:type%3ACustomer.name",
+          "type:Customer"
+        ],
+        "before": [
+          "contains:type%3ACustomer:type%3ACustomer.name",
+          "type:Customer"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Customer.name",
+      "status": "modified",
+      "summary": "Compatible: Its type narrowed from `String` to `String!`."
+    },
+    {
+      "after": [
+        "type:Money"
+      ],
+      "before": [],
+      "collection": "entities",
+      "correspondence": "none",
+      "id": "type:Money",
+      "status": "added",
+      "summary": "Additive: `Money` was added."
+    },
+    {
+      "after": [
+        "type:Money.amount"
+      ],
+      "before": [],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AMoney:type%3AMoney.amount",
+          "type:Money"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "type:Money.amount",
+      "status": "added",
+      "summary": "Additive: `amount` was added."
+    },
+    {
+      "after": [
+        "type:Money.currency"
+      ],
+      "before": [],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AMoney:type%3AMoney.currency",
+          "type:Money"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "type:Money.currency",
+      "status": "added",
+      "summary": "Additive: `currency` was added."
+    },
+    {
+      "after": [
+        "type:Mutation.cancelOrder"
+      ],
+      "before": [],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AMutation:type%3AMutation.cancelOrder",
+          "type:Mutation"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "type:Mutation.cancelOrder",
+      "status": "added",
+      "summary": "Additive: `cancelOrder` was added."
+    },
+    {
+      "after": [
+        "type:Order.total"
+      ],
+      "before": [
+        "type:Order.total"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AOrder:type%3AOrder.total",
+          "type:Order"
+        ],
+        "before": [
+          "contains:type%3AOrder:type%3AOrder.total",
+          "type:Order"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Order.total",
+      "status": "modified",
+      "summary": "Compatible: Only its description changed."
+    },
+    {
+      "after": [
+        "type:OrderStatus.CANCELLED"
+      ],
+      "before": [],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AOrderStatus:type%3AOrderStatus.CANCELLED",
+          "type:OrderStatus"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "type:OrderStatus.CANCELLED",
+      "status": "added",
+      "summary": "Additive: `CANCELLED` was added to enum `OrderStatus`; clients that handle every value may meet one they don't know."
+    },
+    {
+      "after": [
+        "type:Product.categories"
+      ],
+      "before": [],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AProduct:type%3AProduct.categories",
+          "type:Product"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "type:Product.categories",
+      "status": "added",
+      "summary": "Additive: `categories` was added."
+    },
+    {
+      "after": [],
+      "before": [
+        "type:Product.category"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [],
+        "before": [
+          "contains:type%3AProduct:type%3AProduct.category",
+          "type:Product"
+        ]
+      },
+      "correspondence": "none",
+      "id": "type:Product.category",
+      "status": "removed",
+      "summary": "Breaking: `category` was removed from `Product`."
+    },
+    {
+      "after": [
+        "type:Product.cost"
+      ],
+      "before": [],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AProduct:type%3AProduct.cost",
+          "type:Product"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "type:Product.cost",
+      "status": "added",
+      "summary": "Additive: `cost` was added."
+    },
+    {
+      "after": [
+        "type:Product.price"
+      ],
+      "before": [
+        "type:Product.price"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AProduct:type%3AProduct.price",
+          "type:Product"
+        ],
+        "before": [
+          "contains:type%3AProduct:type%3AProduct.price",
+          "type:Product"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Product.price",
+      "status": "modified",
+      "summary": "Compatible: Was deprecated."
+    },
+    {
+      "after": [
+        "type:Query.order"
+      ],
+      "before": [],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.order",
+          "type:Query"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "type:Query.order",
+      "status": "added",
+      "summary": "Additive: `order` was added."
+    },
+    {
+      "after": [
+        "type:Query.products"
+      ],
+      "before": [
+        "type:Query.products"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.products",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.products",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.products",
+      "status": "modified",
+      "summary": "Breaking: Argument `category` was removed; requests that give it fail."
+    },
+    {
+      "after": [
+        "type:Query.search"
+      ],
+      "before": [
+        "type:Query.search"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3AQuery:type%3AQuery.search",
+          "type:Query"
+        ],
+        "before": [
+          "contains:type%3AQuery:type%3AQuery.search",
+          "type:Query"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "type:Query.search",
+      "status": "modified",
+      "summary": "Breaking: Required argument `limit` was added; requests without it fail."
+    },
+    {
+      "after": [
+        "type:Role.ADMIN"
+      ],
+      "before": [],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "contains:type%3ARole:type%3ARole.ADMIN",
+          "type:Role"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "type:Role.ADMIN",
+      "status": "added",
+      "summary": "Additive: `ADMIN` was added to enum `Role`; clients that handle every value may meet one they don't know."
+    },
+    {
+      "after": [
+        "type:SearchResult"
+      ],
+      "before": [
+        "type:SearchResult"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "type:SearchResult",
+      "status": "modified",
+      "summary": "Additive: Now includes `Brand`; clients that handle every member may meet one they don't know."
+    },
+    {
+      "after": [
+        "contains:type%3ABrand:type%3ABrand.id"
+      ],
+      "before": [],
+      "collection": "relationships",
+      "context": {
+        "after": [
+          "type:Brand",
+          "type:Brand.id"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "contains:type%3ABrand:type%3ABrand.id",
+      "status": "added"
+    },
+    {
+      "after": [
+        "contains:type%3ABrand:type%3ABrand.name"
+      ],
+      "before": [],
+      "collection": "relationships",
+      "context": {
+        "after": [
+          "type:Brand",
+          "type:Brand.name"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "contains:type%3ABrand:type%3ABrand.name",
+      "status": "added"
+    },
+    {
+      "after": [
+        "contains:type%3ACheckoutInput:type%3ACheckoutInput.paymentMethodId"
+      ],
+      "before": [],
+      "collection": "relationships",
+      "context": {
+        "after": [
+          "type:CheckoutInput",
+          "type:CheckoutInput.paymentMethodId"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "contains:type%3ACheckoutInput:type%3ACheckoutInput.paymentMethodId",
+      "status": "added"
+    },
+    {
+      "after": [
+        "contains:type%3AMoney:type%3AMoney.amount"
+      ],
+      "before": [],
+      "collection": "relationships",
+      "context": {
+        "after": [
+          "type:Money",
+          "type:Money.amount"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "contains:type%3AMoney:type%3AMoney.amount",
+      "status": "added"
+    },
+    {
+      "after": [
+        "contains:type%3AMoney:type%3AMoney.currency"
+      ],
+      "before": [],
+      "collection": "relationships",
+      "context": {
+        "after": [
+          "type:Money",
+          "type:Money.currency"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "contains:type%3AMoney:type%3AMoney.currency",
+      "status": "added"
+    },
+    {
+      "after": [
+        "contains:type%3AMutation:type%3AMutation.cancelOrder"
+      ],
+      "before": [],
+      "collection": "relationships",
+      "context": {
+        "after": [
+          "type:Mutation",
+          "type:Mutation.cancelOrder"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "contains:type%3AMutation:type%3AMutation.cancelOrder",
+      "status": "added"
+    },
+    {
+      "after": [
+        "contains:type%3AOrderStatus:type%3AOrderStatus.CANCELLED"
+      ],
+      "before": [],
+      "collection": "relationships",
+      "context": {
+        "after": [
+          "type:OrderStatus",
+          "type:OrderStatus.CANCELLED"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "contains:type%3AOrderStatus:type%3AOrderStatus.CANCELLED",
+      "status": "added"
+    },
+    {
+      "after": [
+        "contains:type%3AProduct:type%3AProduct.categories"
+      ],
+      "before": [],
+      "collection": "relationships",
+      "context": {
+        "after": [
+          "type:Product",
+          "type:Product.categories"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "contains:type%3AProduct:type%3AProduct.categories",
+      "status": "added"
+    },
+    {
+      "after": [],
+      "before": [
+        "contains:type%3AProduct:type%3AProduct.category"
+      ],
+      "collection": "relationships",
+      "context": {
+        "after": [],
+        "before": [
+          "type:Product",
+          "type:Product.category"
+        ]
+      },
+      "correspondence": "none",
+      "id": "contains:type%3AProduct:type%3AProduct.category",
+      "status": "removed"
+    },
+    {
+      "after": [
+        "contains:type%3AProduct:type%3AProduct.cost"
+      ],
+      "before": [],
+      "collection": "relationships",
+      "context": {
+        "after": [
+          "type:Product",
+          "type:Product.cost"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "contains:type%3AProduct:type%3AProduct.cost",
+      "status": "added"
+    },
+    {
+      "after": [
+        "contains:type%3AQuery:type%3AQuery.order"
+      ],
+      "before": [],
+      "collection": "relationships",
+      "context": {
+        "after": [
+          "type:Query",
+          "type:Query.order"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "contains:type%3AQuery:type%3AQuery.order",
+      "status": "added"
+    },
+    {
+      "after": [
+        "contains:type%3ARole:type%3ARole.ADMIN"
+      ],
+      "before": [],
+      "collection": "relationships",
+      "context": {
+        "after": [
+          "type:Role",
+          "type:Role.ADMIN"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "contains:type%3ARole:type%3ARole.ADMIN",
+      "status": "added"
+    }
+  ],
+  "metadata": {
+    "compatibility": {
+      "changes": {
+        "directive:auth": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Can now be used on `INTERFACE`",
+              "rule": "directive-location-added"
+            }
+          ],
+          "level": "additive",
+          "reason": "Can now be used on `INTERFACE`"
+        },
+        "type:Brand": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "`Brand` was added",
+              "rule": "added"
+            }
+          ],
+          "level": "additive",
+          "reason": "`Brand` was added"
+        },
+        "type:Brand.id": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "`id` was added",
+              "rule": "added"
+            }
+          ],
+          "level": "additive",
+          "reason": "`id` was added"
+        },
+        "type:Brand.name": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "`name` was added",
+              "rule": "added"
+            }
+          ],
+          "level": "additive",
+          "reason": "`name` was added"
+        },
+        "type:CheckoutInput.paymentMethodId": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Required input field `paymentMethodId` was added to `CheckoutInput`; requests without it fail",
+              "rule": "REQUIRED_INPUT_FIELD_ADDED"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Required input field `paymentMethodId` was added to `CheckoutInput`; requests without it fail"
+        },
+        "type:Customer.name": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Its type narrowed from `String` to `String!`",
+              "rule": "FIELD_CHANGED_KIND"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Its type narrowed from `String` to `String!`"
+        },
+        "type:Money": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "`Money` was added",
+              "rule": "added"
+            }
+          ],
+          "level": "additive",
+          "reason": "`Money` was added"
+        },
+        "type:Money.amount": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "`amount` was added",
+              "rule": "added"
+            }
+          ],
+          "level": "additive",
+          "reason": "`amount` was added"
+        },
+        "type:Money.currency": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "`currency` was added",
+              "rule": "added"
+            }
+          ],
+          "level": "additive",
+          "reason": "`currency` was added"
+        },
+        "type:Mutation.cancelOrder": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "`cancelOrder` was added",
+              "rule": "added"
+            }
+          ],
+          "level": "additive",
+          "reason": "`cancelOrder` was added"
+        },
+        "type:Order.total": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Only its description changed",
+              "rule": "description"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Only its description changed"
+        },
+        "type:OrderStatus.CANCELLED": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "`CANCELLED` was added to enum `OrderStatus`; clients that handle every value may meet one they don't know",
+              "rule": "VALUE_ADDED_TO_ENUM"
+            }
+          ],
+          "level": "additive",
+          "reason": "`CANCELLED` was added to enum `OrderStatus`; clients that handle every value may meet one they don't know"
+        },
+        "type:Product.categories": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "`categories` was added",
+              "rule": "added"
+            }
+          ],
+          "level": "additive",
+          "reason": "`categories` was added"
+        },
+        "type:Product.category": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "`category` was removed from `Product`",
+              "rule": "FIELD_REMOVED"
+            }
+          ],
+          "level": "breaking",
+          "reason": "`category` was removed from `Product`"
+        },
+        "type:Product.cost": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "`cost` was added",
+              "rule": "added"
+            }
+          ],
+          "level": "additive",
+          "reason": "`cost` was added"
+        },
+        "type:Product.price": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Was deprecated",
+              "rule": "deprecated"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Was deprecated"
+        },
+        "type:Query.order": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "`order` was added",
+              "rule": "added"
+            }
+          ],
+          "level": "additive",
+          "reason": "`order` was added"
+        },
+        "type:Query.products": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Argument `category` was removed; requests that give it fail",
+              "rule": "ARG_REMOVED"
+            },
+            {
+              "level": "additive",
+              "reason": "Optional argument `categoryId` was added",
+              "rule": "OPTIONAL_ARG_ADDED"
+            },
+            {
+              "level": "unknown",
+              "reason": "Argument `first`'s default changed from `20` to `25`; requests that leave it out get the new one",
+              "rule": "ARG_DEFAULT_VALUE_CHANGE"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Argument `category` was removed; requests that give it fail"
+        },
+        "type:Query.search": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Required argument `limit` was added; requests without it fail",
+              "rule": "REQUIRED_ARG_ADDED"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Required argument `limit` was added; requests without it fail"
+        },
+        "type:Role.ADMIN": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "`ADMIN` was added to enum `Role`; clients that handle every value may meet one they don't know",
+              "rule": "VALUE_ADDED_TO_ENUM"
+            }
+          ],
+          "level": "additive",
+          "reason": "`ADMIN` was added to enum `Role`; clients that handle every value may meet one they don't know"
+        },
+        "type:SearchResult": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Now includes `Brand`; clients that handle every member may meet one they don't know",
+              "rule": "TYPE_ADDED_TO_UNION"
+            }
+          ],
+          "level": "additive",
+          "reason": "Now includes `Brand`; clients that handle every member may meet one they don't know"
+        }
+      },
+      "counts": {
+        "additive": 14,
+        "breaking": 4,
+        "compatible": 3,
+        "unknown": 0
+      },
+      "ecosystem": "graphql",
+      "notices": [],
+      "rules": "graphql-js findBreakingChanges, reproduced",
+      "version": 0
+    }
+  },
+  "order": {
+    "reverse": "mirror"
+  },
+  "protocolVersion": 0,
+  "steps": [
+    {
+      "changes": [
+        "type:Product.category",
+        "contains:type%3AProduct:type%3AProduct.category"
+      ],
+      "kind": "remove"
+    },
+    {
+      "changes": [
+        "directive:auth",
+        "type:Customer.name",
+        "type:Order.total",
+        "type:Product.price",
+        "type:Query.products",
+        "type:Query.search",
+        "type:SearchResult"
+      ],
+      "kind": "restructure"
+    },
+    {
+      "changes": [
+        "type:Brand",
+        "type:Brand.id",
+        "type:Brand.name",
+        "type:Money",
+        "type:Money.amount",
+        "type:Money.currency",
+        "contains:type%3ABrand:type%3ABrand.id",
+        "contains:type%3ABrand:type%3ABrand.name",
+        "contains:type%3AMoney:type%3AMoney.amount",
+        "contains:type%3AMoney:type%3AMoney.currency"
+      ],
+      "kind": "add"
+    },
+    {
+      "changes": [
+        "type:CheckoutInput.paymentMethodId",
+        "type:Mutation.cancelOrder",
+        "type:OrderStatus.CANCELLED",
+        "type:Product.categories",
+        "type:Product.cost",
+        "type:Query.order",
+        "type:Role.ADMIN",
+        "contains:type%3ACheckoutInput:type%3ACheckoutInput.paymentMethodId",
+        "contains:type%3AMutation:type%3AMutation.cancelOrder",
+        "contains:type%3AOrderStatus:type%3AOrderStatus.CANCELLED",
+        "contains:type%3AProduct:type%3AProduct.categories",
+        "contains:type%3AProduct:type%3AProduct.cost",
+        "contains:type%3AQuery:type%3AQuery.order",
+        "contains:type%3ARole:type%3ARole.ADMIN"
+      ],
+      "kind": "add"
+    }
+  ]
+}

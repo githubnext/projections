@@ -262,7 +262,7 @@ test('a graph of a few hundred cards lays out within its budget', async () => {
  * Infrastructure as Terraform declares it: example modules, each calling one module (a hub) that a hundred locals feed
  * and eighty outputs read, every output also reading a local of its own, and a root module whose wrapper call reads
  * 250 variables. Polishing every route around those hubs walked over a billion samples; past the polish budget
- * (`routePolishSamples`) the rest take their plain courses, and every route is still drawn.
+ * (`passPolishSamples`) the rest take their plain courses, and every route is still drawn.
  */
 function terraformShaped() {
   const entities = [],

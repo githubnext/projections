@@ -150,7 +150,7 @@ export async function checkScenario(
     ...(scenario.presentation?.rendererOptions ? {options: scenario.presentation.rendererOptions} : {}),
   }
   const driver: CheckDriver = {
-    load: (subject, {progress, width, height, highlighting, comparisonMode, colorMode, reuse, pane, selectable, filter}) =>
+    load: (subject, {progress, width, height, highlighting, comparisonMode, colorMode, reuse, pane, selectable, filter, tokens}) =>
       stage.load(
         {
           ...base,
@@ -165,12 +165,14 @@ export async function checkScenario(
           ...(pane ? {pane} : {}),
           ...(selectable === false ? {selectable} : {}),
           ...(filter ? {filter} : {}),
+          ...(tokens ? {tokens} : {}),
         },
         bundle,
       ),
     seek: (progress, seek) => stage.seek(progress, seek),
     select: id => stage.select(id),
     hover: id => stage.hover(id),
+    action: id => stage.action(id),
     state: () => stage.state(),
     measure: (call, args) => stage.measure(call, args),
     compare: (before, after) => context.engine.compare(before, after),

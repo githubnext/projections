@@ -8,11 +8,12 @@ import {isChanged} from '../emphasis.js'
 import {useDrawnItem} from './drawn-report.js'
 import {sortedVersion, type TableRow, type TableValue} from '../table.js'
 import {toneAttributes, type Tone} from '../tone.js'
-import {ChangeStatus} from './components.js'
-import type {DataTableColumn} from './data-table.js'
+import {ChangeGlyph, ChangeStatus} from './components.js'
+import {aliasesMark} from './aliases-mark.js'
+import type {DataTableColumn, TableAlign} from './data-table.js'
 import {codeCell, wrapping} from './data-table-font.js'
 import {absentAt, rowPresence} from './data-table-presence.js'
-import {CellChange, CellReserve, ValuePill, plainText, wrapMark} from './data-table-cell.js'
+import {CellChange, CellReserve, ValuePill, columnMarks, plainText, wrapMark} from './data-table-cell.js'
 
 const join = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
@@ -44,7 +45,9 @@ function cellDiffers<T>(row: TableRow<T>, column: DataTableColumn<T>): boolean {
 export function Row<T>({
   row,
   columns,
-  comparing,
+  statusColumn,
+  headingStatus,
+  framed,
   diff,
   progress,
   emphasis,
@@ -57,7 +60,12 @@ export function Row<T>({
 }: {
   row: TableRow<T>
   columns: readonly DataTableColumn<T>[]
-  comparing: boolean
+  /** The row says its change in the Change column, after its cells (`DataTableProps.statusPlacement`). */
+  statusColumn: boolean
+  /** The row says its change as an icon at the end of its heading cell (`statusPlacement: 'heading'`). */
+  headingStatus: boolean
+  /** Its last column reaches the frame's right edge: no Change column or spare track follows it (`tableTracks`). */
+  framed: boolean
   diff: boolean
   progress: number
   emphasis: number
@@ -92,6 +100,7 @@ export function Row<T>({
       role="row"
       className={join('pk-table-row', marked && 'pk-region', selected && 'selected')}
       data-entity-id={row.id}
+      {...aliasesMark(row.aliases)}
       data-projections-unit=""
       {...(striped ? {[stripeAttribute]: ''} : {})}
       {...(onStripe ? {'data-stripe': ''} : {})}
@@ -177,29 +186,86 @@ export function Row<T>({
           )
         }
         const align = column.align ?? (column.sort === 'number' ? 'end' : 'start')
+        const marks = {...wrapMark(column), ...columnMarks(column, index, framed && index === columns.length - 1)}
+        if (index === 0) {
+          return (
+            <HeadingCell
+              key={column.id}
+              row={row}
+              align={align}
+              marks={marks}
+              status={headingStatus}
+              emphasis={emphasis}
+              selected={selected}
+              onSelect={onSelect}
+            >
+              {content}
+            </HeadingCell>
+          )
+        }
         return (
-          <div
-            key={column.id}
-            role={index === 0 ? 'rowheader' : 'cell'}
-            className={join('pk-table-cell', index === 0 && 'pk-table-first')}
-            data-align={align}
-            {...wrapMark(column)}
-          >
-            {index === 0 && onSelect ? (
-              <button type="button" className="pk-table-select" aria-pressed={selected} onClick={() => onSelect(row.id)}>
-                {content}
-              </button>
-            ) : (
-              content
-            )}
+          <div key={column.id} role="cell" className="pk-table-cell" data-align={align} {...marks}>
+            {content}
           </div>
         )
       })}
-      {comparing && (
+      {statusColumn && (
         <div role="cell" className="pk-table-cell pk-table-status">
           {/* Centred on whole pixels in a row as tall as its wrapped lines. */}
           <ChangeStatus change={row} emphasis={emphasis} className="pk-pixel-centred" />
         </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * A row's heading cell, its first: the button that selects the row (with `onSelect`) around its content and, when the
+ * row says its change there (`status`), the change's icon at its end, its room reserved on every row and centred on
+ * whole pixels however tall the row, as the Change column's status is.
+ */
+function HeadingCell<T>({
+  row,
+  align,
+  marks,
+  status,
+  emphasis,
+  selected,
+  onSelect,
+  children,
+}: {
+  row: TableRow<T>
+  align: TableAlign
+  /** The column's marks on its cells: `data-wrap`, `data-tint` and `data-divider`. */
+  marks: Record<string, string>
+  status: boolean
+  emphasis: number
+  selected: boolean
+  onSelect: ((id: string) => void) | undefined
+  children: ReactNode
+}) {
+  const heading = status ? (
+    <>
+      {children}
+      <ChangeGlyph change={row} emphasis={emphasis} className="pk-table-glyph pk-pixel-centred" />
+    </>
+  ) : (
+    children
+  )
+  return (
+    <div
+      role="rowheader"
+      className="pk-table-cell pk-table-first"
+      data-align={align}
+      {...(status ? {'data-status': 'heading'} : {})}
+      {...marks}
+    >
+      {onSelect ? (
+        <button type="button" className="pk-table-select" aria-pressed={selected} onClick={() => onSelect(row.id)}>
+          {heading}
+        </button>
+      ) : (
+        heading
       )}
     </div>
   )

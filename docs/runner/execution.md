@@ -292,21 +292,27 @@ The runner copies environment variables from the invocation environment rather
 than mutating `process.env`. Both built-in and custom extractors receive only
 `PATH`, Windows `SystemRoot`, deterministic locale and timezone settings, a
 private temporary directory the runner removes when they end (`TMPDIR`, `TMP`
-and `TEMP`), Projections' own Go build cache (`GOCACHE`, see
+and `TEMP`), Projections' own Go build cache (`GOCACHE`) and module cache
+(`GOMODCACHE`), a Cargo target directory (`CARGO_TARGET_DIR`) for the projection
+and the places it builds from, or a private one for a temporary copy (see
 [toolchain caches](caches.md#toolchain-caches)), and variables explicitly listed
 in `execution.environment` (see [process](../contracts/extractors.md#process)).
-`HOME`, tokens, proxies, loader hooks, and other ambient variables are never
-forwarded automatically. If a built-in extractor needs user caches or tool
-configuration—such as Go's module cache, the NuGet packages folder, or a JDK via
-`JAVA_HOME`—the definition must grant those variable names explicitly. The
-definitions `projections adopt` and `projections init` write for a built-in that
-runs a toolchain (Cargo, Go, a JDK or `dotnet`), and for a Go starter, already
-grant the variables that locate it, and `projections doctor` names any such
-variable your shell sets that a definition doesn't grant. Allowlisted values are
-never written to provenance, cache keys, or manifests, though extractors should
-still avoid printing secrets since stdout becomes extraction data and raw stderr
-is shown in local errors and the Inspector. Django `inputs.env` is rejected in
-favor of the per-invocation environment plus allowlist.
+A custom extractor also gets its projection's own cache directory, kept across
+runs and revisions for what it builds and downloads, in
+`PROJECTIONS_EXTRACTOR_CACHE` and the request's `cache.directory` (see
+[extractor caches](caches.md#extractor-caches)). `HOME`, tokens, proxies, loader
+hooks, and other ambient variables are never forwarded automatically. If a
+built-in extractor needs user caches or tool configuration—such as Go's module
+cache, the NuGet packages folder, or a JDK via `JAVA_HOME`—the definition must
+grant those variable names explicitly. The definitions `projections adopt` and
+`projections init` write for a built-in that runs a toolchain (Cargo, Go, a JDK
+or `dotnet`), and for a Go starter, already grant the variables that locate it,
+and `projections doctor` names any such variable your shell sets that a
+definition doesn't grant. Allowlisted values are never written to provenance,
+cache keys, or manifests, though extractors should still avoid printing secrets
+since stdout becomes extraction data and raw stderr is shown in local errors and
+the Inspector. Django `inputs.env` is rejected in favor of the per-invocation
+environment plus allowlist.
 
 Extractors have a size limit and a timeout (up to an hour, `execution.timeoutMs`
 3600000). Stdout, the extraction, may be 64 MiB and hold 50,000 entities unless

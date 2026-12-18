@@ -87,7 +87,8 @@ line.
 ## How structure.sql is read
 
 `db/structure.sql` is the database's own dump (pg_dump, mysqldump or sqlite3's
-`.schema`), so Projections reads it with
+`.schema`), so Projections reads it with the [`sql-ddl`](../sql-ddl/README.md)
+library (which `sql-schema` is built on) and
 [sqlparser](https://crates.io/crates/sqlparser), in the dialect the dump shows
 (backquoted names or `ENGINE=` are MySQL, `pg_catalog` or `::` casts PostgreSQL,
 `AUTOINCREMENT` or `sqlite_` tables SQLite). The file is tokenized once and

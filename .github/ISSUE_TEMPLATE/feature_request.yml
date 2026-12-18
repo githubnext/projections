@@ -2,6 +2,9 @@ name: Feature request
 description: Suggest a projection, extractor, renderer or improvement
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: Proposing a new built-in extractor? Read [contribute a built-in extractor](https://github.com/githubnext/projections/blob/main/docs/guides/contribute-a-built-in-extractor.md) first, and say where its source of truth is.
   - type: textarea
     id: problem
     attributes:

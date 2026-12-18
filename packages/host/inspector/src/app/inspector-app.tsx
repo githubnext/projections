@@ -1,4 +1,5 @@
 import {useCallback, useMemo, useState} from 'react'
+import {noticesAbout} from '../notices.js'
 import {LoadingStatus, ProjectionView} from '@githubnext/projections-host/ui'
 import {createControllerStore} from '../details.js'
 import {useInspectorHost} from '../host.js'
@@ -56,6 +57,7 @@ export function InspectorApp({
   detailsPanel = false,
   toolbarStart,
   utilityArea = false,
+  noticeStorage = 'local',
   refresh = 'auto',
   initialResults,
   definitionRevision: openedDefinitionRevision,
@@ -454,7 +456,6 @@ export function InspectorApp({
         artifact,
         colorMode: theme.colorMode,
         themeTokens: theme.themeTokens,
-        notices,
         rendererNotice,
         onOpen,
         controllers,
@@ -462,6 +463,10 @@ export function InspectorApp({
         ...(api ? {running: running ?? null} : {}),
         ...(bare && toolbarStart !== undefined ? {toolbarStart} : {}),
         ...(bare && utilityArea ? {utilityArea} : {}),
+        // Its notices are remembered under the shown document's projection, in this repository (`noticeMemoryOf`).
+        noticeScope: {repository: repoKey, storage: noticeStorage},
+        // Its notices, less any the surface already says, which About this projection keeps.
+        ...noticesAbout(notices, host.revisionsNamed === true),
       }}
       empty={{
         Loading,

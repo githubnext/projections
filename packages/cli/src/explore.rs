@@ -27,6 +27,7 @@ mod elixir;
 mod files;
 mod go;
 mod go_orm;
+mod graphql;
 mod hints;
 mod ids;
 mod jpa;

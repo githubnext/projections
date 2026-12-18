@@ -144,7 +144,9 @@ registry!(
     projections_extractor_laravel_schema => STATIC_TIMEOUT_MS,
     projections_extractor_laravel_routes => STATIC_TIMEOUT_MS,
     projections_extractor_go_orm_schema => STATIC_TIMEOUT_MS,
+    projections_extractor_sql_schema => STATIC_TIMEOUT_MS,
     projections_extractor_openapi_spec => STATIC_TIMEOUT_MS,
+    projections_extractor_graphql_schema => STATIC_TIMEOUT_MS,
     projections_extractor_renderer_scenarios => STATIC_TIMEOUT_MS,
     projections_extractor_scip_file_references => 180_000,
     projections_extractor_command_output => 180_000,
@@ -221,6 +223,7 @@ pub const NOUNS: &[(&str, (&str, &str))] = &[
     ("swift-public-api", ("API", "APIs")),
     ("typescript-public-api", ("API", "APIs")),
     ("openapi-spec", ("API", "APIs")),
+    ("graphql-schema", ("API", "APIs")),
     ("phoenix-routes", ("route", "routes")),
     ("rails-routes", ("route", "routes")),
 ];
@@ -237,6 +240,7 @@ pub fn noun(id: &str) -> Option<(&'static str, &'static str)> {
 pub const COMPARATORS: &[(&str, &str)] = &[
     ("dotnet-public-api", "api-compatibility"),
     ("go-public-api", "api-compatibility"),
+    ("graphql-schema", "api-compatibility"),
     ("rust-public-api", "api-compatibility"),
     ("typescript-public-api", "api-compatibility"),
 ];
@@ -691,7 +695,7 @@ mod tests {
                 .unwrap()["template"]["comparator"]
                 .clone()
         };
-        for id in ["dotnet-public-api", "go-public-api", "rust-public-api", "typescript-public-api"] {
+        for (id, _) in COMPARATORS {
             assert_eq!(comparator(id), "api-compatibility", "{id}");
         }
         // Only the ecosystems the comparator has rules for.

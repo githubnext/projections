@@ -41,7 +41,13 @@ function codeStretches(text: string): [number, number][] {
  */
 export function sentenceTokens(text: string): string[] {
   const code = codeStretches(text)
-  const inCode = (offset: number) => code.some(([start, end]) => offset > start && offset < end)
+  // The code stretches and the ends found are both in order, so one cursor walks the stretches once.
+  let next = 0
+  const inCode = (offset: number) => {
+    while ((code[next]?.[1] ?? Infinity) <= offset) next++
+    const [start = Infinity] = code[next] ?? []
+    return offset > start
+  }
   const sentences: string[] = []
   let start = 0
   for (const match of text.matchAll(sentenceEnd)) {
@@ -74,8 +80,10 @@ export function keptShare(before: string, after: string): number {
 export type PassagePart =
   | {
       op: 'same'
-      /** The unchanged sentences, as the passage after has them. */
-      text: string
+      /** The unchanged sentences as the passage before has them, with the space after them there. */
+      before: string
+      /** The unchanged sentences as the passage after has them, with the space after them there. */
+      after: string
     }
   | {
       op: 'changed'
@@ -118,7 +126,7 @@ export interface PassageDiffOptions {
 }
 
 /** A run of aligned sentences: one both versions keep, or a stretch of changes, the sentences removed and added. */
-type Stretch = {same: string} | {removed: string[]; added: string[]}
+type Stretch = {same: {before: string; after: string}} | {removed: string[]; added: string[]}
 
 /**
  * Two versions of a passage of prose compared sentence by sentence (`sentenceTokens`, aligned by `alignSequences`):
@@ -135,7 +143,7 @@ export function passageDiff(before: string, after: string, options: PassageDiffO
   const stretches: Stretch[] = []
   for (const step of alignSequences(a, b, sentence => sentence.trim(), {trim: true}).steps) {
     if (step.op === 'same') {
-      stretches.push({same: b[step.after] ?? ''})
+      stretches.push({same: {before: a[step.before] ?? '', after: b[step.after] ?? ''}})
       continue
     }
     let changes = stretches.at(-1)
@@ -182,7 +190,7 @@ function nearChanges(stretches: readonly Stretch[], context: number): boolean[] 
 
 /** A stretch as a hunk's part: unchanged text, or a change, a rewrite where it keeps too little. */
 function passagePart(stretch: Stretch, rewriteShare: number): PassagePart {
-  if ('same' in stretch) return {op: 'same', text: stretch.same}
+  if ('same' in stretch) return {op: 'same', ...stretch.same}
   const before = stretch.removed.join('')
   const after = stretch.added.join('')
   const rewrite = before.trim() !== '' && after.trim() !== '' && keptShare(before, after) < rewriteShare

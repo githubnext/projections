@@ -222,7 +222,7 @@ test('passageDiff draws a change with one sentence of context on each side and c
     hunk.parts.map(part => part.op),
     ['same', 'changed', 'same'],
   )
-  assert.equal(hunk.parts[0].text, 'Sentence 4 stays as it is. ')
+  assert.deepEqual(hunk.parts[0], {op: 'same', before: 'Sentence 4 stays as it is. ', after: 'Sentence 4 stays as it is. '})
   assert.deepEqual(hunk.parts[1], {
     op: 'changed',
     before: 'Sentence 5 stays as it is. ',
@@ -267,6 +267,24 @@ test('keptShare and passageDiff of very long passages stay within the default li
   const diff = passageDiff(many(20_000), many(20_000).replace('Sentence 10000 stays.', 'Sentence 10000 moved.'))
   assert.equal(diff.hunks.length, 1)
   assert.ok(performance.now() - started < 5000, 'the limits bound the work')
+})
+
+test("passageDiff keeps each side's wording of an unchanged sentence, so both sides rejoin", () => {
+  const [hunk] = passageDiff('One. Two.', 'One.').hunks
+  assert.deepEqual(hunk.parts, [
+    {op: 'same', before: 'One. ', after: 'One.'},
+    {op: 'changed', before: 'Two.', after: '', rewrite: false},
+  ])
+  const side = name => hunk.parts.map(part => part[name]).join('')
+  assert.equal(side('before'), 'One. Two.')
+  assert.equal(side('after'), 'One.')
+})
+
+test('sentenceTokens of a long passage with many code spans stays fast', () => {
+  const coded = Array.from({length: 40_000}, (_, index) => `Call \`step.${index}\` now.`).join(' ')
+  const started = performance.now()
+  assert.equal(sentenceTokens(coded).length, 40_000)
+  assert.ok(performance.now() - started < 1000, 'one pass over the code spans')
 })
 
 test('passageDiff of the same passage has no hunks and counts every sentence', () => {

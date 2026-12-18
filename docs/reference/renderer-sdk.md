@@ -1243,7 +1243,7 @@ A stretch of a passage diff that is drawn: changes, with the unchanged sentences
 ### `PassagePart`
 
 ```ts
-type PassagePart = { after: string; before: string; op: "changed"; rewrite: boolean } | { op: "same"; text: string }
+type PassagePart = { after: string; before: string; op: "changed"; rewrite: boolean } | { after: string; before: string; op: "same" }
 ```
 
 One part of a passage diff's hunk: unchanged sentences drawn for context, or a change.

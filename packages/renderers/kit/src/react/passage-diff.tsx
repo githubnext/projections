@@ -40,8 +40,8 @@ function rows(diff: PassageDiffResult): Row[] {
     }
     for (const part of hunk.parts) {
       if (part.op === 'same') {
-        words.before += part.text
-        words.after += part.text
+        words.before += part.before
+        words.after += part.after
       } else if (part.rewrite) {
         flush()
         lines.push({kind: 'rewrite', before: part.before.trim(), after: part.after.trim()})

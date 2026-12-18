@@ -885,6 +885,9 @@ test('PassageDiff draws a long passage where it changed, counting the unchanged 
   assert.match(light, /Step 3 runs as planned\. Step 4 runs as <del class="pk-value-mark"/u)
   assert.doesNotMatch(light, /Step 2 runs/u)
   assert.doesNotMatch(light, /…/u)
+  // A sentence removed after an unchanged one keeps the space between them in Before.
+  const removed = plain(renderToStaticMarkup(createElement(PassageDiff, {before: 'One. Two.', after: 'One.'})))
+  assert.equal(removed.replace('Removed: ', ''), 'One. Two.')
   // A rewrite: the old sentence struck through whole, then the new one, with the context around them as it is.
   const rewrite = renderToStaticMarkup(
     createElement(PassageDiff, {before: sentences({}), after: sentences({4: 'Every region scales its own workers.'})}),

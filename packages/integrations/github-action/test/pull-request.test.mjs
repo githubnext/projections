@@ -2099,7 +2099,8 @@ classify:
   )
   api.state.commits.set(merge, [base, head])
   api.state.pulls.set(4, {number: 4, head: {sha: head, ref: 'change', repo: own}, base: {ref: 'main', sha: base}, merge_commit_sha: merge})
-  api.state.fail.set(/^GET \/(contents|commits)\//u, 403)
+  // The comparators come from the base artifact, never the repository's files. The merge commit is still read, for its base.
+  api.state.fail.set(/^GET \/contents\//u, 403)
   const eventPath = path.join(directory, 'workflow-run.json')
   const workflowRun = {
     id: 200,
@@ -2144,7 +2145,7 @@ classify:
 
   const {resolved, rendered, byId} = await compare()
   assert.deepEqual(
-    api.state.requests.filter(request => /\/(?:contents|commits)\//u.test(request.path)),
+    api.state.requests.filter(request => /\/contents\//u.test(request.path)),
     [],
   )
   const plan = JSON.parse(readFileSync(path.join(resolved.outputs.directory, planFile), 'utf8'))

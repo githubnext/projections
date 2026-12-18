@@ -804,7 +804,13 @@ fn first_document(stdout: &str) -> Value {
 
 /// A saved document's notices, which a viewer draws as bands above the stage.
 fn artifact_notices(document: &Value) -> Vec<String> {
-    document["notices"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect()
+    document["notices"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect()
 }
 
 fn run(root: &Path, path: &Path, args: &[&str]) -> (bool, String, String) {
@@ -1167,7 +1173,12 @@ fn v2_show_compare_definition_source_and_comparators() {
     // Only the text names the files: the document holds no notice of them for a viewer to draw as a band.
     let compared: Value = serde_json::from_str(&json).unwrap();
     let notices = artifact_notices(&compared);
-    assert!(notices.iter().all(|notice| !notice.contains("a.json") && !notice.contains("b.json")), "{notices:?}");
+    assert!(
+        notices
+            .iter()
+            .all(|notice| !notice.contains("a.json") && !notice.contains("b.json")),
+        "{notices:?}"
+    );
     let (ok, _, stderr) = run(repo, path.path(), &["show", &b, "-p", "svc", "--trust", "--output", "b-own.json"]);
     assert!(ok, "{stderr}");
     let (ok, _, stderr) = run(
@@ -1310,7 +1321,12 @@ fn v2_show_compare_definition_source_and_comparators() {
     let (ok, json, stderr) = compare(true);
     assert!(ok, "{stderr}");
     let notices = artifact_notices(&serde_json::from_str(&json).unwrap());
-    assert!(notices.iter().all(|notice| !notice.contains("clean.json") && !notice.contains("dirty.json")), "{notices:?}");
+    assert!(
+        notices
+            .iter()
+            .all(|notice| !notice.contains("clean.json") && !notice.contains("dirty.json")),
+        "{notices:?}"
+    );
     // Neither the files' directory nor the repository is anywhere in the document.
     let directory = saved.path().to_str().unwrap();
     assert!(!json.contains(directory), "{json}");

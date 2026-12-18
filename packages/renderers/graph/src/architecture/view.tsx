@@ -18,7 +18,7 @@ import type {Entity} from '@githubnext/projections-schemas'
 import {defineControls, type SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
 import {FactGraph} from '../fact-graph.js'
 import {drawnKinds, withRelationships} from '../facts.js'
-import {architectureBoundaryKinds, architectureView, foldKey} from './collapse.js'
+import {architectureView, boundaryKindsOf, foldKey} from './collapse.js'
 import {collapseLimit} from './limits.js'
 import {loneAliases, standIn, withoutLoneBoundaries} from './lone-boundaries.js'
 import {aspireSubtitle, conditionFields} from './conditions.js'
@@ -34,12 +34,12 @@ const isSource = (entity: Entity, subtitle: string) => sourceLine(entity) === su
 
 /**
  * Containment is drawn as boundaries, so it is no figure of the summary bar, which counts the components by kind; nor
- * are modules, packages and AppHosts that are only boundaries round them (see `boundaryNouns`). This refines the graph
- * renderers' `declaredNouns`, which word every kind.
+ * are the containers that are only boundaries round them (see `boundaryNouns`, `boundaryKindsOf`). This refines the
+ * graph renderers' `declaredNouns`, which word every kind.
  */
 export const architectureNouns = (model: RendererProps['model']): SummaryNouns => ({
   contains: false,
-  ...boundaryNouns(model, architectureBoundaryKinds),
+  ...boundaryNouns(model, boundaryKindsOf(model)),
 })
 
 /**
@@ -133,12 +133,13 @@ export function ArchitectureRenderer(props: RendererProps) {
   const all = props.controls.components === true
   // Only the relationships the **Relationships** control draws join summary cards.
   const kinds = useMemo(() => drawnKinds(model, 'architecture'), [model])
+  const boundaryKinds = useMemo(() => boundaryKindsOf(model), [model])
   const shown = kinds.length > 1 ? String(props.controls.relationships ?? 'all') : 'all'
   // A boundary round one member that already says its name is drawn as that member alone (see `loneBoundaries`), which
   // stands for it when the host selects or focuses it.
   const {model: drawn, lone} = useMemo(
-    () => withoutLoneBoundaries(withRelationships(model, shown), architectureBoundaryKinds),
-    [model, shown],
+    () => withoutLoneBoundaries(withRelationships(model, shown), boundaryKinds),
+    [model, shown, boundaryKinds],
   )
   const aliases = useMemo(() => loneAliases(lone), [lone])
   const selectedId = props.selectedId === null ? null : standIn(lone, props.selectedId)
@@ -267,7 +268,7 @@ export function ArchitectureRenderer(props: RendererProps) {
         aliases={aliases}
         anchor={anchor}
         onSelect={select}
-        compound={architectureBoundaryKinds}
+        compound={boundaryKinds}
         orientation={overviewOrientation(view.collapsible)}
         kindLine={kindLine}
         kindIcon={kindIcon}

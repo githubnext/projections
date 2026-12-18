@@ -782,15 +782,13 @@ renderer, and `projections show -p <id> --png FILE` shows how one draws your
 extraction. A definition naming an unknown renderer shows the host's table
 view, with a notice.
 
-The `architecture` renderer nests by kind: only an entity of kind `module`,
-`package` or `app-host` that takes part in nothing but `contains` relationships,
-to children no other entity contains, is drawn as a boundary round them. Any
-other container (a `service` holding its endpoints, say) is a card with an arrow
-to each child, which for more than a few children is a tangle. So when your
-system has containers people think of as boundaries (services, projects,
-layers), give them one of those kinds (a service as `module`, with its own word
-in the label or data), keep their other relationships on their children, and
-let `contains` express only the nesting.
+The `architecture` renderer nests by containment: an entity of any kind that
+takes part in nothing but `contains` relationships, to children no other entity
+contains, is drawn as a boundary round them (a `service` holding its endpoints,
+a `module`, a layer). A container with any other relationship is a card with an
+arrow to each child, which for more than a few children is a tangle. So when
+your system has containers people think of as boundaries, keep their other
+relationships on their children and let `contains` express only the nesting.
 
 ### Custom renderer
 

@@ -1,0 +1,81 @@
+# yaml-language-server: $schema=../../../packages/schemas/schemas/rule-tests/v0.json
+format: projections.rule-tests
+version: 0
+cases:
+  - name: a label placed in every view and an edge that stays drawn pass
+    extraction:
+      protocolVersion: 0
+      schema: api/v0
+      entities:
+        - {id: graph/demo, kind: class, label: graph/demo, data: {signature: graph · comparison, renderer: graph}}
+        - id: graph/demo/api-db
+          kind: property
+          label: api-db
+          data:
+            signature: api → db (reads)
+            scenario: graph/demo
+            after: {turns: 0, length: 120, crossings: 0, arrows: 1}
+            label: {text: reads · writes, placed: [before, after, diff], hidden: []}
+            leastOpacity: 1
+        - id: graph/demo/web-api
+          kind: property
+          label: web-api
+          data:
+            signature: web → api (calls)
+            scenario: graph/demo
+            after: {turns: 2, length: 200, crossings: 1, arrows: 1}
+            leastOpacity: 1
+      relationships: []
+    expect:
+      labels-kept: {outcome: pass, selected: 1}
+      edges-continuous: {outcome: pass, selected: 2}
+      known-fades-current: {outcome: pass, selected: 1}
+
+  - name: a label left out and an edge that fades out mid-animation are violations
+    extraction:
+      protocolVersion: 0
+      schema: api/v0
+      entities:
+        - {id: graph/demo, kind: class, label: graph/demo, data: {signature: graph · comparison, renderer: graph}}
+        - id: graph/demo/api-db
+          kind: property
+          label: api-db
+          data:
+            signature: api → db (reads)
+            scenario: graph/demo
+            label: {text: reads · writes, placed: [before], hidden: [after, diff]}
+            leastOpacity: 1
+        - id: graph/demo/web-api
+          kind: property
+          label: web-api
+          data:
+            signature: web → api (calls)
+            scenario: graph/demo
+            leastOpacity: 0
+        - id: graph/known
+          kind: class
+          label: graph/known
+          data: {signature: graph · comparison, renderer: graph, unknownFades: [gone-key]}
+        - id: graph/known/web-api
+          kind: property
+          label: web-api
+          data:
+            signature: web → api (calls)
+            scenario: graph/known
+            leastOpacity: 0
+            knownFade: The route is redrawn across the cards that move.
+      relationships: []
+    expect:
+      labels-kept:
+        outcome: violation
+        violations:
+          - {entity: graph/demo/api-db, field: data.label.hidden, value: after}
+          - {entity: graph/demo/api-db, field: data.label.hidden, value: diff}
+      edges-continuous:
+        outcome: violation
+        violations:
+          - {entity: graph/demo/web-api}
+      known-fades-current:
+        outcome: violation
+        violations:
+          - {entity: graph/known}

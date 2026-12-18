@@ -2,7 +2,7 @@
 // item revealed from its start (probe calls `stageFrame`, `revealTarget`, `scrollToEnd` and `revealed`).
 import type {RevealedItem, RevealTarget, StageFrameMeasurement, StageSubject} from '../../types.js'
 import type {CheckDriver} from '../catalog.js'
-import {frameSlack, revealWait, stageFrameHeight} from '../../constants.js'
+import {frameSlack, stageFrameHeight} from '../../constants.js'
 import {primaryMode, limit, type Checks} from '../support.js'
 
 /** One state's framing edges and nested scrollers, as failures that say where they were found and the fix. */
@@ -30,8 +30,7 @@ async function selectedFailures(driver: CheckDriver, where: string): Promise<str
   const {id, tall} = target
   if (tall) await driver.measure('scrollToEnd')
   await driver.select(id)
-  await driver.sleep(revealWait)
-  await driver.measure('settle')
+  await driver.measure('hostSelected', id)
   const failures = frameFailures(await driver.measure<StageFrameMeasurement>('stageFrame'), `With "${id}" selected`)
   const {top, allowance} = await driver.measure<RevealedItem>('revealed', id)
   await driver.select(null)

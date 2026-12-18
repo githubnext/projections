@@ -111,6 +111,9 @@ single renderer and comparator can work for all of them:
 
 - [Contributing](../CONTRIBUTING.md) covers local setup, checks, and the
   repository's invariants.
+- [Contribute a built-in extractor](guides/contribute-a-built-in-extractor.md)
+  explains what makes a good built-in extractor and what a pull request adding
+  one needs.
 - [State machines](guides/state-machines.md) explains how the hosts and
   integrations model lifecycles, along with the checks that enforce them.
 - [Design decisions](design/) explain why things are built the way they are,

@@ -68,7 +68,9 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   const orientation = laid ? direction(laid.widths, stageWidth, stagePadding.x, chosenFloor) : 'horizontal'
   const ready = useMemo(() => laid && {layout: laid.layouts[orientation], sizes: laid.sizes, graph: laid.graph}, [laid, orientation])
   usePaintGate(ready !== undefined || !graph.nodes.length)
-  const bounds = ready ? {width: ready.layout.width, height: ready.layout.height} : undefined
+  // One object per layout: a new one every render would make a new padding, and so a new opening, which places the view
+  // there again on any render (a selection), over a view the host has just scrolled.
+  const bounds = useMemo(() => (ready ? {width: ready.layout.width, height: ready.layout.height} : undefined), [ready])
   const padding = useCoveredPadding(scroller, bounds, stagePadding)
   // Zoomed in, a content-sized stage grows to the drawn scale (see `FitOptions.drawnScale`).
   const [drawnScale, setDrawnScale] = useState(0)

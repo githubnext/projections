@@ -127,6 +127,14 @@ example with tests.
   `references` and `foreign-key`, and links only the columns their tables have
   (`database::Table`). You pass it resolved IDs, evidence and confidence
   (`database::Origin`); naming and resolution stay in your extractor.
+- `schema`: the protocol and its domain schemas as types, generated from the
+  published JSON Schemas beside the `Value` API, which it doesn't replace:
+  `schema::Request`, `schema::Extraction`, `schema::Entity` and the other
+  messages, and per domain schema each kind's `data` as a record with a
+  constructor that draws the item
+  (`schema::database::column(id, label, &ColumnData {…})`). Records keep the
+  fields they don't know, so what is read is written back unchanged. New code
+  may use either.
 - `Scratch::temporary`: a private build directory in the system's temporary
   directory, removed on drop.
 - With the `testing` feature, `testing::context` and `testing::trusted` build a

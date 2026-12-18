@@ -22,6 +22,7 @@ function fixture(name: string): Extraction {
 /** 22 jobs that all start on push, one traded for another: a layer that wraps into rows. */
 const parallelJobs: FixturePair = {
   name: 'parallel-jobs',
+  scenario: 'parallel-jobs',
   renderer: 'dag',
   before: fixture('parallel-jobs-before'),
   after: fixture('parallel-jobs-after'),

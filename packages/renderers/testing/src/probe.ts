@@ -56,6 +56,8 @@ import {
   stageFrame,
   revealTarget,
   scrollToEnd,
+  hostSelected,
+  watchHostSelection,
   revealed,
   footClear,
   scrollStage,
@@ -100,6 +102,7 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   stageFrame: () => stageFrame(),
   revealTarget: () => revealTarget(),
   scrollToEnd: () => scrollToEnd(),
+  hostSelected: args => hostSelected(typeof args === 'string' ? args : null),
   revealed: args => revealed(String(args)),
   footClear: () => footClear(),
   scrollStage: args => scrollStage(args === 'start' ? 'start' : 'end'),
@@ -176,6 +179,8 @@ function shareLayouts(port: MessagePort): (answer: ProbeLayoutAnswer) => void {
     waiting.delete(answer.id)
   }
 }
+
+watchHostSelection()
 
 addEventListener('message', event => {
   const data = event.data as {projectionsProbe?: unknown; type?: unknown; layouts?: unknown} | null

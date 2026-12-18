@@ -4,7 +4,7 @@ import type {RendererClient} from '../client.js'
 import type {AnchorRect, AnnotationMark, HostMessage} from '../protocol.js'
 import {documentRings, ringFocusAttribute, ringHoverAttribute, ringSelectedAttribute} from '../rings.js'
 import {createAnchorReporter} from './anchors.js'
-import {annotatedAttribute, filteredAttribute, hoveredAttribute} from './attributes.js'
+import {annotatedAttribute, filteredAttribute, hoveredAttribute, selectionAttribute} from './attributes.js'
 import {createBadgeOverlay} from './badges.js'
 import {
   annotatedRects,
@@ -247,6 +247,7 @@ export function connectInteractions(client: RendererClient, root: HTMLElement, o
     ringFocusAttribute,
     ringHoverAttribute,
     ringSelectedAttribute,
+    selectionAttribute,
   ])
   const mutations = new MutationObserver(records => {
     // Ignore the controller's own marks and badges.
@@ -258,6 +259,7 @@ export function connectInteractions(client: RendererClient, root: HTMLElement, o
 
   return {
     setSelected(id) {
+      root.setAttribute(selectionAttribute, id ?? '')
       rings?.controller.set({selected: id})
       if (id === selected) return
       select(id)
@@ -276,6 +278,7 @@ export function connectInteractions(client: RendererClient, root: HTMLElement, o
       badges.dispose()
       pulse.dispose()
       for (const element of root.querySelectorAll(`[${annotatedAttribute}]`)) element.removeAttribute(annotatedAttribute)
+      root.removeAttribute(selectionAttribute)
       root.removeEventListener('pointerover', onPointerOver)
       root.removeEventListener('pointerleave', onPointerLeave)
       root.removeEventListener('focusin', onFocusIn)

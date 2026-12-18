@@ -3,7 +3,7 @@
 import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol'
 import type {FootClearMeasurement, FootTarget, RevealedItem, StageSubject} from '../../types.js'
 import type {CheckDriver} from '../catalog.js'
-import {footBar, footFrame, footZoomSteps, frameSlack, revealWait} from '../../constants.js'
+import {footBar, footFrame, footZoomSteps, frameSlack} from '../../constants.js'
 import {Passed, Skip, limit, primaryMode, type Checks} from '../support.js'
 
 const documentFix =
@@ -75,8 +75,7 @@ async function revealFailures(driver: CheckDriver, where: string): Promise<strin
   const target = await driver.measure<FootTarget | null>('footTarget')
   if (target === null) return []
   await driver.select(target.id)
-  await driver.sleep(revealWait)
-  await driver.measure('settle')
+  await driver.measure('hostSelected', target.id)
   const {bottom, foot} = await driver.measure<RevealedItem>('revealed', target.id)
   await driver.select(null)
   if (bottom === null) {

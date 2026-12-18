@@ -1,4 +1,4 @@
-import {useCallback, useMemo, type ReactNode} from 'react'
+import {useCallback, useMemo, useRef, type ReactNode} from 'react'
 import type {ControlValue} from '@githubnext/projections-renderer-sdk/protocol'
 import {groupRows, isSortable, nextSort, sortTableRows, type SortableColumn, type TableRow, type TableSort} from '../table.js'
 import {foldList, type ChangesScope, type Folded} from '../scope.js'
@@ -6,6 +6,9 @@ import {drawnBeyondScope, rowsShown} from './data-table-scope.js'
 import {useScopeKept} from './shell/scope.js'
 import {tableSortOf, tableSortValue} from '../table-controls.js'
 import {Row} from './data-table-row.js'
+import {columnMarks} from './data-table-cell.js'
+import {equalColumns, reachesFrameEnd, tableTracks} from './data-table-tracks.js'
+import {useEqualColumns} from './data-table-equal.js'
 import {absentAt, groupPresence, rowPresence} from './data-table-presence.js'
 import {Fold, useFoldState} from './fold.js'
 import {useSelectable} from './shell/frame.js'
@@ -32,8 +35,11 @@ export interface DataTableColumn<T> extends SortableColumn<T> {
    * A function chooses it per row, for a column whose rows hold code in some and words in others.
    */
   font?: 'text' | 'code' | ((item: T) => 'text' | 'code')
-  /** The cells' alignment: `end` for numbers (the default for a numeric `sort`), else `start`. */
-  align?: 'start' | 'end'
+  /**
+   * The cells' and heading's alignment: `end` for numbers (the default for a numeric `sort`), `center` for short marks
+   * or values read down the column (a yes or no, a count of a few), else `start`.
+   */
+  align?: TableAlign
   /** This column's heading's most lines, over the table's (`DataTableProps.headingLines`); `null` for no limit. */
   headingLines?: number | null
   /**
@@ -42,8 +48,27 @@ export interface DataTableColumn<T> extends SortableColumn<T> {
    * `fit` column of words or code narrows further, down to its longest word, so the table stays within its frame; a
    * numeric one (`align: 'end'`) never wraps, and only what can't narrow scrolls sideways. When every column fits, the
    * spare width is left blank before the Change column (`tableTracks`), so the table still fills its frame.
+   *
+   * `equal` columns share one width: peers (one per environment, one per platform) as wide as each other, whatever
+   * their headings, at least as wide as the widest one's content. They take the width the table has to spare between
+   * them, and the other `fill` columns fit their content instead, as beside a column that wraps.
    */
-  width?: 'fill' | 'fit'
+  width?: 'fill' | 'fit' | 'equal'
+  /**
+   * A quiet tint over the column's body cells, to set a column apart (the one a reader compares the others against,
+   * say): the header band's surface, partly, over each row's own, so the column reads as one band down the table with
+   * the stripes still showing through it, drawn under the row's lines and the frame's edges, and edged on both sides,
+   * its heading included, by a hairline quieter than a `divider`, so the band never looks accidental. A row in a change's
+   * hue (added, removed, renamed) takes no tint, so hues never stack on it, and the tint returns as the hue fades; a row
+   * drawn neutral around its changed cells keeps it.
+   */
+  tint?: boolean
+  /**
+   * A line at the column's leading edge, in the frame's edge color and twice as thick as the lines between rows, to
+   * divide the columns before it from those after: drawn in every row, its heading's included, under the frame's edges.
+   * The first column's leading edge is the frame's, so it draws none.
+   */
+  divider?: boolean
   /**
    * Content that wraps within the column rather than widening the table: a list of values (`ValueList`), a passage. The
    * column takes the width the table has to spare, at least `--pk-table-wrap-min` (12rem), and its cells wrap there;
@@ -127,6 +152,11 @@ export interface DataTableProps<T> {
 
 export {drawnBeyondScope} from './data-table-scope.js'
 
+/** How a `DataTable` column aligns its cells and heading (`DataTableColumn.align`). */
+export type TableAlign = 'start' | 'center' | 'end'
+
+export {tableTracks, wrapsTable} from './data-table-tracks.js'
+
 /** Where a `DataTable` says each row's change in a comparison (`statusPlacement`). */
 export type TableStatusPlacement = 'column' | 'heading'
 
@@ -177,49 +207,6 @@ const entryKeys: Record<TableEntry<unknown>['type'], (key: string) => string> = 
 
 /** The table's columns as assistive technology counts them: its own, and the Change column when it has one. */
 const columnCount = (columns: readonly unknown[], statusColumn: boolean) => columns.length + Number(statusColumn)
-
-/**
- * The widest a fitted column grows before its cells wrap between their words (`--pk-table-fit-max`, table.css): a long
- * cell (a list of a dozen middleware) takes more lines rather than pushing the columns after it, the Change column
- * among them, out of the frame.
- */
-const longestCell = 'var(--pk-table-fit-max)'
-
-/** The least width a column whose content wraps keeps (`--pk-table-wrap-min`, table.css), however narrow the frame. */
-const wrapMinimum = 'var(--pk-table-wrap-min)'
-
-/** Whether a table has a column whose content wraps within it (`DataTableColumn.wrap`), which takes the spare width. */
-export const wrapsTable = <T,>(columns: readonly DataTableColumn<T>[]) => columns.some(column => column.wrap === true)
-
-/**
- * How wide a column is: `wrap` for one whose content wraps; else `fill` for the first column, `fit` for the others,
- * unless it says, but only `fit` beside a column that wraps, which takes the spare width itself.
- */
-function widthOf<T>(column: DataTableColumn<T>, index: number, wraps: boolean): 'fill' | 'fit' | 'wrap' {
-  if (column.wrap === true) return 'wrap'
-  if (wraps) return 'fit'
-  return column.width ?? (index === 0 ? 'fill' : 'fit')
-}
-
-/** The grid track of each width: fill the spare width; fit the content, up to `longestCell`; or wrap in the spare width. */
-const tracks: Record<'fill' | 'fit' | 'wrap', string> = {
-  fill: 'minmax(max-content, 1fr)',
-  fit: `fit-content(${longestCell})`,
-  wrap: `minmax(${wrapMinimum}, 1fr)`,
-}
-
-/**
- * The table's grid tracks: a track per column, then, in a comparison, the Change column's. The table always fills its
- * frame, so its rows, their lines and the frame's edges end at the frame's right edge: a `fill` or `wrap` column takes
- * the width to spare, and when every column fits, an empty track takes it, before the Change column,
- * which stays at the right edge (table.css).
- */
-export function tableTracks<T>(columns: readonly DataTableColumn<T>[], comparing: boolean): string {
-  const wraps = wrapsTable(columns)
-  const widths = columns.map((column, index) => widthOf(column, index, wraps))
-  const spare = widths.some(width => width !== 'fit') ? [] : ['minmax(0, 1fr)']
-  return [...widths.map(width => tracks[width]), ...spare, ...(comparing ? ['max-content'] : [])].join(' ')
-}
 
 /**
  * The rows a striped table draws on the stripe's surface: every other item row in the order drawn, the second first,
@@ -304,11 +291,18 @@ export function DataTable<T>({
   const statusColumn = comparing && statusPlacement === 'column'
   const headingStatus = comparing && statusPlacement === 'heading'
   const template = tableTracks(columns, statusColumn)
+  // The last column reaches the frame's right edge when no Change column or spare track follows it.
+  const framed = reachesFrameEnd(columns, statusColumn)
+  // Columns that share one width keep it however narrow the frame.
+  const table = useRef<HTMLDivElement>(null)
+  const equal = useMemo(() => equalColumns(columns), [columns])
+  useEqualColumns(table, equal, entries)
   const sorted = sort && columns.some(column => column.id === sort.column && isSortable(column)) ? sort : null
   return (
     <div className="pk-table-frame">
       <div className="pk-table-scroll">
         <div
+          ref={table}
           role="table"
           aria-label={label}
           className="pk-table"
@@ -318,7 +312,7 @@ export function DataTable<T>({
           style={{gridTemplateColumns: template}}
         >
           <div role="row" className="pk-table-row pk-table-head">
-            {columns.map(column => {
+            {columns.map((column, index) => {
               const direction = sorted?.column === column.id ? sorted.direction : undefined
               const align = column.align ?? (column.sort === 'number' ? 'end' : 'start')
               return (
@@ -328,6 +322,7 @@ export function DataTable<T>({
                   className="pk-table-cell pk-table-heading"
                   data-align={align}
                   aria-sort={direction}
+                  {...columnMarks(column, index, framed && index === columns.length - 1)}
                 >
                   {onSortChange && isSortable(column) ? (
                     <button type="button" className="pk-table-sort" onClick={() => onSortChange(nextSort(sorted, column))}>
@@ -389,6 +384,7 @@ export function DataTable<T>({
                 columns={columns}
                 statusColumn={statusColumn}
                 headingStatus={headingStatus}
+                framed={framed}
                 diff={diff}
                 progress={rowProgress ? rowProgress(entry.item) : progress}
                 emphasis={emphasis ? emphasis(entry.item) : 0}

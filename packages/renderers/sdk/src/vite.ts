@@ -115,6 +115,24 @@ function inline(text: string, element: 'script' | 'style'): string {
 }
 
 /**
+ * The manifest `options` declare, as the build writes it to `renderer.json` and a development server serves it at
+ * `/__projections/renderer.json`: one function, so the two never disagree.
+ */
+function rendererManifestOf(options: Omit<RendererBuildOptions, 'entry' | 'outDir'>): RendererManifest {
+  return {
+    format: 'projections.renderer',
+    version: 0,
+    name: options.name,
+    title: options.title,
+    handles: [...(options.handles ?? [])],
+    ...(options.comparisonModes ? {comparisonModes: [...options.comparisonModes]} : {}),
+    ...(options.accepts ? {accepts: options.accepts.map(item => ({...item}))} : {}),
+    ...(options.nouns ? {nouns: {...options.nouns}} : {}),
+    ...(options.nests ? {nests: [...options.nests]} : {}),
+  }
+}
+
+/**
  * Replaces the bundled `renderer.js` and `renderer.css` with one
  * self-contained `index.html` (inline script and style, renderer content
  * security policy) and writes `renderer.json` beside it, plus
@@ -164,17 +182,7 @@ ${inline(script.code, 'script')}</script>
 </body>
 </html>
 `
-        const manifest: RendererManifest = {
-          format: 'projections.renderer',
-          version: 0,
-          name: options.name,
-          title: options.title,
-          handles: options.handles ?? [],
-          ...(options.comparisonModes ? {comparisonModes: [...options.comparisonModes]} : {}),
-          ...(options.accepts ? {accepts: options.accepts.map(item => ({...item}))} : {}),
-          ...(options.nouns ? {nouns: {...options.nouns}} : {}),
-          ...(options.nests ? {nests: [...options.nests]} : {}),
-        }
+        const manifest = rendererManifestOf(options)
         this.emitFile({type: 'asset', fileName: 'index.html', source: html})
         this.emitFile({type: 'asset', fileName: 'renderer.json', source: `${JSON.stringify(manifest, null, 2)}\n`})
         this.emitFile({type: 'asset', fileName: 'THIRD_PARTY_NOTICES.txt', source: notices})
@@ -223,16 +231,7 @@ export function rendererDevContentSecurityPolicy(origin: string): string {
  * server runs, `rendererDevServerFile` records its URL.
  */
 export function rendererDevServerPlugin(options: Omit<RendererBuildOptions, 'outDir'>): Plugin {
-  const manifest = (): RendererManifest => ({
-    format: 'projections.renderer',
-    version: 0,
-    name: options.name,
-    title: options.title,
-    handles: options.handles ?? [],
-    ...(options.comparisonModes ? {comparisonModes: [...options.comparisonModes]} : {}),
-    ...(options.accepts ? {accepts: options.accepts.map(item => ({...item}))} : {}),
-    ...(options.nouns ? {nouns: {...options.nouns}} : {}),
-  })
+  const manifest = () => rendererManifestOf(options)
   return {
     name: 'projections-renderer-dev-server',
     apply: 'serve',

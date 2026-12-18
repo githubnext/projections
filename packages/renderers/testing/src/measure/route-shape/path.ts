@@ -14,7 +14,8 @@ export type Cubic = [Point, Point, Point, Point]
 const commandPattern = /[MLHVCZAQST]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/giu
 
 const lerp = (a: Point, b: Point, share: number): Point => ({x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share})
-const line = (a: Point, b: Point): Cubic => [a, lerp(a, b, lineHandles[0]), lerp(a, b, lineHandles[1]), b]
+/** A straight line as a cubic, its handles on its thirds. */
+export const line = (a: Point, b: Point): Cubic => [a, lerp(a, b, lineHandles[0]), lerp(a, b, lineHandles[1]), b]
 export const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y)
 
 /** Where a command's pen is, and where its subpath started (for a close). */

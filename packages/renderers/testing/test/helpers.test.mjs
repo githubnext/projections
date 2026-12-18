@@ -2249,6 +2249,11 @@ test('link-shape reads a turn cut into pieces, as a morph aligns two routes, as 
   const [middle, tail] = cut(rest, 0.5)
   const pieces = [head, middle, tail].map(cubic).join(' ')
   assert.equal(routeShapeOf('cut-turn', `M0,0 L0,30 ${pieces} L80,50`), undefined)
+  // A sliver cut off either end, which rounding to hundredths flattens into a straight piece, is still part of the turn.
+  for (const t of [0.05, 0.95]) {
+    const [first, second] = cut(quarter, t)
+    assert.equal(routeShapeOf(`sliver-${t}`, `M0,0 L0,30 ${cubic(first)} ${cubic(second)} L80,50`), undefined, `cut at ${t}`)
+  }
   // Cut pieces of a curve that isn't one arc stay as they are: a swoop is still a swoop.
   const [a, b] = cut(
     [
@@ -2264,6 +2269,8 @@ test('link-shape reads a turn cut into pieces, as a morph aligns two routes, as 
 
 test('link-shape refuses what it cannot read and what only looks like a turn or an unseen jog', async () => {
   const {routeShapeOf, pathCubics} = await import('../dist/src/measure/route-shape.js')
+  // A loop whose ends meet draws a curve: it is read, never dropped as drawing nothing.
+  assert.ok(routeShapeOf('loop', 'M0,0 L0,30 C100,30 100,100 0,30 L0,130'))
   // An arc is a command the reader doesn't take: the path isn't read, rather than its numbers read as a line's.
   assert.equal(pathCubics('M0,0 L0,30 A20,20 0 0 0 20,50 L80,50'), undefined)
   assert.equal(routeShapeOf('arc', 'M0,0 L0,30 A20,20 0 0 0 20,50 L80,50'), undefined)

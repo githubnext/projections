@@ -84,7 +84,7 @@
     {
       "id": "sql-circulation",
       "title": "SQL schemas: a second schema's keys reach across",
-      "description": "A library's PostgreSQL schema.sql in two schemas, read by sql-schema: circulation.checkouts references public books and patrons, and now requires its patron, deleting a patron's checkouts with them; ratings arrive with keys to the same books and patrons, renewals with a key to checkouts; and the columns are typed in PostgreSQL's words (timestamp with time zone, double precision, character varying(255)).",
+      "description": "A library's PostgreSQL schema.sql in two schemas, read by sql-schema: circulation.checkouts references public books and patrons, and now requires its patron, deleting a patron's checkouts with them; ratings arrive with keys to the same books and patrons, renewals with a key to checkouts; and the columns are typed in PostgreSQL's words (timestamp with time zone, double precision, character varying(255)). Books and checkouts take enum types (book_format, circulation.checkout_state), so books stands a rank of its own and seven keys cross the gap beside it, three of them into books.id.",
       "before": "fixtures/sql-circulation-before.json",
       "after": "fixtures/sql-circulation-after.json"
     },

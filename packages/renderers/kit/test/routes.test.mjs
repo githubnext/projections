@@ -874,3 +874,13 @@ test('an S whose last turn stops within half a unit of its lead-in keeps its rad
   assert.deepEqual(diagonalStraights(route), [])
   assert.ok(largestKink(route) < 0.5)
 })
+
+test('an S whose offset is just past both quarter turns still ends on its finish: the turns tighten to leave a run', () => {
+  // A 49-unit band holds turns of 19.6; an offset of 39.4 leaves 0.2 across them, too short a run to draw, which the S
+  // used to drop, ending 0.2 off its finish on a diagonal into the lead-in.
+  const route = sBend({x: 514, y: 86.48}, {x: 440, y: 47.09}, {x: -1, y: 0}, {radius: 28, track: -4.9})
+  assert.deepEqual(diagonalStraights(route), [])
+  assert.ok(largestKink(route) < 0.5, `kink ${largestKink(route).toFixed(2)}`)
+  const end = route.at(-1)
+  assert.ok(Math.abs(end.x - 440) < 1e-6 && Math.abs(end.y - 47.09) < 1e-6)
+})

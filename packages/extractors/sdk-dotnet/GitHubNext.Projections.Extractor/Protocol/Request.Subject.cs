@@ -19,6 +19,34 @@ public sealed partial class Request
     public bool SubjectExists(string path)
     {
         var name = AnchorName(path, glob: false);
+        CheckAnchorScope(name);
+        var exists = name.Length == 0 || Listing().Any(file => file == name || file.StartsWith(name + "/", StringComparison.Ordinal));
+        Record(name, exists);
+        return exists;
+    }
+
+    /// <summary>
+    /// <see cref="SubjectExists"/> for a glob anchor: whether <paramref name="pattern"/> (<c>*</c> within a folder,
+    /// <c>**</c> across folders, <c>?</c> one character) matches one of the project's <see cref="Files"/>. One that
+    /// matches none is recorded as a missing input. A literal outside the declared scope raises the same error as
+    /// <see cref="SubjectExists"/>.
+    /// </summary>
+    public bool SubjectMatches(string pattern)
+    {
+        var name = AnchorName(pattern, glob: true);
+        if (!name.Contains('*') && !name.Contains('?'))
+        {
+            CheckAnchorScope(name);
+        }
+
+        var expression = Glob(name);
+        var matches = Listing().Any(expression.IsMatch);
+        Record(name, matches);
+        return matches;
+    }
+
+    private void CheckAnchorScope(string name)
+    {
         // An anchor outside a declared scope is an error, not absence: the revision's files there aren't listed.
         var repositoryPath = Project.Length == 0 ? name : $"{Project}/{name}";
         if (name.Length > 0 && Repository.Scope is { } scope && !InScope(repositoryPath))
@@ -28,24 +56,6 @@ public sealed partial class Request
                 ("anchor", Words.Quoted(repositoryPath)),
                 ("scope", string.Join(", ", scope))));
         }
-
-        var exists = name.Length == 0 || Listing().Any(file => file == name || file.StartsWith(name + "/", StringComparison.Ordinal));
-        Record(name, exists);
-        return exists;
-    }
-
-    /// <summary>
-    /// <see cref="SubjectExists"/> for a glob anchor: whether <paramref name="pattern"/> (<c>*</c> within a folder,
-    /// <c>**</c> across folders, <c>?</c> one character) matches one of the project's <see cref="Files"/>. One that
-    /// matches none is recorded as a missing input.
-    /// </summary>
-    public bool SubjectMatches(string pattern)
-    {
-        var name = AnchorName(pattern, glob: true);
-        var expression = Glob(name);
-        var matches = Listing().Any(expression.IsMatch);
-        Record(name, matches);
-        return matches;
     }
 
     private void Record(string name, bool exists)

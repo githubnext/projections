@@ -42,6 +42,30 @@ public class RequestTests
     }
 
     [Fact]
+    public void ASubjectGlobWithoutWildcardsChecksScopeButStillOnlyMatchesFiles()
+    {
+        var listing = Path.GetTempFileName();
+        File.WriteAllText(listing, """["app/ci.yml","app/src/b.json"]""");
+        try
+        {
+            var request = Request.Read(RequestJson($$""", "project": "app", "scope": ["app/src"], "files": {"file": {{System.Text.Json.JsonSerializer.Serialize(listing)}}}"""));
+
+            var expected = Assert.Throws<ArgumentException>(() => request.SubjectExists("ci.yml"));
+            var actual = Assert.Throws<ArgumentException>(() => request.SubjectMatches("./ci.yml"));
+            Assert.Equal(expected.Message, actual.Message);
+            Assert.True(request.SubjectMatches("src/b.json"));
+            Assert.False(request.SubjectMatches("src/missing.json"));
+            Assert.False(request.SubjectMatches("src"));
+            Assert.True(request.SubjectMatches("src/*.json"));
+            Assert.False(request.SubjectMatches("ci.?ml"));
+        }
+        finally
+        {
+            File.Delete(listing);
+        }
+    }
+
+    [Fact]
     public void AQuestionMarkInASubjectGlobIsOneCharacterBeyondTheBasicPlaneToo()
     {
         var listing = Path.GetTempFileName();

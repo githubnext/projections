@@ -29,10 +29,34 @@ export function View(props: RendererProps) {
   `fit` column of words or code narrows to its longest word before the table
   scrolls; figures never wrap. A cell counts as changed when `value` differs
   between revisions or when `changed(before, after)` returns true.
+- **Column layout** — Peer columns (one per environment, one per platform) take
+  `width: 'equal'` to share one width, each as wide as the widest one's content
+  whatever their headings say, and take the width the table has to spare between
+  them; the other `fill` columns then fit their content. Where the frame is too
+  narrow for them, they stay one width and the table scrolls sideways. A table
+  has one set of them. `align: 'center'` centres a column's cells and heading,
+  for short marks read down the column. `tint: true` sets a column apart with a
+  quiet tint of the header band over each row's own surface (more of it in a
+  dark theme, whose band is closer to its rows), so it reads as one band down
+  the table with the stripes still showing through; a row in a change's hue
+  (added, removed, renamed) takes no tint, so hues never stack, while a row
+  neutral around its changed cells keeps it. It is edged by a hairline on both
+  sides, its heading included, quieter than a divider, so the band never looks
+  accidental. `divider: true` draws a line at a column's leading edge in the
+  frame's edge color, twice the rules' weight, in every row and its heading.
+  Where lines cross, the one that stands out more is drawn on top: a column's
+  hairlines and divider run unbroken over the quieter rules between rows, while
+  the heading's rule, the frame's edges and a changed row's hued lines are drawn
+  over them. The first column's leading edge is the frame's.
 - **Rows** — Pass `model.entities` or any compatible `TableRow` list (`id`,
   `before`, `after`, `status`). Each row is a ring unit with `data-entity-id`,
   and its first cell serves as the select button. `tone(item)` gives a row a
-  [tone](renderer-kit-components.md#tones) from the version it shows.
+  [tone](renderer-kit-components.md#tones) from the version it shows. A row that
+  stands for more than one entity or relationship (one whose cells are
+  relationships, say) lists the other IDs in its `aliases`, its
+  `data-entity-aliases`: the host's hover, selection and filter of an alias find
+  the row, the renderer checks count each alias as drawn by it, and the Changes
+  scope keeps the row when it shows any of its IDs.
 - **Sorting** — Every sortable column header is a button (with `aria-sort` on
   the active column) that toggles sort direction. Configure sorting with
   `sort: 'number' | 'string' | (a, b) => number | false`. Strings use natural
@@ -82,7 +106,20 @@ export function View(props: RendererProps) {
   text cut to a number of lines.
 - **Statuses** — A row's status of several parts (Renamed, Modified) wraps
   between its parts in the Change column, each part whole on its line. The
-  status is laid out even while it fades, so its row keeps its height.
+  status is laid out even while it fades, so its row keeps its height. A table
+  with no room for a column of words takes `statusPlacement="heading"`: each
+  row's change is its icon (`ChangeGlyph`) at the end of its heading cell,
+  inside the button that selects the row, and there is no Change column. The
+  icon's words are its tooltip and what assistive technology hears, so the
+  `status-text` check still reads them, and its room is reserved on every row,
+  so nothing moves as it fades. The default, `column`, is the Change column.
+  Either way the table is comparing, so `changesFirst` puts changed rows first.
+- **Rendered content** — A cell's plain text (from `value`, or a string from
+  `render`) is a label, centred on its capitals and padded to whole line
+  heights. Content `render` draws itself (an element, a `ValueList`) keeps its
+  own lines; one line of it is still centred on its capitals in its row, in the
+  first column too, so a renderer that wraps a name in an element of its own
+  passes the `label-centring` check without CSS.
 - **Scrolling** — Tables wider than the frame scroll horizontally in their own
   container with the first column frozen (pass `frozen={false}` to let it scroll
   with the rest).

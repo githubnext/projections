@@ -33,15 +33,32 @@ export const proseDiffMaxTokens = 2000
 export const listPairComparisons = 4000
 
 /**
- * How much crossing work one routing pass spends polishing its routes, in samples walked (`crossingWork.walked`: both
- * routes' samples for each pair whose bounds meet): a corridor between cards, tracks ordered to cross least,
+ * How much crossing work each routing pass may spend polishing its routes, in samples walked (`crossingWork.walked`:
+ * both routes' samples for each pair whose bounds meet): a corridor between cards, tracks ordered to cross least,
  * converging routes untangled, trunks swapped and hidden lines moved off. Each weighs a route against the others it
  * may cross, so around hubs hundreds of long routes share (a module every example calls, a variable every resource
  * reads) the work grows with the square of their routes, and a graph of thousands of relationships took minutes.
- * Past it, the routes not yet built take one S where it is clear and ELK's course elsewhere, runs sharing a gap still
- * take tracks of their own in the rule's order, and the gap still grows for them: every route is drawn, with less
- * polish. The heaviest graphs the kit lays out in full (a monorepo's 592 imports, a hub-heavy module graph) walk at
- * most about half of it.
+ * Past its own budget, a pass leaves the routes as they are: routes it builds take one S where it is clear and ELK's
+ * course elsewhere, runs sharing a gap still take tracks of their own in the rule's order, and the gap still grows for
+ * them. Every route is drawn, with less polish. Each pass has a budget of its own (`separate` one for each time it
+ * runs), so one that spends more never starves the passes after it; together they come to the 300 million samples
+ * routing once shared. Each sits well above the most its pass spends drawing any scenario the renderers draw,
+ * measured in the browser (in millions: build 10.1, separate 33.6 and corridors 13.2, trunks 10.1 and unhide 5.2 on
+ * the large workspace, untangle 100.3 on the hub-heavy module graph; ports none), so they bound only graphs heavier
+ * than those.
+ */
+export const passPolishSamples = {
+  ports: 2_000_000,
+  build: 20_000_000,
+  separate: 45_000_000,
+  untangle: 140_000_000,
+  corridors: 20_000_000,
+  trunks: 15_000_000,
+  unhide: 13_000_000,
+} as const
+/**
+ * Every pass's budget together, `separate`'s counted for each of its two runs: what a routing context has outside the
+ * pipeline, which gives each pass its own (`passPolishSamples`). The pipeline's test checks the two agree.
  */
 export const routePolishSamples = 300_000_000
 
@@ -420,6 +437,26 @@ export const redrawFade = {inFrom: 0.65, share: 0.35} as const
 /** A straight stretch slanted by more than this many degrees off both the axis and across it is a diagonal (`longestDiagonal`). */
 export const diagonalDegrees = 3
 
+// morph-clearance.ts
+
+/** The fewest frames a morph is checked at, evenly through its move: each must keep the route clear of every card. */
+export const morphSamples = 32
+/**
+ * How far, CSS px, any point of a morphing route may move relative to a card between two checked frames, and how far
+ * apart along the route each frame is sampled: every card but the route's own is checked grown by this, so nothing the
+ * route passes through between two samples can reach a card.
+ */
+export const morphStep = 4
+/** How far inside its own two cards' edges, CSS px, a morphing route may not pass: its ports sit on the edges themselves. */
+export const morphClearance = 1
+
+// graph-transition/turn-morph.ts
+
+/** How far, layout units, a route rebuilt from its corners may stray from the route itself before it's not the same drawing. */
+export const cornerFidelity = 1
+/** The side, layout units, of the square cells a route's course is indexed in to measure how near another runs: four samples. */
+export const cornerCell = 16
+
 // graph-transition/crossing.ts
 
 /** The side of the square cells cards are found in by where they go, in layout units: about a card's width. */
@@ -443,6 +480,8 @@ export const redrawReach = 4
  * which would otherwise make a transition and its mirror disagree by one frame.
  */
 export const VISIBLE = 1e-6
+/** Halvings `moveProgress` takes to find where a move reaches a mix: to a millionth of the move's window. */
+export const moveProgressSteps = 20
 
 // layout (several): what counts as the same position, and how a corner is drawn
 
@@ -541,6 +580,11 @@ export const rootPadding = 32
 export const alignedEdgeLimit = 300
 /** Room `columnGap` leaves to spare between two columns' route clearances, so columns read apart. */
 export const columnGapSpare = 8
+/**
+ * Space ELK keeps between parallel stretches of its courses (ELK `spacing.edgeEdge`). Only routes around cards follow
+ * ELK's course (see `elkCourse`), one S per jog, so this keeps their jogs a full turn's room apart.
+ */
+export const edgeEdgeSpacing = 14
 
 // layout/routing (several)
 
@@ -557,10 +601,13 @@ export const crossingSampleSpacing = 6
 export const sharedEndRadius = {sameSource: 6, other: 3} as const
 /** Neighbouring bundles are swapped for at most this many rounds, and only in a bundle of at most `most` runs. */
 export const bundleSwaps = {rounds: 4, most: 16} as const
-/** The index of a corridor `Score`'s length: its last part, the only one compared with slack. */
-export const scoreLengthIndex = 4
-/** Runs along each other overlapping by more than this many layout units hide one another. */
+/**
+ * Parallel runs overlapping by more than this many layout units lie on one another (`spansOverlap`): drawn differently,
+ * one hides the other; drawn alike, they crowd one track.
+ */
 export const hidingOverlap = 2
+/** An S that jogs less than this many layout units across the axis has no run across its gap to separate or align. */
+export const runJogLeast = 2
 /** Two crossing runs within this many layout units of each other run on one line. */
 export const sameRunReach = 1.5
 /** The most corridor positions tried for a route, nearest its ends first. */

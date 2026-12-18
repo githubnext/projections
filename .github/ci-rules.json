@@ -156,7 +156,7 @@
       "when": "docsOnly"
     },
     "public-product": {
-      "description": "The full check: static checks, types and lint, the Node and Rust suites, generated documentation and the self-projection. Each runner's parts run as parallel jobs (three on Linux, two on macOS), so none is the run's long pole.",
+      "description": "The full check: static checks, types and lint, the Node and Rust suites, generated documentation and the self-projection. Each runner's parts run as parallel jobs (three on Linux, three on macOS, where the Rust suites, CPU-bound on its three cores, run in two nextest slices), so none is the run's long pole.",
       "matrix": [
         {
           "name": "ubuntu-latest, checks",
@@ -192,14 +192,27 @@
           }
         },
         {
-          "name": "macos-latest, Rust",
-          "description": "Rust, the GitHub Action or the CLI's packaging scripts: the build and the Rust suites",
+          "name": "macos-latest, Rust 1/2",
+          "description": "Rust, the GitHub Action or the CLI's packaging scripts: the build and nextest's first slice of the Rust suites, then the doctests, rules coverage, rustfmt and Clippy",
           "when": {
             "if": "os-specific"
           },
           "with": {
             "os": "macos-latest",
-            "part": "rust"
+            "part": "rust",
+            "partition": "slice:1/2"
+          }
+        },
+        {
+          "name": "macos-latest, Rust 2/2",
+          "description": "Rust, the GitHub Action or the CLI's packaging scripts: the build and nextest's second slice of the Rust suites",
+          "when": {
+            "if": "os-specific"
+          },
+          "with": {
+            "os": "macos-latest",
+            "part": "rust",
+            "partition": "slice:2/2"
           }
         },
         {
@@ -222,10 +235,11 @@
       }
     },
     "windows": {
-      "description": "The Rust suites on Windows",
+      "description": "The Rust suites on Windows, in 2 shards: each one nextest slice, the doctests with the first",
       "when": {
         "if": "rust"
-      }
+      },
+      "shards": 2
     },
     "windows-node": {
       "description": "The Node suites and file-system checks on Windows",
@@ -351,9 +365,9 @@
           ]
         },
         "shards": {
-          "chromium-desktop": 3,
+          "chromium-desktop": 4,
           "webkit-desktop": 4,
-          "chromium-mobile": 2,
+          "chromium-mobile": 3,
           "webkit-mobile": 3,
           "performance": 1
         },

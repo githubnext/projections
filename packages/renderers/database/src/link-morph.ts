@@ -7,10 +7,13 @@
  * only one has grows out of the end of the link it is nearest (or shrinks
  * back into it), so the frame at either stage draws exactly that stage. A
  * morph is only used when every frame of it keeps the link clear of the
- * cards (`morphStaysClear` in `morph-clearance.ts`); otherwise the link fades
- * as before.
+ * cards (the kit's `morphStaysClear`, see `link-clearance.ts`); otherwise the
+ * link fades as before. The padding and growing are the kit's
+ * (`padded-morph.ts`); what is this renderer's own is what a piece is (a
+ * crossing of a rank between two columns of tables) and how the crossings of
+ * two drawings line up (`alignment`).
  */
-import {arrowHeadReach} from '@githubnext/projections-renderer-kit'
+import {arrowHeadReach, grownPoint, isGrown, lerpPoint, padSlots, type MorphSlot} from '@githubnext/projections-renderer-kit'
 import {lerp} from './fading.js'
 import type {FrameLink} from './frame.js'
 import type {LinkShape} from './links.js'
@@ -20,7 +23,7 @@ import {growingBendRoom, selfLoop} from './constants.js'
 /** One rank a link crosses: where it enters the rank and where it leaves it, in the order it travels. */
 type Crossing = readonly [SchemaPoint, SchemaPoint]
 /** A crossing in one stage of a morph: its own, or one only the other stage has, at the dependent's end or the principal's. */
-type Slot = Crossing | 'head' | 'tail'
+type Slot = MorphSlot<Crossing>
 
 /** How a link's drawing in one stage becomes its drawing in the next. */
 export interface LinkMorph {
@@ -43,13 +46,12 @@ function crossingsOf(route: readonly SchemaPoint[]): Crossing[] {
 /** The crossing in a slot, if the stage has it. */
 const crossingAt = (slots: readonly Slot[], index: number): Crossing | undefined => {
   const slot = slots[index]
-  return typeof slot === 'string' ? undefined : slot
+  return slot === undefined || isGrown(slot) ? undefined : slot
 }
 /** The direction a link between facing sides travels: out of its dependent's side. */
 const axisOf = (sides: FrameLink['sides']) => (sides[0] === 'left' ? -1 : 1)
 /** Where a link's straight lead-in into its principal begins. */
 const finishOf = (end: SchemaPoint, axis: number): SchemaPoint => ({x: end.x - axis * arrowHeadReach, y: end.y})
-export const lerpPoint = (a: SchemaPoint, b: SchemaPoint, mix: number): SchemaPoint => ({x: lerp(a.x, b.x, mix), y: lerp(a.y, b.y, mix)})
 /** The rank a crossing crosses, by its column's left edge. */
 const columnOf = (crossing: Crossing) => Math.round(Math.min(crossing[0].x, crossing[1].x))
 const zeros = (count: number) => Array.from({length: count}, () => 0)
@@ -91,11 +93,7 @@ export function linkMorph(from: LinkShape, to: LinkShape): LinkMorph | undefined
   const missing = fromShorter ? alignment(a, b, from) : alignment(b, a, to)
   if (!missing) return undefined
   const pad = (crossings: readonly Crossing[], tracks: readonly number[]) => ({
-    slots: [
-      ...Array.from({length: missing.head}, () => 'head' as const),
-      ...crossings,
-      ...Array.from({length: missing.tail}, () => 'tail' as const),
-    ],
+    slots: padSlots(crossings, missing.head, missing.tail),
     tracks: [...zeros(missing.head), ...tracks, ...zeros(missing.tail)],
   })
   const first = fromShorter ? pad(a, from.tracks) : {slots: a, tracks: from.tracks}
@@ -160,14 +158,11 @@ export function blendAt(morph: LinkMorph, mix: number, start: SchemaPoint, end: 
   const lift = [rise(1 - mix, grownRooms(morph, from, slots[0])), rise(mix, grownRooms(morph, to, slots[1]))] as const
   // A crossing only one stage has keeps its offset from the end it grows out of, scaled by how far out it is.
   const grown = (crossing: Crossing, side: 'head' | 'tail', shape: LinkShape, share: number, raised: number) =>
-    crossing.map(point => ({
-      x: anchor[side].x + (point.x - anchorOf(shape)[side].x) * share,
-      y: anchor[side].y + (point.y - anchorOf(shape)[side].y) * raised,
-    }))
+    crossing.map(point => grownPoint(point, anchorOf(shape)[side], anchor[side], {x: share, y: raised}))
   const route = slots[0].flatMap((a, index) => {
     const b = slots[1][index]
-    if (typeof a === 'string') return typeof b === 'object' ? grown(b, a, to, mix, lift[1]) : []
-    if (typeof b === 'string') return grown(a, b, from, 1 - mix, lift[0])
+    if (isGrown(a)) return b !== undefined && !isGrown(b) ? grown(b, a, to, mix, lift[1]) : []
+    if (b !== undefined && isGrown(b)) return grown(a, b, from, 1 - mix, lift[0])
     return b ? [lerpPoint(a[0], b[0], mix), lerpPoint(a[1], b[1], mix)] : []
   })
   const [ta, tb] = morph.tracks

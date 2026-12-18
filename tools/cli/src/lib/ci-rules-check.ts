@@ -1,9 +1,27 @@
 // Checks what .github/ci-rules.json's schema can't: that the groups, conditions and jobs its rules refer to, and the
-// browser suites it configures, exist. The planner refuses rules that fail it, and the tools package's tests run it on
-// the file.
+// browser suites it configures, exist, and that a matrix job's nextest slices are complete. The planner refuses rules
+// that fail it, and the tools package's tests run it on the file.
 import type {CiRules, When} from './ci-rules.schema.ts'
 
-/** References the schema can't check: groups, conditions and browser suites that don't exist. */
+/**
+ * Problems with one job's nextest slices, each `m/n` (https://nexte.st/docs/ci-features/partitioning/): a slice that
+ * isn't `m/n`, slices of different `n`, or slices that aren't exactly 1 to n. A missing slice would skip its tests
+ * without failing anything.
+ */
+export function sliceProblems(slices: readonly string[], where: string): string[] {
+  const parsed = slices.map(slice => /^(\d+)\/(\d+)$/u.exec(slice))
+  if (parsed.some(match => !match)) return [`${where}: slices must be m/n, not ${slices.join(', ')}`]
+  const counts = new Set(parsed.map(match => Number(match?.[2])))
+  const [count = 0] = counts
+  const indexes = parsed.map(match => Number(match?.[1])).toSorted((a, b) => a - b)
+  const expected = Array.from({length: count}, (_, index) => index + 1)
+  if (counts.size !== 1 || indexes.join(',') !== expected.join(',')) {
+    return [`${where}: slices ${slices.join(', ')} must be exactly 1/n to n/n of one n`]
+  }
+  return []
+}
+
+/** What the schema can't check: groups, conditions and browser suites that don't exist, and incomplete nextest slices. */
 export function ruleProblems(rules: CiRules, suites: readonly string[]): string[] {
   const problems: string[] = []
   const name = (kind: string, known: object, value: string, where: string) => {
@@ -24,8 +42,21 @@ export function ruleProblems(rules: CiRules, suites: readonly string[]): string[
   }
   for (const [condition, {when}] of Object.entries(rules.conditions)) visit(when, `conditions.${condition}`)
   for (const [job, definition] of Object.entries(rules.jobs)) {
-    if ('when' in definition) visit(definition.when, `jobs.${job}`)
-    else definition.matrix.forEach((item, index) => visit(item.when, `jobs.${job}.matrix[${index}]`))
+    if ('when' in definition) {
+      visit(definition.when, `jobs.${job}`)
+      continue
+    }
+    definition.matrix.forEach((item, index) => visit(item.when, `jobs.${job}.matrix[${index}]`))
+    // A matrix entry with a nextest `partition` is one slice of the entries with the same other values and the same
+    // `when`: slices chosen under different conditions could run without each other.
+    const sliced = new Map<string, string[]>()
+    for (const {with: values, when} of definition.matrix) {
+      const {partition, ...rest} = values
+      if (partition === undefined) continue
+      const key = JSON.stringify([Object.entries(rest).toSorted(([a], [b]) => a.localeCompare(b)), when])
+      sliced.set(key, [...(sliced.get(key) ?? []), partition.replace(/^slice:/u, '')])
+    }
+    for (const [key, slices] of sliced) problems.push(...sliceProblems(slices, `jobs.${job}.matrix ${key}`))
   }
   for (const [suite, definition] of Object.entries(rules.browser.suites)) {
     if (!suites.includes(suite)) problems.push(`browser.suites: ${suite} has no test:browser script`)

@@ -107,16 +107,17 @@ guards.
   `resolve.mjs` (the only step with the token, which needs `actions: read` and
   `pull-requests: read`) reads the pull request's run (`run-id`), downloads its
   artifact and the base branch push run's for the commit the merge commit merges
-  into (`src/zip.mjs` unzips each in memory, keeping names inside it and sizes
-  bounded; the token never follows the redirect to blob storage), checks each
-  manifest against the run, repository and commits GitHub reports, skips a run
-  the pull request has moved on from, reads each custom comparator file the
-  base's definitions name from the verified base push artifact (at most 1 MiB
-  each), and installs the newer of the two producing CLI releases (ordered as
-  semantic versioning orders them). Allow `contents: read` for v0/v1 base
-  comparators and for checking historical merge parents or `expected-base`.
-  Upgrade pinned readers before switching writers to v2. `render.mjs` compares
-  each projection's saved extractions
+  into (in a stack, the pull request below's run, when its merge commit has the
+  base commit's tree: `stacked-base.mjs`) (`src/zip.mjs` unzips each in memory,
+  keeping names inside it and sizes bounded; the token never follows the
+  redirect to blob storage), checks each manifest against the run, repository
+  and commits GitHub reports, skips a run the pull request has moved on from,
+  reads each custom comparator file the base's definitions name from the
+  verified base push artifact (at most 1 MiB each), and installs the newer of
+  the two producing CLI releases (ordered as semantic versioning orders them).
+  Allow `contents: read` for v0/v1 base comparators and for checking historical
+  merge parents or `expected-base`. Upgrade pinned readers before switching
+  writers to v2. `render.mjs` compares each projection's saved extractions
   (`compare --before-extraction --after-extraction`, with `--comparator` and the
   base's file for a custom comparator: `comparators.mjs`) and draws what
   changed, light and dark from one layout, with the built-in renderer for its

@@ -20,6 +20,15 @@ The two lists aligned item by item, in order: a longest common subsequence of eq
 removed (Before's) or added (After's), a stretch's removed items before its added ones. Lists longer than `limit`
 (`listDiffMaxItems` by default) are aligned only where they start and end alike.
 
+### `alignSplines`
+
+```ts
+alignSplines(before: Spline, after: Spline): [Spline, Spline]
+```
+
+Two chains split into the same number of segments that correspond by position along each route (see `align`), so
+each control point of one has its counterpart in the other: the same curves, ready to interpolate point by point.
+
 ### `architectureIcon`
 
 ```ts
@@ -360,6 +369,14 @@ boundedLegend(legend: RendererLegend): RendererLegend
 Fits a legend to the protocol's bounds: labels are clipped, and past
 `rendererLimits.legendItems` the remainder folds into one "N more" item.
 
+### `boxAround`
+
+```ts
+boxAround(a: FaceBox, b: FaceBox): FaceBox
+```
+
+The box around two boxes: what a box moving and resizing steadily from one to the other sweeps.
+
 ### `boxEdge`
 
 ```ts
@@ -426,6 +443,14 @@ The S a downward `boxEdge` arrow turns on (its band and middle, see
 `sTurn`), for spreading arrows that share a gap onto separate tracks
 (`routeTracks`) before routing them. Undefined unless the arrow leaves a
 card's bottom for another's top.
+
+### `boxTravel`
+
+```ts
+boxTravel(a: FaceBox, b: FaceBox): number
+```
+
+How far any edge of a box moves, both axes together, from `a` to `b`: its corner's move and its change of size.
 
 ### `busiestWindow`
 
@@ -3052,6 +3077,17 @@ A table's rows in groups (`DataTable`'s `group`): each group where its first row
 that order too, so a sort orders the rows within each group and never splits one. Rows of no group (`undefined`)
 form one group of their own, first.
 
+### `grownPoint`
+
+```ts
+grownPoint(point: Point, then: Point, now: Point, share: Point): Point
+```
+
+Where a point of a piece only one drawing has is drawn while that piece grows out of an end: its offset from the end
+in that drawing (`then`) kept from where the end is now (`now`), scaled by how far out it has grown on each axis
+(`share`, 0 collapsed onto the end and 1 full size). Every point of a grown piece scales alike, so a run along an
+axis stays along it.
+
 ### `hasIcon`
 
 ```ts
@@ -3310,6 +3346,14 @@ isFold(id: string): boolean
 ```
 
 Whether an item is a fold of left-out parts (`scopedModel` with `parts: 'fold'`), which opens with `ScopeView.expand`.
+
+### `isGrown`
+
+```ts
+isGrown<T>(slot: MorphSlot<T>): slot is "head" | "tail"
+```
+
+Whether a slot holds an end's placeholder rather than a piece of the drawing's own.
 
 ### `isIdenticalGroup`
 
@@ -3742,6 +3786,22 @@ type LegendShape = "circle" | "dashed" | "dotted" | "line" | "square"
 
 One of `legendShapes`: a filled `square` or `circle`, or a solid, `dashed` or `dotted` stroke for relationships.
 
+### `lerpBox`
+
+```ts
+lerpBox(a: FaceBox, b: FaceBox, mix: number): FaceBox
+```
+
+A box `mix` of the way from `a` to `b`.
+
+### `lerpPoint`
+
+```ts
+lerpPoint(a: Point, b: Point, mix: number): Point
+```
+
+A point `mix` of the way from `a` to `b`.
+
 ### `lineSpline`
 
 ```ts
@@ -4078,6 +4138,47 @@ Only unambiguous containment-only entities of the boundary kinds (default `modul
 names boundaries that stay boundaries with nothing left in them (a transition keeps its union's, so a module
 emptied by removals stays a boundary rather than turning into a card).
 
+### `MorphCard`
+
+```ts
+interface MorphCard
+```
+
+A card a morphing route must keep clear of.
+
+| Member | Signature | Description |
+|---|---|---|
+| `at` | `at: (mix: number) => FaceBox` | Its box `mix` of the way through the move. |
+| `own` | `own: boolean` | Whether the route runs from or to it: its ports sit on its edges, so it is checked without a margin, inset instead. |
+| `shown` | `shown?: (mix: number) => boolean` | Whether it is drawn `mix` of the way through the move (one that isn't is never in the way); drawn throughout if absent. |
+| `swept` | `swept: FaceBox` | The box its box sweeps over the whole move (moving and resizing steadily, the box around its two ends). |
+| `travel` | `travel: number` | How far any of its edges moves over the whole move, both axes together (`boxTravel`). |
+
+### `MorphSlot`
+
+```ts
+type MorphSlot<T> = "head" | "tail" | T
+```
+
+One drawing's piece in a morph: its own, or one only the other drawing has, at the route's start or its end.
+
+### `morphStaysClear`
+
+```ts
+morphStaysClear(route: (mix: number) => Spline, routeTravel: number, cards: Array<MorphCard>): boolean
+```
+
+Whether every frame of a morph (`route`, the drawing `mix` of the way through the move) keeps it out of every card
+drawn then.
+
+Frames are checked so closely that no point of the route moves more than `morphStep` relative to any card between
+two checks (`routeTravel` is how far any of its control points moves over the whole move, each moving steadily from
+one end to the other), and each checked route is sampled at most `morphStep` apart along its length. So every point
+the route passes through between two checks lies within `morphStep` of a sampled point; a check that keeps the
+sampled points that far from every card therefore keeps the whole move clear, corners included, however long it is.
+The route's own two cards are checked inset by `morphClearance` instead: its ports sit on their edges and move with
+them. Only cards the route's hull reaches are sampled against.
+
 ### `motionWindow`
 
 ```ts
@@ -4265,6 +4366,14 @@ otherToken: "color-border-emphasis"
 ```
 
 The neutral color of categories past the palette.
+
+### `padSlots`
+
+```ts
+padSlots<T>(items: Array<T>, head: number, tail: number): Array<MorphSlot<T>>
+```
+
+A drawing's pieces with `head` slots before them and `tail` slots after, for the pieces only the other drawing has.
 
 ### `pairRewords`
 
@@ -4513,6 +4622,14 @@ A point or a vector in drawing units, with y growing downward.
 | `x` | `x: number` | Distance rightward. |
 | `y` | `y: number` | Distance downward. |
 
+### `pointTravel`
+
+```ts
+pointTravel(a: Point, b: Point): number
+```
+
+How far apart two points are along both axes together: at least as far as the straight distance.
+
 ### `polylineCrossings`
 
 ```ts
@@ -4705,6 +4822,15 @@ changes need no reading part: an arrival fades in already emphasized and
 stays so through the hold after its step until the host's endpoint fade, and
 a change that stays is emphasized as it changes. This is the one place
 reading time is decided; renderers never add their own.
+
+### `redrawPresence`
+
+```ts
+redrawPresence(mix: number): number
+```
+
+A redrawn route fades out on its old course, is absent mid-move, and fades in on its new one: what a renderer draws
+for a route no morph carries clear of the cards (see `morphStaysClear`).
 
 ### `refinedNouns`
 
@@ -5964,6 +6090,7 @@ A table row: one item across a comparison, as the kit's model pairs it (`EntityC
 | Member | Signature | Description |
 |---|---|---|
 | `after` | `after?: T \| undefined` | The item in After; absent for a removal. |
+| `aliases` | `aliases?: Array<string> \| undefined` | The other selection IDs the row presents besides its own (its `data-entity-aliases`, the SDK's `entityAliasesAttribute`): a row that stands for more than one entity or relationship, such as one whose cells are relationships. The host's hover, selection and filter of an alias find the row, and the renderer checks count the aliases as drawn by it, its status and changed cells included. |
 | `before` | `before?: T \| undefined` | The item in Before; absent for an addition. |
 | `id` | `id: string` | The row's selection ID, its `data-entity-id`. |
 | `renamed` | `renamed?: boolean \| undefined` | True when the item kept its identity under another ID. |
@@ -7002,7 +7129,7 @@ gets the same by giving it the class `pk-stage`.
 ### `DataTable`
 
 ```ts
-DataTable<T>({ label, columns, rows, comparing, diff, progress, rowProgress, emphasis, tone, selectedId, onSelect, sort, changesFirst, onSortChange, locale, frozen, striped, headingLines, scope, noun, group }: DataTableProps<T>): Element
+DataTable<T>({ label, columns, rows, comparing, statusPlacement, diff, progress, rowProgress, emphasis, tone, selectedId, onSelect, sort, changesFirst, onSortChange, locale, frozen, striped, headingLines, scope, noun, group }: DataTableProps<T>): Element
 ```
 
 A data table: a row per item and a column per property, the first column frozen when it scrolls sideways, every
@@ -7024,8 +7151,9 @@ One column of a `DataTable`: its heading, what its cells show and how it sorts.
 
 | Member | Signature | Description |
 |---|---|---|
-| `align` | `align?: "end" \| "start"` | The cells' alignment: `end` for numbers (the default for a numeric `sort`), else `start`. |
+| `align` | `align?: TableAlign` | The cells' and heading's alignment: `end` for numbers (the default for a numeric `sort`), `center` for short marks or values read down the column (a yes or no, a count of a few), else `start`. |
 | `changed` | `changed?: (before: T, after: T) => boolean` | Whether the cell changed between a row's two versions: drawn as a value change (was, now) in the diff and tinted in the progress modes. By default, whether `value` differs. |
+| `divider` | `divider?: boolean` | A line at the column's leading edge, in the frame's edge color and twice as thick as the lines between rows, to divide the columns before it from those after: drawn in every row, its heading's included, under the frame's edges. The first column's leading edge is the frame's, so it draws none. |
 | `firstDirection` | `firstDirection?: SortDirection` | The direction a first click on the heading sorts in; `ascending` by default. |
 | `font` | `font?: "code" \| "text" \| ((item: T) => "code" \| "text")` | `code` for identifiers and other symbols (names, paths, versions), in the monospace font; `text` (default) for words. A function chooses it per row, for a column whose rows hold code in some and words in others. |
 | `headingLines` | `headingLines?: null \| number` | This column's heading's most lines, over the table's (`DataTableProps.headingLines`); `null` for no limit. |
@@ -7033,8 +7161,9 @@ One column of a `DataTable`: its heading, what its cells show and how it sorts.
 | `label` | `label: string` | The column's heading, in words. |
 | `render` | `render?: (item: T) => ReactNode` | A cell's content for one version of a row; the formatted `value` by default. |
 | `sort` | `sort?: ColumnSort<T>` | How the column orders rows (see `ColumnSort`). |
+| `tint` | `tint?: boolean` | A quiet tint over the column's body cells, to set a column apart (the one a reader compares the others against, say): the header band's surface, partly, over each row's own, so the column reads as one band down the table with the stripes still showing through it, drawn under the row's lines and the frame's edges, and edged on both sides, its heading included, by a hairline quieter than a `divider`, so the band never looks accidental. A row in a change's hue (added, removed, renamed) takes no tint, so hues never stack on it, and the tint returns as the hue fades; a row drawn neutral around its changed cells keeps it. |
 | `value` | `value?: (item: T) => TableValue` | The cell's value in one version of a row: what the column sorts by, and shows unless the column renders its own. |
-| `width` | `width?: "fill" \| "fit"` | `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content, up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. Where the frame has less room, a `fit` column of words or code narrows further, down to its longest word, so the table stays within its frame; a numeric one (`align: 'end'`) never wraps, and only what can't narrow scrolls sideways. When every column fits, the spare width is left blank before the Change column (`tableTracks`), so the table still fills its frame. |
+| `width` | `width?: "equal" \| "fill" \| "fit"` | `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content, up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. Where the frame has less room, a `fit` column of words or code narrows further, down to its longest word, so the table stays within its frame; a numeric one (`align: 'end'`) never wraps, and only what can't narrow scrolls sideways. When every column fits, the spare width is left blank before the Change column (`tableTracks`), so the table still fills its frame. |
 | `wrap` | `wrap?: boolean` | Content that wraps within the column rather than widening the table: a list of values (`ValueList`), a passage. The column takes the width the table has to spare, at least `--pk-table-wrap-min` (12rem), and its cells wrap there; their content doesn't widen it (table.css), so the columns after it stay in view. Its `width` doesn't apply, and the other `fill` columns fit their content instead (`wrapsTable`), as `fit` ones do. |
 
 ### `DataTableProps`
@@ -7049,7 +7178,7 @@ Props of `DataTable`.
 |---|---|---|
 | `changesFirst` | `changesFirst?: boolean` | Changed rows before the rest. |
 | `columns` | `columns: Array<DataTableColumn<T>>` | The columns, in order; the first is the row's heading, frozen when the table scrolls sideways. |
-| `comparing` | `comparing?: boolean` | A comparison: a status column says each row's change in words. |
+| `comparing` | `comparing?: boolean` | A comparison: each row says its change, in a status column by default (`statusPlacement`). |
 | `diff` | `diff?: boolean` | Diff mode: both versions at once, changed values as was/now pills and added and removed rows marked. |
 | `emphasis` | `emphasis?: (row: TableRow<T>) => number` | A row's change emphasis (`RendererProps.emphasis`): 0 at both endpoints and before its step. |
 | `frozen` | `frozen?: boolean` | Keep the first column in view when the table scrolls sideways; on by default. |
@@ -7066,6 +7195,7 @@ Props of `DataTable`.
 | `scope` | `scope?: ChangesScope \| undefined` | The Changes scope (`RendererProps.scope`): each run of rows it doesn't show, in the sorted order, folds into one row that opens in place. |
 | `selectedId` | `selectedId?: null \| string` | The host's selection (`RendererProps.selectedId`). |
 | `sort` | `sort?: TableSort` | The sort; the rows' own order when `null` or absent. |
+| `statusPlacement` | `statusPlacement?: TableStatusPlacement` | Where a comparison says each row's change: `column` (the default), in words, in a Change column at the table's right edge; `heading`, as its icon (`ChangeGlyph`) at the end of the row's heading cell, for a table with no room for a column of words. The icon's words are its tooltip and what assistive technology hears, and its room is reserved on every row, so nothing moves as it fades in or out. |
 | `striped` | `striped?: boolean` | Stripe every other row on the subtle canvas, for reading across a long table; on by default. Styling only: a stripe says nothing about a row, and a row in a change's hue keeps its own surface. |
 | `tone` | `tone?: (item: T) => Tone` | A row's tone (`Tone`), from the version it shows: `quiet` mutes a lesser row's text, `flag` sets a flagged row's text semibold. A changed cell's value change keeps its own colors. |
 
@@ -7183,7 +7313,7 @@ and `children` explaining why, for example that a search matched nothing.
 ### `EntityCard`
 
 ```ts
-EntityCard({ id, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change: given, emphasis, mark, presence, holdsChanges, joinsChanges, children }: EntityCardProps): Element
+EntityCard({ id, aliases, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change: given, emphasis, mark, presence, holdsChanges, joinsChanges, children }: EntityCardProps): Element
 ```
 
 One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
@@ -7204,6 +7334,7 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 
 | Member | Signature | Description |
 |---|---|---|
+| `aliases` | `aliases?: Array<string> \| undefined` | The other selection IDs the card presents besides its own (its `data-entity-aliases`, the SDK's `entityAliasesAttribute`), as a graph card's `aliases` does: a card that stands for more than one entity or relationship. The host's hover, selection and filter of an alias find the card, and the renderer checks count the aliases as drawn by it; what the card reports (a click) is still its own `id`. |
 | `aside` | `aside?: ReactNode` | A muted fact at the end of the card's first line (the `meta` role), such as a timeout ("40 min"). |
 | `change` | `change?: { renamed?: boolean \| undefined; status: ChangeStatus }` | The row, for its change status: stated in words in the footer, and its edge and fill in its hue, in proportion to `emphasis` (in a held pane, only for a change on its side). |
 | `children` | `children?: ReactNode` | Relationships and fields, below the name. |
@@ -7630,6 +7761,17 @@ Inline({ children, gap, align, as: As }: { align?: "baseline" | "center" | "end"
 ```
 
 Children in a row that wraps, `gap` steps of the space scale apart.
+
+### `Interactive`
+
+```ts
+Interactive({ children, still }: { children: ReactNode; still?: ReactNode }): ReactNode
+```
+
+UI that only means something to a person who can act on it, such as Show all, an expand glyph or a menu's trigger.
+In a static medium (`useMedium`) it draws `still`, its static form (what the control says, without the call to act on
+it), or nothing. The choice is made as it renders, not hidden afterwards, so the layout is the medium's own. HTML and
+SVG alike: wrap a `<g>` as readily as a `<button>`.
 
 ### `KindLegend`
 
@@ -8212,6 +8354,14 @@ Swatch({ category, color, size }: { category: string; color: string; size?: "md"
 A category's color as a small dot, marked `data-projections-category` so the renderer checks read it as a
 categorical color. `color` is the category's paint (`Categories.color(key)`).
 
+### `TableAlign`
+
+```ts
+type TableAlign = "center" | "end" | "start"
+```
+
+How a `DataTable` column aligns its cells and heading (`DataTableColumn.align`).
+
 ### `TablePropsSource`
 
 ```ts
@@ -8233,6 +8383,14 @@ What `useTableProps` reads from a kit renderer's props.
 | `scope` | `scope?: ChangesScope \| undefined` | The Changes scope, which the table folds by (`RendererProps.scope`). |
 | `selectedId` | `selectedId: null \| string` | The host's selection (`RendererProps.selectedId`). |
 | `setControl` | `setControl: (id: string, value: ControlValue) => void` | Sets a control from the content, as a heading does the sort (`RendererProps.setControl`). |
+
+### `TableStatusPlacement`
+
+```ts
+type TableStatusPlacement = "column" | "heading"
+```
+
+Where a `DataTable` says each row's change in a comparison (`statusPlacement`).
 
 ### `Tag`
 
@@ -8512,8 +8670,8 @@ database schema's tables, by status and kind alone (`MassFoldOptions.byNeighbour
 useMedium(): RendererMedium
 ```
 
-The medium the frame is drawn for (`RendererEnvironment.medium`): `static` in a static image or recording, where
-nothing can be clicked, zoomed or scrolled; else `interactive`. Read it, never guess it.
+What the view is drawn for (`Medium`): `static` in an image or recording, where nothing can be clicked, zoomed or
+scrolled, else `interactive`. Read it, never guess it.
 
 ### `useOpeningFloor`
 
@@ -8570,9 +8728,13 @@ Keeps the point at the middle of a scroll container in the middle when the
 content's scale changes (fit, zoom, resize). While `opening` (the person has
 neither zoomed nor scrolled), content that overflows stays at `start` (by
 default its top left, where reading begins) rather than cut through the middle.
+The host scrolling it (revealing a selection, or mirroring another pane:
+`hostScrollEvent`) ends the opening as the person's own scrolling does, so a
+later render never puts the view back at `start` over what the host showed.
 `onMove` is called when the person first scrolls, drags, taps or presses a
-scroll key in content that overflows: the moment they start to pan.
-Returns a function that keeps the view where its caller just scrolled it.
+scroll key in content that overflows, or the host scrolls it: the moment it
+starts to pan. Returns a function that keeps the view where its caller just
+scrolled it.
 
 ### `useScrolledPadding`
 

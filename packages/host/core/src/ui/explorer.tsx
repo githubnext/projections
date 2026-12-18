@@ -28,6 +28,8 @@ export interface ComparisonExplorerProps
       | 'durationMs'
       | 'diagnostics'
       | 'notices'
+      | 'aboutNotices'
+      | 'noticeMemory'
       | 'onOpen'
       | 'onSelectionChange'
       | 'annotations'
@@ -167,6 +169,8 @@ export function ComparisonExplorer(props: ComparisonExplorerProps) {
           {...(props.durationMs !== undefined && props.durationMs !== 0 ? {durationMs: props.durationMs} : {})}
           {...(props.diagnostics ? {diagnostics: props.diagnostics} : {})}
           {...(props.notices ? {notices: props.notices} : {})}
+          {...(props.aboutNotices ? {aboutNotices: props.aboutNotices} : {})}
+          {...(props.noticeMemory ? {noticeMemory: props.noticeMemory} : {})}
           {...(props.onOpen ? {onOpen: props.onOpen} : {})}
           {...(props.selectable === false ? {selectable: false} : {})}
           {...(props.onSelectionChange ? {onSelectionChange: props.onSelectionChange} : {})}

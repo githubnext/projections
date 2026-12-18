@@ -1,42 +1,32 @@
-//! The schema a `db/structure.sql` declares, read with sqlparser.
+//! The schema a `db/structure.sql` declares, read with the `sql-ddl` library.
 //!
-//! With `config.active_record.schema_format = :sql`, Rails dumps the schema
-//! with the database's own tool (pg_dump, mysqldump or sqlite3's `.schema`).
-//! Each statement is tokenized and parsed on its own, so one the parser or
-//! this reader doesn't know is listed rather than fatal. Tables, columns,
-//! keys, indexes, checks, foreign keys, enums, extensions, comments and views
-//! become what the equivalent `db/schema.rb` declarations would; the dump's
-//! session settings and the sequences behind serial columns are left out, as
-//! Rails' Ruby schema dumper leaves them out.
+//! With `config.active_record.schema_format = :sql`, Rails dumps the schema with the database's own tool (pg_dump,
+//! mysqldump or sqlite3's `.schema`). `sql-ddl` parses each statement on its own and applies the ones Rails' Ruby schema
+//! dumper would read, so one the parser or the dumper doesn't know is listed rather than fatal. Tables, columns, keys,
+//! indexes, checks, foreign keys, enums, extensions, comments and views become what the equivalent `db/schema.rb`
+//! declarations would, with their SQL types and defaults as the Rails types and values schema.rb writes; the dump's
+//! session settings and the sequences behind serial columns are left out, as the dumper leaves them out.
 
-mod constraints;
-mod objects;
-mod tables;
-mod text;
 mod types;
 
-use crate::read::{Constraint, Named, Schema};
-use anyhow::{Result, anyhow};
-use serde_json::{Map, Value, json};
-use sqlparser::ast::{
-    ConstraintCharacteristics, DeferrableInitial, Ident, ObjectName, ObjectNamePart, ReferentialAction, Statement,
-    UserDefinedTypeRepresentation,
+use crate::read::{Column, Constraint, ForeignKey, Named, Schema, Table};
+use anyhow::Result;
+use projections_extractor_sql_ddl::sqlparser::ast::{
+    self as sql, AlterColumnOperation, AlterTableOperation, CommentObject, Expr, Insert, SetExpr, TableObject,
+    UserDefinedTypeRepresentation, Value as Literal,
 };
-use sqlparser::dialect::{Dialect, MySqlDialect, PostgreSqlDialect, SQLiteDialect};
-use sqlparser::keywords::Keyword;
-use sqlparser::parser::Parser;
-use sqlparser::tokenizer::{Token, Tokenizer};
-use std::collections::BTreeMap;
-use text::{Source, Tokens};
-use types::Engine;
+use projections_extractor_sql_ddl::values::object;
+use projections_extractor_sql_ddl::{self as ddl, Dialect, Rules, Script, apply};
+use serde_json::{Map, Value, json};
+use types::Default;
 
 /// Rails' own tables, which its Ruby schema dumper leaves out, and SQLite's.
 fn internal(table: &str) -> bool {
     matches!(table, "schema_migrations" | "ar_internal_metadata") || table.starts_with("sqlite_")
 }
 
-/// What a dump writes around the schema: session settings, the sequences
-/// behind serial columns, locks and the `DROP` before each `CREATE`.
+/// What a dump writes around the schema: session settings, the sequences behind serial columns, locks and the `DROP`
+/// before each `CREATE`.
 fn boilerplate(words: &[String]) -> bool {
     let word = |at: usize| words.get(at).map(String::as_str);
     matches!(
@@ -51,69 +41,61 @@ fn boilerplate(words: &[String]) -> bool {
     )
 }
 
-/// A statement's kind, as its limitation names it: `CREATE FUNCTION`, `ALTER TABLE`.
-fn kind(words: &[String]) -> String {
-    const MODIFIERS: [&str; 12] = [
-        "OR",
-        "REPLACE",
-        "UNIQUE",
-        "MATERIALIZED",
-        "TEMPORARY",
-        "TEMP",
-        "UNLOGGED",
-        "ONLY",
-        "IF",
-        "NOT",
-        "EXISTS",
-        "ON",
-    ];
-    let mut kept = words.iter().filter(|word| !MODIFIERS.contains(&word.as_str()));
-    match (kept.next(), kept.next()) {
-        (Some(verb), Some(object)) if matches!(verb.as_str(), "CREATE" | "ALTER" | "DROP" | "COMMENT" | "GRANT") => {
-            format!("{verb} {object}")
-        }
-        (Some(verb), _) => verb.clone(),
-        _ => "statement".into(),
+/// The statements Rails' schema dumper reads from a dump: a named index, not PostgreSQL's unnamed one.
+fn dumped(statement: &sql::Statement) -> bool {
+    match statement {
+        sql::Statement::CreateTable(_)
+        | sql::Statement::AlterTable(_)
+        | sql::Statement::CreateExtension(_)
+        | sql::Statement::CreateView(_) => true,
+        sql::Statement::CreateIndex(index) => index.name.is_some(),
+        sql::Statement::CreateType { representation, .. } => matches!(representation, Some(UserDefinedTypeRepresentation::Enum { .. })),
+        sql::Statement::Comment { object_type, .. } => matches!(
+            object_type,
+            CommentObject::Table | CommentObject::View | CommentObject::MaterializedView | CommentObject::Column | CommentObject::Index
+        ),
+        _ => false,
     }
 }
 
-/// A table, type or index name, without PostgreSQL's default `public` schema.
-fn object(name: &ObjectName) -> String {
-    let parts: Vec<String> = name
-        .0
-        .iter()
-        .map(|part| match part {
-            ObjectNamePart::Identifier(ident) => ident.value.clone(),
-            other => other.to_string(),
-        })
-        .collect();
-    types::unqualified(&parts.join(".")).to_owned()
+/// The `ALTER TABLE` operations a dump writes that the dumper reads: constraints, and the defaults and identities of
+/// columns.
+fn dumped_operation(operation: &AlterTableOperation) -> bool {
+    matches!(
+        operation,
+        AlterTableOperation::AddConstraint { .. }
+            | AlterTableOperation::AlterColumn {
+                op: AlterColumnOperation::SetDefault { .. } | AlterColumnOperation::AddGenerated { .. },
+                ..
+            }
+    )
 }
 
-fn line_of(ident: &Ident, fallback: usize) -> usize {
-    usize::try_from(ident.span.start.line)
-        .ok()
-        .filter(|line| *line > 0)
-        .unwrap_or(fallback)
-}
-
-fn action(action: Option<&ReferentialAction>) -> Option<&'static str> {
-    match action? {
-        ReferentialAction::Cascade => Some("cascade"),
-        ReferentialAction::SetNull => Some("nullify"),
-        ReferentialAction::Restrict => Some("restrict"),
-        ReferentialAction::NoAction | ReferentialAction::SetDefault => None,
+/// Rails' own rows: the migration versions in `schema_migrations`, whose latest is the schema's version.
+fn insert(insert: &Insert, version: &mut Option<String>) -> bool {
+    let TableObject::TableName(name) = &insert.table else {
+        return false;
+    };
+    match object(name).as_str() {
+        "schema_migrations" => {}
+        "ar_internal_metadata" => return true,
+        _ => return false,
     }
-}
-
-fn deferrable(characteristics: Option<&ConstraintCharacteristics>, data: &mut Map<String, Value>) {
-    if let Some(characteristics) = characteristics.filter(|c| c.deferrable == Some(true)) {
-        let initially = match characteristics.initially {
-            Some(DeferrableInitial::Deferred) => "deferred",
-            _ => "immediate",
-        };
-        data.insert("deferrable".into(), json!(initially));
-    }
+    let Some(SetExpr::Values(values)) = insert.source.as_ref().map(|query| query.body.as_ref()) else {
+        return false;
+    };
+    let versions = values.rows.iter().filter_map(|row| match row.first() {
+        Some(Expr::Value(value)) => match &value.value {
+            Literal::SingleQuotedString(version) | Literal::Number(version, _) => Some(version.to_string()),
+            _ => None,
+        },
+        _ => None,
+    });
+    // Versions are timestamps: the longest, then the greatest, is the latest.
+    // Across every insert, so the latest doesn't depend on the order of the statements.
+    let earlier = version.take();
+    *version = versions.chain(earlier).max_by(|a, b| a.len().cmp(&b.len()).then_with(|| a.cmp(b)));
+    true
 }
 
 /// Rails' `concise_options`: one value for every column is that value alone.
@@ -125,191 +107,182 @@ fn concise(values: Map<String, Value>, columns: &[String]) -> Value {
     }
 }
 
-/// Whether an item of a `CREATE TABLE`'s list starts a table constraint rather than a column.
-fn constraint_item(tokens: &Tokens, at: usize, engine: Engine) -> bool {
-    let Some(Token::Word(word)) = tokens.tokens.get(at).map(|t| &t.token) else {
-        return false;
-    };
-    if word.quote_style.is_some() {
-        return false;
-    }
-    match word.keyword {
-        Keyword::CONSTRAINT | Keyword::PRIMARY | Keyword::UNIQUE | Keyword::FOREIGN | Keyword::CHECK => true,
-        Keyword::EXCLUDE => matches!(tokens.tokens.get(at + 1).map(|t| &t.token), Some(Token::LParen | Token::Word(_))),
-        // mysqldump quotes every name, so an unquoted KEY is an index; PostgreSQL may name a column `key`.
-        Keyword::KEY | Keyword::INDEX | Keyword::FULLTEXT | Keyword::SPATIAL => engine == Engine::Mysql,
-        _ => false,
+/// A referential action as schema.rb names it; `NO ACTION` and `SET DEFAULT` are its default, left out.
+fn rails_action(action: Option<&str>) -> Option<&'static str> {
+    match action? {
+        "cascade" => Some("cascade"),
+        "set null" => Some("nullify"),
+        "restrict" => Some("restrict"),
+        _ => None,
     }
 }
 
-struct Reader {
-    engine: Engine,
-    schema: Schema,
-    /// Columns a sequence, identity or auto-increment fills: table and column.
-    sequences: Vec<(String, String)>,
-    /// The kinds of the statements not read.
-    unread: Vec<String>,
+/// A constraint's data as schema.rb writes it: `validate: false` for `NOT VALID`, and each by-column option concise.
+fn rails_data(mut data: Map<String, Value>, columns: &[String]) -> Map<String, Value> {
+    if data.remove("notValid").is_some() {
+        data.insert("validate".into(), json!(false));
+    }
+    for key in ["order", "opclass", "length"] {
+        if let Some(Value::Object(values)) = data.remove(key) {
+            data.insert(key.into(), concise(values, columns));
+        }
+    }
+    data
+}
+
+struct Converter {
+    dialect: Dialect,
+    enums: Vec<String>,
+}
+
+impl Converter {
+    fn column(&self, column: ddl::Column) -> Column {
+        let (mut rails_type, mut options) = types::rails_type(&column.data_type, self.dialect, &self.enums);
+        options.extend(column.options);
+        if let Some(generated) = column.generated {
+            options.insert("as".into(), json!(generated.expression));
+            if generated.stored {
+                options.insert("stored".into(), json!(true));
+            }
+            options.insert("virtual".into(), json!(true));
+        }
+        // A PostgreSQL sequence makes `integer` Rails' `serial`, and a column other than the key `bigserial`.
+        if self.dialect == Dialect::Postgres && column.identity.is_some() {
+            match (rails_type.as_str(), column.primary_key) {
+                ("integer", _) => rails_type = "serial".into(),
+                ("bigint", false) => rails_type = "bigserial".into(),
+                _ => {}
+            }
+        }
+        let array = options.get("array") == Some(&json!(true));
+        let default = column.default.and_then(
+            |default| match types::default(&default.expr, Some(default.text), &rails_type, array) {
+                Default::Value(value) => Some(value),
+                Default::None | Default::Sequence => None,
+            },
+        );
+        Column {
+            name: column.name,
+            line: column.origin.line,
+            rails_type,
+            nullable: column.nullable,
+            primary_key: column.primary_key,
+            default,
+            options,
+        }
+    }
+
+    fn table(&self, table: ddl::Table) -> Table {
+        let mut data = table.data;
+        // schema.rb has no SQLite table options.
+        data.remove("withoutRowid");
+        data.remove("strict");
+        let settings = table.settings.join(" ");
+        if !settings.is_empty() && settings != "ENGINE=InnoDB" {
+            data.insert("options".into(), json!(settings));
+        }
+        let constraints = table
+            .constraints
+            .into_iter()
+            .map(|constraint| Constraint {
+                kind: constraint.kind,
+                // schema.rb names no primary key, so neither does this.
+                name: constraint.name.filter(|_| constraint.kind != "primary-key"),
+                line: constraint.origin.line,
+                data: rails_data(constraint.data, &constraint.columns),
+                columns: constraint.columns,
+            })
+            .collect();
+        Table {
+            name: table.name,
+            line: table.origin.line,
+            view: table.view,
+            columns: table.columns.into_iter().map(|column| self.column(column)).collect(),
+            constraints,
+            data,
+        }
+    }
+}
+
+fn foreign_key(key: ddl::ForeignKey) -> ForeignKey {
+    let mut data = Map::new();
+    // Rails names keys `fk_rails_<hash>` itself and leaves that name out of schema.rb.
+    if let Some(name) = key.name.filter(|name| !name.starts_with("fk_rails_")) {
+        data.insert("name".into(), json!(name));
+    }
+    for (option, action) in [("onDelete", key.on_delete), ("onUpdate", key.on_update)] {
+        if let Some(action) = rails_action(action) {
+            data.insert(option.into(), json!(action));
+        }
+    }
+    data.extend(rails_data(key.data, &key.columns));
+    ForeignKey {
+        from: key.from,
+        to: key.to,
+        columns: key.columns,
+        // A reference without columns to a table the dump doesn't create is to `id`.
+        references: if key.references.is_empty() {
+            vec!["id".into()]
+        } else {
+            key.references
+        },
+        line: key.origin.line,
+        data,
+    }
+}
+
+fn named(item: ddl::Named) -> Named {
+    Named {
+        name: item.name,
+        line: item.origin.line,
+        data: item.data,
+    }
 }
 
 /// Reads the schema in the SQL `source`, from the file `path`.
 pub fn read(source: &str, path: &str) -> Result<Schema> {
-    let engine = Engine::of(source);
-    let dialect: Box<dyn Dialect> = match engine {
-        Engine::Postgres => Box::new(PostgreSqlDialect {}),
-        Engine::Mysql => Box::new(MySqlDialect {}),
-        Engine::Sqlite => Box::new(SQLiteDialect {}),
+    let dialect = Dialect::of_dump(source);
+    // As the dump writes its names, which Rails' schema dumper keeps.
+    let script = Script::parse_dump(source, path, dialect)?;
+    let rules = Rules {
+        excluded: Box::new(internal),
+        statements: Box::new(dumped),
+        operations: Box::new(dumped_operation),
     };
-    let tokens = Tokenizer::new(&*dialect, source)
-        .tokenize_with_location()
-        .map_err(|error| anyhow!("{path}:{}: {}", error.location.line, error.message))?;
-    let text = Source::new(source);
-    let mut reader = Reader {
-        engine,
-        schema: Schema {
-            dialect: Some(engine.name()),
-            ..Schema::default()
-        },
-        sequences: vec![],
-        unread: vec![],
-    };
-    let mut statement = Vec::new();
-    for token in tokens {
-        match token.token {
-            Token::SemiColon => {
-                if !statement.is_empty() {
-                    reader.statement(&*dialect, &Tokens::new(&text, std::mem::take(&mut statement)));
-                }
-            }
-            Token::Whitespace(_) => {}
-            _ => statement.push(token),
+    let mut state = ddl::Schema::default();
+    let mut version = None;
+    for statement in script.statements() {
+        if boilerplate(&statement.words()) {
+            continue;
         }
-    }
-    if !statement.is_empty() {
-        reader.statement(&*dialect, &Tokens::new(&text, statement));
-    }
-    Ok(reader.finish())
-}
-
-impl Reader {
-    fn skip(&mut self, tokens: &Tokens) {
-        self.schema.skip(tokens.line(), tokens.first_line());
-        self.unread.push(kind(&tokens.words()));
-    }
-
-    fn statement(&mut self, dialect: &dyn Dialect, tokens: &Tokens) {
-        if boilerplate(&tokens.words()) {
-            return;
-        }
-        let mut parser = Parser::new(dialect).with_tokens_with_locations(tokens.tokens.clone());
-        let Ok(statement) = parser.parse_statement() else {
-            return self.skip(tokens);
+        let read = match &statement.ast {
+            Some(sql::Statement::Insert(row)) => insert(row, &mut version),
+            _ => apply(&mut state, &statement, path, dialect, &rules),
         };
-        let mut rest = Vec::new();
-        loop {
-            match parser.next_token().token {
-                Token::EOF => break,
-                Token::Word(word) => rest.push(word.value.to_ascii_uppercase()),
-                other => rest.push(other.to_string()),
-            }
-        }
-        // pg_dump ends a materialized view `WITH NO DATA`, which the parser leaves.
-        let materialized = matches!(&statement, Statement::CreateView(view) if view.materialized);
-        let complete = rest.is_empty() || materialized && (rest == ["WITH", "NO", "DATA"] || rest == ["WITH", "DATA"]);
-        let read = complete
-            && match &statement {
-                Statement::CreateTable(create) => self.create_table(create, tokens),
-                Statement::CreateIndex(index) => self.create_index(index, tokens),
-                Statement::AlterTable(alter) => self.alter_table(alter, tokens),
-                Statement::CreateType {
-                    name,
-                    representation: Some(UserDefinedTypeRepresentation::Enum { labels }),
-                } => {
-                    let values: Vec<&str> = labels.iter().map(|label| label.value.as_str()).collect();
-                    self.schema.enums.push(Named {
-                        name: object(name),
-                        line: tokens.line(),
-                        data: Map::from_iter([("values".to_owned(), json!(values))]),
-                    });
-                    true
-                }
-                Statement::CreateExtension(extension) => {
-                    self.schema.extensions.push(Named {
-                        name: extension.name.value.clone(),
-                        line: tokens.line(),
-                        data: Map::new(),
-                    });
-                    true
-                }
-                Statement::Comment {
-                    object_type,
-                    object_name,
-                    comment,
-                    ..
-                } => self.comment(object_type, object_name, comment.as_deref()),
-                Statement::CreateView(view) => self.create_view(view, tokens),
-                Statement::Insert(insert) => self.insert(insert),
-                _ => false,
-            };
         if !read {
-            self.skip(tokens);
+            // Every statement not read, each by its whole first line, as Rails lists them.
+            let skipped = ddl::Skipped {
+                origin: ddl::Origin::new(path, statement.line()),
+                text: statement.tokens.first_line().to_owned(),
+                kind: statement.kind(),
+            };
+            state.record(skipped, usize::MAX);
         }
     }
-
-    fn finish(mut self) -> Schema {
-        // A PostgreSQL sequence makes `integer` Rails' `serial`, and a column other than the key `bigserial`.
-        if self.engine == Engine::Postgres {
-            for (table, name) in &self.sequences {
-                let column = self
-                    .schema
-                    .table_mut(table)
-                    .and_then(|t| t.columns.iter_mut().find(|c| &c.name == name));
-                if let Some(column) = column {
-                    match (column.rails_type.as_str(), column.primary_key) {
-                        ("integer", _) => column.rails_type = "serial".into(),
-                        ("bigint", false) => column.rails_type = "bigserial".into(),
-                        _ => {}
-                    }
-                }
-            }
-        }
-        // A key declared on its column: SQLite's and MySQL's `id ... PRIMARY KEY`.
-        for table in &mut self.schema.tables {
-            let keys: Vec<String> = table.columns.iter().filter(|c| c.primary_key).map(|c| c.name.clone()).collect();
-            if !keys.is_empty() && !table.constraints.iter().any(|c| c.kind == "primary-key") {
-                table.constraints.insert(
-                    0,
-                    Constraint {
-                        kind: "primary-key",
-                        name: None,
-                        columns: keys,
-                        line: table.line,
-                        data: Map::new(),
-                    },
-                );
-            }
-        }
-        // A reference without columns is to the referenced table's primary key, `id` when it has none.
-        let tables = &self.schema.tables;
-        for key in self.schema.foreign_keys.iter_mut().filter(|key| key.references.is_empty()) {
-            key.references = tables
-                .iter()
-                .find(|table| table.name == key.to)
-                .and_then(|table| table.constraints.iter().find(|c| c.kind == "primary-key"))
-                .map_or_else(|| vec!["id".into()], |primary| primary.columns.clone());
-        }
-        if !self.unread.is_empty() {
-            let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
-            for kind in &self.unread {
-                *kinds.entry(kind).or_default() += 1;
-            }
-            let kinds: Vec<String> = kinds.iter().map(|(kind, count)| format!("{count} {kind}")).collect();
-            let count = self.unread.len();
-            let statements = if count == 1 { "statement isn't" } else { "statements aren't" };
-            self.schema.limitations.push(format!(
-                "{count} {statements} read ({}); metadata.skipped lists each.",
-                kinds.join(", ")
-            ));
-        }
-        self.schema
-    }
+    state.finish();
+    let converter = Converter {
+        dialect,
+        enums: state.enums.iter().map(|e| e.name.clone()).collect(),
+    };
+    Ok(Schema {
+        format: None,
+        version,
+        limitations: state.unread().into_iter().collect(),
+        skipped: state.skipped.into_iter().map(|s| (s.origin.line, s.text)).collect(),
+        tables: state.tables.into_iter().map(|table| converter.table(table)).collect(),
+        foreign_keys: state.foreign_keys.into_iter().map(foreign_key).collect(),
+        enums: state.enums.into_iter().map(named).collect(),
+        extensions: state.extensions.into_iter().map(named).collect(),
+        dialect: Some(dialect.name()),
+    })
 }

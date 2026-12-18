@@ -289,6 +289,7 @@ the `graph` renderer's architecture layout without forking it.
 | `github-agentic-workflows`   | Rust                                       | document and import model, capability and trigger model → workflows, capabilities                             | L      |
 | `tetragon-policies`          | Rust (+ `helm`/`kustomize` when rendering) | CRD and policy model, selectors → hooks, scopes, enrichment                                                   | L      |
 | `openapi-spec`               | Rust                                       | document, schema and reference model → extensions, operations, shared, schemas, security                      | L      |
+| `graphql-schema`             | Rust                                       | lexer, parser, schema model → schema, types, directives                                                       | done   |
 | `openrewrite-data-tables`    | Rust                                       | CSV and table readers, run model → recipes, changes                                                           | L      |
 | `prisma-schema`              | Rust                                       | parser, model → models, relations                                                                             | M      |
 | `scip-file-references`       | Rust (+ the project's indexer)             | SCIP index reader → files, references                                                                         | M      |

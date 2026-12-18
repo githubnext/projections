@@ -5,17 +5,19 @@
 // request changes, laid out once and drawn light and dark, in the browser's sandbox, with the built-in renderer for its
 // schema (a custom renderer is code the artifacts don't carry). It extracts nothing and needs no repository. It writes the images, each
 // comparison, comparison.json for the comment command and snapshots.json, which lists the images for the publish
-// command.
-import {spawn, spawnSync} from 'node:child_process'
+// command. With apng, it also records each changed projection's comparison as it plays, one animated PNG a theme.
+import {spawnSync} from 'node:child_process'
 import {appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
-import {drawThemes, predatesBothThemes, projectionId, sha256, snapshotIndex, snapshotNotes} from '../lib.mjs'
+import {drawThemes, projectionId, refusedOption, sha256, snapshotIndex} from '../lib.mjs'
 import {maxWidthInput} from '../max-width.mjs'
+import {animateProjection, publishedAnimations} from './animations.mjs'
 import {
   annotation,
   artifactManifest,
+  keepNotes,
   changeCounts,
   comparisonIndex,
   htmlName,
@@ -30,6 +32,7 @@ import {
   savedDocumentPath,
 } from './lib.mjs'
 import {comparatorJudge} from './comparators.mjs'
+import {cliFailure as failure, runBounded} from './run-cli.mjs'
 import {writePrArtifact} from './pr-artifact-page.mjs'
 
 const environment = process.env
@@ -47,6 +50,9 @@ const out = path.join(temporary, 'projections-pull-request')
 // With html, each drawn projection's interactive viewer, apart from the comparison so its artifact stays as it is.
 const htmlOut = path.join(temporary, 'projections-pull-request-html')
 const exportsHtml = environment.INPUT_HTML === 'true'
+// With apng, each changed projection's playback too, as animated PNGs beside its images; a CLI from before --apng
+// turns it off for the rest of the run.
+let animates = environment.INPUT_APNG === 'true'
 // With pr-artifacts, each drawn projection's page for the pull request's Artifacts tab, in the comparison itself, for the
 // artifact command to publish.
 const exportsPrArtifacts = environment.INPUT_PR_ARTIFACTS === 'true'
@@ -112,43 +118,16 @@ function printUntrusted(text) {
   console.log(`::${token}::`)
 }
 
-/** The CLI's own error line, without its prefix. */
-function failure(result) {
-  const lines = (result.stderr || `exit status ${result.status}`).trim().split(/\r?\n/u)
-  return (lines.findLast(line => /^projections: (?!(?:note|warning): )/u.test(line)) ?? lines.at(-1)).replace(/^projections: /u, '')
-}
-
 /**
- * Runs the CLI, keeping at most maxCliOutput bytes of each of its output streams and draining the rest: it prints a
- * whole extraction or change list before it draws, which can be far larger than a buffer should hold.
- * @returns {Promise<{status: number | null, stdout: string, stderr: string}>}
+ * Runs the CLI's `show` on `document` with `drawing`, the options saying what to draw where, logging what it says.
+ * With a `timeout` in milliseconds, the run is stopped once it passes it.
  */
-function runBounded(args, options) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(cli, args, {...options, stdio: ['ignore', 'pipe', 'pipe']})
-    const kept = {stdout: [], stderr: []}
-    const sizes = {stdout: 0, stderr: 0}
-    for (const stream of ['stdout', 'stderr']) {
-      child[stream].on('data', chunk => {
-        const room = maxCliOutput - sizes[stream]
-        if (room > 0) kept[stream].push(chunk.subarray(0, room))
-        sizes[stream] += chunk.length
-      })
-    }
-    child.on('error', reject)
-    child.on('close', status =>
-      resolve({status, stdout: Buffer.concat(kept.stdout).toString('utf8'), stderr: Buffer.concat(kept.stderr).toString('utf8')}),
-    )
-  })
-}
-
-/** Runs the CLI's `show` on `document` with `drawing`, the options saying what to draw where, logging what it says. */
-async function show(document, drawing) {
+async function show(document, drawing, {timeout} = {}) {
   // Never --trust or --browser-no-sandbox: renderer code draws in the browser's sandbox.
   const args = ['show', '--from', document, ...drawing]
   console.log(`projections ${args.join(' ')}`)
-  const result = await runBounded(args, {cwd: work, env: {...environment, NO_COLOR: '1'}})
-  if (result.stderr && !predatesBothThemes(result)) printUntrusted(result.stderr)
+  const result = await runBounded(cli, args, {cwd: work, env: {...environment, NO_COLOR: '1'}, timeout})
+  if (result.stderr && !refusedOption(result)) printUntrusted(result.stderr)
   return result
 }
 
@@ -170,16 +149,19 @@ async function draw(id, document) {
       notes.push(`Couldn't draw it: ${message}`)
       break
     }
-    for (const note of snapshotNotes(result.stderr)) {
-      if (note.severity === 'warning') console.log(annotation('warning', `Projection ${id}`, note.message))
-      // The sandbox is the runner's own business.
-      if (!/sandbox is off/u.test(note.message) && !notes.includes(note.message)) notes.push(note.message)
-    }
+    keepNotes(id, result.stderr, notes)
     images.push(
       ...run.themes.map(theme => ({theme, path: imageName(id, theme), sha256: sha256(readFileSync(path.join(out, imageName(id, theme))))})),
     )
   }
   return {images, text, notes}
+}
+
+/** A CLI from before --apng: it animates nothing for the rest of the run, which the comment's notes say. */
+function refuseAnimation() {
+  animates = false
+  console.log(annotation('warning', 'Projections compare', `Projections ${plan.cli} can't draw animated PNGs; apng needs 0.7.0 or later`))
+  plan.notes = [...(plan.notes ?? []), `Not animated: apng needs Projections 0.7.0 or later, and this comparison used ${plan.cli}.`]
 }
 
 /**
@@ -190,7 +172,7 @@ async function exportHtml(id, document) {
   const name = htmlName(id)
   const args = ['show', '--from', document, '--html', path.join(htmlOut, name)]
   console.log(`projections ${args.join(' ')}`)
-  const result = await runBounded(args, {cwd: work, env: {...environment, NO_COLOR: '1'}})
+  const result = await runBounded(cli, args, {cwd: work, env: {...environment, NO_COLOR: '1'}})
   if (result.stderr) printUntrusted(result.stderr)
   if (result.status !== 0 || !existsSync(path.join(htmlOut, name))) {
     console.log(annotation('warning', `Projection ${id}`, `Couldn't export its viewer: ${failure(result)}`))
@@ -219,12 +201,14 @@ function changeList(text) {
 }
 
 const projections = []
+const withheld = new Set(plan.base.withheld ?? [])
 const ids = plan.base.missing ? [] : [...new Set([...heads.keys(), ...bases.keys()])].toSorted()
 let drawn = 0
+let animationSeconds = 0
 for (const id of ids) {
   const head = heads.get(id)
   const base = bases.get(id)
-  const decision = projectionPlan(base, head)
+  const decision = projectionPlan(base, head, withheld.has(id))
   const projection = {id, status: decision.status, notable: Boolean(decision.notable)}
   const headDocument = head?.status === 'extracted' ? documentFile('head', head) : undefined
   const titled = headDocument ?? (base?.status === 'extracted' ? documentFile('base', base) : undefined)
@@ -276,6 +260,16 @@ for (const id of ids) {
     const {images, text, notes} = await draw(id, drawing)
     if (images.length) projection.images = images
     if (text && projection.status === 'changed') projection.text = changeList(text).slice(0, maxChangeText)
+    if (animates) {
+      const recorded = await animateProjection(out, projection, (options, limits) => show(drawing, options, limits), {
+        maxWidth,
+        notes,
+        failure,
+        spent: animationSeconds,
+      })
+      if (recorded.refused) refuseAnimation()
+      animationSeconds += recorded.seconds
+    }
     if (notes.length) projection.notes = notes
     if (exportsHtml) {
       const viewer = await exportHtml(id, drawing)
@@ -285,6 +279,8 @@ for (const id of ids) {
   } else if (drawing) projection.notes = [`Not drawn: at most ${maxDrawn} projections are.`]
   projections.push(projection)
 }
+
+const animated = publishedAnimations(out, projections, animationSeconds)
 
 const index = {
   format: 'projections.pull-request-comparison',
@@ -300,7 +296,10 @@ const index = {
 writeFileSync(path.join(out, comparisonIndex), `${JSON.stringify(index, null, 2)}\n`)
 // The images as snapshots of the pull request, for the publish command to commit under pull/<number>/compare/.
 const subject = {kind: 'pull-request', number: plan.number, base: plan.base.revision, head: plan.head.head, revision: plan.head.revision}
-const snapshots = projections.flatMap(projection => (projection.images ?? []).map(image => ({id: projection.id, ...image})))
+const snapshots = [
+  ...projections.flatMap(projection => (projection.images ?? []).map(image => ({id: projection.id, ...image}))),
+  ...animated,
+]
 writeFileSync(
   path.join(out, snapshotIndex),
   `${JSON.stringify({format: 'projections.snapshots', version: 0, of: 'comparison', subject, snapshots}, null, 2)}\n`,

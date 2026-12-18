@@ -268,3 +268,25 @@ export const maxArtifactManifestBytes = mebibyte
 export const maxArtifactExtractionBytes = 320 * mebibyte
 /** The largest verification document in an artifact, in bytes: what enforcing rules found is far smaller than its extraction. */
 export const maxArtifactVerificationBytes = 32 * mebibyte
+
+// The extractor SDK contract's numbers (src/sdk.ts says what each is for every SDK).
+/** A kibibyte, in bytes: the unit the SDK contract's limits are stated in. */
+const kibibyte = 1024
+/** The most warnings one extraction reports. */
+export const sdkMaxWarnings = 20
+/** The most named parts one basis may have; the Engine's `MAX_BASIS_PARTS`. */
+export const sdkMaxBasisParts = 16
+/** The longest basis part, in UTF-8 bytes; the Engine's `MAX_BASIS_PART_BYTES`. */
+export const sdkMaxBasisPartBytes = 256
+/** The largest request an SDK reads, upstream extractions aside. */
+export const sdkMaxRequestBytes = 2 * mebibyte
+/** Room for upstream extractions: twice the Engine's 128 MiB extraction ceiling. */
+export const sdkMaxUpstreamBytes = 256 * mebibyte
+/** What a tool may write to stdout by default. */
+export const sdkDefaultStdout = 64 * mebibyte
+/** The most a tool may write to stdout: the Engine's extraction ceiling. */
+export const sdkMaxStdout = 128 * mebibyte
+/** How much of the end of a tool's stderr is kept. */
+export const sdkMaxStderr = 64 * kibibyte
+/** The most of an extractor's error its entry point writes to stderr. */
+export const sdkMaxErrorBytes = 16 * kibibyte

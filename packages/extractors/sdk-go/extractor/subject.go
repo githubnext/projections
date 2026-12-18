@@ -1,7 +1,7 @@
 package extractor
 
 import (
-	"fmt"
+	"errors"
 	"regexp"
 	"slices"
 	"strings"
@@ -36,12 +36,12 @@ func (s *subject) record(name string, exists bool) {
 // anchorName is an anchor as the extraction names it: without a leading ./ or a trailing /; "" for the project
 // itself, which only a path anchor may name.
 func anchorName(anchor string, glob bool) (string, error) {
-	invalid := fmt.Errorf("An anchor of the subject is a nonempty project-relative path or glob, not %s", quoted(anchor))
+	invalid := errors.New(say(messageAnchorInvalid, "anchor", quoted(anchor)))
 	if strings.TrimSpace(anchor) == "" {
 		return "", invalid
 	}
 	if strings.HasPrefix(anchor, "/") || slices.Contains(strings.Split(anchor, "/"), "..") {
-		return "", fmt.Errorf("The anchor %s isn't within the project; name it relative to the project", quoted(anchor))
+		return "", errors.New(say(messageAnchorOutsideProject, "anchor", quoted(anchor)))
 	}
 	name := anchor
 	for strings.HasPrefix(name, "./") {
@@ -112,8 +112,7 @@ func (r *Request) SubjectExists(path string) (bool, error) {
 	if scope := r.Repository.Scope; name != "" && scope != nil && !slices.ContainsFunc(scope, func(entry string) bool {
 		return repositoryPath == entry || strings.HasPrefix(repositoryPath, entry+"/")
 	}) {
-		return false, fmt.Errorf("The anchor %s is outside the declared scope (%s); declare it in the definition's scope",
-			quoted(repositoryPath), strings.Join(scope, ", "))
+		return false, errors.New(say(messageAnchorOutsideScope, "anchor", quoted(repositoryPath), "scope", strings.Join(scope, ", ")))
 	}
 	files, err := r.listing()
 	if err != nil {
@@ -158,8 +157,7 @@ func (r *Request) Finish(e Extraction) (Extraction, error) {
 	if r.subject.checked && e.Presence == "" {
 		if !r.subject.found && (len(e.Entities) > 0 || len(e.Relationships) > 0) {
 			missing := slices.Sorted(slices.Values(r.subject.missing))
-			return e, fmt.Errorf("None of the extractor's subject exists at the revision (%s), but its extraction has items; "+
-				"return none when its subject is absent", strings.Join(missing, ", "))
+			return e, errors.New(say(messageSubjectAbsentWithItems, "missing", strings.Join(missing, ", ")))
 		}
 		e.Presence = Present
 		if !r.subject.found {

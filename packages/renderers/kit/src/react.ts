@@ -27,6 +27,7 @@ export {
   usePaintHold,
   useSelectable,
   useMedium,
+  Interactive,
   HeldPane,
   useHeldPane,
   Comparing,
@@ -68,7 +69,7 @@ export {SlantedHeading, useSlantedHeadings} from './react/slanted-headings.js'
 export {DataTable, useTableProps} from './react/data-table.js'
 export {LineLimitedText} from './react/line-limit.js'
 export type {LineLimitedTextProps} from './react/line-limit.js'
-export type {DataTableColumn, DataTableProps, TablePropsSource} from './react/data-table.js'
+export type {DataTableColumn, DataTableProps, TableAlign, TablePropsSource, TableStatusPlacement} from './react/data-table.js'
 export {graphCanvasControls, graphCanvasPace, graphEntityLimit} from './react/graph-canvas/props.js'
 export type {GraphAnchor, GraphCanvasProps} from './react/graph-canvas/props.js'
 export {GraphCanvas} from './react/graph-canvas/canvas.js'

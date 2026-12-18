@@ -60,7 +60,9 @@ The VS Code extension also opens these pages when you select a built-in part.
 | [`laravel-schema`](extractors/laravel-schema.md) | The tables a Laravel application's migrations build: columns, keys, indexes and foreign keys. | `database/v0` | [`database`](renderers/database.md) |
 | [`laravel-routes`](extractors/laravel-routes.md) | A Laravel application's routes: each route's verbs, path, controller action, name and middleware. | `api/v0` | [`api`](renderers/api.md) |
 | [`go-orm-schema`](extractors/go-orm-schema.md) | Tables, columns, keys and indexes of the xorm and GORM models a Go application registers, read from their struct tags. | `database/v0` | [`database`](renderers/database.md) |
+| [`sql-schema`](extractors/sql-schema.md) | The tables a schema written in SQL declares, or its migrations build: columns, keys, indexes, checks, foreign keys, views and enums. | `database/v0` | [`database`](renderers/database.md) |
 | [`openapi-spec`](extractors/openapi-spec.md) | The operations, schemas, shared parameters and responses, and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML. | `api/v0` | [`api`](renderers/api.md) |
+| [`graphql-schema`](extractors/graphql-schema.md) | The types, fields, arguments, enum values and directives a GraphQL schema declares, read from its committed SDL files, extensions folded in. | `api/v0` | [`api`](renderers/api.md) |
 | [`renderer-scenarios`](extractors/renderer-scenarios.md) | Renderer fixture scenarios (projections.scenarios documents) with their synthetic extractions and comparisons. | `graph/v0` | [`gallery`](renderers/gallery.md) |
 | [`scip-file-references`](extractors/scip-file-references.md) | Cross-file definition references from a SCIP index produced by the project's own indexer. | `graph/v0` | [`graph`](renderers/graph.md) |
 | [`command-output`](extractors/command-output.md) | Captured stdout from named CLI commands. | `graph/v0` | [`text-diff`](renderers/text-diff.md) |
@@ -131,3 +133,6 @@ doesn't apply:
 
 Use sentence case for prose, keep data verbatim, and wrap identifiers, paths,
 IDs, and commands in code spans.
+
+To propose a new built-in extractor, see
+[contribute a built-in extractor](../guides/contribute-a-built-in-extractor.md).

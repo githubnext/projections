@@ -6,7 +6,7 @@ import {colorAlpha, describe, visible} from './paint.js'
 import {spreads} from './rings/edges.js'
 
 /** The stage padding this document resolves: the host's `stage-inset` (else the kit's default), and the top it overlays. */
-function stagePadding(): {side: number; top: number} {
+export function stagePadding(): {side: number; top: number} {
   const tokens = getComputedStyle(document.documentElement)
   const inset = Number.parseFloat(tokens.getPropertyValue('--projections-stage-inset'))
   const overlaid = Number.parseFloat(tokens.getPropertyValue('--projections-stage-inset-top'))
@@ -95,7 +95,7 @@ export function stageFrame(): StageFrameMeasurement {
 }
 
 /** The outermost entity elements (units): an entity element not inside another, or one marked `data-projections-unit`. */
-function units(): Element[] {
+export function units(): Element[] {
   return [...document.querySelectorAll('[data-entity-id]')].filter(
     element => element.hasAttribute('data-projections-unit') || !element.parentElement?.closest('[data-entity-id]'),
   )
@@ -125,8 +125,23 @@ export function scrollToEnd(): void {
   if (scroller) scroller.scrollTop = scroller.scrollHeight
 }
 
-/** Where an item's first element starts in the frame, with the top the stage pads, once the host has revealed it. */
+/**
+ * Where an item's first element lies in the frame once the host has revealed it, with the top the stage pads and the
+ * line above what the host overlays at its foot (`stage-inset-bottom`).
+ */
 export function revealed(id: string): RevealedItem {
   const element = document.querySelector(`[data-entity-id="${CSS.escape(id)}"]`)
-  return {top: element ? Math.round(element.getBoundingClientRect().top) : null, allowance: stagePadding().top}
+  const box = element?.getBoundingClientRect()
+  return {
+    top: box ? Math.round(box.top) : null,
+    bottom: box ? Math.round(box.bottom) : null,
+    allowance: stagePadding().top,
+    foot: innerHeight - stageInsetBottom(),
+  }
+}
+
+/** The host's `stage-inset-bottom`, CSS px: the band at the frame's foot it overlays (0 when it sends none). */
+export function stageInsetBottom(): number {
+  const inset = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--projections-stage-inset-bottom'))
+  return Number.isFinite(inset) && inset > 0 ? inset : 0
 }

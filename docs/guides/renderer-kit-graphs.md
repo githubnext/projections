@@ -429,13 +429,15 @@ ports and, for a single S, its band and track (`RoutePorts`), while `tidyRoute`
 strips floating-point slivers. Diff mode renders its union layout with the same
 routing pipeline.
 
-That polish has a budget (`routePolishSamples`): each routing pass weighs routes
-against the others they may cross only until it has walked that many route
-samples testing for crossings. Around hubs hundreds of long routes share, that
-work grows with the square of their routes; past the budget, routes not yet
-built take one S where it is clear and ELK's course elsewhere, runs sharing a
-gap still take tracks of their own in the rule's order, and the polishing passes
-stop. Every route is still drawn, and ordinary graphs stay well within it.
+That polish has a budget for each pass (`passPolishSamples`): each routing pass
+weighs routes against the others they may cross only until it has walked its own
+budget of route samples testing for crossings. Around hubs hundreds of long
+routes share, that work grows with the square of their routes; past its budget,
+a pass leaves the rest of its routes as they are: routes it builds take one S
+where it is clear and ELK's course elsewhere, and runs sharing a gap still take
+tracks of their own in the rule's order. A pass that spends its budget never
+starves the passes after it. Every route is still drawn, and ordinary graphs
+stay well within every budget.
 
 **Splines and transition morphing.** The spline utilities—`splinePath`,
 `interpolateSpline`, `withSegments`, `followEndpoints`, `arrowEnding`,

@@ -2,13 +2,12 @@ package extractor
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 )
-
-// MaxWarnings is the most warnings one extraction reports; the rest are dropped.
-const MaxWarnings = 20
 
 // Diagnostic is a message about the examined revision, located where the extractor knows where: the file (relative
 // to the project, /-separated), the line and column (from 1) in it, and the tool's code for it (TS2353, CS0246).
@@ -47,10 +46,16 @@ func (d Diagnostic) String() string {
 
 func (d Diagnostic) check(label string) error {
 	if strings.TrimSpace(d.Message) == "" {
-		return fmt.Errorf("%s needs a message, a nonempty string, not %s", label, quoted(d.Message))
+		return errors.New(say(messageDiagnosticNeedsMessage, "label", label, "message", quoted(d.Message)))
 	}
-	if d.Line < 0 || d.Column < 0 {
-		return fmt.Errorf("%s's line and column must be whole numbers from 1", label)
+	for _, field := range [...]struct {
+		name  string
+		value int
+	}{{"line", d.Line}, {"column", d.Column}} {
+		// 0 is unknown, since Go has no absent number.
+		if field.value < 0 {
+			return errors.New(say(messageDiagnosticFieldNotPositive, "label", label, "field", field.name, "value", strconv.Itoa(field.value)))
+		}
 	}
 	return nil
 }
@@ -94,7 +99,7 @@ func (f *Failed) Error() string {
 // error rather than a line of stderr.
 func Fail(summary string, first *Diagnostic) error {
 	if strings.TrimSpace(summary) == "" {
-		return fmt.Errorf("Fail needs a summary, a nonempty string, not %s", quoted(summary))
+		return errors.New(say(messageFailNeedsSummary, "function", "Fail", "summary", quoted(summary)))
 	}
 	if first != nil {
 		if err := first.check("The first error"); err != nil {

@@ -1,7 +1,16 @@
 // How far a morphed route strays from a drafted one: kinks at its joins and slanted straight runs.
 import type {Point} from '../edge-arrows.js'
 import type {Spline} from '../splines.js'
-import {diagonalDegrees, halfTurnDegrees, pixelTolerance, layoutEpsilon, segmentPoints} from '../constants.js'
+import {inflections, largestTurn} from '../routes/turns.js'
+import {
+  diagonalDegrees,
+  halfTurnDegrees,
+  pixelTolerance,
+  layoutEpsilon,
+  segmentPoints,
+  smoothKinkDegrees,
+  wiggleSlack,
+} from '../constants.js'
 
 /** The largest change of direction at a join between a route's stretches, in degrees (0 for a smooth route). */
 export function largestKink(route: Spline): number {
@@ -38,4 +47,31 @@ export function longestDiagonal(route: Spline): number {
     if (dx > slant && dy > slant) worst = Math.max(worst, length)
   }
   return worst
+}
+
+/**
+ * Whether a morph from `a` to `b` (`route`, its drawing at a mix, or undefined where it draws one clean S instead) wiggles
+ * at any of `mixes`: turns back and forth more than either end does, turns more sharply, kinks at a join (unless
+ * `kinks` is false), or slants a straight run longer.
+ */
+export function morphWiggles(
+  a: Spline,
+  b: Spline,
+  route: (mix: number) => Spline | undefined,
+  mixes: readonly number[],
+  {kinks = true}: {kinks?: boolean} = {},
+): boolean {
+  const allowed = Math.max(inflections(a), inflections(b))
+  const turning = Math.max(largestTurn(a), largestTurn(b)) + wiggleSlack.degrees
+  const slanted = Math.max(longestDiagonal(a), longestDiagonal(b)) + wiggleSlack.slant
+  return mixes.some(mix => {
+    const morph = route(mix)
+    if (!morph) return false
+    return (
+      inflections(morph) > allowed ||
+      largestTurn(morph) > turning ||
+      (kinks && largestKink(morph) > smoothKinkDegrees) ||
+      longestDiagonal(morph) > slanted
+    )
+  })
 }

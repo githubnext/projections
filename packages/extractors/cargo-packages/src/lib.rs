@@ -5,7 +5,7 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over [`Dependencies`]: [`STAGE_METADATA`] imports or
 //! resolves the metadata, [`STAGE_PACKAGES`] reads its packages with their stable IDs, what each depends on and the
-//! workspace's members ([`model`]), and [`STAGE_GRAPH`] draws them. A team's conventions are passes of its own: one
+//! workspace's members ([`model`]), and [`STAGE_GRAPH`] draws them. A team's conventions are stages of its own: one
 //! before [`STAGE_GRAPH`] can leave packages out (its internal tooling crates, say), with every dependency on them; one
 //! after it can draw what its conventions mean (which team owns a crate, a registry of its own) with IDs of its own.
 //! [`main`] runs a composition as an extractor.
@@ -86,7 +86,7 @@ impl<'c> Dependencies<'c> {
         }
     }
 
-    /// The metadata pass: the metadata `inputs.metadataPath` names, or Cargo's for `inputs.manifestPath` (default
+    /// The metadata stage: the metadata `inputs.metadataPath` names, or Cargo's for `inputs.manifestPath` (default
     /// `Cargo.toml`), run with `inputs.cargoPath` (default `cargo`) and trust ([`resolve`]), with its limitations.
     pub fn read_metadata(&mut self) -> Result<()> {
         let (cx, definition) = (self.cx, self.cx.definition());
@@ -112,7 +112,7 @@ impl<'c> Dependencies<'c> {
         Ok(())
     }
 
-    /// The packages pass: the metadata's packages and dependencies ([`model`]).
+    /// The packages stage: the metadata's packages and dependencies ([`model`]).
     pub fn read_packages(&mut self) -> Result<()> {
         if self.present {
             let Model { packages, dependencies } = model(&self.metadata)?;
@@ -121,7 +121,7 @@ impl<'c> Dependencies<'c> {
         Ok(())
     }
 
-    /// The graph pass: each package, with its name, version, source and whether the workspace has it, and each
+    /// The graph stage: each package, with its name, version, source and whether the workspace has it, and each
     /// dependency between two of them, with its name and kinds.
     pub fn draw(&mut self) {
         for package in &self.packages {

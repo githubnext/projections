@@ -7,7 +7,7 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] selects the `.tf`
 //! files, [`STAGE_CONFIGURATION`] reads them into modules and declarations, with the values of names that hold a secret
-//! ([`Database::secret`]) replaced, and [`STAGE_GRAPH`] draws them. A team's conventions are passes of its own: the names
+//! ([`Database::secret`]) replaced, and [`STAGE_GRAPH`] draws them. A team's conventions are stages of its own: the names
 //! its secrets go by are a rule it sets before [`STAGE_CONFIGURATION`]; a change to the declarations read is a stage after
 //! it, and an annotation of the entities one after [`STAGE_GRAPH`] ([`entity_id`], [`module_id`]). [`main`] runs a
 //! composition as an extractor.
@@ -88,7 +88,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The files pass: the `.tf` files `inputs.include` selects (every one by default) but those `inputs.exclude` and
+    /// The files stage: the `.tf` files `inputs.include` selects (every one by default) but those `inputs.exclude` and
     /// `.terraform` directories hold.
     pub fn select_files(&mut self) -> Result<()> {
         let inputs = &self.cx.definition()["inputs"];
@@ -107,7 +107,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The configuration pass: each module's declarations, their values as written but those of names that hold a
+    /// The configuration stage: each module's declarations, their values as written but those of names that hold a
     /// secret, and their references.
     pub fn read_configuration(&mut self) -> Result<()> {
         let cx = self.cx;
@@ -116,7 +116,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The graph pass: each module and declaration, and the references between them.
+    /// The graph stage: each module and declaration, and the references between them.
     pub fn draw(&mut self) -> Result<()> {
         let mut drawn = graph(&self.configuration);
         for (key, items) in [("entities", &mut self.entities), ("relationships", &mut self.relationships)] {

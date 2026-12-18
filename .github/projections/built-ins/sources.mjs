@@ -99,8 +99,10 @@ function partsStatus(read, parseYaml) {
   const text = read(paths.builtInsRatchet)
   if (text === undefined) return new Map()
   const ratchet = parseYaml(text) ?? {}
+  // Older revisions name the declared parts under another key: whichever key isn't `pending`.
+  const declared = ratchet.parts ?? Object.entries(ratchet).find(([key]) => key !== 'pending')?.[1] ?? {}
   return new Map([
-    ...Object.keys(ratchet.parts ?? {}).map(name => [`packages/${name}`, 'declared']),
+    ...Object.keys(declared).map(name => [`packages/${name}`, 'declared']),
     ...(ratchet.pending ?? []).map(name => [`packages/${name}`, 'pending']),
   ])
 }

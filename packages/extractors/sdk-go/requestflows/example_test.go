@@ -18,7 +18,7 @@ func printItems(stages requestflows.Pipeline, words ...string) {
 	printItemsIn(service, stages, words...)
 }
 
-// printItemsIn prints the items of the module in dir that passes draw whose IDs contain one of words.
+// printItemsIn prints the items of the module in dir that stages draw whose IDs contain one of words.
 func printItemsIn(dir string, stages requestflows.Pipeline, words ...string) {
 	analysis, err := requestflows.Analyze(dir, []string{"./..."})
 	if err != nil {
@@ -48,7 +48,7 @@ func printItemsIn(dir string, stages requestflows.Pipeline, words ...string) {
 	}
 }
 
-// The built-in is Default; an extension puts passes of its own into it by name.
+// The built-in is Default; an extension puts stages of its own into it by name.
 func ExamplePipeline_Before() {
 	stages := requestflows.Default(requestflows.Options{}).Before(requestflows.StageReach,
 		requestflows.Dispatch("tool", requestflows.ByField("tools.Call", "Name")))

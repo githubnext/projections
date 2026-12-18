@@ -10,7 +10,7 @@
 //! or a new required argument shows as breaking.
 //!
 //! The built-in is [`defaults`], a composition of named stages over an [`Api`]: [`STAGE_SCHEMA`], [`STAGE_TYPES`] and
-//! [`STAGE_DIRECTIVES`]. A team's conventions are passes of their own: each [`Declaration`] keeps the directives applied
+//! [`STAGE_DIRECTIVES`]. A team's conventions are stages of its own: each [`Declaration`] keeps the directives applied
 //! to it and its description, so a stage reads what the convention keeps there (an `@internal` directive, an owner),
 //! and adds an attribute ([`Declaration::attribute`]) or removes the declaration ([`Api::remove`]). [`main`] runs a
 //! composition as an extractor.

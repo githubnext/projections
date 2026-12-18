@@ -72,8 +72,8 @@ with is public:
 `Pipeline` puts a stage of a team's own `before` or `after` a named one,
 `replace`s one or runs `without` one; a composition naming a stage it lacks, or
 with two stages of one name, fails, listing the stages it has.
-`extract(cx, passes)` runs a composition and writes the extraction,
-`main(passes)` runs it as an extractor process.
+`extract(cx, pipeline)` runs the pipeline and writes the extraction,
+`main(pipeline)` runs it as an extractor process.
 
 ## Extending
 

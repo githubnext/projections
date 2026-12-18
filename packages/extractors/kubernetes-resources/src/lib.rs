@@ -54,7 +54,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     if paths.is_empty() { under(".", &DEFAULT_PATHS) } else { paths }
 }
 
-/// The default composition of the `kubernetes` library's passes.
+/// The default pipeline of the `kubernetes` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     compose(cx, defaults)
 }

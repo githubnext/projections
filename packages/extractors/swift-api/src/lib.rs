@@ -6,7 +6,7 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_GRAPHS`] reads or dumps the
 //! symbol graphs and chooses the modules, and [`STAGE_DECLARATIONS`] converts their public symbols into `api/v0`
-//! declarations. A team's conventions are passes of its own: one before [`STAGE_DECLARATIONS`] can leave symbols out of
+//! declarations. A team's conventions are stages of its own: one before [`STAGE_DECLARATIONS`] can leave symbols out of
 //! the API (its underscored or `@_spi` declarations, say) or mark them; one after it can annotate the declarations.
 //! [`main`] runs a composition as an extractor.
 //!
@@ -77,7 +77,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The graphs pass: the symbol graphs `inputs.symbolGraphPath` holds, or those `swift package dump-symbol-graph`
+    /// The graphs stage: the symbol graphs `inputs.symbolGraphPath` holds, or those `swift package dump-symbol-graph`
     /// writes for the package (with trust), and the modules to read: `inputs.modules`, else the imported graphs'
     /// modules or the package's library products' targets. A revision without the package or the graphs has none.
     pub fn read_graphs(&mut self) -> Result<()> {
@@ -126,7 +126,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The declarations pass: each module's public symbols as declarations, with their contract facts.
+    /// The declarations stage: each module's public symbols as declarations, with their contract facts.
     pub fn declare(&mut self) -> Result<()> {
         let extraction = api(&self.graphs, &self.modules, &self.sources)?;
         for (key, items) in [("entities", &mut self.entities), ("relationships", &mut self.relationships)] {

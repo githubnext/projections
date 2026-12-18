@@ -84,9 +84,9 @@ form is null.
 `read(cx)` runs the helper for the definition `cx` runs: it returns
 `Read::Facts`, or `Read::Extraction` for a pre-exported `inputs.snapshot` and
 for a revision without the settings module, which need no drawing.
-`Facts::from_value` reads facts, `build(facts, &passes)` draws an extraction
-from them, `collect(cx, passes)` does both as the built-in does, and
-`main(passes)` runs a composition as an extractor process.
+`Facts::from_value` reads facts, `build(facts, &pipeline)` draws an extraction
+from them, `collect(cx, pipeline)` does both as the built-in does, and
+`main(pipeline)` runs the pipeline as an extractor process.
 
 ## Stages
 
@@ -126,7 +126,7 @@ collide with these.
 
 ## Extending
 
-A team's conventions are passes. One after `tables` annotates tables and
+A team's conventions are stages. One after `tables` annotates tables and
 columns; one after `metadata` can add limitations. This one is an invented
 company's: Thistledown encrypts some columns with a custom field type, keeps
 deleted rows with a soft-delete mixin, and names each table after its app:
@@ -191,8 +191,8 @@ built-in's extraction lines up. `tests/extend.rs` is this extension's
 conformance test: it composes these stages over the facts the helper wrote for
 [`django-schema/tests/fixtures/thistledown`](../django-schema/tests/fixtures/thistledown),
 checks what they add and that everything the built-in draws is unchanged, and
-that passes are replaced and left out by name, and a composition naming a stage
-it lacks fails.
+that stages are replaced and left out by name, and a pipeline naming a stage it
+lacks fails.
 
 ## Tests
 

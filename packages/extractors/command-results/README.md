@@ -72,7 +72,7 @@ built-in's (`output:`).
 
 ## Extending
 
-A team's conventions are passes of its own. This one, after `run`, takes out the
+A team's conventions are stages of its own. This one, after `run`, takes out the
 build stamp the team's CLI prints with its version (a `built:` line that changes
 on every build and isn't the change a reviewer looks for), and shows how many
 lines each output has:

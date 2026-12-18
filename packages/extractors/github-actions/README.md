@@ -63,12 +63,12 @@ serde_json = "1"
 `Pipeline` puts a stage of a team's own `before` or `after` a named one,
 `replace`s one or runs `without` one; a composition naming a stage it lacks, or
 with two stages of one name, fails, listing the stages it has.
-`extract(cx, passes)` runs a composition and writes the extraction,
-`main(passes)` runs it as an extractor process.
+`extract(cx, pipeline)` runs the pipeline and writes the extraction,
+`main(pipeline)` runs it as an extractor process.
 
 ## Extending
 
-A team's conventions are passes after `jobs`, which read each job's
+A team's conventions are stages after `jobs`, which read each job's
 `declaration` and change its `label` or `data` before the graph is drawn. This
 one reads the team's shared deploy workflow: a job calling it declares no
 environment of its own, as the environment is an input it passes, so the stage

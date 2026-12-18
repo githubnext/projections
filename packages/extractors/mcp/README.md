@@ -107,7 +107,7 @@ never the built-in's (`tool:`, `prompt:`, `resource:`, `resource-template:`).
 
 ## Extending
 
-A team's conventions are passes of its own. This one, after `list`, leaves out
+A team's conventions are stages of its own. This one, after `list`, leaves out
 the tools the team's client asks a person before running (destructive ones), so
 they aren't part of what a model is offered; and, after `entities`, says whether
 each definition fits the team's budget of estimated tokens:

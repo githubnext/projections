@@ -1,6 +1,6 @@
 package publicapi
 
-// The methods and fields passes: what a selector reaches on each named type of the API.
+// The methods and fields stages: what a selector reaches on each named type of the API.
 
 import (
 	"fmt"
@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// maxEmbeddingDepth is how deep the fields pass follows embedded structs for promoted fields.
+// maxEmbeddingDepth is how deep the fields stage follows embedded structs for promoted fields.
 const maxEmbeddingDepth = 8
 
 // namedTypes are the API's named (non-alias) type declarations, each with its type.

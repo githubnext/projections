@@ -93,7 +93,7 @@ built-in's (`workflow:`, `group:`, `dispatches:`, `contains:`).
 
 ## Extending
 
-A team's conventions are passes of its own after `capabilities`. These show the
+A team's conventions are stages of its own after `capabilities`. These show the
 team that owns each workflow, which it names in gh-aw's free-form
 `metadata.owner`, and flag a workflow whose network reaches beyond the team's
 allowlist, on its own or through what it imports:

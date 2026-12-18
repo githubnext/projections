@@ -56,7 +56,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     hints
 }
 
-/// The default composition of the `ecto` library's passes.
+/// The default pipeline of the `ecto` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

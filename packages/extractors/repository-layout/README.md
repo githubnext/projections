@@ -78,7 +78,7 @@ built-in's (`directory:`, `file:` and `contains:`).
 
 ## Extending
 
-A team's conventions are passes of its own. This one leaves out the code the
+A team's conventions are stages of its own. This one leaves out the code the
 team's generators write under `generated/` directories, after `files`, and
 before `tree` gives each file the team that owns it, read from the `OWNERS` file
 at the repository's root (a path prefix and a team on each line; the longest

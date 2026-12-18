@@ -11,7 +11,7 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_TABLES`] finds and reads
 //! the tables, keeping the other CSV files beside them in [`Database::beside`], [`STAGE_USES`] draws each source file's
-//! uses and [`STAGE_DEPENDENCIES`] each build project's dependencies. A team's conventions are passes of its own: one
+//! uses and [`STAGE_DEPENDENCIES`] each build project's dependencies. A team's conventions are stages of its own: one
 //! after [`STAGE_USES`] can read the data table its own recipe exports and draw what it says about each source file.
 //! [`main`] runs a composition as an extractor.
 //!
@@ -263,7 +263,7 @@ impl<'c> Database<'c> {
         })
     }
 
-    /// The tables pass: the tables `inputs.tables` names, or the latest run's, read. Files that aren't a table the
+    /// The tables stage: the tables `inputs.tables` names, or the latest run's, read. Files that aren't a table the
     /// built-in knows are ignored; when none is, it fails.
     pub fn read_tables(&mut self) -> Result<()> {
         let cx = self.cx;
@@ -292,13 +292,13 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The uses pass: each source file's uses of packages (or types), inside its build module.
+    /// The uses stage: each source file's uses of packages (or types), inside its build module.
     pub fn draw_uses(&mut self) -> Result<()> {
         uses(&mut self.graph, &self.tables, &self.options);
         Ok(())
     }
 
-    /// The dependencies pass: each build project's dependencies, inside its module.
+    /// The dependencies stage: each build project's dependencies, inside its module.
     pub fn draw_dependencies(&mut self) -> Result<()> {
         dependencies(&mut self.graph, &self.tables, &self.options);
         Ok(())

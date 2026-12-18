@@ -93,7 +93,7 @@ Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have fails, naming the stages it has.
 Set the dialect or add `rules` and `handlers` before `apply`; read conventions
 from the schema after `apply`; change or add to entities after `tables`. A
-`Handler` sees every statement first, those the default stages over included,
+`Handler` sees every statement first, those the default passes over included,
 and returns whether it read it. Items an extension adds use an ID prefix of its
 own, never the built-in's (`table:`, `view:`, `enum:`, `column:`,
 `constraint:`).
@@ -105,7 +105,7 @@ above a `CREATE TABLE` names the team that owns the table, and `-- @pii` beside
 a column (after it on its line, or on the line above) marks personal data. The
 team's migrations also call `SELECT create_audit_trigger('<table>')`, a helper
 of its own, which a handler reads as the table being audited. The built-in
-stages over the `SELECT` and keeps the comments in `Table::comments` and
+passes over the `SELECT` and keeps the comments in `Table::comments` and
 `Column::comments` without drawing them:
 
 ```rust

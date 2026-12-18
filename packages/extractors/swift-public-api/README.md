@@ -22,7 +22,7 @@ The user guide is
 The built-in is composable: it is the default composition of the public
 [`swift-api`](../swift-api/README.md) library's stages, and this crate only
 describes it. A team's own API conventions, such as leaving its underscored
-declarations out, are passes it adds in a small custom extractor; see
+declarations out, are stages it adds in a small custom extractor; see
 [Extending](#extending).
 
 ## Requirements

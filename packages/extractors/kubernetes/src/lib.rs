@@ -7,7 +7,7 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over a [`Cluster`], whose objects are read first:
 //! [`STAGE_NAMESPACES`], [`STAGE_NETWORKING`], [`STAGE_WORKLOADS`], [`STAGE_SCALING`] and [`STAGE_ACCESS`]. A team's
-//! conventions are passes of its own: each [`Resource`] keeps the [`Object`] it was read from, so a stage reads what the
+//! conventions are stages of its own: each [`Resource`] keeps the [`Object`] it was read from, so a stage reads what the
 //! convention keeps there (an owner annotation, a custom resource's fields), and adds to the resource's data, adds a
 //! reference ([`Cluster::refer`]) or removes the resource ([`Cluster::remove`]). [`main`] runs a composition as an
 //! extractor.

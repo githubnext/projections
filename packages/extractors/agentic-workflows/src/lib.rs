@@ -10,7 +10,7 @@
 //! [`Import`]), [`STAGE_LOCKS`] checks its compiled lock file ([`Lock`]), [`STAGE_CAPABILITIES`] derives what it may do
 //! and how it runs ([`Capabilities`], [`Trigger`], [`SafeOutputs`], [`Engine`], [`Budget`]), [`STAGE_GROUPS`] puts it in
 //! its group, and [`STAGE_GRAPH`] draws the workflows, their groups and the workflows each one dispatches. A team's
-//! conventions are passes of its own: one after [`STAGE_CAPABILITIES`] can add to what each workflow shows
+//! conventions are stages of its own: one after [`STAGE_CAPABILITIES`] can add to what each workflow shows
 //! ([`Workflow::data`]) or what is said about it ([`Workflow::findings`]). [`main`] runs a composition as an extractor.
 //!
 //! ```no_run

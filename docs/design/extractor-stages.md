@@ -28,20 +28,21 @@ read-only unless a built-in explicitly documents a mutation; as in the Go pilot,
 an analysis that stages mutate serves only one run. Repeat analysis for a second
 run.
 
-A named **stage** consumes a shared **context** and either succeeds or fails.
-The context carries the analysis, options, graph, entry points and metadata,
-plus built-in-specific state. `Default(options)` returns the ordered built-in
-stages. `Before`, `After`, `Replace`, and `Without` produce a new composition;
-they never modify the original. A missing target fails with the target and
-available stage names, no later than execution. Stage names are stable extension
-points. Duplicated names are rejected, so a target is unambiguous. Run stages in
-order and stop at the first failure, identifying the failing stage; do not
-return a partial extraction as success. The SDKs share these primitives and
-their words (the SDK contract's `stageMissing` and `stageDuplicate` messages):
-Rust's `projections_extractor_sdk::pipeline` and Go's `extractor/pipeline`
-record a missing target or a second stage with one name where the operation
-meets it and fail the composition with the first, when it is checked or run,
-before any stage runs; TypeScript's `Pipeline` throws when it is composed.
+An extractor is a **pipeline** of named **stages** sharing a **context**. Each
+stage either succeeds or fails. The context carries the analysis, options,
+graph, entry points and metadata, plus built-in-specific state.
+`Default(options)` returns the built-in pipeline. `Before`, `After`, `Replace`,
+and `Without` produce a new pipeline; they never modify the original. A missing
+target fails with the target and available stage names, no later than execution.
+Stage names are stable extension points. Duplicated names are rejected, so a
+target is unambiguous. Run stages in order and stop at the first failure,
+identifying the failing stage; do not return a partial extraction as success.
+The SDKs share these primitives and their words (the SDK contract's
+`stageMissing` and `stageDuplicate` messages): Rust's
+`projections_extractor_sdk::pipeline` and Go's `extractor/pipeline` record a
+missing target or a second stage with one name where the operation meets it and
+fail the pipeline with the first, when it is checked or run, before any stage
+runs; TypeScript's `Pipeline` throws when it is composed.
 
 An **entry** is a named starting point and the steps it runs. A stage adds it
 before the stage that reaches it; a late addition is an error. A **graph**
@@ -50,9 +51,9 @@ JSON-object data (or no data), not untyped serialized strings. Edges name their
 kind and endpoints; their ID is `kind:from->to`, as in the pilot. Items are kept
 once by ID, first writer wins; callers must not depend on accidental collisions.
 Output sorts entities and relationships by ID and preserves meaningful ordered
-arrays. Equal input, options, library version and stage composition must produce
-the same extraction; avoid clocks, randomness, machine paths and unspecified map
-or filesystem iteration order.
+arrays. Equal input, options, library version and pipeline must produce the same
+extraction; avoid clocks, randomness, machine paths and unspecified map or
+filesystem iteration order.
 
 An extension uses a namespace of its own for added entity IDs:
 `<namespace>:<nonempty-key>`. Namespaces match `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`.
@@ -73,7 +74,7 @@ the extractor definition, and require `--trust` when executing repository code.
 ## Conformance
 
 Each public library supplies a harness that runs a fresh default analysis and
-composition, then a fresh additive extension twice on the same fixture. The SDKs
+pipeline, then a fresh additive extension twice on the same fixture. The SDKs
 share its checks and words: `compose()` in TypeScript's `/extractor/testing`,
 `testing::compose` in the Rust SDK's `testing` feature and `pipeline.Preserve`
 in Go, which a library's harness wraps with its fixture and documented

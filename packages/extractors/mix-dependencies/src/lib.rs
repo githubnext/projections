@@ -43,7 +43,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     under_input(inputs, "root", &["**/mix.exs", "mix.lock"])
 }
 
-/// The default composition of the `mix` library's passes.
+/// The default pipeline of the `mix` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

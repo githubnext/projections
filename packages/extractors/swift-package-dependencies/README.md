@@ -76,7 +76,7 @@ package read (`path`, `name`, `toolsVersion`, how its `manifest` was read), the
 The built-in is composable: it is the default composition of the
 [`swift-packages`](../swift-packages/README.md) library's stages, `packages`,
 `pins`, `graph` and `limitations`. A team's conventions the manifests don't say
-(which targets ship, which layer or team a target belongs to) are passes of its
+(which targets ship, which layer or team a target belongs to) are stages of its
 own before or after one of them. The extension is a custom extractor: a small
 Rust program that runs the library's `main` with the default composition and
 your stages. It draws every other item the built-in draws, under the same IDs:

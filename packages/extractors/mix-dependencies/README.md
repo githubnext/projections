@@ -14,7 +14,7 @@ history revision. The user guide is
 The built-in is composable: it is the default composition of the public
 [`mix`](../mix/README.md) library's stages, and this crate only describes it. A
 team's own package conventions (its Hex organization's packages, the owner each
-umbrella application records in `mix.exs`) are passes it adds in a small custom
+umbrella application records in `mix.exs`) are stages it adds in a small custom
 extractor; see [Extending](#extending).
 
 ## Inputs

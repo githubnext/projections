@@ -188,7 +188,7 @@ fn a_registration_a_convention_adds_serves_the_containers_constructor_selection(
 fn passes_are_replaced_and_left_out_by_name() {
     let without = build(facts(), json!({}), &defaults().without(STAGE_LIMITATIONS)).unwrap();
     assert!(without["metadata"].get("limitations").is_none());
-    // Only the handlers' registrations, by a registrations pass of the team's own.
+    // Only the handlers' registrations, by a registrations stage of the team's own.
     let handlers_only = Stage::new(STAGE_REGISTRATIONS, |collection: &mut Collection| {
         for registration in collection.facts.registrations.clone() {
             if registration.service.contains("IMessageHandler`1[") {

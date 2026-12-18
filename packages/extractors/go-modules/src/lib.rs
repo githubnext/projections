@@ -4,7 +4,7 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over [`Modules`]: [`STAGE_MANIFEST`] reads and parses
 //! the `go.mod` ([`parse`]), [`STAGE_REQUIREMENTS`] lists each module it requires once with the replacement that applies
-//! to it ([`Requirement`]), and [`STAGE_GRAPH`] draws the module and what it requires. A team's conventions are passes of
+//! to it ([`Requirement`]), and [`STAGE_GRAPH`] draws the module and what it requires. A team's conventions are stages of
 //! its own: one after [`STAGE_REQUIREMENTS`] can leave requirements out or add to what each one's package shows
 //! ([`Requirement::data`]). [`main`] runs a composition as an extractor.
 //!

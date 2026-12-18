@@ -75,8 +75,8 @@ which draw as the built-in does, or change an entity with `entity(id)`.
 
 ## Extending
 
-A team's conventions are passes of their own. Its test projects (`*.Tests`)
-aren't part of what it ships, so a stage before `graph` leaves them out. Its own
+A team's conventions are stages of its own. Its test projects (`*.Tests`) aren't
+part of what it ships, so a stage before `graph` leaves them out. Its own
 packages (`Example.Client`, `Example.Core`) come from its internal feed, each
 owned by the team its name's next segment names, so a stage after `graph` draws
 each team owning each target's resolution of its packages:

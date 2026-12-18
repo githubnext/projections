@@ -192,7 +192,7 @@ fn a_stage_can_check_the_entity_limit_before_any_file_is_read() {
 }
 
 #[test]
-fn lines_are_read_only_up_to_the_file_that_stages_the_entity_limit() {
+fn lines_are_read_only_up_to_the_file_that_passes_the_entity_limit() {
     let root = tempfile::tempdir().unwrap();
     for name in ["a.txt", "b.txt", "c.txt", "d.txt"] {
         fs::write(root.path().join(name), "line\n").unwrap();

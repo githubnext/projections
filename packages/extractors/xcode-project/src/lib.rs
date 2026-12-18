@@ -7,7 +7,7 @@
 //! each `.xcodeproj` ([`Project`]), [`STAGE_TARGETS`] finds each target with its module, dependencies and imports
 //! ([`Target`]), [`STAGE_PINS`] reads and merges each project's `Package.resolved` ([`Pin`], [`Conflicts`]),
 //! [`STAGE_GRAPH`] draws the targets and packages ([`Graph`]), and [`STAGE_LIMITATIONS`] says what the extraction couldn't
-//! read, such as local packages outside the repository ([`local_references_outside`]). A team's conventions are passes
+//! read, such as local packages outside the repository ([`local_references_outside`]). A team's conventions are stages
 //! of its own: one after [`STAGE_TARGETS`] can leave targets out or add to what each one's entity shows
 //! ([`Target::data`]). [`main`] runs a composition as an extractor.
 //!

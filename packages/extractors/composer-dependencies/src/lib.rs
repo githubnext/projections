@@ -45,7 +45,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     under_input(inputs, "root", &["**/composer.json", "**/composer.lock"])
 }
 
-/// The default composition of the `composer` library's passes.
+/// The default pipeline of the `composer` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

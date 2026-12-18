@@ -86,7 +86,7 @@ not quoting the file.
 ## Extending
 
 A team's conventions, such as an owner annotation or what a custom resource
-creates, are passes of its own on top of this built-in, in a small custom
+creates, are stages of its own on top of this built-in, in a small custom
 extractor: see [Extending](../kubernetes/README.md#extending) in the library's
 README.
 

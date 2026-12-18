@@ -8,7 +8,7 @@
 //! package and every local package it depends on inside the project ([`read`]), [`STAGE_PINS`] reads its
 //! `Package.resolved`, [`STAGE_GRAPH`] draws each package's targets and products, what each target depends on and the
 //! external packages they come from, and [`STAGE_LIMITATIONS`] says which version-specific manifests a static read left
-//! out. A team's conventions are passes of its own: one before [`STAGE_GRAPH`] can change the manifests it draws
+//! out. A team's conventions are stages of its own: one before [`STAGE_GRAPH`] can change the manifests it draws
 //! (leave out its test targets, say); one after it can draw what its conventions mean (which team owns a target, a
 //! layer its directories encode) with IDs of its own. [`main`] runs a composition as an extractor.
 //!
@@ -104,7 +104,7 @@ impl<'c> Dependencies<'c> {
         }
     }
 
-    /// The packages pass: the root directory and how to read its manifests ([`mode`]), whether the revision has the
+    /// The packages stage: the root directory and how to read its manifests ([`mode`]), whether the revision has the
     /// package, and the packages [`read`] finds.
     pub fn read_packages(&mut self) -> Result<()> {
         let definition = self.cx.definition();
@@ -121,7 +121,7 @@ impl<'c> Dependencies<'c> {
         Ok(())
     }
 
-    /// The pins pass: the versions the root package's `Package.resolved` pins, when the revision has one.
+    /// The pins stage: the versions the root package's `Package.resolved` pins, when the revision has one.
     pub fn read_pins(&mut self) -> Result<()> {
         let resolved = join(&self.root, RESOLVED);
         if self.present && self.cx.exists(&resolved)? {
@@ -131,7 +131,7 @@ impl<'c> Dependencies<'c> {
         Ok(())
     }
 
-    /// The graph pass: each package's targets and products, the targets each product includes, what each target
+    /// The graph stage: each package's targets and products, the targets each product includes, what each target
     /// depends on, and the external packages they come from, with what [`Dependencies::pins`] pins.
     pub fn draw(&mut self) {
         if !self.present {
@@ -143,7 +143,7 @@ impl<'c> Dependencies<'c> {
         self.unresolved.extend(graph.unresolved);
     }
 
-    /// The limitations pass: the version-specific manifests each statically read package also has ([`limitations`]).
+    /// The limitations stage: the version-specific manifests each statically read package also has ([`limitations`]).
     pub fn limit(&mut self) -> Result<()> {
         if self.present {
             self.limitations.extend(limitations(self.cx, &self.packages)?);

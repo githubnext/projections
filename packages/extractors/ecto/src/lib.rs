@@ -180,7 +180,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The files pass: the sources `inputs.paths` selects (every `lib` directory's by default) that declare a schema,
+    /// The files stage: the sources `inputs.paths` selects (every `lib` directory's by default) that declare a schema,
     /// and those anywhere in `lib` that define a `__using__` macro, parsed. A revision without schema modules has no
     /// schema.
     pub fn read_files(&mut self) -> Result<()> {
@@ -238,7 +238,7 @@ impl<'c> Database<'c> {
             .collect()
     }
 
-    /// The schemas pass: the schema modules the sources declare, their blocks read with the DSL, configured by the
+    /// The schemas stage: the schema modules the sources declare, their blocks read with the DSL, configured by the
     /// `__using__` macros any source defines.
     pub fn read_schemas(&mut self) -> Result<()> {
         let mut using = BTreeMap::new();
@@ -252,7 +252,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The migrations pass: the migrations `inputs.migrations` names (every `priv/<repo>/migrations` by default),
+    /// The migrations stage: the migrations `inputs.migrations` names (every `priv/<repo>/migrations` by default),
     /// applied in their timestamps' order.
     pub fn apply_migrations(&mut self) -> Result<()> {
         let (cx, files) = (self.cx, self.cx.files()?);
@@ -277,7 +277,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The entities pass: each table, its columns, keys and indexes, and the foreign keys between them.
+    /// The entities stage: each table, its columns, keys and indexes, and the foreign keys between them.
     pub fn draw(&mut self) -> Result<()> {
         let (entities, relationships, unmatched) = build::extraction(&self.schemas, &self.migrations);
         self.entities.extend(entities);

@@ -166,7 +166,7 @@ impl<'c> Routing<'c> {
         }
     }
 
-    /// The applications pass: `inputs.application`, or each application whose composer.json requires
+    /// The applications stage: `inputs.application`, or each application whose composer.json requires
     /// laravel/framework, that has route files or a registration of them.
     pub fn find_applications(&mut self) -> Result<()> {
         let (cx, files, definition) = (self.cx, self.cx.files()?, self.cx.definition());
@@ -212,7 +212,7 @@ impl<'c> Routing<'c> {
         Ok(())
     }
 
-    /// The read pass: each application's routes, middleware and unresolved declarations, with the team's macros.
+    /// The read stage: each application's routes, middleware and unresolved declarations, with the team's macros.
     pub fn read(&mut self) -> Result<()> {
         let (cx, files) = (self.cx, self.cx.files()?);
         let read = |path: &str| -> Option<String> {
@@ -225,7 +225,7 @@ impl<'c> Routing<'c> {
         Ok(())
     }
 
-    /// The entities pass: each application's routes, middleware and unresolved declarations as entities.
+    /// The entities stage: each application's routes, middleware and unresolved declarations as entities.
     pub fn draw(&mut self) -> Result<()> {
         for application in &self.applications {
             let app = application.root.trim_end_matches('/');

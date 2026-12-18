@@ -187,7 +187,7 @@ unsalted digest of a short secret can be reversed by guessing.
 
 A `redaction` module in `projections-extractor-sdk`, public like the rest of the
 crate. It separates three things: **selection**, which each built-in does with
-its own typed passes and which no generic helper can do for it; **rules**, the
+its own typed stages and which no generic helper can do for it; **rules**, the
 extensible heuristics for names and text; and **marks**, the exact values known
 to be sensitive in this run.
 
@@ -195,8 +195,8 @@ to be sensitive in this run.
 /// What a withheld value reads.
 pub const SENSITIVE: &str = "(sensitive value)";
 
-/// The values known to be sensitive in one extraction: the environment's secrets, what a tool marked, what a pass
-/// marked. One per request, shared by the context and every pass; it only grows, and never exposes its values.
+/// The values known to be sensitive in one extraction: the environment's secrets, what a tool marked, what a stage
+/// marked. One per request, shared by the context and every stage; it only grows, and never exposes its values.
 #[derive(Clone)]
 pub struct Marks(/* Rc<RefCell<…>>, shared */);
 
@@ -296,7 +296,7 @@ case works.
 Each built-in keeps its `Redaction` in the state its stages share
 (`terraform-configuration`'s `Database`, a schema's `Schema`), where
 `terraform-configuration` has `Database::secret` today. A team's stage before
-the reading pass extends it:
+the reading stage extends it:
 
 ```rust
 use projections_extractor_terraform_configuration::{STAGE_CONFIGURATION, Stage, defaults};
@@ -354,7 +354,7 @@ Names alone don't keep them consistent, so a shared file of behavioral cases,
 `packages/schemas/fixtures/redaction.json` (names, literals, texts, URLs, JSON
 values and marks, each with its expected output), is run by every SDK's tests,
 the way `extractor-helpers.json` is today. An SDK ships its utility only once it
-stages every case.
+passes every case.
 
 Helpers in other languages (the .NET, Java, Python and Node helpers that run an
 application) don't redact. They select structural facts, report marks, and leave
@@ -405,7 +405,7 @@ The SDK's `main` and `serve` apply it, so no extractor has to remember:
   extraction fails with `SENSITIVE_IDENTITY`, naming the field path, never the
   value. A built-in builds IDs from selected facts, with credentials already
   stripped, so this only catches a bug.
-- **Stderr and the log** stage through `text()` with all marks on the way out.
+- **Stderr and the log** pass through `text()` with all marks on the way out.
 - **The CLI's own surfaces** follow the same shape: the `--json` error document,
   the viewer's jobs API, MCP tool results and prepare-step failures carry the
   envelope by default and redacted payload only with `--diagnostics full`. A
@@ -649,7 +649,7 @@ A declared test isn't the same as a test that ran, so the check has two parts.
 built-in names its tests and kinds and that the tests exist. After a pull
 request's suites finish, a CI job compares that commit's own test evidence with
 the declarations and fails when a declared canary test didn't run or didn't
-stage, so a new or renamed test counts from the pull request that adds it.
+pass, so a new or renamed test counts from the pull request that adds it.
 Separately, a scheduled job watches `main`'s recent runs and opens an issue when
 a native suite stops running its canaries. Tests that need a toolchain
 (`application`, real Terraform or `dotnet`) run in the native suites that pin

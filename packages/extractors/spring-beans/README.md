@@ -58,7 +58,7 @@ serde_json = "1"
   - its `dependencies`: each injection point and the beans Spring chose for it,
     `authoritative` when the bean factory resolved it, `derived` when it was
     resolved by Spring's rules without creating the bean.
-- `compose(model, options, passes)` draws a model with a composition, without a
+- `compose(model, options, &pipeline)` draws a model with a pipeline, without a
   JDK: a pinned model, or one a test writes.
 
 ## Stages

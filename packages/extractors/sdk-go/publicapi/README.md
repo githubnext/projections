@@ -35,7 +35,7 @@ own `go` command ([`goprogram`](../goprogram)) and returns an `Analysis`, whose
 `Program` holds the matched packages' types. Visitors see each package's syntax
 as it loads, for facts of an extension's own.
 
-`Run(analysis, dir, options, passes)` runs a composition and returns the
+`Run(analysis, root, options, stages)` runs a pipeline and returns the
 extraction; `Extract(request, compose, visitors...)` does what the built-in does
 with a request (an absent API for a revision without the module or the patterns'
 directories, else `Analyze` and `Run`), and `Main(compose, visitors...)` runs it
@@ -79,12 +79,12 @@ in it.
   whose parent isn't there.
 - **Order.** Change which packages the API covers by replacing `packages`, and
   add data to declarations after the stage that adds them. The extraction is
-  sorted by ID, so passes agree without coordinating. An `Analysis` serves one
+  sorted by ID, so stages agree without coordinating. An `Analysis` serves one
   `Run`.
 
 ## Extending
 
-A team's conventions are passes of its own. This one covers only its published
+A team's conventions are stages of its own. This one covers only its published
 packages, leaving out its test helpers, and marks each declaration of a package
 under `exp/` as experimental:
 

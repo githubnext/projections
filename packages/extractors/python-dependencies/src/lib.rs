@@ -77,7 +77,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     hints
 }
 
-/// The default composition of the `python-packages` library's passes.
+/// The default pipeline of the `python-packages` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

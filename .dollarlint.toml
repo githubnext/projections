@@ -77,7 +77,7 @@ exclude = [
   "packages/extractors/dotnet-services/tests/fixtures/*.facts.json",
   # The bean model spring-di's helper writes for its fixture application, beside its extraction goldens: the
   # spring-beans library's `Model` has no published schema, and spring-di's output test reads it into `Model` and
-  # checks that the default passes draw it as gradle.json byte for byte.
+  # checks that the default stages draw it as gradle.json byte for byte.
   "packages/extractors/spring-di/tests/fixtures/goldens/gradle.model.json",
   # Bicep-generated ARM templates. They declare Azure's deployment-template schema, but its Microsoft.Network
   # provider schema takes minutes to compile (dollarlint/dollarlint#238).

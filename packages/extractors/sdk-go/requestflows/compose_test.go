@@ -15,7 +15,7 @@ import (
 	"github.com/githubnext/projections/packages/extractors/sdk-go/requestflows/flowstest"
 )
 
-// run runs passes over the tools fixture.
+// run runs stages over the tools fixture.
 func run(t *testing.T, stages requestflows.Pipeline) error {
 	t.Helper()
 	dir := filepath.Join("testdata", "tools")

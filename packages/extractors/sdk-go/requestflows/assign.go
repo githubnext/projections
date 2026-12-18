@@ -12,7 +12,7 @@ func (r *routes) assign(lhs, rhs []ast.Expr) {
 	if len(lhs) == len(rhs) {
 		for i := range lhs {
 			if routerish(r.info.TypeOf(lhs[i])) || routerType(r.info.TypeOf(rhs[i])) != nil {
-				cx(r.target(lhs[i]), r.eval(rhs[i]))
+				flow(r.target(lhs[i]), r.eval(rhs[i]))
 			}
 		}
 		return
@@ -31,7 +31,7 @@ func (r *routes) assign(lhs, rhs []ast.Expr) {
 	}
 	for i, target := range lhs {
 		if routerish(r.info.TypeOf(target)) {
-			cx(r.target(target), r.f.resultAlias(callee.Origin(), i))
+			flow(r.target(target), r.f.resultAlias(callee.Origin(), i))
 		}
 	}
 }
@@ -72,7 +72,7 @@ func (r *routes) composite(lit *ast.CompositeLit) {
 			field = structure.Field(i)
 		}
 		if field != nil && routerish(field.Type()) {
-			cx(r.f.varAlias(field.Origin()), r.eval(value))
+			flow(r.f.varAlias(field.Origin()), r.eval(value))
 		}
 	}
 }

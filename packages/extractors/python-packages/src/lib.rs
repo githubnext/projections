@@ -5,7 +5,7 @@
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_PROJECTS`] reads
 //! `pyproject.toml` (a uv workspace's members too) and chooses the [`Manager`], [`STAGE_LOCKFILE`] reads its lockfile
 //! (or requirements files) and applies what it records the projects declaring, and [`STAGE_GRAPH`] draws the projects,
-//! the packages and what depends on what. A team's conventions are passes of its own: one before [`STAGE_GRAPH`] can
+//! the packages and what depends on what. A team's conventions are stages of its own: one before [`STAGE_GRAPH`] can
 //! change what was read; one after it can annotate what was drawn, with [`Database::project`] and [`Database::locked`]
 //! saying which project or locked package each entity is drawn from. [`main`] runs a composition as an extractor.
 //!
@@ -130,7 +130,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The projects pass: the root's `pyproject.toml` in `inputs.root`, the [`manager`] whose files are read, the
+    /// The projects stage: the root's `pyproject.toml` in `inputs.root`, the [`manager`] whose files are read, the
     /// requirements files, and the [`projects`] (a uv workspace's members too).
     pub fn read_projects(&mut self) -> Result<()> {
         let cx = self.cx;
@@ -171,7 +171,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The lockfile pass: the manager's lockfile (or its requirements files), with what it records the projects
+    /// The lockfile stage: the manager's lockfile (or its requirements files), with what it records the projects
     /// declaring [`apply`]d to them. A lockfile its manager can't have written fails, naming it.
     pub fn read_lockfile(&mut self) -> Result<()> {
         let lockfile = match self.manager {
@@ -197,7 +197,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The graph pass: [`graph`] of the projects and the lockfile, with the metadata: the manager, the lockfile and
+    /// The graph stage: [`graph`] of the projects and the lockfile, with the metadata: the manager, the lockfile and
     /// its version, the requirements files, what no locked package resolves, what was skipped, and the limitations.
     pub fn draw(&mut self) -> Result<()> {
         if !self.present {

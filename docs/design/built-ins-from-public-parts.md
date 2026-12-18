@@ -77,7 +77,7 @@ model, family APIs and conformance expectations.
 ┌──────────────────────── public library (typed, documented) ───────────────────────┐
 │ core utilities      load the program, call graph, routes, sinks, convention facts │
 │ composable stages   entry points · reach · capabilities · folds · detail          │
-│ default composition Default(options) → the ordered stages (a pipeline)            │
+│ default pipeline    Default(options) → stages in the order they run               │
 │ extension point     Main(compose) / Pipeline.Before/After/Replace, Stage type     │
 └───────────────────────────────────────────────────────────────────────────────────┘
         ▲                                                   ▲
@@ -101,16 +101,16 @@ caller drawn inside it) and detail (functions or packages). A stage is a typed
 value with a stable name, so a composition can put a stage before or after a
 named one, or replace or remove one.
 
-**The default composition** is the built-in: an ordered list of stages, a
-pipeline, built from its inputs. The built-in's own code (its entry) is that
-composition plus whatever runs it (for a built-in written in another language
-than Rust, the Rust crate that starts the program with the project's toolchain).
-It imports only the public library and the public SDKs. If the built-in needs
-something the library doesn't offer, that's a sign the library is missing a
-utility, so add the utility there.
+**The default pipeline** is the built-in's ordered list of stages, built from
+its inputs. The built-in's own code (its entry) is that pipeline plus whatever
+runs it (for a built-in written in another language than Rust, the Rust crate
+that starts the program with the project's toolchain). It imports only the
+public library and the public SDKs. If the built-in needs something the library
+doesn't offer, that's a sign the library is missing a utility, so add the
+utility there.
 
 **The extension point** is the same entry the built-in uses. A team writes a
-custom extractor that calls it with the default composition plus its own stages.
+custom extractor that calls it with the default pipeline plus its own stages.
 Here is a Go sketch:
 
 ```go

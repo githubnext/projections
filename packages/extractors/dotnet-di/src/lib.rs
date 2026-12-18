@@ -68,7 +68,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     hints
 }
 
-/// The default composition of the `dotnet-services` library's passes.
+/// The default pipeline of the `dotnet-services` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     compose(cx, defaults())
 }

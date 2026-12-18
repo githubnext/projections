@@ -73,7 +73,7 @@ pub fn programs(inputs: &Value) -> Vec<Program> {
     vec![program]
 }
 
-/// The default composition of the `mcp` library's passes.
+/// The default pipeline of the `mcp` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

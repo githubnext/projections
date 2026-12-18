@@ -16,7 +16,7 @@ first.
 | Directory | Contents |
 | --- | --- |
 | `<id>/` | One built-in extractor: `src/lib.rs` (descriptor, trust rule, `collect`), `README.md`, `tests/fixtures/` and, when it runs an ecosystem program, `helper/` |
-| `<library>/` | A composable built-in's public library, its core and passes: each one is named under `library:` in `.built-ins/extractors/<id>.yaml` and linked from the built-in's README |
+| `<library>/` | A composable built-in's public library, its core and stages: each one is named under `library:` in `.built-ins/extractors/<id>.yaml` and linked from the built-in's README |
 | `sdk/` | The public Rust [extractor SDK](sdk/README.md), the only Projections library extractors depend on |
 | `sdk-go/` | The public [Go extractor SDK](sdk-go/README.md), a Go module for custom extractors written in Go |
 | `catalog/` | The registry of the built-in extractors, in published order ([catalog](catalog/README.md)) |

@@ -120,7 +120,7 @@ pub type Stage = pipeline::Stage<Apis>;
 /// An ordered composition: one naming a stage it lacks, or with two stages of one name, fails before any stage runs.
 pub type Pipeline = pipeline::Pipeline<Apis>;
 
-/// The extensions pass: keeps the `x-` extensions `patterns` names (exact names, or prefixes ending in `*`) as
+/// The extensions stage: keeps the `x-` extensions `patterns` names (exact names, or prefixes ending in `*`) as
 /// attributes of the declarations read after it.
 pub fn extensions(patterns: Vec<String>) -> Stage {
     Stage::new(STAGE_EXTENSIONS, move |api| {

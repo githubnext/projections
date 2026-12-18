@@ -7,7 +7,7 @@
 //! repository names), [`STAGE_LIST`] starts it, once the invocation is trusted, lists what it declares and stops it
 //! ([`Surface`]), and [`STAGE_ENTITIES`] draws a declaration for each tool, prompt, resource and resource template, with
 //! the estimated tokens of the definition a client lists and the contract facts the `api-compatibility` comparator's
-//! `mcp` rules read. A team's conventions are passes of its own: one after [`STAGE_LIST`] can leave out or change what
+//! `mcp` rules read. A team's conventions are stages of its own: one after [`STAGE_LIST`] can leave out or change what
 //! the server listed, and one after [`STAGE_ENTITIES`] can add to what each declaration shows. [`main`] runs a
 //! composition as an extractor.
 //!

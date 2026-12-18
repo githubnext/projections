@@ -167,7 +167,7 @@ fn passes_are_replaced_and_left_out_by_name() {
     assert!(!types.contains(&&json!("foreign-key")));
     assert!(types.contains(&&json!("primary-key")));
 
-    // Thistledown's models declare no keys, indexes or constraints of their own, so without that pass it draws the same.
+    // Thistledown's models declare no keys, indexes or constraints of their own, so without that stage it draws the same.
     let replaced = build(facts(), &defaults().replace(STAGE_CONSTRAINTS, Stage::new("none", |_| Ok(())))).unwrap();
     assert_eq!(replaced, build(facts(), &defaults()).unwrap());
 

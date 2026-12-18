@@ -1,6 +1,6 @@
 package requestflows
 
-// Entry points: what a context starts from. Routes are the built-in's; a convention adds its own (tools, events,
+// Entry points: what a flow starts from. Routes are the built-in's; a convention adds its own (tools, events,
 // commands, background loops) in a namespace of its own.
 
 import (
@@ -63,7 +63,7 @@ type Entry struct {
 	Steps []Step
 	// Reaches are the systems it reaches, set by the Reach stage.
 	Reaches []string
-	// route is the route it is, for one the Routes pass adds.
+	// route is the route it is, for one the Routes stage adds.
 	route *route
 	// core resolves what a step runs, for one AddEntry adds.
 	core *flows
@@ -86,11 +86,11 @@ func (e *Entry) RunsAs(role string, fn *types.Func) {
 	}
 }
 
-// Entries are the entry points, in the order passes added them.
+// Entries are the entry points, in the order stages added them.
 func (cx *Context) Entries() []*Entry { return slices.Clone(cx.entries) }
 
 // AddEntry adds the entry point key in namespace ns (ID `ns:key`, kind ns) with label and data, or returns the one
-// already added with that ID, so passes can add an entry point from every fact that names it. It fails once the reach
+// already added with that ID, so stages can add an entry point from every fact that names it. It fails once the reach
 // stage, which draws the entry points, has run.
 func (cx *Context) AddEntry(ns Namespace, key, label string, data any) (*Entry, error) {
 	if err := ns.Check(); err != nil {

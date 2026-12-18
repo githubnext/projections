@@ -179,7 +179,7 @@ pub fn hook(key: &str, on: &[&str], source: &str) -> Result<Stage, Problems> {
     Field::hook(key, on, source, &spec(&environment)).map(stage)
 }
 
-/// The conventions pass of the default composition: the definition's conventions, read again and each applied.
+/// The conventions stage of the default pipeline: the definition's conventions, read again and each applied.
 pub(crate) fn run(database: &mut Database) -> Result<()> {
     let inputs = &database.cx.definition()["inputs"];
     let fields = read(inputs).map_err(|problems| anyhow!("{problems}"))?;

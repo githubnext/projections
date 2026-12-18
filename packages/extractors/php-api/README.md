@@ -86,12 +86,12 @@ constructor's signature still lists the parameter.
 `Pipeline` puts a stage of a team's own `before` or `after` a named one,
 `replace`s one or runs `without` one; a composition naming a stage it lacks, or
 with two stages of one name, fails, listing the stages it has.
-`extract(cx, passes)` runs a composition and writes the extraction,
-`main(passes)` runs it as an extractor process.
+`extract(cx, pipeline)` runs the pipeline and writes the extraction,
+`main(pipeline)` runs it as an extractor process.
 
 ## Extending
 
-A team's conventions are passes between `parse` and `declarations`. They read
+A team's conventions are stages between `parse` and `declarations`. They read
 each parsed declaration's `Declared` (its doc comment's tags and its attributes)
 and leave out, with `Api::retain`, what the team's markers say isn't API. This
 one hides what a team marks `#[Experimental]`, a class's members with it:

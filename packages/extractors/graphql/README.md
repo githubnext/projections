@@ -49,7 +49,7 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   `directive_attributes`, `deprecation`, `evidence`, `type_id`, `member_id` and
   `directive_id` write what they read as the built-in does, so a declaration an
   extension adds reads alike.
-- `extract(sources, passes)` runs a composition over files' text, and
+- `extract(sources, pipeline)` runs the pipeline over files' text, and
   `collect(cx, compose)` over the files the definition selects at the examined
   revision, as the built-in does: absent without them, and its notes reported as
   diagnostics.
@@ -79,7 +79,7 @@ built-in's (`type:`, `directive:`, `schema`).
 
 ## Extending
 
-A team's conventions are passes of their own. This one leaves out the fields and
+A team's conventions are stages of its own. This one leaves out the fields and
 types the schema marks `@internal`, with their members, and reads the team that
 owns a type from an `Owner:` line of its description as an attribute:
 

@@ -67,7 +67,7 @@ prefix of its own, never the built-in's (`project-root`, `package:`,
 
 ## Extending
 
-A team's conventions are passes of its own after `requirements`. This one marks
+A team's conventions are stages of its own after `requirements`. This one marks
 the team's own modules, of any major version, internal, and leaves out sibling
 modules of the repository, required through a directory replacement, which
 projections of their own draw:

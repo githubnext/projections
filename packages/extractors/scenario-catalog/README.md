@@ -83,7 +83,7 @@ adds use an ID prefix of its own, never the built-in's (`scenarios:`,
 
 ## Extending
 
-A team's conventions are passes of their own after `documents`. These leave out
+A team's conventions are stages of its own after `documents`. These leave out
 the team's draft scenarios, whose IDs start with `draft-`, and show on each
 document and scenario the team that owns it, named in the `OWNERS` file beside
 its document:

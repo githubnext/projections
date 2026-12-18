@@ -202,7 +202,7 @@ func capabilities() requestflows.Stage {
   checks before `flags`; either fails, saying so, after it. An `Analysis` serves
   one `Run`.
 - **Determinism.** The first item drawn with an ID is kept, and the extraction
-  is sorted by ID, so passes agree without coordinating. Range over the facts
+  is sorted by ID, so stages agree without coordinating. Range over the facts
   (which are in load order) or sorted keys, never over a map.
 
 ## Testing a stage

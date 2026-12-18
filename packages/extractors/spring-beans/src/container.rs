@@ -267,7 +267,7 @@ impl Container {
         self.relationships.insert(id, relationship);
     }
 
-    /// The select pass: every bean ([`Include::All`]) or the application's, plus the beans they inject.
+    /// The select stage: every bean ([`Include::All`]) or the application's, plus the beans they inject.
     pub fn select(&mut self) {
         let all = self.options.include == Include::All;
         let selected: Vec<String> = self
@@ -304,7 +304,7 @@ impl Container {
         }
     }
 
-    /// The registrations pass: each kept bean, drawn with [`Container::register`].
+    /// The registrations stage: each kept bean, drawn with [`Container::register`].
     pub fn registrations(&mut self) {
         let names: Vec<String> = (self.model.beans.iter())
             .filter(|bean| self.kept.contains(&bean.name))
@@ -315,7 +315,7 @@ impl Container {
         }
     }
 
-    /// The dependencies pass: each kept bean's dependency on each kept bean Spring chose for it.
+    /// The dependencies stage: each kept bean's dependency on each kept bean Spring chose for it.
     pub fn dependencies(&mut self) {
         let mut drawn = Vec::new();
         for name in &self.kept {
@@ -331,7 +331,7 @@ impl Container {
         }
     }
 
-    /// The metadata pass: Spring's versions, the main class, which beans are kept, the application's packages, and the
+    /// The metadata stage: Spring's versions, the main class, which beans are kept, the application's packages, and the
     /// limitations.
     pub fn describe(&mut self) {
         let model = &self.model;

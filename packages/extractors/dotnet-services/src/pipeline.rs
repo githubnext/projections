@@ -15,7 +15,7 @@ pub type Stage = pipeline::Stage<pipeline::Plain<Collection>>;
 /// An ordered composition: one naming a stage it lacks, or with two stages of one name, fails before any stage runs.
 pub type Pipeline = pipeline::Pipeline<pipeline::Plain<Collection>>;
 
-/// The registrations pass: draws each registration of the collection, in order ([`Collection::register`]).
+/// The registrations stage: draws each registration of the collection, in order ([`Collection::register`]).
 pub fn registrations() -> Stage {
     Stage::new(STAGE_REGISTRATIONS, |collection| {
         for registration in collection.facts.registrations.clone() {
@@ -25,7 +25,7 @@ pub fn registrations() -> Stage {
     })
 }
 
-/// The implementations pass: draws the implementation type each drawn type or instance registration binds its service
+/// The implementations stage: draws the implementation type each drawn type or instance registration binds its service
 /// to ([`Collection::implementation`]).
 pub fn implementations() -> Stage {
     Stage::new(STAGE_IMPLEMENTATIONS, |collection| {
@@ -46,7 +46,7 @@ pub fn implementations() -> Stage {
     })
 }
 
-/// The dependencies pass: draws what each drawn closed implementation type the container constructs depends on, through
+/// The dependencies stage: draws what each drawn closed implementation type the container constructs depends on, through
 /// the constructor it would call ([`Collection::constructor`], [`Collection::depend`]). Those it can't construct are
 /// listed in `metadata.unconstructableImplementations`.
 pub fn dependencies() -> Stage {
@@ -81,7 +81,7 @@ fn has_constructors(collection: &Collection, implementation: &str) -> bool {
         .is_some_and(|facts| facts.constructors.is_some())
 }
 
-/// The limitations pass: says what the extraction always leaves out, in `metadata.limitations`.
+/// The limitations stage: says what the extraction always leaves out, in `metadata.limitations`.
 pub fn limitations() -> Stage {
     Stage::new(STAGE_LIMITATIONS, |collection| {
         collection.metadata.insert(LIMITATIONS_KEY.into(), json!(LIMITATIONS));

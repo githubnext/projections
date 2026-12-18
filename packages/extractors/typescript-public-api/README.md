@@ -316,6 +316,6 @@ at a time.
 Every item the extension keeps is the built-in's, under the same ID, so
 `api-compatibility` and the `api` renderer read it as they read the built-in's.
 [`conventions.ts`](../../sdk/test/typescript-public-api/conventions.ts) is the
-same set of conventions as separate passes, and
+same set of conventions as separate stages, and
 [`typescript-public-api.test.ts`](../../sdk/test/typescript-public-api.test.ts)
 checks that they hide only what they mean to, on a sample package.

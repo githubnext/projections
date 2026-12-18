@@ -7,7 +7,7 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over an [`Api`]: [`STAGE_MANIFEST`] reads the inputs,
 //! `composer.json` and the sources it autoloads, [`STAGE_PARSE`] reads each source's declarations ([`Declaration`]),
-//! and [`STAGE_DECLARATIONS`] writes the public ones. A team's conventions are passes of its own between them: a
+//! and [`STAGE_DECLARATIONS`] writes the public ones. A team's conventions are stages of its own between them: a
 //! declaration's doc comment tags and attributes are in its [`Declared`], and [`Api::retain`] leaves out the ones a
 //! team's markers say aren't API. [`main`] runs a composition as an extractor.
 

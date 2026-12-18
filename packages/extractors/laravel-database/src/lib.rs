@@ -234,7 +234,7 @@ impl<'c> Schema<'c> {
         }
     }
 
-    /// The files pass: `inputs.application`, or each application whose composer.json requires laravel/framework, with
+    /// The files stage: `inputs.application`, or each application whose composer.json requires laravel/framework, with
     /// its schema dump and migrations (and those in `inputs.paths`).
     pub fn read_files(&mut self) -> Result<()> {
         let cx = self.cx;
@@ -323,7 +323,7 @@ impl<'c> Schema<'c> {
         Ok(())
     }
 
-    /// The apply pass: each application's dump and migrations applied, with the team's macros.
+    /// The apply stage: each application's dump and migrations applied, with the team's macros.
     pub fn apply(&mut self) -> Result<()> {
         for application in &self.applications {
             self.states.push(apply(application, &self.macros));
@@ -331,7 +331,7 @@ impl<'c> Schema<'c> {
         Ok(())
     }
 
-    /// The tables pass: each application's tables, columns, indexes and foreign keys as entities and relationships.
+    /// The tables stage: each application's tables, columns, indexes and foreign keys as entities and relationships.
     pub fn draw(&mut self) -> Result<()> {
         let states: Vec<(String, &State)> = self.states.iter().map(|applied| (applied.root.clone(), &applied.state)).collect();
         let (entities, relationships) = build::extraction(&states);

@@ -9,12 +9,12 @@
 //! binds the service to), and the [`TypeFacts`] of each service and implementation type (its names, namespace and
 //! assembly, base types, interfaces, the attributes declared on it, and the public constructors of one the container
 //! constructs). What a team's own conventions register (an `AddAcme…()` extension method, assembly scanning) is
-//! already there, since it ran; a convention pass reads what it means from the same facts.
+//! already there, since it ran; a convention stage reads what it means from the same facts.
 //!
 //! The built-in is [`defaults`], a composition of named stages over a [`Collection`]: [`STAGE_REGISTRATIONS`] (each
 //! service, registration and their link), [`STAGE_IMPLEMENTATIONS`] (each implementation type),
 //! [`STAGE_DEPENDENCIES`] (each dependency of a constructed implementation, by the container's own constructor
-//! selection over the services drawn so far) and [`STAGE_LIMITATIONS`]. A team's conventions are passes of its own,
+//! selection over the services drawn so far) and [`STAGE_LIMITATIONS`]. A team's conventions are stages of its own,
 //! put before, after or in place of these: a registration it adds before [`STAGE_DEPENDENCIES`]
 //! ([`Collection::register`]) serves constructors as the collection's own do, and the dependencies a factory of its
 //! own resolves are relationships it draws ([`Collection::derive`]). [`main`] runs a composition as an extractor.

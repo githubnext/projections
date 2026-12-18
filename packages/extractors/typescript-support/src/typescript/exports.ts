@@ -1,4 +1,4 @@
-// The facts about what a public API's entry points export that typescript-public-api's passes share: the symbols
+// The facts about what a public API's entry points export that typescript-public-api's stages share: the symbols
 // spelled by name in signatures, the package owning each source and which entry reports a declaration a wildcard
 // subpath reaches.
 import path from 'node:path'

@@ -42,7 +42,7 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 - `type_of`, `member`, `parameter_text`, `request_body_text`, `response_text`,
   `own_properties`, `schema_id` and `id_part` write what they read as the
   built-in does, so a declaration an extension adds reads alike.
-- `extract_with(path, source, passes)` runs a composition over a document's
+- `extract_with(path, source, pipeline)` runs the pipeline over a document's
   text, and `collect(cx, compose)` over the document the definition names at the
   examined revision, as the built-in does: absent without it, and its notes
   reported as diagnostics. `extract` and `extract_source` are the built-in's.
@@ -80,7 +80,7 @@ built-in's (`operation:`, `webhook:`, `schema:`, `parameter:`, `request-body:`,
 
 ## Extending
 
-A team's conventions are passes of their own. This one leaves out the operations
+A team's conventions are stages of its own. This one leaves out the operations
 the document marks `x-internal: true`, with their members, and reads each
 declaration's `x-audience` as an attribute:
 

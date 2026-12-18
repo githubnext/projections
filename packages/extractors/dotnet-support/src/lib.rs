@@ -121,11 +121,11 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("snapshot").is_none()
 }
 
-/// What the helper read for an extractor whose passes draw its extraction ([`read`]).
+/// What the helper read for an extractor whose stages draw its extraction ([`read`]).
 pub enum Read {
     /// An extraction as it is: a pre-exported snapshot, or the empty one of a revision without what the inputs name.
     Extraction(Value),
-    /// The facts the helper wrote, which the extractor's passes draw the extraction from.
+    /// The facts the helper wrote, which the extractor's stages draw the extraction from.
     Facts(Value),
 }
 
@@ -140,7 +140,7 @@ pub fn collect(cx: &Context, contract: &Contract) -> Result<Value> {
     }
 }
 
-/// [`collect`] for an extractor whose passes draw its extraction: the facts the helper writes, unchecked, or an
+/// [`collect`] for an extractor whose stages draw its extraction: the facts the helper writes, unchecked, or an
 /// extraction that needs no drawing.
 pub fn read(cx: &Context, contract: &Contract) -> Result<Read> {
     run(cx, contract, true)

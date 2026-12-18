@@ -10,7 +10,7 @@
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_WHAT_IF`] reads the
 //! what-if result and the compiled template (`inputs.whatIfJsonPath`, or `az` with trust), [`STAGE_RESOURCES`] lists the
 //! resources, [`STAGE_CONTAINMENT`] puts each inside its container, [`STAGE_REFERENCES`] joins them by the resource IDs
-//! in their payloads and [`STAGE_DEPENDENCIES`] adds the template's `dependsOn`. A team's conventions are passes of its
+//! in their payloads and [`STAGE_DEPENDENCIES`] adds the template's `dependsOn`. A team's conventions are stages of its
 //! own: one before [`STAGE_RESOURCES`] can teach [`Database::secrets`] the names it gives secrets; one after
 //! [`STAGE_REFERENCES`] can add the references its naming or tags imply. [`main`] runs a composition as an extractor.
 //!
@@ -141,7 +141,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The what-if pass: the result `inputs.whatIfJsonPath` names, with the template `inputs.templateJsonPath` names,
+    /// The what-if stage: the result `inputs.whatIfJsonPath` names, with the template `inputs.templateJsonPath` names,
     /// else the ones `az` writes (with trust) for `inputs.templateFile`.
     pub fn read_what_if(&mut self) -> Result<()> {
         let (cx, root, definition) = (self.cx, self.cx.root(), self.cx.definition());
@@ -172,7 +172,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The resources pass: each resource the changes leave, with its change and safe values, and those they delete.
+    /// The resources stage: each resource the changes leave, with its change and safe values, and those they delete.
     /// A result that isn't an object, failed, or lists a change what-if doesn't document fails.
     pub fn list_resources(&mut self) -> Result<()> {
         object(&self.document, "what-if result")?;
@@ -181,7 +181,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The containment pass: each resource's entity, inside its nearest listed ancestor or else its resource group.
+    /// The containment stage: each resource's entity, inside its nearest listed ancestor or else its resource group.
     pub fn contain(&mut self) -> Result<()> {
         let (entities, edges) = contain(&self.resources);
         self.entities.extend(entities);
@@ -189,7 +189,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The references pass: the resource IDs in each resource's payload, attached to the nearest listed resource.
+    /// The references stage: the resource IDs in each resource's payload, attached to the nearest listed resource.
     pub fn find_references(&mut self) -> Result<()> {
         let (found, external) = references(&self.resources, &self.back_references);
         for (pair, reference) in found {
@@ -201,7 +201,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The dependencies pass: with a compiled template, the dependencies its `dependsOn` declares between listed
+    /// The dependencies stage: with a compiled template, the dependencies its `dependsOn` declares between listed
     /// resources.
     pub fn add_dependencies(&mut self) -> Result<()> {
         if let Some(template) = &self.template {

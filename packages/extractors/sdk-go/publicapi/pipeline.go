@@ -33,7 +33,7 @@ const (
 // Stage is one named step of a composition, over the API the stages build.
 type Stage = pipeline.Stage[API]
 
-// Stages is an ordered composition (extractor/pipeline): Before, After, Replace and Without compose it, and Check fails
+// Pipeline is an ordered list of stages: Before, After, Replace and Without compose it, and Check fails
 // when it names a stage it doesn't have or has two stages with one name.
 type Pipeline = pipeline.Pipeline[API]
 

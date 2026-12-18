@@ -6,7 +6,7 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_PLAN`] reads the plan or
 //! state document (`inputs.planJsonPath`, or `terraform plan` and `show` with trust), and [`STAGE_GRAPH`] draws its
-//! resources, modules and references. A team's conventions are passes of its own: one after [`STAGE_GRAPH`] can
+//! resources, modules and references. A team's conventions are stages of its own: one after [`STAGE_GRAPH`] can
 //! annotate the resources from their values (an owner from their tags, say); one after [`STAGE_PLAN`] can change the
 //! document. [`main`] runs a composition as an extractor.
 //!
@@ -90,7 +90,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The plan pass: the document `inputs.planJsonPath` names, else the one `terraform plan` and `terraform show`
+    /// The plan stage: the document `inputs.planJsonPath` names, else the one `terraform plan` and `terraform show`
     /// write (with trust) for `inputs.planPath` or the working directory.
     pub fn read_plan(&mut self) -> Result<()> {
         let (cx, root, definition) = (self.cx, self.cx.root(), self.cx.definition());
@@ -110,7 +110,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The graph pass: each resource after apply, its module and the references between them.
+    /// The graph stage: each resource after apply, its module and the references between them.
     pub fn draw(&mut self) -> Result<()> {
         let mut drawn = infrastructure(&self.document)?;
         for (key, items) in [("entities", &mut self.entities), ("relationships", &mut self.relationships)] {

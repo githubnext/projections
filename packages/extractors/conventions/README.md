@@ -30,8 +30,8 @@ feature.
 `prisma-schema` reads `fields`, through the `prisma` library's `conventions`
 module, and `go-orm-schema` reads `naming.tables`, through the `go-orm`
 library's. Built-ins adopt conventions one at a time, each in its own library:
-each convention builds a pass the library exports, and the library's conformance
-test holds a convention to the hand-written pass it stands for.
+each convention builds a stage the library exports, and the library's
+conformance test holds a convention to the hand-written stage it stands for.
 
 ## Tests
 

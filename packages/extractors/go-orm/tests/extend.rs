@@ -3,7 +3,7 @@
 //! the example the README's "Extending" section shows.
 //!
 //! It is also the equivalence test of the built-in's conventions (docs/contracts/conventions.md): the `naming`
-//! convention in a definition gives the same extraction as the hand-written pass it stands for, and as the stage the
+//! convention in a definition gives the same extraction as the hand-written stage it stands for, and as the stage the
 //! library exports for it.
 
 use projections_extractor_go_orm::{Pipeline, STAGE_MODELS, Stage, conventions, defaults, extract};

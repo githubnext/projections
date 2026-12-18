@@ -89,7 +89,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     hints
 }
 
-/// The default composition of the `active-record` library's passes.
+/// The default pipeline of the `active-record` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

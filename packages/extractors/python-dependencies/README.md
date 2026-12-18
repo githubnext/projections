@@ -18,7 +18,7 @@ not require `--trust`.
 The built-in is composable: it is the default composition of the public
 [`python-packages`](../python-packages/README.md) library's stages, and this
 crate only describes it. A team's own package conventions (its private index's
-packages, the owner each workspace member records in `[tool.<team>]`) are passes
+packages, the owner each workspace member records in `[tool.<team>]`) are stages
 it adds in a small custom extractor; see [Extending](#extending).
 
 ## Inputs

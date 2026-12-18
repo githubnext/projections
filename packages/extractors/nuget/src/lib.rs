@@ -6,7 +6,7 @@
 //! The built-in is [`defaults`], a composition of named stages over [`Dependencies`]: [`STAGE_ASSETS`] reads each
 //! project's assets ([`import`] or [`restore`]), [`STAGE_GRAPH`] draws the projects, their target frameworks and what
 //! each resolves, from the assets' typed facts ([`Project::name`], [`Project::targets`]), and [`STAGE_LIMITATIONS`]
-//! says how they were read and which projects were skipped. A team's conventions are passes of its own: one before
+//! says how they were read and which projects were skipped. A team's conventions are stages of its own: one before
 //! [`STAGE_GRAPH`] can leave projects out (its test or sample projects, say); one after it can draw what its
 //! conventions mean (which team owns a package, a feed of its own) with IDs of its own. [`main`] runs a composition as
 //! an extractor.
@@ -86,7 +86,7 @@ impl<'c> Dependencies<'c> {
         }
     }
 
-    /// The assets pass: the assets files `inputs.assetsPaths` names ([`import`]), or each project restored
+    /// The assets stage: the assets files `inputs.assetsPaths` names ([`import`]), or each project restored
     /// ([`restore`], with trust), and the projects the restore skipped.
     pub fn read_assets(&mut self) -> Result<()> {
         self.restored = requires_trust(&self.cx.definition()["inputs"]);
@@ -99,7 +99,7 @@ impl<'c> Dependencies<'c> {
         Ok(())
     }
 
-    /// The limitations pass: how the assets were read ([`RESTORED`] or [`IMPORTED`]), then each project the restore
+    /// The limitations stage: how the assets were read ([`RESTORED`] or [`IMPORTED`]), then each project the restore
     /// skipped, with why.
     pub fn limit(&mut self) {
         self.limitations.push(if self.restored { RESTORED } else { IMPORTED }.to_owned());

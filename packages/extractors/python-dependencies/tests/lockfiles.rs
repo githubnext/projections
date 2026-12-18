@@ -898,7 +898,7 @@ source = {{ registry = "https://{token}@b.example.test/simple" }}
 }
 
 #[test]
-fn a_git_source_s_commit_never_stages_for_its_credentials() {
+fn a_git_source_s_commit_never_passes_for_its_credentials() {
     let pyproject = "[tool.poetry]\nname = \"app\"\nversion = \"1.0.0\"\npackage-mode = false\n\n[tool.poetry.dependencies]\npython = \"^3.10\"\ntool = { git = \"https://git.example.test\" }\n";
     for url in ["https://git.example.test", "https://canary-poetry@git.example.test"] {
         let lock = format!(

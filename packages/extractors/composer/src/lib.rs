@@ -5,7 +5,7 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_PROJECTS`] finds and reads
 //! the projects' manifests, [`STAGE_LOCKFILES`] reads their lockfiles, and [`STAGE_GRAPH`] resolves every requirement and
-//! draws the projects, the packages and what depends on what. A team's conventions are passes of its own: one before
+//! draws the projects, the packages and what depends on what. A team's conventions are stages of its own: one before
 //! [`STAGE_GRAPH`] can change the projects or lockfiles read; one after it can annotate what was drawn, with
 //! [`Database::project`] and [`Database::locked`] saying which manifest or locked package each entity is drawn from.
 //! [`main`] runs a composition as an extractor.
@@ -113,7 +113,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The projects pass: every `composer.json` under `inputs.root`, except those `inputs.exclude` matches, those under
+    /// The projects stage: every `composer.json` under `inputs.root`, except those `inputs.exclude` matches, those under
     /// vendor, node_modules and test fixture directories ([`ignored`]), and those in the root project's
     /// `config.vendor-dir`. One that can't be read is skipped, not a failure.
     pub fn read_projects(&mut self) -> Result<()> {
@@ -157,7 +157,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The lockfiles pass: the `composer.lock` beside each project, when the revision tracks one. One Composer can't
+    /// The lockfiles stage: the `composer.lock` beside each project, when the revision tracks one. One Composer can't
     /// have written fails, naming it.
     pub fn read_lockfiles(&mut self) -> Result<()> {
         let files = self.cx.files()?;
@@ -171,7 +171,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The graph pass: [`graph`] of the projects and lockfiles (each [`Lock::reindex`]ed first), with the metadata: the lockfiles read, the
+    /// The graph stage: [`graph`] of the projects and lockfiles (each [`Lock::reindex`]ed first), with the metadata: the lockfiles read, the
     /// requirements that resolved to nothing a lockfile locks, the [`LIMITATIONS`] and the manifests skipped.
     pub fn draw(&mut self) -> Result<()> {
         if !self.present {

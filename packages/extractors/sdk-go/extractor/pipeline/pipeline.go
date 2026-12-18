@@ -1,5 +1,5 @@
-// Package pipeline is the composition a composable built-in's library runs: named steps over its state, and the
-// operations an extension composes them with (docs/design/extractor-stages.md). A library names its state,
+// Package pipeline provides named stages that share a context and the operations an extension composes them with
+// (docs/design/extractor-stages.md). A library names its context,
 //
 //	type Stage = pipeline.Stage[Context]
 //	type Pipeline = pipeline.Pipeline[Context]
@@ -18,7 +18,7 @@ import (
 	"strings"
 )
 
-// Stage is one named step of a composition.
+// Stage is one named step of a pipeline.
 type Stage[State any] struct {
 	Name string
 	Run  func(*State) error
@@ -26,7 +26,7 @@ type Stage[State any] struct {
 	failure error
 }
 
-// Stages is an ordered composition.
+// Pipeline is an ordered list of stages that share a context.
 type Pipeline[State any] []Stage[State]
 
 // say is a shared message (contract.go's) with each {placeholder} filled: pairs holds each placeholder's name and then

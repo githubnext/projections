@@ -4,7 +4,7 @@ package requestflows
 // (http.NewServeMux, chi.NewRouter, mux.NewRouter, gin.New, echo.New,
 // fiber.New), a group or sub-router made from another (a prefix and
 // middleware), or the default ServeMux. Variables, fields, parameters and
-// results that hold routers are aliases; a context-insensitive points-to analysis
+// results that hold routers are aliases; a flow-insensitive points-to analysis
 // over assignments, returns and calls says which routers each one may hold,
 // so a route registered in `func routes(r chi.Router)` gets the prefix of
 // every router passed there. Registrations, middleware and mounts are recorded
@@ -76,7 +76,7 @@ func (r *routes) function(signature *types.Signature, body *ast.BlockStmt, resul
 		out := result(i)
 		r.results = append(r.results, out)
 		if named := signature.Results().At(i); named.Name() != "" {
-			cx(out, r.f.varAlias(named))
+			flow(out, r.f.varAlias(named))
 		}
 	}
 	ast.Inspect(body, r.visit)
@@ -115,7 +115,7 @@ func (r *routes) visit(node ast.Node) bool {
 		r.holdReturn(node.Results)
 		if len(node.Results) == len(r.results) {
 			for i, result := range node.Results {
-				cx(r.results[i], r.eval(result))
+				flow(r.results[i], r.eval(result))
 			}
 		}
 	case *ast.CompositeLit:

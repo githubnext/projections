@@ -14,7 +14,7 @@ needs no `--trust` and reads any history revision. The user guide is
 The built-in is composable: it is the default composition of the public
 [`composer`](../composer/README.md) library's stages, and this crate only
 describes it. A team's own package conventions (the layer or owner each
-package's `composer.json` records under `extra`, say) are passes it adds in a
+package's `composer.json` records under `extra`, say) are stages it adds in a
 small custom extractor; see [Extending](#extending).
 
 ## Inputs

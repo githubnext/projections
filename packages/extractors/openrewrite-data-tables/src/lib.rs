@@ -87,7 +87,7 @@ fn glob_literal(literal: &str) -> String {
         .collect()
 }
 
-/// The default composition of the `openrewrite` library's passes.
+/// The default pipeline of the `openrewrite` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

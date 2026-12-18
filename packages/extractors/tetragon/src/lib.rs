@@ -11,7 +11,7 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_SOURCES`] finds the
 //! manifests, [`STAGE_CRDS`] reads the CRDs, [`STAGE_POLICIES`] reads the policies, and [`STAGE_AGENT`], [`STAGE_KERNELS`]
-//! and [`STAGE_WORKLOADS`] add the deployment facts. A team's conventions are passes of its own: one before
+//! and [`STAGE_WORKLOADS`] add the deployment facts. A team's conventions are stages of its own: one before
 //! [`STAGE_WORKLOADS`] can teach [`Database::workload_kinds`] its own workload resources; one after [`STAGE_POLICIES`]
 //! can read what its policies' annotations say from [`Model::resources`]. [`main`] runs a composition as an extractor.
 //!
@@ -125,14 +125,14 @@ impl<'c> Database<'c> {
         self.cx.definition()["inputs"].get(name).filter(|v| !v.is_null())
     }
 
-    /// The sources pass: the manifests to read, and whether the policy set is present.
+    /// The sources stage: the manifests to read, and whether the policy set is present.
     pub fn find_sources(&mut self) -> Result<()> {
         let cx = self.cx;
         (self.sources, self.present) = sources(cx.root(), cx.files()?, cx.definition(), cx)?;
         Ok(())
     }
 
-    /// The CRDs pass: the policy CRDs `inputs.crdPath` names, when some exist.
+    /// The CRDs stage: the policy CRDs `inputs.crdPath` names, when some exist.
     pub fn read_crds(&mut self) -> Result<()> {
         let paths = match self.input("crdPath") {
             None => return Ok(()),
@@ -151,7 +151,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The policies pass: every policy in the sources, checked against the CRDs.
+    /// The policies stage: every policy in the sources, checked against the CRDs.
     pub fn read_policies(&mut self) -> Result<()> {
         let read = read(
             self.cx,
@@ -184,7 +184,7 @@ impl<'c> Database<'c> {
         Ok((self.cx.input_exists(path)? && self.present).then_some(path))
     }
 
-    /// The agent pass: the Tetragon agent from `inputs.agentValuesPath`, and the policies its settings stop.
+    /// The agent stage: the Tetragon agent from `inputs.agentValuesPath`, and the policies its settings stop.
     pub fn add_agent(&mut self) -> Result<()> {
         if let Some(path) = self.deployment_file("agentValuesPath")? {
             agent(&mut self.model, self.cx.root(), path)?;
@@ -192,7 +192,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The kernels pass: the kernel profiles `inputs.kernelProfilesPath` describes, and what they can't load.
+    /// The kernels stage: the kernel profiles `inputs.kernelProfilesPath` describes, and what they can't load.
     pub fn add_kernels(&mut self) -> Result<()> {
         if let Some(path) = self.deployment_file("kernelProfilesPath")? {
             kernels(&mut self.model, self.cx.root(), path)?;
@@ -200,7 +200,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The workloads pass: the workloads of [`Database::workload_kinds`] in the files `inputs.workloadPaths` selects,
+    /// The workloads stage: the workloads of [`Database::workload_kinds`] in the files `inputs.workloadPaths` selects,
     /// and which policies cover them.
     pub fn add_workloads(&mut self) -> Result<()> {
         let Some(patterns) = self.input("workloadPaths") else {

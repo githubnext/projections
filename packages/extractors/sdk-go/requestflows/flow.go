@@ -16,7 +16,7 @@ type Context struct {
 	Options  Options
 	Graph    *Graph
 	Metadata map[string]any
-	// entries are the entry points, in the order passes added them, and byID each by its ID.
+	// entries are the entry points, in the order stages added them, and byID each by its ID.
 	entries []*Entry
 	byID    map[string]*Entry
 	// drawn and folds are the Reach stage's decisions, which Capabilities follows.

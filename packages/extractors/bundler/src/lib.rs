@@ -4,7 +4,7 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] chooses the lockfile
 //! or the gemspec, [`STAGE_READ`] reads it into a [`Lockfile`] or a [`Gemspec`], and [`STAGE_GRAPH`] draws the project,
-//! each gem and what depends on what. A team's conventions are passes of its own: one before [`STAGE_GRAPH`] can change
+//! each gem and what depends on what. A team's conventions are stages of its own: one before [`STAGE_GRAPH`] can change
 //! what was read; one after it can annotate the gems, with [`Database::locked`] saying which spec and source each
 //! package was drawn from. [`main`] runs a composition as an extractor.
 //!
@@ -63,7 +63,7 @@ pub enum Subject {
     Gemspec(String),
 }
 
-/// What the graph pass draws: [`lockfile_graph`]'s or [`gemspec_graph`]'s.
+/// What the graph stage draws: [`lockfile_graph`]'s or [`gemspec_graph`]'s.
 #[derive(Debug, Default)]
 pub struct Graph {
     pub entities: Vec<Value>,
@@ -110,7 +110,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The files pass: `inputs.lockfile`, else `Gemfile.lock` (or `gems.locked` when only it exists) beside the gemspec
+    /// The files stage: `inputs.lockfile`, else `Gemfile.lock` (or `gems.locked` when only it exists) beside the gemspec
     /// `inputs.gemspec` names, or at the root. When that lockfile isn't tracked, the gemspec is the subject: the one
     /// named, or the one beside the lockfile (several there fail, for `inputs.gemspec` to choose).
     pub fn find_files(&mut self) -> Result<()> {
@@ -149,7 +149,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The read pass: the subject's lockfile or gemspec. A lockfile Bundler can't have written fails, naming it.
+    /// The read stage: the subject's lockfile or gemspec. A lockfile Bundler can't have written fails, naming it.
     pub fn read(&mut self) -> Result<()> {
         match &self.subject {
             Some(Subject::Lockfile(path)) => {
@@ -161,7 +161,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The graph pass: the lockfile's graph ([`lockfile_graph`]), or the gemspec's ([`gemspec_graph`]).
+    /// The graph stage: the lockfile's graph ([`lockfile_graph`]), or the gemspec's ([`gemspec_graph`]).
     pub fn draw(&mut self) -> Result<()> {
         let graph = match (&self.subject, &self.lockfile, &self.gemspec) {
             (Some(Subject::Lockfile(path)), Some(lockfile), _) => lockfile_graph(lockfile, path),

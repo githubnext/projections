@@ -50,7 +50,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     named_or(inputs, &["schema", "schemas", "snapshot"], under(".", &["**/*.prisma"]))
 }
 
-/// The default composition of the `prisma` library's passes.
+/// The default pipeline of the `prisma` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

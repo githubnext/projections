@@ -41,7 +41,7 @@ which downloads dependencies, the most.
 The built-in is composable: it is the default composition of the public
 [`spring-beans`](../spring-beans/README.md) library's stages, and this crate
 only describes it. A team's own conventions, such as a stereotype annotation or
-a company's `@Bean` factory pattern, are passes it adds in a small custom
+a company's `@Bean` factory pattern, are stages it adds in a small custom
 extractor; see [Extending](#extending).
 
 ## How it works

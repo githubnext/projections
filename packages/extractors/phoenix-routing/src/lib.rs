@@ -137,7 +137,7 @@ pub fn arguments(elixir: &str) -> Result<Vec<Arg>> {
     }
 }
 
-/// One router file, as the files pass reads it.
+/// One router file, as the files stage reads it.
 pub struct RouterFile {
     pub path: String,
     pub source: String,
@@ -197,7 +197,7 @@ impl<'c> Routing<'c> {
         Ok(present)
     }
 
-    /// The files pass: each router file and its source.
+    /// The files stage: each router file and its source.
     pub fn read_files(&mut self) -> Result<()> {
         for path in self.router_files()? {
             let source = self.cx.read_source(&path)?;
@@ -206,7 +206,7 @@ impl<'c> Routing<'c> {
         Ok(())
     }
 
-    /// The evaluate pass: the router modules each file defines, evaluated with the DSL; a file that defines none fails.
+    /// The evaluate stage: the router modules each file defines, evaluated with the DSL; a file that defines none fails.
     pub fn evaluate(&mut self) -> Result<()> {
         for file in &self.files {
             for router in read_with(&file.path, &file.source, &self.dsl)? {
@@ -216,7 +216,7 @@ impl<'c> Routing<'c> {
         Ok(())
     }
 
-    /// The entities pass: each router's routes, pipelines, live sessions and unresolved declarations. Routers that share
+    /// The entities stage: each router's routes, pipelines, live sessions and unresolved declarations. Routers that share
     /// an application (two in one `lib`, or two modules in one file) are told apart by module.
     pub fn draw(&mut self) -> Result<()> {
         let apps: Vec<String> = self.routers.iter().map(|(path, _)| application(path)).collect();

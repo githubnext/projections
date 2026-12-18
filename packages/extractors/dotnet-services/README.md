@@ -56,8 +56,8 @@ already there, because it ran. The helper writes `Facts`:
   registration binds, its public `constructors` and what each `Parameter` asks
   for.
 
-`Facts::from_value` reads them, and `build(facts, inputs, &passes)` runs a
-composition over them. `collect(cx, passes)` reads them from the application the
+`Facts::from_value` reads them, and `build(facts, inputs, &pipeline)` runs the
+pipeline over them. `collect(cx, pipeline)` reads them from the application the
 definition names, as the built-in does: a pre-exported snapshot
 (`inputs.snapshot`) is the extraction as it is, and a revision without the
 project, assembly or snapshot named has an empty one. `requires_trust`,
@@ -94,7 +94,7 @@ the built-in's (`service:`, `implementation:`, and `edge:` for relationships).
 
 ## Extending
 
-A team's conventions are passes of their own. Fernhollow, an invented company,
+A team's conventions are stages of its own. Fernhollow, an invented company,
 registers its message handlers by scanning an assembly, as Scrutor does, and
 each handler declares its module with `[Module("Billing")]`. Its
 `AddFernhollowClient<T>()` registers a typed client through a factory, which the

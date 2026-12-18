@@ -15,7 +15,7 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] finds the schema
 //! files and migrations and orders them, [`STAGE_DIALECT`] chooses the dialect, [`STAGE_APPLY`] applies each statement
-//! and [`STAGE_TABLES`] draws the tables. A team's conventions are passes of its own: a statement only it writes is a
+//! and [`STAGE_TABLES`] draws the tables. A team's conventions are stages of its own: a statement only it writes is a
 //! [`Handler`] it adds before [`STAGE_APPLY`]; what its comments or names mean is a stage after it that reads
 //! [`Database::schema`]. [`main`] runs a composition as an extractor. Nothing here executes SQL or connects to a
 //! database.
@@ -94,7 +94,7 @@ pub struct Database<'c> {
     pub layout: Option<Layout>,
     /// Files in a migration directory that don't run, each with why.
     pub ignored: Vec<(String, String)>,
-    /// The dialect, by [`STAGE_DIALECT`] unless an earlier stage or the files pass (from sqlc's `engine`) set it.
+    /// The dialect, by [`STAGE_DIALECT`] unless an earlier stage or the files stage (from sqlc's `engine`) set it.
     pub dialect: Option<Dialect>,
     /// How [`STAGE_DIALECT`] chose it, when it detected it.
     pub detection: Option<Detection>,
@@ -129,7 +129,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The dialect pass: `inputs.dialect`, else one already chosen, else the one the files' syntax shows.
+    /// The dialect stage: `inputs.dialect`, else one already chosen, else the one the files' syntax shows.
     pub fn choose_dialect(&mut self) -> Result<()> {
         if let Some(name) = self.cx.definition()["inputs"].get("dialect") {
             let name = input_text(name, "inputs.dialect")?;
@@ -152,7 +152,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The apply pass: each file's statements in order, each by the first [`Database::handlers`] that reads it, else
+    /// The apply stage: each file's statements in order, each by the first [`Database::handlers`] that reads it, else
     /// (unless [`ignorable`]) [`apply()`] by [`Database::rules`]. A statement neither reads is listed; a file whose text can't be tokenized
     /// (an unclosed string or comment) is a note, and the files after it are still applied.
     pub fn apply(&mut self) -> Result<()> {
@@ -201,7 +201,7 @@ impl<'c> Database<'c> {
             if !applies {
                 continue;
             }
-            // A handler sees every statement, those the default stages over included.
+            // A handler sees every statement, those the default passes over included.
             if self
                 .handlers
                 .iter()
@@ -216,7 +216,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The tables pass: each enum, table and view, its columns, keys, indexes and checks, and the foreign keys.
+    /// The tables stage: each enum, table and view, its columns, keys, indexes and checks, and the foreign keys.
     pub fn draw(&mut self) -> Result<()> {
         model::draw(&self.schema, EXTRACTOR, &mut self.emitter);
         Ok(())
@@ -304,7 +304,7 @@ impl<'c> Database<'c> {
     }
 }
 
-/// Which statements an apply pass over the files applies: all of them, or a declarative project's objects and then
+/// Which statements to apply: all of them, or a declarative project's objects and then
 /// the rest.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Phase {

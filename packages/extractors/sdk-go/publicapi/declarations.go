@@ -1,6 +1,6 @@
 package publicapi
 
-// The packages and declarations passes: which packages the API covers, and their exported package-level declarations.
+// The packages and declarations stages: which packages the API covers, and their exported package-level declarations.
 
 import (
 	"fmt"
@@ -32,7 +32,7 @@ func Importable(pkg *types.Package) bool {
 	return true
 }
 
-// Packages adds each matched package that covered reports as part of the API, in `go list` order: the packages pass.
+// Packages adds each matched package that covered reports as part of the API, in `go list` order: the packages stage.
 // The built-in's is Packages(Importable); a convention of which packages are published is Packages with a choice of
 // its own, in its place.
 func Packages(covered func(*types.Package) bool) Stage {
@@ -57,7 +57,7 @@ func PackageID(pkg *types.Package) string {
 }
 
 // Declarations adds each exported package-level constant, variable, function and type of each package the API covers:
-// the declarations pass.
+// the declarations stage.
 func Declarations() Stage {
 	return Stage{Name: StageDeclarations, Run: func(api *API) error {
 		for _, pkg := range api.Packages() {

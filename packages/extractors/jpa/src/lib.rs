@@ -7,7 +7,7 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] reads and parses
 //! the selected sources, [`STAGE_SCHEMA`] maps their annotations to tables with the [`Naming`] strategy, and
-//! [`STAGE_ENTITIES`] draws them. A team's conventions are passes of its own: its own physical naming strategy, as a
+//! [`STAGE_ENTITIES`] draws them. A team's conventions are stages of its own: its own physical naming strategy, as a
 //! `PhysicalNamingStrategy` of its own applies it, is a [`Naming`] set before [`STAGE_SCHEMA`]; a change to the tables
 //! mapped is a stage after it. [`main`] runs a composition as an extractor.
 //!
@@ -163,7 +163,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The files pass: the naming `inputs.naming` selects, and the Java and Kotlin sources `inputs.sources` selects
+    /// The files stage: the naming `inputs.naming` selects, and the Java and Kotlin sources `inputs.sources` selects
     /// (every one outside test sources by default) but those `inputs.exclude` matches, read and parsed.
     pub fn read_files(&mut self) -> Result<()> {
         let (cx, inputs) = (self.cx, &self.cx.definition()["inputs"]);
@@ -181,13 +181,13 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The schema pass: the sources' JPA mappings as tables, named by [`Database::naming`].
+    /// The schema stage: the sources' JPA mappings as tables, named by [`Database::naming`].
     pub fn map(&mut self) -> Result<()> {
         self.schema = schema(&self.sources, &self.naming);
         Ok(())
     }
 
-    /// The entities pass: each table, its columns, keys and indexes, the foreign keys between them, and the enums
+    /// The entities stage: each table, its columns, keys and indexes, the foreign keys between them, and the enums
     /// columns store.
     pub fn draw(&mut self) -> Result<()> {
         let (entities, relationships) = entities(&self.schema, &self.sources);

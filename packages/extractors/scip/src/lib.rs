@@ -9,7 +9,7 @@
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_INDEX`] reads or produces
 //! the index, [`STAGE_DOCUMENTS`] keeps the documents the revision has, [`STAGE_DEFINITIONS`] finds where each symbol is
 //! defined, [`STAGE_REFERENCES`] connects each file to the files whose definitions it refers to, and [`STAGE_GRAPH`]
-//! draws the files and their connections. A team's conventions are passes of its own: one after [`STAGE_DOCUMENTS`] can
+//! draws the files and their connections. A team's conventions are stages of its own: one after [`STAGE_DOCUMENTS`] can
 //! leave out its generated files; one after [`STAGE_GRAPH`] can group the files into its components. [`main`] runs a
 //! composition as an extractor.
 //!
@@ -284,7 +284,7 @@ impl<'c> Database<'c> {
         })
     }
 
-    /// The index pass: the index `inputs.index` names, or the one `inputs.indexer` writes (with trust). Exactly one of
+    /// The index stage: the index `inputs.index` names, or the one `inputs.indexer` writes (with trust). Exactly one of
     /// them must be set.
     pub fn read_index(&mut self) -> Result<()> {
         let (cx, root, files, definition) = (self.cx, self.cx.root(), self.cx.files()?, self.cx.definition());
@@ -318,7 +318,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The documents pass: each document's occurrences, by the file it is of. A committed index naming a file the
+    /// The documents stage: each document's occurrences, by the file it is of. A committed index naming a file the
     /// revision doesn't have is stale and fails; an indexer's is left out.
     pub fn read_documents(&mut self) -> Result<()> {
         let files: BTreeSet<_> = self.cx.files()?.iter().map(String::as_str).collect();
@@ -346,7 +346,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The definitions pass: the files that define each symbol that isn't local.
+    /// The definitions stage: the files that define each symbol that isn't local.
     pub fn find_definitions(&mut self) -> Result<()> {
         for (file, occurrences) in &self.documents {
             for occurrence in occurrences {
@@ -361,7 +361,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The references pass: each file's references to the definitions in other files, and how many name symbols no
+    /// The references stage: each file's references to the definitions in other files, and how many name symbols no
     /// indexed file defines.
     pub fn find_references(&mut self) -> Result<()> {
         let definition_roles = SymbolRole::Definition as i32 | SymbolRole::ForwardDefinition as i32;
@@ -395,7 +395,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The graph pass: each connected file, and its references to each other file.
+    /// The graph stage: each connected file, and its references to each other file.
     pub fn draw(&mut self) -> Result<()> {
         let participating: BTreeSet<&String> = self.connections.keys().flat_map(|(a, b)| [a, b]).collect();
         self.entities.extend(participating.into_iter().map(|file| {

@@ -1,6 +1,6 @@
 package requestflows
 
-// Sinks: where a request context leaves the module. A call into one of these
+// Sinks: where a request flow leaves the module. A call into one of these
 // packages is a call to storage or an outside service, and traversal stops
 // there. Each rule names the package (by import path prefix, so every major
 // version matches) and what it reaches.
@@ -24,7 +24,7 @@ const (
 // sqlSystem stands for the SQL database a module's drivers name (see sqlDrivers): one system, or a generic one.
 const sqlSystem = "SQL database"
 
-// outboundHTTP is the system of an HTTP client call whose host isn't a constant the context shows.
+// outboundHTTP is the system of an HTTP client call whose host isn't a constant the flow shows.
 const outboundHTTP = "Outbound HTTP"
 
 // sinkRule classifies calls into the packages under prefix.

@@ -93,7 +93,7 @@ func (r *routes) groupFunction(arg ast.Expr, made *alias) {
 	switch fn := unparen(arg).(type) {
 	case *ast.FuncLit:
 		if signature, ok := r.info.TypeOf(fn).(*types.Signature); ok && signature.Params().Len() > 0 {
-			cx(r.f.varAlias(signature.Params().At(0)), made)
+			flow(r.f.varAlias(signature.Params().At(0)), made)
 		}
 	case *ast.Ident, *ast.SelectorExpr:
 		var obj types.Object
@@ -104,7 +104,7 @@ func (r *routes) groupFunction(arg ast.Expr, made *alias) {
 		}
 		if callee, ok := obj.(*types.Func); ok && callee.Pkg() != nil && r.f.program.Matched[callee.Pkg().Path()] {
 			if signature := callee.Origin().Type().(*types.Signature); signature.Params().Len() > 0 {
-				cx(r.f.varAlias(signature.Params().At(0)), made)
+				flow(r.f.varAlias(signature.Params().At(0)), made)
 			}
 		}
 	}

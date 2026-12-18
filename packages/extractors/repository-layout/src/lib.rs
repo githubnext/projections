@@ -5,7 +5,7 @@
 //! The built-in is [`defaults`], a composition of named stages over [`Layout`]: [`STAGE_OPTIONS`] reads the
 //! definition's inputs and entity limit ([`Options`]), [`STAGE_FILES`] selects the files to map, each with its size
 //! ([`File`]), [`STAGE_LINES`] counts each text file's lines when `inputs.lines` asks ([`line_count`]), and
-//! [`STAGE_TREE`] draws the directories and files, each inside its parent. A team's conventions are passes of its own:
+//! [`STAGE_TREE`] draws the directories and files, each inside its parent. A team's conventions are stages of its own:
 //! one after [`STAGE_FILES`] can leave files out, and the directories only they were in aren't drawn; one before
 //! [`STAGE_TREE`] can add to what each file's entity shows ([`File::data`]). [`main`] runs a composition as an
 //! extractor.

@@ -49,7 +49,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     if include.is_empty() { under(".", &["**/*.tf"]) } else { include }
 }
 
-/// The default composition of the `terraform-configuration` library's passes.
+/// The default pipeline of the `terraform-configuration` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

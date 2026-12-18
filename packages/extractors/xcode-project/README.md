@@ -87,7 +87,7 @@ an extension adds use an ID prefix of its own, never the built-in's (`xcode:`,
 
 ## Extending
 
-A team's conventions are passes of its own. These leave out test bundles, name
+A team's conventions are stages of its own. These leave out test bundles, name
 the feature each `<Feature>Kit` framework implements, and mark the team's own
 Swift packages, local or published under its organization, internal:
 

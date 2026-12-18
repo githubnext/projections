@@ -51,7 +51,7 @@ pub fn api_only(application: &str) -> bool {
     })
 }
 
-/// One application's routes file, as the files pass reads it.
+/// One application's routes file, as the files stage reads it.
 pub struct RoutesFile {
     /// The application's root directory, `""` or ending in `/`.
     pub root: String,
@@ -153,7 +153,7 @@ impl<'c> Routing<'c> {
         Ok(inflections)
     }
 
-    /// The files pass: each application's routes file, its inflections and whether it is API-only.
+    /// The files stage: each application's routes file, its inflections and whether it is API-only.
     pub fn read_files(&mut self) -> Result<()> {
         for path in self.routes_files()? {
             let root = application_root(&path).unwrap_or_default().to_owned();
@@ -173,7 +173,7 @@ impl<'c> Routing<'c> {
         Ok(())
     }
 
-    /// The evaluate pass: each routes file evaluated with the DSL, reading the files it draws from the revision.
+    /// The evaluate stage: each routes file evaluated with the DSL, reading the files it draws from the revision.
     pub fn evaluate(&mut self) -> Result<()> {
         let read = |path: &str| self.read(path);
         let mut evaluated = Vec::new();
@@ -197,7 +197,7 @@ impl<'c> Routing<'c> {
         Ok(())
     }
 
-    /// The entities pass: each application's constrained scopes, routes and unresolved declarations.
+    /// The entities stage: each application's constrained scopes, routes and unresolved declarations.
     pub fn draw(&mut self) -> Result<()> {
         for (file, evaluated) in self.files.iter().zip(&self.evaluated) {
             let app = file.root.trim_end_matches('/');

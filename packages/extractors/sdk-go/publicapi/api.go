@@ -98,10 +98,10 @@ func (a *API) Add(d *Declaration) error {
 // Declaration is the declaration with the ID id, or nil.
 func (a *API) Declaration(id string) *Declaration { return a.byID[id] }
 
-// Declarations are the declarations, in the order passes added them.
+// Declarations are the declarations, in the order stages added them.
 func (a *API) Declarations() []*Declaration { return slices.Clone(a.declarations) }
 
-// Packages are the declarations of the packages the API covers, in the order passes added them.
+// Packages are the declarations of the packages the API covers, in the order stages added them.
 func (a *API) Packages() []*Declaration {
 	var packages []*Declaration
 	for _, d := range a.declarations {

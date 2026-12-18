@@ -151,7 +151,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The files pass: the schema files `inputs.schema` or `inputs.schemas` names (a folder's `.prisma` files,
+    /// The files stage: the schema files `inputs.schema` or `inputs.schemas` names (a folder's `.prisma` files,
     /// nested ones included), or every `.prisma` file, read.
     pub fn read_files(&mut self) -> Result<()> {
         let (cx, files) = (self.cx, self.cx.files()?);
@@ -165,19 +165,19 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The parse pass: each schema file's blocks, with their documentation comments.
+    /// The parse stage: each schema file's blocks, with their documentation comments.
     pub fn parse(&mut self) -> Result<()> {
         self.files = parsed(&self.sources)?;
         Ok(())
     }
 
-    /// The resolve pass: the files' blocks as one validated data model.
+    /// The resolve stage: the files' blocks as one validated data model.
     pub fn resolve(&mut self) -> Result<()> {
         self.schema = resolve(&self.files)?;
         Ok(())
     }
 
-    /// The entities pass: each table and view, its columns, keys and indexes, the relations between them, and the
+    /// The entities stage: each table and view, its columns, keys and indexes, the relations between them, and the
     /// enums.
     pub fn draw(&mut self) -> Result<()> {
         let paths: Vec<String> = self.sources.iter().map(|(path, _)| path.clone()).collect();

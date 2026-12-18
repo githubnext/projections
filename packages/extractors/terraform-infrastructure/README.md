@@ -41,7 +41,7 @@ contains variable values.
 The built-in is composable: it is the default composition of the public
 [`terraform-plan`](../terraform-plan/README.md) library's stages, and this crate
 only describes it. A team's own conventions, such as the tags that say who owns
-a resource, are passes it adds in a small custom extractor; see
+a resource, are stages it adds in a small custom extractor; see
 [Extending](#extending).
 
 ## Before and after

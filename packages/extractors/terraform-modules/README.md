@@ -36,7 +36,7 @@ No input needs `--trust`.
 The built-in is composable: it is the default composition of the public
 [`terraform-configuration`](../terraform-configuration/README.md) library's
 stages, and this crate only describes it. A team's own conventions, such as the
-names its secrets go by, are passes it adds in a small custom extractor; see
+names its secrets go by, are stages it adds in a small custom extractor; see
 [Extending](#extending).
 
 ## What is extracted

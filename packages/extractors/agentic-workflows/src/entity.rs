@@ -6,7 +6,7 @@ use crate::workflow::Workflow;
 use serde_json::{Map, Value, json};
 
 impl Workflow {
-    /// Its entity: `workflow:<path>`, with everything the passes read as data. One whose front matter can't be read
+    /// Its entity: `workflow:<path>`, with everything the stages read as data. One whose front matter can't be read
     /// shows only its path, its findings and its group.
     pub fn entity(&self) -> Value {
         let path = self.path.as_str();

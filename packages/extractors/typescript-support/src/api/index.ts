@@ -1,6 +1,6 @@
 // The TypeScript loader and the public API facts typescript-public-api reads, which
 // `@githubnext/projections-sdk/extractors/typescript-public-api` (packages/sdk/src/extractors/typescript-public-api)
-// composes into its passes and publishes. Internal: the SDK bundles it.
+// composes into its stages and publishes. Internal: the SDK bundles it.
 export {selectTypeScript} from '../compiler.js'
 export {ExtractorFailure, failureOf} from '../report.js'
 export type {Diagnostic, Warned} from '../report.js'

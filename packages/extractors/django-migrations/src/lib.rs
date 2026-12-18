@@ -55,7 +55,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     apps.iter().flat_map(|app| under(app, &["migrations"])).collect()
 }
 
-/// The default composition of the `django` library's passes.
+/// The default pipeline of the `django` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

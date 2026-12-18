@@ -271,7 +271,7 @@ fn a_single_url_ignores_tabs_and_line_breaks_in_its_scheme() {
 }
 
 #[test]
-fn what_a_template_element_holds_never_stages_for_a_url_s_own() {
+fn what_a_template_element_holds_never_passes_for_a_url_s_own() {
     // A `/` in the user's interpolation doesn't end the authority before its password.
     assert_eq!(
         template_value_without_credentials(r#"https://${split("/", var.u)[0]}:dummy pass@example.test/x"#),
@@ -304,7 +304,7 @@ fn a_single_url_s_query_is_data() {
 }
 
 #[test]
-fn a_password_s_colon_never_stages_for_a_port_before_a_backslash_path() {
+fn a_password_s_colon_never_passes_for_a_port_before_a_backslash_path() {
     assert_eq!(
         url_without_credentials(r"https://user:pw@example.test\repo\a@b"),
         r"https://example.test\repo\a@b"

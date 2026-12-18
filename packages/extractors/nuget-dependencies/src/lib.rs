@@ -57,7 +57,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     named_or(inputs, &["assetsPaths"], hints)
 }
 
-/// The default composition of the `nuget` library's passes.
+/// The default pipeline of the `nuget` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

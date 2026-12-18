@@ -89,7 +89,7 @@ The built-in's tier 1 and 2 conventions (`inputs.conventions`; see the
 builds a stage, `conventions::tag(key, on, tag)` for a documentation tag and
 `conventions::hook(key, on, source)` for a CEL hook, which a custom extractor
 composes as it would its own. The `conventions` stage runs a definition's. The
-extension conformance test checks each against the hand-written pass it stands
+extension conformance test checks each against the hand-written stage it stands
 for.
 
 ## Extending

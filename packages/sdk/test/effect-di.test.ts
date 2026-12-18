@@ -218,7 +218,7 @@ test('concurrent projects use their own compiler, program and explicitly selecte
       await mkdir(directory, {recursive: true})
       await writeFile(path.join(directory, 'package.json'), JSON.stringify({name: 'typescript', version: '5.9.3', main: 'index.cjs'}))
       // Separate compiler objects backed by the installed API. Mark programs at creation, not after analysis, so
-      // using another project's selected compiler while awaiting source loading cannot stage unnoticed.
+      // using another project's selected compiler while awaiting source loading cannot pass unnoticed.
       await writeFile(
         path.join(directory, 'index.cjs'),
         `const ts = require(${JSON.stringify(actualCompiler)})

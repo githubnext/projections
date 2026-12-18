@@ -9,7 +9,7 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over an [`AppModel`]: [`STAGE_HOSTS`] finds the
 //! AppHosts and what they read, [`STAGE_EVALUATE`] evaluates their source with [`AppModel::kinds`], and [`STAGE_GRAPH`]
-//! draws them. A team's conventions are passes of its own: the methods of its own integration packages are kinds it
+//! draws them. A team's conventions are stages of its own: the methods of its own integration packages are kinds it
 //! defines before [`STAGE_EVALUATE`], and a stage after it changes the resources read. [`main`] runs a composition as an
 //! extractor.
 

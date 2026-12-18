@@ -44,7 +44,7 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   is a dotted identifier, a stub standing in for its module, outside the
   subpackages setuptools doesn't ship.
 - `src/interpreter.rs` resolves the interpreter through `PATH` and links, and
-  refuses or stages over one inside the repository.
+  refuses or passes over one inside the repository.
 - `src/requires.rs` reads the Python the project requires (`requires-python`,
   else Poetry's `python`, `setup.cfg` or `setup.py`'s `python_requires`) and
   tells whether an interpreter is older than its lowest bound. A parse failure
@@ -83,12 +83,12 @@ files hold on Python 3.9 and 3.14 alike).
 `Pipeline` puts a stage of a team's own `before` or `after` a named one,
 `replace`s one or runs `without` one; a composition naming a stage it lacks, or
 with two stages of one name, fails, listing the stages it has.
-`extract(cx, passes)` runs a composition and writes the extraction,
-`main(passes)` runs it as an extractor process.
+`extract(cx, pipeline)` runs the pipeline and writes the extraction,
+`main(pipeline)` runs it as an extractor process.
 
 ## Extending
 
-A team's conventions are passes. One after `modules` changes what is parsed: it
+A team's conventions are stages. One after `modules` changes what is parsed: it
 removes modules from `Api::modules`, or adds generated ones. A module removed is
 left out of the API entirely (`Api::excluded`): what another module imports from
 it, and re-exports, isn't a declaration either, rather than a re-export of an

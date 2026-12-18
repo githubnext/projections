@@ -1,4 +1,4 @@
-//! The `repository-map` built-in: [`projections_extractor_repository_layout`]'s default composition of passes, which a
+//! The `repository-map` built-in: [`projections_extractor_repository_layout`]'s default pipeline of stages, which a
 //! team composes its own conventions on top of (see that library).
 
 use anyhow::Result;

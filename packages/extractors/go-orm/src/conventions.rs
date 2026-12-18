@@ -74,7 +74,7 @@ pub fn table_hook(source: &str) -> Result<Stage, Problems> {
     Rule::hook(source, &Environment::new()).map(tables)
 }
 
-/// The conventions pass of the default composition: the definition's table naming rule, read again and applied.
+/// The conventions stage of the default pipeline: the definition's table naming rule, read again and applied.
 pub(crate) fn run(database: &mut Database) -> Result<()> {
     let rule = read(&database.cx.definition()["inputs"]).map_err(|problems| anyhow!("{problems}"))?;
     match rule {

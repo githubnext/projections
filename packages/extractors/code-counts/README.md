@@ -80,7 +80,7 @@ never the built-in's (`language:`).
 
 ## Extending
 
-A team's conventions are passes of its own. This one leaves out the team's
+A team's conventions are stages of its own. This one leaves out the team's
 third-party sources, copied in under `third_party/`, after `files`, and after
 `languages` counts each language's generated files and code (which the team's
 generators mark with `.gen` before the extension) separately, as its tests are:

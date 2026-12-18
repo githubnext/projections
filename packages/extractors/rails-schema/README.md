@@ -41,7 +41,7 @@ description: A Rails application's db/schema.rb or db/structure.sql as a databas
 The built-in is composable: it is the default composition of the public
 [`active-record`](../active-record/README.md) library's stages, and this crate
 only describes it. A gem's or a team's own schema statements, and the foreign
-keys a team's naming implies, are passes it adds in a small custom extractor;
+keys a team's naming implies, are stages it adds in a small custom extractor;
 see [Extending](#extending).
 
 ## How schemas are read

@@ -11,7 +11,7 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] finds the apps and
 //! reads their migrations, [`STAGE_MIGRATIONS`] parses and orders them, [`STAGE_STATE`] replays their operations with
-//! [`Database::operations`], and [`STAGE_ENTITIES`] draws the tables. A team's conventions are passes of its own: an
+//! [`Database::operations`], and [`STAGE_ENTITIES`] draws the tables. A team's conventions are stages of its own: an
 //! operation class of its own or another library's is an [`Operation`] it defines before [`STAGE_STATE`], which can
 //! replay the Django operations it stands for ([`Op::expand`]). [`main`] runs a composition as an extractor.
 //!
@@ -311,7 +311,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The files pass: the options `inputs` give, and the apps `inputs.apps` selects (every app by default) but those
+    /// The files stage: the options `inputs` give, and the apps `inputs.apps` selects (every app by default) but those
     /// `inputs.exclude` leaves out, each with its label and its migration modules.
     pub fn read_files(&mut self) -> Result<()> {
         let cx = self.cx;
@@ -353,7 +353,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The migrations pass: each app's migrations parsed, their operations with every name resolved, in the order
+    /// The migrations stage: each app's migrations parsed, their operations with every name resolved, in the order
     /// their dependencies apply them. Two apps with one label fail.
     pub fn read_migrations(&mut self) -> Result<()> {
         let options = &self.options;
@@ -386,7 +386,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The state pass: each migration's operations replayed, in order, with [`Database::operations`].
+    /// The state stage: each migration's operations replayed, in order, with [`Database::operations`].
     pub fn replay(&mut self) -> Result<()> {
         let options = &self.options;
         let swappable = |setting: &str| options.swappable(setting);
@@ -398,7 +398,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The entities pass: each table, its columns, keys, indexes and constraints, and the keys between them, with the
+    /// The entities stage: each table, its columns, keys, indexes and constraints, and the keys between them, with the
     /// column types of `inputs.backend`.
     pub fn draw(&mut self) -> Result<()> {
         let options = &self.options;

@@ -15,7 +15,7 @@ The user guide is
 The built-in is composable: it is the default composition of the public
 [`bundler`](../bundler/README.md) library's stages, and this crate only
 describes it. A team's own gem conventions (its private gem server, who owns
-each gem) are passes it adds in a small custom extractor; see
+each gem) are stages it adds in a small custom extractor; see
 [Extending](#extending).
 
 ## Inputs

@@ -3,7 +3,7 @@
 //! the example the README's "Extending" section shows.
 //!
 //! It is also the equivalence test of the built-in's conventions (docs/contracts/conventions.md): each convention in a
-//! definition gives the same extraction as the hand-written pass it stands for, and as the stage the library exports
+//! definition gives the same extraction as the hand-written stage it stands for, and as the stage the library exports
 //! for it.
 
 use projections_extractor_prisma::{Pipeline, STAGE_ENTITIES, Stage, column_id, conventions as convention, defaults, extract, table_id};
@@ -196,7 +196,7 @@ fn marks(name: &str, key: &'static str, values: impl Fn(&projections_extractor_p
     })
 }
 
-/// The tier 1 conventions the README's Extending pass hand-writes, as a definition's data.
+/// The tier 1 conventions the README's Extending stage hand-writes, as a definition's data.
 fn tag_conventions() -> Value {
     json!({"conventions": {"fields": {
         "pii": {"on": ["column"], "tag": "pii"},
@@ -293,7 +293,7 @@ fn a_hook_sees_the_entity_as_the_built_in_drew_it_whatever_other_conventions_add
     );
     let customer = &declared["table:/Customer"]["data"];
     assert_eq!(customer["first"], customer["second"]);
-    // Composed as separate passes, too.
+    // Composed as separate stages, too.
     let composed = defaults().after(
         STAGE_ENTITIES,
         [

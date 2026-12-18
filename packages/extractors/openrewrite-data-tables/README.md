@@ -18,7 +18,7 @@ for how to produce the tables and configure the projection.
 The built-in is composable: it is the default composition of the public
 [`openrewrite`](../openrewrite/README.md) library's stages, and this crate only
 describes it. The data tables a team's own recipes export, which the built-in
-ignores, are passes it adds in a small custom extractor; see
+ignores, are stages it adds in a small custom extractor; see
 [Extending](#extending).
 
 ## Inputs

@@ -11,7 +11,7 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] finds the schema
 //! files and the inflections, [`STAGE_SCHEMAS`] reads them with [`Database::dsl`], and [`STAGE_ENTITIES`] draws them. A
-//! team's conventions are passes of its own: a gem's or its own schema statements are declarations it defines before
+//! team's conventions are stages of its own: a gem's or its own schema statements are declarations it defines before
 //! [`STAGE_SCHEMAS`]; the foreign keys its naming implies are keys it adds after it. [`main`] runs a composition as an
 //! extractor.
 //!
@@ -283,7 +283,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The files pass: the schema files `inputs.schema` or `inputs.schemas` names, or the one application's own, and
+    /// The files stage: the schema files `inputs.schema` or `inputs.schemas` names, or the one application's own, and
     /// the inflections its initializer (or `inputs.inflections`) declares.
     pub fn read_files(&mut self) -> Result<()> {
         let (cx, files, definition) = (self.cx, self.cx.files()?, self.cx.definition());
@@ -300,7 +300,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The schemas pass: each schema file's declarations, `db/schema.rb`'s read with [`Database::dsl`].
+    /// The schemas stage: each schema file's declarations, `db/schema.rb`'s read with [`Database::dsl`].
     pub fn read_schemas(&mut self) -> Result<()> {
         for (path, source) in &self.sources {
             self.schemas.push(read_schema(path, source, &self.inflections, &self.dsl)?);
@@ -308,7 +308,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The entities pass: each table and view, its columns, keys and indexes, the foreign keys between them, and the
+    /// The entities stage: each table and view, its columns, keys and indexes, the foreign keys between them, and the
     /// enums.
     pub fn draw(&mut self) -> Result<()> {
         let (entities, relationships) = extraction(&sources(&self.sources, &self.schemas))?;

@@ -11,7 +11,7 @@
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] reads the Go
 //! sources and modules, [`STAGE_MODELS`] resolves the registered models into tables, [`STAGE_CONVENTIONS`] applies the
 //! definition's [`conventions`] (a table naming rule, as data or a CEL hook) and [`STAGE_ENTITIES`] draws them. Beyond
-//! what a convention says, a team's conventions are passes of its own: a naming strategy of its own renames the tables
+//! what a convention says, a team's conventions are stages of its own: a naming strategy of its own renames the tables
 //! the ORM named ([`Model::named`] says which a `TableName()` named) after [`STAGE_MODELS`], with the ORMs' own naming
 //! ([`gorm_name`], [`plural`], [`Mapper`]) at hand. [`main`] runs a composition as an extractor.
 //!
@@ -137,7 +137,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The files pass: the Go sources `inputs.paths` selects (every application source by default) but those
+    /// The files stage: the Go sources `inputs.paths` selects (every application source by default) but those
     /// `inputs.exclude` names, and the modules `go.mod` files declare. A revision that registers no models has no
     /// schema.
     pub fn read_files(&mut self) -> Result<()> {
@@ -196,7 +196,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The models pass: each registered model, resolved through its file's imports, as a table named by its
+    /// The models stage: each registered model, resolved through its file's imports, as a table named by its
     /// `TableName()` or its ORM's naming.
     pub fn resolve_models(&mut self) -> Result<()> {
         let found = model::models(&self.sources, &self.modules);
@@ -205,7 +205,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The entities pass: each table, its columns, keys and indexes, and the foreign keys between them.
+    /// The entities stage: each table, its columns, keys and indexes, and the foreign keys between them.
     pub fn draw(&mut self) -> Result<()> {
         let (entities, relationships) = build::extraction(&self.models, self.infer);
         self.entities.extend(entities);

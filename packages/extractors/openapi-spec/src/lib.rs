@@ -58,7 +58,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     named_or(inputs, &["document"], under(".", descriptor().detects))
 }
 
-/// The default composition of the `openapi` library's passes, keeping the `x-` extensions `inputs.extensions` names.
+/// The default pipeline of the `openapi` library's stages, keeping the `x-` extensions `inputs.extensions` names.
 pub fn collect(cx: &Context) -> Result<Value> {
     compose(cx, |options| defaults(&options.extensions))
 }

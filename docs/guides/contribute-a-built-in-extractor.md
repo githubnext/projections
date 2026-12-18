@@ -146,7 +146,7 @@ For a contributor, that means:
 
 - **Code must work from your first pull request.** The built-in is a thin
   composition of a public, typed library, and a team adds a convention with a
-  small pass on top: no forking, patching, swapping a helper or setting an
+  small stage on top: no forking, patching, swapping a helper or setting an
   environment variable. `npm run check:built-ins` enforces it (see
   [the anatomy](#the-library-and-its-stages) below).
 - **An input is only sugar over a stage.** Add inputs for the common cases, but
@@ -169,7 +169,7 @@ Every built-in's entry is a Rust crate under `packages/extractors/`. Look at
 | Path | Holds |
 |---|---|
 | `packages/extractors/<id>/` | The built-in itself, crate `projections-extractor-<id>`: `src/lib.rs` (its descriptor, trust rule, relevance and `collect`), `README.md` and `tests/` with `tests/fixtures/` |
-| Its public library | The reader (the code that reads the source), the typed model it returns, the named stages and the default composition, with an extension conformance test: a Rust crate under `packages/extractors/<library>/` (with `tests/extend.rs`), a Go package in the [Go SDK module](../../packages/extractors/sdk-go/README.md), or an export of `@githubnext/projections-sdk` |
+| Its public library | The reader (the code that reads the source), the typed model it returns, the named stages and the default pipeline, with an extension conformance test: a Rust crate under `packages/extractors/<library>/` (with `tests/extend.rs`), a Go package in the [Go SDK module](../../packages/extractors/sdk-go/README.md), or an export of `@githubnext/projections-sdk` |
 | `packages/extractors/<id>/helper/`, or a shared `*-support` crate | A program in the ecosystem's language, when the source of truth is the ecosystem's runtime |
 | `.built-ins/extractors/<id>.yaml` | Its declaration: library, entry, composition and conformance test |
 
@@ -212,7 +212,7 @@ has the full checklist. In short:
   They never decide which of those facts the extraction includes.
 - Each step that shapes the extraction is a named stage, so an extension can put
   its own before or after it, or replace it.
-- The built-in is the library's default composition, for example
+- The built-in is the library's default pipeline, for example
   `collect(cx, defaults())` in `sql-schema/src/lib.rs`.
 - A conformance test composes a sample convention on top of the default
   composition through the library alone (`sql-ddl/tests/extend.rs`).
@@ -486,10 +486,10 @@ A pull request that adds a built-in extractor merges when it has:
 - [ ] A Rust entry crate and a public, typed library (a Rust crate, a Go SDK
       package or an SDK export), with a helper in the ecosystem's language only
       where its runtime is the source of truth.
-- [ ] A design made of public parts: named stages, a default composition, a
+- [ ] A design made of public parts: named stages, a default pipeline, a
       conformance test, an `## Extending` README section and its `.built-ins/`
       declaration (`npm run check:built-ins` passes).
-- [ ] Inputs that are sugar over passes, each with a description and default.
+- [ ] Inputs that are sugar over stages, each with a description and default.
 - [ ] An existing domain schema, or a new one agreed in an issue first.
 - [ ] Stable, prefixed IDs; `previousIds` only for declared renames.
 - [ ] A truthful descriptor: trust, access, determinism, detection, relevance
@@ -512,7 +512,7 @@ A pull request that adds a built-in extractor merges when it has:
   [Rust](../reference/extractor-sdk.md) and
   [Go](../reference/go-extractor-sdk.md) extractor SDK references
 - [Built-ins from public parts](../design/built-ins-from-public-parts.md) and
-  the [extractor pass contract](../design/extractor-stages.md)
+  the [extractor stage contract](../design/extractor-stages.md)
 - [The extractor request contract](../contracts/extractors.md)
 - [The built-ins](../builtins/README.md)
 - [Contributing](../../CONTRIBUTING.md)

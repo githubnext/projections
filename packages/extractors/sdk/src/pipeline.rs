@@ -60,7 +60,7 @@ impl<T> State for Plain<T> {
 /// How a stage runs over the state, whatever it borrows.
 type Run<S> = dyn for<'c> Fn(&mut <S as State>::At<'c>) -> Result<()>;
 
-/// One named step of a composition.
+/// One named step of a pipeline.
 pub struct Stage<S: State> {
     pub name: String,
     run: Box<Run<S>>,
@@ -85,7 +85,7 @@ impl<S: State> Stage<S> {
     }
 }
 
-/// An ordered composition. Its stages are public, so a library can build one from a list; [`Pipeline::check`] still
+/// An ordered list of stages that share a context. Its stages are public; [`Pipeline::check`] still
 /// finds two stages with one name among them.
 pub struct Pipeline<S: State>(pub Vec<Stage<S>>);
 

@@ -31,7 +31,7 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   `.k8s.io` group isn't.
 - `object_id` gives the ID of an object's resource.
 - `values` gives an object's fields by path, with its secrets replaced.
-- `extract(manifests, namespace, passes)` runs a composition over manifests'
+- `extract(manifests, namespace, pipeline)` runs the pipeline over manifests'
   text, and `collect(cx, compose)` over those the definition selects at the
   examined revision, as the built-in does.
 
@@ -60,7 +60,7 @@ with its relationships, and with what it contains when it is a namespace.
 
 ## Extending
 
-A team's conventions are passes of their own. This one reads an owner annotation
+A team's conventions are stages of its own. This one reads an owner annotation
 as a field, and refers a custom resource to the Secret it creates:
 
 ```rust

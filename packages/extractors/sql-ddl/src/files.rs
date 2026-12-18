@@ -102,7 +102,7 @@ fn ssdt(files: &[String], directory: &str) -> Vec<String> {
 /// sqlc's configuration files, whose `schema` and `engine` say where the schema is and its dialect.
 const SQLC: [&str; 3] = ["sqlc.yaml", "sqlc.yml", "sqlc.json"];
 
-/// What the files pass looks for without inputs, anchoring the subject.
+/// What the files stage looks for without inputs, anchoring the subject.
 pub const DISCOVERED: [&str; 7] = [
     "**/*.sqlproj",
     "**/schema.sql",
@@ -205,7 +205,7 @@ fn sqlc(cx: &Context, path: &str) -> Result<(Vec<String>, Option<Dialect>)> {
 }
 
 impl Database<'_> {
-    /// The files pass: `inputs.schema` (files or globs) and `inputs.migrations` (directories); else what sqlc's
+    /// The files stage: `inputs.schema` (files or globs) and `inputs.migrations` (directories); else what sqlc's
     /// configuration names; else an SSDT project's files; else the one migration directory, or the one `schema.sql`,
     /// outside test and vendored directories. Each group of migrations is ordered by `inputs.layout`, or the layout its
     /// files show.

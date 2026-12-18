@@ -3,7 +3,7 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over [`Results`]: [`STAGE_COMMANDS`] reads the commands
 //! the definition names ([`Command`]), [`STAGE_RUN`] runs each in order, once the invocation is trusted, and checks what
-//! it prints ([`Captured`]), and [`STAGE_ENTITIES`] draws an entity for each output. A team's conventions are passes of
+//! it prints ([`Captured`]), and [`STAGE_ENTITIES`] draws an entity for each output. A team's conventions are stages of
 //! its own: one after [`STAGE_COMMANDS`] can add, leave out or change commands, and one after [`STAGE_RUN`] can change
 //! what an output's text is ([`Captured::text`]) or add to what its entity shows ([`Captured::data`]). [`main`] runs a
 //! composition as an extractor.

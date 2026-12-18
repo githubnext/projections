@@ -6,7 +6,7 @@
 //! The built-in is [`defaults`], a composition of named stages over [`Catalog`]: [`STAGE_OPTIONS`] reads the
 //! definition's inputs ([`Options`]), [`STAGE_FILES`] selects the documents to read, [`STAGE_DOCUMENTS`] reads each one
 //! in turn ([`Document`]) with its scenarios ([`Scenario`]), their extractions and comparisons ([`Content`]), and
-//! [`STAGE_ENTITIES`] draws each document and the scenarios it lists. A team's conventions are passes of its own: one
+//! [`STAGE_ENTITIES`] draws each document and the scenarios it lists. A team's conventions are stages of its own: one
 //! after [`STAGE_FILES`] can leave documents out, and one after [`STAGE_DOCUMENTS`] can leave scenarios out or add to what
 //! each scenario's or document's entity shows ([`Scenario::data`], [`Document::data`]). [`main`] runs a composition as
 //! an extractor.

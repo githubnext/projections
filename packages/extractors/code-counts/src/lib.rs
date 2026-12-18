@@ -5,7 +5,7 @@
 //! The built-in is [`defaults`], a composition of named stages over [`Statistics`]: [`STAGE_OPTIONS`] reads the
 //! definition's inputs ([`Options`]), [`STAGE_FILES`] selects the files to count and the language of each ([`File`]),
 //! [`STAGE_COUNTS`] reads and counts each one ([`Counted`]), [`STAGE_LANGUAGES`] adds each file's counts to its
-//! language's ([`Tally`]) and [`STAGE_ENTITIES`] draws an entity for each language. A team's conventions are passes of
+//! language's ([`Tally`]) and [`STAGE_ENTITIES`] draws an entity for each language. A team's conventions are stages of
 //! its own: one after [`STAGE_FILES`] can leave files out or classify them as tests ([`File::test`]), one after
 //! [`STAGE_COUNTS`] can count a file toward another group ([`Counted::language`]), and one after [`STAGE_LANGUAGES`] can
 //! add to what each language's entity shows ([`Tally::data`]). [`main`] runs a composition as an extractor.

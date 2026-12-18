@@ -85,7 +85,7 @@ fn support() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../dotnet-support")
 }
 
-/// What the helper reads for `dotnet-di`: the facts its passes draw from.
+/// What the helper reads for `dotnet-di`: the facts its stages draw from.
 const FACTS: Contract = Contract {
     id: "dotnet-di",
     schema: "architecture/v0",

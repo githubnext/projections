@@ -36,7 +36,7 @@ The built-in is composable: it is the default composition of the public
 [`prisma`](../prisma/README.md) library's stages, and this crate only describes
 it. A team's conventions, written in documentation comments such as `/// @pii`,
 are data in its definition ([Conventions](#conventions)) or, beyond what data
-and hooks can say, passes it adds in a small custom extractor
+and hooks can say, stages it adds in a small custom extractor
 ([Extending](#extending)).
 
 ## How schemas are read

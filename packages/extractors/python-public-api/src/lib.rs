@@ -1,5 +1,5 @@
-//! A Python package's public API, read statically: the default composition of the
-//! [`projections_extractor_python_api`] library's passes. No code of the examined repository runs, so it needs no
+//! A Python package's public API, read statically: the default pipeline of the
+//! [`projections_extractor_python_api`] library's stages. No code of the examined repository runs, so it needs no
 //! `--trust`.
 
 use anyhow::Result;

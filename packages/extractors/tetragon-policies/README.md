@@ -49,7 +49,7 @@ Kustomize plugins execute code, which is why both need `--trust`.
 The built-in is composable: it is the default composition of the public
 [`tetragon`](../tetragon/README.md) library's stages, and this crate only
 describes it. What a team's annotations say about its policies, and the workload
-resources its platform runs services as, are passes it adds in a small custom
+resources its platform runs services as, are stages it adds in a small custom
 extractor; see [Extending](#extending).
 
 ## What it reads

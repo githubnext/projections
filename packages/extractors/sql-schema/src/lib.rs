@@ -1,4 +1,4 @@
-//! The `sql-schema` built-in: [`projections_extractor_sql_ddl`]'s default composition of passes, which a team composes
+//! The `sql-schema` built-in: [`projections_extractor_sql_ddl`]'s default pipeline of stages, which a team composes
 //! its own schema conventions on top of (see that library).
 
 use anyhow::Result;

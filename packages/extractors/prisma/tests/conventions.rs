@@ -121,7 +121,7 @@ fn an_extractions_hooks_share_one_budget_whether_declared_or_composed() {
         let definition = json!({"id": "database", "extractor": "prisma-schema", "inputs": {}});
         testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap())
     };
-    // A stage before the conventions spends the budget: every hook after it fails, the exported pass's too.
+    // A stage before the conventions spends the budget: every hook after it fails, the exported stage's too.
     let spend = Stage::new("spend", |database: &mut Database| {
         database.budget = Meter::new(0);
         Ok(())

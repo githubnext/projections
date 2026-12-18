@@ -22,7 +22,7 @@ const Ecosystem = "go"
 // AnalysisText says what the built-in reads, as its metadata.analysis.
 const AnalysisText = "`go/types` exported package-level declarations, method sets and selectable fields of importable packages"
 
-// Run runs passes over analysis, whose module is in options.Module below root (the directory evidence is relative to),
+// Run runs a pipeline over analysis, whose module is in options.Module below root (the directory evidence is relative to),
 // and returns the extraction: a `package`, `constant`, `variable`, `function`, `type`, `method` or `field` entity for
 // each declaration, a `contains` relationship from each to its parent, and metadata naming the ecosystem and the
 // analysis. An Analysis serves one Run.
@@ -47,7 +47,7 @@ func Run(analysis *Analysis, root string, options Options, stages Pipeline) (ext
 	return api.extraction(), nil
 }
 
-// run runs pass, its failure (or panic) an error naming it.
+// run runs stage, its failure (or panic) an error naming it.
 func (a *API) run(stage Stage) (err error) {
 	if stage.Run == nil {
 		return fmt.Errorf("stage %q has no Run function", stage.Name)

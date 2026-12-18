@@ -55,7 +55,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     named_or(inputs, &["paths"], under(".", &["**/*.go"]))
 }
 
-/// The default composition of the `go-orm` library's passes.
+/// The default pipeline of the `go-orm` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

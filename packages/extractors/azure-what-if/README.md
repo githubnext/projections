@@ -16,7 +16,7 @@ presented by the `infrastructure` presentation of the
 The built-in is composable: it is the default composition of the public
 [`arm`](../arm/README.md) library's stages, and this crate only describes it.
 The references a team's tags or naming imply, and the names it gives secrets,
-are passes it adds in a small custom extractor; see [Extending](#extending).
+are stages it adds in a small custom extractor; see [Extending](#extending).
 
 ## Inputs
 

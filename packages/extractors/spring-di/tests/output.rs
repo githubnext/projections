@@ -349,14 +349,14 @@ fn native_case(name: &str, overlays: &[&str], inputs: Value) {
 }
 
 /// The native case whose bean model, as the helper writes it, is pinned beside its extraction (`<name>.model.json`),
-/// so the passes' drawing of it is checked without a JDK.
+/// so the stages' drawing of it is checked without a JDK.
 const MODELED: &str = "gradle";
 
 fn pretty(value: &Value) -> String {
     format!("{}\n", serde_json::to_string_pretty(value).unwrap())
 }
 
-/// The default passes draw the pinned bean model of the fixture application as the built-in drew it, byte for byte.
+/// The default stages draw the pinned bean model of the fixture application as the built-in drew it, byte for byte.
 #[test]
 fn the_default_stages_draw_the_pinned_bean_model() {
     let model: Model = serde_json::from_str(&fs::read_to_string(goldens().join(format!("{MODELED}.model.json"))).unwrap()).unwrap();

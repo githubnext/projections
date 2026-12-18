@@ -10,7 +10,7 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over an [`Api`]: [`STAGE_EXTENSIONS`] (the `x-`
 //! extensions `inputs.extensions` keeps), then [`STAGE_OPERATIONS`], [`STAGE_SHARED`], [`STAGE_SCHEMAS`] and
-//! [`STAGE_SECURITY`], which read the document's declarations. A team's conventions are passes of its own: each
+//! [`STAGE_SECURITY`], which read the document's declarations. A team's conventions are stages of its own: each
 //! [`Declaration`] keeps the object of the document it was read from, so a stage reads what the convention keeps there
 //! (an `x-internal` flag, an `x-audience`), and adds an attribute ([`Declaration::attribute`]) or removes the
 //! declaration ([`Api::remove`]). [`main`] runs a composition as an extractor.

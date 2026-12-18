@@ -21,7 +21,7 @@ for the
 
 Usually no inputs are needed. The bootstrap file is `src/main.ts` (or the one
 source file that calls `NestFactory`), and the root module is the class it
-stages to `NestFactory.create`, `createApplicationContext` or
+passes to `NestFactory.create`, `createApplicationContext` or
 `createMicroservice`.
 
 <!-- prettier-ignore -->

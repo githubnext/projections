@@ -128,7 +128,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The projects pass: the root's `mix.exs` in `inputs.root`, and an umbrella's applications, each
+    /// The projects stage: the root's `mix.exs` in `inputs.root`, and an umbrella's applications, each
     /// `<apps_path>/<name>/mix.exs`.
     pub fn read_projects(&mut self) -> Result<()> {
         let cx = self.cx;
@@ -198,7 +198,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The lockfile pass: `mix.lock`, when the revision has it. One Mix can't have written fails, naming it.
+    /// The lockfile stage: `mix.lock`, when the revision has it. One Mix can't have written fails, naming it.
     pub fn read_lockfile(&mut self) -> Result<()> {
         if !self.present {
             return Ok(());
@@ -210,7 +210,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The graph pass: [`graph`] of the projects and the lockfile.
+    /// The graph stage: [`graph`] of the projects and the lockfile.
     pub fn draw(&mut self) -> Result<()> {
         if !self.present {
             return Ok(());

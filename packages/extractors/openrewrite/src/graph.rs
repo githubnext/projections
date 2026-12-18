@@ -32,7 +32,7 @@ pub struct Options {
     pub root: String,
 }
 
-/// The graph the passes draw: entities and relationships by ID, and what they couldn't place.
+/// The graph the stages draw: entities and relationships by ID, and what they couldn't place.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Graph {
     pub entities: BTreeMap<String, Value>,
@@ -55,7 +55,7 @@ impl Graph {
         id
     }
 
-    /// Adds `edge`, a relationship, unless one with its ID is drawn, so drawing it again never drops what a pass added to
+    /// Adds `edge`, a relationship, unless one with its ID is drawn, so drawing it again never drops what a stage added to
     /// it; a relationship without an ID is left out.
     pub fn relate(&mut self, edge: Value) {
         if let Some(id) = edge["id"].as_str() {

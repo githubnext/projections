@@ -26,9 +26,9 @@ var Limitations = []string{
 	"A function with one caller in its own package is folded into that caller; a call reads or writes a store by its client method's name (an unrecognized method only calls), and a feature flag is named only by a constant key; a package-level variable's initializer isn't followed.",
 }
 
-// Run runs passes over analysis, whose module is in root (the directory evidence is relative to), and returns the
+// Run runs a pipeline over analysis, whose module is in root (the directory evidence is relative to), and returns the
 // extraction: its items, and metadata naming the module, the router libraries, what each entry point reaches and the
-// limitations. An Analysis serves one Run, since passes such as FlagChecks mark it.
+// limitations. An Analysis serves one Run, since stages such as FlagChecks mark it.
 func Run(analysis *Analysis, root string, options Options, stages Pipeline) (extractor.Extraction, error) {
 	if err := stages.Check(); err != nil {
 		return extractor.Extraction{}, err
@@ -58,7 +58,7 @@ func Run(analysis *Analysis, root string, options Options, stages Pipeline) (ext
 	return cx.extraction(), nil
 }
 
-// run runs pass, its failure (or panic) an error naming it.
+// run runs stage, its failure (or panic) an error naming it.
 func (cx *Context) run(stage Stage) (err error) {
 	if stage.Run == nil {
 		return fmt.Errorf("stage %q has no Run function", stage.Name)
@@ -74,7 +74,7 @@ func (cx *Context) run(stage Stage) (err error) {
 	return nil
 }
 
-// extraction is the context as an extraction, its evidence relative to the project root.
+// extraction is what the stages drew, as an extraction, its evidence relative to the project root.
 func (cx *Context) extraction() extractor.Extraction {
 	var entities []extractor.Entity
 	for _, e := range cx.Graph.Entities() {

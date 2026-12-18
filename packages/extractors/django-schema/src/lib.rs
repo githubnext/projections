@@ -77,7 +77,7 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     )]
 }
 
-/// The default composition of the `django-models` library's passes.
+/// The default pipeline of the `django-models` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     projections_extractor_django_models::collect(cx, defaults())
 }

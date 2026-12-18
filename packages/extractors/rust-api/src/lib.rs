@@ -9,7 +9,7 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over an [`Api`]: [`STAGE_RUSTDOC`] reads the crate's
 //! rustdoc JSON (and that of the crates its re-exports expand), and [`STAGE_DECLARATIONS`] converts it. A team's
-//! conventions are passes of its own after it: [`Api::item`] is the rustdoc item an entity is drawn from (its `attrs`,
+//! conventions are stages of its own after it: [`Api::item`] is the rustdoc item an entity is drawn from (its `attrs`,
 //! its `deprecation`), and [`Api::retain`] drops declarations with all they contain. [`main`] runs a composition as an
 //! extractor.
 

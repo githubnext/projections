@@ -50,7 +50,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     }
 }
 
-/// The default composition of the `phoenix-routing` library's passes.
+/// The default pipeline of the `phoenix-routing` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

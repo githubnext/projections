@@ -53,7 +53,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     named_or(inputs, &["snapshot"], sources)
 }
 
-/// The default composition of the `jpa` library's passes.
+/// The default pipeline of the `jpa` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

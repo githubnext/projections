@@ -1,5 +1,5 @@
-//! Rust public API, from rustdoc's JSON output: the default composition of the
-//! [`projections_extractor_rust_api`] library's passes.
+//! Rust public API, from rustdoc's JSON output: the default pipeline of the
+//! [`projections_extractor_rust_api`] library's stages.
 
 use anyhow::Result;
 use projections_extractor_rust_api::{defaults, extract};

@@ -13,6 +13,7 @@ mod projection;
 mod render;
 pub(crate) use render::shell_word;
 mod renderer;
+mod renderer_package;
 mod reproducibility;
 mod rules;
 mod scenarios;

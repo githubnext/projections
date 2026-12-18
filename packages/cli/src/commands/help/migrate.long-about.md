@@ -21,6 +21,14 @@ test's fixtures and snapshots), so they still resolve. Everything else in the
 projection's folder, such as its extractor, stays where it is, and
 environment.json stays in the definition directory.
 
+A definition whose renderer is a committed bundle in its package's dist
+(`"renderer": {"bundle": "<dir>/dist"}`) names the package instead
+(`"renderer": {"source": "<dir>"}`), and the package gains its own
+renderer.json: the committed dist/renderer.json's manifest, with
+`build: {command: ["npm", "run", "build"], output: "dist"}` when the package has
+a build script, so dist/ needn't be committed again, and `output: "dist"`
+otherwise. It deletes nothing, dist/ included.
+
 --dry-run lists the moves without making them; --json prints them. Running it
 again when nothing is left to move changes nothing. -C DIR migrates the nested
 project in DIR.

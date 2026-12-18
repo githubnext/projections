@@ -390,17 +390,22 @@ edits exist.
 
 ## Renderer builds
 
-If a projection uses a custom renderer (a `renderer.bundle` pointing to a
-package's `dist`, as scaffolded by `projections init <id> --renderer custom`),
-the extension builds it automatically so your edits reach the tab without
-running a separate `npm run watch`. Saving any source file (from `sources`, or
-the package's `src` by default) while a tab for that projection is open prompts
-the folder's backend (the same CLI service used by `projections view`) to start
-the package's `watch` script—or run its `build` script on each save. Each build
-appears as a background task named **<projection> renderer** in its own task
-terminal, with Vite and esbuild errors routed to Problems via the
-`$projections-renderer` problem matcher. As soon as the bundle updates, the
-backend picks it up and the tab reloads the renderer.
+If a projection uses a custom renderer package (`renderer.source`, whose
+`renderer.json` declares `build`, as scaffolded by
+`projections init <id> --renderer custom`, or a `renderer.bundle` pointing to a
+package's `dist`), the extension builds it automatically so your edits reach the
+tab without running a separate `npm run watch`. Opening the projection builds it
+when its sources changed since its last build, and saving any source file (from
+`sources`; by default the package, less its output, or for a bundle the
+package's `src`) while a tab for that projection is open prompts the folder's
+backend (the same CLI service used by `projections view`) to run the package's
+`build.command` again, or, for a bundle, to start its `watch` script or run its
+`build` script. A renderer its `renderer.json` builds is drawn only from a build
+that succeeded, never from what an earlier build left. Each build appears as a
+background task named **<projection> renderer** in its own task terminal, with
+Vite and esbuild errors routed to Problems via the `$projections-renderer`
+problem matcher. As soon as the bundle updates, the backend picks it up and the
+tab reloads the renderer.
 
 - **Status:** The Definition view's Renderer row displays `building` (with a
   spinning icon), `built`, or `build failed` (with the error details in its

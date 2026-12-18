@@ -84,7 +84,7 @@ impl Checker<'_> {
             extraction.as_ref(),
             narrowed.then_some(NARROWED),
         ));
-        let (renderer, bundle) = renderer_step(&self.root, definition);
+        let (renderer, bundle) = renderer_step(&self.root, definition, self.runner.trust);
         let renderer_failed = renderer["status"] == "fail";
         steps.push(renderer);
         steps.extend(renderer_package_step(&self.root, definition));

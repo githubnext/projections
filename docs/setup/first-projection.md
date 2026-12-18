@@ -163,16 +163,20 @@ with TypeScript, React, and Vite, with a single Projections dependency:
 (`@githubnext/projections-sdk/kit`, with the React shell and components under
 `/kit/react`) provides the exact comparison model, step timeline, shell, and UI
 components that the built-in renderers use. Building on the kit means your
-renderer satisfies the host's checks out of the box. Running `npm run build`
-outputs `dist/index.html` and `dist/renderer.json`, which viewers load—commit
-both alongside your source files.
+renderer satisfies the host's checks out of the box. The definition names the
+package (`"renderer": {"source": ".github/projections/<id>/renderer"}`), and the
+package's own `renderer.json` holds the renderer's manifest (its name, title and
+comparison modes) and `build`, the command that builds it: `npm run build`,
+which writes `dist/`. Nobody commits `dist/`: with trust (`--trust`, or a
+trusted workspace in VS Code) the viewer, images and `projections check` run the
+build when the sources change
+([say where a renderer's output comes from](../guides/renderer-source.md)).
 
 You only write the view itself, not the surrounding chrome. `src/view.tsx`
 exports your React component `View`, and `vite.config.ts` registers it via
-`rendererConfig({view: 'src/view.tsx', …})` along with the capabilities your
-renderer supports (such as comparison modes). The build generates the entry
-point that mounts `View` inside the kit's shell and writes those capabilities to
-`dist/renderer.json`.
+`rendererConfig({view: 'src/view.tsx'})`, reading the rest from `renderer.json`.
+The build generates the entry point that mounts `View` inside the kit's shell
+and writes the manifest to `dist/renderer.json`.
 
 Notice that the scaffold doesn't include a stylesheet. Views are built from the
 kit's components (cards, groups, fields), which pull every color, font size, and

@@ -174,8 +174,8 @@ impl Draft<'_> {
         }
         let declared = self.declared(&package);
         self.definition["renderer"] = json!({
-            "bundle": format!("{declared}/dist"),
-            "sources": [format!("{declared}/src"), format!("{declared}/package.json")],
+            "source": declared,
+            "sources": [format!("{declared}/src"), format!("{declared}/package.json"), format!("{declared}/renderer.json")],
         });
         report.renderer = Some(package);
         Ok(())

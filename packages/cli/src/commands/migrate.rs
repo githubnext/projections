@@ -30,7 +30,7 @@ pub fn migrate(directory: &Path, args: Migrate) -> Result<()> {
         Err(_) => (runner.repo.clone(), None),
     };
     let plan = crate::migrate::plan(&root)?;
-    let written = !args.dry_run && !plan.projections.is_empty();
+    let written = !args.dry_run && !(plan.projections.is_empty() && plan.renderers.is_empty());
     if written {
         crate::migrate::apply(&root, &plan, git)?;
     }

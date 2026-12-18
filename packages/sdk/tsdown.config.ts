@@ -82,8 +82,9 @@ export default defineConfig([
           // The React modules: the hooks and the medium's context (`Medium`, `Interactive`).
           {name: 'react', test: /[\\/]renderers[\\/]sdk[\\/]dist[\\/](react|medium)\.js$/u},
           {name: 'languages', test: /[\\/]renderers[\\/]sdk[\\/]dist[\\/]languages\.js$/u},
-          // Generated SDK modules (`*.generated.js`) belong to the SDK chunk too.
-          {name: 'sdk', test: /[\\/]renderers[\\/]sdk[\\/]dist[\\/](?!vite\.js$)[a-z-]+(\.generated)?\.js$/u},
+          // Generated SDK modules (`*.generated.js`) belong to the SDK chunk too. The build's own modules (`./vite`, its
+          // entry plugin and its source reading) stay out: they import Node, and the SDK chunk is loaded in browsers.
+          {name: 'sdk', test: /[\\/]renderers[\\/]sdk[\\/]dist[\\/](?!(?:vite|vite-entry|source-build)\.js$)[a-z-]+(\.generated)?\.js$/u},
           {name: 'schemas', test: /[\\/]schemas[\\/]dist[\\/].*\.js$/u},
         ],
       },

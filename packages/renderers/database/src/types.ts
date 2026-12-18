@@ -16,6 +16,13 @@ const NULLABLE_SUFFIX = '?'
 const isList = (entity: Entity) => columnData(entity)?.list === true
 
 /**
+ * A column's type is code: the type the schema declares (`data.type`, `data.databaseType`), named in its database's
+ * language however many words it takes (`timestamp with time zone`, `double precision`). It is drawn in monospace
+ * and declares so (`declaredFont`), as its words alone can't say it: a nullable type's `?` would read as a question.
+ */
+export const typeFont = 'code'
+
+/**
  * The most specific type a column states: its native database type
  * (`data.databaseType`, such as `varchar(200)`) when the extractor knows it,
  * otherwise `data.type`. A list column ends in `[]`, and a nullable one in `?`.

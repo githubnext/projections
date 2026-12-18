@@ -14,6 +14,7 @@ definitions into [`packages/schemas/schemas/renderer/v0.json`](../../../packages
 | `name` | string | Yes | The bundle directory name, such as `basic`. Pattern `^[a-z0-9][a-z0-9-]{0,63}$`. |
 | `title` | string | Yes | The renderer's name in hosts' messages and menus. Pattern `\S`. At least 1 character. At most 200 characters. |
 | `handles` | array of string | Yes | The definition renderer names the bundle presents, such as `["graph", "dag"]`. At most 100 items. |
+| `nests` | array of string |  | The built-in renderers the bundle runs in frames of its own (`document-request`), by name or a name one handles. A host supplies a custom renderer only these; a page that carries a custom renderer carries only these besides the one for its schema. At least 1 item. At most 32 items. Items are unique. |
 | `comparisonModes` | array of `"diff"` or `"side-by-side"` or `"animated"` or `"swipe"` |  | The comparison modes the bundle supports; absent means side by side, animated and swipe. At least 1 item. Items are unique. |
 | `accepts` | array of object |  | The extractions the bundle presents, by domain schema and optional vocabulary; absent means any. At least 1 item. At most 32 items. Items are unique. |
 | `nouns` | map of `false` or object |  | The renderer's words for the kinds it draws, keyed by kind or by collection and kind (`entities:index`): a singular and plural noun, or `false` for a kind it never draws. At most 256 properties. |

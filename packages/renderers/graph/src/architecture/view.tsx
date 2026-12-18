@@ -29,6 +29,7 @@ import {graphKindLabel} from '../kind-labels.js'
 import {useDossier, withSource} from './dossier-view.js'
 import {sourceLine} from './dossier-controls.js'
 import {architectureStatus, comparisonOf} from './reasons.js'
+import {routeMethod} from './route-method.js'
 
 const isSource = (entity: Entity, subtitle: string) => sourceLine(entity) === subtitle
 
@@ -283,6 +284,7 @@ export function ArchitectureRenderer(props: RendererProps) {
         sourceSubtitle={source ? isSource : undefined}
         leadingFields={leading}
         prose={prose}
+        method={routeMethod}
         compact={compact}
         synthetic={synthetic}
         syntheticAction={syntheticAction}

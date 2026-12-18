@@ -16,9 +16,9 @@ framework-free (the comparison model, step timeline, staged motion, graph layout
 alignItems(before: Array<string>, after: Array<string>, limit?: number): Array<{ op: "added" | "removed" | "same"; text: string }>
 ```
 
-The two lists aligned item by item, in order: a longest common subsequence of equal items kept, each other item
-removed (Before's) or added (After's), a stretch's removed items before its added ones. Lists longer than `limit`
-(`listDiffMaxItems` by default) are aligned only where they start and end alike.
+The two lists aligned item by item, in order (the SDK's `alignSequences`): a longest common subsequence of equal
+items kept, each other item removed (Before's) or added (After's), a stretch's removed items before its added ones.
+Lists longer than `limit` (`listDiffMaxItems` by default) are aligned only where they start and end alike.
 
 ### `alignSplines`
 
@@ -502,10 +502,25 @@ type CardBand = (entity: Entity) => Array<CardBandRow>
 
 A graph card's recessed section, between its ordinary content and status footer.
 
+### `CardBandItem`
+
+```ts
+interface CardBandItem
+```
+
+A band row's item.
+
+| Member | Signature | Description |
+|---|---|---|
+| `icon` | `icon?: CardIconName` | The glyph that leads its row in place of the row's own, when it is the item the row shows. |
+| `method` | `method?: string` | The request method its name leads with (`GET` of `GET /api/orders/{id}`), drawn as a pill before the rest (`SvgHttpMethod`). |
+| `name` | `name: string` | Its name, an identifier: what the row compares by, and shows. |
+| `note` | `note?: string` | A muted word after it, such as its kind (`route`). |
+
 ### `CardBandRow`
 
 ```ts
-type CardBandRow = { icon: CardIconName; label: string } & { discs: Array<GlyphDisc>; empty: string } | { icon: CardIconName; label: string } & { items: Array<{ icon?: CardIconName; name: string; note?: string }>; more?: { plural: string; singular: string } }
+type CardBandRow = { icon: CardIconName; label: string } & { discs: Array<GlyphDisc>; empty: string } | { icon: CardIconName; label: string } & { items: Array<CardBandItem>; more?: { plural: string; singular: string } }
 ```
 
 A band row: a group of named discs, or ordered identifiers with optional notes and glyphs. Supply the complete set on each side.
@@ -666,7 +681,7 @@ Metrics in reading order. Match by field pointer where available, otherwise by u
 ### `cardSection`
 
 ```ts
-cardSection(row: { after?: Entity | undefined; before?: Entity | undefined }, band: CardBand, width: number, scale: number, diff: boolean, locale?: string): { after: { height: number; lines: Array<{ details?: string; discs?: Array<GlyphDisc & { mark: "added" | "removed" | undefined }>; mark?: "added" | "removed" | undefined; note?: boolean; text: string } & { icon?: CardIconName; label: string; whole: string; x: number; y: number }> }; before: { height: number; lines: Array<{ details?: string; discs?: Array<GlyphDisc & { mark: "added" | "removed" | undefined }>; mark?: "added" | "removed" | undefined; note?: boolean; text: string } & { icon?: CardIconName; label: string; whole: string; x: number; y: number }> }; height: number }
+cardSection(row: { after?: Entity | undefined; before?: Entity | undefined }, band: CardBand, width: number, scale: number, diff: boolean, locale?: string): { after: { height: number; lines: Array<{ details?: string; discs?: Array<GlyphDisc & { mark: "added" | "removed" | undefined }>; mark?: "added" | "removed" | undefined; method?: string; note?: boolean; text: string } & { icon?: CardIconName; label: string; whole: string; x: number; y: number }> }; before: { height: number; lines: Array<{ details?: string; discs?: Array<GlyphDisc & { mark: "added" | "removed" | undefined }>; mark?: "added" | "removed" | undefined; method?: string; note?: boolean; text: string } & { icon?: CardIconName; label: string; whole: string; x: number; y: number }> }; height: number }
 ```
 
 Reserve both sides' maximum height for playback, or the union's in diff mode.
@@ -875,6 +890,16 @@ changedEnds(links: Iterable<DrawnLink>): ReadonlySet<string>
 The items a changed relationship starts or ends at. Relationships aren't counted among what a picture draws (they are
 read with what they join), so the items they join carry their change: a reader reads a rewired dependency, or a
 requirement that moved, at the cards it joins. A picture that only rewires its items still draws changes.
+
+### `changedMethodRoom`
+
+```ts
+changedMethodRoom(was: string, now: string, textScale?: number): number
+```
+
+How many characters of code a method that changed takes in a card's text, drawn as `HttpMethod` draws one with
+`was` (`SvgHttpMethodChange`): its old pill, the kit's change arrow and its new pill, a gap between each, and the gap
+before the path.
 
 ### `ChangeGroup`
 
@@ -1732,6 +1757,7 @@ What `diffCardText` lays out: an entity row's two versions and the renderer's ca
 | `icon` | `icon?: boolean \| undefined` | Whether the card shows an icon before its kind line (see `GraphCanvasProps.icon`), which its kind line makes room for. |
 | `kind` | `kind?: undefined \| { context?: boolean; identifier?: boolean; note?: string; text: string }` | The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. |
 | `labelLines` | `labelLines?: number \| undefined` | Most lines the label's width is measured on (see `GraphCanvasProps.labelLines`, `titleLines` by default), by the card label width rule (`cardLabelWidth`): a label longer than the widest card holds on one line needs only the widest line of the block it wraps onto, so long dotted names don't widen the card to the widest. It still wraps whole, however many lines it takes. |
+| `method` | `method?: ((entity: Entity) => string \| undefined) \| undefined` | The request method an entity's label leads with, drawn as a pill (see `GraphCanvasProps.method`). |
 | `metrics` | `metrics?: CardMetrics \| undefined` | Header metrics, measured including their value transitions (see `GraphCanvasProps.metrics`). |
 | `prose` | `prose?: boolean` | The label is human language, drawn in sans. |
 | `reserve` | `reserve?: number \| undefined` | Room kept free at the right of the kind line, for an expander (see `EntityCard`). |
@@ -1754,6 +1780,7 @@ One line of a diff card's text: an SVG `<text>` at (`x`, `y`) made of styled spa
 | `className` | `className: string` | The line's role, for its style: `node-kind`, `node-label`, `node-detail`, `node-field-key` or `node-field-value`. |
 | `excerpt` | `excerpt?: boolean` | The line shows an excerpt of a changed value: what both sides share at their start or end is left out, marked by an ellipsis, by design (the changed-value rule, `changedValueLines`). Drawn as `excerptAttribute`, which the `wrap-before-cut` check passes by. |
 | `identifier` | `identifier: boolean` | Drawn in the monospace font (an identifier or value). |
+| `method` | `method?: { name: string; replaced?: "added" \| "removed"; textScale: number; was?: string; x: number }` | A label's line that leads with a request method's pill (`SvgHttpMethod`, `DiffCardInput.method`): the method, the pill's left edge from the card's left side (the line's text starts `methodRoom` characters on, at `x`), and the text's scale it is measured in. A method that changed while its path didn't leads one line with its old method too (`was`), drawn as `HttpMethod` draws a changed one: the old change pill, the change arrow and the new (`SvgHttpMethodChange`). A relabeled route's old and new lines whose methods differ draw theirs as those change pills (`replaced`), the old one removed, the new one added. |
 | `of` | `of?: Array<string>` | The items whose change the line shows, when they aren't its card (see `FieldLine.of`). |
 | `spans` | `spans: Array<DiffCardSpan>` | The line's text in runs, each in its own tone. |
 | `wrap` | `wrap?: string` | Names the value this line is part of when the value wraps onto more lines, the same for each of its lines (see the SDK's `wrapAttribute`). |
@@ -2911,6 +2938,7 @@ What decides a graph card's width, besides its entity: the renderer's card text 
 | `kindLabel` | `kindLabel?: ((kind: string) => string \| undefined) \| undefined` | The renderer's declared word for a kind's kind line (`GraphCanvasProps.kindLabel`), which `entityKindLine` shows. |
 | `kindLine` | `kindLine?: ((entity: Entity) => KindLineText \| undefined) \| undefined` | The renderer's kind line for an entity (`GraphCanvasProps.kindLine`); `entityKindLine` of its kind otherwise. |
 | `labelLines` | `labelLines?: number \| undefined` | Most lines a label wraps onto (`GraphCanvasProps.labelLines`, `titleLines` by default): the card then needs only its widest line's width. |
+| `method` | `method?: ((entity: Entity) => string \| undefined) \| undefined` | The request method an entity's label leads with, drawn as a pill (`GraphCanvasProps.method`), which it makes room for. |
 | `metrics` | `metrics?: CardMetrics \| undefined` | The card's header metrics in reading order (see `GraphCanvasProps.metrics`). |
 | `prose` | `prose?: ((entity: Entity) => boolean) \| undefined` | Whether an entity's label is human language, measured in semibold sans; otherwise it is measured as code. |
 | `status` | `status?: ((row: EntityChange<Entity>) => Array<StatusPart> \| undefined) \| undefined` | In a comparison, the parts of a row's status footer (the domain's wording, else the comparison's own), which the card makes room for; leave it out for one revision, which has no status. |
@@ -3132,7 +3160,7 @@ The methods of a route's method: one (`GET`), or each of several it shares (`POS
 ### `IconName`
 
 ```ts
-type IconName = "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"
+type IconName = "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "check" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "search" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" | "x"
 ```
 
 A name in the icon vocabulary (`iconNames`); validate untrusted input with `isIconName`.
@@ -3559,6 +3587,23 @@ What `edgeLabels` reads from a drawn relationship.
 | `kind` | `kind: string` | Its kind as drawn (its After revision's, else its Before's). |
 | `toId` | `toId: string` | The card it ends at, as an entity row. |
 
+### `labelLinesSpan`
+
+```ts
+labelLinesSpan(lines: Array<string>, method: string | undefined): number
+```
+
+How far a graph card's label's last baseline stands under its first: `cardTextMetrics.labelLine` for each line past
+the first, and the pill's pitch (`methodLineExtra`) under a first line that leads with one.
+
+### `labelMethod`
+
+```ts
+labelMethod(label: string, method: string | undefined): string | undefined
+```
+
+The method a label's pill draws: `method`, where a pill holds it (`pillMethod`) and the label leads with it and a space.
+
 ### `LabelPart`
 
 ```ts
@@ -3618,7 +3663,7 @@ Space between layers: room for a route's tail stub, two full turns (`routeRadius
 ### `layoutBand`
 
 ```ts
-layoutBand(before: Array<CardBandRow>, after: Array<CardBandRow>, width: number, scale: number, compare: boolean, locale?: string): { height: number; lines: Array<{ details?: string; discs?: Array<GlyphDisc & { mark: "added" | "removed" | undefined }>; mark?: "added" | "removed" | undefined; note?: boolean; text: string } & { icon?: CardIconName; label: string; whole: string; x: number; y: number }> }
+layoutBand(before: Array<CardBandRow>, after: Array<CardBandRow>, width: number, scale: number, compare: boolean, locale?: string): { height: number; lines: Array<{ details?: string; discs?: Array<GlyphDisc & { mark: "added" | "removed" | undefined }>; mark?: "added" | "removed" | undefined; method?: string; note?: boolean; text: string } & { icon?: CardIconName; label: string; whole: string; x: number; y: number }> }
 ```
 
 Lay out complete bands for a diff or one revision. Each line reserves the same leading icon column.
@@ -3706,6 +3751,14 @@ block's first column.
 |---|---|---|
 | `cells` | `cells: ReadonlyMap<string, WrapCell>` | Each card's cell, by card ID (a sibling block's by block ID). |
 | `start` | `start: number` | The block's first column, counted from the grid's first (see `GraphLayout.columnPitch`): a card in column `c` of its row starts `start + c` columns along. |
+
+### `leadsWithMethod`
+
+```ts
+leadsWithMethod(lines: Array<string>, method: string | undefined): method is string
+```
+
+Whether a label's first line leads with `method`'s pill room (`methodLabel`): the method, then a space.
 
 ### `leafChanges`
 
@@ -4020,6 +4073,56 @@ maxZoom(fit: number): number
 ```
 
 The largest zoom multiple for a stage fitted at `fit`.
+
+### `methodLabel`
+
+```ts
+methodLabel(label: string, method: string | undefined, textScale?: number): string
+```
+
+A label that leads with `method` and a space (`GET /api/orders`), as a card measures it when it draws the method as
+a pill (`pillMethod`): the method, then spaces to its pill's room (`methodRoom`), then the rest. Any other label, or
+one whose method stays text, is itself.
+
+### `methodLabelLines`
+
+```ts
+methodLabelLines(label: string, method: string | undefined, room: number, max?: number, textScale?: number, widest?: number): { lines: Array<string>; method: string | undefined }
+```
+
+A label on its lines as `cardLabelLines` lays it out, with its method's pill room (`methodLabel`) kept whole, and the
+method its first line leads with as a pill: where the label is cut on its first line (a card of one label line), only
+the path after the room is cut. On a line with too little room for the pill and some of its path
+(`svgMethodMetrics.pathLeast`), the label is laid out as text, its method too, and no method is drawn as a pill.
+Given `widest` (a line of the widest card), it breaks by the card label wrap rule, as a diff card's label does.
+
+### `methodLeast`
+
+```ts
+methodLeast(label: string, method: string | undefined, textScale?: number): number
+```
+
+The least width, in card units, a label that leads with `method` needs on its first line to draw it as a pill: the
+pill's room and some of its path (`svgMethodMetrics.pathLeast`); none for a label that doesn't. A card is never sized
+narrower, so its pill is drawn whatever width its graph's cards share.
+
+### `methodLineExtra`
+
+```ts
+methodLineExtra(line: number): number
+```
+
+How much further than `line` apart a line that leads with a request method's pill stands from the line beside it,
+so the two keep the pill's pitch (`svgMethodMetrics.pitch`) and the pill clears the other line's text.
+
+### `methodRoom`
+
+```ts
+methodRoom(method: string, textScale?: number): number
+```
+
+How many characters of code a request method's pill and the gap after it take in a card's text (`SvgHttpMethod`):
+a route's label is measured, wrapped and cut with that room in place of its method and space (`methodLabel`).
 
 ### `mixedChange`
 
@@ -4411,6 +4514,15 @@ partOwners(model: ComparisonModel | undefined): ReadonlyMap<string, string>
 
 The change each further part of a split or merge presents, by its row's ID: the host's filter names the change, and
 the part is kept with it (`InteractionOptions.partOf`).
+
+### `pillMethod`
+
+```ts
+pillMethod(method: string | undefined): string | undefined
+```
+
+The method a card draws as a pill (`SvgHttpMethod`): one of at most `svgMethodMetrics.longest` characters. A longer
+one (a route many methods share) stays part of its label's text, so no pill is wider than a card holds.
 
 ### `pillMetrics`
 
@@ -5541,7 +5653,7 @@ Rendered status draws `statusIcons` instead, always beside the word.
 ### `statusIcons`
 
 ```ts
-statusIcons: Record<"added" | "modified" | "removed" | "renamed", "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload">
+statusIcons: Record<"added" | "modified" | "removed" | "renamed", "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "check" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "search" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" | "x">
 ```
 
 The icon that accompanies each change's word (see `Icon`).
@@ -5568,7 +5680,7 @@ as long as glyph and word say what the color says.
 |---|---|---|
 | `explainsChange` | `explainsChange?: boolean` | The label describes the actual change in prose, not just its classification. |
 | `glyph` | `glyph: string` | The part as a text glyph, for plain-text contexts (titles, keys); rendered status shows `icon`. |
-| `icon` | `icon: "added" \| "additive" \| "agent" \| "application" \| "blocked" \| "breaking" \| "bytecode" \| "changed" \| "collapse" \| "command" \| "comparator" \| "compatible" \| "credential" \| "downgraded" \| "enforced" \| "error" \| "event" \| "exclude" \| "expand" \| "extractor" \| "file" \| "generated" \| "hidden" \| "host" \| "import" \| "include" \| "info" \| "job" \| "modified" \| "module" \| "moved" \| "namespace" \| "network" \| "other" \| "package" \| "page" \| "plugin" \| "policy" \| "process" \| "read" \| "redeploy" \| "removed" \| "renamed" \| "renderer" \| "replace" \| "rescoped" \| "route" \| "rules" \| "schema" \| "setting" \| "settings" \| "symbol" \| "table" \| "unenforced" \| "unknown" \| "upgraded" \| "varied" \| "visible" \| "warning" \| "workload"` | The icon drawn beside the word (see `Icon`). |
+| `icon` | `icon: "added" \| "additive" \| "agent" \| "application" \| "blocked" \| "breaking" \| "bytecode" \| "changed" \| "check" \| "collapse" \| "command" \| "comparator" \| "compatible" \| "credential" \| "downgraded" \| "enforced" \| "error" \| "event" \| "exclude" \| "expand" \| "extractor" \| "file" \| "generated" \| "hidden" \| "host" \| "import" \| "include" \| "info" \| "job" \| "modified" \| "module" \| "moved" \| "namespace" \| "network" \| "other" \| "package" \| "page" \| "plugin" \| "policy" \| "process" \| "read" \| "redeploy" \| "removed" \| "renamed" \| "renderer" \| "replace" \| "rescoped" \| "route" \| "rules" \| "schema" \| "search" \| "setting" \| "settings" \| "symbol" \| "table" \| "unenforced" \| "unknown" \| "upgraded" \| "varied" \| "visible" \| "warning" \| "workload" \| "x"` | The icon drawn beside the word (see `Icon`). |
 | `label` | `label: string` | The word, in sentence case (`Added`, or a domain's own such as `Replace`). |
 | `status` | `status: ChangeClassification` | The change this part stands for, which chooses its color. |
 
@@ -5955,6 +6067,14 @@ surfaceMark(kind: SurfaceKind): { "data-projections-surface": SurfaceKind }
 ```
 
 The attributes that mark an element as a kit primitive's `kind` of surface.
+
+### `svgMethodWidth`
+
+```ts
+svgMethodWidth(method: string, textScale?: number): number
+```
+
+The width of a request method's pill in an SVG card (`SvgHttpMethod`): its method in code, and its padding, in whole units.
 
 ### `svgStatusWidth`
 
@@ -7459,6 +7579,7 @@ and lays out again only when that changes.
 | `kindLine` | `kindLine?: ((entity: Entity) => KindLineText \| undefined) \| undefined` | A card's kind line (and a boundary's heading) instead of the entity's kind, for example a resource type. `identifier` draws it in the monospace font. `note` follows it in the text font (`aws_db_instance · Replace`). The kind is the more important label: where the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end. |
 | `labelLines` | `labelLines?: number \| undefined` | Most lines a card's label takes (`titleLines`, 3, by default), by the wrap-before-truncating rule. A label longer than its card holds on one line wraps between its words, after its dots, slashes and other separators, onto a balanced block of up to this many lines (see `cardLabelWrapRoom`, `cardLabelLines`), and only a label that needs more is cut, keeping its end (`cutKeepingEnd`); the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either revision needs, and the layout places it at that height. The graph's shared card width holds only its labels' widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows them whole. A file card's path stays on one line; a diff card's label wraps whole, however many lines it takes, but its width likewise holds only the widest line of the block it wraps onto in this many lines. Pass 1 only where a card has no room to grow. |
 | `locale` | `locale: string` | BCP 47 locale for formatting numbers and dates, for example `en-US`. |
+| `method` | `method?: ((entity: Entity) => string \| undefined) \| undefined` | The request method a card's label leads with (`GET` of `GET /api/orders/{id}`), drawn as the kit's pill (`SvgHttpMethod`) before the rest of the label; undefined for a card that isn't a route. Its label is measured with the pill's room (`methodLabel`), so its card is sized and its label wraps and cuts as it is drawn. |
 | `metrics` | `metrics?: CardMetrics \| undefined` | Muted, right-aligned values with units and optional card icons, after the kind and any detail. The diff shows changed values as `was → now unit`; during playback each slot keeps its wider value's width. |
 | `model` | `model: ComparisonModel` | `init` resolved for presentation (see `createModel`): rows keyed by identity, built once per document. |
 | `onAction` | `onAction: (listener: (id: string) => void) => () => void` | Subscribes to the host's `action` messages for declared action controls; returns an unsubscribe function. |
@@ -7505,8 +7626,8 @@ Group({ title, titleFont, icon, meta, count, change: given, emphasis, mark, acti
 ```
 
 A titled panel: a raised, edged unit whose header band, inside its edge, names what it holds, then its body. The
-band holds the subject's `icon`, if any, the title (`titleFont="code"` when the title is code), muted `meta`, any
-`actions` and, in a comparison, the item's `change` in words at its end; a group marked removed in the diff strikes
+band holds the subject's `icon`, if any, the title (`titleFont="code"` when the title is code), muted `meta` on a line
+of its own under it, and at the end of the title's line any `actions` and, in a comparison, the item's `change` in words; a group marked removed in the diff strikes
 its title through. With `id` the group presents a selectable item, ringed by the SDK over its own edge, and its title
 is the button that selects it.
 A table in the body is flush with the group's sides, so its rows run edge to edge, under the group's paint so its
@@ -7542,18 +7663,18 @@ Props of `Group`: only `title` and `children` are required.
 | Member | Signature | Description |
 |---|---|---|
 | `actions` | `actions?: ReactNode` | Content buttons at the header's end, before the status: never settings, which the host draws. |
-| `change` | `change?: { renamed?: boolean \| undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] \| undefined }` | In a comparison, the change of the item the group presents: stated in words at the header's end, in a cell of `--pk-status-width` that every group reserves, so status fading in or out never moves the title. |
+| `change` | `change?: { renamed?: boolean \| undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] \| undefined }` | In a comparison, the change of the item the group presents: stated in words at the end of the title's line, in a cell of `--pk-status-width` that every group reserves, so status fading in or out never moves the title. |
 | `children` | `children: ReactNode` | The body. A kit table (`DataTable`) or fold reaches the group's sides under its header band; cards and groups straight in it or stacked keep the band's inset from its edge, and so does anything else (a card grid, a matrix, prose), unless the group is `flush`. |
 | `className` | `className?: string` | The renderer's own class, for styling its body. |
-| `count` | `count?: GroupCount \| undefined` | How many items the group lists, shown muted after the title (before any `meta`), counted from the entries its rows are drawn from (`listedCount`): each item once and each closed fold's items, so the count always matches the rows. `noun` words it (`6 workflows`); without one, or when it gives nothing, the count stands alone. Mark each row drawn from them `listedMark()` (the kit's `EntityCard` and `Fold` mark themselves): the `header-counts` check holds the count to the rows it visibly lists. A list cut short by a limit passes the row IDs it is cut from (`source`), and the header reads `500 of 600`. |
+| `count` | `count?: GroupCount \| undefined` | How many items the group lists, shown muted beside the title (`meta` takes the line under it), counted from the entries its rows are drawn from (`listedCount`): each item once and each closed fold's items, so the count always matches the rows. `noun` words it (`6 workflows`); without one, or when it gives nothing, the count stands alone. Mark each row drawn from them `listedMark()` (the kit's `EntityCard` and `Fold` mark themselves): the `header-counts` check holds the count to the rows it visibly lists. A list cut short by a limit passes the row IDs it is cut from (`source`), and the header reads `500 of 600`. |
 | `emphasis` | `emphasis?: number` | The host's emphasis for `change` (`props.emphasis(row)`): 0 at both endpoints and before its step. |
 | `flush` | `flush?: boolean` | The body is the renderer's own rows, which pad their cells and reach the group's sides under its header band, as a kit table's do. By default only a kit table or fold runs edge to edge, and other content keeps the band's inset. |
 | `holdsChanges` | `holdsChanges?: boolean` | Changes are drawn inside it that no `data-change` marks (a nested renderer's frame): drawn neutral, as `EntityCard`'s. |
-| `icon` | `icon?: "added" \| "additive" \| "agent" \| "application" \| "blocked" \| "breaking" \| "bytecode" \| "changed" \| "collapse" \| "command" \| "comparator" \| "compatible" \| "credential" \| "downgraded" \| "enforced" \| "error" \| "event" \| "exclude" \| "expand" \| "extractor" \| "file" \| "generated" \| "hidden" \| "host" \| "import" \| "include" \| "info" \| "job" \| "modified" \| "module" \| "moved" \| "namespace" \| "network" \| "other" \| "package" \| "page" \| "plugin" \| "policy" \| "process" \| "read" \| "redeploy" \| "removed" \| "renamed" \| "renderer" \| "replace" \| "rescoped" \| "route" \| "rules" \| "schema" \| "setting" \| "settings" \| "symbol" \| "table" \| "unenforced" \| "unknown" \| "upgraded" \| "varied" \| "visible" \| "warning" \| "workload" \| undefined` | The subject the group holds, as an icon before its title (`file` for files, `table` for tables; the SDK's `subjectIconNames`): muted and decorative, since the title names it, so the eye lands on what kind of thing the group holds before reading. Give every group of a view one, or none. |
+| `icon` | `icon?: "added" \| "additive" \| "agent" \| "application" \| "blocked" \| "breaking" \| "bytecode" \| "changed" \| "check" \| "collapse" \| "command" \| "comparator" \| "compatible" \| "credential" \| "downgraded" \| "enforced" \| "error" \| "event" \| "exclude" \| "expand" \| "extractor" \| "file" \| "generated" \| "hidden" \| "host" \| "import" \| "include" \| "info" \| "job" \| "modified" \| "module" \| "moved" \| "namespace" \| "network" \| "other" \| "package" \| "page" \| "plugin" \| "policy" \| "process" \| "read" \| "redeploy" \| "removed" \| "renamed" \| "renderer" \| "replace" \| "rescoped" \| "route" \| "rules" \| "schema" \| "search" \| "setting" \| "settings" \| "symbol" \| "table" \| "unenforced" \| "unknown" \| "upgraded" \| "varied" \| "visible" \| "warning" \| "workload" \| "x" \| undefined` | The subject the group holds, as an icon before its title (`file` for files, `table` for tables; the SDK's `subjectIconNames`): muted and decorative, since the title names it, so the eye lands on what kind of thing the group holds before reading. Give every group of a view one, or none. |
 | `id` | `id?: string` | The selection ID of the item the group presents: the group becomes a ring unit and its title selects it. |
 | `level` | `level?: 2 \| 3 \| 4` | The title's heading level; 2 by default. |
 | `mark` | `mark?: ChangeClassification \| { renamed?: boolean \| undefined; status: ChangeStatus }` | In diff mode: the change the group marks (`changeMark`); a removed group's title is struck through and muted. |
-| `meta` | `meta?: ReactNode` | Secondary text after the title, muted: a qualifier such as a source or a kind. Text wraps between its words beside the title where the band is too narrow for it on one line (the wrap-before-truncating rule), never cut short. |
+| `meta` | `meta?: ReactNode` | Secondary text, muted: a qualifier such as a source, a kind or how a figure was worked out. It is a line of its own under the title, from the start, in every group, and wraps between its words there (the wrap-before-truncating rule), never cut short. The `count` stays beside the title, and any `actions` and the status at the end of the title's line. |
 | `onSelect` | `onSelect?: (id: string) => void` | Selects the item (the renderer's `onSelect`), when its title is activated. |
 | `padded` | `padded?: boolean` | Inset the body as one block by the kit's standard inset, the header band's own, so prose, chips or a list line up with the title. |
 | `selected` | `selected?: boolean` | Whether the item is the host's selection: its title is pressed. |
@@ -7574,13 +7695,14 @@ value as that side has it, in its change's hue, with no signs and nothing struck
 ### `HttpMethod`
 
 ```ts
-HttpMethod({ method, was, tint }: HttpMethodProps): ReactNode
+HttpMethod({ method, was }: HttpMethodProps): ReactNode
 ```
 
-A request method in a pill, as a route leads with it (`HttpRoute` composes it with the path): a neutral fill, or with
-`tint` a soft one in the hue of what the request does. It never takes its item's change hue. In an added item it
-stays as it is; in a removed one (struck text, `pk-diff-text`, or a removed `ValueMark`) it follows the text around
-it, its method struck through and muted on a faint neutral veil, its tint set aside. A method that changed (`was`) is
+A request method in a pill, as a route leads with it (`HttpRoute` composes it with the path): a chip
+(surface-chips.css), its fill the hue of the surface it stands on at a low strength (an added item's green, a removed
+one's red, neutral on a neutral surface) and its edge a hairline of the text color, its method in the text color. In
+a removed item (struck text, `pk-diff-text`, or a removed `ValueMark`) it follows the text around it, its method
+struck through and muted on a struck chip's lighter fill. A method that changed (`was`) is
 its old pill struck through, the kit's change arrow and its new pill (`Replacement`), each a change pill, said in
 words; a held pane shows its own side's method alone.
 
@@ -7595,13 +7717,12 @@ Props of `HttpMethod`.
 | Member | Signature | Description |
 |---|---|---|
 | `method` | `method: string` | The request method, as extracted (`GET`), or the methods a route shares (`POST\|PUT`), a pill each. |
-| `tint` | `tint?: boolean` | Colors the pill by what the request does: writes (POST, PUT, PATCH) indigo and deletes pink, from the categorical palette, which avoids the change hues; reads stay neutral. Off (the default), every method is one neutral pill. |
 | `was` | `was?: string \| undefined` | The method before, when it changed: drawn as the old pill struck through, an arrow, then the new one. |
 
 ### `HttpRoute`
 
 ```ts
-HttpRoute({ method, path, was, tint }: HttpRouteProps): Element
+HttpRoute({ method, path, was }: HttpRouteProps): Element
 ```
 
 A route as the request it answers: its method in a pill (`HttpMethod`), then its path in the code font on one line,
@@ -7623,13 +7744,12 @@ Props of `HttpRoute`.
 |---|---|---|
 | `method` | `method: string` | The request method, as extracted (`GET`), or the methods a route shares (`POST\|PUT`), a pill each. |
 | `path` | `path: string` | The path the route answers, as extracted (`/api/orders/{id}`). |
-| `tint` | `tint?: boolean` | Colors the pill by what the request does: writes (POST, PUT, PATCH) indigo and deletes pink, from the categorical palette, which avoids the change hues; reads stay neutral. Off (the default), every method is one neutral pill. |
 | `was` | `was?: string \| undefined` | The method before, when it changed: drawn as the old pill struck through, an arrow, then the new one. |
 
 ### `Icon`
 
 ```ts
-Icon({ name, variant, className }: { className?: string; name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"; variant?: "bare" | "filled" | "outline" }): Element
+Icon({ name, variant, className }: { className?: string; name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "check" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "search" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" | "x"; variant?: "bare" | "filled" | "outline" }): Element
 ```
 
 An icon from the host's icon vocabulary (the SDK's `iconNames`): a
@@ -8199,10 +8319,35 @@ is (`SvgChangeStatus` with `anchor="middle"`), so every row of the band shares o
 row's `tspan`s (spacing between them with `dx` is centred with them). Lay its text out within
 `cardFooterRoom(width)`, wrapping longer text onto more rows, so it never reaches the card's sides.
 
+### `SvgHttpMethod`
+
+```ts
+SvgHttpMethod({ method, x, baseline, change, replaced, textScale, opacity }: { baseline: number; change?: "added" | "removed" | undefined; method: string; opacity?: number | undefined; replaced?: "added" | "removed" | undefined; textScale?: number; x: number }): Element | null
+```
+
+A request method in a pill, its left edge at `x` and centred on the capitals of the line whose baseline is `baseline`,
+as a route's card title or a card's **Runs in** row leads with it. The path that follows starts `methodRoom`
+characters on (`methodLabel` measures a route's label with that room). A chip, as `HttpMethod` is: a fill in the hue of
+the card or band under it and a hairline inside its edge (surface-chips.css). Its method is never in its item's
+change hue: in a removed card or row (`change`, or the card's own `data-change`) it follows the text around it, its
+method struck through and muted on a struck chip's lighter fill. A changed method's old or new pill (`replaced`) is a
+change pill instead, as `HttpMethod` draws one: the change's soft fill and edge, the old one's method struck through.
+
+### `SvgHttpMethodChange`
+
+```ts
+SvgHttpMethodChange({ was, method, x, baseline, textScale }: { baseline: number; method: string; textScale?: number; was: string; x: number }): Element
+```
+
+A method that changed, as `HttpMethod` draws one with `was`: the old method's change pill (struck through), the kit's
+change arrow and the new method's change pill, a gap (`svgMethodMetrics.gap`) between each, from `x` on the line whose
+baseline is `baseline`; `changedMethodRoom` measures the room. Marked as a changed value, as `SvgValueChange` is, so
+the `changes-shown` check finds the change. A held pane shows its own side's method alone.
+
 ### `SvgIcon`
 
 ```ts
-SvgIcon({ name, variant, x, y, size, className }: { className?: string; name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"; size: number; variant?: "bare" | "filled" | "outline"; x: number; y: number }): Element
+SvgIcon({ name, variant, x, y, size, className }: { className?: string; name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "check" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "search" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" | "x"; size: number; variant?: "bare" | "filled" | "outline"; x: number; y: number }): Element
 ```
 
 An icon inside SVG: a `size` square whose top-left corner is at `x`, `y`,

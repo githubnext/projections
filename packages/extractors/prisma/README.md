@@ -63,21 +63,34 @@ belongs to that line. The built-in draws no docs; a pass reads them.
 
 A `Pass` is a named step over the `Database` passes share: the extractor's
 context (`cx`), the schema files' `sources`, their parsed `files`, the resolved
-`schema`, and the `entities`, `relationships` and more `metadata`. `defaults()`
-is, in order:
+`schema`, the `entities`, `relationships` and more `metadata`, the `budget` its
+conventions' hooks share and the entities as `drawn` before them, which those
+hooks see. `defaults()` is, in order:
 
-| Pass       | What it does                                                                                       |
-| ---------- | -------------------------------------------------------------------------------------------------- |
-| `files`    | Finds the schema files (`inputs.schema`, `inputs.schemas` or every `.prisma` file) and reads them. |
-| `parse`    | Parses each file into its blocks, with their documentation comments.                               |
-| `resolve`  | Resolves the blocks into one validated data model.                                                 |
-| `entities` | Draws each table and view, its columns, keys and indexes, the relations, and the enums.            |
+| Pass          | What it does                                                                                       |
+| ------------- | -------------------------------------------------------------------------------------------------- |
+| `files`       | Finds the schema files (`inputs.schema`, `inputs.schemas` or every `.prisma` file) and reads them. |
+| `parse`       | Parses each file into its blocks, with their documentation comments.                               |
+| `resolve`     | Resolves the blocks into one validated data model.                                                 |
+| `entities`    | Draws each table and view, its columns, keys and indexes, the relations, and the enums.            |
+| `conventions` | Draws the definition's `inputs.conventions` on the entities; nothing without them.                 |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
 composition that names a pass it doesn't have fails, naming the passes it has.
 Change the blocks after `parse`, the data model after `resolve`, or annotate the
 entities after `entities`. With `inputs.snapshot`, the extraction is the
 pre-exported schema and no pass runs.
+
+## Conventions
+
+The built-in's tier 1 and 2 conventions (`inputs.conventions`; see the
+[`prisma-schema` README](../prisma-schema/README.md#conventions)) are the
+`conventions` module: `conventions::read` checks a definition's, and each one
+builds a pass, `conventions::tag(key, on, tag)` for a documentation tag and
+`conventions::hook(key, on, source)` for a CEL hook, which a custom extractor
+composes as it would its own. The `conventions` pass runs a definition's. The
+extension conformance test checks each against the hand-written pass it stands
+for.
 
 ## Extending
 
@@ -90,7 +103,7 @@ use projections_extractor_prisma::{PASS_ENTITIES, Pass, column_id, defaults, tab
 use serde_json::json;
 
 fn conventions() -> Pass {
-    Pass::new("conventions", |database| {
+    Pass::new("house-conventions", |database| {
         let tagged = |docs: &[String], tag: &str| docs.iter().any(|line| line.trim() == tag);
         let mut marks: Vec<(String, &str)> = Vec::new();
         for model in &database.schema.models {

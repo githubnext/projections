@@ -1,7 +1,7 @@
 import type {Extraction, Relationship} from '@githubnext/projections-schemas'
 export {openingFloorPx} from './constants.js'
 export * from './generated.js'
-export * from './word-diff.js'
+export * from './text-diff/index.js'
 export * from './quantities.js'
 export * from './steps.js'
 export * from './schedule.js'

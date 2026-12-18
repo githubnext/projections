@@ -226,9 +226,27 @@ fn a_kinds_field_phrases_are_validated() {
 
 #[test]
 fn a_built_ins_conventions_are_checked_when_its_definition_loads() {
-    let error = validate_definition(&json!({"id": "x", "extractor": "repository-map", "renderer": "graph",
-        "inputs": {"conventions": {}}}))
+    let definition = |extractor: &str, conventions: Value| {
+        validate_definition(&json!({"id": "x", "extractor": extractor, "renderer": "database",
+            "inputs": {"conventions": conventions}}))
+    };
+    let tagged = json!({"fields": {"pii": {"on": ["column"], "tag": "pii"}}});
+    assert_eq!(
+        definition("prisma-schema", tagged.clone()).unwrap()["inputs"]["conventions"],
+        tagged
+    );
+    let error = definition(
+        "prisma-schema",
+        json!({"fields": {"pii": {"on": ["column"], "value": "field.nmae"}}}),
+    )
     .unwrap_err();
+    assert_eq!(error_pointer(&error).as_deref(), Some("/inputs/conventions/fields/pii/value"));
+    assert!(error.to_string().contains("`nmae`"), "{error}");
+    // Every problem is reported; the error points at the first.
+    let error = definition("prisma-schema", json!({"naming": {}, "columns": {}})).unwrap_err();
+    assert_eq!(error_pointer(&error).as_deref(), Some("/inputs/conventions/columns"));
+    assert!(error.to_string().contains("/inputs/conventions/naming: "), "{error}");
+    let error = definition("repository-map", json!({})).unwrap_err();
     assert_eq!(error_pointer(&error).as_deref(), Some("/inputs/conventions"));
     assert!(error.to_string().contains("`repository-map` reads no conventions yet"), "{error}");
     // An upstream built-in's too, at its place in the definition.

@@ -73,6 +73,12 @@ export interface GraphCanvasProps extends RendererProps {
   /** Cards whose label is human language rather than an identifier (for example a summary card), drawn in sans. */
   prose?: ((entity: Entity) => boolean) | undefined
   /**
+   * The request method a card's label leads with (`GET` of `GET /api/orders/{id}`), drawn as the kit's pill
+   * (`SvgHttpMethod`) before the rest of the label; undefined for a card that isn't a route. Its label is measured with
+   * the pill's room (`methodLabel`), so its card is sized and its label wraps and cuts as it is drawn.
+   */
+  method?: ((entity: Entity) => string | undefined) | undefined
+  /**
    * Cards drawn compact (see `compactCard`): one quiet line, the card's icon, its label in the text font and its
    * expander, without a kind line or a status footer. For a card that stands for items with no change of their own,
    * such as a group of unchanged neighbours (`ScopeView.groups`), which can have no status to show. Asked of the row a

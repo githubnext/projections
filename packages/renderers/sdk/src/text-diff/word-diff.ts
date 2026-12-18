@@ -1,7 +1,10 @@
 // Word diffs: of two generated passages (generated.ts; docs/design/generated-values.md), and of two passages of
 // protocol prose (`proseWordDiff`), such as a renderer's details.
 import {proseSpans} from '@githubnext/projections-schemas'
-import {maxTokens} from './constants.js'
+import {maxTokens} from '../constants.js'
+import {alignSequences, type AlignLimits} from './align.js'
+import {alignedItems} from './steps.js'
+import {wordTokens} from './tokens.js'
 
 /** One run of a word diff: text both passages share, or text only one has. */
 export interface WordRun {
@@ -11,41 +14,15 @@ export interface WordRun {
   op: 'same' | 'removed' | 'added'
 }
 
-/** Words, spaces and punctuation: the tokens a passage is compared by. */
-const words = (text: string) => text.match(/\s+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu) ?? []
+/** No limit on the search: the token cap (`maxTokens`) bounds a word diff's work already, so it is always minimal. */
+const unlimited: AlignLimits = {budget: Infinity, maxDistance: Infinity}
 
 /**
- * The longest common subsequence of two token lists, as each token in reading order with its op (`same`, or only one
- * list's), removed tokens before the added ones that replace them. Tokens are compared as strings.
+ * Two token lists aligned in reading order (`alignSequences`): each token with its op, `same` or only one list's,
+ * removed tokens before the added ones that replace them. Tokens are compared by `key`.
  */
 function alignTokens<T>(a: readonly T[], b: readonly T[], key: (token: T) => string): {token: T; op: WordRun['op']}[] {
-  const keysA = a.map(key)
-  const keysB = b.map(key)
-  const width = b.length + 1
-  const lengths = new Uint16Array((a.length + 1) * width)
-  const length = (i: number, j: number) => lengths[i * width + j] ?? 0
-  for (let i = a.length - 1; i >= 0; i--) {
-    for (let j = b.length - 1; j >= 0; j--) {
-      lengths[i * width + j] = keysA[i] === keysB[j] ? length(i + 1, j + 1) + 1 : Math.max(length(i + 1, j), length(i, j + 1))
-    }
-  }
-  const steps: {token: T; op: WordRun['op']}[] = []
-  let i = 0
-  let j = 0
-  for (;;) {
-    const [left, right] = [a[i], b[j]]
-    if (left !== undefined && right !== undefined && keysA[i] === keysB[j]) {
-      steps.push({token: left, op: 'same'})
-      i++
-      j++
-    } else if (left !== undefined && (right === undefined || length(i + 1, j) >= length(i, j + 1))) {
-      steps.push({token: left, op: 'removed'})
-      i++
-    } else if (right !== undefined) {
-      steps.push({token: right, op: 'added'})
-      j++
-    } else return steps
-  }
+  return alignedItems(a, b, alignSequences(a, b, key, unlimited).steps).map(({item, op}) => ({token: item, op}))
 }
 
 /**
@@ -53,8 +30,8 @@ function alignTokens<T>(a: readonly T[], b: readonly T[], key: (token: T) => str
  * `undefined` when either is too long to compare. Words, spaces and punctuation are the tokens.
  */
 export function wordDiff(before: string, after: string): WordRun[] | undefined {
-  const a = words(before)
-  const b = words(after)
+  const a = wordTokens(before)
+  const b = wordTokens(after)
   if (a.length > maxTokens || b.length > maxTokens) return undefined
   const runs: WordRun[] = []
   for (const {token, op} of alignTokens(a, b, word => word)) {
@@ -85,7 +62,7 @@ interface ProseToken {
 /** A passage of protocol prose as tokens: each inline code span whole, the text between it in words. */
 const proseTokens = (text: string): ProseToken[] =>
   proseSpans(text).flatMap((span): ProseToken[] =>
-    span.code ? [{text: span.text, code: true}] : words(span.text).map(word => ({text: word, code: false})),
+    span.code ? [{text: span.text, code: true}] : wordTokens(span.text).map(word => ({text: word, code: false})),
   )
 
 /** Whether a token is only space, which joins two changes on either side of it into one. */

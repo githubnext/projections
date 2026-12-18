@@ -1,4 +1,4 @@
-import Type, {type Static} from 'typebox'
+import Type, {type Static, type TSchema} from 'typebox'
 import {
   builtinComparators,
   kindColors,
@@ -28,6 +28,7 @@ import {
   minDurationMs,
   type BuiltinComparatorId as BuiltinId,
 } from '../constants.js'
+import {PrismaSchemaConventionsSchema} from './conventions.js'
 import {Data} from './extraction.js'
 import {Closed, define, Dictionary, MaxTimeoutMs, NonBlank} from './support.js'
 
@@ -72,6 +73,17 @@ export const DefaultComparatorOptionsSchema = define(
   }),
 )
 
+/** A built-in extractor's `inputs.conventions`, checked against its own sections where a definition names it. */
+function builtinConventions(extractor: string, conventions: TSchema) {
+  return {
+    if: {required: ['extractor'], properties: {extractor: {const: extractor}}},
+    then: {properties: {inputs: {properties: {conventions}}}},
+  }
+}
+
+/** The built-ins that read conventions, each with its own sections: for a definition and each upstream entry alike. */
+const builtinConventionChecks = [builtinConventions('prisma-schema', PrismaSchemaConventionsSchema)]
+
 /**
  * The JSON Schema of one of a command extractor's `upstream` entries, the definition schema's `$defs/upstream`: a
  * built-in extractor ID and its `inputs`.
@@ -84,7 +96,10 @@ export const UpstreamExtractorSchema = define(
       extractor: Identifier,
       inputs: Type.Optional(Data),
     },
-    {description: 'A built-in extractor, with its inputs, whose extraction of the same revision the command receives.'},
+    {
+      description: 'A built-in extractor, with its inputs, whose extraction of the same revision the command receives.',
+      allOf: builtinConventionChecks,
+    },
   ),
 )
 
@@ -502,6 +517,9 @@ export const DefinitionSchema = define(
       tokens: Type.Optional(TokenSettingsSchema),
       presentation: Type.Optional(PresentationSettingsSchema),
     },
-    {description: 'A projection: an extractor, an optional comparator and a renderer, with their configuration.'},
+    {
+      description: 'A projection: an extractor, an optional comparator and a renderer, with their configuration.',
+      allOf: builtinConventionChecks,
+    },
   ),
 )

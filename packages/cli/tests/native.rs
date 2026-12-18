@@ -802,6 +802,17 @@ fn first_document(stdout: &str) -> Value {
     serde_json::from_str(stdout).unwrap()
 }
 
+/// A saved document's notices, which a viewer draws as bands above the stage.
+fn artifact_notices(document: &Value) -> Vec<String> {
+    document["notices"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect()
+}
+
 fn run(root: &Path, path: &Path, args: &[&str]) -> (bool, String, String) {
     let output = cli(root, path, args);
     (
@@ -1135,11 +1146,6 @@ fn v2_show_compare_definition_source_and_comparators() {
     );
     assert!(ok && text.contains("Added entity Second [two]"), "{stderr}");
     // Each side is named by its file and the commit it was extracted from, not as the working tree.
-    let sides = format!(
-        "a.json (extracted from commit {}), after is b.json (extracted from commit {})",
-        &a[..12],
-        &b[..12]
-    );
     assert!(
         text.contains(&format!(
             "Comparing a.json (extracted from commit {}) with b.json (extracted from commit {}).",
@@ -1164,10 +1170,14 @@ fn v2_show_compare_definition_source_and_comparators() {
         ],
     );
     assert!(ok, "{stderr}");
+    // Only the text names the files: the document holds no notice of them for a viewer to draw as a band.
     let compared: Value = serde_json::from_str(&json).unwrap();
-    assert_eq!(
-        compared["notices"][0],
-        json!(format!("Compared saved extractions: before is {sides}."))
+    let notices = artifact_notices(&compared);
+    assert!(
+        notices
+            .iter()
+            .all(|notice| !notice.contains("a.json") && !notice.contains("b.json")),
+        "{notices:?}"
     );
     let (ok, _, stderr) = run(repo, path.path(), &["show", &b, "-p", "svc", "--trust", "--output", "b-own.json"]);
     assert!(ok, "{stderr}");
@@ -1266,9 +1276,9 @@ fn v2_show_compare_definition_source_and_comparators() {
     assert!(!json.contains(repo.to_str().unwrap()), "{json}");
     assert!(json.contains("Supplied as extractor output in raw-a.json;"), "{json}");
 
-    // Saved from the working tree, clean and then with an uncommitted change: each named by its file and the commit
-    // the working tree was on, in the text as given and in the JSON document by its name alone, since a saved document
-    // holds no path of the machine that made it.
+    // Saved from the working tree, clean and then with an uncommitted change: each named in the text by its file as
+    // given and the commit the working tree was on. The JSON document names neither file, nor any path of the machine
+    // that made it.
     let saved = tempfile::tempdir().unwrap();
     let (clean, dirty) = (saved.path().join("clean.json"), saved.path().join("dirty.json"));
     let head = commit(repo);
@@ -1310,13 +1320,12 @@ fn v2_show_compare_definition_source_and_comparators() {
     assert!(ok && text.contains(&format!("Comparing {sides}.")), "{text}{stderr}");
     let (ok, json, stderr) = compare(true);
     assert!(ok, "{stderr}");
-    assert_eq!(
-        serde_json::from_str::<Value>(&json).unwrap()["notices"][0],
-        json!(format!(
-            "Compared saved extractions: before is clean.json (extracted from the working tree at {}), after is dirty.json (extracted from uncommitted changes on {}).",
-            &head[..12],
-            &head[..12]
-        ))
+    let notices = artifact_notices(&serde_json::from_str(&json).unwrap());
+    assert!(
+        notices
+            .iter()
+            .all(|notice| !notice.contains("clean.json") && !notice.contains("dirty.json")),
+        "{notices:?}"
     );
     // Neither the files' directory nor the repository is anywhere in the document.
     let directory = saved.path().to_str().unwrap();

@@ -119,9 +119,22 @@ export const NamingSchema = define(
   ),
 )
 
+/** `prisma-schema`'s conventions. */
+export const PrismaSchemaConventionsSchema = define(
+  document,
+  'prismaSchema',
+  Closed(
+    {fields: Type.Optional(fields('prismaSchemaFields', ['table', 'view', 'column', 'enum']))},
+    {
+      description:
+        "`prisma-schema`'s conventions: data fields on tables, views, columns and enums from documentation tags or CEL hooks. Prisma names tables and columns only with `@@map` and `@map`, so it reads no `naming`.",
+    },
+  ),
+)
+
 /**
  * The root of `conventions/v0.json`: a definition's `inputs.conventions`, each section by its name. Each built-in reads
- * the sections its model has (its `$defs` entry, named for it), and a definition naming another fails to load.
+ * the sections its model has (its `$defs` entry, such as `prismaSchema`), and a definition naming another fails to load.
  */
 export const ConventionsSchema = define(
   document,

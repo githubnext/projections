@@ -57,6 +57,58 @@
       "additionalProperties": false,
       "properties": {"tables": {"$ref": "#/$defs/namingRule"}, "columns": {"$ref": "#/$defs/namingRule"}}
     },
+    "prismaSchemaFields": {
+      "description": "Data fields the built-in draws on its items, each by its data key, which must not be one the built-in draws itself.",
+      "type": "object",
+      "additionalProperties": {
+        "description": "A data field: the kinds of item it is drawn on, and one source.",
+        "anyOf": [
+          {
+            "description": "Tier 1: the value of a documentation tag.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["on", "tag"],
+            "properties": {
+              "on": {
+                "description": "The kinds of item it is drawn on, as the extraction names them.",
+                "type": "array",
+                "items": {"enum": ["table", "view", "column", "enum"]},
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "tag": {"$ref": "#/$defs/documentationTag"}
+            }
+          },
+          {
+            "description": "Tier 2: a CEL hook's value.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["on", "value"],
+            "properties": {
+              "on": {
+                "description": "The kinds of item it is drawn on, as the extraction names them.",
+                "type": "array",
+                "items": {"enum": ["table", "view", "column", "enum"]},
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "value": {
+                "$ref": "#/$defs/hook",
+                "description": "Tier 2: a CEL hook that returns the field's value, or null to leave it out."
+              }
+            }
+          }
+        ]
+      },
+      "maxProperties": 256,
+      "propertyNames": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$"}
+    },
+    "prismaSchema": {
+      "description": "`prisma-schema`'s conventions: data fields on tables, views, columns and enums from documentation tags or CEL hooks. Prisma names tables and columns only with `@@map` and `@map`, so it reads no `naming`.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"fields": {"$ref": "#/$defs/prismaSchemaFields"}}
+    },
     "fields": {
       "description": "Data fields the built-in draws on its items, each by its data key, which must not be one the built-in draws itself.",
       "type": "object",

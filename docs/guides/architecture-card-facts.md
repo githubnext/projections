@@ -9,7 +9,8 @@ a revision can say it. A recessed band below the card's identity separates what
 the component touches from its name, source and measurements:
 
 - **Runs in**: the nearest entry point whose flows run the component, with its
-  kind and how many more do (`go jobs.retry`, background loop +6). Override its
+  kind and how many more do (`go jobs.retry`, background loop +6). A route leads
+  with its request method in a pill, as its own card's title does. Override its
   default glyph with a [card icon](../builtins/renderers/graph.md) in
   `presentation.kinds.<kind>.icon`. Entry points are the kinds the reach view
   lists: those `reaches` relationships come from, or those `metadata.reaches`

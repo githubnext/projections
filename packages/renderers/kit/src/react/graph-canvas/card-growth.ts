@@ -1,7 +1,7 @@
 // How much taller cards grow for what they hold beyond a kind line and a one-line label.
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {cardLabelLines, cardLabelWrapRoom, cardTextMetrics, cardWidthRange, labelRoom, titleLines} from '../../card-text.js'
+import {cardWidthRange, labelLinesSpan, labelRoom, methodLabelLines, titleLines} from '../../card-text.js'
 import type {GraphCanvasProps} from './props.js'
 import {cardSection, type CardBand} from '../../graph-canvas/band.js'
 import {bandMetrics, cardFooterHeight, statusFitMetrics} from '../../constants.js'
@@ -125,7 +125,7 @@ export function cardSections(
  */
 export function labelGrowth(
   rows: readonly EntityChange<Entity>[],
-  props: Pick<GraphCanvasProps, 'labelLines' | 'prose'>,
+  props: Pick<GraphCanvasProps, 'labelLines' | 'prose' | 'method'>,
   widths: ReadonlyMap<string, number>,
   textScale: number,
   reserve: (row: EntityChange<Entity>) => number,
@@ -135,16 +135,17 @@ export function labelGrowth(
   const growth = new Map<string, number>()
   for (const row of rows) {
     const sides = [row.before, row.after].filter((side): side is Entity => side !== undefined && side.kind !== 'file')
-    const lines = Math.max(
-      1,
+    const span = Math.max(
+      0,
       ...sides.map(side => {
         const prose = props.prose?.(side) ?? false
         const room = labelRoom(widths.get(row.id) ?? 0, prose, textScale, reserve(row))
-        const wrap = cardLabelWrapRoom(side.label, labelRoom(cardWidthRange.max, prose, textScale), room, max)
-        return cardLabelLines(side.label, wrap, max).length
+        const widest = labelRoom(cardWidthRange.max, prose, textScale)
+        const {lines, method} = methodLabelLines(side.label, props.method?.(side), room, max, textScale, widest)
+        return labelLinesSpan(lines, method)
       }),
     )
-    if (lines > 1) growth.set(row.id, (lines - 1) * cardTextMetrics.labelLine)
+    if (span > 0) growth.set(row.id, span)
   }
   return growth
 }

@@ -1,22 +1,19 @@
 // A graph card's text in diff mode, laid out whole (see `DiffCardText`).
+import type {Entity} from '@githubnext/projections-schemas'
 
-import {cardLabelWidth, cardLabelWrapRoom, cardTextWidth, cardWidthRange, contextLength} from '../card-text.js'
+import {cardLabelWidth, cardLabelWrapRoom, cardTextWidth, cardWidthRange, contextLength, labelMethod, methodLabel} from '../card-text.js'
 import {cardIconRoom} from '../card-icons.js'
 import {metricLayout} from '../card-metrics.js'
 import {statusFitLines, statusFitWidth, svgStatusWidth} from '../svg-status.js'
 import {cardFooterHeight, cardHeight} from '../layout.js'
-import {nextLine, wrapIn, writeDetail, writeFields, writeKindLine, type CardLines, type KindLine} from './lines.js'
+import {nextLine, nextPillLine, wrapIn, writeDetail, writeFields, writeKindLine, type CardLines, type KindLine} from './lines.js'
 import {fieldValueLength, phrasedLeadWidth} from './field-presence.js'
 import {diffCardMetrics, type DiffCardInput, type DiffCardText} from './metrics.js'
+import {lineMethod, pillLeast, pillRoom, routeLabels, type Label} from './method-change.js'
 import {summaryText, type FieldLine} from '../diff/lines.js'
 import {markOf, shownFields} from './of.js'
 import {transitionText} from './transition.js'
-import {cardTextMetrics, cardWidthStep, statusFitMetrics} from '../constants.js'
-
-interface Label {
-  text: string
-  tone?: 'was' | 'now'
-}
+import {cardTextMetrics, cardWidthStep, statusFitMetrics, svgMethodMetrics} from '../constants.js'
 
 /** The kind line of a card that isn't a file's: the kind, its note and its detail per revision. */
 function kindLine(input: DiffCardInput): KindLine {
@@ -65,7 +62,10 @@ function naturalWidth(
     : 0
   const style = input.prose ? 'label' : 'mono'
   // A long label that wraps onto at most `labelLines` lines on the widest card (the card label width rule).
-  const labelRow = Math.max(...labels.map(label => cardLabelWidth(label.text, style, room, input.labelLines, scale))) + (kind ? 0 : reserve)
+  // A label that leads with a pill keeps room for it and some of its path (`methodLeast`).
+  const labelRow =
+    Math.max(...labels.map(label => Math.max(cardLabelWidth(label.text, style, room, input.labelLines, scale), pillLeast(label, scale)))) +
+    (kind ? 0 : reserve)
   const fieldRow = Math.max(
     0,
     ...shownFields(input.fields ?? [], m.fieldLineLimit)
@@ -103,13 +103,16 @@ export function diffCardText(input: DiffCardInput): DiffCardText {
   const file = entity.kind === 'file'
   const left = file ? m.fileTextLeft : m.textLeft
   const kind = file ? undefined : kindLine(input)
-  const labels: Label[] =
-    input.before && input.after && input.before.label !== input.after.label
-      ? [
-          {text: input.before.label, tone: 'was'},
-          {text: input.after.label, tone: 'now'},
-        ]
-      : [{text: entity.label}]
+  // A route's label leads with its method's pill room (`methodLabel`), a file's never.
+  const labelOf = (side: Entity, tone?: 'was' | 'now'): Label => {
+    // A method only where the label leads with it and a space (`labelMethod`): `GETTER /x` doesn't lead with `GET`.
+    const method = file ? undefined : labelMethod(side.label, input.method?.(side))
+    return {
+      text: methodLabel(side.label, method, scale),
+      ...(tone ? {tone} : {}),
+      ...(method === undefined ? {} : {method, plain: side.label}),
+    }
+  }
   // An icon and an expander take room of their own: the widest card is that much wider, so its text keeps the room
   // it had.
   const reserve = (input.reserve ?? 0) + metricLayout(input, input.metrics, true, scale).reserve
@@ -118,6 +121,13 @@ export function diffCardText(input: DiffCardInput): DiffCardText {
   // then wraps to that width.
   const labelLeft = file ? left + reserve : left
   const labelRoom = labelRoomOn(input, widest, labelLeft)
+  const pilledLabels = routeLabels(input, entity, labelOf, labelRoom, scale)
+  // A line with too little room for a method's pill and some of its path draws the label as written, its method too.
+  const labels = pilledLabels.map(label =>
+    label.method !== undefined && labelRoom - pillRoom(label, scale) < svgMethodMetrics.pathLeast
+      ? {text: label.plain ?? label.text, ...(label.tone ? {tone: label.tone} : {})}
+      : label,
+  )
   // A fitting footer widens the card for its explanation on one line, up to the widest it widens one.
   const natural = Math.max(
     naturalWidth(input, kind, labels, left, labelRoom, reserve),
@@ -162,13 +172,19 @@ export function diffCardText(input: DiffCardInput): DiffCardText {
       cardLabelWrapRoom(label.text, labelRoom, labelRoomOn(input, cardWidth, labelLeft), input.labelLines),
     )
     parts.forEach((part, line) => {
+      // The first line of a route's label is its method's pill, then the rest after the pill's room.
+      const method = line === 0 && label.method !== undefined && part.startsWith(`${label.method} `) ? label.method : undefined
+      const text = method === undefined ? part : part.slice(method.length).trimStart()
+      // A line its pill leads stands the pill's pitch (`svgMethodMetrics.pitch`) from the lines beside it (`nextLine`).
+      const gap = !file && index === 0 && line === 0 ? m.labelGap : 0
       card.lines.push({
         ...(parts.length > 1 ? {wrap: `label-${index}`} : {}),
-        x: left,
-        y: nextLine(card, !file && index === 0 && line === 0 ? m.labelGap : 0),
+        x: left + (method === undefined ? 0 : pillRoom(label, scale)) * mono,
+        y: method === undefined ? nextLine(card, gap) : nextPillLine(card, gap),
         className: `node-label${file ? ' file-path' : ''}`,
         identifier: !input.prose,
-        spans: [{text: part, ...(label.tone ? {tone: label.tone} : {})}],
+        spans: [{text, ...(label.tone ? {tone: label.tone} : {})}],
+        ...(method === undefined ? {} : {method: lineMethod(label, method, left, scale)}),
       })
     })
   })

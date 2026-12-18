@@ -63,8 +63,16 @@
   --pk-table-tint: color-mix(in srgb, var(--band) calc(var(--pk-table-tint-amount) * (1 - var(--emphasis, 1))), transparent);
   --pk-table-hairline: color-mix(in srgb, var(--pk-region-edge) var(--pk-region-amount), var(--border-emphasis));
 }
-.pk .pk-table > .pk-table-row > .pk-table-cell[data-tint]:has(+ :is([data-tint], [data-divider])) {
+.pk .pk-table > .pk-table-row > .pk-table-cell[data-tint]:has(+ [data-tint]) {
   --pk-table-trail: 0 0 transparent;
+}
+/*
+ * Where a tinted column's end meets a divider, one line draws their shared edge: the kind that ranks higher in
+ * `tableLinePrecedence` (a stroke where it does, 1, none where it doesn't, 0).
+ */
+.pk .pk-table > .pk-table-row > .pk-table-cell[data-tint]:has(+ [data-divider]) {
+  --pk-table-trail: inset calc(-1 * var(--stroke) * clamp(0, var(--pk-table-layer-column-hairline) - var(--pk-table-layer-divider), 1)) 0 0
+    var(--pk-table-hairline);
 }
 /* A tinted first column's start is the frame's left edge, which it draws in place of a hairline, as any first cell does. */
 .pk .pk-table > .pk-table-row > .pk-table-cell[data-tint]:first-child {
@@ -91,6 +99,10 @@
  */
 .pk .pk-table > .pk-table-row > .pk-table-cell[data-divider] {
   --pk-table-lead: inset var(--stroke-strong) 0 0 var(--pk-table-edge);
+}
+.pk .pk-table > .pk-table-row > .pk-table-cell[data-tint] + .pk-table-cell[data-divider] {
+  --pk-table-lead: inset calc(var(--stroke-strong) * clamp(0, var(--pk-table-layer-divider) - var(--pk-table-layer-column-hairline), 1)) 0 0
+    var(--pk-table-edge);
 }
 .pk .pk-table[data-frozen] > .pk-table-row > .pk-table-cell:first-child:has(+ :is([data-divider], [data-tint])) {
   box-shadow: inset var(--stroke) 0 0 var(--pk-table-edge);
@@ -119,30 +131,35 @@
 }
 
 /*
- * Where lines cross, the one that stands out more is drawn on top, so it runs unbroken. A column's own lines (a tinted
- * column's hairlines, a divider) are drawn by a layer over its cell (`::before`) that reaches over its row's top and
- * bottom lines, the quiet rules between rows, so they cross those rules unbroken. Lines that stand out more than they
- * do are drawn over them instead: the heading's rule and the frame's edges (the heading and the table's foot are layered
- * above the rows, and the column's lines stop at them), and a changed row's lines in its change's hue (its row is
- * layered above its neighbours, and its own lines stop at its hued rules).
+ * Where a column's own lines (a tinted column's hairlines, a divider) cross its row's top and bottom lines, the one that
+ * ranks higher in `tableLinePrecedence` (src/table-layers.ts) is drawn on top. The column's lines are drawn by a layer
+ * over its cell (`::before`) that reaches over the row's lines where the column's kind (`--pk-table-column-lines`)
+ * ranks above the row's (`--pk-table-row-lines`, table.css), and stops at them where it doesn't; at the last row's
+ * bottom, the frame's foot is among them. A neighbouring row drawn in a higher kind is layered over the column's lines
+ * itself.
  */
 .pk .pk-table > .pk-table-row > .pk-table-cell:is([data-tint], [data-divider]) {
+  --pk-table-column-lines: var(--pk-table-layer-column-hairline);
+  --pk-table-row-below: var(--pk-table-row-lines);
   position: relative;
   box-shadow: none;
+}
+.pk .pk-table > .pk-table-row > .pk-table-cell[data-divider] {
+  --pk-table-column-lines: var(--pk-table-layer-divider);
+}
+.pk .pk-table > .pk-table-row:last-child > .pk-table-cell:is([data-tint], [data-divider]) {
+  --pk-table-row-below: max(var(--pk-table-row-lines), var(--pk-table-layer-frame-foot));
 }
 .pk .pk-table > .pk-table-row > .pk-table-cell:is([data-tint], [data-divider])::before {
   content: '';
   position: absolute;
-  inset: calc(-1 * var(--stroke)) 0;
+  /* A stroke over a line the column's kind outranks (1), none over one it doesn't (0). */
+  top: calc(-1 * var(--stroke) * clamp(0, var(--pk-table-column-lines) - var(--pk-table-row-lines), 1));
+  bottom: calc(-1 * var(--stroke) * clamp(0, var(--pk-table-column-lines) - var(--pk-table-row-below), 1));
+  inset-inline: 0;
   border-radius: inherit;
   box-shadow: var(--pk-table-lead, 0 0 transparent), var(--pk-table-trail, 0 0 transparent);
   pointer-events: none;
-}
-.pk .pk-table > :is(.pk-table-head, .pk-table-row.pk-region[data-change]) > .pk-table-cell:is([data-tint], [data-divider])::before {
-  inset: 0;
-}
-.pk .pk-table > .pk-table-row:last-child > .pk-table-cell:is([data-tint], [data-divider])::before {
-  bottom: 0;
 }
 /*
  * The frame's own edges stay on the cell that reaches them (a first column's left, a column at the frame's right end), as

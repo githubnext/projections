@@ -277,28 +277,19 @@ test("a pull request artifact page presents the comparison from disk in GitHub's
   expect(errors).toEqual([])
 })
 
-test("the notice naming the saved files is a band of the exported page, and About this projection's on a pull request's", async ({
-  page: tab,
-}) => {
-  const saved = /Compared saved extractions: before is npm-workspace-v1\.json/u
-  const about = tab.getByRole('dialog', {name: 'About this projection'})
-  await tab.goto(pathToFileURL(page).href)
-  const band = tab.locator('[data-band="notices"]')
-  await expect(band).toContainText(saved, {timeout: 30_000})
-  // Dismissed, it moves to About this projection for as long as the page is open.
-  await band.getByRole('button', {name: /^Dismiss/u}).click()
-  await expect(band).toHaveCount(0)
-  await tab.getByRole('button', {name: 'About this projection'}).click()
-  await expect(about.getByRole('region', {name: 'Notices'})).toContainText(saved)
-  await tab.reload()
-  await expect(tab.locator('[data-band="notices"]')).toContainText(saved, {timeout: 30_000})
-
-  // A pull request names its base and head, so its artifact page says which files they were only there.
-  await tab.goto(pathToFileURL(artifact).href)
-  await expect(tab.locator('iframe.ph-frame').first()).toHaveAttribute('srcdoc', /.+/u, {timeout: 30_000})
-  await expect(tab.getByText(saved)).toHaveCount(0)
-  await tab.getByRole('button', {name: 'About this projection'}).click()
-  await expect(about.getByRole('region', {name: 'Notices'})).toContainText(saved)
+test('which saved files were compared is never a band, on the exported page or a pull request artifact', async ({page: tab}) => {
+  const saved = /npm-workspace-v[12]\.json/u
+  for (const file of [page, artifact]) {
+    await tab.goto(pathToFileURL(file).href)
+    // Once the renderer has drawn, every band the view has is up.
+    const drawn = tab.locator('iframe.ph-frame').first().contentFrame().locator('[data-entity-id^="package:"]')
+    await expect(drawn.first()).toBeVisible({timeout: 30_000})
+    // A notice that needs attention keeps its band (these old fixtures' attribution note), and it doesn't name the files.
+    const band = tab.locator('[data-band="notices"]')
+    await expect(band).toContainText('saved before Projections recorded what produced them')
+    await expect(band).not.toContainText(saved)
+    await expect(tab.getByText(saved)).toHaveCount(0)
+  }
 })
 
 test('a pull request artifact page whose scripts never run shows its still and its change list, after a moment', async ({browser}) => {

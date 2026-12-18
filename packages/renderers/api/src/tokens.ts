@@ -1,5 +1,6 @@
 // Signature text as tokens, and how alike two texts' tokens are.
 
+import {alignedItems, alignSequences, type AlignLimits} from '@githubnext/projections-renderer-sdk/presentation'
 import {membersOf} from './members.js'
 import {tokenize} from './tokenize.js'
 import {tokenBudget, tokenWorkFactor} from './constants.js'
@@ -9,23 +10,8 @@ export {tokenize} from './tokenize.js'
 /** A table's value at `index`, 0 past its end. */
 export const cell = (table: ArrayLike<number>, index: number): number => table[index] ?? 0
 
-/**
- * The longest common subsequence of `a` and `b` by `same`, as a table: its length from (i, j) on is
- * `cell(table, i * (b.length + 1) + j)`.
- */
-export function commonTable<T>(a: readonly T[], b: readonly T[], same: (x: T, y: T) => boolean): Uint32Array {
-  const width = b.length + 1
-  const table = new Uint32Array((a.length + 1) * width)
-  const columns = [...b.entries()].toReversed()
-  for (const [i, x] of [...a.entries()].toReversed()) {
-    for (const [j, y] of columns) {
-      table[i * width + j] = same(x, y)
-        ? cell(table, (i + 1) * width + j + 1) + 1
-        : Math.max(cell(table, (i + 1) * width + j), cell(table, i * width + j + 1))
-    }
-  }
-  return table
-}
+/** No limit on aligning tokens or overloads: the callers' budgets bound the work. */
+export const unlimited: AlignLimits = {budget: Infinity, maxDistance: Infinity}
 
 /** A step of two token lists merged: a token in both, or only in the before (`removed`) or after (`added`) one. */
 export interface TokenStep {
@@ -33,25 +19,10 @@ export interface TokenStep {
   kind: 'same' | 'removed' | 'added'
 }
 
-/** Two lists of texts merged by their longest common subsequence, removals before the additions that replace them. */
+/** Two lists of texts merged by their longest common subsequence (the SDK's `alignSequences`), removals before the additions that replace them. */
 function commonSteps(a: readonly string[], b: readonly string[], step: (text: string, kind: TokenStep['kind']) => void): void {
-  const width = b.length + 1
-  const table = commonTable(a, b, (x, y) => x === y)
-  let i = 0,
-    j = 0
-  for (let x = a[i], y = b[j]; x !== undefined || y !== undefined; x = a[i], y = b[j]) {
-    if (x !== undefined && x === y) {
-      step(x, 'same')
-      i++
-      j++
-    } else if (x !== undefined && (y === undefined || cell(table, (i + 1) * width + j) >= cell(table, i * width + j + 1))) {
-      step(x, 'removed')
-      i++
-    } else if (y !== undefined) {
-      step(y, 'added')
-      j++
-    }
-  }
+  // The token budget (`tokenSteps`) bounds the work already.
+  for (const {op, item} of alignedItems(a, b, alignSequences(a, b, String, unlimited).steps)) step(item, op)
 }
 
 /** How many items `a` and `b` start with in common, and how many of the rest they end with. */

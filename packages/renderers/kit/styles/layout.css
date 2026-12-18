@@ -71,8 +71,8 @@
 /*
  * A group (`Group`) is a titled frame: raised, edged with the divider, with its title in a header band inside its edge.
  * The band holds the title, which wraps between its words onto more lines where the band is too narrow for it (the
- * wrap-before-truncating rule), muted meta beside it, which wraps so too, then actions and the status cell at its
- * end (`--pk-status-width`, reserved on every group in a comparison).
+ * wrap-before-truncating rule), muted meta on a line of its own under it, which wraps so too, and at the end of the
+ * title's line any actions and the status cell (`--pk-status-width`, reserved on every group in a comparison).
  */
 .pk .pk-group {
   display: flow-root;
@@ -190,6 +190,30 @@
 .pk .pk-group-title > * + * {
   margin-inline-start: var(--projections-space-1);
 }
+/*
+ * The meta (`pk-group-aside`; not the count, which stays beside the title) is a line of the band's own under the title,
+ * in every group alike, so it never sits beside the title at some distance from it or from the band's edge. The band's
+ * first line (the heading, the actions and the status) is centred as a band of one line is, whatever the actions'
+ * height, and the meta wraps onto the next, last however it comes in the markup, starting under the title's text: at
+ * the band's inset, or past the subject's icon (its square, `[data-icon]`, and the spaces either side of it). It wraps
+ * between its words there.
+ */
+.pk .pk-group-header:has(> .pk-group-aside) {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+/* The heading takes the first line's free room, from none, so it wraps its words beside the actions and the status there
+   rather than sending them onto a line of their own, as it would at its widest in a band that wraps. */
+.pk .pk-group-header:has(> .pk-group-aside) > .pk-group-title {
+  flex: 1 1 0;
+}
+.pk .pk-group-header > .pk-group-aside {
+  flex-basis: 100%;
+  order: 1;
+}
+.pk .pk-group-header:has(.pk-group-icon) > .pk-group-aside {
+  margin-inline-start: calc(round(nearest, var(--projections-font-size-sm), 2px) + 2 * var(--projections-space-1));
+}
 /* The name keeps the icon and the title on one line: a title too long for it wraps beside the icon, never under it. */
 .pk .pk-group-name {
   display: flex;
@@ -247,8 +271,8 @@
 }
 /* Hover, focus and selection rings are the SDK's, over the group's own edge. */
 /*
- * The meta (and the count) is beside the title where the band holds both on one line, and otherwise on a line of its
- * own under it, wrapping between its words there (`BreakableText`); only a word longer than the band is cut. It is the
+ * The count is on the title's line where the band holds both on one line, and otherwise on a line of its own under
+ * it, as the meta always is, wrapping between its words there (`BreakableText`); only a word longer than the band is cut. It is the
  * containing block of what it holds and clips it across: a change's words for assistive technology (`sr-only`,
  * positioned) would otherwise sit past the group's edge, where the group clips them and the `diff-clipping` check fails
  * it. Not down: its lines' own boxes are taller than the label trimmed to their capitals, which would clip them.

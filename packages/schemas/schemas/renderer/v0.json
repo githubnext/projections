@@ -27,6 +27,14 @@
       "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9/.-]{0,63}$"},
       "maxItems": 100
     },
+    "nests": {
+      "description": "The built-in renderers the bundle runs in frames of its own (`document-request`), by name or a name one handles. A host supplies a custom renderer only these; a page that carries a custom renderer carries only these besides the one for its schema.",
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"},
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true
+    },
     "comparisonModes": {
       "description": "The comparison modes the bundle supports; absent means side by side, animated and swipe.",
       "type": "array",

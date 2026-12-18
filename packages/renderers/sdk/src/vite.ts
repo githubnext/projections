@@ -1,5 +1,5 @@
 import type {Plugin, UserConfig} from 'vite'
-import {hasOwnPostcssConfig, readText, recordDevServer, resolveDirectory, resolveFile} from '../build/dev-server.mjs'
+import {hasOwnPostcssConfig, readText, recordDevServer, resolveDirectory} from '../build/dev-server.mjs'
 import {bundledFontFiles, bundleNotices} from '../build/notices.mjs'
 import {
   parseAccepts,
@@ -12,7 +12,17 @@ import {
   type RendererCapabilities,
   type RendererManifest,
 } from './protocol.js'
+import {nestedNames} from './protocol/manifest.js'
+import {
+  defaultRendererSource,
+  esbuildJsx,
+  readRendererSource,
+  rendererSourceOptions,
+  type RendererSourceBuildOptions,
+} from './source-build.js'
+import type {RendererJsx} from './source.js'
 import {lintRendererStyles} from './style-lint.js'
+import {defaultKit, devEntryUrl, rendererEntryId, rendererEntryPlugin} from './vite-entry.js'
 import {devEntryScript, devProbeScript} from './vite-dev-probe.js'
 import {httpForbidden, shownWarnings, watchSettleMs} from './constants.js'
 
@@ -70,6 +80,15 @@ export interface RendererBuildOptions {
    * `mountRenderer` from its `/react` entry and its styles from `/react.css`.
    */
   kit?: string
+  /**
+   * The built-in renderers this one runs in frames of its own (`embedRenderer`, `document-request`), written to
+   * `renderer.json`. Hosts supply a custom renderer only these; absent, it nests none.
+   */
+  nests?: readonly string[]
+  /** How to compile JSX (see `RendererJsx`); absent, Vite reads `tsconfig.json`. */
+  jsx?: RendererJsx
+  /** Plain CSS stylesheets to include besides those the renderer's modules import, relative to the package. */
+  styles?: readonly string[]
   /** Output directory (default `dist`). */
   outDir?: string
 }
@@ -93,6 +112,24 @@ const preInitScript =
 /** Makes text safe inside an inline `<script>` or `<style>` element. */
 function inline(text: string, element: 'script' | 'style'): string {
   return text.replace(new RegExp(`</(${element})`, 'gi'), '<\\/$1')
+}
+
+/**
+ * The manifest `options` declare, as the build writes it to `renderer.json` and a development server serves it at
+ * `/__projections/renderer.json`: one function, so the two never disagree.
+ */
+function rendererManifestOf(options: Omit<RendererBuildOptions, 'entry' | 'outDir'>): RendererManifest {
+  return {
+    format: 'projections.renderer',
+    version: 0,
+    name: options.name,
+    title: options.title,
+    handles: [...(options.handles ?? [])],
+    ...(options.comparisonModes ? {comparisonModes: [...options.comparisonModes]} : {}),
+    ...(options.accepts ? {accepts: options.accepts.map(item => ({...item}))} : {}),
+    ...(options.nouns ? {nouns: {...options.nouns}} : {}),
+    ...(options.nests ? {nests: [...options.nests]} : {}),
+  }
 }
 
 /**
@@ -145,102 +182,11 @@ ${inline(script.code, 'script')}</script>
 </body>
 </html>
 `
-        const manifest: RendererManifest = {
-          format: 'projections.renderer',
-          version: 0,
-          name: options.name,
-          title: options.title,
-          handles: options.handles ?? [],
-          ...(options.comparisonModes ? {comparisonModes: [...options.comparisonModes]} : {}),
-          ...(options.accepts ? {accepts: options.accepts.map(item => ({...item}))} : {}),
-          ...(options.nouns ? {nouns: {...options.nouns}} : {}),
-        }
+        const manifest = rendererManifestOf(options)
         this.emitFile({type: 'asset', fileName: 'index.html', source: html})
         this.emitFile({type: 'asset', fileName: 'renderer.json', source: `${JSON.stringify(manifest, null, 2)}\n`})
         this.emitFile({type: 'asset', fileName: 'THIRD_PARTY_NOTICES.txt', source: notices})
       },
-    },
-  }
-}
-
-/** The entry `rendererConfig` generates for a `view`, as modules import it. */
-export const rendererEntryId = 'virtual:projections-renderer-entry'
-const resolvedEntryId = `\0${rendererEntryId}`
-/** The generated entry's URL on a development server. */
-const devEntryUrl = `/@id/__x00__${rendererEntryId}`
-const defaultKit = '@githubnext/projections-sdk/kit'
-
-/**
- * The entry module `rendererConfig` generates for the view module at `path` (absolute, `/`-separated): the kit's
- * React styles, the view's `View` (or default) export mounted with `mountRenderer`, the capabilities from the build
- * options and the view's own `options` export (`ViewOptions`), and a hot update that remounts it in place.
- */
-export function rendererEntrySource(path: string, options: Omit<RendererBuildOptions, 'entry' | 'outDir'>): string {
-  const kit = options.kit ?? defaultKit
-  const capabilities: RendererCapabilities = {
-    ...options.capabilities,
-    changeHighlighting: options.changeHighlighting ?? 'supported',
-    ...(options.comparisonModes ? {comparisonModes: [...options.comparisonModes]} : {}),
-  }
-  const json = (value: unknown) => JSON.stringify(value)
-  return `import ${json(`${kit}/react.css`)}
-import {mountRenderer} from ${json(`${kit}/react`)}
-import * as view from ${json(path)}
-
-// Each of these exports is optional, so the view's exports are looked up as an object.
-const {View, default: fallback, options: viewOptions} = {...view}
-const component = View ?? fallback
-if (typeof component !== 'function')
-  throw new Error(${json(`${options.view ?? path} exports no renderer component: export it as \`View\` or as the default export`)})
-const renderer = mountRenderer(component, {
-  ${options.nouns ? `nouns: JSON.parse(${json(json(options.nouns))}),\n  ` : ''}...viewOptions,
-  name: ${json(options.name)},
-  ${options.accepts ? `accepts: ${json(options.accepts)},\n  ` : ''}capabilities: ${json(capabilities)},
-})
-if (import.meta.hot) {
-  import.meta.hot.dispose(() => renderer.unmount())
-  import.meta.hot.accept()
-}
-`
-}
-
-/** Remounts an entry's renderer in place on a hot update: `mountRenderer` replaces an earlier mount in the document. */
-const hotAccept = '\nif (import.meta.hot) import.meta.hot.accept()\n'
-
-/**
- * The renderer's entry. With `view`, generates it (`rendererEntrySource`) as `rendererEntryId`, for the build and the
- * development server. With `entry`, the development server makes an entry module that calls `mountRenderer` accept
- * its own hot updates, unless it handles `import.meta.hot` itself, so an edit remounts the renderer in place instead
- * of reloading the frame.
- */
-export function rendererEntryPlugin(options: Omit<RendererBuildOptions, 'outDir'>): Plugin {
-  let root = ''
-  let serve = false
-  const file = (path: string) => resolveFile(root, path)
-  return {
-    name: 'projections-renderer-entry',
-    configResolved(config) {
-      root = config.root
-      serve = config.command === 'serve'
-    },
-    buildStart() {
-      const path = options.view ?? options.entry
-      if (path && !file(path).exists) {
-        this.error(`The renderer's ${options.view ? 'view' : 'entry'} ${path} doesn't exist (rendererConfig in vite.config.ts)`)
-      }
-    },
-    resolveId(id) {
-      return id === rendererEntryId || id === resolvedEntryId ? resolvedEntryId : null
-    },
-    load(id) {
-      if (id !== resolvedEntryId) return null
-      if (!options.view) return this.error(`${rendererEntryId} is generated for rendererConfig({view}) only`)
-      return rendererEntrySource(file(options.view).path, options)
-    },
-    transform(code, id) {
-      if (!serve || !options.entry || id.split('?')[0] !== file(options.entry).path) return null
-      if (!/\bmountRenderer\s*\(/u.test(code) || code.includes('import.meta.hot')) return null
-      return {code: code + hotAccept, map: null}
     },
   }
 }
@@ -285,16 +231,7 @@ export function rendererDevContentSecurityPolicy(origin: string): string {
  * server runs, `rendererDevServerFile` records its URL.
  */
 export function rendererDevServerPlugin(options: Omit<RendererBuildOptions, 'outDir'>): Plugin {
-  const manifest = (): RendererManifest => ({
-    format: 'projections.renderer',
-    version: 0,
-    name: options.name,
-    title: options.title,
-    handles: options.handles ?? [],
-    ...(options.comparisonModes ? {comparisonModes: [...options.comparisonModes]} : {}),
-    ...(options.accepts ? {accepts: options.accepts.map(item => ({...item}))} : {}),
-    ...(options.nouns ? {nouns: {...options.nouns}} : {}),
-  })
+  const manifest = () => rendererManifestOf(options)
   return {
     name: 'projections-renderer-dev-server',
     apply: 'serve',
@@ -468,6 +405,10 @@ export function rendererStyleLintPlugin(): Plugin {
  * The capabilities are declared here once: `renderer.json` and, with `view`,
  * the generated entry both take them from these options.
  *
+ * Without build options, or with `{source}`, it reads them from the package's
+ * source `renderer.json` instead (see `RendererSource`), the same data the CLI
+ * builds from: `export default defineConfig(rendererConfig())`.
+ *
  * ```ts
  * // vite.config.ts
  * import {defineConfig} from 'vite'
@@ -477,7 +418,11 @@ export function rendererStyleLintPlugin(): Plugin {
  * )
  * ```
  */
-export function rendererConfig(options: RendererBuildOptions): UserConfig {
+export function rendererConfig(options: RendererBuildOptions | RendererSourceBuildOptions = {}): UserConfig {
+  if (!('name' in options)) {
+    const file = options.source ?? defaultRendererSource
+    return rendererConfig(rendererSourceOptions(readRendererSource(file), file, options.outDir))
+  }
   if (!/^[a-z0-9][a-z0-9-]{0,63}$/u.test(options.name)) throw new Error('Renderer name must be a lowercase identifier')
   if (!options.view === !options.entry) {
     throw new Error(
@@ -500,8 +445,10 @@ export function rendererConfig(options: RendererBuildOptions): UserConfig {
   if (options.nouns && !parseDeclaredNouns(options.nouns)) {
     throw new Error('Renderer nouns must map kinds to a singular and plural noun, or to false')
   }
+  if (options.nests && !nestedNames(options.nests)) throw new Error('Renderer nests must be distinct built-in renderer names')
   return {
     publicDir: false,
+    ...(options.jsx ? {esbuild: esbuildJsx(options.jsx)} : {}),
     define: {'process.env.NODE_ENV': JSON.stringify('production')},
     build: {
       outDir: options.outDir ?? 'dist',
@@ -529,4 +476,9 @@ export function rendererConfig(options: RendererBuildOptions): UserConfig {
   }
 }
 export {lintRendererStyles} from './style-lint.js'
+export {rendererEntryId, rendererEntryPlugin, rendererEntrySource} from './vite-entry.js'
 export type {StyleLintResult} from './style-lint.js'
+export {parseRendererSource, rendererSourceBuildFields} from './source.js'
+export {defaultRendererSource, readRendererSource, rendererSourceOptions} from './source-build.js'
+export type {RendererSourceBuildOptions} from './source-build.js'
+export type {RendererJsx, RendererSource, RendererSourceCapabilities} from './source.js'

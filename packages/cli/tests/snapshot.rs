@@ -2860,7 +2860,7 @@ fn definition_file(path: std::path::PathBuf) -> std::path::PathBuf {
 }
 
 /// `--pr-artifact` is refused before anything is extracted or written: beside `--all`, which writes no page, and at a
-/// path another output (the image or `--html`) also writes, or that already exists.
+/// path another output (the image or `--html`) also writes, or that already exists. Its own options need it.
 #[test]
 fn a_pr_artifact_path_is_checked_before_anything_is_written() {
     let (repo, base, head) = repository();
@@ -2878,6 +2878,10 @@ fn a_pr_artifact_path_is_checked_before_anything_is_written() {
         &["compare", &range, "--all", "--pr-artifact", &file("all.html")],
         "cannot be used with",
     );
+    // The page's options need the page.
+    for command in [["show", head.as_str(), "-p", "files"], ["compare", range.as_str(), "-p", "files"]] {
+        refused(&[&command[..], &["--no-pr-artifact-art"]].concat(), "--pr-artifact <FILE>");
+    }
     let page = file("page.html");
     refused(
         &["show", &head, "-p", "files", "--png", &page, "--pr-artifact", &page],
@@ -2905,6 +2909,7 @@ fn a_pr_artifact_path_is_checked_before_anything_is_written() {
             "--timeout",
             "5",
             "--browser-no-sandbox",
+            "--no-pr-artifact-art",
         ],
         "--pr-artifact never overwrites files",
     );

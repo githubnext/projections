@@ -4,11 +4,12 @@
 //! WebAssembly interface changes without notice), and the schema language itself is a stable, documented format.
 //!
 //! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_FILES`] finds and reads the
-//! schema files, [`PASS_PARSE`] parses them into blocks, [`PASS_RESOLVE`] resolves the blocks into one data model and
-//! [`PASS_ENTITIES`] draws it. Each block, field and enum value keeps its documentation comments (`/// text`), where
-//! teams write their conventions, since Prisma accepts no attributes of their own. A team's conventions are passes of
-//! its own: one after [`PASS_ENTITIES`] can read the model's docs and annotate the entities they are drawn as
-//! ([`table_id`], [`column_id`], [`enum_id`]). [`main`] runs a composition as an extractor.
+//! schema files, [`PASS_PARSE`] parses them into blocks, [`PASS_RESOLVE`] resolves the blocks into one data model,
+//! [`PASS_ENTITIES`] draws it and [`PASS_CONVENTIONS`] draws the definition's [`conventions`] on it. Each block, field
+//! and enum value keeps its documentation comments (`/// text`), where teams write their conventions, since Prisma
+//! accepts no attributes of their own. A team's conventions are data in the definition (tier 1), CEL hooks (tier 2) or
+//! passes of its own (tier 3): one after [`PASS_ENTITIES`] can read the model's docs and annotate the entities they
+//! are drawn as ([`table_id`], [`column_id`], [`enum_id`]). [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_prisma::{PASS_ENTITIES, Pass, column_id, defaults};
@@ -33,6 +34,7 @@
 //! }
 //! ```
 
+pub mod conventions;
 mod extract;
 mod model;
 mod parse;
@@ -41,7 +43,7 @@ mod passes;
 pub use extract::{column_id, database_type, enum_id, extraction, table_id};
 pub use model::{Enum, File, Index, IndexField, IndexKind, Kind, Model, ModelField, Relation, Schema, resolve};
 pub use parse::{Arg, Arity, Attribute, Block, BlockKind, EnumValue, Expr, Field, Span, TypeName, parse};
-pub use passes::{PASS_ENTITIES, PASS_FILES, PASS_PARSE, PASS_RESOLVE, Pass, Passes, defaults};
+pub use passes::{PASS_CONVENTIONS, PASS_ENTITIES, PASS_FILES, PASS_PARSE, PASS_RESOLVE, Pass, Passes, defaults};
 
 use anyhow::{Result, ensure};
 use projections_extractor_sdk::{Context, database_extraction, pre_exported_schema, strings};
@@ -126,6 +128,11 @@ pub struct Database<'c> {
     pub relationships: Vec<Value>,
     /// More metadata of the extraction, beside its framework, authority, sources and limitations.
     pub metadata: Map<String, Value>,
+    /// The cost budget the extraction's convention hooks share, whether the definition's or passes of the library's.
+    pub budget: std::sync::Arc<conventions::Meter>,
+    /// The entities as the passes before the conventions drew them, which every hook sees as `entity`, so one
+    /// convention's data never changes another's: kept by the first convention that runs.
+    pub drawn: Option<Vec<Value>>,
 }
 
 impl<'c> Database<'c> {
@@ -139,6 +146,8 @@ impl<'c> Database<'c> {
             entities: vec![],
             relationships: vec![],
             metadata: Map::new(),
+            budget: conventions::Meter::new(conventions::DEFAULT_BUDGET),
+            drawn: None,
         }
     }
 

@@ -907,11 +907,6 @@
       "count": 2
     }
   },
-  "packages/host/inspector/src/parts/line-diff.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 16
-    }
-  },
   "packages/host/inspector/src/parts/panel.tsx": {
     "constants/no-bare-numbers": {
       "count": 1
@@ -1638,9 +1633,6 @@
   "packages/renderers/api/src/view.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
     }
   },
   "packages/renderers/code-statistics/browser/diff.spec.ts": {
@@ -3038,16 +3030,6 @@
   "packages/renderers/text-diff/browser/text-diff.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 21
-    }
-  },
-  "packages/renderers/text-diff/src/diff.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "packages/renderers/text-diff/src/myers.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
     }
   },
   "packages/renderers/text-diff/src/rows.ts": {

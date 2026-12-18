@@ -2,6 +2,7 @@
 
 use super::{Dependency, Installed, Origin, Target};
 use crate::source::{Hash, Integrity, Source};
+use projections_extractor_sdk::redaction::url_without_credentials;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Installed packages collected while parsing: one per name and version, with
@@ -48,10 +49,18 @@ impl Builder {
     }
 
     /// Resolves every recorded dependency with `resolve(package, kind, key,
-    /// range)` and renumbers packages in name and version order.
+    /// range)` and renumbers packages in name and version order. Versions are
+    /// compared without credentials (Bun records an authenticated Git or tarball
+    /// URL as one), and copies whose versions then read the same keep the order
+    /// they were first added in, the lockfile's, so a credential never orders them.
     pub(super) fn finish(self, resolve: impl Fn(usize, &str, Option<&str>) -> Option<Target>) -> (Vec<Installed>, Vec<usize>) {
         let mut order: Vec<usize> = (0..self.packages.len()).collect();
-        order.sort_by(|a, b| self.packages[*a].cmp(&self.packages[*b]));
+        let shown: Vec<(&str, String)> = self
+            .packages
+            .iter()
+            .map(|(name, version)| (name.as_str(), url_without_credentials(version).into_owned()))
+            .collect();
+        order.sort_by(|a, b| shown[*a].cmp(&shown[*b]));
         let mut position = vec![0; order.len()];
         for (new, old) in order.iter().enumerate() {
             position[*old] = new;

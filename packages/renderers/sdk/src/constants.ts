@@ -1,5 +1,6 @@
 // SDK-wide constants: named sizes, thresholds, limits and timings (docs/maintainers/linting.md#rules-of-our-own), grouped
 // by the module that uses them.
+import {maxRendererNests, maxRendererPaceStepMs, minRendererPaceStepMs} from '@githubnext/projections-schemas'
 
 /** Steps per CSS pixel that coordinates and sizes a renderer reports are rounded to: hundredths of a pixel. */
 export const pixelSteps = 100
@@ -115,7 +116,7 @@ export const stepPhases = {fadeOut: [0, 0.3], move: [0.3, 0.7], fadeIn: [0.7, 1]
 /** Bounds the host enforces on renderer-to-host messages. */
 export const rendererLimits = {
   /** Bounds of a declared `pace.stepMs`. */
-  paceStepMs: {min: 300, max: 5000},
+  paceStepMs: {min: minRendererPaceStepMs, max: maxRendererPaceStepMs},
   /** Largest renderer-to-host message, measured as UTF-16 code units of its JSON. */
   messageBytes: 64 * 1024,
   /** Sustained renderer-to-host messages per second; a burst of this size is allowed. */
@@ -196,7 +197,14 @@ export const READ_RISE = 0.2
 /** Share of a step's motion over which its changes' emphasis rises when travel enters no reading part. */
 export const EMPHASIS_RISE = 0.3
 
-// word-diff.ts
+// text-diff/align.ts
+
+/** Default upper bound on edit distance × items compared, the work aligning two sequences may do (`budget`). */
+export const alignBudget = 40_000_000
+/** Default upper bound on the edit distance aligning two sequences searches (`maxDistance`). */
+export const alignMaxDistance = 2_000
+
+// text-diff/word-diff.ts
 
 /** The most tokens a passage may have to be word-diffed. */
 export const maxTokens = 2000
@@ -243,6 +251,8 @@ export const hexRadix = 16
 
 /** The badges' box, in its own units: 24 square, its disc's centre at (12, 12). */
 export const badgeBox = 24
+/** A computed view box's numbers are rounded to this fraction of a unit, so the SVG stays short and the same everywhere. */
+export const viewBoxPrecision = 10_000
 /** The one arrow, pointing right: a shaft 9 long and a head whose legs reach 3.5 back and out. */
 export const arrowRight: readonly (readonly (readonly [number, number])[])[] = [
   [
@@ -309,6 +319,8 @@ export const protocolLimits = {
   title: 200,
   handles: 100,
   nouns: 256,
+  /** Most built-in renderers one manifest declares it nests (`nests`), as `renderer/v0.json` allows. */
+  nests: maxRendererNests,
   label: 80,
 }
 

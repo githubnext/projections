@@ -40,6 +40,7 @@ export function MoreMenu({
   fullscreenState,
   comparator,
   diagnostics,
+  aboutNotices,
   items = allMoreItems,
 }: {
   projection: ProjectionController
@@ -57,6 +58,8 @@ export function MoreMenu({
   fullscreenState?: FullscreenState | undefined
   comparator?: {id: string; digest: string} | undefined
   diagnostics?: readonly Diagnostic[] | undefined
+  /** The notices About this projection keeps (`VscodeProjectionViewProps.aboutNotices`). */
+  aboutNotices?: readonly string[] | undefined
 }) {
   const anchor = useRef<HTMLElement>(null)
   const [menu, setMenu] = useState(false)
@@ -200,7 +203,7 @@ export function MoreMenu({
       {has('filter') && on(features, 'search') && <FilterButton projection={p} control={filterControl} />}
       {has('settings') && <SettingsMenu projection={p} features={settingsFeatures} control={settingsControl} {...showAs} />}
       {has('info') && on(features, 'info') && (
-        <InfoButton projection={p} comparator={comparator} diagnostics={diagnostics} control={infoControl} />
+        <InfoButton projection={p} comparator={comparator} diagnostics={diagnostics} notices={aboutNotices} control={infoControl} />
       )}
     </>
   )

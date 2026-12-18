@@ -178,19 +178,18 @@ export function failureMessage(message: string): string {
 }
 
 /**
- * How the CLI's notice for a comparison of two saved extractions opens (`compare --before-extraction FILE
- * --after-extraction FILE`, `compare_saved` in packages/cli/src/commands/show.rs): it names the file and revision of
- * each side, and the document keeps it.
+ * How the notice opens that earlier CLIs wrote into a comparison of two saved extractions (`compare
+ * --before-extraction FILE --after-extraction FILE`), naming the file and revision of each side. Which files were
+ * compared is routine provenance, so the CLI no longer writes it; documents saved before still hold it.
  */
 const savedSidesNotice = 'Compared saved extractions: '
 
 /**
- * The view's notices, as bands above the stage and as notices About this projection keeps (`aboutNotices`): on a
- * surface that already names the revisions it compares (`InspectorHost.revisionsNamed`, a pull request's page), the
- * CLI's notice naming the saved sides says what the surface says, so it is About this projection's, not a band.
+ * The view's notices, as bands above the stage and as notices About this projection keeps (`aboutNotices`). A band is
+ * for what needs the reader's attention, so the routine notice an older CLI saved naming the compared files is About
+ * this projection's, never a band.
  */
-export function noticesAbout(notices: readonly string[], revisionsNamed: boolean): {notices: string[]; aboutNotices?: string[]} {
-  if (!revisionsNamed) return {notices: [...notices]}
+export function noticesAbout(notices: readonly string[]): {notices: string[]; aboutNotices?: string[]} {
   const about = notices.filter(notice => notice.startsWith(savedSidesNotice))
   return {notices: notices.filter(notice => !about.includes(notice)), ...(about.length ? {aboutNotices: about} : {})}
 }

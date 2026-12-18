@@ -9,6 +9,7 @@ use serde_json::Value;
 /// rejects them.
 pub fn check_inputs(id: &str, inputs: &Value) -> Result<(), Problems> {
     match id {
+        projections_extractor_prisma_schema::ID => projections_extractor_prisma_schema::check_inputs(inputs),
         _ if crate::exists(id) && inputs.get(projections_extractor_conventions::constants::INPUT).is_some() => {
             let mut problems = Problems::default();
             problems.push(

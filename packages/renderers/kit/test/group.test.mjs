@@ -40,21 +40,33 @@ test("the subject's icon leads the title, decorative, and only with the prop", (
   assert.doesNotMatch(html({title: 'Workloads'}), /data-icon/u)
 })
 
-test('meta follows the title, and actions and the reserved status cell close the band', () => {
+test("meta is the band's line under the heading; actions and the reserved status cell end the title's line", () => {
   const markup = html({
     title: 'Files',
     meta: '3 hooks',
     actions: createElement('button', {type: 'button', className: 'pk-button'}, 'Expand'),
-    change: {status: 'unchanged'},
+    change: {status: 'modified'},
+    emphasis: 0,
   })
   assert.match(
     markup,
-    /<\/span><span class="pk-group-meta pk-label"><span class="pk-breakable">.*?<\/span><\/span><\/h2><div class="pk-group-actions"><button type="button" class="pk-button">Expand<\/button><\/div><span class="pk-change-status pk-group-status" data-change-footer="" data-projections-surface="status"><\/span><\/header>/u,
+    /<\/h2><span class="pk-group-meta pk-group-aside pk-label" id="([^"]+)"><span class="pk-breakable">.*?<\/span><\/span><div class="pk-group-actions"><button type="button" class="pk-button">Expand<\/button><\/div><span class="pk-change-status pk-group-status" data-change-footer="" data-projections-surface="status">.*?<\/span><\/header>/u,
   )
   // Text meta breaks between its words, as the title does, rather than being cut on one line (wrap before truncating).
-  const meta = markup.match(/<span class="pk-group-meta pk-label">(.*?)<\/h2>/u)[1]
+  // The meta describes the group, outside the heading that names it.
+  const [, metaId] = markup.match(/<span class="pk-group-meta pk-group-aside pk-label" id="([^"]+)">/u)
+  assert.match(markup, new RegExp(`^<section class="pk-group" aria-labelledby="[^"]+" aria-describedby="${metaId}"`, 'u'))
+  assert.doesNotMatch(markup.match(/<h2.*?<\/h2>/u)[0], /pk-group-aside/u)
+  const meta = markup.match(/<span class="pk-group-meta pk-group-aside pk-label" id="[^"]+">(.*?)<\/span><div/u)[1]
   assert.match(meta, /^<span class="pk-breakable">3 <span class="pk-wbr"/u)
   assert.equal(plain(meta), '3 hooks')
+  // An empty value, as a condition gives it (`cond && text`), is no meta: no line under the title, no description.
+  for (const empty of [null, false, '']) {
+    assert.doesNotMatch(html({title: 'Files', meta: empty}), /pk-group-aside|aria-describedby/u)
+  }
+  // The meta is the band's aside, on a line under the title (layout.css); the count is not, and stays beside the title.
+  const counted = html({title: 'Files', count: {entries: [{type: 'item', item: 'a'}]}})
+  assert.doesNotMatch(counted, /pk-group-aside/u)
 })
 
 test("a counted group's header counts the entries its rows are drawn from, a closed fold's items included", () => {

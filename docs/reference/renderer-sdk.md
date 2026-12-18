@@ -457,6 +457,98 @@ The Linguist release the language table was generated from, for example `v9.7.0`
 
 ## Presentation (`@githubnext/projections-sdk/renderer`)
 
+### `AlignedItem`
+
+```ts
+interface AlignedItem<T>
+```
+
+An alignment step with its item: one both sequences keep or `before` alone has (from `before`), or one `after` adds.
+
+| Member | Signature | Description |
+|---|---|---|
+| `item` | `item: T` | The item, from `before` unless it was added. |
+| `op` | `op: AlignStep["op"]` | `same` for an item both sequences keep, `removed` for one only `before` has, `added` for one only `after` has. |
+
+### `alignedItems`
+
+```ts
+alignedItems<T>(before: Array<T>, after: Array<T>, steps: Array<AlignStep>): Array<AlignedItem<T>>
+```
+
+An alignment's steps with their items (`AlignedItem`), for a caller that reads the items rather than their indices.
+
+### `AlignLimits`
+
+```ts
+interface AlignLimits
+```
+
+How much work an alignment may do before it gives up on a shortest one (`Alignment.minimal`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `budget` | `budget?: number` | Upper bound on edit distance × items compared, the work the search may do. Defaults to `alignBudget`. |
+| `maxDistance` | `maxDistance?: number` | Upper bound on the edit distance searched. Defaults to `alignMaxDistance`. |
+
+### `Alignment`
+
+```ts
+interface Alignment
+```
+
+Two sequences aligned (`alignSequences`): every item's step, and whether the alignment is a shortest one.
+
+| Member | Signature | Description |
+|---|---|---|
+| `minimal` | `minimal: boolean` | False when the limits stopped the search and the changed middle reads as replaced whole: removed, then added. |
+| `steps` | `steps: Array<AlignStep>` | Every item of both sequences once, in order: `same` and `removed` steps spell `before`, `same` and `added` `after`. |
+
+### `AlignOptions`
+
+```ts
+interface AlignOptions extends AlignLimits
+```
+
+How `alignSequences` searches: its limits, which of several shortest alignments it keeps, and whether it trims.
+
+| Member | Signature | Description |
+|---|---|---|
+| `budget` | `budget?: number` | Upper bound on edit distance × items compared, the work the search may do. Defaults to `alignBudget`. |
+| `maxDistance` | `maxDistance?: number` | Upper bound on the edit distance searched. Defaults to `alignMaxDistance`. |
+| `ties` | `ties?: AlignTies` | Which of several equally short alignments to keep (`AlignTies`). Defaults to `reading`. |
+| `trim` | `trim?: boolean` | Keep the items both sequences start and end with first, in linear time, and search only the middle between them: fast for long texts changed in one place. The budget is spent on the middle alone. |
+
+### `alignSequences`
+
+```ts
+alignSequences<T>(before: Array<T>, after: Array<T>, key?: (item: T) => string, options?: AlignOptions): Alignment
+```
+
+Aligns two sequences: the items both keep, in order, and the ones only `before` or only `after` has, by index, in
+reading order. Items are equal when `key` gives them the same string (by default, the item as a string). The
+alignment is a shortest one (Myers' algorithm, in memory the square of the edit distance), the tie-break choosing
+among several (`ties`), unless the limits stop the search: then the changed middle reads as removed whole, then
+added whole, and `minimal` is false.
+
+### `AlignStep`
+
+```ts
+type AlignStep = { after: number; before: number; op: "same" } | { after: number; op: "added" } | { before: number; op: "removed" }
+```
+
+One step of an alignment: an item both sequences keep, or one only `before` or only `after` has, by its index.
+
+### `AlignTies`
+
+```ts
+type AlignTies = "classic" | "reading"
+```
+
+Which of several equally short alignments to keep. `reading` (the default) reads from the start, keeping each item
+as soon as it can and removing before it adds: the longest-common-subsequence order the word diffs read in.
+`classic` keeps the alignment of Myers' own backtrack, which line diffs read in.
+
 ### `BasisValue`
 
 ```ts
@@ -973,6 +1065,45 @@ kindNoteAttribute: "data-projections-kind-note"
 
 Marks the note after a card's kind label (`Inferred`, `Replace`), in the kind's parent element (see `kindAttribute`).
 
+### `Line`
+
+```ts
+interface Line
+```
+
+One line of text and the terminator that ended it (`''` for a final line without one).
+
+| Member | Signature | Description |
+|---|---|---|
+| `eol` | `eol: "" \| "\n" \| "\r" \| "\r\n"` | The terminator that ended the line: LF, CRLF, CR, or none for a final line without one. |
+| `text` | `text: string` | The line's text, without its terminator. |
+
+### `lineDiff`
+
+```ts
+lineDiff(beforeText: string, afterText: string, limits?: AlignLimits): LineDiff
+```
+
+A line diff of two texts. Lines are equal only when their text and their terminator match, so line-ending and
+final-newline changes show as changed lines. Common leading and trailing lines are kept in linear time and the
+middle is aligned in Myers' classic order (`alignSequences`), within `limits`, beyond which the middle shows as
+wholly replaced (`minimal: false`).
+
+### `LineDiff`
+
+```ts
+interface LineDiff
+```
+
+A line diff of two texts (`lineDiff`): both texts' lines, and the steps that align them.
+
+| Member | Signature | Description |
+|---|---|---|
+| `after` | `after: Array<Line>` | The lines of the text after. |
+| `before` | `before: Array<Line>` | The lines of the text before. |
+| `minimal` | `minimal: boolean` | False when the limits replaced the changed middle wholesale instead of finding a minimal diff. |
+| `steps` | `steps: Array<AlignStep>` | Every line of both sides once, by index, in order; within a run of changes, removals precede additions. |
+
 ### `matchesFilter`
 
 ```ts
@@ -1380,6 +1511,15 @@ label, then its own `label` when it has one, for example "api → serde (depends
 (a version range such as `*`, a port) rarely says what it connects, so a control named by it alone reads
 "Inspect relationship *".
 
+### `removalsFirst`
+
+```ts
+removalsFirst(steps: Array<AlignStep>): Array<AlignStep>
+```
+
+Steps with each run of changes (the steps between two `same` ones) reordered to its removals, then its additions:
+the conventional reading order of a line diff.
+
 ### `reviewSentence`
 
 ```ts
@@ -1512,6 +1652,14 @@ snapshotChanges<T extends { id: string }>(entities: Array<T>): Array<EntityChang
 ```
 
 Rows for a single extraction's items: each `unchanged`, with only `after`, under its own ID, in the given order.
+
+### `splitLines`
+
+```ts
+splitLines(text: string): Array<Line>
+```
+
+Splits text into lines, keeping each line's terminator. A trailing terminator ends the last line rather than starting an empty one.
 
 ### `statisticsCount`
 
@@ -2005,6 +2153,14 @@ One run of a word diff: text both passages share, or text only one has.
 | `op` | `op: "added" \| "removed" \| "same"` | `same` for text both passages have, `removed` for text only `before` has, `added` for text only `after` has. |
 | `text` | `text: string` | The run's text, never empty: the `same` and `removed` runs spell `before`, the `same` and `added` runs `after`. |
 
+### `wordTokens`
+
+```ts
+wordTokens(text: string): Array<string>
+```
+
+Splits text into words, runs of space and single marks of punctuation: the tokens a word diff compares, which spell the text.
+
 ### `wrapAttribute`
 
 ```ts
@@ -2122,7 +2278,7 @@ A badge's disc by default (`--projections-icon-badge`): a solid circle filling t
 ### `badgeIconNames`
 
 ```ts
-badgeIconNames: Array<"added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload">
+badgeIconNames: Array<"added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "check" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "search" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" | "x">
 ```
 
 The icons drawn as badges by default, a solid disc with the glyph cut out of it so they read as marks rather than
@@ -2132,7 +2288,7 @@ A note asks for an outline icon of its own, never a change kind's.
 ### `bareIconValues`
 
 ```ts
-bareIconValues: Readonly<Record<"added" | "blocked" | "breaking" | "changed" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "upgraded", string>>
+bareIconValues: Readonly<Record<"added" | "blocked" | "breaking" | "changed" | "check" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "search" | "upgraded" | "x", string>>
 ```
 
 Each drawn icon's bare glyph as an icon image: its badge's glyph drawn again on the outline icons' grid, at their
@@ -2484,16 +2640,6 @@ Every message a host sends a renderer, without its envelope (`HostEnvelope`), as
 `connectRenderer` hands each to the matching `RendererHandlers` member; a renderer receives `init` first and again
 whenever the document changes, and every other message may arrive at any time after it.
 
-### `iconGlyphScale`
-
-```ts
-iconGlyphScale(name: string, variant?: "bare" | "filled" | "outline"): number
-```
-
-How much icon `name` in `variant` (by default its own) scales its glyph from its token's size, about the centre: the
-outline variant draws its badge's glyph, drawn at `badgeStrokeWidth`, scaled to `outlineIconStrokeWidth` inside its
-ring. 1 for every other variant and every other icon: a badge's glyph is its token's size, and a bare glyph its own.
-
 ### `iconMaskStyle`
 
 ```ts
@@ -2512,7 +2658,7 @@ background. A name the theme lacks draws nothing.
 ### `IconName`
 
 ```ts
-type IconName = "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"
+type IconName = "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "check" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "search" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" | "x"
 ```
 
 A name in the icon vocabulary (`iconNames`); validate untrusted input with `isIconName`.
@@ -2520,7 +2666,7 @@ A name in the icon vocabulary (`iconNames`); validate untrusted input with `isIc
 ### `iconNames`
 
 ```ts
-iconNames: readonly ["added", "removed", "modified", "renamed", "moved", "warning", "error", "breaking", "info", "unknown", "additive", "compatible", "upgraded", "downgraded", "changed", "enforced", "unenforced", "include", "exclude", "visible", "hidden", "expand", "collapse", "rescoped", "settings", "agent", "replace", "redeploy", "import", "read", "blocked", "varied", "generated", "host", "policy", "workload", "credential", "process", "file", "network", "module", "bytecode", "namespace", "application", "route", "command", "package", "table", "schema", "event", "job", "symbol", "page", "plugin", "setting", "other", "extractor", "comparator", "renderer", "rules"]
+iconNames: readonly ["added", "removed", "modified", "renamed", "moved", "warning", "error", "breaking", "info", "unknown", "additive", "compatible", "upgraded", "downgraded", "changed", "enforced", "unenforced", "include", "exclude", "visible", "hidden", "expand", "collapse", "rescoped", "settings", "agent", "replace", "redeploy", "import", "read", "blocked", "check", "search", "x", "varied", "generated", "host", "policy", "workload", "credential", "process", "file", "network", "module", "bytecode", "namespace", "application", "route", "command", "package", "table", "schema", "event", "job", "symbol", "page", "plugin", "setting", "other", "extractor", "comparator", "renderer", "rules"]
 ```
 
 The icon vocabulary: semantic names a renderer asks for, never a specific
@@ -2537,6 +2683,8 @@ never carries meaning alone: it always accompanies its word.
   `visible`, `hidden`, `expand`, `collapse`, `rescoped` (a scope changed
   either way), `settings`, `agent`.
 - Planned actions: `replace`, `redeploy`, `import`, `read`, `blocked`.
+- Marks, plain answers in a table's cells and its legend: `check` (yes: present, offered or passed), `search` (found
+  by searching, such as a tool an agent finds through tool search) and `x` (no: absent or not offered).
 - Volatile data: `varied`, a volatile value (one an extraction declares may
   vary between runs) that changed beyond its tolerance. Neutral, never a
   change kind: draw it in the text color beside the change's own status.
@@ -2563,9 +2711,10 @@ never carries meaning alone: it always accompanies its word.
   (extract), two dots sit either side of a dashed divider (compare),
   strokes leave it (render), and three arcs ring it (the rules judge it).
 
-The change kinds, the version changes, the planned actions and `breaking`
-are drawn by Projections in three variants (`iconVariants`, `variantIconNames`):
-filled (a badge, by default), outline (in a ring) and bare (the glyph alone).
+The change kinds, the version changes, the planned actions, `breaking` and
+the marks are drawn by Projections in three variants (`iconVariants`,
+`variantIconNames`): filled (a badge, by default), outline (in a ring) and
+bare (the glyph alone).
 
 ### `iconRingValue`
 
@@ -2579,7 +2728,7 @@ stroke (`outlineIconStrokeWidth`), its outer edge on the badge's disc's.
 ### `iconToken`
 
 ```ts
-iconToken(name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"): "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-rules" | "icon-schema" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload"
+iconToken(name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "check" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "search" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" | "x"): "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-check" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-rules" | "icon-schema" | "icon-search" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload" | "icon-x"
 ```
 
 The theme token that holds an icon's image.
@@ -2595,7 +2744,7 @@ The longest icon token value a host may send (an SVG data URL), in UTF-16 code u
 ### `IconTokenName`
 
 ```ts
-type IconTokenName = "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-rules" | "icon-schema" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload"
+type IconTokenName = "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-check" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-rules" | "icon-schema" | "icon-search" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload" | "icon-x"
 ```
 
 The theme token that holds an icon's image, `icon-<name>` (`iconToken`).
@@ -2617,7 +2766,8 @@ iconVariants: readonly ["filled", "outline", "bare"]
 How an icon Projections draws itself (`variantIconNames`) is drawn, each from the same glyph:
 
 - `filled`: a badge, a solid disc with the glyph cut out of it, so it reads as a mark rather than text;
-- `outline`: the glyph inside an unfilled ring, both at the outline icons' stroke (`outlineIconStrokeWidth`);
+- `outline`: the glyph inside an unfilled ring, both at the outline icons' stroke (`outlineIconStrokeWidth`), the
+  glyph its badge's drawn smaller about the centre in an image of its own (`outlineIconValues`);
 - `bare`: the glyph alone, drawn again on the outline icons' grid (`bareIconValues`) so that it matches them, as
   Lucide draws its icons: the same stroke, padding and optical size.
 
@@ -2678,7 +2828,7 @@ Whether a value is an envelope for this protocol version and channel.
 ### `isIconName`
 
 ```ts
-isIconName(value: unknown): value is "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"
+isIconName(value: unknown): value is "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "check" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "search" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" | "x"
 ```
 
 Whether a value is in the icon vocabulary.
@@ -2712,7 +2862,7 @@ Whether a value names a subject icon (`subjectIconNames`).
 ### `isVariantIconName`
 
 ```ts
-isVariantIconName(name: string): name is "added" | "blocked" | "breaking" | "changed" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "upgraded"
+isVariantIconName(name: string): name is "added" | "blocked" | "breaking" | "changed" | "check" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "search" | "upgraded" | "x"
 ```
 
 Whether an icon is drawn in every variant (`variantIconNames`).
@@ -2778,6 +2928,14 @@ orderComparisonModes(modes: Array<"animated" | "diff" | "side-by-side" | "swipe"
 
 Modes in the order hosts show them, whatever order a renderer declares
 them in: diff, side by side, animated, then swipe (`comparisonModes`).
+
+### `outlineIconValues`
+
+```ts
+outlineIconValues: Readonly<Record<"added" | "blocked" | "breaking" | "changed" | "check" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "search" | "upgraded" | "x", string>>
+```
+
+Each drawn icon's outline glyph as an icon image (`outlineIconValue`).
 
 ### `parseAccepts`
 
@@ -3127,6 +3285,7 @@ Manifest each renderer bundle ships as `renderer.json` beside its `index.html`.
 | `format` | `format: "projections.renderer"` | Identifies the file as a renderer manifest. |
 | `handles` | `handles: Array<string>` | Definition renderer names this bundle presents, for example `["graph", "dag"]`. |
 | `name` | `name: string` | Bundle directory name, for example `basic`. |
+| `nests` | `nests?: Array<string>` | The built-in renderers this one runs in frames of its own (`document-request`), by name or a name one handles. Hosts supply a custom renderer only these, and a page that carries a custom renderer carries only these besides the built-in renderer for its schema; absent, it nests none. |
 | `nouns` | `nouns?: Readonly<Record<string, DeclaredNoun \| false>>` | The renderer's words for the kinds it draws; absent means it declares none. See `DeclaredNouns`. |
 | `title` | `title: string` | The renderer's human-readable name, which hosts show in their messages and menus; 1 to 200 characters. |
 | `version` | `version: 0` | The manifest format version; hosts reject any other. |
@@ -3434,7 +3593,7 @@ An SVG document as a CSS image value, for an icon token.
 ### `ThemeTokenName`
 
 ```ts
-type ThemeTokenName = "border-width" | "border-width-thick" | "chart-1" | "chart-10" | "chart-11" | "chart-12" | "chart-13" | "chart-14" | "chart-15" | "chart-16" | "chart-2" | "chart-3" | "chart-4" | "chart-5" | "chart-6" | "chart-7" | "chart-8" | "chart-9" | "color-accent" | "color-accent-emphasis" | "color-accent-muted" | "color-added" | "color-added-border" | "color-added-emphasis" | "color-added-highlight" | "color-added-inset" | "color-added-muted" | "color-bg" | "color-bg-inset" | "color-bg-overlay" | "color-bg-subtle" | "color-border" | "color-border-emphasis" | "color-border-muted" | "color-divider" | "color-fg" | "color-fg-muted" | "color-fg-on-emphasis" | "color-fg-subtle" | "color-focus" | "color-highlight" | "color-modified" | "color-modified-border" | "color-modified-emphasis" | "color-modified-highlight" | "color-modified-inset" | "color-modified-muted" | "color-moved" | "color-moved-border" | "color-moved-emphasis" | "color-moved-highlight" | "color-moved-inset" | "color-moved-muted" | "color-removed" | "color-removed-border" | "color-removed-emphasis" | "color-removed-highlight" | "color-removed-inset" | "color-removed-muted" | "color-surface-canvas" | "color-surface-header" | "color-surface-inset" | "color-surface-raised" | "control-height" | "control-height-lg" | "control-height-sm" | "focus-ring-offset" | "focus-ring-width" | "font-family" | "font-family-mono" | "font-size" | "font-size-lg" | "font-size-sm" | "font-size-xl" | "font-size-xs" | "font-weight-bold" | "font-weight-medium" | "font-weight-normal" | "font-weight-semibold" | "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-rules" | "icon-schema" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload" | "label-font-size" | "label-font-weight" | "label-height" | "label-padding-x" | "label-radius" | "line-height" | "line-height-relaxed" | "line-height-tight" | "radius" | "radius-full" | "radius-lg" | "radius-sm" | "shadow-lg" | "shadow-md" | "shadow-sm" | "space-1" | "space-2" | "space-3" | "space-4" | "space-5" | "space-6" | "space-7" | "space-8"
+type ThemeTokenName = "border-width" | "border-width-thick" | "chart-1" | "chart-10" | "chart-11" | "chart-12" | "chart-13" | "chart-14" | "chart-15" | "chart-16" | "chart-2" | "chart-3" | "chart-4" | "chart-5" | "chart-6" | "chart-7" | "chart-8" | "chart-9" | "color-accent" | "color-accent-emphasis" | "color-accent-muted" | "color-added" | "color-added-border" | "color-added-emphasis" | "color-added-highlight" | "color-added-inset" | "color-added-muted" | "color-bg" | "color-bg-inset" | "color-bg-overlay" | "color-bg-subtle" | "color-border" | "color-border-emphasis" | "color-border-muted" | "color-divider" | "color-fg" | "color-fg-muted" | "color-fg-on-emphasis" | "color-fg-subtle" | "color-focus" | "color-highlight" | "color-modified" | "color-modified-border" | "color-modified-emphasis" | "color-modified-highlight" | "color-modified-inset" | "color-modified-muted" | "color-moved" | "color-moved-border" | "color-moved-emphasis" | "color-moved-highlight" | "color-moved-inset" | "color-moved-muted" | "color-removed" | "color-removed-border" | "color-removed-emphasis" | "color-removed-highlight" | "color-removed-inset" | "color-removed-muted" | "color-surface-canvas" | "color-surface-header" | "color-surface-inset" | "color-surface-raised" | "control-height" | "control-height-lg" | "control-height-sm" | "focus-ring-offset" | "focus-ring-width" | "font-family" | "font-family-mono" | "font-size" | "font-size-lg" | "font-size-sm" | "font-size-xl" | "font-size-xs" | "font-weight-bold" | "font-weight-medium" | "font-weight-normal" | "font-weight-semibold" | "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-check" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-rules" | "icon-schema" | "icon-search" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload" | "icon-x" | "label-font-size" | "label-font-weight" | "label-height" | "label-padding-x" | "label-radius" | "line-height" | "line-height-relaxed" | "line-height-tight" | "radius" | "radius-full" | "radius-lg" | "radius-sm" | "shadow-lg" | "shadow-md" | "shadow-sm" | "space-1" | "space-2" | "space-3" | "space-4" | "space-5" | "space-6" | "space-7" | "space-8"
 ```
 
 The name of a theme token in the current set (`themeTokenNames`), without its `--projections-` prefix: a color,
@@ -3479,7 +3638,7 @@ tokenVar(name: ThemeTokenName): string
 ### `VariantIconName`
 
 ```ts
-type VariantIconName = "added" | "blocked" | "breaking" | "changed" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "upgraded"
+type VariantIconName = "added" | "blocked" | "breaking" | "changed" | "check" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "search" | "upgraded" | "x"
 ```
 
 A drawn icon's name (`variantIconNames`): one Projections draws itself, in every variant.
@@ -3487,13 +3646,13 @@ A drawn icon's name (`variantIconNames`): one Projections draws itself, in every
 ### `variantIconNames`
 
 ```ts
-variantIconNames: Array<"added" | "blocked" | "breaking" | "changed" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "upgraded">
+variantIconNames: Array<"added" | "blocked" | "breaking" | "changed" | "check" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "search" | "upgraded" | "x">
 ```
 
 The icons Projections draws itself, each in every variant (`iconVariants`): the change kinds (`added` to `moved`,
-and a version's `upgraded`, `downgraded` or `changed`), the planned actions (`replace` to `blocked`) and
-`breaking`, which sits beside them in a change's status. Each glyph is drawn for its disc at one stroke, so it fits
-the disc and the ring alike. Every other icon (severity, compatibility levels, the notes a comparator adds after a
+and a version's `upgraded`, `downgraded` or `changed`), the planned actions (`replace` to `blocked`),
+`breaking`, which sits beside them in a change's status, and the marks (`check`, `search` and `x`). Each glyph is
+drawn for its disc at one stroke, so it fits the disc and the ring alike. Every other icon (severity, compatibility levels, the notes a comparator adds after a
 change's status, `varied`, the subjects and the projection parts) has one form, its glyph alone.
 
 ## React (`@githubnext/projections-sdk/renderer/react`)
@@ -3770,6 +3929,14 @@ The units' selector, for an entity attribute.
 
 ## Vite build (`@githubnext/projections-sdk/vite`)
 
+### `defaultRendererSource`
+
+```ts
+defaultRendererSource: "renderer.json"
+```
+
+Where `rendererConfig()` reads a renderer's source when given none: the package's own `renderer.json`.
+
 ### `lintRendererStyles`
 
 ```ts
@@ -3777,6 +3944,22 @@ lintRendererStyles(css: string, file?: string): StyleLintResult
 ```
 
 Lints one stylesheet's source. `file` names it in messages.
+
+### `parseRendererSource`
+
+```ts
+parseRendererSource(value: unknown): RendererSource
+```
+
+Validates a renderer package's source `renderer.json` strictly, as `renderer-source/v0.json` describes it.
+
+### `readRendererSource`
+
+```ts
+readRendererSource(file: string): RendererSource
+```
+
+Reads and validates the renderer source at `file` (relative to the current directory; see `parseRendererSource`).
 
 ### `RendererBuildOptions`
 
@@ -3801,10 +3984,13 @@ A renderer bundle's build. Give exactly one of `view` and `entry`:
 | `comparisonModes` | `comparisonModes?: Array<"animated" \| "diff" \| "side-by-side" \| "swipe">` | Comparison modes the bundle supports, written to `renderer.json` and, with `view`, to the generated entry's capabilities. With `entry`, declare the same list in its `mountRenderer` capabilities. Omit it for the default (`animated`, `side-by-side`, `swipe`). |
 | `entry` | `entry?: string` | Script entry of your own, for example `src/main.tsx`, in place of `view`. |
 | `handles` | `handles?: Array<string>` | Definition renderer names this bundle presents, for example `["graph", "dag"]`. |
+| `jsx` | `jsx?: RendererJsx` | How to compile JSX (see `RendererJsx`); absent, Vite reads `tsconfig.json`. |
 | `kit` | `kit?: string` | With `view`: the renderer kit the generated entry mounts with (default `@githubnext/projections-sdk/kit`): it imports `mountRenderer` from its `/react` entry and its styles from `/react.css`. |
 | `name` | `name: string` | Bundle name, a lowercase identifier; the host serves the bundle at `renderers/<name>/`. |
+| `nests` | `nests?: Array<string>` | The built-in renderers this one runs in frames of its own (`embedRenderer`, `document-request`), written to `renderer.json`. Hosts supply a custom renderer only these; absent, it nests none. |
 | `nouns` | `nouns?: Readonly<Record<string, DeclaredNoun \| false>>` | The renderer's words for the kinds it draws (see `DeclaredNouns`), written to `renderer.json` and, with `view`, passed to `mountRenderer` unless the view's `options` give nouns of their own. With `entry`, pass the same object to `mountRenderer`, where function nouns may refine it. |
 | `outDir` | `outDir?: string` | Output directory (default `dist`). |
+| `styles` | `styles?: Array<string>` | Plain CSS stylesheets to include besides those the renderer's modules import, relative to the package. |
 | `title` | `title: string` | Human-readable title the host shows when this renderer is active. |
 | `view` | `view?: string` | The view module, for example `src/view.tsx`: the build generates the entry that mounts its `View` export. |
 
@@ -3823,7 +4009,7 @@ security policy) and writes `renderer.json` beside it, plus
 ### `rendererConfig`
 
 ```ts
-rendererConfig(options: RendererBuildOptions): UserConfig
+rendererConfig(options?: RendererBuildOptions | RendererSourceBuildOptions): UserConfig
 ```
 
 Vite configuration for a renderer bundle: `dist/index.html`, one
@@ -3834,6 +4020,10 @@ request anything, not even files from its own bundle. `vite` (development)
 serves the renderer with hot updates instead; see `rendererDevServerPlugin`.
 The capabilities are declared here once: `renderer.json` and, with `view`,
 the generated entry both take them from these options.
+
+Without build options, or with `{source}`, it reads them from the package's
+source `renderer.json` instead (see `RendererSource`), the same data the CLI
+builds from: `export default defineConfig(rendererConfig())`.
 
 ```ts
 // vite.config.ts
@@ -3907,6 +4097,15 @@ The entry module `rendererConfig` generates for the view module at `path` (absol
 React styles, the view's `View` (or default) export mounted with `mountRenderer`, the capabilities from the build
 options and the view's own `options` export (`ViewOptions`), and a hot update that remounts it in place.
 
+### `RendererJsx`
+
+```ts
+type RendererJsx = { factory: string; fragment?: string } | { importSource: string }
+```
+
+How a renderer's JSX compiles: `importSource`, the package whose automatic JSX runtime it uses (`react`, `preact`,
+…), or `factory` and an optional `fragment`, the functions classic JSX calls (`h`, `Fragment`).
+
 ### `rendererOwnConfigPlugin`
 
 ```ts
@@ -3920,6 +4119,70 @@ the renderer's root alone (its own configuration, else none), and `.env` files a
 renderer's Vite configuration says otherwise. The rest of what Vite reads is found from the renderer's own files:
 the tsconfig.json nearest each module (the scaffold has its own), and no browserslist or Babel configuration, since
 the build sets its target and transforms with esbuild.
+
+### `RendererSource`
+
+```ts
+interface RendererSource extends RendererManifest
+```
+
+A renderer package's source `renderer.json`: its manifest and its build, declared as data.
+
+| Member | Signature | Description |
+|---|---|---|
+| `accepts` | `accepts?: Array<RendererAccepts>` | The extractions the bundle presents; absent means any. See `RendererAccepts`. |
+| `capabilities` | `capabilities?: Partial<Omit<RendererCapabilities, "comparisonModes" \| "controls">>` | The capabilities the generated entry declares for a `view`. |
+| `comparisonModes` | `comparisonModes?: Array<"animated" \| "diff" \| "side-by-side" \| "swipe">` | Comparison modes the bundle supports (see `RendererCapabilities.comparisonModes`); absent means `defaultComparisonModes`. |
+| `entry` | `entry?: string` | The module that starts the renderer itself, in any framework or none. |
+| `format` | `format: "projections.renderer"` | Identifies the file as a renderer manifest. |
+| `handles` | `handles: Array<string>` | Definition renderer names this bundle presents, for example `["graph", "dag"]`. |
+| `jsx` | `jsx?: RendererJsx` | How to compile JSX; absent, the build reads `tsconfig.json`. |
+| `name` | `name: string` | Bundle directory name, for example `basic`. |
+| `nests` | `nests?: Array<string>` | The built-in renderers this one runs in frames of its own (`document-request`), by name or a name one handles. Hosts supply a custom renderer only these, and a page that carries a custom renderer carries only these besides the built-in renderer for its schema; absent, it nests none. |
+| `nouns` | `nouns?: Readonly<Record<string, DeclaredNoun \| false>>` | The renderer's words for the kinds it draws; absent means it declares none. See `DeclaredNouns`. |
+| `runtime` | `runtime: "none" \| "react" \| "sdk"` | The shared runtime the host supplies: `react`, `sdk` or `none`. |
+| `styles` | `styles?: Array<string>` | Plain CSS stylesheets to include besides those its modules import. |
+| `title` | `title: string` | The renderer's human-readable name, which hosts show in their messages and menus; 1 to 200 characters. |
+| `version` | `version: 0` | The manifest format version; hosts reject any other. |
+| `view` | `view?: string` | A module exporting the renderer's React component as `View`, mounted with the kit; only with `runtime: "react"`. |
+
+### `rendererSourceBuildFields`
+
+```ts
+rendererSourceBuildFields: readonly ["runtime", "view", "entry", "jsx", "styles", "capabilities"]
+```
+
+The fields a source adds to the manifest; the build leaves them out of the manifest it writes.
+
+### `RendererSourceBuildOptions`
+
+```ts
+interface RendererSourceBuildOptions
+```
+
+A renderer build declared as data: the package's source `renderer.json` (see `RendererSource`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `outDir` | `outDir?: string` | Output directory (default `dist`). |
+| `source` | `source?: string` | The source `renderer.json`, relative to the current directory (default `renderer.json`). |
+
+### `RendererSourceCapabilities`
+
+```ts
+type RendererSourceCapabilities = Partial<Omit<RendererCapabilities, "comparisonModes" | "controls">>
+```
+
+The capabilities a source declares for its view's generated entry: `changeHighlighting` (default `supported`), `pace` and the flags.
+
+### `rendererSourceOptions`
+
+```ts
+rendererSourceOptions(source: RendererSource, file: string, outDir?: string): RendererBuildOptions
+```
+
+The build options a renderer source read from `file` declares. Its paths are relative to its own directory; the
+options' are absolute.
 
 ### `rendererStyleLintPlugin`
 

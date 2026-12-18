@@ -1,13 +1,17 @@
+import {useId} from 'react'
 import {classifyChange} from '../../emphasis.js'
 import {isDrawn} from '../../policy/emphasis.js'
 import {identifier, keyed} from '@githubnext/projections-renderer-sdk/presentation'
-import {bandMetrics as m, cardIconMetrics, cardTextMetrics} from '../../constants.js'
+import {bandMetrics as m, cardIconMetrics, cardTextMetrics, svgMethodMetrics} from '../../constants.js'
 import {capMiddle} from '../../constants/react.js'
+import {svgMethodWidth} from '../../card-text.js'
 import type {layoutBand} from '../../graph-canvas/band.js'
 import type {TransitionNode} from '../../graph-transition.js'
 import type {Drawing} from './drawing.js'
 import {revisionMix} from './revision-mix.js'
 import {CardIconGlyph} from './card-icon.js'
+import {SvgHttpMethod} from './svg-http-method.js'
+import {chipEdge, discStackGap} from '../../constants/chips.js'
 
 // Octicons mark-github-16, MIT (see LICENSE).
 const github =
@@ -17,10 +21,25 @@ const github =
 
 type Lines = ReturnType<typeof layoutBand>['lines']
 
+/**
+ * A row's glyph discs, each a chip (surface-chips.css): a fill and a hairline inside its edge. Each overlaps the next by
+ * `disc - stride`, and is cut away under the one in front of it with a clear ring (`discStackGap`), so their translucent
+ * fills never stack.
+ */
 function GlyphStack({discs}: {discs: NonNullable<Lines[number]['discs']>}) {
   const offset = (m.disc - m.glyph) / 2
-  return keyed(discs, disc => disc.name).map(([key, disc], index) => {
+  const stack = useId().replaceAll(/[^\w-]/gu, '')
+  const cut = (index: number) => `${stack}-disc-${index}`
+  // In each disc's own user space (it is translated along the row): the one in front of it, a gap wider, cut away.
+  const cuts = discs.slice(0, -1).map((_, index) => (
+    <mask key={cut(index)} id={cut(index)} maskUnits="userSpaceOnUse" x={0} y={0} width={m.disc} height={m.disc}>
+      <rect width={m.disc} height={m.disc} fill="white" />
+      <circle cx={m.stride + m.disc / 2} cy={m.disc / 2} r={m.disc / 2 + discStackGap} fill="black" />
+    </mask>
+  ))
+  const stacked = keyed(discs, disc => disc.name).map(([key, disc], index) => {
     const label = [disc.mark, disc.name].filter(Boolean).join(' ')
+    const covered = index < discs.length - 1
     return (
       <g
         key={key}
@@ -29,9 +48,11 @@ function GlyphStack({discs}: {discs: NonNullable<Lines[number]['discs']>}) {
         role="img"
         aria-label={label}
         data-change={disc.mark}
+        {...(covered ? {mask: `url(#${cut(index)})`} : {})}
       >
         <title>{label}</title>
-        <circle cx={m.disc / 2} cy={m.disc / 2} r={(m.disc - 1) / 2} />
+        <circle className="pk-svg-chip-fill" cx={m.disc / 2} cy={m.disc / 2} r={m.disc / 2} />
+        <circle className="pk-svg-chip-edge" cx={m.disc / 2} cy={m.disc / 2} r={(m.disc - chipEdge) / 2} strokeWidth={chipEdge} />
         <g transform={`translate(${offset} ${offset})`}>
           {disc.icon === 'github' ? (
             <svg width={m.glyph} height={m.glyph} viewBox="0 0 16 16" aria-hidden="true">
@@ -46,15 +67,24 @@ function GlyphStack({discs}: {discs: NonNullable<Lines[number]['discs']>}) {
       </g>
     )
   })
+  return (
+    <>
+      {cuts.length > 0 && <defs>{cuts}</defs>}
+      {stacked}
+    </>
+  )
 }
 
-function BandRows({lines, opacity}: {lines: Lines; opacity: number}) {
+function BandRows({lines, opacity, textScale}: {lines: Lines; opacity: number; textScale: number}) {
   if (!opacity) return null
   const baseline = m.row / 2 + capMiddle
   return (
     <g opacity={opacity}>
       {keyed(lines, line => line.label).map(([key, line]) => {
-        const space = line.discs ? m.disc + (line.discs.length - 1) * m.stride + m.labelGap : 0
+        const discs = line.discs ? m.disc + (line.discs.length - 1) * m.stride + m.labelGap : 0
+        // A request method's pill leads its text (`SvgHttpMethod`), as `layoutBand` made room for it.
+        const pill = line.method === undefined ? 0 : svgMethodWidth(line.method, textScale) + svgMethodMetrics.gap
+        const space = discs + pill
         return (
           <g key={key} transform={`translate(${line.x + m.leading} ${line.y})`}>
             {line.icon && (
@@ -64,6 +94,9 @@ function BandRows({lines, opacity}: {lines: Lines; opacity: number}) {
               </g>
             )}
             {line.discs && <GlyphStack discs={line.discs} />}
+            {line.method !== undefined && (
+              <SvgHttpMethod method={line.method} x={discs} baseline={baseline} change={line.mark} textScale={textScale} />
+            )}
             {line.text && (
               <text
                 x={space}
@@ -115,8 +148,8 @@ export function CardSection({node, drawing}: {node: TransitionNode; drawing: Dra
         <line x1={left} x2={-left} y1={top} y2={top} />
       </g>
       <g transform={`translate(${left + cardTextMetrics.inset} ${top})`}>
-        <BandRows lines={before.lines} opacity={1 - mix} />
-        <BandRows lines={after.lines} opacity={mix} />
+        <BandRows lines={before.lines} opacity={1 - mix} textScale={props.textScale} />
+        <BandRows lines={after.lines} opacity={mix} textScale={props.textScale} />
       </g>
     </g>
   )

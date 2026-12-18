@@ -45,6 +45,8 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
     ] {
         environment.insert(key.into(), value.into());
     }
+    // The acquisition's time limit covers reading the metadata too.
+    let start = std::time::Instant::now();
     let endpoint = format!("repos/{repository}/pulls/{number}");
     let metadata = artifact::parse(&invoke(
         &acquisition,
@@ -64,7 +66,11 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
     let base = metadata["base"]["sha"].as_str().context("Missing base SHA")?;
     let head = metadata["head"]["sha"].as_str().context("Missing head SHA")?;
     let sha = Regex::new(r"^(?:[a-f0-9]{40}|[a-f0-9]{64})$")?;
-    ensure!(sha.is_match(base) && sha.is_match(head), "PR requires immutable commits");
+    // Both commits are in the repository's object format, which the cache takes.
+    ensure!(
+        sha.is_match(base) && sha.is_match(head) && base.len() == head.len(),
+        "PR requires immutable commits"
+    );
     ensure!(
         metadata["base"]["repo"]["id"].as_u64().is_some() && metadata["head"]["repo"]["id"].as_u64().is_some(),
         "PR requires immutable repository identities"
@@ -92,7 +98,6 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
     let monitor_reason = reason.clone();
     let monitored = temporary.path().to_owned();
     let monitor = thread::spawn(move || {
-        let start = std::time::Instant::now();
         while monitor_active.load(Ordering::SeqCst) {
             let failure = if start.elapsed() > Duration::from_secs(60) {
                 Some("PR acquisition timed out after60000ms".to_owned())

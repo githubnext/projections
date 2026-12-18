@@ -1,21 +1,24 @@
 # Proposal: a Projections check
 
-Status: **proposal**. Nothing here is implemented. It proposes that the pull
-request workflow report structural verification as a check run named
-`Projections`, created with the Checks API, and it records what a spike found
-about doing that with a workflow's `GITHUB_TOKEN`.
+Status: **Deferred: researched 2026-12-17, not scheduled.** Nothing here is
+implemented. This records what a spike found about check runs created with a
+workflow's `GITHUB_TOKEN`, and a design for reporting structural verification as
+a check run named `Projections`, so whoever picks it up starts from the
+recommendation below. The spike's repositories were throwaway and are gone; the
+evidence below (results, API responses and screenshots) is all there is.
 
 ## Recommendation
 
-Add a `Projections` check, created by the pull request workflow's consumer
-(`workflow_run`) from the artifact the Action already uploads, behind an opt-in
-input in v0 and on by default in the next major version. It carries the
-verification's verdict as its conclusion, a summary of every projection's rules,
-and an annotation for each violation, without the 10-per-step cap. Keep
-`sarif: true` as an opt-in for teams that want code scanning alerts. Don't send
-`images` (they rendered in a public repository; a private one wasn't checked),
-`requested_action` buttons (GitHub says a click on a GitHub Actions check starts
-no workflow) or a `details_url` (GitHub replaces it with the check's own page).
+When this is picked up, add a `Projections` check, created by the pull request
+workflow's consumer (`workflow_run`) from the artifact the Action already
+uploads, behind an opt-in input in v0 and on by default in the next major
+version. It carries the verification's verdict as its conclusion, a summary of
+every projection's rules, and an annotation for each violation, without the
+10-per-step cap. Keep `sarif: true` as an opt-in for teams that want code
+scanning alerts. Don't send `images` (they rendered in a public repository; a
+private one wasn't checked), `requested_action` buttons (GitHub says a click on
+a GitHub Actions check starts no workflow) or a `details_url` (GitHub replaces
+it with the check's own page).
 
 The check works for pull requests from forks, and a ruleset can require it. The
 caveat that matters most is cosmetic: GitHub files the check under another
@@ -40,18 +43,27 @@ that workflow's run. Only a GitHub App gets a check of its own.
 
 ## What the spike found
 
-The spike ran in a throwaway public repository,
-[quitepicky/projections-checks-spike](https://github.com/quitepicky/projections-checks-spike),
-with synthetic data, on a
-[same-repository pull request](https://github.com/quitepicky/projections-checks-spike/pull/1)
-and a
-[pull request from a fork](https://github.com/quitepicky/projections-checks-spike/pull/2).
-Two workflows created check runs with `GITHUB_TOKEN`
-([`spike/check.mjs`](https://github.com/quitepicky/projections-checks-spike/blob/main/spike/check.mjs)):
-the `pull_request` job itself and a `workflow_run` consumer. A third listens for
-`check_run: requested_action`, and a fourth uploads the same findings as SARIF.
-The same workflows in a private repository, with fork pull request workflows
-allowed and write tokens off, behaved the same way.
+The spike ran in a throwaway public repository with synthetic data, on a
+same-repository pull request and on a pull request from a fork, with four
+workflows:
+
+- **In the job:** a `pull_request` job with `checks: write` that created check
+  runs on the pull request's head SHA and on its merge commit, printed 12
+  `::error` and 12 `::warning` workflow commands, and updated its own check run.
+- **In a consumer:** a `workflow_run` job (on the first workflow's completion)
+  with `checks: write` and `actions: read` that created the `Projections` check
+  on the run's head SHA, then tried to update the producer job's check run.
+- **A listener** on `check_run: requested_action`.
+- **SARIF:** the same findings, uploaded with
+  `github/codeql-action/upload-sarif`.
+
+Each check carried a Markdown summary, 125 annotations (50 with the create, then
+updates of 50 and 25) at five kinds of place (a changed line, an unchanged line
+of a changed file, two files the pull request doesn't change, and a path that
+doesn't exist), four `images`, three `requested_action` buttons and a
+`details_url`. A ruleset required `Projections` from the GitHub Actions app. The
+same workflows in a private repository, with fork pull request workflows allowed
+and write tokens off, gave the same API results.
 
 | Question                         | What happened                                                                                                                                                                                                                                                                                                                                                                               |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -68,9 +80,9 @@ allowed and write tokens off, behaved the same way.
 | Files changed: outside the diff  | On an unchanged line of a changed file, GitHub adds a hunk around the line. Annotations on files the pull request doesn't change appear under **Unchanged files with check annotations** (marked Beta). A path that doesn't exist appears only in the Checks tab.                                                                                                                           |
 | `details_url`                    | Ignored: GitHub sets it to the check's own page (`/runs/<id>`) whatever is sent.                                                                                                                                                                                                                                                                                                            |
 | `images` and Markdown images     | In a public repository, `https://github.com/<repo>/raw/<sha>/<path>` and `https://raw.githubusercontent.com/<repo>/<sha>/<path>` render, from the `images` field and from Markdown in the summary. An Actions artifact URL doesn't (it's a zip behind sign-in). In a private repository, the same URLs to the repository's own files weren't checked by eye.                                |
-| `requested_action` buttons       | Accepted when the check was created. They show only to people with write access, and the spike didn't click them; its `check_run: requested_action` listener stays in the repository for that. [GitHub's answer](https://github.com/orgs/community/discussions/25826#discussioncomment-3249396) is that events from the Actions app don't trigger workflows, so buttons need a GitHub App.  |
+| `requested_action` buttons       | Accepted when the check was created. They show only to people with write access, and the spike didn't click them. [GitHub's answer](https://github.com/orgs/community/discussions/25826#discussioncomment-3249396) is that events from the Actions app don't trigger workflows, so buttons need a GitHub App.                                                                               |
 | Updating another job's check run | The consumer can add output and annotations to the producer job's check run, from a fork too, but not change its status or conclusion (`403 Check run status and conclusions can only be updated internally by GitHub Actions`).                                                                                                                                                            |
-| SARIF from a fork                | In the public repository, `upload-sarif` from the fork's read-only `pull_request` run succeeded and code scanning analysed `refs/pull/2/merge`. The Action's `uploadsSarif` skips that case, and the docs say the token can't upload; that's for a separate change to check, private repositories included.                                                                                 |
+| SARIF from a fork                | Uploaded: see [the follow-up](#follow-up-sarif-from-forks), which is separate from this proposal.                                                                                                                                                                                                                                                                                           |
 | Code scanning's check            | Code scanning adds its own check, named after the SARIF tool: `Projections`, from the `github-advanced-security` app. It annotated only the one result on a changed line (of four) and posted it as a review comment with **Dismiss alert**.                                                                                                                                                |
 
 ![The check's page: it sits under the CI workflow, beside that workflow's test job](../images/checks-api/check-run.png)
@@ -88,6 +100,78 @@ allowed and write tokens off, behaved the same way.
 ![Images in the summary: raw URLs at a commit render, an Actions artifact URL doesn't](../images/checks-api/images.png)
 
 ![Code scanning annotates only new alerts on changed lines, as a review comment](../images/checks-api/code-scanning-review.png)
+
+### API responses
+
+What the spike's runs logged, trimmed to the calls that matter. SHAs and IDs are
+the spike's.
+
+The same-repository pull request, in the `pull_request` job:
+
+```text
+POST check-runs (head_sha: the pull request's head)          → 201
+PATCH check-runs/154809082082 (50 more annotations)          → 200
+PATCH check-runs/154809082082 (25 more annotations)          → 200
+GET check-runs/154809082082                                   → output.annotations_count: 125
+  check suite 135666962926, app github-actions; owned by workflow run "CI" (pull_request)
+  this SHA's suites: CI 135666962926; Code scanning spike 135666963128; Checks spike 135666963232
+POST check-runs (head_sha: GITHUB_SHA, the merge commit)     → 201
+  check suite 135667161165, owned by none of the merge commit's workflow runs
+PATCH check-runs/154808850801 (the job's own check run)      → 200 (output and 30 annotations kept after the job finished)
+```
+
+The pull request from the fork, in its `pull_request` job:
+
+```text
+POST check-runs (head_sha)    → 403 {"message":"Resource not accessible by integration"}
+POST check-runs (merge SHA)   → 403 {"message":"Resource not accessible by integration"}
+PATCH check-runs/<own job>    → 403 {"message":"Resource not accessible by integration"}
+```
+
+The same pull request, in the `workflow_run` consumer:
+
+```text
+workflow_run of "Checks spike" (pull_request), head repository: the fork, pull_requests in payload: 0
+POST check-runs (head_sha: the fork's head)                  → 201
+PATCH, PATCH                                                  → 200, 200; annotations_count: 125
+  check suite owned by workflow run "Checks spike" (the oldest suite on that SHA this time)
+PATCH check-runs/<producer job> (output, 15 annotations)     → 200
+PATCH check-runs/<producer job> (conclusion: failure)        → 403 {"message":"Check run status and
+  conclusions can only be updated internally by GitHub Actions. ..."}
+POST statuses/<head SHA> (context "Projections (status)")    → 201
+```
+
+With a user's OAuth token, from a terminal:
+
+```text
+POST check-runs → 403 {"message":"You must authenticate via a GitHub App."}
+```
+
+`details_url`: sent as the workflow run's URL, read back as the check's own
+page:
+
+```text
+details_url = https://github.com/<repository>/runs/154809300775
+html_url    = https://github.com/<repository>/runs/154809300775
+```
+
+The pull request's merge state, from `gh pr view --json mergeStateStatus`, with
+the ruleset requiring `Projections` from integration 15368:
+
+```text
+Projections → FAILURE   mergeStateStatus: BLOCKED
+Projections → SUCCESS   mergeStateStatus: UNSTABLE   (only an unrequired check failing)
+```
+
+The pull request's checks, from GraphQL
+(`checkSuites { app, workflowRun, checkRuns }`):
+
+```text
+suite 135666962926 github-actions CI: test | Projections (in-job) | Projections
+suite 135666963128 github-actions Code scanning spike: sarif
+suite 135666963232 github-actions Checks spike: spike-job
+suite 135666998367 github-advanced-security -: Projections
+```
 
 ## Code scanning and checks
 
@@ -252,6 +336,31 @@ the check is opt-in (`check: true`) until the next major version.
 - **A GitHub App.** Its own check suite (`Projections` alone in the list),
   `details_url`, buttons that work, and images it can host. It also means
   installing and running an app, so it's out of scope here.
+
+## Follow-up: SARIF from forks
+
+This is a separate finding, not part of the proposal, and needs its own change.
+
+The Action skips the SARIF upload on a fork's pull request (`uploadsSarif` in
+`lib.mjs` returns false when the head repository differs), and the
+[structural verification guide](../../guides/structural-verification.md#sarif-and-code-scanning)
+and the [CI setup](../../setup/ci.md) say a fork's token can't upload. In the
+spike's public repository, `github/codeql-action/upload-sarif@v3` in the fork's
+`pull_request` run, whose token couldn't create a check run (403 above), logged
+`Successfully uploaded results`. Code scanning then listed an analysis for the
+pull request's merge ref with all four results, and posted its check and review
+comment on the pull request:
+
+```text
+GET code-scanning/analyses → refs/pull/2/merge  Projections  results=4
+GET code-scanning/alerts?ref=refs/pull/2/merge → 4 open (spike/changed.txt:2, :40, README.md:1, services.json:3)
+check run "Projections", app github-advanced-security: failure, "1 new alert including 1 error"
+```
+
+Before the Action uploads from forks, check it in a private repository too (the
+spike's fork ran only in the public one), and check what code scanning does with
+an upload from a fork that later closes unmerged. If it holds, `uploadsSarif`
+can drop the fork condition and the docs their sentence about forks.
 
 ## Open questions
 

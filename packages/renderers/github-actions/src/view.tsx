@@ -122,7 +122,7 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   }, [ready, drawnPadding, model, focus, side, orientation])
   // Across a scope switch the stage keeps its scale, and a card in view stays where it was (`useKeptView`).
   const [morphing, setMorphing] = useState(false)
-  const hold = useHeldScale(scopeKey, drawnScale, fit.scale, {switching, moving: morphing})
+  const hold = useHeldScale(scopeKey, drawnScale, fit.scale, {switching, moving: morphing, laidScope})
   const {zoom, scale, keep} = useStageZoom(scroller, props.onAction, fit.scale, {floor, start, ...(hold ? {hold} : {})})
   if (drawnScale !== scale) setDrawnScale(scale)
   const camera = useKeptView(
@@ -161,7 +161,7 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   }
   const place = (id: string): CSSProperties => {
     const point = moving?.layout.points.get(id)
-    const size = ready?.sizes.get(id) ?? sizes?.get(id)
+    const size = sizes?.get(id) ?? ready?.sizes.get(id)
     if (!point || !size) return {left: 0, top: 0, visibility: 'hidden'}
     const arriving = moving?.arriving.get(id)
     return {left: point.x - size.width / 2, top: point.y - size.height / 2, ...(arriving === undefined ? {} : {opacity: arriving})}

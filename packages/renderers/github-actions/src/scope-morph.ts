@@ -47,9 +47,12 @@ export function morphLayout(from: MovingLayout, to: MovingLayout, mix: number, e
     [...now.routes].map(([key, route]) => {
       const old = was.routes.get(key)
       const joined = ends.get(key)
-      // A route whose ends leave or reach its cards by the same faces morphs; one whose faces change (the layout turned
-      // from left to right to top to bottom) is drawn again, as it would otherwise cross its cards on the way.
-      if (old && (!joined || sameFaces(old, route, was, now, joined))) return [key, morphRoute(old, route, mix)]
+      // A route whose ends leave or reach its cards by the same faces, and whose cards keep their size, morphs; one whose
+      // faces change (the layout turned from left to right to top to bottom), or whose card resizes (cards are drawn at
+      // their new size at once), is drawn again, as it would otherwise cross its cards, or leave them, on the way.
+      if (old && (!joined || (sameFaces(old, route, was, now, joined) && sameSizes(was, now, joined)))) {
+        return [key, morphRoute(old, route, mix)]
+      }
       arriving.set(key, arrivalPresence(mix, false))
       return [key, followEndpoints(route, away(joined?.from), away(joined?.to))]
     }),
@@ -79,6 +82,14 @@ function sameFaces(
     return `${faceOf(first, layout.points.get(from), layout.sizes.get(from))} ${faceOf(last, layout.points.get(to), layout.sizes.get(to))}`
   }
   return ends(old, was) === ends(route, now)
+}
+
+/** Whether the cards a route joins are the same size in both layouts. */
+function sameSizes(was: GraphLayout, now: GraphLayout, {from, to}: {from: string; to: string}): boolean {
+  return [from, to].every(id => {
+    const [a, b] = [was.sizes.get(id), now.sizes.get(id)]
+    return a === undefined || b === undefined || (a.width === b.width && a.height === b.height)
+  })
 }
 
 /** How far the farthest card both layouts draw moves from one to the other, layout units. */

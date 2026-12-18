@@ -11,7 +11,7 @@ import {appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileS
 import {randomUUID} from 'node:crypto'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
-import {drawThemes, projectionId, refusedOption, sha256, snapshotIndex} from '../lib.mjs'
+import {drawThemes, predatesPlainPrArtifact, projectionId, refusedOption, sha256, snapshotIndex} from '../lib.mjs'
 import {maxWidthInput} from '../max-width.mjs'
 import {animateProjection, publishedAnimations} from './animations.mjs'
 import {
@@ -56,6 +56,8 @@ let animates = environment.INPUT_APNG === 'true'
 // With pr-artifacts, each drawn projection's page for the pull request's Artifacts tab, in the comparison itself, for the
 // artifact command to publish.
 const exportsPrArtifacts = environment.INPUT_PR_ARTIFACTS === 'true'
+// Each page's source opens with the Projections mark, drawn in text, unless pr-artifact-art is 'false'.
+const prArtifactArt = environment.INPUT_PR_ARTIFACT_ART !== 'false'
 // The most each image's width is; empty, they hug their content.
 const maxWidth = maxWidthInput(environment.INPUT_MAX_WIDTH)
 rmSync(out, {recursive: true, force: true})
@@ -181,10 +183,18 @@ async function exportHtml(id, document) {
   return {path: name, sha256: sha256(readFileSync(path.join(htmlOut, name)))}
 }
 
-/** Writes `document`'s page for the pull request's Artifacts tab (`writePrArtifact`); the CLI draws its stills itself. */
+/**
+ * Writes `document`'s page for the pull request's Artifacts tab (`writePrArtifact`); the CLI draws its stills itself.
+ * Without pr-artifact-art, a CLI from before `--no-pr-artifact-art` writes the page without it: its pages have no mark.
+ */
 function exportPrArtifact(id, document) {
+  const write = async page => {
+    if (prArtifactArt) return show(document, ['--pr-artifact', page])
+    const result = await show(document, ['--pr-artifact', page, '--no-pr-artifact-art'])
+    return predatesPlainPrArtifact(result) ? show(document, ['--pr-artifact', page]) : result
+  }
   return writePrArtifact(out, id, {
-    write: page => show(document, ['--pr-artifact', page]),
+    write,
     describe: failure,
     warn: message => console.log(annotation('warning', `Projection ${id}`, message)),
   })

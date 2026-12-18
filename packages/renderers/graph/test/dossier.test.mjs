@@ -238,6 +238,18 @@ test("a component's band preserves all entries, overrides their icons and descri
   assert.deepEqual(dossierBand(graph, charge, dossierOptions({}), noun), [])
 })
 
+test('a route a component runs in names its request method, which the band draws as a pill', () => {
+  const document = flows()
+  document.entities = document.entities.map(item => (item.kind === 'route' ? {...item, label: 'POST /orders'} : item))
+  const graph = dossierGraph(document)
+  const options = {runsIn: true, reaches: false, reachCalls: 5, flags: false, flagCalls: 3}
+  const [entry] = dossierBand(graph, graph.entities.get('orders.charge'), options, () => undefined)
+  assert.deepEqual(entry.items, [
+    {name: 'POST /orders', note: 'route', icon: 'route', method: 'POST'},
+    {name: 'background:retry', note: 'background', icon: 'refresh-cw'},
+  ])
+})
+
 test('the facts are offered when a revision can say them, off until asked for, and a card can name its source line', () => {
   const graph = dossierGraph(flows())
   const facts = dossierFacts([graph])

@@ -20,6 +20,9 @@ pub struct Dependency {
     /// The source of the locked copy it means, when the lockfile names one (uv, where one name and version can be
     /// locked from several sources), in the form [`Locked::source`] takes.
     pub source: Option<String>,
+    /// That source as the lockfile writes it, credentials and all, when a reader keeps it (uv): only to tell which
+    /// locked copy the dependency means (see [`Locked::lockfile_source`]), never written out.
+    pub lockfile_source: Option<String>,
 }
 
 /// One locked (or, for requirements files, pinned) package.
@@ -31,12 +34,28 @@ pub struct Locked {
     pub label: String,
     /// Its locked version; empty when the lockfile records none.
     pub version: String,
-    /// Where it comes from: a registry URL, `git+…`, or a local path.
+    /// Where it comes from: a registry URL, `git+…`, or a local path. The built-in readers store a URL here without
+    /// its credentials, before Poetry's or PDM's `@<commit>` is added, so what compares, matches or names copies never
+    /// depends on one.
     pub source: Option<String>,
+    /// Its source as the lockfile writes it, credentials and all, when a reader keeps it (uv): only to tell which copy
+    /// a dependency means, so copies whose sources differ only in their credentials stay apart, never written out.
+    pub lockfile_source: Option<String>,
     /// Its own dependencies, installed whenever it is.
     pub dependencies: Vec<Dependency>,
     /// The dependencies each of its extras adds.
     pub extras: BTreeMap<String, Vec<Dependency>>,
+}
+
+impl Locked {
+    /// Whether this is the copy `dependency` names by its source, if it names one: by the sources as the lockfile
+    /// writes them where it keeps those (uv), so copies whose sources differ only in their credentials stay apart.
+    pub fn named_by(&self, dependency: &Dependency) -> bool {
+        match (&dependency.lockfile_source, &self.lockfile_source) {
+            (Some(wanted), Some(locked)) => wanted == locked,
+            _ => dependency.source.is_none() || self.source == dependency.source,
+        }
+    }
 }
 
 /// `dependencies`, an extra's `optionalDependencies`, or a dependency group's `devDependencies`.

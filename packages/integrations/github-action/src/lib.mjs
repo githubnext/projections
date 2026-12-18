@@ -464,8 +464,19 @@ export function predatesAnimation(result) {
   return result.status === 2 && /unexpected argument '--apng'/u.test(String(result.stderr ?? ''))
 }
 
-/** Whether a CLI run refused an option a newer CLI takes, `--theme light,dark` or `--apng`, before doing anything. */
-export const refusedOption = result => predatesBothThemes(result) || predatesAnimation(result)
+/**
+ * Whether a CLI run refused `--no-pr-artifact-art`, as a CLI from before it does; that CLI's pull request artifacts
+ * have no mark to leave out (see the compare command's `exportPrArtifact`).
+ */
+export function predatesPlainPrArtifact(result) {
+  return result.status === 2 && /unexpected argument '--no-pr-artifact-art'/u.test(String(result.stderr ?? ''))
+}
+
+/**
+ * Whether a CLI run refused an option a newer CLI takes, `--theme light,dark`, `--apng` or `--no-pr-artifact-art`,
+ * before doing anything.
+ */
+export const refusedOption = result => predatesBothThemes(result) || predatesAnimation(result) || predatesPlainPrArtifact(result)
 
 /** Whether a CLI run refused `--theme light,dark`, as a CLI from before it does (see `drawThemes`). */
 export function predatesBothThemes(result) {

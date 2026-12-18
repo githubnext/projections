@@ -7,6 +7,7 @@ use crate::lockfile::{Installed, Target};
 use crate::source::Source;
 use crate::workspace::Workspace;
 use anyhow::Result;
+use projections_extractor_sdk::redaction::url_without_credentials;
 use serde_json::json;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -107,6 +108,10 @@ pub(crate) fn identities(installed: &[Installed], reached: &BTreeSet<usize>, dec
     for index in reached {
         by_name.entry(&installed[*index].name).or_default().push(*index);
     }
+    // Bun can record an authenticated Git or tarball URL as a version: IDs, and which copy keeps `package:<name>`, use
+    // it without its credentials. Copies whose versions read the same are taken in the lockfile's order, by where each
+    // was first installed (see `Builder::finish`), so rotating a credential never swaps them.
+    let shown = |index: usize| url_without_credentials(&installed[index].version).into_owned();
     let mut ids = BTreeMap::new();
     for (name, indexes) in by_name {
         let primary = indexes
@@ -114,21 +119,41 @@ pub(crate) fn identities(installed: &[Installed], reached: &BTreeSet<usize>, dec
             .copied()
             .min_by(|a, b| {
                 let count = |index: &usize| dependents.get(index).copied().unwrap_or(0);
-                count(b)
-                    .cmp(&count(a))
-                    .then_with(|| compare_versions(&installed[*a].version, &installed[*b].version))
+                count(b).cmp(&count(a)).then_with(|| compare_versions(&shown(*a), &shown(*b)))
             })
             .expect("a name has an installed package");
         ids.insert(primary, format!("package:{name}"));
-        let lines: BTreeSet<String> = indexes.iter().map(|i| compatible_line(&installed[*i].version)).collect();
-        for index in indexes.iter().copied().filter(|index| *index != primary) {
-            let version = &installed[index].version;
-            let suffix = if lines.len() == indexes.len() {
-                compatible_line(version)
+        let lines: BTreeSet<String> = indexes.iter().map(|i| compatible_line(&shown(*i))).collect();
+        let bases: Vec<(usize, String)> = indexes
+            .iter()
+            .copied()
+            .filter(|index| *index != primary)
+            .map(|index| {
+                let version = shown(index);
+                let suffix = if lines.len() == indexes.len() {
+                    compatible_line(&version)
+                } else {
+                    version
+                };
+                (index, format!("package:{name}@{suffix}"))
+            })
+            .collect();
+        // Every unnumbered ID is reserved first, so a numbered copy never takes one a version spells out (`…#2`).
+        let mut taken: BTreeSet<String> = bases.iter().map(|(_, base)| base.clone()).collect();
+        taken.insert(format!("package:{name}"));
+        let mut kept = BTreeSet::new();
+        for (index, base) in bases {
+            // Versions that differ only in their credentials are numbered, in the lockfile's order.
+            let id = if kept.insert(base.clone()) {
+                base
             } else {
-                version.clone()
+                (2..)
+                    .map(|n| format!("{base}#{n}"))
+                    .find(|id| !taken.contains(id))
+                    .expect("an unused ID")
             };
-            ids.insert(index, format!("package:{name}@{suffix}"));
+            taken.insert(id.clone());
+            ids.insert(index, id);
         }
     }
     ids
@@ -150,7 +175,7 @@ impl Transitive<'_> {
         for index in self.reached {
             let package = &self.installed[*index];
             let from = &self.ids[index];
-            let mut data = json!({"name":package.name,"version":package.version});
+            let mut data = json!({"name":package.name,"version":url_without_credentials(&package.version)});
             if let Some(source) = package.sources.first() {
                 data["source"] = source.to_json();
             }
@@ -178,7 +203,7 @@ impl Transitive<'_> {
                 };
                 let mut data = json!({"type":dependency.kind});
                 if let Some(range) = &dependency.range {
-                    data["version"] = json!(range);
+                    data["version"] = json!(url_without_credentials(range));
                 }
                 if dependency.key != name {
                     data["alias"] = json!(dependency.key);
@@ -190,7 +215,7 @@ impl Transitive<'_> {
                 });
                 // A relationship's label is optional but never null: a lockfile entry without a range has none.
                 if let Some(range) = &dependency.range {
-                    relationship["label"] = json!(range);
+                    relationship["label"] = json!(url_without_credentials(range));
                 }
                 graph.relationships.push(relationship);
             }
@@ -236,6 +261,22 @@ mod tests {
                 })
                 .collect(),
         }
+    }
+
+    #[test]
+    fn a_numbered_copy_never_takes_an_id_a_version_spells_out() {
+        let installed = [
+            package("tool", "1.0.0", &[]),
+            package("tool", "https://canary-one@example.test/tool.tgz", &[]),
+            package("tool", "https://canary-two@example.test/tool.tgz", &[]),
+            package("tool", "https://example.test/tool.tgz#2", &[]),
+        ];
+        let reached: BTreeSet<usize> = (0..installed.len()).collect();
+        let ids = identities(&installed, &reached, &[0]);
+        assert_eq!(ids[&0], "package:tool");
+        assert_eq!(ids[&1], "package:tool@https://example.test/tool.tgz");
+        assert_eq!(ids[&2], "package:tool@https://example.test/tool.tgz#3");
+        assert_eq!(ids[&3], "package:tool@https://example.test/tool.tgz#2");
     }
 
     /// Each installed package's ID, by name and version.

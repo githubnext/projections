@@ -7,7 +7,6 @@ import {
   bareIconValues,
   defaultIconVariant,
   defaultThemeTokens,
-  iconGlyphScale,
   iconMaskStyle,
   iconNames,
   iconRingValue,
@@ -15,6 +14,7 @@ import {
   iconVariants,
   iconVariantsOf,
   isIconValue,
+  outlineIconValues,
   resolveIconVariant,
   variantIconNames,
   parseHostMessage,
@@ -135,13 +135,12 @@ test('every drawn icon has all three variants, filled by default, and every othe
       assert.deepEqual([...iconVariantsOf(name)], ['bare'], name)
       for (const variant of [undefined, ...iconVariants]) {
         assert.equal(resolveIconVariant(name, variant), 'bare', `${name} ${variant}`)
-        assert.equal(iconGlyphScale(name, variant), 1, `${name} ${variant}`)
       }
     }
   }
 })
 
-test("an outline ring is drawn at the outline icons' stroke, its outer edge on the disc's, and scales the glyph to that stroke", () => {
+test("an outline ring is drawn at the outline icons' stroke, its outer edge on the disc's, and its glyph drawn smaller to that stroke", () => {
   const ring = svgOf(iconRingValue)
   const stroke = Number(/stroke-width="([\d.]+)"/u.exec(ring)?.[1])
   const radius = Number(/<circle cx="12" cy="12" r="([\d.]+)"\/>/u.exec(ring)?.[1])
@@ -149,10 +148,21 @@ test("an outline ring is drawn at the outline icons' stroke, its outer edge on t
   // The outline icons' stroke, as every Lucide icon is drawn.
   assert.match(svgOf(defaultThemeTokens('light')[iconToken('info')]), new RegExp(`stroke-width="${stroke}"`, 'u'))
   assert.equal(radius + stroke / 2, disc)
-  assert.equal(iconGlyphScale('added', 'outline'), stroke / 2.75)
-  assert.equal(iconGlyphScale('added', 'filled'), 1)
-  assert.equal(iconGlyphScale('added'), 1)
   assert.ok(isIconValue(iconRingValue))
+  // Each outline glyph is its badge's own drawing, at the badge's stroke, in a view box grown about the centre so that
+  // the icon's box draws it at the ring's stroke: in an image the icon's size, which no browser snaps off centre.
+  const tokens = defaultThemeTokens('light')
+  const body = svg => svg.slice(svg.indexOf('>') + 1)
+  for (const name of variantIconNames) {
+    const outline = svgOf(outlineIconValues[name])
+    assert.ok(isIconValue(outlineIconValues[name]), name)
+    assert.equal(body(outline), body(svgOf(tokens[iconToken(name)])), name)
+    assert.match(outline, /stroke-width="2\.75"/u, name)
+    const [x, y, width, height] = /viewBox="([^"]+)"/u.exec(outline)[1].split(' ').map(Number)
+    assert.equal(width, height, name)
+    assert.ok(Math.abs(x + width / 2 - 12) < 0.001 && Math.abs(y + height / 2 - 12) < 0.001, `${name} centred`)
+    assert.ok(Math.abs((2.75 * 24) / width - stroke) < 0.001, `${name} drawn at the ring's stroke`)
+  }
 })
 
 test('outside a frame, each variant of a drawn icon masks as icons.css draws it', () => {
@@ -163,6 +173,17 @@ test('outside a frame, each variant of a drawn icon masks as icons.css draws it'
     return css.slice(start, css.indexOf('}', start))
   }
   const variable = (rule, name) => new RegExp(`--projections-icon-variant-${name}: ([^;]+);`, 'u').exec(rule)?.[1]
+  const tokenDefaults = kind =>
+    Object.fromEntries(
+      [
+        ...css.matchAll(
+          new RegExp(
+            `--projections-icon-${kind}: var\\(\\s*--projections-icon-([a-z-]+)-${kind},\\s*url\\(['"]([^'"]*)['"]\\)\\s*\\);`,
+            'gu',
+          ),
+        ),
+      ].map(([, name, value]) => [name, `url("${value}")`]),
+    )
   const defaults = /:is\([^)]*\)\s*\{[^}]*\}/u.exec(css)?.[0] ?? ''
   const rules = {filled: defaults, outline: ruleOf("[data-icon-variant='outline']"), bare: ruleOf("[data-icon-variant='bare']")}
   // The ring icons.css defaults to is the SDK's.
@@ -171,25 +192,27 @@ test('outside a frame, each variant of a drawn icon masks as icons.css draws it'
     filled: `var(--projections-icon-badge, ${badgeDiscValue})`,
     outline: `var(--projections-icon-ring, ${iconRingValue})`,
   }
-  const bareDefaults = Object.fromEntries(
-    [...css.matchAll(/--projections-icon-bare: var\(\s*--projections-icon-([a-z-]+)-bare,\s*url\(['"]([^'"]*)['"]\)\s*\);/gu)].map(
-      ([, name, value]) => [name, `url("${value}")`],
-    ),
-  )
-  // icons.css's bare glyphs are the SDK's, one for each drawn icon.
-  assert.deepEqual(bareDefaults, {...bareIconValues})
+  // icons.css's bare and outline glyphs are the SDK's, one of each for each drawn icon.
+  assert.deepEqual(tokenDefaults('bare'), {...bareIconValues})
+  assert.deepEqual(tokenDefaults('outline'), {...outlineIconValues})
   assert.equal(variable(rules.bare, 'glyph'), 'var(--projections-icon-bare)')
+  assert.equal(variable(rules.outline, 'glyph'), 'var(--projections-icon-outline)')
+  // Every layer is the icon's size: a smaller mask is snapped to whole pixels, off centre.
+  assert.doesNotMatch(css, /variant-size|calc\(100%/u)
   for (const name of variantIconNames) {
     for (const variant of iconVariants) {
       const style = iconMaskStyle(name, variant)
-      const glyph =
-        variant === 'bare' ? `var(--projections-icon-${name}-bare, ${bareIconValues[name]})` : `var(--projections-icon-${name}, ${empty})`
+      const glyphs = {
+        filled: `var(--projections-icon-${name}, ${empty})`,
+        outline: `var(--projections-icon-${name}-outline, ${outlineIconValues[name]})`,
+        bare: `var(--projections-icon-${name}-bare, ${bareIconValues[name]})`,
+      }
+      const glyph = glyphs[variant]
       const frame = frames[variant]
       assert.equal(style.maskImage, frame ? `${glyph}, ${frame}` : glyph, `${name} ${variant}`)
       assert.equal(style.WebkitMaskImage, style.maskImage, `${name} ${variant}`)
-      // The glyph layer's size, and the composition, are icons.css's for the variant.
-      const [glyphSize] = style.maskSize.split(', ')
-      assert.equal(glyphSize, variable(rules[variant], 'size'), `${name} ${variant}`)
+      // Every layer the icon's size, and the composition icons.css's for the variant.
+      assert.equal(style.maskSize, 'contain', `${name} ${variant}`)
       assert.equal(style.WebkitMaskSize, style.maskSize, `${name} ${variant}`)
       if (frame) {
         assert.equal(style.maskComposite, variable(rules[variant], 'composite'), `${name} ${variant}`)
@@ -201,8 +224,6 @@ test('outside a frame, each variant of a drawn icon masks as icons.css draws it'
     // No variant is the default, filled; a variant the icon has is always that variant.
     assert.deepEqual(iconMaskStyle(name), iconMaskStyle(name, 'filled'), name)
   }
-  // The outline glyph's size is its scale (`iconGlyphScale`), as icons.css writes it.
-  assert.equal(variable(rules.outline, 'size'), `calc(100% * ${iconGlyphScale('added', 'outline') * 2.75} / 2.75)`)
   // Every other icon is its glyph whatever variant is asked for.
   for (const name of iconNames.filter(candidate => !variantIconNames.includes(candidate))) {
     for (const variant of iconVariants) assert.deepEqual(iconMaskStyle(name, variant), iconMaskStyle(name), `${name} ${variant}`)

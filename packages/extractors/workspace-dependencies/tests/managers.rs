@@ -838,6 +838,78 @@ fn a_manifest_with_a_byte_order_mark_reads_as_node_reads_it() {
     assert_eq!(entity(&extraction, "workspace:./packages/a")["label"], "a");
 }
 
+#[test]
+fn a_specifier_s_credentials_are_in_neither_its_version_nor_its_label() {
+    let scratch = Scratch::new(
+        "credentials",
+        &[(
+            "package.json",
+            r#"{"name":"app","dependencies":{"tool":"git+https://x-access-token:canary-workspace@git.example.test/tool.git#v1"}}"#,
+        )],
+    );
+    let extraction = extract(&scratch.0, json!({})).unwrap();
+    let text = extraction.to_string();
+    assert!(!text.contains("canary-workspace"), "{text}");
+    assert!(
+        edges(&extraction)
+            .iter()
+            .any(|edge| edge.contains("git+https://git.example.test/tool.git#v1")),
+        "{text}"
+    );
+}
+
+#[test]
+fn bun_s_authenticated_versions_lose_their_credentials_in_data_and_ids() {
+    let url = "git+https://canary-bun@git.example.test/tool.git";
+    let scratch = Scratch::new(
+        "bun-credentials",
+        &[
+            ("package.json", &format!(r#"{{"name":"app","dependencies":{{"tool":"{url}#v1"}}}}"#)),
+            (
+                "bun.lock",
+                &format!(
+                    r#"{{"lockfileVersion": 1, "workspaces": {{"": {{"name": "app", "dependencies": {{"tool": "{url}#v1"}}}}}}, "packages": {{"tool": ["tool@{url}#abc123", {{}}, "abc123"]}}}}"#
+                ),
+            ),
+        ],
+    );
+    let extraction = extract(&scratch.0, json!({})).unwrap();
+    let text = extraction.to_string();
+    assert!(!text.contains("canary-bun"), "{text}");
+    assert!(text.contains("git+https://git.example.test/tool.git#abc123"), "{text}");
+}
+
+#[test]
+fn a_rotated_credential_never_changes_which_bun_copy_keeps_the_plain_id() {
+    // Two copies of `tool` at different Git refs, each depended on once; only one's URL carries a token.
+    let primary = |token: &str| {
+        let authenticated = format!("git+https://{token}@git.example.test/tool.git");
+        let plain = "git+https://git.example.test/tool.git";
+        let scratch = Scratch::new(
+            &format!("bun-rotated-{token}"),
+            &[
+                (
+                    "package.json",
+                    &format!(r#"{{"name":"app","dependencies":{{"tool":"{authenticated}#v2","x":"1.0.0"}}}}"#),
+                ),
+                (
+                    "bun.lock",
+                    &format!(
+                        r#"{{"lockfileVersion": 1, "workspaces": {{"": {{"name": "app", "dependencies": {{"tool": "{authenticated}#v2", "x": "1.0.0"}}}}}}, "packages": {{"tool": ["tool@{authenticated}#bbb", {{}}, "bbb"], "x": ["x@1.0.0", "", {{"dependencies": {{"tool": "{plain}#v1"}}}}, "sha512-x"], "x/tool": ["tool@{plain}#aaa", {{}}, "aaa"]}}}}"#
+                    ),
+                ),
+            ],
+        );
+        let extraction = extract(&scratch.0, json!({})).unwrap();
+        let text = extraction.to_string();
+        assert!(!text.contains("canary"), "{text}");
+        entity(&extraction, "package:tool")["data"]["version"].clone()
+    };
+    // One token sorts before the host and one after, so comparing the versions as written would swap the copies.
+    assert_eq!(primary("0-canary"), primary("z-canary"));
+    assert_eq!(primary("0-canary"), "git+https://git.example.test/tool.git#aaa");
+}
+
 /// A workspace whose `ui` member declares `ui` (its manifest's text) beside `reports` and `db`.
 fn lined_workspace(name: &str, ui: &str) -> Scratch {
     Scratch::new(

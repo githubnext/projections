@@ -32,7 +32,7 @@ import {VerificationFigure} from './verification.js'
 
 /**
  * A fact's icon: its theme icon token drawn in the text color, a drawn icon (`variantIconNames`: a change kind, a
- * planned action or breaking) in `variant` (by default filled, its disc with the glyph cut out), as in the renderer;
+ * planned action, breaking or a mark) in `variant` (by default filled, its disc with the glyph cut out), as in the renderer;
  * nothing for a name the theme lacks.
  */
 const factIcon = (icon: string, variant: IconVariant | undefined): CSSProperties => ({

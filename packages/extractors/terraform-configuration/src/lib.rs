@@ -31,6 +31,7 @@ mod expressions;
 mod graph;
 mod passes;
 mod references;
+mod urls;
 mod values;
 
 pub use configuration::{Configuration, Declaration, Kind, Module, Use, configures_root, read};

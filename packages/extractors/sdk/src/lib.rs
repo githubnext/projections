@@ -17,6 +17,7 @@ mod generation;
 mod lines;
 mod paths;
 mod process;
+pub mod redaction;
 pub mod relevance;
 mod report;
 pub mod schema;

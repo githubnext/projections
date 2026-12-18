@@ -40,8 +40,8 @@ pub struct Requirement {
 /// in lockfile extras. `None` when it doesn't start with a package name.
 pub fn parse(text: &str) -> Option<Requirement> {
     let text = text.trim();
-    let (body, marker) = match text.split_once(';') {
-        Some((body, marker)) => (body.trim(), Some(marker.trim()).filter(|m| !m.is_empty())),
+    let (body, marker) = match marker_at(text) {
+        Some(at) => (text[..at].trim(), Some(text[at + 1..].trim()).filter(|m| !m.is_empty())),
         None => (text, None),
     };
     let end = body
@@ -73,6 +73,28 @@ pub fn parse(text: &str) -> Option<Requirement> {
     Some(requirement)
 }
 
+/// Where a requirement's marker starts: its first `;`, except in a direct reference (`name @ url`), whose URL can hold
+/// a `;` (in a password, say), so its marker is the `;` after the whitespace that ends the URL, as PEP 508 writes it.
+fn marker_at(text: &str) -> Option<usize> {
+    let semicolon = text.find(';')?;
+    // A direct reference's `@` follows only its name and extras (`name[extra] @ url`); one in a version
+    // (`===build@local`) isn't one.
+    let named = |before: &str| {
+        let before = before.trim();
+        let name = before.split('[').next().unwrap_or_default().trim_end();
+        !name.is_empty()
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+            && (before.len() == name.len() || before.ends_with(']'))
+    };
+    let Some(at) = text.find('@').filter(|at| *at < semicolon && named(&text[..*at])) else {
+        return Some(semicolon);
+    };
+    let url = text[at + 1..].trim_start();
+    let start = text.len() - url.len();
+    let end = url.find(char::is_whitespace).map_or(text.len(), |end| start + end);
+    text[end..].find(';').map(|offset| end + offset)
+}
+
 /// The extra a marker selects (`extra == 'socks'`), when it selects one.
 pub fn marker_extra(marker: &str) -> Option<String> {
     let at = marker.find("extra")?;
@@ -87,11 +109,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn an_at_sign_in_a_version_is_no_direct_reference() {
+        let requirement = parse("tool===build@local; python_version < '3.12'").unwrap();
+        assert_eq!(requirement.marker.as_deref(), Some("python_version < '3.12'"));
+        let direct = parse("tool[cli] @ https://u:a;b@example.test/t.whl ; python_version < '3.12'").unwrap();
+        assert_eq!(direct.marker.as_deref(), Some("python_version < '3.12'"));
+    }
+
+    #[test]
     fn names_compare_as_installers_compare_them() {
         assert_eq!(normalize("Typing_Extensions"), "typing-extensions");
         assert_eq!(normalize("zope.interface"), "zope-interface");
         assert_eq!(normalize("a-_.b"), "a-b");
         assert_eq!(normalize("Django"), "django");
+    }
+
+    #[test]
+    fn a_direct_reference_s_url_keeps_a_semicolon_its_credentials_hold() {
+        let requirement = parse("tool @ https://user:a;b@files.example.test/tool.whl ; python_version >= '3.9'").unwrap();
+        assert_eq!(requirement.url.as_deref(), Some("https://user:a;b@files.example.test/tool.whl"));
+        assert_eq!(requirement.marker.as_deref(), Some("python_version >= '3.9'"));
+        assert_eq!(parse("tool @ https://user:a;b@files.example.test/tool.whl").unwrap().marker, None);
     }
 
     #[test]

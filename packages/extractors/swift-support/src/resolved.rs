@@ -2,7 +2,7 @@
 //! package to, in the formats SwiftPM 5.5 and earlier (version 1), 5.6 to 5.9
 //! (version 2) and 5.10 onward (version 3) write.
 
-use crate::manifest::identity;
+use crate::manifest::{identity, supplied_identity};
 use anyhow::{Result, bail};
 use projections_extractor_sdk::{array, object, text};
 use serde_json::Value;
@@ -38,10 +38,11 @@ pub fn read(document: &Value) -> Result<Vec<Pin>> {
         Some(2 | 3) => array(&document["pins"], "Package.resolved pins")?
             .iter()
             .map(|pin| {
+                let location = text(&pin["location"], "pin.location")?;
                 Ok(Pin {
-                    identity: text(&pin["identity"], "pin.identity")?.into(),
+                    identity: supplied_identity(text(&pin["identity"], "pin.identity")?, location),
                     kind: text(&pin["kind"], "pin.kind")?.into(),
-                    location: text(&pin["location"], "pin.location")?.into(),
+                    location: location.into(),
                     ..state(&pin["state"])
                 })
             })
@@ -61,5 +62,36 @@ fn state(state: &Value) -> Pin {
         version: field("version"),
         revision: field("revision"),
         branch: field("branch"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::read;
+    use serde_json::json;
+
+    #[test]
+    fn an_identity_swiftpm_took_from_credentials_is_read_from_the_cleaned_location() {
+        for version in [2, 3] {
+            let document = json!({"version": version, "pins": [
+                {"identity": "canary-swift@bare.example.test", "kind": "remoteSourceControl",
+                    "location": "https://canary-swift@bare.example.test", "state": {"version": "1.0.0"}},
+                {"identity": "kit", "kind": "remoteSourceControl",
+                    "location": "https://github.example.test/o/Kit.git", "state": {"version": "2.0.0"}}
+            ]});
+            let identities: Vec<String> = read(&document).unwrap().into_iter().map(|pin| pin.identity).collect();
+            assert_eq!(identities, ["bare.example.test", "kit"], "version {version}");
+        }
+    }
+
+    #[test]
+    fn pathless_locations_on_one_port_keep_their_hosts_apart() {
+        let pin = |host: &str| {
+            json!({"identity": format!("canary-swift@{host}:8443"), "kind": "remoteSourceControl",
+                "location": format!("https://canary-swift@{host}:8443"), "state": {"version": "1.0.0"}})
+        };
+        let document = json!({"version": 3, "pins": [pin("one.example.test"), pin("two.example.test")]});
+        let identities: Vec<String> = read(&document).unwrap().into_iter().map(|pin| pin.identity).collect();
+        assert_eq!(identities, ["one.example.test:8443", "two.example.test:8443"]);
     }
 }

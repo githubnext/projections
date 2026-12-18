@@ -1129,6 +1129,14 @@ fn explore_proposes_an_mcp_server_its_configuration_starts_and_lists_its_surface
     };
     let refused = format!("{:#}", trial(false).unwrap_err());
     assert!(refused.contains("--trust"), "{refused}");
+    if !Command::new("node")
+        .arg("--version")
+        .output()
+        .is_ok_and(|output| output.status.success())
+    {
+        eprintln!("skipping the MCP server's trusted run: node is not on PATH");
+        return;
+    }
     let shown = trial(true).unwrap();
     let tools: Vec<&str> = shown["extraction"]["entities"]
         .as_array()

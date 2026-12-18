@@ -152,6 +152,9 @@ export function useKeptView(
     if ((hold.moved && !morphing) || performance.now() - hold.at > cameraHoldMs) {
       held.current = undefined
       travelled.current = 0
+      // The drawing is drawn without its offset again: the stage notes the view as it is now. Noted while the offset was
+      // drawn (a transform, which the scroll range counts), its next placement would centre the view where it was then.
+      keep()
       return
     }
     // Only what moved the drawing in the stage's content (its fit, its padding), never a scroll: the person may pan.

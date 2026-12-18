@@ -40,10 +40,10 @@ const grounds = [
 
 const tokens = defaultThemeTokens('light')
 /**
- * Where each glyph's ink box is drawn from its frame's centre, in units, where it isn't on it: the check, lifted
+ * Where each glyph's ink box is drawn from its frame's centre, in units, where it isn't on it: the check, set lower
  * optically (icons.ts, `badgeGlyphs`), and drawn smaller about the centre in its outline variant.
  */
-const drawnOffsets: Partial<Record<IconName, {x: number; y: number}>> = {check: {x: 0, y: -0.375}}
+const drawnOffsets: Partial<Record<IconName, {x: number; y: number}>> = {check: {x: 0, y: 0.375}}
 
 /** A Vite library build's outputs: one, or one per format; a watcher has none. */
 function rollupOutputs(built: Awaited<ReturnType<typeof build>>): readonly Rollup.RollupOutput[] {

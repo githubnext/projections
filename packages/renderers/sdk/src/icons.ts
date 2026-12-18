@@ -345,7 +345,7 @@ export const iconRingValue = svgIconValue(
  * are the badge's drawings fitted to a Lucide neighbour's box: `modified` to equal's, `renamed` to text-cursor's,
  * `replace` to ellipsis-vertical's (three dashes where it has dots) and `breaking`'s crack to activity's height. The
  * marks are Projections' own drawings, derived from no icon library and licensed with this repository (MIT): `check`
- * (lifted optically, as its badge is) and `x` are their badges' drawings at 1.5 times about the centre, and `search`'s magnifier its badge's in the same
+ * (set lower optically, as its badge is) and `x` are their badges' drawings at 1.5 times about the centre, and `search`'s magnifier its badge's in the same
  * proportions, larger, filling the live area as the outline icons' rounder glyphs do.
  */
 const bareGlyphs: Record<VariantIconName, readonly string[]> = {
@@ -366,7 +366,7 @@ const bareGlyphs: Record<VariantIconName, readonly string[]> = {
   ],
   blocked: ['M4.929 4.929 19.071 19.071'],
   breaking: ['M13.75 2L7.75 7.5L17 10.5L7 13.5L16.25 16.5L10.25 22'],
-  check: ['M4.5 11.0625L9.75 16.3125L19.5 6.5625'],
+  check: ['M4.5 12.1875L9.75 17.4375L19.5 7.6875'],
   // A lens of radius 6.5 about (10, 10) and its handle out to (20.5, 20.5): the ink's box is centred on the icon's.
   search: ['M16.5 10A6.5 6.5 0 1 1 3.5 10A6.5 6.5 0 1 1 16.5 10', 'M14.596 14.596L20.5 20.5'],
   x: ['M5.625 5.625L18.375 18.375', 'M18.375 5.625L5.625 18.375'],
@@ -448,9 +448,9 @@ const badgeGlyphs: Record<VariantIconName, readonly string[]> = {
   // A crack: breaking, the disc split by a jagged line, point-symmetric about the centre.
   breaking: ['M12.7 3.875L10.3 8.344L14 10.781L10 13.219L13.7 15.656L11.3 20.125'],
   // A check: yes. Two strokes at right angles, 3.5 and 6.5 across, meeting at its lowest point. Centred optically
-  // rather than by its box: its long stroke's weight sits low, its strokes' midpoint 0.52 below its box's centre, so it
-  // is lifted half that, 0.375 (a quarter of a CSS pixel at 16px), as checks in other icon sets are.
-  check: ['M7 11.375L10.5 14.875L17 8.375'],
+  // rather than by its box: its lower point is light and carries little of its weight, so it is set 0.375 below the
+  // disc's centre (a quarter of a CSS pixel at 16px), which reads level beside `x` and `search`.
+  check: ['M7 12.125L10.5 15.625L17 9.125'],
   // A magnifier: search. A lens of radius 3.5 about (10.875, 10.875), its handle leaving it at 45° down to the right.
   search: ['M14.375 10.875A3.5 3.5 0 1 1 7.375 10.875A3.5 3.5 0 1 1 14.375 10.875', 'M13.35 13.35L16.625 16.625'],
   // A cross: no. Two of blocked's slashes, crossed.

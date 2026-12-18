@@ -12,7 +12,7 @@ import type {BadgeCell} from './badge-page.js'
  * - centred: the bounding box of the cut-out ink, caps and joins included, is centred where the glyph's own geometry
  *   puts it, within a quarter of a CSS pixel; and that geometry's box is centred on the disc, for every glyph but
  *   `redeploy` (a ring arrow whose ring, not its box, is concentric with the disc: `icons.test.mjs` checks the ring)
- *   and `check` (centred optically, its box lifted by `opticalOffsets`);
+ *   and `check` (centred optically, its box set lower by `opticalOffsets`);
  * - one stroke: the stroke each glyph's cut was drawn at agrees across the glyphs, so none is heavier or lighter than
  *   another however its strokes run, and is the stroke the SDK draws them at. The cut's area (which antialiasing keeps,
  *   at any density) is matched against the glyph's own geometry drawn at a range of stroke widths.
@@ -27,8 +27,8 @@ const discRadius = 11
 const ringCentred = new Set(['redeploy'])
 /** The badges centred optically rather than by their ink's box, and where their box is drawn instead, in units. */
 const opticalOffsets: Record<string, {x: number; y: number}> = {
-  // The check's weight sits low, so it is lifted (icons.ts, `badgeGlyphs`).
-  check: {x: 0, y: -0.375},
+  // The check's light lower point carries little weight, so it is set lower (icons.ts, `badgeGlyphs`).
+  check: {x: 0, y: 0.375},
 }
 
 const tokens = defaultThemeTokens('light')

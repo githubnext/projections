@@ -97,6 +97,14 @@ function Identity({ids, labels}: {ids: string[]; labels: string[]}) {
   )
 }
 
+/** Inline style with CSS custom properties. */
+type Style = CSSProperties & Record<`--${string}`, number | string>
+
+/** A row's emphasis as `--emphasis`, which the kit's change pills in its header fade with. */
+function emphasisStyle(emphasis: number): Style {
+  return {'--emphasis': emphasis}
+}
+
 /**
  * One declaration row. In a comparison it ends in a change footer (kit
  * `ChangeFooter`) spanning the row: every row reserves it, and it states the
@@ -165,7 +173,7 @@ function Declaration({
       {...(diff ? changeMark(row) : {})}
     >
       <div className="api-declaration-name">
-        <span className="api-declaration-head">
+        <span className="api-declaration-head" style={emphasisStyle(emphasis)}>
           {relabelled && (
             <span className="api-previous-label">
               <span className="sr-only">Previously </span>
@@ -327,7 +335,8 @@ export function ApiView(props: RendererProps<typeof accepts>) {
     )
   // One status cell width for every row, from the longest change status this comparison can show.
   const parts = Math.max(1, ...rows.map(row => statusParts(row).length))
-  const style = comparing ? ({'--pk-status-width': parts > 1 ? '21ch' : '11ch'} as CSSProperties) : undefined
+  const statusWidth: Style = {'--pk-status-width': parts > 1 ? '21ch' : '11ch'}
+  const style = comparing ? statusWidth : undefined
   const compact = entries.filter(entry => entry.type === 'item').length > compactRows
   const root = useRef<HTMLDivElement>(null)
   // A compact name wraps where its row has room, and is cut only where wrapping would make a one-line row taller:

@@ -49,3 +49,11 @@ export const mostIdDecodings = 8
  * value can add a few pixels, never half a line.
  */
 export const oneLineFactor = 1.5
+
+// route-pill.ts
+
+/**
+ * The `data` fields that hold a route's methods (Rails', Phoenix's and Laravel's `verbs`, OpenAPI's `method`): only
+ * these say again the method change its pills show, however another field's values read.
+ */
+export const routeMethodFields: ReadonlySet<string> = new Set(['verbs', 'method'])

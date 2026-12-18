@@ -2,6 +2,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {routeMethod} from './routes.js'
+import {routeMethodFields} from './constants.js'
 
 /** What a route's method pill shows (`routePill`). */
 export interface RoutePill {
@@ -38,10 +39,11 @@ function methodsOf(value: unknown): string | undefined {
 
 /**
  * Whether a changed `data` field is the method change a route's pills already show (`routePill`'s `was` and `now`),
- * such as Rails' `verbs: PUT → PATCH`: its row leaves it out of its other changes rather than saying it twice.
+ * such as Rails' `verbs: PUT → PATCH`: its row leaves it out of its other changes rather than saying it twice. Only a
+ * field that holds the route's methods (`routeMethodFields`) is; any other field stays, whatever its values.
  */
-export function showsMethodChange(change: {before?: unknown; after?: unknown}, was: string, now: string): boolean {
-  return methodsOf(change.before) === was && methodsOf(change.after) === now
+export function showsMethodChange(change: {path: string; before?: unknown; after?: unknown}, was: string, now: string): boolean {
+  return routeMethodFields.has(change.path) && methodsOf(change.before) === was && methodsOf(change.after) === now
 }
 
 /** Whether a row names its previous label: it was relabeled, and its pills don't already show how (`RoutePill.was`). */

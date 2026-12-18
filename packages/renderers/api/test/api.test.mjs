@@ -389,17 +389,17 @@ test('the diff renders every change with its status footer and signature diff, a
 })
 
 test("a route's pill takes its own change in the diff, and a method alone changed is the kit's change pills", async () => {
-  const route = (id, label, signature) => ({id, kind: 'route', label, data: {signature, verbs: [label.split(' ')[0]]}})
+  const route = (id, label, signature, data = {}) => ({id, kind: 'route', label, data: {signature, verbs: [label.split(' ')[0]], ...data}})
   const model = await comparison(
     api([
       route('root', 'GET /', 'storefront#index'),
       route('catalog', 'GET /legacy/catalog', 'redirect'),
-      route('update', 'PUT /products/:id', 'products#update'),
+      route('update', 'PUT /products/:id', 'products#update', {description: 'PUT'}),
     ]),
     api([
       route('root', 'GET /', 'storefront#index'),
       route('destroy', 'DELETE /products/:id', 'products#destroy'),
-      route('update', 'PATCH /products/:id', 'products#update'),
+      route('update', 'PATCH /products/:id', 'products#update', {description: 'PATCH'}),
     ]),
   )
   const rows = rowsOf(render(props(model, {diff: true})))
@@ -411,8 +411,16 @@ test("a route's pill takes its own change in the diff, and a method alone change
   assert.match(rows.update, /<del class="pk-http-verb" data-method="PUT" data-change="removed">/u)
   assert.match(rows.update, /<ins class="pk-http-verb" data-method="PATCH" data-change="added">/u)
   assert.doesNotMatch(rows.update, /Previously/u)
-  // Nor is it said again among the row's other changes (Rails' `verbs: PUT → PATCH`).
-  assert.doesNotMatch(rows.update, /api-data-changes/u)
+  // Nor is it said again among the row's other changes (Rails' `verbs: PUT → PATCH`), though another field whose values
+  // read the same is.
+  assert.doesNotMatch(rows.update, /verbs/u)
+  assert.match(rows.update, /api-data-changes.*description/u)
+  // Its change pills fade with the row's emphasis, as the rest of the row does: neutral without highlighting.
+  assert.match(rows.update, /<span class="api-declaration-head" style="--emphasis:1">/u)
+  assert.match(
+    rowsOf(render(props(model, {diff: true, highlighting: 0}))).update,
+    /<span class="api-declaration-head" style="--emphasis:0">/u,
+  )
   // A held pane shows its own side as it is: no change on any pill, and the method that side has.
   const pane = rowsOf(render(props(model, {progress: 0})))
   assert.doesNotMatch(
@@ -444,7 +452,7 @@ test('names, IDs and signatures are marked as code identifiers; status sits in t
   const rows = rowsOf(render(props(model, {diff: true})))
   assert.match(
     rows.getJson,
-    /<span class="api-declaration-head">.*<button [^>]*class="entity-link pk-truncate" data-projections-identifier="" title="getJson"[^>]*>getJson<\/button><\/span>/u,
+    /<span class="api-declaration-head"[^>]*>.*<button [^>]*class="entity-link pk-truncate" data-projections-identifier="" title="getJson"[^>]*>getJson<\/button><\/span>/u,
   )
   assert.match(
     rows.getJson,
@@ -904,6 +912,7 @@ test('without highlighting the diff keeps its content and footers and drops only
     off,
     on
       .replace('data-highlighting="on"', 'data-highlighting="off"')
+      .replaceAll('style="--emphasis:1"', 'style="--emphasis:0"')
       .replaceAll(/<span class="pk-status-text".*?<\/span><\/span><\/div>/gu, '</div>'),
   )
 })

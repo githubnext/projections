@@ -239,8 +239,10 @@ Each candidate's facts, with sources. Versions and dates are as of 2026-12-18.
   from vendored C and C++, so every release target needs a C++ compiler. The
   pure-Rust [`piccolo`](https://github.com/kyren/piccolo) hasn't released
   since 2024.
-- **Disable.** Open only `string`, `table` and `math`; `Lua::sandbox(true)`
-  (Luau only) makes globals read-only. Lua's `pairs` order is
+- **Disable.** Open only `string`, `table` and `math`, and remove `math.random`
+  and `math.randomseed` ([library](https://luau.org/library/)) before
+  `Lua::sandbox(true)` (Luau only) makes globals read-only; read-only globals
+  don't disable a function that's still there. Lua's `pairs` order is
   [unspecified](https://www.lua.org/manual/5.4/manual.html#pdf-next), so every
   script that iterates a map must sort first.
 - **Limits.** A memory limit, and Luau's interrupt callback for time or
@@ -352,7 +354,7 @@ See [a custom language](#a-custom-language).
 | --- | --- | --- | --- | --- | --- | --- |
 | Starlark | yes, functions and closures | yes | ticks, call stack, heap (best effort) | yes, with excerpt | +3.87 MB | Python syntax; build files |
 | Rhai | yes, closures | yes, with `new_raw` and `no_time` | operations, depth, sizes | line and position | +1.70 MB | low |
-| Luau | yes, closures | yes, with three libraries | interrupt (needs `panic = "unwind"`), memory | line only | +1.49 MB | moderate (Lua) |
+| Luau | yes, closures | yes, with three libraries and `math.random` removed | interrupt (needs `panic = "unwind"`), memory | line only | +1.49 MB | moderate (Lua) |
 | Jsonnet | returns edits | yes | stack depth only | yes, ranges | +0.93 MB | moderate (Kubernetes, Grafana) |
 | jq (jaq) | returns edits | yes | none | not measured | +1.39 MB | one-liners |
 | Nickel, Pkl, CUE, KCL | returns edits | unverified | unverified | unverified | not measured | low |
@@ -825,10 +827,17 @@ What a step hands a script, and how that's versioned.
   change how it stores them, and so it controls what leaves: the Kubernetes
   handle returns an object with its secrets replaced, as the library's `values`
   already does, so a script never sees a Secret's data.
-- **Typed.** Each handle and record type is declared with starlark-rust's types,
-  so a script can be checked when it loads (a misspelled method or a removed
-  field), and the LSP completes them. Type checking at load is optional in
-  starlark-rust; turning it on is part of the
+- **Typed handles, plain records.** Each handle type and its methods are
+  declared with starlark-rust's types, so checking a script when it loads
+  catches a misspelled or removed method, and the LSP completes them. The
+  records a handle returns are dicts, and starlark-rust's checker checks a
+  dict's key types, not which keys it has
+  ([source](https://github.com/meta/starlark-rust/blob/1a230c6a80d68965592546414d70028bfbd786e8/starlark/src/typing/oracle/ctx.rs#L430-L436)),
+  so `op["data"]["verb"]` passes the check and fails when it runs, with the
+  script's line and column (measured). Catching a removed field at load would
+  need typed record values instead of dicts, at the cost of the plain values
+  agents and people expect; that's left for later. Type checking at load is
+  optional in starlark-rust; turning it on is part of the
   [decisions](#decisions-for-the-owner).
 - **Versioned under the extension's own semantic version.** The handle's
   methods, the record fields it adds beyond core's domain schemas, and the step
@@ -934,15 +943,24 @@ from:
 - **Where.** A bundled extension with a script runs in a worker process, the CLI
   running itself, under an extractor's memory ceiling and timeout, as #1309
   decides for tier 2 rules. starlark-rust's own limits are best effort, so the
-  process is the hard bound; the extension's reader, its steps and the script
-  run together in that worker, so nothing crosses a process boundary between
-  steps.
-- **Trust.** A script is the repository's own configuration with no I/O, as a
-  tier 2 rule is, so it adds no `--trust` requirement of its own; the bundled
-  extension keeps its own rules. That applies today's model, it doesn't change
-  it. It's a decision for the owner below, because starlark-rust's maintainers
-  don't claim it's secure against malicious code; the worker process is what
-  makes that acceptable.
+  process is the hard bound on resources; the extension's reader, its steps and
+  the script run together in that worker, so nothing crosses a process boundary
+  between steps.
+- **Trust.** A memory ceiling and a timeout contain exhaustion, not escape: a
+  worker that a malicious script compromised through an evaluator bug would
+  still have the user's filesystem and network, and starlark-rust's maintainers
+  [say plainly](https://github.com/meta/starlark-rust/blob/1a230c6a80d68965592546414d70028bfbd786e8/starlark/src/eval/runtime/evaluator.rs#L982-L988)
+  it shouldn't be considered secure against malicious code. So a script runs
+  without `--trust` only in an OS sandbox: the CLI reads the files the bundled
+  reader selects and hands them to a worker that has no filesystem or network
+  access (Landlock and seccomp on Linux, the macOS sandbox, an AppContainer on
+  Windows; which of them is practical on each platform is inferred and needs a
+  spike). Where no such sandbox is available, a script needs `--trust`, as a
+  custom extractor does. Either way it applies today's model rather than
+  changing it: code that could reach the machine runs only with `--trust`. The
+  same argument may apply to tier 2 rules on the native interpreter, which is
+  our own code rather than a large third-party evaluator; that's #1309's to
+  weigh.
 - **Checking.** `projections check` parses and type-checks a definition's script
   and resolves its step names without extracting, so an agent setting a
   repository up gets the error before a run.
@@ -1014,7 +1032,8 @@ Its costs, plainly:
   feature flags its README says it might.
 - **Churn:** no API stability between releases, so each upgrade is work on our
   side (verified, its README).
-- **Best-effort limits:** the worker process is the real bound.
+- **Best-effort limits:** the worker process is the real bound on resources, and
+  running without `--trust` needs an OS sandbox around it.
 - **A Python look-alike:** scripts that look like Python but aren't will trip
   people and agents (no `while`, no `try`), with located errors to recover from.
 
@@ -1042,14 +1061,16 @@ One at a time, in order; each later one assumes the earlier ones.
    step.
 4. **Extensions in code ecosystems don't offer scripts.** Proposed: they don't,
    until demand shows otherwise.
-5. **Trust.** Proposed: a script adds no `--trust` requirement of its own, like
-   a tier 2 rule, and runs in a worker process under an extractor's limits.
+5. **Trust.** Proposed: a script runs in a worker process under an extractor's
+   limits, and without `--trust` only where that worker is OS-sandboxed with no
+   filesystem or network access; elsewhere it needs `--trust`.
 6. **Versioning.** Proposed: the handle and step names are under the extension's
    semantic version, and a script may name a major version in its `load`, which
    fails before running on a mismatch.
 7. **Checking at load.** Proposed: starlark-rust's static type checking is on
-   for scripts, so a script against a changed handle fails in
-   `projections check`.
+   for scripts, so a script calling a changed or removed handle method fails in
+   `projections check`; a record's missing key still fails only when the script
+   runs, with its location.
 8. **Editor support at launch.** Proposed: generated type stubs, docs and
    `projections check` first; an LSP (`projections lsp`, on `starlark_lsp`) when
    scripts are in use.

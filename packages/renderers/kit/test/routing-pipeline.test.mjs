@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {routeEdges} from '../dist/layout/routing.js'
-import {routingContext} from '../dist/layout/routing/context.js'
+import {routingContext, routingGeometry} from '../dist/layout/routing/context.js'
 import {passes, pipeline, routingTrace, runPipeline} from '../dist/layout/routing/pipeline.js'
 
 // Two cards side by side, both related to a card below and between them: two routes converging on one card.
@@ -108,4 +108,15 @@ test('a pass that spends its budget stops polishing, is reported, and the next p
     routingTrace.enabled = false
     routingTrace.log = []
   }
+})
+
+test('routing’s geometry is frozen: the geometry, its input and every card’s box', () => {
+  const input = converging()
+  const geometry = routingGeometry(input)
+  assert.ok(Object.isFrozen(geometry) && Object.isFrozen(geometry.input) && Object.isFrozen(geometry.box('a')))
+  // The caller's boxes are copied, not frozen in place.
+  assert.ok(!Object.isFrozen(input.boxes.get('a')))
+  assert.throws(() => {
+    geometry.box('a').x = 300
+  }, TypeError)
 })

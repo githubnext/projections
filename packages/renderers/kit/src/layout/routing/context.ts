@@ -15,29 +15,29 @@ export {replan, Segment, type DrawnRoute, type RoutePlan} from './segment.js'
 
 export interface RouteBox {
   /** Centre. */
-  x: number
-  y: number
-  width: number
-  height: number
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
 }
 
 export interface RoutingInput {
-  edges: readonly LayoutEdge[]
+  readonly edges: readonly Readonly<LayoutEdge>[]
   /** ELK edges of each relationship: one, or two through a junction. */
-  parts: ReadonlyMap<string, readonly string[]>
+  readonly parts: ReadonlyMap<string, readonly string[]>
   /** Each ELK edge's endpoints: card IDs, or junction IDs (`j…`). */
-  ends: ReadonlyMap<string, {from: string; to: string}>
-  polylines: ReadonlyMap<string, Point[]>
-  boxes: ReadonlyMap<string, RouteBox>
-  cards: ReadonlySet<string>
+  readonly ends: ReadonlyMap<string, {readonly from: string; readonly to: string}>
+  readonly polylines: ReadonlyMap<string, readonly Readonly<Point>[]>
+  readonly boxes: ReadonlyMap<string, RouteBox>
+  readonly cards: ReadonlySet<string>
   /** Sibling blocks among `cards` (see `GraphLayout.blocks`): routes enter one across from their sources. */
-  blocks?: ReadonlySet<string>
+  readonly blocks?: ReadonlySet<string>
   /** Cards with no relationships, placed in room the others leave: routes keep clear of them, but never run between them and the others. */
-  loose?: ReadonlySet<string>
-  direction: 'DOWN' | 'RIGHT'
-  gap: number
+  readonly loose?: ReadonlySet<string>
+  readonly direction: 'DOWN' | 'RIGHT'
+  readonly gap: number
   /** Whether the cards are on a grid of columns, so `polylines` go around every card (see `snapToGrid`). */
-  grid?: boolean
+  readonly grid?: boolean
 }
 
 export {routeClearance}
@@ -140,9 +140,14 @@ export function routingContext(input: RoutingInput): RoutingContext {
   return routing(geometry, routingState(geometry))
 }
 
-/** Routing's geometry for `input`, frozen. */
-export function routingGeometry(input: RoutingInput): RoutingGeometry {
-  const {boxes, cards, direction} = input
+/**
+ * Routing's geometry for `input`, frozen: readonly throughout, and at run time the geometry, its input and every card's
+ * box (a frozen copy, taken once, so the cached clearances and layers always match the boxes routes are drawn against).
+ */
+export function routingGeometry(given: RoutingInput): RoutingGeometry {
+  const boxes = new Map([...given.boxes].map(([id, box]) => [id, Object.freeze({...box})]))
+  const input: RoutingInput = Object.freeze({...given, boxes})
+  const {cards, direction} = input
   const axis = Object.freeze(direction === 'DOWN' ? {x: 0, y: 1} : {x: 1, y: 0})
   const along = (point: Point) => point.x * axis.x + point.y * axis.y
   const across = (point: Point) => point.x * axis.y + point.y * axis.x

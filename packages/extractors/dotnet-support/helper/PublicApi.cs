@@ -69,8 +69,24 @@ internal static partial class PublicApi
         _ => ContractType(parameter.Type),
     };
 
-    private static string SymbolId(ISymbol symbol) =>
-        $"api:{symbol.ContainingAssembly.Identity.Name}:{symbol.GetDocumentationCommentId() ?? throw new InvalidOperationException($"Symbol has no semantic ID: {Code(symbol.ToString()!)}")}";
+    private static string SymbolId(ISymbol symbol)
+    {
+        var documentationId = symbol.GetDocumentationCommentId()
+            ?? throw new InvalidOperationException($"Symbol has no semantic ID: {Code(symbol.ToString()!)}");
+        var id = $"api:{symbol.ContainingAssembly.Identity.Name}:{documentationId}";
+        // Roslyn leaves a function pointer's slot empty in a documentation ID.
+        // Include its position and contract type even for a lone overload, so adding
+        // another overload or reordering declarations never renames the first.
+        if (symbol is IMethodSymbol method)
+        {
+            foreach (var parameter in method.Parameters)
+            {
+                if (parameter.Type is IFunctionPointerTypeSymbol pointer)
+                    id += FormattableString.Invariant($"|fp{parameter.Ordinal}:{Uri.EscapeDataString(ContractType(pointer))}");
+            }
+        }
+        return id;
+    }
 
     public static Graph Collect(string root, JsonElement options, ProjectBuild build)
     {

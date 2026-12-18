@@ -1726,6 +1726,7 @@ What `diffCardText` lays out: an entity row's two versions and the renderer's ca
 |---|---|---|
 | `after` | `after?: Entity \| undefined` | The entity in the After revision; its kind is drawn, else Before's, and a changed label shows both. |
 | `before` | `before?: Entity \| undefined` | The entity in the Before revision; at least one of `before` and `after` must be given. |
+| `change` | `change?: undefined \| { renamed?: boolean \| undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] \| undefined }` | The row's change, for the volatile marker a fitting footer makes room for (`markerRoom`). |
 | `detail` | `detail?: ((entity: Entity) => string \| undefined) \| undefined` | A short identifier at the right of the kind line, per revision (see `GraphCanvasProps.detail`). |
 | `fields` | `fields?: Array<FieldLine> \| undefined` | Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit` of each item's. |
 | `icon` | `icon?: boolean \| undefined` | Whether the card shows an icon before its kind line (see `GraphCanvasProps.icon`), which its kind line makes room for. |

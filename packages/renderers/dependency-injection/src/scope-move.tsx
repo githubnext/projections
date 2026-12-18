@@ -1,9 +1,8 @@
 import {useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject} from 'react'
 import {keptViewStyle, useHeldScale, useKeptView, useViewMorph, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
-import type {DiDiff} from './diff-model.js'
 import {morphPicture, pictureTravel, sampleRoute, stageHold, type DiPicture, type HeldScale} from './scope-morph.js'
-import type {DiDiffUnit} from './diff-model.js'
+import type {DiDiff, DiDiffUnit} from './diff-model.js'
 import {diMetrics} from './geometry.js'
 import {growingClipMargin} from './constants.js'
 
@@ -48,13 +47,13 @@ export interface ScopeMoveView {
 
 /**
  * The picture to draw as a switch between Changes and All moves the cards, frames and arrows from one layout to the
- * other (`morphPicture`), the card in view kept where it was (the kit's `useKeptView`), with the canvas's ref and style:
- * while it moves, the canvas draws past its bounds.
+ * other (`morphPicture`), the card in view kept where it was (the kit's `useKeptView`), with the canvas's ref and style
+ * (while it moves, the canvas draws past its bounds) and how tall each card will be.
  */
 export function useScopeMove(
   hold: ScopeHold,
   view: ScopeMoveView,
-): {picture: DiPicture; canvas: RefObject<SVGSVGElement | null>; style: CSSProperties} {
+): {picture: DiPicture; canvas: RefObject<SVGSVGElement | null>; style: CSSProperties; heights: ReadonlyMap<string, number>} {
   const {scroller, keep, scale, target, diff, reducedMotion, document} = view
   const canvas = useRef<SVGSVGElement>(null)
   const camera = useKeptView(
@@ -74,7 +73,9 @@ export function useScopeMove(
   const style = keptViewStyle(camera.offset, morph)
   // The picture is drawn in the new layout's bounds, so while it moves a card on its way from a wider or taller layout
   // is drawn past them: shown there rather than clipped, until it arrives.
-  return {picture: morph.frame, canvas, style: morph.moving ? {...style, overflow: 'visible'} : style}
+  // How tall each card will be, so one a switch grows shows what it holds only as room opens (`Growing`).
+  const heights = useMemo(() => new Map(target.units.map(unit => [unit.id, unit.height])), [target])
+  return {picture: morph.frame, canvas, style: morph.moving ? {...style, overflow: 'visible'} : style, heights}
 }
 
 /**
@@ -110,14 +111,28 @@ export function ArrivingLinks<Link extends {key: string}>({
 }
 
 /**
- * A card drawn shorter than it will be (`height`), as a scope switch grows it: what it holds (a listing's new rows) is
+ * A card as a scope switch moves it: fading in if only the new layout draws it (`presence`, as `Arriving`), and, drawn
+ * shorter than it will be (`height`), as the switch grows it: what it holds (a listing's new rows) is
  * shown only as room opens, inside the card as drawn, never past its foot. At its full height, as it is.
  */
-export function Growing({unit, height, id, children}: {unit: DiDiffUnit; height: number | undefined; id: string; children: ReactNode}) {
+export function Growing({
+  unit,
+  height,
+  presence,
+  id,
+  children,
+}: {
+  unit: DiDiffUnit
+  height: number | undefined
+  /** How present the card is while a switch fades it in (`Arriving`). */
+  presence: number | undefined
+  id: string
+  children: ReactNode
+}) {
   const grows = height !== undefined && unit.height < height
   const top = unit.y - diMetrics.height / 2
   return (
-    <g clipPath={grows ? `url(#${id})` : undefined}>
+    <g opacity={presence} clipPath={grows ? `url(#${id})` : undefined}>
       {grows && (
         <clipPath id={id}>
           <rect

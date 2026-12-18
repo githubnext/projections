@@ -43,6 +43,8 @@ test('a card reached by the keyboard as a scope switch brings it in keeps the fo
   }, before)
   expect(focused, 'focused an arriving card mid-move').toEqual({moving: true, focused: true})
   await expect.poll(() => canvas.evaluate(svg => svg.style.overflow)).toBe('')
-  const kept = await canvas.evaluate(() => globalThis.focusedPart?.isConnected === true && document.activeElement === globalThis.focusedPart)
+  const kept = await canvas.evaluate(
+    () => globalThis.focusedPart?.isConnected === true && document.activeElement === globalThis.focusedPart,
+  )
   expect(kept, 'the same part keeps the focus').toBe(true)
 })

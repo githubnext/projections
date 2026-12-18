@@ -23,6 +23,8 @@ pub struct Renderer {
     pub package: String,
     /// The package's `build` script builds it: `renderer.json` declares `build`, and `dist/` needn't be committed.
     pub built: bool,
+    /// The package's new `renderer.json`, repository-relative.
+    pub source: String,
 }
 
 impl Renderer {
@@ -62,7 +64,8 @@ pub fn plan(root: &Path, path: &str, text: &str) -> Result<Option<(Renderer, Str
     };
     let package = resolved.strip_suffix("/dist").unwrap_or(".").to_owned();
     let source_file = crate::renderer_source::join(&package, SOURCE_FILE);
-    if root.join(&source_file).exists() {
+    // Nothing is written through a symlink, or over anything already there, a dangling link included.
+    if std::fs::symlink_metadata(root.join(&source_file)).is_ok() || linked(root, &resolved) {
         return Ok(None);
     }
     let Ok(manifest) = read(root, &format!("{resolved}/renderer.json")) else {
@@ -93,9 +96,21 @@ pub fn plan(root: &Path, path: &str, text: &str) -> Result<Option<(Renderer, Str
         definition: path.to_owned(),
         package,
         built,
+        source: source_file.clone(),
     };
     let contents = format!("{}\n", serde_json::to_string_pretty(&Value::Object(source))?);
     Ok(Some((renderer, rewritten, (source_file, contents))))
+}
+
+/// Whether `path` (repository-relative) or a folder above it is a symlink, or isn't a folder.
+fn linked(root: &Path, path: &str) -> bool {
+    let mut ancestor = root.to_path_buf();
+    path.split('/').any(|component| {
+        ancestor.push(component);
+        std::fs::symlink_metadata(&ancestor)
+            .ok()
+            .is_none_or(|metadata| metadata.is_symlink() || !metadata.is_dir())
+    })
 }
 
 /// The definition's text with its `"bundle": "<bundle>"` written as `"source": "<package>"`, keeping the rest as it is

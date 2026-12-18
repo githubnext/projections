@@ -9,7 +9,6 @@ use std::{
 };
 
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 use super::step;
 use crate::{
@@ -17,9 +16,6 @@ use crate::{
     renderer_source::{self, Location, Output, RendererSource, SOURCE_FILE},
 };
 
-/// The per-user cache directory a single-document renderer's output is laid out in as a bundle, for the renderer
-/// checks to serve.
-const DOCUMENTS_DIRECTORY: &str = "renderer-documents";
 /// How deep the newest-source scan of committed output goes.
 const SCAN_DEPTH: usize = 8;
 
@@ -73,13 +69,13 @@ pub(super) fn package_step(root: &Path, definition: &Value, trust: bool) -> (Val
     match &source.output {
         Output::Directory(_) => {
             let (value, bundle) = directory_step(root, &output, label.clone());
-            if bundle.is_some() && stale(root, definition, &package, &output) {
+            if bundle.is_some() && stale(root, definition, &package, &output, &root.join(&output).join("index.html")) {
                 let message = format!("{label}. Its output {output} is older than its sources: rebuild it, and commit it");
                 return (step("renderer", TITLE, "warn", message), bundle);
             }
             (value, bundle)
         }
-        Output::Document(_) => document_step(root, &source, &output, label),
+        Output::Document(_) => document_step(root, definition, &source, &package, &output, label),
     }
 }
 
@@ -101,36 +97,39 @@ fn directory_step(root: &Path, output: &str, label: String) -> (Value, Option<Pa
 }
 
 /// A single HTML document, laid out with its package's manifest as a bundle in the per-user cache.
-fn document_step(root: &Path, source: &RendererSource, output: &str, label: String) -> (Value, Option<PathBuf>) {
+fn document_step(
+    root: &Path,
+    definition: &Value,
+    source: &RendererSource,
+    package: &str,
+    output: &str,
+    label: String,
+) -> (Value, Option<PathBuf>) {
     let Ok(html) = fs::read(root.join(output)) else {
         return fail(format!("{label} has no output: {output} doesn't exist"));
     };
-    let manifest = source.manifest_bytes();
-    let mut digest = Sha256::new();
-    digest.update((html.len() as u64).to_be_bytes());
-    digest.update(&html);
-    digest.update(&manifest);
-    let laid = crate::cache::base().map(|base| base.join(DOCUMENTS_DIRECTORY).join(format!("{:x}", digest.finalize())));
-    let written = laid.and_then(|directory| {
-        fs::create_dir_all(&directory)?;
-        fs::write(directory.join("index.html"), &html)?;
-        fs::write(directory.join("renderer.json"), &manifest)?;
-        Ok(directory)
-    });
-    match written {
-        Ok(directory) => (
-            step("renderer", TITLE, "pass", format!("{label}, the document {output}")),
-            Some(directory),
-        ),
-        Err(error) => fail(format!(
-            "{label}: its document {output} couldn't be prepared for its checks: {error:#}"
-        )),
+    let directory = match renderer_source::document_bundle(&html, &source.manifest_bytes()) {
+        Ok(directory) => directory,
+        Err(error) => {
+            return fail(format!(
+                "{label}: its document {output} couldn't be prepared for its checks: {error:#}"
+            ));
+        }
+    };
+    if stale(root, definition, package, output, &root.join(output)) {
+        let message = format!("{label}. Its document {output} is older than its sources: regenerate it, and commit it");
+        return (step("renderer", TITLE, "warn", message), Some(directory));
     }
+    (
+        step("renderer", TITLE, "pass", format!("{label}, the document {output}")),
+        Some(directory),
+    )
 }
 
-/// Whether committed output is older than a source: the definition's `sources`, else the package, less the output.
-fn stale(root: &Path, definition: &Value, package: &str, output: &str) -> bool {
-    let Ok(built) = fs::metadata(root.join(output).join("index.html")).and_then(|metadata| metadata.modified()) else {
+/// Whether committed output (`output`, repository-relative, last written as `built`'s modification time) is older than a
+/// source: the definition's `sources`, else the package, less the output.
+fn stale(root: &Path, definition: &Value, package: &str, output: &str, built: &Path) -> bool {
+    let Ok(built) = fs::metadata(built).and_then(|metadata| metadata.modified()) else {
         return false;
     };
     let declared: Vec<String> = definition["renderer"]["sources"]
@@ -206,6 +205,22 @@ mod tests {
         let (value, _) = package_step(root.path(), &definition, false);
         assert_eq!(value["status"], "warn", "{value}");
         assert!(value["message"].as_str().unwrap().contains("older than its sources"), "{value}");
+    }
+
+    #[test]
+    fn a_single_document_is_checked_as_a_bundle_and_warns_once_a_source_is_newer() {
+        let root = tempfile::tempdir().unwrap();
+        let definition = package(root.path(), json!({"output": "page.html"}));
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        fs::write(root.path().join("r/page.html"), "<p>page</p>").unwrap();
+        let (value, bundle) = package_step(root.path(), &definition, false);
+        assert_eq!(value["status"], "pass", "{value}");
+        let bundle = bundle.unwrap();
+        assert_eq!(fs::read_to_string(bundle.join("index.html")).unwrap(), "<p>page</p>");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        fs::write(root.path().join("r/src/view.ts"), "export const edited = 1").unwrap();
+        let (value, _) = package_step(root.path(), &definition, false);
+        assert_eq!(value["status"], "warn", "{value}");
     }
 
     #[test]

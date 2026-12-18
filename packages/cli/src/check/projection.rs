@@ -86,6 +86,7 @@ impl Checker<'_> {
         ));
         let (renderer, bundle) = renderer_step(&self.root, definition, self.runner.trust);
         let renderer_failed = renderer["status"] == "fail";
+        let custom = crate::runtime::Runner::renderer_requires_trust(definition);
         steps.push(renderer);
         steps.extend(renderer_package_step(&self.root, definition));
         if !renderer_failed && let Some(modes) = diff_step(definition, bundle.as_deref()) {
@@ -98,12 +99,15 @@ impl Checker<'_> {
             (_, _) if renderer_failed => {
                 steps.push(skipped("The renderer bundle isn't available".into()));
             }
-            (_, _) if bundle.is_some() && !self.runner.trust => steps.push(step(
+            (_, _) if custom && !self.runner.trust => steps.push(step(
                 "render",
                 "Renderer checks",
                 "fail",
                 "The custom renderer is repository code, so it runs only with --trust: pass --trust (in VS Code, trust the workspace), or --no-render to skip its checks",
             )),
+            (_, _) if custom && bundle.is_none() => {
+                steps.push(skipped("The renderer bundle isn't available".into()));
+            }
             (_, Some(Err(error))) => steps.push(skipped(format!("{error:#}. Pass --browser, or --no-render to skip them"))),
             (document, Some(Ok(executable))) => {
                 let target = Rendered {

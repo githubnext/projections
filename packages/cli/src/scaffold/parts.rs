@@ -173,10 +173,8 @@ impl Draft<'_> {
             self.files.push((format!("{package}/{relative}"), contents));
         }
         let declared = self.declared(&package);
-        self.definition["renderer"] = json!({
-            "source": declared,
-            "sources": [format!("{declared}/src"), format!("{declared}/package.json"), format!("{declared}/renderer.json")],
-        });
+        let sources = ["src", "package.json", "renderer.json", "vite.config.ts", "tsconfig.json"].map(|file| format!("{declared}/{file}"));
+        self.definition["renderer"] = json!({"source": declared, "sources": sources});
         report.renderer = Some(package);
         Ok(())
     }

@@ -361,3 +361,21 @@ fn a_committed_bundle_in_its_package_s_dist_names_the_package_instead() {
     // Again, nothing is left to do.
     assert!(plan(root).unwrap().renderers.is_empty());
 }
+
+#[cfg(unix)]
+#[test]
+fn a_renderer_package_behind_a_symlink_is_left_alone() {
+    let root = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let root = root.path();
+    let manifest = r#"{"format": "projections.renderer", "version": 0, "name": "flags", "title": "Flags", "handles": []}"#;
+    write(outside.path(), "dist/renderer.json", manifest);
+    std::os::unix::fs::symlink(outside.path(), root.join("linked")).unwrap();
+    write(
+        root,
+        ".github/projections/flags/projection.json",
+        r#"{"id": "flags", "extractor": "repository-map", "renderer": {"bundle": "linked/dist"}}"#,
+    );
+    assert!(plan(root).unwrap().renderers.is_empty());
+    assert!(!outside.path().join("renderer.json").exists());
+}

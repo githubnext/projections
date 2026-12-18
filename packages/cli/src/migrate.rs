@@ -500,6 +500,14 @@ pub fn apply(root: &Path, plan: &Plan, git: Option<&crate::runtime::Runner>) -> 
         .map(|moving| moving.to.as_str())
         .chain(plan.updated.iter().filter(|path| tracked.contains(*path)).map(String::as_str))
         .collect();
+    // A staged definition that names its renderer's package now stages that package's new renderer.json with it.
+    let staged: Vec<&str> = plan
+        .renderers
+        .iter()
+        .filter(|renderer| staged.contains(&renderer.definition.as_str()))
+        .map(|renderer| renderer.source.as_str())
+        .chain(staged.iter().copied())
+        .collect();
     if let Some(runner) = git
         && !staged.is_empty()
     {

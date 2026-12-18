@@ -79,8 +79,8 @@ export default defineConfig([
         // import no React; the hooks import the SDK).
         includeDependenciesRecursively: false,
         groups: [
-          // The React modules: the hooks and the medium's context (`Medium`, `Interactive`).
-          {name: 'react', test: /[\\/]renderers[\\/]sdk[\\/]dist[\\/](react|medium)\.js$/u},
+          // The React modules: the hooks, the medium's context (`Medium`, `Interactive`) and `ChangeMark`.
+          {name: 'react', test: /[\\/]renderers[\\/]sdk[\\/]dist[\\/](react|medium|change-mark)\.js$/u},
           {name: 'languages', test: /[\\/]renderers[\\/]sdk[\\/]dist[\\/]languages\.js$/u},
           // Generated SDK modules (`*.generated.js`) belong to the SDK chunk too. The build's own modules (`./vite`, its
           // entry plugin and its source reading) stay out: they import Node, and the SDK chunk is loaded in browsers.

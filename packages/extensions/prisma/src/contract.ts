@@ -18,6 +18,7 @@ export interface EntityRef {
   readonly entityName: string
 }
 
+/** A table's column: its codec and database type, nullability, default and the value set its values come from. */
 export interface Column {
   readonly codecId: string
   /** The database type, prefixed by its target (`pg/varchar`); `[]` ends a list's. */
@@ -29,23 +30,27 @@ export interface Column {
   readonly valueSet?: EntityRef
 }
 
+/** A primary key or unique constraint: its ordered columns and, when it has one, its database name. */
 export interface Key {
   readonly columns: readonly string[]
   readonly name?: string
 }
 
+/** An index: its columns, name, whether it is unique, and its kind when not the target's default. */
 export interface Index extends Key {
   readonly unique?: boolean
   /** An index kind other than the target's default, such as `fullText`. */
   readonly type?: string
 }
 
+/** One end of a foreign key: a table, by namespace and name, and its ordered columns. */
 export interface ForeignKeyEnd {
   readonly namespaceId: string
   readonly tableName: string
   readonly columns: readonly string[]
 }
 
+/** A foreign key: its columns, the columns they reference, its name and its referential actions (absent is `noAction`). */
 export interface ForeignKey {
   readonly source: ForeignKeyEnd
   readonly target: ForeignKeyEnd
@@ -54,6 +59,7 @@ export interface ForeignKey {
   readonly onUpdate?: string
 }
 
+/** A table of the storage plane: its columns, primary key, unique constraints, indexes and foreign keys. */
 export interface Table {
   readonly columns: Readonly<Record<string, Column>>
   readonly primaryKey?: Key
@@ -73,6 +79,7 @@ export interface NativeEnum {
   readonly members: readonly string[]
 }
 
+/** A database schema of the storage plane, and its entries by entity kind (`table`, `valueSet`, `native_enum`, …). */
 export interface StorageNamespace {
   readonly id?: string
   readonly kind?: string

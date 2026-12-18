@@ -3,6 +3,7 @@ import type {ContractJson, Index, Key} from './contract.ts'
 import {columnId, columnsKey, itemId, tableId} from './ids.ts'
 import {add, connect, tables, type ContractFlow} from './items.ts'
 
+/** What a key or index is in the extraction: a primary key, a unique constraint or an index. */
 export type KeyKind = 'primary-key' | 'unique' | 'index'
 
 /** Prisma's spelling of an index's access method, as prisma-schema writes it; the contract writes it in lowercase. */

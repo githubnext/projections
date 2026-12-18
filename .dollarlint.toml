@@ -240,6 +240,10 @@ schema = "https://schemas.projections.githubnext.com/definition/v0.json"
 file = "examples/polyglot/.projections/*/projection.json"
 schema = "https://schemas.projections.githubnext.com/definition/v0.json"
 
+[[schemas.associations]]
+file = "examples/extensions/*/.github/projections/*/projection.json"
+schema = "https://schemas.projections.githubnext.com/definition/v0.json"
+
 # A saved comparison, as `projections compare --output` writes it: the Mermaid example's fixture.
 [[schemas.associations]]
 file = "examples/mermaid/test/fixtures/*.comparison.json"

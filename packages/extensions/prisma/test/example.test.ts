@@ -1,4 +1,4 @@
-// The extension and a team's extension of it, run as Projections runs a custom extractor: one request on stdin, with
+// The package's default extractor and a team's extractor built on it, run as Projections runs a custom extractor: one request on stdin, with
 // `@githubnext/projections-sdk/extractor` preloaded, and one extraction or failure report on stdout.
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
@@ -14,9 +14,9 @@ const repository = path.join(here, '../../../..')
 const preload = path.join(repository, 'packages/cli/node/register.cjs')
 const shop = path.join(here, 'fixtures/shop')
 const files = ['prisma.config.ts', 'prisma/contract.json', 'prisma/contract.prisma']
-/** The extension's default extractor, as a definition's command names it in a project that installed it. */
+/** The package's default extractor, as a definition's command names it in a project that installed it. */
 const defaultExtractor = createRequire(import.meta.url).resolve('@githubnext/projections-prisma/run')
-/** A team's extension of it: examples/extensions/prisma-soft-delete. */
+/** A team's extractor built on it: examples/extensions/prisma-soft-delete. */
 const teamExtractor = path.join(repository, 'examples/extensions/prisma-soft-delete/.github/projections/schema/extract.ts')
 
 /** An extraction's items by ID, checked: each is an object with an ID. */

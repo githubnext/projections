@@ -285,6 +285,11 @@ test('sentenceTokens of a long passage with many code spans stays fast', () => {
   const started = performance.now()
   assert.equal(sentenceTokens(coded).length, 40_000)
   assert.ok(performance.now() - started < 1000, 'one pass over the code spans')
+  // A long run of punctuation with no space after it is one sentence, found without backtracking.
+  const dots = `Wait${'.'.repeat(64_000)}then go. On.`
+  assert.deepEqual(sentenceTokens(dots), [`Wait${'.'.repeat(64_000)}then go. `, 'On.'])
+  assert.deepEqual(sentenceTokens('Really?! Yes... fine.'), ['Really?! ', 'Yes... ', 'fine.'])
+  assert.ok(performance.now() - started < 1000, 'linear in the passage')
 })
 
 test('passageDiff of the same passage has no hunks and counts every sentence', () => {

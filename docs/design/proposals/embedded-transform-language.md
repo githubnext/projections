@@ -2,17 +2,22 @@
 
 Status: **proposed; nothing here is implemented.** It builds on the extractor
 model in [#1309](https://github.com/githubnext/projections/pull/1309) (the
-[extractor SDKs proposal](extractor-sdks.md), revised there), and answers its
-open question about expressions inside an extractor for the extractors bundled
-with the CLI.
+[extractor SDKs proposal](extractor-sdks.md), revised there). Whether an
+extractor offers an expression or scripting language is that extractor's choice,
+with optional utilities from the platform to help. This proposal designs one
+such utility, an embedded scripting language, and proposes which built-in
+extractors offer it. It isn't a new tier that every extractor has: an extractor
+that doesn't offer it is unaffected. CEL in rules and comparators is unchanged.
 
-**Recommendation:** a team customizes a built-in extractor (OpenAPI, Kubernetes,
-GitHub Actions, Terraform and the others) with a short
-[Starlark](https://github.com/bazelbuild/starlark/blob/master/spec.md) script
-that the CLI evaluates with
-[starlark-rust](https://github.com/facebook/starlark-rust), the evaluator Buck2
-uses. The script adds stages to the extractor's pipeline exactly as a TypeScript
-or Rust local extractor does:
+**Recommendation:** the platform offers
+[Starlark](https://github.com/bazelbuild/starlark/blob/master/spec.md),
+evaluated in the CLI with
+[starlark-rust](https://github.com/facebook/starlark-rust) (the evaluator Buck2
+uses), as an optional utility for extractors written in Rust. Built-in
+extractors for language-neutral formats (OpenAPI, Kubernetes, GitHub Actions,
+Terraform and the others) opt in, so a team customizes one with a short script
+that adds stages to its pipeline exactly as a TypeScript or Rust local extractor
+does:
 
 ```python
 load("@projections/openapi", "openapi")
@@ -33,50 +38,47 @@ expectation.
 
 ## The problem
 
-### Tier 3 for a built-in extractor is Rust
+### Customizing a built-in extractor means Rust
 
 Under [#1309](https://github.com/githubnext/projections/pull/1309), a team
-customizes an extractor in
-[three tiers](extractor-sdks.md#conventions-in-three-tiers):
+customizes an extractor with what that extractor offers: its options, which it
+declares and core validates, and, when options aren't enough, a local extractor
+that adds its own stages to the published extractor's pipeline, in the
+extractor's language. For Prisma that's TypeScript's
+`defaults(options).after(…, softDelete)`, as the draft
+[`prisma-soft-delete`](https://github.com/githubnext/projections/pull/1312)
+example does. An extractor may also offer an expression or scripting language of
+its own; that's its choice.
 
-1. **Options** that the extractor declares and core validates.
-2. **CEL rules** over the finished extraction, which core evaluates.
-3. **A local extractor** that adds its own stages to the published extractor's
-   pipeline, in the extractor's language: for Prisma, TypeScript's
-   `defaults(options).after(…, softDelete)`, as the draft
-   [`prisma-soft-delete`](https://github.com/githubnext/projections/pull/1312)
-   example does.
-
-For a code ecosystem, tier 3 is in the language the team already writes. For a
-language-neutral format, it isn't. OpenAPI documents, Kubernetes manifests,
-GitHub Actions workflows and Terraform plans belong to no programming language,
-so #1309 bundles their extractors with the CLI, in Rust. A team's tier 3 for
-them is then a Rust crate: a `Cargo.toml` that depends on our crates by Git tag,
-a Rust toolchain in CI, a build before every run, and a custom extractor
-command. The OpenAPI library's own
+For a code ecosystem, a local extractor is in the language the team already
+writes. For a language-neutral format, it isn't. OpenAPI documents, Kubernetes
+manifests, GitHub Actions workflows and Terraform plans belong to no programming
+language, so #1309 bundles their extractors with the CLI, in Rust. A team's
+local extractor for them is then a Rust crate: a `Cargo.toml` that depends on
+our crates by Git tag, a Rust toolchain in CI, a build before every run, and a
+custom extractor command. The OpenAPI library's own
 [extending example](../../../packages/extractors/openapi/README.md#extending) is
 exactly that. A platform team that writes YAML and Go, or a .NET team with one
 OpenAPI document, won't write it (inferred, but it's the premise of #1309's "in
 a language the team already uses").
 
-#1309 expects tier 3 to be rare for these formats ("rarely" in most rows of its
-[table](extractor-sdks.md#what-would-move-built-in-by-built-in)), and options
-and rules cover most conventions. Rare isn't never: a convention that needs a
-loop, a lookup table, state across items or several outputs from one stage is
-tier 3, and today it's Rust or nothing.
+Most conventions for these formats are options. Some aren't: a convention that
+needs a loop, a lookup table, state across items or several outputs from one
+stage needs code, and today that code is Rust or nothing.
 
 ### The idea
 
-A small, hermetic language that the CLI evaluates itself, so tier 3 for a
-built-in extractor needs no toolchain, no build and no process of the team's
-own. It keeps the pipeline model the SDKs share: the script calls the
+A small, hermetic language that the CLI evaluates itself, offered by the
+platform as a utility that an extractor written in Rust can opt into, so a team
+can customize a built-in extractor with no toolchain, no build and no process of
+its own. It keeps the pipeline model the SDKs share: the script calls the
 extractor's `defaults(options)`, then `.before`, `.after`, `.replace` and
 `.without` with the extractor's exported, namespaced stage names
 (`openapi.OPERATIONS` is `"openapi/operations"`), and adds stages of its own.
 The definition names the script as its extractor's entry.
 
-It's not a fourth tier. It's tier 3 for built-in extractors, in a language core
-runs, rather than tier 3 in Rust.
+For an extractor that offers it, a script is a local extractor in a language
+core runs, rather than in Rust. Nothing changes for an extractor that doesn't.
 
 It's also not
 [option B](extractor-sdks.md#option-b-post-processing-in-any-language), which
@@ -87,25 +89,25 @@ its members, or add an item before a later stage relates it.
 
 ### Expressions inside an extractor
 
-#1309 leaves open whether an extractor may declare an option that holds a CEL
-expression, evaluated while it reads (a naming strategy, a macro whose routes
-depend on its arguments), or must leave those to tier 3.
+#1309 asks whether an extractor may declare an option that holds an expression,
+evaluated while it reads (a naming strategy, a macro whose routes depend on its
+arguments). Under the owner's decision that's each extractor's choice.
 
-For built-in extractors, this proposal answers it: **no CEL in options.** An
-expression an extractor needs while it reads becomes a function the script
-passes to a stage factory, or a stage of the script's own. A naming strategy is
+For an extractor that offers scripts, a script covers it: an expression the
+extractor needs while it reads becomes a function the script passes to a stage
+factory, or a stage of the script's own. A naming strategy is
 `openapi.defaults(options, naming = my_naming)`, where `my_naming` is a Starlark
-function. That's one way to customize, not two: an option with an expression in
-it would be a second, weaker language inside the first, with its own types,
-error positions and versioning. CEL keeps its role in tier 2, over the finished
-extraction, where it's checked when the file loads and needs no stages.
-
-For extractors in code ecosystems, the question stays open in #1309, and this
-proposal doesn't change it: their tier 3 is already in the team's language.
+function. Such an extractor doesn't need a second, expression-only language in
+its options as well, with its own types, error positions and versioning, so this
+proposal suggests the built-in extractors that offer scripts don't also offer
+expressions in options. Another extractor may choose differently.
 
 ### Which extractors offer it
 
-- **Built-in extractors, first.** The ones #1309 lists as
+Each extractor decides; this is what we propose for the built-ins.
+
+- **Built-in extractors for language-neutral formats, first.** The ones #1309
+  lists as
   [reading configuration](extractor-sdks.md#built-ins-that-read-configuration):
   `openapi-spec`, `kubernetes-resources`, `github-actions-jobs`,
   `terraform-infrastructure`, `terraform-modules`, `azure-what-if` and
@@ -115,11 +117,11 @@ proposal doesn't change it: their tier 3 is already in the team's language.
   because it moves out to C#.
 - **Bundled readers of dependencies and lockfiles**, if #1309 bundles them (its
   open question), on the same terms.
-- **Extractors in code ecosystems: no.** A Prisma or .NET extractor already runs
-  in its ecosystem's runtime, so the team has the language and its tools. A
-  script would be a second way to do the same thing, the reason #1309 holds
-  option B. Revisit only on demonstrated demand, as #1309 does for a format in
-  several languages.
+- **Extractors in code ecosystems: not by default.** A Prisma or .NET extractor
+  already runs in its ecosystem's runtime, so the team has the language and its
+  tools, and a script would be a second way to do the same thing. The utility is
+  for extractors written in Rust; one in another language could embed an
+  evaluator of its own if its authors chose to.
 
 An extractor that offers scripts declares it in its descriptor, with the module
 name a script loads (`@projections/openapi`).
@@ -323,8 +325,8 @@ as Jsonnet does, with a younger or heavier embedding:
 
 A component is a compiled program, so it moves the question rather than
 answering it: the team still picks a language and needs its toolchain to build
-the component, which is the setup tier 3 in Rust already has. Our `wasmi` 2,
-which runs comparators, has no
+the component, which is the setup a local extractor in Rust already has. Our
+`wasmi` 2, which runs comparators, has no
 [component model support](https://github.com/wasmi-labs/wasmi/issues/897), and
 Wasmtime would add a compiler or an interpreter to the CLI. Componentized
 JavaScript carries its own engine: Jco's documented example is
@@ -334,15 +336,17 @@ convenient language for a team.
 
 ### CEL, extended
 
-CEL is already Projections' expression language, with a checker and a cost meter
-in the [rules interpreter](../../../packages/comparators/rules/README.md). But
-it's
+CEL is Projections' expression language for rules and comparators, with a
+checker and a cost meter in the
+[rules interpreter](../../../packages/comparators/rules/README.md). But it's
 [designed to terminate and to have no side effects](https://github.com/cel-expr/cel-spec/blob/master/doc/langdef.md):
 no assignment, no loops beyond its comprehension macros and no user-defined
 functions, so a script can't define a stage. Adding `let`, loops and functions
-would make it a different language under CEL's name, losing what makes CEL right
-for tier 2 (checkable and cost-bounded before it runs) while giving none of a
-general language's familiarity. Tier 2 stays CEL; tier 3 needs something else.
+would make it a different language under CEL's name, while rules and comparators
+keep CEL as it is, checkable and cost-bounded before it runs, and it would give
+none of a general language's familiarity. An extractor that wants single
+expressions can still choose CEL, through the rules interpreter; one that wants
+stages needs something else.
 
 ### A custom language
 
@@ -623,11 +627,10 @@ function(options, inputs)
 ### (b) Kubernetes workloads
 
 Group resources by their `app.kubernetes.io/part-of` label, and flag workloads
-whose containers have no resource limits. The grouping is a tier 1 option in
-#1309's [example](extractor-sdks.md#an-example-per-tier) and would stay one;
-it's here to compare the languages on a second shape. The limits check is the
-part that needs a script: it walks each pod template, whose path differs by
-kind.
+whose containers have no resource limits. The grouping is an option in #1309's
+[example](extractor-sdks.md#an-example-per-tier) and would stay one; it's here
+to compare the languages on a second shape. The limits check is the part that
+needs a script: it walks each pod template, whose path differs by kind.
 
 **Starlark:**
 
@@ -943,11 +946,10 @@ from:
 ## Running a script
 
 - **Where.** A built-in extractor with a script runs in a worker process, the
-  CLI running itself, under an extractor's memory ceiling and timeout, as #1309
-  decides for tier 2 rules. starlark-rust's own limits are best effort, so the
-  process is the hard bound on resources; the extractor's reader, its stages and
-  the script run together in that worker, so nothing crosses a process boundary
-  between stages.
+  CLI running itself, under an extractor's memory ceiling and timeout.
+  starlark-rust's own limits are best effort, so the process is the hard bound
+  on resources; the extractor's reader, its stages and the script run together
+  in that worker, so nothing crosses a process boundary between stages.
 - **Trust.** A script is the repository's code, so it runs only with `--trust`,
   like any custom or local extractor, in any language. Projections runs code as
   a test runner does, and keeps its conservative trust model rather than adding
@@ -1008,7 +1010,8 @@ its cost, so that's what to try first.
 
 ## Recommendation
 
-**Starlark, embedded with starlark-rust, as tier 3 for built-in extractors.**
+**Starlark, embedded with starlark-rust, as an optional utility that built-in
+extractors for language-neutral formats offer.**
 
 - It meets every requirement: hermetic and deterministic by design, functions
   and closures for stage factories, a deterministic tick budget, line and column
@@ -1042,23 +1045,25 @@ orders of magnitude slower here, and few people or agents know it.
 **Not recommended:** Luau (C++ build, `panic = "unwind"` across the CLI,
 unordered tables); Jsonnet and the other configuration languages (a second
 contract of edits; jrsonnet's stable release is from 2021); jq (no limits, no
-function values); Wasm components (a toolchain again); extending CEL (loses what
-makes it right for tier 2); a custom language (above).
+function values); Wasm components (a toolchain again); extending CEL (a
+different language under CEL's name, which rules and comparators keep as it is);
+a custom language (above).
 
 ## Decisions for the owner
 
 One at a time, in order; each later one assumes the earlier ones.
 
-1. **Offer an embedded language for built-in extractors at all**, or keep their
-   tier 3 in Rust only. Proposed: offer it.
+1. **Provide an embedded scripting utility at all**, for extractors written in
+   Rust to offer, or leave customizing a built-in extractor to a local extractor
+   in Rust. Proposed: provide it.
 2. **Which language.** Proposed: Starlark with starlark-rust; Rhai if its size
    is a blocker.
-3. **The answer to #1309's open question on expressions inside an extractor, for
-   built-in extractors.** Proposed: no CEL in options; an expression an
-   extractor needs while reading is a function a script passes to a stage
-   factory, or a script stage.
-4. **Extractors in code ecosystems don't offer scripts.** Proposed: they don't,
-   until demand shows otherwise.
+3. **Which built-in extractors offer it.** Proposed: those for language-neutral
+   formats, OpenAPI and Kubernetes first; each, having scripts, takes an
+   expression it needs while reading as a function a script passes to a stage
+   factory, rather than also offering expressions in its options.
+4. **Extractors in code ecosystems.** Proposed: the built-in ones don't offer
+   scripts, since their teams already have the language; it stays their choice.
 5. **Trust.** Proposed: a script is repository code and runs only with
    `--trust`, in a worker process under an extractor's limits; its hermeticity
    is for determinism and robustness, not a trust exemption. A sandboxed mode

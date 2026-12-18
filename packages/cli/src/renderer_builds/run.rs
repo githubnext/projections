@@ -9,9 +9,11 @@ use std::{
 
 use serde_json::Value;
 
+use super::process::{kill, kill_forcefully, program};
 use super::{
-    Build, BuildState, MAX_LINE, MAX_LINES, Phase, Plan, RendererBuilds, build_script, constants::COMMAND_TIMEOUT, plan_sources,
-    read_build_line,
+    Build, BuildState, MAX_LINE, MAX_LINES, Phase, Plan, RendererBuilds, build_script,
+    constants::{COMMAND_TIMEOUT, KILL_GRACE},
+    plan_sources, read_build_line,
 };
 use crate::supervision::Group;
 
@@ -104,7 +106,7 @@ impl RendererBuilds {
         let mut command = if let Some(argv) = &plan.command {
             // The team's own toolchain, run as a custom extractor is: from its argv, never through a shell. Whatever
             // it needs installed, it says it's missing in its own words.
-            let mut command = Command::new(&argv[0]);
+            let mut command = Command::new(program(&argv[0]));
             command.args(&argv[1..]).env_clear().envs(command_environment(definition));
             command
         } else {
@@ -275,14 +277,18 @@ impl RendererBuilds {
                     .get(&projection)
                     .is_some_and(|build| build.id == id && build.pid == Some(pid))
             };
-            if running {
-                builds.note(
-                    &projection,
-                    id,
-                    &format!("The build was stopped after {} seconds.", COMMAND_TIMEOUT.as_secs()),
-                );
-                kill(pid);
+            if !running {
+                return;
             }
+            builds.note(
+                &projection,
+                id,
+                &format!("The build was stopped after {} seconds.", COMMAND_TIMEOUT.as_secs()),
+            );
+            kill(pid);
+            // Whatever ignores being asked to stop is stopped.
+            std::thread::sleep(KILL_GRACE);
+            kill_forcefully(pid);
         });
     }
 
@@ -325,26 +331,14 @@ impl RendererBuilds {
                 }
                 _ => {}
             }
-            std::mem::take(&mut build.again)
+            std::mem::take(&mut build.again).then(|| build.pending.take())
         };
         self.bump();
-        if again {
-            self.start(projection, definition, plan);
+        if let Some(pending) = again {
+            // The rebuild runs what the package says now: its renderer.json may have changed while this run ran.
+            let definition = pending.unwrap_or_else(|| definition.clone());
+            let plan = super::renderer_plan(&self.root, &definition).unwrap_or_else(|| plan.clone());
+            self.start(projection, &definition, &plan);
         }
-    }
-}
-
-pub(super) fn kill(pid: u32) {
-    #[cfg(unix)]
-    unsafe {
-        libc::kill(-(pid as i32), libc::SIGTERM);
-    }
-    #[cfg(windows)]
-    {
-        let _ = Command::new("taskkill")
-            .args(["/pid", &pid.to_string(), "/t", "/f"])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
     }
 }

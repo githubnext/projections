@@ -40,8 +40,11 @@ impl Plan {
 /// `renderer.json` `build` (`{source}`), or its package's npm script (a `{bundle}` named `PACKAGE/dist`). A package
 /// whose `renderer.json` gives `output`, or can't be read, builds nothing.
 pub fn renderer_plan(root: &Path, definition: &Value) -> Option<Plan> {
-    if definition["renderer"]["source"].is_string() {
-        let package = relative(&definition["renderer"]["source"])?;
+    if let Some(source) = definition["renderer"]["source"].as_str() {
+        // A package at the repository's root (`"."`, or `".."` from a nested project) is `.`.
+        let package = crate::project::resolve(source)
+            .ok()
+            .map(|package| if package.is_empty() { ".".to_owned() } else { package })?;
         let file = root.join(crate::renderer_source::join(&package, crate::renderer_source::SOURCE_FILE));
         let bytes = std::fs::read(file).ok()?;
         let build = crate::renderer_source::parse_bytes(&bytes).ok()?.build?;
@@ -304,7 +307,12 @@ impl Walk {
                 let mut child = relative.to_vec();
                 child.push(b'/');
                 child.extend_from_slice(name.as_encoded_bytes());
-                if self.excluded.contains(&child) {
+                // A package at the repository's root is scanned as `.`: its output is named without the `./`.
+                if self
+                    .excluded
+                    .iter()
+                    .any(|excluded| excluded == child.strip_prefix(b"./").unwrap_or(&child))
+                {
                     continue;
                 }
                 self.visit(&path.join(name), &child);

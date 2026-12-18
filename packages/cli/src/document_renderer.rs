@@ -54,18 +54,24 @@ pub fn find(folder: &Path, bundle: &str) -> Option<PathBuf> {
         .find_map(|directory| bundle_in(&root, &directory))
 }
 
-/// The output directory of the renderer package a definition names (`{source}`) in `folder`, found as [`find`] finds a
-/// bundle: the package's own `renderer.json` says where its output is, which must be a directory holding both bundle
-/// files.
+/// The output of the renderer package a definition names (`{source}`) in `folder`, found as [`find`] finds a bundle:
+/// the package's own `renderer.json` says where its output is, a directory holding both bundle files, or one HTML
+/// document, laid out with the package's manifest as a bundle in the per-user cache.
 pub fn find_package(folder: &Path, package: &str) -> Option<PathBuf> {
     let root = folder.canonicalize().ok()?;
     endings(&root, package)?.into_iter().find_map(|directory| {
         let bytes = std::fs::read(directory.join(crate::renderer_source::SOURCE_FILE)).ok()?;
         let source = crate::renderer_source::parse_bytes(&bytes).ok()?;
-        let crate::renderer_source::Output::Directory(output) = &source.output else {
-            return None;
-        };
-        bundle_in(&root, &directory.join(output))
+        match &source.output {
+            crate::renderer_source::Output::Directory(output) => bundle_in(&root, &directory.join(output)),
+            crate::renderer_source::Output::Document(file) => {
+                // One HTML document: laid out as a bundle with the package's manifest, as the repository serves it.
+                let canonical = directory.join(file).canonicalize().ok()?;
+                let regular = std::fs::symlink_metadata(&canonical).is_ok_and(|metadata| metadata.is_file());
+                let html = (canonical.starts_with(&root) && regular).then(|| std::fs::read(&canonical).ok())??;
+                crate::renderer_source::document_bundle(&html, &source.manifest_bytes()).ok()
+            }
+        }
     })
 }
 
@@ -319,6 +325,25 @@ mod tests {
         let found = locate(&document, None, Some(folder.path())).unwrap();
         assert_eq!(found, Some(package.join("out").canonicalize().unwrap()));
         assert_eq!(find_package(folder.path(), "elsewhere"), None);
+    }
+
+    #[test]
+    fn a_package_s_single_document_is_laid_out_with_its_manifest() {
+        let folder = tempfile::tempdir().unwrap();
+        let package = folder.path().join("flags/renderer");
+        std::fs::create_dir_all(&package).unwrap();
+        std::fs::write(package.join("page.html"), "<p>page</p>").unwrap();
+        std::fs::write(
+            package.join("renderer.json"),
+            json!({"format": "projections.renderer", "version": 0, "name": "flags", "title": "Flags", "handles": [], "output": "page.html"})
+                .to_string(),
+        )
+        .unwrap();
+        let found = find_package(folder.path(), ".github/projections/flags/renderer").unwrap();
+        assert_eq!(std::fs::read_to_string(found.join("index.html")).unwrap(), "<p>page</p>");
+        let manifest: Value = serde_json::from_slice(&std::fs::read(found.join("renderer.json")).unwrap()).unwrap();
+        assert_eq!(manifest.get("output"), None);
+        assert_eq!(manifest["name"], "flags");
     }
 
     #[test]

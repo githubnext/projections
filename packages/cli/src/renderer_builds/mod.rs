@@ -20,6 +20,7 @@
 mod constants;
 mod once;
 mod output;
+mod process;
 mod record;
 mod run;
 mod sources;
@@ -40,8 +41,8 @@ use tokio::sync::watch;
 use constants::{MAX_LINE, MAX_LINES, MAX_SCANNED_ENTRIES, RECORDS_DIRECTORY};
 pub use once::{build_once, current as output_current};
 pub use output::read_build_line;
+use process::kill;
 use record::Record;
-use run::kill;
 pub use sources::Plan;
 use sources::plan_sources;
 use sources::{Coverage, Difference, Scan, bundle_scan, scan};
@@ -120,6 +121,8 @@ struct Build {
     paths: Vec<String>,
     /// What builds it, and where it writes.
     plan: Plan,
+    /// The definition a queued rebuild runs with, as it was when the rebuild was asked for.
+    pending: Option<Value>,
     /// The sources as the current run's build read them: saved as its record once it builds.
     inputs: Option<Scan>,
     /// The current run's claim on its package's record (`record.rs`), which its success publishes.
@@ -132,6 +135,7 @@ impl Build {
     fn new(sources: Scan, paths: Vec<String>, plan: Plan) -> Self {
         Self {
             plan,
+            pending: None,
             state: BuildState::default(),
             lines: VecDeque::new(),
             run: 0,
@@ -263,6 +267,7 @@ impl RendererBuilds {
                             build.sources = now;
                             if script.as_deref() == Some("build") {
                                 build.again = true;
+                                build.pending = Some(definition.clone());
                             }
                         }
                     }
@@ -528,14 +533,15 @@ impl RendererBuilds {
             .get(projection)
             .filter(|build| build.run > 0 && build.plan.command.is_some())?;
         let command = build.plan.display("build");
-        match build.state.phase {
-            Phase::Building => Some(format!("The renderer is building (`{command}`)")),
-            Phase::Failed => Some(format!(
+        // A command can say it built before it ends (a multi-stage build): until its process ends, it's building.
+        match (build.pid.is_some(), build.state.phase) {
+            (true, _) | (_, Phase::Building) => Some(format!("The renderer is building (`{command}`)")),
+            (_, Phase::Failed) => Some(format!(
                 "The renderer didn't build (`{command}`): {}",
                 build.state.error.as_deref().unwrap_or("it failed")
             )),
-            Phase::Untrusted => Some(format!("The renderer builds with `{command}`, which runs only with trust")),
-            Phase::Built => None,
+            (_, Phase::Untrusted) => Some(format!("The renderer builds with `{command}`, which runs only with trust")),
+            (_, Phase::Built) => None,
         }
     }
 

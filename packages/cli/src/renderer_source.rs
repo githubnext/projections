@@ -199,6 +199,27 @@ fn package_path(value: &Value, field: &str) -> Result<String> {
     Ok(normalized.join("/"))
 }
 
+/// The per-user cache directory a single-document renderer is laid out in as a bundle.
+const DOCUMENTS_DIRECTORY: &str = "renderer-documents";
+
+/// A single-document renderer (`output` naming an HTML file) laid out as a bundle, in the per-user cache: a directory,
+/// named by the digest of its contents, holding the document as `index.html` and the manifest as `renderer.json`, for
+/// what serves a bundle directory (saved documents, the renderer checks).
+pub fn document_bundle(html: &[u8], manifest: &[u8]) -> Result<std::path::PathBuf> {
+    use sha2::{Digest, Sha256};
+    let mut digest = Sha256::new();
+    digest.update((html.len() as u64).to_be_bytes());
+    digest.update(html);
+    digest.update(manifest);
+    let directory = crate::cache::base()?
+        .join(DOCUMENTS_DIRECTORY)
+        .join(format!("{:x}", digest.finalize()));
+    std::fs::create_dir_all(&directory)?;
+    std::fs::write(directory.join("index.html"), html)?;
+    std::fs::write(directory.join("renderer.json"), manifest)?;
+    Ok(directory)
+}
+
 /// The repository-relative path of `path` in `package`.
 pub fn join(package: &str, path: &str) -> String {
     if package.is_empty() || package == "." {

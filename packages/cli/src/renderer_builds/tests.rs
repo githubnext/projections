@@ -797,9 +797,9 @@ fn package_with_a_command(root: &std::path::Path, script: &str) -> Value {
     json!({"renderer": {"source": "r"}})
 }
 
-/// Writes `out/index.html`, and the environment it ran with, counting its runs.
+/// Writes `out/index.html`, and the environment it ran with, counting its runs outside the package (not a source).
 const WRITES_OUTPUT: &str = "const fs = require('fs'); fs.mkdirSync('out', {recursive: true}); \
-    fs.appendFileSync('runs', 'x'); fs.writeFileSync('out/index.html', 'built'); \
+    fs.appendFileSync('../runs', 'x'); fs.writeFileSync('out/index.html', 'built'); \
     fs.writeFileSync('out/env.json', JSON.stringify({tz: process.env.TZ, home: process.env.HOME ?? null})); console.log('done')";
 
 #[test]
@@ -835,7 +835,7 @@ fn a_package_s_build_command_runs_and_only_a_build_that_succeeded_shows() {
     // The output it wrote isn't a change to its sources: opening it again doesn't build.
     builds.stop("map");
     builds.event("map", &definition, "opened").unwrap();
-    assert_eq!(std::fs::read_to_string(root.path().join("r/runs")).unwrap(), "x");
+    assert_eq!(std::fs::read_to_string(root.path().join("runs")).unwrap(), "x");
 
     std::fs::write(root.path().join("r/build.js"), "console.error('boom'); process.exit(2)").unwrap();
     builds.event("map", &definition, "saved").unwrap();
@@ -870,7 +870,7 @@ fn a_one_shot_build_runs_only_when_its_output_is_missing_or_older_than_its_sourc
     assert!(output_current(root.path(), &definition, &plan));
     build_once(root.path(), &definition).unwrap();
     assert_eq!(
-        std::fs::read_to_string(root.path().join("r/runs")).unwrap(),
+        std::fs::read_to_string(root.path().join("runs")).unwrap(),
         "x",
         "a current output isn't rebuilt"
     );
@@ -879,7 +879,7 @@ fn a_one_shot_build_runs_only_when_its_output_is_missing_or_older_than_its_sourc
     std::fs::write(root.path().join("r/src/view.ts"), "export const edited = 1").unwrap();
     assert!(!output_current(root.path(), &definition, &plan));
     build_once(root.path(), &definition).unwrap();
-    assert_eq!(std::fs::read_to_string(root.path().join("r/runs")).unwrap(), "xx");
+    assert_eq!(std::fs::read_to_string(root.path().join("runs")).unwrap(), "xx");
 
     std::fs::write(
         root.path().join("r/build.js"),
@@ -893,4 +893,59 @@ fn a_one_shot_build_runs_only_when_its_output_is_missing_or_older_than_its_sourc
     std::fs::write(root.path().join("r/build.js"), "console.log('wrote nothing')").unwrap();
     let error = build_once(root.path(), &definition).unwrap_err();
     assert!(error.contains("wrote no r/out/index.html"), "{error}");
+}
+
+#[test]
+fn a_package_at_the_repository_s_root_builds_and_its_output_isn_t_a_source() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(
+        root.path().join("renderer.json"),
+        json!({"format": "projections.renderer", "version": 0, "name": "map", "title": "Map", "handles": [],
+            "build": {"command": ["node", "build.js"], "output": "out"}})
+        .to_string(),
+    )
+    .unwrap();
+    std::fs::write(root.path().join("view.ts"), "export {}").unwrap();
+    let definition = json!({"renderer": {"source": "."}});
+    let plan = renderer_plan(root.path(), &definition).unwrap();
+    assert_eq!((plan.package.as_str(), plan.output.as_str()), (".", "out"));
+    let sources = plan_sources(&definition, &plan);
+    let before = sources::scan(root.path(), &sources, std::slice::from_ref(&plan.output), MAX_SCANNED_ENTRIES);
+    std::fs::create_dir_all(root.path().join("out")).unwrap();
+    std::fs::write(root.path().join("out/index.html"), "built").unwrap();
+    let after = sources::scan(root.path(), &sources, std::slice::from_ref(&plan.output), MAX_SCANNED_ENTRIES);
+    assert_eq!(
+        before.compare(&after),
+        Difference::Same,
+        "the output it writes isn't a change to its sources"
+    );
+}
+
+#[test]
+fn a_one_shot_build_that_fails_after_writing_its_output_leaves_it_never_current() {
+    let root = tempfile::tempdir().unwrap();
+    let records = root.path().join("records");
+    let definition = package_with_a_command(
+        root.path(),
+        "const fs = require('fs'); fs.mkdirSync('out', {recursive: true}); fs.writeFileSync('out/index.html', 'half'); process.exit(1)",
+    );
+    let plan = renderer_plan(root.path(), &definition).unwrap();
+    assert!(once::build_once_in(Some(&records), root.path(), &definition).is_err());
+    // Its index.html is newer than every source, but the run that wrote it didn't succeed.
+    assert!(matches!(record::read(&records, &root.path().join("r")), Some(Record::Unfinished)));
+    assert!(
+        once::build_once_in(Some(&records), root.path(), &definition).is_err(),
+        "it builds again rather than drawing it"
+    );
+    std::fs::write(root.path().join("r/build.js"), WRITES_OUTPUT).unwrap();
+    once::build_once_in(Some(&records), root.path(), &definition).unwrap();
+    assert!(matches!(record::read(&records, &root.path().join("r")), Some(Record::Built { .. })));
+    assert_eq!(std::fs::read_to_string(root.path().join("runs")).unwrap(), "x");
+    once::build_once_in(Some(&records), root.path(), &definition).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(root.path().join("runs")).unwrap(),
+        "x",
+        "its record says it's current"
+    );
+    let _ = plan;
 }

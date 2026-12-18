@@ -6,6 +6,8 @@ pub(super) const MAX_LINES: usize = 2000;
 pub(super) const MAX_LINE: usize = 4000;
 /// How long a renderer's `build.command` may run before the service stops it.
 pub(super) const COMMAND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(600);
+/// How long a timed-out `build.command` has to stop before it's stopped forcefully.
+pub(super) const KILL_GRACE: std::time::Duration = std::time::Duration::from_secs(5);
 /// The start of a one-shot build's output kept, per stream, in bytes.
 pub(super) const ONCE_OUTPUT_BYTES: usize = 64 * 1024;
 /// The lines of a failed one-shot build's output its error repeats.

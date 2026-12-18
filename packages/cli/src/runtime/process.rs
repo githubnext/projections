@@ -31,6 +31,9 @@ pub(super) struct Bounds<'a> {
     pub(super) stdout: usize,
     pub(super) drain: usize,
     pub(super) log: Option<&'a Path>,
+    /// The most memory the process itself may hold ([`crate::footprint`]), and where that ceiling comes from: past it,
+    /// the process is stopped and fails. The processes it starts aren't counted.
+    pub(super) memory: Option<(u64, &'a str)>,
 }
 
 impl Bounds<'_> {
@@ -40,6 +43,7 @@ impl Bounds<'_> {
             stdout,
             drain: stdout,
             log: None,
+            memory: None,
         }
     }
 }
@@ -155,6 +159,7 @@ impl Runner {
         let start = Instant::now();
         let mut failure = None;
         let mut timed_out = false;
+        let mut watch = crate::footprint::Watch::new(bounds.memory);
         let status = loop {
             if let Ok(message) = receiver.try_recv() {
                 failure = Some(anyhow!(message));
@@ -165,6 +170,9 @@ impl Runner {
             if start.elapsed() > Duration::from_millis(timeout_ms) {
                 failure = Some(anyhow!("{} timed out after {timeout_ms} ms", program_name(argv)));
                 timed_out = true;
+            }
+            if failure.is_none() {
+                failure = watch.check(&child.0, || program_name(argv));
             }
             if let Some(status) = child.0.try_wait()? {
                 break status;
@@ -509,3 +517,6 @@ fn program_name(argv: &[String]) -> String {
         .file_name()
         .map_or_else(|| argv[0].clone(), |name| name.to_string_lossy().into_owned())
 }
+
+#[cfg(test)]
+mod tests;

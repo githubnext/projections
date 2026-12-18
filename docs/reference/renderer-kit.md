@@ -7031,8 +7031,9 @@ One column of a `DataTable`: its heading, what its cells show and how it sorts.
 
 | Member | Signature | Description |
 |---|---|---|
-| `align` | `align?: "end" \| "start"` | The cells' alignment: `end` for numbers (the default for a numeric `sort`), else `start`. |
+| `align` | `align?: TableAlign` | The cells' and heading's alignment: `end` for numbers (the default for a numeric `sort`), `center` for short marks or values read down the column (a yes or no, a count of a few), else `start`. |
 | `changed` | `changed?: (before: T, after: T) => boolean` | Whether the cell changed between a row's two versions: drawn as a value change (was, now) in the diff and tinted in the progress modes. By default, whether `value` differs. |
+| `divider` | `divider?: boolean` | A line at the column's leading edge, in the frame's edge color and twice as thick as the lines between rows, to divide the columns before it from those after: drawn in every row, its heading's included, under the frame's edges. The first column's leading edge is the frame's, so it draws none. |
 | `firstDirection` | `firstDirection?: SortDirection` | The direction a first click on the heading sorts in; `ascending` by default. |
 | `font` | `font?: "code" \| "text" \| ((item: T) => "code" \| "text")` | `code` for identifiers and other symbols (names, paths, versions), in the monospace font; `text` (default) for words. A function chooses it per row, for a column whose rows hold code in some and words in others. |
 | `headingLines` | `headingLines?: null \| number` | This column's heading's most lines, over the table's (`DataTableProps.headingLines`); `null` for no limit. |
@@ -7040,8 +7041,9 @@ One column of a `DataTable`: its heading, what its cells show and how it sorts.
 | `label` | `label: string` | The column's heading, in words. |
 | `render` | `render?: (item: T) => ReactNode` | A cell's content for one version of a row; the formatted `value` by default. |
 | `sort` | `sort?: ColumnSort<T>` | How the column orders rows (see `ColumnSort`). |
+| `tint` | `tint?: boolean` | A quiet tint over the column's body cells, to set a column apart (the one a reader compares the others against, say): the header band's surface, partly, over each row's own, so the column reads as one band down the table with the stripes still showing through it, drawn under the row's lines and the frame's edges, and edged on both sides, its heading included, by a hairline quieter than a `divider`, so the band never looks accidental. A row in a change's hue (added, removed, renamed) takes no tint, so hues never stack on it, and the tint returns as the hue fades; a row drawn neutral around its changed cells keeps it. |
 | `value` | `value?: (item: T) => TableValue` | The cell's value in one version of a row: what the column sorts by, and shows unless the column renders its own. |
-| `width` | `width?: "fill" \| "fit"` | `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content, up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. Where the frame has less room, a `fit` column of words or code narrows further, down to its longest word, so the table stays within its frame; a numeric one (`align: 'end'`) never wraps, and only what can't narrow scrolls sideways. When every column fits, the spare width is left blank before the Change column (`tableTracks`), so the table still fills its frame. |
+| `width` | `width?: "equal" \| "fill" \| "fit"` | `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content, up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. Where the frame has less room, a `fit` column of words or code narrows further, down to its longest word, so the table stays within its frame; a numeric one (`align: 'end'`) never wraps, and only what can't narrow scrolls sideways. When every column fits, the spare width is left blank before the Change column (`tableTracks`), so the table still fills its frame. |
 | `wrap` | `wrap?: boolean` | Content that wraps within the column rather than widening the table: a list of values (`ValueList`), a passage. The column takes the width the table has to spare, at least `--pk-table-wrap-min` (12rem), and its cells wrap there; their content doesn't widen it (table.css), so the columns after it stay in view. Its `width` doesn't apply, and the other `fill` columns fit their content instead (`wrapsTable`), as `fit` ones do. |
 
 ### `DataTableProps`
@@ -8207,6 +8209,14 @@ Swatch({ category, color, size }: { category: string; color: string; size?: "md"
 A category's color as a small dot, marked `data-projections-category` so the renderer checks read it as a
 categorical color. `color` is the category's paint (`Categories.color(key)`).
 
+### `TableAlign`
+
+```ts
+type TableAlign = "center" | "end" | "start"
+```
+
+How a `DataTable` column aligns its cells and heading (`DataTableColumn.align`).
+
 ### `TablePropsSource`
 
 ```ts
@@ -8573,9 +8583,13 @@ Keeps the point at the middle of a scroll container in the middle when the
 content's scale changes (fit, zoom, resize). While `opening` (the person has
 neither zoomed nor scrolled), content that overflows stays at `start` (by
 default its top left, where reading begins) rather than cut through the middle.
+The host scrolling it (revealing a selection, or mirroring another pane:
+`hostScrollEvent`) ends the opening as the person's own scrolling does, so a
+later render never puts the view back at `start` over what the host showed.
 `onMove` is called when the person first scrolls, drags, taps or presses a
-scroll key in content that overflows: the moment they start to pan.
-Returns a function that keeps the view where its caller just scrolled it.
+scroll key in content that overflows, or the host scrolls it: the moment it
+starts to pan. Returns a function that keeps the view where its caller just
+scrolled it.
 
 ### `useScrolledPadding`
 

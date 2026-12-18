@@ -50,7 +50,7 @@ test('lookups: the generator of a file, and those whose inputs changed', () => {
   assert.equal(generatorFor('docs/guide.md'), undefined)
   assert.deepEqual(
     generatorsAffectedBy(['packages/schemas/src/typebox/index.ts']).map(generator => generator.name),
-    ['reference-docs', 'builtin-docs', 'schemas'],
+    ['reference-docs', 'builtin-docs', 'schemas', 'sdkgen'],
   )
   assert.equal(generatorFor('docs/builtins/extractors/repository-map.md')?.name, 'builtin-docs')
   assert.deepEqual(generatorsAffectedBy(['docs/guide.md']), [])

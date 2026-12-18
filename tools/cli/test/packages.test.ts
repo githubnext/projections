@@ -115,4 +115,5 @@ test('change kinds select gates', () => {
   assert.deepEqual(kindsOf(['rules/x.comparator.yaml']), ['comparators'])
   assert.deepEqual(kindsOf(['service/.projections/deps/comparator.test.yaml']), ['comparators'])
   assert.deepEqual(kindsOf(['.github/workflows/ci.yml']), ['workflows'])
+  assert.deepEqual(kindsOf(['sdk/Lib/Say.cs', 'sdk/Lib/Lib.csproj', 'sdk/Directory.Build.props', 'sdk/global.json']), ['dotnet'])
 })

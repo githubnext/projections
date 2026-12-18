@@ -94,10 +94,7 @@ pub(super) fn node_installs(root: &Path, definitions: &[Value], report: Option<&
 /// A warning when a definition has a custom renderer and this executable, a development build outside its source
 /// checkout, has no `@githubnext/projections-sdk` to give it (see `scaffold::unreleased_sdk`).
 pub(super) fn renderer_sdk(definitions: &[Value]) -> Option<Value> {
-    definitions
-        .iter()
-        .any(|definition| definition["renderer"]["bundle"].is_string())
-        .then_some(())?;
+    definitions.iter().any(crate::renderer_source::is_custom).then_some(())?;
     let message = crate::scaffold::unreleased_sdk(
         crate::VERSION,
         crate::scaffold::source_checkout().as_deref(),

@@ -1,5 +1,5 @@
 import type {ComponentProps, ComponentType, ReactNode} from 'react'
-import type {Definition, ExtractionDocument, Verification} from '@githubnext/projections-schemas'
+import {customRendererPath, type Definition, type ExtractionDocument, type Verification} from '@githubnext/projections-schemas'
 import {
   ComparisonError,
   type ComparisonMade,
@@ -264,7 +264,10 @@ export function PresentedView({
         projection={{
           id: document.projection.id,
           title: document.projection.title,
-          renderer: typeof document.projection.renderer === 'string' ? document.projection.renderer : document.projection.renderer.bundle,
+          renderer:
+            typeof document.projection.renderer === 'string'
+              ? document.projection.renderer
+              : customRendererPath(document.projection.renderer),
         }}
         renderer={pair.resolution.renderer}
         rendererNotice={rendererNotice}

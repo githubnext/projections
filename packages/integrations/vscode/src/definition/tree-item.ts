@@ -1,3 +1,4 @@
+import {customRendererPath} from '@githubnext/projections-schemas'
 import * as vscode from 'vscode'
 import type {DefinitionNode} from '../configuration-model.js'
 import type {Definition} from '../projections/definitions.js'
@@ -117,7 +118,7 @@ function partItem(item: vscode.TreeItem, node: DefinitionNode & {kind: keyof typ
   const {definition} = context
   const bundle =
     part === 'renderer' && !node.file && !node.docs && definition && typeof definition.renderer !== 'string'
-      ? at(context, definition.renderer.bundle)
+      ? at(context, customRendererPath(definition.renderer))
       : undefined
   // A custom renderer the extension builds on save: building, built or failed (its error in the tooltip).
   const state = part === 'renderer' ? context.build : undefined

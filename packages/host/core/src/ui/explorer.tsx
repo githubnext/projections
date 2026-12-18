@@ -1,3 +1,4 @@
+import {customRendererPath} from '@githubnext/projections-schemas'
 import {CircleAlert} from 'lucide-react'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {ComparisonError} from '../compare.js'
@@ -157,7 +158,10 @@ export function ComparisonExplorer(props: ComparisonExplorerProps) {
           projection={{
             id: document.projection.id,
             title: document.projection.title,
-            renderer: typeof document.projection.renderer === 'string' ? document.projection.renderer : document.projection.renderer.bundle,
+            renderer:
+              typeof document.projection.renderer === 'string'
+                ? document.projection.renderer
+                : customRendererPath(document.projection.renderer),
           }}
           renderer={resolution.renderer}
           rendererNotice={resolution.notice}

@@ -18,6 +18,7 @@
 //! showing the projection again, in this service or a later one, builds only if the sources differ.
 
 mod constants;
+mod once;
 mod output;
 mod record;
 mod run;
@@ -37,11 +38,14 @@ use serde_json::{Value, json};
 use tokio::sync::watch;
 
 use constants::{MAX_LINE, MAX_LINES, MAX_SCANNED_ENTRIES, RECORDS_DIRECTORY};
+pub use once::{build_once, current as output_current};
 pub use output::read_build_line;
 use record::Record;
 use run::kill;
+pub use sources::Plan;
+use sources::plan_sources;
 use sources::{Coverage, Difference, Scan, bundle_scan, scan};
-pub use sources::{build_script, renderer_package, renderer_sources};
+pub use sources::{build_script, renderer_package, renderer_plan, renderer_sources};
 
 /// A build's state: `untrusted` (nothing runs), then building, built or failed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -114,6 +118,8 @@ struct Build {
     sources: Scan,
     /// The renderer's sources, repository-relative, for a watcher's rescans.
     paths: Vec<String>,
+    /// What builds it, and where it writes.
+    plan: Plan,
     /// The sources as the current run's build read them: saved as its record once it builds.
     inputs: Option<Scan>,
     /// The current run's claim on its package's record (`record.rs`), which its success publishes.
@@ -123,8 +129,9 @@ struct Build {
 }
 
 impl Build {
-    fn new(sources: Scan, paths: Vec<String>) -> Self {
+    fn new(sources: Scan, paths: Vec<String>, plan: Plan) -> Self {
         Self {
+            plan,
             state: BuildState::default(),
             lines: VecDeque::new(),
             run: 0,
@@ -194,13 +201,13 @@ impl RendererBuilds {
 
     /// A view's event for a projection: `opened`, `saved`, `changed` or `closed`.
     pub fn event(self: &Arc<Self>, projection: &str, definition: &Value, event: &str) -> Result<(), String> {
-        let Some(package) = renderer_package(definition) else {
+        let Some(plan) = renderer_plan(&self.root, definition) else {
             if event == "closed" {
                 self.stop(projection);
             }
             return Ok(());
         };
-        let sources = renderer_sources(definition);
+        let sources = plan_sources(definition, &plan);
         let (running, failed) = {
             let builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
             let build = builds.get(projection);
@@ -217,22 +224,22 @@ impl RendererBuilds {
                 let failed = self.failed.lock().unwrap_or_else(|e| e.into_inner()).remove(projection) || failed;
                 if running.is_some_and(|(alive, ..)| alive) {
                     if failed {
-                        self.restart(projection, definition, &package);
+                        self.restart(projection, definition, &plan);
                     }
                     return Ok(());
                 }
-                let now = self.scan(&sources);
-                if failed || !self.current(&package, &now) {
-                    self.start(projection, definition, &package);
+                let now = self.scan(&sources, &plan);
+                if failed || !self.current(&plan, &now) {
+                    self.start(projection, definition, &plan);
                 } else {
-                    self.remember(projection, now, sources);
+                    self.remember(projection, now, sources, plan);
                 }
             }
             "saved" | "changed" => {
-                let now = self.scan(&sources);
+                let now = self.scan(&sources, &plan);
                 if event == "changed" {
                     let Some((alive, script, before)) = &running else {
-                        self.remember(projection, now, sources);
+                        self.remember(projection, now, sources, plan);
                         return Ok(());
                     };
                     match before.compare(&now) {
@@ -259,7 +266,7 @@ impl RendererBuilds {
                             }
                         }
                     }
-                    _ => self.start(projection, definition, &package),
+                    _ => self.start(projection, definition, &plan),
                 }
             }
             other => {
@@ -271,37 +278,37 @@ impl RendererBuilds {
         Ok(())
     }
 
-    /// Scans a renderer's sources.
-    fn scan(&self, sources: &[String]) -> Scan {
-        scan(&self.root, sources, self.scan_limit)
+    /// Scans a renderer's sources, less the output its build writes.
+    fn scan(&self, sources: &[String], plan: &Plan) -> Scan {
+        scan(&self.root, sources, std::slice::from_ref(&plan.output), self.scan_limit)
     }
 
     /// Whether a renderer package's bundle was built from its sources as `now` scanned them: its last successful
     /// build's record says so and the bundle is still the one it left, or, before any build has written one, no source is
     /// newer than the bundle. A scan that didn't see everything
     /// never says so.
-    fn current(&self, package: &str, now: &Scan) -> bool {
+    fn current(&self, plan: &Plan, now: &Scan) -> bool {
         if !now.complete() {
             return false;
         }
-        let directory = self.root.join(package);
+        let directory = self.root.join(&plan.package);
         match self.records.as_deref().and_then(|records| record::read(records, &directory)) {
             Some(Record::Built { sources, bundle }) => {
-                sources == now.digest && self.bundle_digest(package).is_some_and(|now| now == bundle)
+                sources == now.digest && self.bundle_digest(&plan.output).is_some_and(|now| now == bundle)
             }
             // A run started writing the bundle and didn't succeed: whatever the bundle's time, it isn't current.
             Some(Record::Unfinished) => false,
-            None => now.newest <= bundle_modified(&directory),
+            None => now.newest <= bundle_modified(&self.root.join(&plan.output)),
         }
     }
 
     /// Records the sources as they are, for a later `changed`, without building.
-    fn remember(&self, projection: &str, now: Scan, paths: Vec<String>) {
+    fn remember(&self, projection: &str, now: Scan, paths: Vec<String>, plan: Plan) {
         let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
         match builds.get_mut(projection) {
             Some(build) => build.sources = now,
             None => {
-                builds.insert(projection.to_owned(), Build::new(now, paths));
+                builds.insert(projection.to_owned(), Build::new(now, paths, plan));
             }
         }
     }
@@ -367,27 +374,23 @@ impl RendererBuilds {
             builds
                 .get(projection)
                 .filter(|build| build.id == id)
-                .and_then(|build| Some((build.inputs.clone()?, build.state.package.clone()?, build.claim.clone()?)))
+                .and_then(|build| Some((build.inputs.clone()?, build.plan.clone(), build.claim.clone()?)))
         };
-        let Some((inputs, package, claim)) = saved.filter(|(inputs, ..)| inputs.complete()) else {
+        let Some((inputs, plan, claim)) = saved.filter(|(inputs, ..)| inputs.complete()) else {
             return;
         };
-        if let Some(bundle) = self.bundle_digest(&package) {
+        let package = plan.package;
+        if let Some(bundle) = self.bundle_digest(&plan.output) {
             // A record that can't be saved stays unfinished: the next view builds again.
             let _ = record::publish(records, &self.root.join(&package), &claim, &inputs.digest, &bundle);
         }
     }
 
-    /// The digest of a complete scan of a renderer package's bundle's contents, the `dist` directory beside its sources,
-    /// if it has its entry point: an empty or missing `dist` is no renderer to show.
-    fn bundle_digest(&self, package: &str) -> Option<String> {
-        bundle_modified(&self.root.join(package))?;
-        let bundle = if package == "." {
-            "dist".to_owned()
-        } else {
-            format!("{package}/dist")
-        };
-        Some(bundle_scan(&self.root, &[bundle], self.scan_limit))
+    /// The digest of a complete scan of a renderer's output directory's contents (repository-relative), if it has its
+    /// entry point: an empty or missing output is no renderer to show.
+    fn bundle_digest(&self, output: &str) -> Option<String> {
+        bundle_modified(&self.root.join(output))?;
+        Some(bundle_scan(&self.root, &[output.to_owned()], self.scan_limit))
             .filter(Scan::complete)
             .map(|scan| scan.digest)
     }
@@ -409,12 +412,12 @@ impl RendererBuilds {
             builds
                 .get(projection)
                 .filter(|build| build.id == id)
-                .map(|build| build.paths.clone())
+                .map(|build| (build.paths.clone(), build.plan.clone()))
         };
-        let Some(paths) = paths else {
+        let Some((paths, plan)) = paths else {
             return;
         };
-        let inputs = self.scan(&paths);
+        let inputs = self.scan(&paths, &plan);
         let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(build) = builds.get_mut(projection).filter(|build| build.id == id) {
             build.inputs = Some(inputs);
@@ -433,7 +436,7 @@ impl RendererBuilds {
 
     /// Stops a running build and starts it again. Its queued rebuild goes with it, in the same lock, so the stopped run's
     /// end, should it come before `start` takes the run, starts nothing; after, the run is no longer its own.
-    fn restart(self: &Arc<Self>, projection: &str, definition: &Value, package: &str) {
+    fn restart(self: &Arc<Self>, projection: &str, definition: &Value, plan: &Plan) {
         let pid = {
             let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
             builds.get_mut(projection).and_then(|build| {
@@ -444,7 +447,7 @@ impl RendererBuilds {
         if let Some(pid) = pid {
             kill(pid);
         }
-        self.start(projection, definition, package);
+        self.start(projection, definition, plan);
     }
 
     /// Stops a projection's build and forgets it, but for whether it had failed.
@@ -507,11 +510,33 @@ impl RendererBuilds {
         json!({"sequence": sequence, "builds": list})
     }
 
-    /// Whether a projection's renderer package has a bundle to show, whatever its last build did.
+    /// Whether a projection's renderer package has a committed bundle to show, whatever its last build did. A package
+    /// whose `renderer.json` builds it (`build`) has none: what it shows is only ever its latest build.
     pub fn bundled(&self, projection: &str) -> bool {
-        self.state(projection)
-            .and_then(|state| state.package)
-            .is_some_and(|package| bundle_modified(&self.root.join(package)).is_some())
+        let builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
+        builds
+            .get(projection)
+            .filter(|build| build.run > 0 && build.plan.command.is_none())
+            .is_some_and(|build| bundle_modified(&self.root.join(&build.plan.output)).is_some())
+    }
+
+    /// Why a projection's renderer output mustn't be shown now, if it mustn't: a package that builds it (`build`) shows
+    /// only a build that succeeded, never what an earlier build left while a new one runs or after one failed.
+    pub fn unavailable(&self, projection: &str) -> Option<String> {
+        let builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
+        let build = builds
+            .get(projection)
+            .filter(|build| build.run > 0 && build.plan.command.is_some())?;
+        let command = build.plan.display("build");
+        match build.state.phase {
+            Phase::Building => Some(format!("The renderer is building (`{command}`)")),
+            Phase::Failed => Some(format!(
+                "The renderer didn't build (`{command}`): {}",
+                build.state.error.as_deref().unwrap_or("it failed")
+            )),
+            Phase::Untrusted => Some(format!("The renderer builds with `{command}`, which runs only with trust")),
+            Phase::Built => None,
+        }
     }
 
     /// One projection's build state, if it has built.
@@ -539,9 +564,9 @@ fn writer_name(id: u64) -> String {
     format!("{}-{id}", *PROCESS)
 }
 
-/// When a renderer package's bundle was last written, if it has one.
-fn bundle_modified(package: &std::path::Path) -> Option<SystemTime> {
-    std::fs::metadata(package.join("dist").join("index.html"))
+/// When a renderer's output directory was last written, if it has its `index.html`.
+fn bundle_modified(output: &std::path::Path) -> Option<SystemTime> {
+    std::fs::metadata(output.join("index.html"))
         .and_then(|metadata| metadata.modified())
         .ok()
 }

@@ -15,6 +15,50 @@ fn relative(path: &Value) -> Option<String> {
     crate::project::resolve(path).ok().filter(|path| !path.is_empty())
 }
 
+/// What builds a projection's custom renderer in the working tree, and where it writes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Plan {
+    /// The renderer package, repository-relative (`.` for the repository's root).
+    pub package: String,
+    /// The directory the build writes, repository-relative.
+    pub output: String,
+    /// The argv its package's `renderer.json` declares (`build.command`), run in the package; `None` for a `{bundle}`
+    /// named `PACKAGE/dist`, which the package's `watch` or `build` npm script builds.
+    pub command: Option<Vec<String>>,
+}
+
+impl Plan {
+    /// The command, as a person would type it, for a `watch` or `build` npm `script`.
+    pub fn display(&self, script: &str) -> String {
+        self.command
+            .as_ref()
+            .map_or_else(|| format!("npm run {script}"), |command| command.join(" "))
+    }
+}
+
+/// What builds a definition's custom renderer in the working tree at `root`, if anything does: its package's
+/// `renderer.json` `build` (`{source}`), or its package's npm script (a `{bundle}` named `PACKAGE/dist`). A package
+/// whose `renderer.json` gives `output`, or can't be read, builds nothing.
+pub fn renderer_plan(root: &Path, definition: &Value) -> Option<Plan> {
+    if definition["renderer"]["source"].is_string() {
+        let package = relative(&definition["renderer"]["source"])?;
+        let file = root.join(crate::renderer_source::join(&package, crate::renderer_source::SOURCE_FILE));
+        let bytes = std::fs::read(file).ok()?;
+        let build = crate::renderer_source::parse_bytes(&bytes).ok()?.build?;
+        return Some(Plan {
+            output: crate::renderer_source::join(&package, &build.output),
+            package,
+            command: Some(build.command),
+        });
+    }
+    let package = renderer_package(definition)?;
+    Some(Plan {
+        output: crate::renderer_source::join(&package, "dist"),
+        package,
+        command: None,
+    })
+}
+
 /// The package a custom renderer's bundle is built from: the bundle's
 /// directory's parent when the bundle is a `dist` directory, as
 /// `projections init --renderer custom` scaffolds it.
@@ -25,6 +69,25 @@ pub fn renderer_package(definition: &Value) -> Option<String> {
         return None;
     }
     Some(if parts.is_empty() { ".".to_owned() } else { parts.join("/") })
+}
+
+/// The renderer's sources, repository-relative: its declared `sources` (relative to its project), else its package
+/// (less the output `plan` writes, which a scan skips) for a `{source}`, or its package's `src` for a `{bundle}`.
+pub fn plan_sources(definition: &Value, plan: &Plan) -> Vec<String> {
+    let declared: Vec<String> = definition["renderer"]["sources"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(relative)
+        .collect();
+    if !declared.is_empty() || plan.command.is_none() {
+        return if declared.is_empty() {
+            renderer_sources(definition)
+        } else {
+            declared
+        };
+    }
+    vec![plan.package.clone()]
 }
 
 /// The renderer's sources, repository-relative: its declared `sources` (relative
@@ -109,24 +172,26 @@ impl Scan {
     }
 }
 
-/// Scans the given repository-relative paths, visiting at most `limit` entries.
-pub(super) fn scan(root: &Path, paths: &[String], limit: usize) -> Scan {
-    walk(root, paths, limit, false)
+/// Scans the given repository-relative paths, visiting at most `limit` entries and skipping the repository-relative
+/// paths in `excluded` (a build's own output).
+pub(super) fn scan(root: &Path, paths: &[String], excluded: &[String], limit: usize) -> Scan {
+    walk(root, paths, excluded, limit, false)
 }
 
 /// Scans a bundle: its files' contents rather than their sizes and times, since what it shows is what matters, and a
 /// rewrite can keep both.
 pub(super) fn bundle_scan(root: &Path, paths: &[String], limit: usize) -> Scan {
-    walk(root, paths, limit, true)
+    walk(root, paths, &[], limit, true)
 }
 
-fn walk(root: &Path, paths: &[String], limit: usize, contents: bool) -> Scan {
+fn walk(root: &Path, paths: &[String], excluded: &[String], limit: usize, contents: bool) -> Scan {
     let mut walk = Walk {
         hasher: Sha256::new(),
         newest: None,
         left: limit,
         coverage: Coverage::Complete,
         contents,
+        excluded: excluded.iter().map(|path| path.as_bytes().to_vec()).collect(),
     };
     for path in paths {
         walk.hasher.update(b"root\0");
@@ -162,6 +227,8 @@ struct Walk {
     coverage: Coverage,
     /// Hash each file's contents, not its size and time.
     contents: bool,
+    /// Repository-relative paths it skips.
+    excluded: Vec<Vec<u8>>,
 }
 
 impl Walk {
@@ -237,6 +304,9 @@ impl Walk {
                 let mut child = relative.to_vec();
                 child.push(b'/');
                 child.extend_from_slice(name.as_encoded_bytes());
+                if self.excluded.contains(&child) {
+                    continue;
+                }
                 self.visit(&path.join(name), &child);
                 if self.coverage == Coverage::Incomplete {
                     return;

@@ -104,8 +104,8 @@ fn declared(root: &Path, part: &Value) -> Vec<PathBuf> {
     if let Some(file) = file.or_else(|| part["file"].as_str()) {
         add(file);
     }
-    if let Some(bundle) = part["bundle"].as_str() {
-        add(bundle);
+    for directory in ["bundle", "source"].into_iter().filter_map(|key| part[key].as_str()) {
+        add(directory);
     }
     paths
 }

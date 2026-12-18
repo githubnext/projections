@@ -28,7 +28,8 @@ export function assertDefinitionList(value: unknown): asserts value is Inspector
             typeof policy.requiresTrust !== 'boolean' ||
             typeof policy.rendererRequiresTrust !== 'boolean' ||
             (policy.rendererDevServer !== undefined && !isDevServerUrl(policy.rendererDevServer)) ||
-            (policy.scenarios !== undefined && typeof policy.scenarios !== 'string'),
+            (policy.scenarios !== undefined && typeof policy.scenarios !== 'string') ||
+            (policy.rendererUnavailable !== undefined && typeof policy.rendererUnavailable !== 'string'),
         )))
   ) {
     throw new Error('The local runner returned an invalid definition list')

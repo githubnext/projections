@@ -114,6 +114,22 @@ committed. Environment variables are passed to the build and app only when
 listed in `execution.environment`, and larger solutions may need a higher
 `execution.timeoutMs`.
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`efcore`](../../../packages/extractors/efcore/README.md) library. When your
+model follows conventions of your own, such as a value converter for money, a
+shadow tenant key every entity gets, a soft-delete query filter, owned types, or
+an attribute that names a table's owner, write each as a pass of your own and
+assemble it with the built-in's components in a small typed program, run as a
+custom extractor, without forking the built-in. The pass reads the facts the
+built-in reads (the properties each column maps, with their CLR types,
+converters, attributes and annotation keys, and each entity type's interfaces,
+owner, discriminator property and whether it has a query filter; never a value
+the application can take from its configuration), and draws what they mean
+alongside every table, column and key the built-in draws, under the same IDs.
+See [Extending](../../../packages/extractors/efcore-schema/README.md#extending).
+
 ## What a comparison shows
 
 The [`database`](../renderers/database.md) renderer draws each table as a card
@@ -207,8 +223,11 @@ want to review:
   or a `.dacpac`.
 - **The live database instead of the model**, including deployed state, schema
   drift, or migration history.
-- **Facts EF Core does not track**, like table ownership by team, columns
-  holding personal data, or row counts and table sizes from an inventory.
+- **Facts EF Core does not track**, like row counts and table sizes from an
+  inventory. When they follow from your model (table ownership by team or
+  columns holding personal data, marked by attributes), compose a pass on top of
+  the built-in instead
+  ([Extending it with your conventions](#extending-it-with-your-conventions)).
 - **Database objects it omits**, such as views, sequences, stored procedures, or
   triggers.
 

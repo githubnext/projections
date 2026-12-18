@@ -1,28 +1,25 @@
 //! Effective EF Core model from the application's `DbContext`, found the way
 //! `dotnet ef` finds it, or from an explicit factory.
 //!
-//! Shares the .NET helper in `../dotnet-support`.
+//! The built-in is composable (see docs/design/decomposable-built-ins.md):
+//! everything it extracts is the public `projections-extractor-efcore`
+//! library, and its extraction is that library's default composition,
+//! `collect(cx, defaults())`, as a custom extractor that composes its own
+//! conventions on top runs it. This crate only describes it.
 
-use anyhow::{Result, ensure};
-use projections_extractor_dotnet_support::Contract;
-use projections_extractor_sdk::{Context, Descriptor, Trust, array};
+use anyhow::Result;
+use projections_extractor_efcore::{SCHEMA, collect as compose, defaults};
+use projections_extractor_sdk::{Context, Descriptor, Trust};
 use serde_json::{Value, json};
 
 pub const ID: &str = "efcore-schema";
-
-const CONTRACT: Contract = Contract {
-    id: ID,
-    schema: "database/v0",
-    composition: true,
-    validate,
-};
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
         id: ID,
         title: "EF Core schema",
         description: "Effective EF Core model",
-        schema: "database/v0",
+        schema: SCHEMA,
         renderer: "database",
         trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
@@ -44,7 +41,7 @@ pub fn descriptor() -> Descriptor {
 }
 
 pub fn requires_trust(inputs: &Value) -> bool {
-    projections_extractor_dotnet_support::requires_trust(inputs)
+    projections_extractor_efcore::requires_trust(inputs)
 }
 
 /// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
@@ -84,15 +81,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     )
 }
 
+/// The default composition of the `efcore` library's passes.
 pub fn collect(cx: &Context) -> Result<Value> {
-    projections_extractor_dotnet_support::collect(cx, &CONTRACT)
-}
-
-fn validate(value: &Value) -> Result<()> {
-    for node in array(&value["entities"], "entities")? {
-        if node["kind"] == "column" {
-            ensure!(node["data"]["type"].is_string(), "Every EF Core column must have data.type");
-        }
-    }
-    Ok(())
+    compose(cx, defaults())
 }

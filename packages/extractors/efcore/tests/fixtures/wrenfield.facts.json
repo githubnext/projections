@@ -1,0 +1,1001 @@
+{
+  "entityTypes": {
+    "Wrenfield.Shipping.Customer": {
+      "annotations": [
+        "Relational:Comment",
+        "Relational:Schema",
+        "Relational:TableName",
+        "RelationshipDiscoveryConvention:NavigationCandidates",
+        "Wrenfield:Audited"
+      ],
+      "baseType": null,
+      "clrType": "Wrenfield:Wrenfield.Shipping.Customer",
+      "discriminatorProperty": null,
+      "name": "Wrenfield.Shipping.Customer",
+      "owned": false,
+      "ownership": null,
+      "queryFilter": false,
+      "type": {
+        "assembly": "Wrenfield",
+        "attributes": [
+          {
+            "arguments": [
+              1
+            ],
+            "named": {},
+            "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableContextAttribute"
+          },
+          {
+            "arguments": [
+              0
+            ],
+            "named": {},
+            "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableAttribute"
+          },
+          {
+            "arguments": [
+              "accounts"
+            ],
+            "named": {},
+            "type": "Wrenfield:Wrenfield.Platform.OwnedByAttribute"
+          }
+        ],
+        "baseTypes": [],
+        "constructors": null,
+        "interfaces": [
+          "Wrenfield:Wrenfield.Platform.ITenantScoped"
+        ],
+        "label": "Wrenfield.Shipping.Customer",
+        "name": "Customer",
+        "namespace": "Wrenfield.Shipping",
+        "openGeneric": false
+      }
+    },
+    "Wrenfield.Shipping.ExpressShipment": {
+      "annotations": [
+        "DiscriminatorValue",
+        "RelationshipDiscoveryConvention:NavigationCandidates"
+      ],
+      "baseType": "Wrenfield.Shipping.Shipment",
+      "clrType": "Wrenfield:Wrenfield.Shipping.ExpressShipment",
+      "discriminatorProperty": "Kind",
+      "name": "Wrenfield.Shipping.ExpressShipment",
+      "owned": false,
+      "ownership": null,
+      "queryFilter": false,
+      "type": {
+        "assembly": "Wrenfield",
+        "attributes": [],
+        "baseTypes": [
+          "Wrenfield:Wrenfield.Shipping.Shipment"
+        ],
+        "constructors": null,
+        "interfaces": [
+          "Wrenfield:Wrenfield.Platform.ISoftDeleted",
+          "Wrenfield:Wrenfield.Platform.ITenantScoped"
+        ],
+        "label": "Wrenfield.Shipping.ExpressShipment",
+        "name": "ExpressShipment",
+        "namespace": "Wrenfield.Shipping",
+        "openGeneric": false
+      }
+    },
+    "Wrenfield.Shipping.Shipment": {
+      "annotations": [
+        "DiscriminatorProperty",
+        "DiscriminatorValue",
+        "QueryFilter",
+        "Relational:CheckConstraints",
+        "Relational:MappingStrategy",
+        "Relational:Schema",
+        "Relational:TableName",
+        "RelationshipDiscoveryConvention:NavigationCandidates"
+      ],
+      "baseType": null,
+      "clrType": "Wrenfield:Wrenfield.Shipping.Shipment",
+      "discriminatorProperty": "Kind",
+      "name": "Wrenfield.Shipping.Shipment",
+      "owned": false,
+      "ownership": null,
+      "queryFilter": true,
+      "type": {
+        "assembly": "Wrenfield",
+        "attributes": [
+          {
+            "arguments": [
+              1
+            ],
+            "named": {},
+            "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableContextAttribute"
+          },
+          {
+            "arguments": [
+              0
+            ],
+            "named": {},
+            "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableAttribute"
+          },
+          {
+            "arguments": [
+              "operations"
+            ],
+            "named": {},
+            "type": "Wrenfield:Wrenfield.Platform.OwnedByAttribute"
+          }
+        ],
+        "baseTypes": [],
+        "constructors": null,
+        "interfaces": [
+          "Wrenfield:Wrenfield.Platform.ISoftDeleted",
+          "Wrenfield:Wrenfield.Platform.ITenantScoped"
+        ],
+        "label": "Wrenfield.Shipping.Shipment",
+        "name": "Shipment",
+        "namespace": "Wrenfield.Shipping",
+        "openGeneric": false
+      }
+    },
+    "Wrenfield.Shipping.Shipment.Destination#Address": {
+      "annotations": [
+        "RelationshipDiscoveryConvention:NavigationCandidates"
+      ],
+      "baseType": null,
+      "clrType": "Wrenfield:Wrenfield.Shipping.Address",
+      "discriminatorProperty": null,
+      "name": "Wrenfield.Shipping.Shipment.Destination#Address",
+      "owned": true,
+      "ownership": {
+        "navigation": "Destination",
+        "owner": "Wrenfield.Shipping.Shipment"
+      },
+      "queryFilter": false,
+      "type": {
+        "assembly": "Wrenfield",
+        "attributes": [
+          {
+            "arguments": [
+              1
+            ],
+            "named": {},
+            "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableContextAttribute"
+          },
+          {
+            "arguments": [
+              0
+            ],
+            "named": {},
+            "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableAttribute"
+          }
+        ],
+        "baseTypes": [],
+        "constructors": null,
+        "interfaces": [],
+        "label": "Wrenfield.Shipping.Address",
+        "name": "Address",
+        "namespace": "Wrenfield.Shipping",
+        "openGeneric": false
+      }
+    },
+    "Wrenfield.Shipping.Shipment.Origin#Address": {
+      "annotations": [
+        "RelationshipDiscoveryConvention:NavigationCandidates"
+      ],
+      "baseType": null,
+      "clrType": "Wrenfield:Wrenfield.Shipping.Address",
+      "discriminatorProperty": null,
+      "name": "Wrenfield.Shipping.Shipment.Origin#Address",
+      "owned": true,
+      "ownership": {
+        "navigation": "Origin",
+        "owner": "Wrenfield.Shipping.Shipment"
+      },
+      "queryFilter": false,
+      "type": {
+        "assembly": "Wrenfield",
+        "attributes": [
+          {
+            "arguments": [
+              1
+            ],
+            "named": {},
+            "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableContextAttribute"
+          },
+          {
+            "arguments": [
+              0
+            ],
+            "named": {},
+            "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableAttribute"
+          }
+        ],
+        "baseTypes": [],
+        "constructors": null,
+        "interfaces": [],
+        "label": "Wrenfield.Shipping.Address",
+        "name": "Address",
+        "namespace": "Wrenfield.Shipping",
+        "openGeneric": false
+      }
+    }
+  },
+  "tables": [
+    {
+      "checks": [],
+      "columns": [
+        {
+          "data": {
+            "collation": null,
+            "comment": null,
+            "computedColumnSql": null,
+            "databaseType": "INTEGER",
+            "defaultValue": null,
+            "defaultValueSql": null,
+            "fixedLength": null,
+            "maxLength": null,
+            "nullable": false,
+            "precision": null,
+            "scale": null,
+            "stored": null,
+            "type": "INTEGER",
+            "unicode": null,
+            "valueGeneration": [
+              "OnAdd"
+            ]
+          },
+          "mappings": [
+            {
+              "annotations": [],
+              "attributes": [],
+              "clrType": "System.Private.CoreLib:System.Int32",
+              "converter": null,
+              "entityType": "Wrenfield.Shipping.Customer",
+              "property": "Id",
+              "providerClrType": null,
+              "shadow": false
+            }
+          ],
+          "name": "Id"
+        },
+        {
+          "data": {
+            "collation": null,
+            "comment": null,
+            "computedColumnSql": null,
+            "databaseType": "INTEGER",
+            "defaultValue": null,
+            "defaultValueSql": null,
+            "fixedLength": null,
+            "maxLength": null,
+            "nullable": false,
+            "precision": null,
+            "scale": null,
+            "stored": null,
+            "type": "INTEGER",
+            "unicode": null,
+            "valueGeneration": [
+              "Never"
+            ]
+          },
+          "mappings": [
+            {
+              "annotations": [
+                "ProviderClrType",
+                "ValueConverter",
+                "ValueConverterType"
+              ],
+              "attributes": [],
+              "clrType": "Wrenfield:Wrenfield.Platform.Money",
+              "converter": "Wrenfield:Wrenfield.Platform.MoneyConverter",
+              "entityType": "Wrenfield.Shipping.Customer",
+              "property": "CreditLimit",
+              "providerClrType": "System.Private.CoreLib:System.Int64",
+              "shadow": false
+            }
+          ],
+          "name": "CreditLimit"
+        },
+        {
+          "data": {
+            "collation": null,
+            "comment": null,
+            "computedColumnSql": null,
+            "databaseType": "TEXT",
+            "defaultValue": null,
+            "defaultValueSql": null,
+            "fixedLength": null,
+            "maxLength": null,
+            "nullable": false,
+            "precision": null,
+            "scale": null,
+            "stored": null,
+            "type": "TEXT",
+            "unicode": null,
+            "valueGeneration": [
+              "Never"
+            ]
+          },
+          "mappings": [
+            {
+              "annotations": [],
+              "attributes": [
+                {
+                  "arguments": [
+                    "contact"
+                  ],
+                  "named": {},
+                  "type": "Wrenfield:Wrenfield.Platform.PersonalDataAttribute"
+                }
+              ],
+              "clrType": "System.Private.CoreLib:System.String",
+              "converter": null,
+              "entityType": "Wrenfield.Shipping.Customer",
+              "property": "Email",
+              "providerClrType": null,
+              "shadow": false
+            }
+          ],
+          "name": "Email"
+        },
+        {
+          "data": {
+            "collation": null,
+            "comment": null,
+            "computedColumnSql": null,
+            "databaseType": "TEXT",
+            "defaultValue": null,
+            "defaultValueSql": null,
+            "fixedLength": null,
+            "maxLength": null,
+            "nullable": false,
+            "precision": null,
+            "scale": null,
+            "stored": null,
+            "type": "TEXT",
+            "unicode": null,
+            "valueGeneration": [
+              "Never"
+            ]
+          },
+          "mappings": [
+            {
+              "annotations": [
+                "Relational:ColumnName"
+              ],
+              "attributes": [],
+              "clrType": "System.Private.CoreLib:System.Guid",
+              "converter": null,
+              "entityType": "Wrenfield.Shipping.Customer",
+              "property": "TenantId",
+              "providerClrType": null,
+              "shadow": true
+            }
+          ],
+          "name": "tenant_id"
+        }
+      ],
+      "comment": "Who Wrenfield ships for",
+      "entityTypes": [
+        "Wrenfield.Shipping.Customer"
+      ],
+      "foreignKeys": [],
+      "indexes": [
+        {
+          "columns": [
+            "Email"
+          ],
+          "descending": null,
+          "filter": null,
+          "name": "IX_customers_Email",
+          "unique": true
+        }
+      ],
+      "keys": [
+        {
+          "columns": [
+            "Id"
+          ],
+          "name": "PK_customers",
+          "primary": true
+        }
+      ],
+      "name": "customers",
+      "schema": null
+    },
+    {
+      "checks": [
+        {
+          "name": "CK_shipments_reference",
+          "sql": "length(Reference) > 0"
+        }
+      ],
+      "columns": [
+        {
+          "data": {
+            "collation": null,
+            "comment": null,
+            "computedColumnSql": null,
+            "databaseType": "INTEGER",
+            "defaultValue": null,
+            "defaultValueSql": null,
+            "fixedLength": null,
+            "maxLength": null,
+            "nullable": false,
+            "precision": null,
+            "scale": null,
+            "stored": null,
+            "type": "INTEGER",
+            "unicode": null,
+            "valueGeneration": [
+              "Never",
+              "OnAdd"
+            ]
+          },
+          "mappings": [
+            {
+              "annotations": [],
+              "attributes": [],
+              "clrType": "System.Private.CoreLib:System.Int32",
+              "converter": null,
+              "entityType": "Wrenfield.Shipping.Shipment",
+              "property": "Id",
+              "providerClrType": null,
+              "shadow": false
+            },
+            {
+              "annotations": [],
+              "attributes": [],
+              "clrType": "System.Private.CoreLib:System.Int32",
+              "converter": null,
+              "entityType": "Wrenfield.Shipping.Shipment.Destination#Address",
+              "property": "ShipmentId",
+              "providerClrType": null,
+              "shadow": true
+            },
+            {
+              "annotations": [],
+              "attributes": [],
+              "clrType": "System.Private.CoreLib:System.Int32",
+              "converter": null,
+              "entityType": "Wrenfield.Shipping.Shipment.Origin#Address",
+              "property": "ShipmentId",
+              "providerClrType": null,
+              "shadow": true
+            }
+          ],
+          "name": "Id"
+        },
+        {
+          "data": {
+            "collation": null,
+            "comment": null,
+            "computedColumnSql": null,
+            "databaseType": "INTEGER",
+            "defaultValue": null,
+            "defaultValueSql": null,
+            "fixedLength": null,
+            "maxLength": null,
+            "nullable": false,
+            "precision": null,
+            "scale": null,
+            "stored": null,
+            "type": "INTEGER",
+            "unicode": null,
+            "valueGeneration": [
+              "Never"
+            ]
+          },
+          "mappings": [
+            {
+              "annotations": [
+                "ProviderClrType",
+                "ValueConverter",
+                "ValueConverterType",
+                "Wrenfield:Audited"
+              ],
+              "attributes": [
+                {
+                  "arguments": [
+                    "billing"
+                  ],
+                  "named": {},
+                  "type": "Wrenfield:Wrenfield.Platform.OwnedByAttribute"
+                }
+              ],
+              "clrType": "Wrenfield:Wrenfield.Platform.Money",
+              "converter": "Wrenfield:Wrenfield.Platform.MoneyConverter",
+              "entityType": "Wrenfield.Shipping.Shipment",
+              "property": "Charge",
+              "providerClrType": "System.Private.CoreLib:System.Int64",
+              "shadow": false
+            }
+          ],
+          "name": "Charge"
+        },
+        {
+          "data": {
+            "collation": null,
+            "comment": null,
+            "computedColumnSql": null,
+            "databaseType": "INTEGER",
+            "defaultValue": null,
+            "defaultValueSql": null,
+            "fixedLength": null,
+            "maxLength": null,
+            "nullable": false,
+            "precision": null,
+            "scale": null,
+            "stored": null,
+            "type": "INTEGER",
+            "unicode": null,
+            "valueGeneration": [
+              "Never"
+            ]
+          },
+          "mappings": [
+            {
+              "annotations": [],
+              "attributes": [],
+              "clrType": "System.Private.CoreLib:System.Int32",
+              "converter": null,
+              "entityType": "Wrenfield.Shipping.Shipment",
+              "property": "CustomerId",
+              "providerClrType": null,
+              "shadow": false
+            }
+          ],
+          "name": "CustomerId"
+        },
+        {
+          "data": {
+            "collation": null,
+            "comment": null,
+            "computedColumnSql": null,
+            "databaseType": "TEXT",
+            "defaultValue": null,
+            "defaultValueSql": null,
+            "fixedLength": null,
+            "maxLength": null,
+            "nullable": false,
+            "precision": null,
+            "scale": null,
+            "stored": null,
+            "type": "TEXT",
+            "unicode": null,
+            "valueGeneration": [
+              "Never"
+            ]
+          },
+          "mappings": [
+            {
+              "annotations": [],
+              "attributes": [],
+              "clrType": "System.Private.CoreLib:System.String",
+              "converter": null,
+              "entityType": "Wrenfield.Shipping.Shipment.Destination#Address",
+              "property": "City",
+              "providerClrType": null,
+              "shadow": false
+            }
+          ],
+          "name": "Destination_City"
+        },
+        {
+          "data": {
+            "collation": null,
+            "comment": null,
+            "computedColumnSql": null,
+            "databaseType": "TEXT",
+            "defaultValue": null,
+            "defaultValueSql": null,
+            "fixedLength": null,
+            "maxLength": null,
+            "nullable": false,
+            "precision": null,
+            "scale": null,
+            "stored": null,
+            "type": "TEXT",
+            "unicode": null,
+            "valueGeneration": [
+              "Never"
+            ]
+          },
+          "mappings": [
+            {
+              "annotations": [],
+              "attributes": [
+                {
+                  "arguments": [
+                    "location"
+                  ],
+                  "named": {},
+                  "type": "Wrenfield:Wrenfield.Platform.PersonalDataAttribute"
+                }
+              ],
+              "clrType": "System.Private.CoreLib:System.String",
+              "converter": null,
+              "entityType": "Wrenfield.Shipping.Shipment.Destination#Address",
+              "property": "Postcode",
+              "providerClrType": null,
+              "shadow": false
+            }
+          ],
+          "name": "Destination_Postcode"
+        },
+        {
+          "data": {
+            "collation": null,
+            "comment": null,
+            "computedColumnSql": null,
+            "databaseType": "TEXT",
+            "defaultValue": null,
+            "defaultValueSql": null,
+            "fixedLength": null,
+            "maxLength": null,
+            "nullable": false,
+            "precision": null,
+            "scale": null,
+            "stored": null,
+            "type": "TEXT",
+            "unicode": null,
+            "valueGeneration": [
+              "Never"
+            ]
+          },
+          "mappings": [
+            {
+              "annotations": [],
+              "attributes": [],
+              "clrType": "System.Private.CoreLib:System.String",
+              "converter": null,
+              "entityType": "Wrenfield.Shipping.Shipment.Destination#Address",
+              "property": "Street",
+              "providerClrType": null,
+              "shadow": false
+            }
+          ],
+          "name": "Destination_Street"
+        },
+        {
+          "data": {
+            "collation": null,
+            "comment": null,
+            "computedColumnSql": null,
+            "databaseType": "INTEGER",
+            "defaultValue": null,
+            "defaultValueSql": null,
+            "fixedLength": null,
+            "maxLength": null,
+            "nullable": false,
+            "precision": null,
+            "scale": null,
+            "stored": null,
+            "type": "INTEGER",
+            "unicode": null,
+            "valueGeneration": [
+              "Never"
+            ]
+          },
+          "mappings": [
+            {
+              "annotations": [],
+              "attributes": [],
+              "clrType": "System.Private.CoreLib:System.Boolean",
+              "converter": null,
+              "entityType": "Wrenfield.Shipping.Shipment",
+              "property": "IsDeleted",
+              "providerClrType": null,
+              "shadow": false
+            }
+          ],
+          "name": "IsDeleted"
+        },
+        {
+          "data": {
+            "collation": null,
+            "comment": null,
+            "computedColumnSql": null,
+            "databaseType": "TEXT",
+            "defaultValue": null,
+            "defaultValueSql": null,
+            "fixedLength": null,
+            "maxLength": 8,
+            "nullable": false,
+            "precision": null,
+            "scale": null,
+            "stored": null,
+            "type": "TEXT",
+            "unicode": null,
+            "valueGeneration": [
+              "Never"
+            ]
+          },
+          "mappings": [
+            {
+              "annotations": [
+                "AfterSaveBehavior",
+                "MaxLength",
+                "ValueGeneratorFactoryType"
+              ],
+              "attributes": [],
+              "clrType": "System.Private.CoreLib:System.String",
+              "converter": null,
+              "entityType": "Wrenfield.Shipping.Shipment",
+              "property": "Kind",
+              "providerClrType": null,
+              "shadow": true
+            }
+          ],
+          "name": "Kind"
+        },
+        {
+          "data": {
+            "collation": null,
+            "comment": null,
+            "computedColumnSql": null,
+            "databaseType": "TEXT",
+            "defaultValue": null,
+            "defaultValueSql": null,
+            "fixedLength": null,
+            "maxLength": null,
+            "nullable": false,
+            "precision": null,
+            "scale": null,
+            "stored": null,
+            "type": "TEXT",
+            "unicode": null,
+            "valueGeneration": [
+              "Never"
+            ]
+          },
+          "mappings": [
+            {
+              "annotations": [],
+              "attributes": [],
+              "clrType": "System.Private.CoreLib:System.String",
+              "converter": null,
+              "entityType": "Wrenfield.Shipping.Shipment.Origin#Address",
+              "property": "City",
+              "providerClrType": null,
+              "shadow": false
+            }
+          ],
+          "name": "Origin_City"
+        },
+        {
+          "data": {
+            "collation": null,
+            "comment": null,
+            "computedColumnSql": null,
+            "databaseType": "TEXT",
+            "defaultValue": null,
+            "defaultValueSql": null,
+            "fixedLength": null,
+            "maxLength": null,
+            "nullable": false,
+            "precision": null,
+            "scale": null,
+            "stored": null,
+            "type": "TEXT",
+            "unicode": null,
+            "valueGeneration": [
+              "Never"
+            ]
+          },
+          "mappings": [
+            {
+              "annotations": [],
+              "attributes": [
+                {
+                  "arguments": [
+                    "location"
+                  ],
+                  "named": {},
+                  "type": "Wrenfield:Wrenfield.Platform.PersonalDataAttribute"
+                }
+              ],
+              "clrType": "System.Private.CoreLib:System.String",
+              "converter": null,
+              "entityType": "Wrenfield.Shipping.Shipment.Origin#Address",
+              "property": "Postcode",
+              "providerClrType": null,
+              "shadow": false
+            }
+          ],
+          "name": "Origin_Postcode"
+        },
+        {
+          "data": {
+            "collation": null,
+            "comment": null,
+            "computedColumnSql": null,
+            "databaseType": "TEXT",
+            "defaultValue": null,
+            "defaultValueSql": null,
+            "fixedLength": null,
+            "maxLength": null,
+            "nullable": false,
+            "precision": null,
+            "scale": null,
+            "stored": null,
+            "type": "TEXT",
+            "unicode": null,
+            "valueGeneration": [
+              "Never"
+            ]
+          },
+          "mappings": [
+            {
+              "annotations": [],
+              "attributes": [],
+              "clrType": "System.Private.CoreLib:System.String",
+              "converter": null,
+              "entityType": "Wrenfield.Shipping.Shipment.Origin#Address",
+              "property": "Street",
+              "providerClrType": null,
+              "shadow": false
+            }
+          ],
+          "name": "Origin_Street"
+        },
+        {
+          "data": {
+            "collation": null,
+            "comment": null,
+            "computedColumnSql": null,
+            "databaseType": "TEXT",
+            "defaultValue": null,
+            "defaultValueSql": null,
+            "fixedLength": null,
+            "maxLength": null,
+            "nullable": true,
+            "precision": null,
+            "scale": null,
+            "stored": null,
+            "type": "TEXT",
+            "unicode": null,
+            "valueGeneration": [
+              "Never"
+            ]
+          },
+          "mappings": [
+            {
+              "annotations": [],
+              "attributes": [],
+              "clrType": "System.Private.CoreLib:System.DateTime",
+              "converter": null,
+              "entityType": "Wrenfield.Shipping.ExpressShipment",
+              "property": "PromisedBy",
+              "providerClrType": null,
+              "shadow": false
+            }
+          ],
+          "name": "PromisedBy"
+        },
+        {
+          "data": {
+            "collation": null,
+            "comment": null,
+            "computedColumnSql": null,
+            "databaseType": "TEXT",
+            "defaultValue": null,
+            "defaultValueSql": null,
+            "fixedLength": null,
+            "maxLength": null,
+            "nullable": false,
+            "precision": null,
+            "scale": null,
+            "stored": null,
+            "type": "TEXT",
+            "unicode": null,
+            "valueGeneration": [
+              "Never"
+            ]
+          },
+          "mappings": [
+            {
+              "annotations": [],
+              "attributes": [],
+              "clrType": "System.Private.CoreLib:System.String",
+              "converter": null,
+              "entityType": "Wrenfield.Shipping.Shipment",
+              "property": "Reference",
+              "providerClrType": null,
+              "shadow": false
+            }
+          ],
+          "name": "Reference"
+        },
+        {
+          "data": {
+            "collation": null,
+            "comment": null,
+            "computedColumnSql": null,
+            "databaseType": "TEXT",
+            "defaultValue": null,
+            "defaultValueSql": null,
+            "fixedLength": null,
+            "maxLength": null,
+            "nullable": false,
+            "precision": null,
+            "scale": null,
+            "stored": null,
+            "type": "TEXT",
+            "unicode": null,
+            "valueGeneration": [
+              "Never"
+            ]
+          },
+          "mappings": [
+            {
+              "annotations": [
+                "Relational:ColumnName"
+              ],
+              "attributes": [],
+              "clrType": "System.Private.CoreLib:System.Guid",
+              "converter": null,
+              "entityType": "Wrenfield.Shipping.Shipment",
+              "property": "TenantId",
+              "providerClrType": null,
+              "shadow": true
+            }
+          ],
+          "name": "tenant_id"
+        }
+      ],
+      "comment": null,
+      "entityTypes": [
+        "Wrenfield.Shipping.ExpressShipment",
+        "Wrenfield.Shipping.Shipment",
+        "Wrenfield.Shipping.Shipment.Destination#Address",
+        "Wrenfield.Shipping.Shipment.Origin#Address"
+      ],
+      "foreignKeys": [
+        {
+          "columns": [
+            "CustomerId"
+          ],
+          "name": "FK_shipments_customers_CustomerId",
+          "onDelete": "Restrict",
+          "principalColumns": [
+            "Id"
+          ],
+          "principalTable": {
+            "name": "customers",
+            "schema": null
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "CustomerId"
+          ],
+          "descending": null,
+          "filter": null,
+          "name": "IX_shipments_CustomerId",
+          "unique": false
+        },
+        {
+          "columns": [
+            "Reference"
+          ],
+          "descending": null,
+          "filter": "IsDeleted = 0",
+          "name": "IX_shipments_Reference",
+          "unique": false
+        }
+      ],
+      "keys": [
+        {
+          "columns": [
+            "Id"
+          ],
+          "name": "PK_shipments",
+          "primary": true
+        }
+      ],
+      "name": "shipments",
+      "schema": null
+    }
+  ]
+}

@@ -1,2 +1,7 @@
-decomposed: {}
-pending: [extractors/efcore-schema]
+decomposed:
+  extractors/efcore-schema:
+    library: [packages/extractors/efcore]
+    entry: [packages/extractors/efcore-schema/src/lib.rs]
+    composition: defaults
+    conformance: packages/extractors/efcore/tests/extend.rs
+pending: []

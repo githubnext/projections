@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.Loader;
-using System.Text.Json;
 using static Projections.Dotnet.Program;
 
 namespace Projections.Dotnet;
@@ -72,7 +71,7 @@ internal static partial class Composition
         return Get(service, designTimeModel.FullName!, "Model")!;
     }
 
-    private static Graph Schema(object value)
+    private static SchemaFacts Schema(object value)
     {
         RequireSupportedEfCore(value);
         var model = Model(value);
@@ -90,23 +89,15 @@ internal static partial class Composition
         string[] ColumnNames(object item, string interfaceName) =>
             Items(Get(item, Metadata + interfaceName, "Columns")).Select(column => Name(column, "IColumn")).ToArray();
 
-        var graph = new Graph("database/v0");
-        string TableId(object table) => $"table:{JsonSerializer.Serialize(new[] { (string?)Table(table, "Schema"), Name(table, "ITable") })}";
-        string ColumnId(object table, string name) => TableId(table) + ":column:" + JsonSerializer.Serialize(name);
-        var tables = Items(Get(relationalModel, Metadata + "IRelationalModel", "Tables")).ToArray();
-        foreach (var table in tables)
+        var facts = new SchemaFacts();
+        foreach (var table in Items(Get(relationalModel, Metadata + "IRelationalModel", "Tables")))
         {
-            var id = TableId(table);
-            var name = Name(table, "ITable");
-            var schema = (string?)Table(table, "Schema");
-            graph.Add(id, "table", schema is null ? name : $"{schema}.{name}",
-                new() { ["name"] = name, ["schema"] = schema, ["comment"] = Table(table, "Comment") });
+            var tableFacts = new TableFacts(Name(table, "ITable"), (string?)Table(table, "Schema"), Table(table, "Comment"));
             foreach (var column in Items(Table(table, "Columns")))
             {
-                var columnName = Name(column, "IColumn");
-                var columnId = ColumnId(table, columnName);
                 var defaultValue = Column(column, "DefaultValue");
-                graph.Add(columnId, "column", columnName, new()
+                var mappings = Items(Column(column, "PropertyMappings")).ToArray();
+                tableFacts.Columns.Add(new(Name(column, "IColumn"), new()
                 {
                     // EF Core's store type is already the database's own type name.
                     ["type"] = Column(column, "StoreType"), ["databaseType"] = Column(column, "StoreType"), ["nullable"] = Column(column, "IsNullable"),
@@ -115,61 +106,173 @@ internal static partial class Composition
                     ["defaultValue"] = defaultValue is null or DBNull ? null : Convert.ToString(defaultValue, CultureInfo.InvariantCulture),
                     ["defaultValueSql"] = Column(column, "DefaultValueSql"), ["computedColumnSql"] = Column(column, "ComputedColumnSql"),
                     ["stored"] = Column(column, "IsStored"), ["collation"] = Column(column, "Collation"), ["comment"] = Column(column, "Comment"),
-                    ["valueGeneration"] = Items(Column(column, "PropertyMappings"))
+                    ["valueGeneration"] = mappings
                         .Select(mapping => Get(Get(mapping, Metadata + "IColumnMapping", "Property")!, Metadata + "IProperty", "ValueGenerated")!.ToString()!)
                         .Distinct().Order(StringComparer.Ordinal).ToArray()
-                });
-                graph.Link("contains", id, columnId);
+                }, [.. mappings.Select(mapping => PropertyMapping(Get(mapping, Metadata + "IColumnMapping", "Property")!))
+                    // A property a hierarchy's types share in one table is mapped once for each of them.
+                    .DistinctBy(mapping => (mapping.EntityType, mapping.Property))
+                    .OrderBy(mapping => mapping.EntityType, StringComparer.Ordinal).ThenBy(mapping => mapping.Property, StringComparer.Ordinal)]));
             }
             var primaryKey = Table(table, "PrimaryKey");
             foreach (var constraint in Items(Table(table, "UniqueConstraints")))
-            {
-                var constraintName = Name(constraint, "IUniqueConstraint");
-                var constraintId = id + ":key:" + JsonSerializer.Serialize(constraintName);
-                var columns = ColumnNames(constraint, "IUniqueConstraint");
-                graph.Add(constraintId, ReferenceEquals(constraint, primaryKey) ? "primary-key" : "unique-key", constraintName,
-                    new() { ["columns"] = columns });
-                graph.Link("constraint", id, constraintId);
-                foreach (var column in columns) graph.Link("key-column", constraintId, ColumnId(table, column));
-            }
+                tableFacts.Keys.Add(new(Name(constraint, "IUniqueConstraint"), ColumnNames(constraint, "IUniqueConstraint"), ReferenceEquals(constraint, primaryKey)));
             foreach (var index in Items(Table(table, "Indexes")))
-            {
-                var indexName = Name(index, "ITableIndex");
-                var indexId = id + ":index:" + JsonSerializer.Serialize(indexName);
-                var columns = ColumnNames(index, "ITableIndex");
-                graph.Add(indexId, "index", indexName, new()
-                {
-                    ["columns"] = columns,
-                    ["unique"] = Get(index, Metadata + "ITableIndex", "IsUnique"),
-                    ["filter"] = Get(index, Metadata + "ITableIndex", "Filter"),
-                    ["descending"] = Read(index, IndexDescending),
-                });
-                graph.Link("index", id, indexId);
-                foreach (var column in columns) graph.Link("index-column", indexId, ColumnId(table, column));
-            }
+                tableFacts.Indexes.Add(new(Name(index, "ITableIndex"), ColumnNames(index, "ITableIndex"),
+                    Get(index, Metadata + "ITableIndex", "IsUnique"), Get(index, Metadata + "ITableIndex", "Filter"), Read(index, IndexDescending)));
             foreach (var check in Items(Table(table, "CheckConstraints")))
-            {
-                var checkName = (string)Get(check, Metadata + "ICheckConstraint", "Name")!;
-                var checkId = id + ":check:" + JsonSerializer.Serialize(checkName);
-                graph.Add(checkId, "check-constraint", checkName, new() { ["sql"] = Get(check, Metadata + "ICheckConstraint", "Sql") });
-                graph.Link("constraint", id, checkId);
-            }
-        }
-        foreach (var table in tables)
-        {
+                tableFacts.Checks.Add(new((string)Get(check, Metadata + "ICheckConstraint", "Name")!, Get(check, Metadata + "ICheckConstraint", "Sql")));
             foreach (var foreignKey in Items(Table(table, "ForeignKeyConstraints")))
             {
-                var name = Name(foreignKey, "IForeignKeyConstraint");
-                var id = TableId(table) + ":foreign-key:" + JsonSerializer.Serialize(name);
-                graph.Relationships.Add(new(id, "relation", TableId(table), TableId(Get(foreignKey, Metadata + "IForeignKeyConstraint", "PrincipalTable")!), new()
-                {
-                    ["columns"] = ColumnNames(foreignKey, "IForeignKeyConstraint"),
-                    ["principalColumns"] = Items(Get(foreignKey, Metadata + "IForeignKeyConstraint", "PrincipalColumns")).Select(column => Name(column, "IColumn")).ToArray(),
-                    ["onDelete"] = Get(foreignKey, Metadata + "IForeignKeyConstraint", "OnDeleteAction")!.ToString(), ["name"] = name
-                }));
+                var principal = Get(foreignKey, Metadata + "IForeignKeyConstraint", "PrincipalTable")!;
+                tableFacts.ForeignKeys.Add(new(Name(foreignKey, "IForeignKeyConstraint"), ColumnNames(foreignKey, "IForeignKeyConstraint"),
+                    new(Name(principal, "ITable"), (string?)Table(principal, "Schema")),
+                    Items(Get(foreignKey, Metadata + "IForeignKeyConstraint", "PrincipalColumns")).Select(column => Name(column, "IColumn")).ToArray(),
+                    Get(foreignKey, Metadata + "IForeignKeyConstraint", "OnDeleteAction")!.ToString()!));
             }
+            tableFacts.EntityTypes.AddRange(Convention(() => Items(Table(table, "EntityTypeMappings"))
+                .Select(mapping => EfName(Get(mapping, Metadata + "ITableMappingBase", "TypeBase", required: false)
+                    ?? Get(mapping, Metadata + "ITableMapping", "EntityType")!))
+                .Distinct().Order(StringComparer.Ordinal).ToArray()) ?? []);
+            facts.Tables.Add(tableFacts);
         }
-        graph.Metadata["limitations"] = new[] { "Relational IModel, not a live database inspection; views, sequences and provider-specific annotations are not represented." };
-        return graph;
+        foreach (var entityType in Convention(() => Items(CallDeclared(model, Metadata + "IReadOnlyModel", "GetEntityTypes")).ToArray()) ?? [])
+        {
+            var described = EntityType(entityType);
+            facts.EntityTypes[described.Name] = described;
+        }
+        return facts;
+    }
+
+    /// <summary>
+    /// A convention fact: what `read` reads, or null when this EF Core doesn't have it or reading it fails. A convention
+    /// fact never fails the schema, and isn't part of what the built-in draws.
+    /// </summary>
+    private static T? Convention<T>(Func<T?> read)
+    {
+        try { return read(); }
+        catch (Exception) { return default; }
+    }
+
+    /// <summary>Calls the parameterless method `method` that the interface `interfaceName` of `target`, or a base of it, declares.</summary>
+    private static object? CallDeclared(object target, string interfaceName, string method)
+    {
+        var declaring = target.GetType().GetInterfaces().FirstOrDefault(item => item.FullName == interfaceName)
+            ?? throw new InvalidOperationException($"{target.GetType()} does not implement {interfaceName}");
+        var member = new[] { declaring }.Concat(declaring.GetInterfaces())
+            .Select(item => item.GetMethod(method, BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly, Type.EmptyTypes))
+            .FirstOrDefault(item => item is not null)
+            ?? throw new InvalidOperationException($"{interfaceName} does not declare {method}()");
+        return Invoke(() => member.Invoke(target, null));
+    }
+
+    /// <summary>
+    /// The keys of the annotations EF Core holds on `item` (`HasAnnotation`), sorted: never their values, which an
+    /// application can set from its configuration.
+    /// </summary>
+    private static string[] AnnotationKeys(object item) =>
+        [.. (Convention(() => Items(CallDeclared(item, "Microsoft.EntityFrameworkCore.Infrastructure.IReadOnlyAnnotatable", "GetAnnotations")).ToArray()) ?? [])
+            .Select(annotation => Convention(() => (string?)Get(annotation, "Microsoft.EntityFrameworkCore.Infrastructure.IAnnotation", "Name")))
+            .OfType<string>().Distinct().Order(StringComparer.Ordinal)];
+
+    /// <summary>The facts of the property a column maps: whose it is, its CLR type, whether it is a shadow property, its value converter, its attributes and annotation keys.</summary>
+    private static PropertyFacts PropertyMapping(object property)
+    {
+        var declaring = Convention(() => Get(property, Metadata + "IReadOnlyPropertyBase", "DeclaringType"))
+            ?? Convention(() => Get(property, Metadata + "IReadOnlyProperty", "DeclaringEntityType"));
+        var member = Convention(() => (MemberInfo?)Get(property, Metadata + "IReadOnlyPropertyBase", "PropertyInfo"))
+            ?? Convention(() => (MemberInfo?)Get(property, Metadata + "IReadOnlyPropertyBase", "FieldInfo"));
+        var clrType = Convention(() => (Type?)Get(property, Metadata + "IReadOnlyPropertyBase", "ClrType"));
+        var converter = Convention(() => CallDeclared(property, Metadata + "IReadOnlyProperty", "GetValueConverter"));
+        var provider = Convention(() => (Type?)CallDeclared(property, Metadata + "IReadOnlyProperty", "GetProviderClrType"))
+            ?? (converter is null ? null : Convention(() => (Type?)converter.GetType().GetProperty("ProviderClrType")?.GetValue(converter)));
+        return new(
+            declaring is null ? "" : EfName(declaring),
+            EfName(property),
+            clrType is null ? null : TypeId(clrType),
+            member is null,
+            converter is null ? null : TypeId(converter.GetType()),
+            provider is null ? null : TypeId(provider),
+            member is null ? [] : Attributes(member),
+            AnnotationKeys(property));
+    }
+
+    /// <summary>The name EF Core gives a property or type.</summary>
+    private static string EfName(object item) =>
+        Convention(() => (string?)Get(item, Metadata + "IReadOnlyPropertyBase", "Name", required: false))
+        ?? Convention(() => (string?)Get(item, Metadata + "IReadOnlyTypeBase", "Name", required: false))
+        ?? "";
+
+    /// <summary>
+    /// The facts of an entity type: its CLR type, its base, its discriminator property, its owner, whether it has a query
+    /// filter, and its annotation keys. Like every convention fact, they are structural: names and types, never a value
+    /// an application can set from its configuration, environment or secrets (an annotation's value, a discriminator
+    /// value, the constants a query filter captures). Attribute arguments are compile-time constants of the source.
+    /// </summary>
+    private static EntityTypeFacts EntityType(object entityType)
+    {
+        const string ReadOnly = Metadata + "IReadOnlyEntityType";
+        var clrType = Convention(() => (Type?)Get(entityType, Metadata + "IReadOnlyTypeBase", "ClrType"));
+        var baseType = Convention(() => Get(entityType, ReadOnly, "BaseType"));
+        var ownership = Convention(() => CallDeclared(entityType, ReadOnly, "FindOwnership"));
+        OwnershipFacts? owner = null;
+        if (ownership is not null)
+        {
+            var principal = Convention(() => Get(ownership, Metadata + "IReadOnlyForeignKey", "PrincipalEntityType"));
+            var navigation = Convention(() => Get(ownership, Metadata + "IReadOnlyForeignKey", "PrincipalToDependent"));
+            owner = new(principal is null ? null : EfName(principal), navigation is null ? null : EfName(navigation));
+        }
+        var filter = Convention(() => CallDeclared(entityType, ReadOnly, "GetQueryFilter"));
+        return new(
+            EfName(entityType),
+            clrType is null || clrType == typeof(Dictionary<string, object>) ? null : TypeId(clrType),
+            clrType is null ? null : Convention(() => Describe(clrType)),
+            baseType is null ? null : EfName(baseType),
+            Convention(() => (string?)CallDeclared(entityType, ReadOnly, "GetDiscriminatorPropertyName")),
+            Convention(() => CallDeclared(entityType, ReadOnly, "IsOwned")) is true,
+            owner,
+            filter is not null,
+            AnnotationKeys(entityType));
     }
 }
+
+/// <summary>
+/// The facts of a relational model (`efcore-schema`): each table with its columns, keys, indexes, check constraints and
+/// foreign keys as EF Core maps them, the properties each column maps, and each entity type. The extractor's passes
+/// (`packages/extractors/efcore`) draw the schema from them, so a team composes its own conventions on top without
+/// reading the application again.
+/// </summary>
+internal sealed class SchemaFacts
+{
+    public List<TableFacts> Tables { get; } = [];
+    public SortedDictionary<string, EntityTypeFacts> EntityTypes { get; } = new(StringComparer.Ordinal);
+}
+
+internal sealed record TableFacts(string Name, string? Schema, object? Comment)
+{
+    public List<ColumnFacts> Columns { get; } = [];
+    public List<KeyFacts> Keys { get; } = [];
+    public List<IndexFacts> Indexes { get; } = [];
+    public List<CheckFacts> Checks { get; } = [];
+    public List<ForeignKeyFacts> ForeignKeys { get; } = [];
+    public List<string> EntityTypes { get; } = [];
+}
+
+/// <summary>A column: the data the built-in draws, and the properties it maps.</summary>
+internal sealed record ColumnFacts(string Name, Dictionary<string, object?> Data, PropertyFacts[] Mappings);
+
+internal sealed record PropertyFacts(string EntityType, string Property, string? ClrType, bool Shadow, string? Converter, string? ProviderClrType, AttributeFacts[] Attributes, string[] Annotations);
+
+internal sealed record KeyFacts(string Name, string[] Columns, bool Primary);
+
+internal sealed record IndexFacts(string Name, string[] Columns, object? Unique, object? Filter, object? Descending);
+
+internal sealed record CheckFacts(string Name, object? Sql);
+
+internal sealed record TableName(string Name, string? Schema);
+
+internal sealed record ForeignKeyFacts(string Name, string[] Columns, TableName PrincipalTable, string[] PrincipalColumns, string OnDelete);
+
+internal sealed record OwnershipFacts(string? Owner, string? Navigation);
+
+internal sealed record EntityTypeFacts(string Name, string? ClrType, TypeFacts? Type, string? BaseType, string? DiscriminatorProperty, bool Owned, OwnershipFacts? Ownership, bool QueryFilter, string[] Annotations);

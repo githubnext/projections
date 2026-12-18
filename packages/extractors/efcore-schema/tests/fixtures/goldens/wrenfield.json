@@ -1,0 +1,835 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "comment": "Who Wrenfield ships for",
+        "name": "customers",
+        "schema": null
+      },
+      "evidence": [],
+      "id": "table:[null,\"customers\"]",
+      "kind": "table",
+      "label": "customers"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": null,
+        "comment": null,
+        "computedColumnSql": null,
+        "databaseType": "INTEGER",
+        "defaultValue": null,
+        "defaultValueSql": null,
+        "fixedLength": null,
+        "maxLength": null,
+        "nullable": false,
+        "precision": null,
+        "scale": null,
+        "stored": null,
+        "type": "INTEGER",
+        "unicode": null,
+        "valueGeneration": [
+          "Never"
+        ]
+      },
+      "evidence": [],
+      "id": "table:[null,\"customers\"]:column:\"CreditLimit\"",
+      "kind": "column",
+      "label": "CreditLimit"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": null,
+        "comment": null,
+        "computedColumnSql": null,
+        "databaseType": "TEXT",
+        "defaultValue": null,
+        "defaultValueSql": null,
+        "fixedLength": null,
+        "maxLength": null,
+        "nullable": false,
+        "precision": null,
+        "scale": null,
+        "stored": null,
+        "type": "TEXT",
+        "unicode": null,
+        "valueGeneration": [
+          "Never"
+        ]
+      },
+      "evidence": [],
+      "id": "table:[null,\"customers\"]:column:\"Email\"",
+      "kind": "column",
+      "label": "Email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": null,
+        "comment": null,
+        "computedColumnSql": null,
+        "databaseType": "INTEGER",
+        "defaultValue": null,
+        "defaultValueSql": null,
+        "fixedLength": null,
+        "maxLength": null,
+        "nullable": false,
+        "precision": null,
+        "scale": null,
+        "stored": null,
+        "type": "INTEGER",
+        "unicode": null,
+        "valueGeneration": [
+          "OnAdd"
+        ]
+      },
+      "evidence": [],
+      "id": "table:[null,\"customers\"]:column:\"Id\"",
+      "kind": "column",
+      "label": "Id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": null,
+        "comment": null,
+        "computedColumnSql": null,
+        "databaseType": "TEXT",
+        "defaultValue": null,
+        "defaultValueSql": null,
+        "fixedLength": null,
+        "maxLength": null,
+        "nullable": false,
+        "precision": null,
+        "scale": null,
+        "stored": null,
+        "type": "TEXT",
+        "unicode": null,
+        "valueGeneration": [
+          "Never"
+        ]
+      },
+      "evidence": [],
+      "id": "table:[null,\"customers\"]:column:\"tenant_id\"",
+      "kind": "column",
+      "label": "tenant_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "Email"
+        ],
+        "descending": null,
+        "filter": null,
+        "unique": true
+      },
+      "evidence": [],
+      "id": "table:[null,\"customers\"]:index:\"IX_customers_Email\"",
+      "kind": "index",
+      "label": "IX_customers_Email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "Id"
+        ]
+      },
+      "evidence": [],
+      "id": "table:[null,\"customers\"]:key:\"PK_customers\"",
+      "kind": "primary-key",
+      "label": "PK_customers"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "comment": null,
+        "name": "shipments",
+        "schema": null
+      },
+      "evidence": [],
+      "id": "table:[null,\"shipments\"]",
+      "kind": "table",
+      "label": "shipments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "sql": "length(Reference) > 0"
+      },
+      "evidence": [],
+      "id": "table:[null,\"shipments\"]:check:\"CK_shipments_reference\"",
+      "kind": "check-constraint",
+      "label": "CK_shipments_reference"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": null,
+        "comment": null,
+        "computedColumnSql": null,
+        "databaseType": "INTEGER",
+        "defaultValue": null,
+        "defaultValueSql": null,
+        "fixedLength": null,
+        "maxLength": null,
+        "nullable": false,
+        "precision": null,
+        "scale": null,
+        "stored": null,
+        "type": "INTEGER",
+        "unicode": null,
+        "valueGeneration": [
+          "Never"
+        ]
+      },
+      "evidence": [],
+      "id": "table:[null,\"shipments\"]:column:\"Charge\"",
+      "kind": "column",
+      "label": "Charge"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": null,
+        "comment": null,
+        "computedColumnSql": null,
+        "databaseType": "INTEGER",
+        "defaultValue": null,
+        "defaultValueSql": null,
+        "fixedLength": null,
+        "maxLength": null,
+        "nullable": false,
+        "precision": null,
+        "scale": null,
+        "stored": null,
+        "type": "INTEGER",
+        "unicode": null,
+        "valueGeneration": [
+          "Never"
+        ]
+      },
+      "evidence": [],
+      "id": "table:[null,\"shipments\"]:column:\"CustomerId\"",
+      "kind": "column",
+      "label": "CustomerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": null,
+        "comment": null,
+        "computedColumnSql": null,
+        "databaseType": "TEXT",
+        "defaultValue": null,
+        "defaultValueSql": null,
+        "fixedLength": null,
+        "maxLength": null,
+        "nullable": false,
+        "precision": null,
+        "scale": null,
+        "stored": null,
+        "type": "TEXT",
+        "unicode": null,
+        "valueGeneration": [
+          "Never"
+        ]
+      },
+      "evidence": [],
+      "id": "table:[null,\"shipments\"]:column:\"Destination_City\"",
+      "kind": "column",
+      "label": "Destination_City"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": null,
+        "comment": null,
+        "computedColumnSql": null,
+        "databaseType": "TEXT",
+        "defaultValue": null,
+        "defaultValueSql": null,
+        "fixedLength": null,
+        "maxLength": null,
+        "nullable": false,
+        "precision": null,
+        "scale": null,
+        "stored": null,
+        "type": "TEXT",
+        "unicode": null,
+        "valueGeneration": [
+          "Never"
+        ]
+      },
+      "evidence": [],
+      "id": "table:[null,\"shipments\"]:column:\"Destination_Postcode\"",
+      "kind": "column",
+      "label": "Destination_Postcode"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": null,
+        "comment": null,
+        "computedColumnSql": null,
+        "databaseType": "TEXT",
+        "defaultValue": null,
+        "defaultValueSql": null,
+        "fixedLength": null,
+        "maxLength": null,
+        "nullable": false,
+        "precision": null,
+        "scale": null,
+        "stored": null,
+        "type": "TEXT",
+        "unicode": null,
+        "valueGeneration": [
+          "Never"
+        ]
+      },
+      "evidence": [],
+      "id": "table:[null,\"shipments\"]:column:\"Destination_Street\"",
+      "kind": "column",
+      "label": "Destination_Street"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": null,
+        "comment": null,
+        "computedColumnSql": null,
+        "databaseType": "INTEGER",
+        "defaultValue": null,
+        "defaultValueSql": null,
+        "fixedLength": null,
+        "maxLength": null,
+        "nullable": false,
+        "precision": null,
+        "scale": null,
+        "stored": null,
+        "type": "INTEGER",
+        "unicode": null,
+        "valueGeneration": [
+          "Never",
+          "OnAdd"
+        ]
+      },
+      "evidence": [],
+      "id": "table:[null,\"shipments\"]:column:\"Id\"",
+      "kind": "column",
+      "label": "Id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": null,
+        "comment": null,
+        "computedColumnSql": null,
+        "databaseType": "INTEGER",
+        "defaultValue": null,
+        "defaultValueSql": null,
+        "fixedLength": null,
+        "maxLength": null,
+        "nullable": false,
+        "precision": null,
+        "scale": null,
+        "stored": null,
+        "type": "INTEGER",
+        "unicode": null,
+        "valueGeneration": [
+          "Never"
+        ]
+      },
+      "evidence": [],
+      "id": "table:[null,\"shipments\"]:column:\"IsDeleted\"",
+      "kind": "column",
+      "label": "IsDeleted"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": null,
+        "comment": null,
+        "computedColumnSql": null,
+        "databaseType": "TEXT",
+        "defaultValue": null,
+        "defaultValueSql": null,
+        "fixedLength": null,
+        "maxLength": 8,
+        "nullable": false,
+        "precision": null,
+        "scale": null,
+        "stored": null,
+        "type": "TEXT",
+        "unicode": null,
+        "valueGeneration": [
+          "Never"
+        ]
+      },
+      "evidence": [],
+      "id": "table:[null,\"shipments\"]:column:\"Kind\"",
+      "kind": "column",
+      "label": "Kind"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": null,
+        "comment": null,
+        "computedColumnSql": null,
+        "databaseType": "TEXT",
+        "defaultValue": null,
+        "defaultValueSql": null,
+        "fixedLength": null,
+        "maxLength": null,
+        "nullable": false,
+        "precision": null,
+        "scale": null,
+        "stored": null,
+        "type": "TEXT",
+        "unicode": null,
+        "valueGeneration": [
+          "Never"
+        ]
+      },
+      "evidence": [],
+      "id": "table:[null,\"shipments\"]:column:\"Origin_City\"",
+      "kind": "column",
+      "label": "Origin_City"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": null,
+        "comment": null,
+        "computedColumnSql": null,
+        "databaseType": "TEXT",
+        "defaultValue": null,
+        "defaultValueSql": null,
+        "fixedLength": null,
+        "maxLength": null,
+        "nullable": false,
+        "precision": null,
+        "scale": null,
+        "stored": null,
+        "type": "TEXT",
+        "unicode": null,
+        "valueGeneration": [
+          "Never"
+        ]
+      },
+      "evidence": [],
+      "id": "table:[null,\"shipments\"]:column:\"Origin_Postcode\"",
+      "kind": "column",
+      "label": "Origin_Postcode"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": null,
+        "comment": null,
+        "computedColumnSql": null,
+        "databaseType": "TEXT",
+        "defaultValue": null,
+        "defaultValueSql": null,
+        "fixedLength": null,
+        "maxLength": null,
+        "nullable": false,
+        "precision": null,
+        "scale": null,
+        "stored": null,
+        "type": "TEXT",
+        "unicode": null,
+        "valueGeneration": [
+          "Never"
+        ]
+      },
+      "evidence": [],
+      "id": "table:[null,\"shipments\"]:column:\"Origin_Street\"",
+      "kind": "column",
+      "label": "Origin_Street"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": null,
+        "comment": null,
+        "computedColumnSql": null,
+        "databaseType": "TEXT",
+        "defaultValue": null,
+        "defaultValueSql": null,
+        "fixedLength": null,
+        "maxLength": null,
+        "nullable": true,
+        "precision": null,
+        "scale": null,
+        "stored": null,
+        "type": "TEXT",
+        "unicode": null,
+        "valueGeneration": [
+          "Never"
+        ]
+      },
+      "evidence": [],
+      "id": "table:[null,\"shipments\"]:column:\"PromisedBy\"",
+      "kind": "column",
+      "label": "PromisedBy"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": null,
+        "comment": null,
+        "computedColumnSql": null,
+        "databaseType": "TEXT",
+        "defaultValue": null,
+        "defaultValueSql": null,
+        "fixedLength": null,
+        "maxLength": null,
+        "nullable": false,
+        "precision": null,
+        "scale": null,
+        "stored": null,
+        "type": "TEXT",
+        "unicode": null,
+        "valueGeneration": [
+          "Never"
+        ]
+      },
+      "evidence": [],
+      "id": "table:[null,\"shipments\"]:column:\"Reference\"",
+      "kind": "column",
+      "label": "Reference"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": null,
+        "comment": null,
+        "computedColumnSql": null,
+        "databaseType": "TEXT",
+        "defaultValue": null,
+        "defaultValueSql": null,
+        "fixedLength": null,
+        "maxLength": null,
+        "nullable": false,
+        "precision": null,
+        "scale": null,
+        "stored": null,
+        "type": "TEXT",
+        "unicode": null,
+        "valueGeneration": [
+          "Never"
+        ]
+      },
+      "evidence": [],
+      "id": "table:[null,\"shipments\"]:column:\"tenant_id\"",
+      "kind": "column",
+      "label": "tenant_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "CustomerId"
+        ],
+        "descending": null,
+        "filter": null,
+        "unique": false
+      },
+      "evidence": [],
+      "id": "table:[null,\"shipments\"]:index:\"IX_shipments_CustomerId\"",
+      "kind": "index",
+      "label": "IX_shipments_CustomerId"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "Reference"
+        ],
+        "descending": null,
+        "filter": "IsDeleted = 0",
+        "unique": false
+      },
+      "evidence": [],
+      "id": "table:[null,\"shipments\"]:index:\"IX_shipments_Reference\"",
+      "kind": "index",
+      "label": "IX_shipments_Reference"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "Id"
+        ]
+      },
+      "evidence": [],
+      "id": "table:[null,\"shipments\"]:key:\"PK_shipments\"",
+      "kind": "primary-key",
+      "label": "PK_shipments"
+    }
+  ],
+  "metadata": {
+    "limitations": [
+      "Relational IModel, not a live database inspection; views, sequences and provider-specific annotations are not represented."
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"customers\"]",
+      "id": "edge:constraint:[\"table:[null,\\u0022customers\\u0022]\",\"table:[null,\\u0022customers\\u0022]:key:\\u0022PK_customers\\u0022\"]",
+      "kind": "constraint",
+      "to": "table:[null,\"customers\"]:key:\"PK_customers\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]",
+      "id": "edge:constraint:[\"table:[null,\\u0022shipments\\u0022]\",\"table:[null,\\u0022shipments\\u0022]:check:\\u0022CK_shipments_reference\\u0022\"]",
+      "kind": "constraint",
+      "to": "table:[null,\"shipments\"]:check:\"CK_shipments_reference\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]",
+      "id": "edge:constraint:[\"table:[null,\\u0022shipments\\u0022]\",\"table:[null,\\u0022shipments\\u0022]:key:\\u0022PK_shipments\\u0022\"]",
+      "kind": "constraint",
+      "to": "table:[null,\"shipments\"]:key:\"PK_shipments\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"customers\"]",
+      "id": "edge:contains:[\"table:[null,\\u0022customers\\u0022]\",\"table:[null,\\u0022customers\\u0022]:column:\\u0022CreditLimit\\u0022\"]",
+      "kind": "contains",
+      "to": "table:[null,\"customers\"]:column:\"CreditLimit\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"customers\"]",
+      "id": "edge:contains:[\"table:[null,\\u0022customers\\u0022]\",\"table:[null,\\u0022customers\\u0022]:column:\\u0022Email\\u0022\"]",
+      "kind": "contains",
+      "to": "table:[null,\"customers\"]:column:\"Email\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"customers\"]",
+      "id": "edge:contains:[\"table:[null,\\u0022customers\\u0022]\",\"table:[null,\\u0022customers\\u0022]:column:\\u0022Id\\u0022\"]",
+      "kind": "contains",
+      "to": "table:[null,\"customers\"]:column:\"Id\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"customers\"]",
+      "id": "edge:contains:[\"table:[null,\\u0022customers\\u0022]\",\"table:[null,\\u0022customers\\u0022]:column:\\u0022tenant_id\\u0022\"]",
+      "kind": "contains",
+      "to": "table:[null,\"customers\"]:column:\"tenant_id\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]",
+      "id": "edge:contains:[\"table:[null,\\u0022shipments\\u0022]\",\"table:[null,\\u0022shipments\\u0022]:column:\\u0022Charge\\u0022\"]",
+      "kind": "contains",
+      "to": "table:[null,\"shipments\"]:column:\"Charge\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]",
+      "id": "edge:contains:[\"table:[null,\\u0022shipments\\u0022]\",\"table:[null,\\u0022shipments\\u0022]:column:\\u0022CustomerId\\u0022\"]",
+      "kind": "contains",
+      "to": "table:[null,\"shipments\"]:column:\"CustomerId\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]",
+      "id": "edge:contains:[\"table:[null,\\u0022shipments\\u0022]\",\"table:[null,\\u0022shipments\\u0022]:column:\\u0022Destination_City\\u0022\"]",
+      "kind": "contains",
+      "to": "table:[null,\"shipments\"]:column:\"Destination_City\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]",
+      "id": "edge:contains:[\"table:[null,\\u0022shipments\\u0022]\",\"table:[null,\\u0022shipments\\u0022]:column:\\u0022Destination_Postcode\\u0022\"]",
+      "kind": "contains",
+      "to": "table:[null,\"shipments\"]:column:\"Destination_Postcode\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]",
+      "id": "edge:contains:[\"table:[null,\\u0022shipments\\u0022]\",\"table:[null,\\u0022shipments\\u0022]:column:\\u0022Destination_Street\\u0022\"]",
+      "kind": "contains",
+      "to": "table:[null,\"shipments\"]:column:\"Destination_Street\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]",
+      "id": "edge:contains:[\"table:[null,\\u0022shipments\\u0022]\",\"table:[null,\\u0022shipments\\u0022]:column:\\u0022Id\\u0022\"]",
+      "kind": "contains",
+      "to": "table:[null,\"shipments\"]:column:\"Id\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]",
+      "id": "edge:contains:[\"table:[null,\\u0022shipments\\u0022]\",\"table:[null,\\u0022shipments\\u0022]:column:\\u0022IsDeleted\\u0022\"]",
+      "kind": "contains",
+      "to": "table:[null,\"shipments\"]:column:\"IsDeleted\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]",
+      "id": "edge:contains:[\"table:[null,\\u0022shipments\\u0022]\",\"table:[null,\\u0022shipments\\u0022]:column:\\u0022Kind\\u0022\"]",
+      "kind": "contains",
+      "to": "table:[null,\"shipments\"]:column:\"Kind\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]",
+      "id": "edge:contains:[\"table:[null,\\u0022shipments\\u0022]\",\"table:[null,\\u0022shipments\\u0022]:column:\\u0022Origin_City\\u0022\"]",
+      "kind": "contains",
+      "to": "table:[null,\"shipments\"]:column:\"Origin_City\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]",
+      "id": "edge:contains:[\"table:[null,\\u0022shipments\\u0022]\",\"table:[null,\\u0022shipments\\u0022]:column:\\u0022Origin_Postcode\\u0022\"]",
+      "kind": "contains",
+      "to": "table:[null,\"shipments\"]:column:\"Origin_Postcode\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]",
+      "id": "edge:contains:[\"table:[null,\\u0022shipments\\u0022]\",\"table:[null,\\u0022shipments\\u0022]:column:\\u0022Origin_Street\\u0022\"]",
+      "kind": "contains",
+      "to": "table:[null,\"shipments\"]:column:\"Origin_Street\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]",
+      "id": "edge:contains:[\"table:[null,\\u0022shipments\\u0022]\",\"table:[null,\\u0022shipments\\u0022]:column:\\u0022PromisedBy\\u0022\"]",
+      "kind": "contains",
+      "to": "table:[null,\"shipments\"]:column:\"PromisedBy\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]",
+      "id": "edge:contains:[\"table:[null,\\u0022shipments\\u0022]\",\"table:[null,\\u0022shipments\\u0022]:column:\\u0022Reference\\u0022\"]",
+      "kind": "contains",
+      "to": "table:[null,\"shipments\"]:column:\"Reference\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]",
+      "id": "edge:contains:[\"table:[null,\\u0022shipments\\u0022]\",\"table:[null,\\u0022shipments\\u0022]:column:\\u0022tenant_id\\u0022\"]",
+      "kind": "contains",
+      "to": "table:[null,\"shipments\"]:column:\"tenant_id\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"customers\"]:index:\"IX_customers_Email\"",
+      "id": "edge:index-column:[\"table:[null,\\u0022customers\\u0022]:index:\\u0022IX_customers_Email\\u0022\",\"table:[null,\\u0022customers\\u0022]:column:\\u0022Email\\u0022\"]",
+      "kind": "index-column",
+      "to": "table:[null,\"customers\"]:column:\"Email\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]:index:\"IX_shipments_CustomerId\"",
+      "id": "edge:index-column:[\"table:[null,\\u0022shipments\\u0022]:index:\\u0022IX_shipments_CustomerId\\u0022\",\"table:[null,\\u0022shipments\\u0022]:column:\\u0022CustomerId\\u0022\"]",
+      "kind": "index-column",
+      "to": "table:[null,\"shipments\"]:column:\"CustomerId\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]:index:\"IX_shipments_Reference\"",
+      "id": "edge:index-column:[\"table:[null,\\u0022shipments\\u0022]:index:\\u0022IX_shipments_Reference\\u0022\",\"table:[null,\\u0022shipments\\u0022]:column:\\u0022Reference\\u0022\"]",
+      "kind": "index-column",
+      "to": "table:[null,\"shipments\"]:column:\"Reference\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"customers\"]",
+      "id": "edge:index:[\"table:[null,\\u0022customers\\u0022]\",\"table:[null,\\u0022customers\\u0022]:index:\\u0022IX_customers_Email\\u0022\"]",
+      "kind": "index",
+      "to": "table:[null,\"customers\"]:index:\"IX_customers_Email\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]",
+      "id": "edge:index:[\"table:[null,\\u0022shipments\\u0022]\",\"table:[null,\\u0022shipments\\u0022]:index:\\u0022IX_shipments_CustomerId\\u0022\"]",
+      "kind": "index",
+      "to": "table:[null,\"shipments\"]:index:\"IX_shipments_CustomerId\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]",
+      "id": "edge:index:[\"table:[null,\\u0022shipments\\u0022]\",\"table:[null,\\u0022shipments\\u0022]:index:\\u0022IX_shipments_Reference\\u0022\"]",
+      "kind": "index",
+      "to": "table:[null,\"shipments\"]:index:\"IX_shipments_Reference\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"customers\"]:key:\"PK_customers\"",
+      "id": "edge:key-column:[\"table:[null,\\u0022customers\\u0022]:key:\\u0022PK_customers\\u0022\",\"table:[null,\\u0022customers\\u0022]:column:\\u0022Id\\u0022\"]",
+      "kind": "key-column",
+      "to": "table:[null,\"customers\"]:column:\"Id\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "table:[null,\"shipments\"]:key:\"PK_shipments\"",
+      "id": "edge:key-column:[\"table:[null,\\u0022shipments\\u0022]:key:\\u0022PK_shipments\\u0022\",\"table:[null,\\u0022shipments\\u0022]:column:\\u0022Id\\u0022\"]",
+      "kind": "key-column",
+      "to": "table:[null,\"shipments\"]:column:\"Id\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "CustomerId"
+        ],
+        "name": "FK_shipments_customers_CustomerId",
+        "onDelete": "Restrict",
+        "principalColumns": [
+          "Id"
+        ]
+      },
+      "from": "table:[null,\"shipments\"]",
+      "id": "table:[null,\"shipments\"]:foreign-key:\"FK_shipments_customers_CustomerId\"",
+      "kind": "relation",
+      "to": "table:[null,\"customers\"]"
+    }
+  ],
+  "schema": "database/v0"
+}

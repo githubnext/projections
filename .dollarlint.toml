@@ -72,6 +72,9 @@ exclude = [
   # no published schema. `Facts::from_value` reads them into typed values, and dotnet-di's output test pins them byte
   # for byte.
   "packages/extractors/dotnet-services/tests/fixtures/*.facts.json",
+  # The .NET helper's EF Core facts, which the efcore conformance test reads, likewise; efcore-schema's output test
+  # pins them byte for byte.
+  "packages/extractors/efcore/tests/fixtures/*.facts.json",
   # The bean model spring-di's helper writes for its fixture application, beside its extraction goldens: the
   # spring-beans library's `Model` has no published schema, and spring-di's output test reads it into `Model` and
   # checks that the default passes draw it as gradle.json byte for byte.

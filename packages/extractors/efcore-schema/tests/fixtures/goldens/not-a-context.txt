@@ -1,0 +1,4 @@
+Extractor tool <dotnet> failed: <dotnet> exited with exit status: 1: System.InvalidOperationException: Factory must return DbContext or an initialized relational IModel
+System.InvalidOperationException: Factory must return DbContext or an initialized relational IModel
+[lines of output omitted]
+

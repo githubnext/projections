@@ -55,14 +55,15 @@ internal static partial class Composition
     }
 
     /// <summary>
-    /// The attributes declared on `type`, as their data: reading them never runs an attribute's constructor. An
-    /// attribute whose type can't be loaded is one the application can't read either, so it is left out.
+    /// The attributes declared on `member` (a type, or a property or field), as their data: reading them never runs an
+    /// attribute's constructor. An attribute whose type can't be loaded is one the application can't read either, so it
+    /// is left out.
     /// </summary>
-    private static AttributeFacts[] Attributes(Type type)
+    private static AttributeFacts[] Attributes(MemberInfo member)
     {
         try
         {
-            return [.. type.GetCustomAttributesData().Select(attribute => new AttributeFacts(
+            return [.. member.GetCustomAttributesData().Select(attribute => new AttributeFacts(
                 TypeId(attribute.AttributeType),
                 [.. attribute.ConstructorArguments.Select(AttributeValue)],
                 new SortedDictionary<string, object?>(
@@ -72,7 +73,7 @@ internal static partial class Composition
         catch (Exception error) when (error is FileNotFoundException or FileLoadException or TypeLoadException)
         {
             // The application's own reflection fails on them the same way, so no convention can be read from them.
-            Console.Error.WriteLine($"Left out the attributes of {type}, which can't be loaded: {error.Message}");
+            Console.Error.WriteLine($"Left out the attributes of {member}, which can't be loaded: {error.Message}");
             return [];
         }
     }

@@ -72,7 +72,8 @@ test('the first column stays in view when the table scrolls sideways', async ({p
     scroll.boundingBox(),
     stage.frame.locator('.pk-table > [role="row"][data-entity-id] > [role="rowheader"]').first().boundingBox(),
   ])
-  expect(Math.abs(heading!.x - scroller!.x)).toBeLessThan(0.5)
+  if (!scroller || !heading) throw new Error('The table or its first row heading is not on screen')
+  expect(Math.abs(heading.x - scroller.x)).toBeLessThan(0.5)
 })
 
 /**
@@ -95,19 +96,23 @@ interface LineProbe {
  * Runs in the renderer document.
  */
 function tableLineProbes(): LineProbe[] {
-  const context = document.createElement('canvas').getContext('2d')!
+  const context = document.createElement('canvas').getContext('2d')
+  if (!context) throw new Error('No canvas')
   const rgb = (color: string) => {
     context.clearRect(0, 0, 1, 1)
     context.fillStyle = color
     context.fillRect(0, 0, 1, 1)
     return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3))
   }
-  const scroll = document.querySelector('.pk-table-scroll')!.getBoundingClientRect()
+  const [scrollBox, headRow] = [document.querySelector('.pk-table-scroll'), document.querySelector('.pk-table-head')]
+  if (!scrollBox || !headRow) throw new Error('No table')
+  const scroll = scrollBox.getBoundingClientRect()
   const rows = [...document.querySelectorAll('.pk-table > .pk-table-row')]
   const hued = (row: Element) => row.matches('.pk-region[data-change]') && !row.querySelector('[data-change]')
-  const surface = rgb(getComputedStyle(document.querySelector('.pk-table-scroll')!).backgroundColor)
-  const divider = rgb(getComputedStyle(document.querySelector('.pk-table-head')!).borderBottomColor)
-  const over = (hue: number[], under: number[], opacity: number) => hue.map((c, k) => Math.round(c * opacity + under[k]! * (1 - opacity)))
+  const surface = rgb(getComputedStyle(scrollBox).backgroundColor)
+  const divider = rgb(getComputedStyle(headRow).borderBottomColor)
+  const over = (hue: number[], under: number[], opacity: number) =>
+    hue.map((c, k) => Math.round(c * opacity + (under[k] ?? 0) * (1 - opacity)))
   const probes: LineProbe[] = []
   rows.forEach((row, index) => {
     if (!hued(row)) return
@@ -163,7 +168,8 @@ async function pixelsAt({png, width, points}: {png: string; width: number; point
   const bytes = Uint8Array.from(atob(png), character => character.charCodeAt(0))
   const bitmap = await createImageBitmap(new Blob([bytes], {type: 'image/png'}))
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-  const context = canvas.getContext('2d')!
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('No canvas')
   context.drawImage(bitmap, 0, 0)
   const scale = bitmap.width / width
   return points.map(({x, y, across}) => {
@@ -209,17 +215,17 @@ for (const comparisonMode of ['diff', 'animated'] as const) {
             const probes: LineProbe[] = await stage.frame.locator('body').evaluate(tableLineProbes)
             if (!probes.length) continue
             probed += probes.length
-            const width = (await stage.iframe.boundingBox())!.width
+            const width = (await stage.iframe.boundingBox())?.width ?? 0
             const png = (await stage.iframe.screenshot()).toString('base64')
             const painted: number[][][] = await page.evaluate(pixelsAt, {png, width, points: probes})
             // The hue wins when the pixel is nearer it than the gray: compositing and antialiasing at fractional pixel
             // ratios move it a little, never across. Probes whose two colors are too close to tell apart are skipped.
-            const distance = (a: number[], b: number[]) => Math.hypot(...a.map((channel, k) => channel - b[k]!))
+            const distance = (a: number[], b: number[]) => Math.hypot(...a.map((channel, k) => channel - (b[k] ?? 0)))
             probes.forEach((probe, index) => {
               if (distance(probe.rgb, probe.gray) < 24) return
               // The line's own pixel: the one across it most like either color it could paint.
               const near = (pixel: number[]) => Math.min(distance(pixel, probe.rgb), distance(pixel, probe.gray))
-              const color = painted[index]!.reduce((best, pixel) => (near(pixel) < near(best) ? pixel : best))
+              const color = (painted[index] ?? [probe.gray]).reduce((best, pixel) => (near(pixel) < near(best) ? pixel : best))
               if (distance(color, probe.rgb) >= distance(color, probe.gray)) {
                 failures.push(
                   `${sort}${sortChangesFirst ? ', changes first' : ''} at ${progress}: ${probe.what} is rgb(${color.join(',')}), not rgb(${probe.rgb.join(',')})`,
@@ -241,9 +247,14 @@ for (const comparisonMode of ['diff', 'animated'] as const) {
  * lines carry its change's hue (a change, or a modified row around its changed cells), not gray.
  */
 function headingLines() {
-  const head = document.querySelector('.pk-table-head')!.getBoundingClientRect()
-  const scroll = document.querySelector('.pk-table-scroll')!.getBoundingClientRect()
-  const row = document.querySelector('.pk-table > [data-entity-id]')!
+  const [heading, scrollBox, row] = [
+    document.querySelector('.pk-table-head'),
+    document.querySelector('.pk-table-scroll'),
+    document.querySelector('.pk-table > [data-entity-id]'),
+  ]
+  if (!heading || !scrollBox || !row) throw new Error('No table with a row')
+  const head = heading.getBoundingClientRect()
+  const scroll = scrollBox.getBoundingClientRect()
   const below = row.getBoundingClientRect()
   const x = head.left + Math.min(300, head.width / 2)
   const first = row.getAttribute('data-change') ?? 'unchanged'
@@ -283,7 +294,7 @@ for (const colorMode of ['light', 'dark'] as const) {
         await page.mouse.move(0, 0)
         const {first, hued, points} = await stage.frame.locator('body').evaluate(headingLines)
         firsts.add(first)
-        const width = (await stage.iframe.boundingBox())!.width
+        const width = (await stage.iframe.boundingBox())?.width ?? 0
         const png = (await stage.iframe.screenshot()).toString('base64')
         const [rule, top, side, edge] = (await page.evaluate(pixelsAt, {png, width, points})).map(line => {
           // The line's own pixel: the darkest in light, the lightest in dark, against the band beside it.
@@ -327,11 +338,13 @@ for (const colorMode of ['light', 'dark'] as const) {
       const {first, hued, points} = await stage.frame.locator('body').evaluate(headingLines)
       expect(first, sort).toBe(expected)
       expect(hued, `${sort}: a ${first} row's lines carry its hue`).toBe(first !== 'unchanged')
-      const width = (await stage.iframe.boundingBox())!.width
+      const width = (await stage.iframe.boundingBox())?.width ?? 0
       const png = (await stage.iframe.screenshot()).toString('base64')
       const scale = await page.evaluate(() => devicePixelRatio)
       const exact = (await page.evaluate(pixelsAt, {png, width, points})).map((line, index) => {
-        const at = points[index]!.across === 'y' ? points[index]!.y : points[index]!.x
+        const point = points[index]
+        if (!point) throw new Error('No such point')
+        const at = point.across === 'y' ? point.y : point.x
         return line[Math.floor(at * scale) - Math.floor((at - 1) * scale)]
       })
       expect(exact[0], `${sort}: a focused heading's rule over a ${first} row`).toEqual(exact[hued ? 3 : 2])

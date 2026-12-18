@@ -2,7 +2,6 @@ import {fieldLines, statusParts} from '@githubnext/projections-renderer-kit'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Comparison, Entity} from '@githubnext/projections-schemas'
 import type {InitPayload} from '@githubnext/projections-renderer-sdk/protocol'
-import {fieldWords} from '../facts/changes.js'
 import {fieldPointer} from '../facts/fields.js'
 import {recordedReasons} from './recorded-reasons.js'
 
@@ -30,7 +29,7 @@ function reason(row: Row, phrase: Phrase) {
   if (field?.key === 'icon') return 'Icon changed'
   if (field?.key === 'replicas') return 'Replicas changed'
   if (field?.key === 'folds') return 'Folds changed'
-  if (field) return `Field ${fieldWords(field.key)} changed`
+  if (field) return `Field ${field.key} changed`
   if (before.label !== after.label) return 'Name changed'
   if (before.kind !== after.kind) return 'Kind changed'
   return undefined

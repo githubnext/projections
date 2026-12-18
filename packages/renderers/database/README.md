@@ -157,8 +157,10 @@ colour. A changed column or key takes a row slot under it per change, in words
 from its data: `Type changed` (its old type struck through under the new one),
 `Made required` or `Made optional` (its `nullable` going from `true` to `false`
 or back), `Renamed` (its old name struck through), `Columns changed`, or the
-names of its other changed fields. Rows keep their status glyph, with the word
-for assistive technology.
+names of its other changed fields: in the words declared for the built-in
+extractions' fields (`Default changed`), any other by its key exactly as
+written, in the code font (`db_index changed`). Rows keep their status glyph,
+with the word for assistive technology.
 
 The host's summary bar, along the bottom of every view, counts the schema in its
 own words: tables, columns, primary keys, foreign keys (`foreign-key` and

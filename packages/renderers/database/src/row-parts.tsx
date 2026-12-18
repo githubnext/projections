@@ -1,6 +1,6 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {describeChange, type ListChange} from '@githubnext/projections-renderer-kit'
-import {ChangeGlyph, ListChangeMark, ValueChange} from '@githubnext/projections-renderer-kit/react'
+import {ChangeGlyph, Code, ListChangeMark, ValueChange} from '@githubnext/projections-renderer-kit/react'
 import {changedValue, changedValueOf, identifier, keyed, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ReactNode} from 'react'
 import {Breakable} from './measure.js'
@@ -64,7 +64,7 @@ export function ChangeLines({
     if (line.list) {
       return (
         <span key={line.key} className={`database-slot database-change-line${fits ? '' : ' wrapped'}`}>
-          <span className="database-change-word">{line.word}</span>
+          <ChangeWord line={line} />
           <ListChangeText list={line.list} fits={fits} wrap={wrap} />
         </span>
       )
@@ -76,9 +76,7 @@ export function ChangeLines({
         {...(line.of ? changedValueOf(line.of) : {})}
       >
         {/* A field's line without values names what changed in its words (`Options details changed: retry.limit`). */}
-        <span className="database-change-word" {...(namesChange(line) ? changedValue : {})}>
-          {line.word}
-        </span>
+        <ChangeWord line={line} changed={namesChange(line)} />
         {(line.before !== undefined || line.after !== undefined) && (
           <ValueChange
             code
@@ -92,6 +90,21 @@ export function ChangeLines({
       </span>
     )
   })
+}
+
+/** A change line's words: its lead (`Foreign key`), the field it is about in code as written (`maxLength`), then its word. */
+function ChangeWord({line, changed = false}: {line: ChangeLine; changed?: boolean}) {
+  return (
+    <span className="database-change-word" {...(changed ? changedValue : {})}>
+      {line.lead !== undefined && `${line.lead} `}
+      {line.field !== undefined && (
+        <>
+          <Code>{line.field}</Code>{' '}
+        </>
+      )}
+      {line.word}
+    </span>
+  )
 }
 
 /**

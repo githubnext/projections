@@ -1779,6 +1779,7 @@ A run of a diff card line's text in one tone.
 |---|---|---|
 | `changed` | `changed?: boolean` | A note that names what changed in a value (a summary's changed paths, `FieldLine.details`): a changed value. |
 | `context` | `context?: boolean` | A note that describes the view around the card rather than the card (see `KindLineText.context`). |
+| `font` | `font?: "code"` | `code` sets this run in the code font on a line that isn't (a data key a summary line names, see `FieldLine.field`): one line of text and code runs. |
 | `text` | `text: string` | The text, verbatim. |
 | `tone` | `tone?: "arrow" \| "note" \| "now" \| "was"` | `was` (struck, removed hue), `now` (added hue), `arrow` or `note` (muted sans). |
 
@@ -2450,6 +2451,7 @@ One field change as text, for drawing inline (see `ValueChange` and GraphCanvas 
 | `after` | `after?: string \| undefined` | The After value as written (`formatValue`); `undefined` when only Before has the field, which it then shows as removed (see `fieldStatus`). |
 | `before` | `before?: string \| undefined` | The Before value as written (`formatValue`); `undefined` when only After has the field, which it then shows as added (see `fieldStatus`). |
 | `details` | `details?: ChangedDetails` | The paths within the field's value that changed (`changedDetails`), for two values too deep or long to draw: the line is then a summary that names them after `key` (`summaryText`: `payload details changed: [5].type`). |
+| `field` | `field?: string` | The field a summary line names, as written (`payload`, `methods.add.basis`): drawn in the code font before the line's words in `key` (`changed`), so the line reads `payload changed`. |
 | `key` | `key: string` | The field's name, or a leaf's path within an object field (`hardwareProfile.vmSize`, `ingress[0].from_port`). |
 | `members` | `members?: ListMembers` | A list's change as the members it gained and lost (see `listMembers`), each as written: drawn as those members rather than the two lists whole, where one changed item hides among the rest. |
 | `of` | `of?: Array<string>` | The items whose change the line shows, when they aren't the card it is drawn on: a relationship into the card (see `GraphCanvasProps.changedRelationshipFields`). Its values are marked as theirs (the SDK's `changedValueOf`). |
@@ -2495,7 +2497,8 @@ fieldLineWords(line: FieldLine): string
 ```
 
 A line's change in words, for an accessible name: `version 1.6 to 1.7`, `aliases localLink added`,
-`indirect true removed` or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone.
+`indirect true removed` or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone,
+after the field it names (`payload changed`).
 
 ### `fieldStatus`
 

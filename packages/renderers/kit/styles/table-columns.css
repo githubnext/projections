@@ -80,7 +80,7 @@
 }
 /*
  * A tinted column that reaches the frame's right edge (`data-frame-end`) draws that edge itself, over its tint, in
- * place of its row's (which it covers), and follows the frame's bottom right corner in the last row, as the frozen first
+ * place of its row's (which it covers, where the row draws one: table-status.css), and follows the frame's bottom right corner in the last row, as the frozen first
  * column does its left: so the frame's edge is drawn over what fills its corner, and is the column's end hairline.
  */
 .pk .pk-table > .pk-table-row > .pk-table-cell[data-tint][data-frame-end] {

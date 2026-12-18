@@ -16,6 +16,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio as Piped};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -185,7 +186,10 @@ pub struct Stdio {
     child: Child,
     stdin: Option<ChildStdin>,
     incoming: Receiver<Incoming>,
-    stderr: Receiver<Vec<u8>>,
+    /// The end of what the server has written to stderr so far, kept as it arrives.
+    stderr: Arc<Mutex<Vec<u8>>>,
+    /// Says when its stderr closed.
+    stderr_closed: Receiver<()>,
     next_id: u64,
     initialized: bool,
     timeouts: Timeouts,
@@ -245,15 +249,19 @@ impl Stdio {
         let diagnostics = child.stderr.take().context("Missing the server's stderr")?;
         let (incoming, received) = channel();
         thread::spawn(move || read_messages(stdout, limit, |message| incoming.send(message).is_ok()));
-        let (tail, stderr) = channel();
+        let stderr = Arc::new(Mutex::new(Vec::new()));
+        let (closed, stderr_closed) = channel();
+        let kept = Arc::clone(&stderr);
         thread::spawn(move || {
-            let _ = tail.send(read_tail(diagnostics, MAX_STDERR));
+            read_tail(diagnostics, MAX_STDERR, &kept);
+            let _ = closed.send(());
         });
         Ok(Stdio {
             child,
             stdin: Some(stdin),
             incoming: received,
             stderr,
+            stderr_closed,
             next_id: 0,
             initialized: false,
             timeouts,
@@ -320,8 +328,9 @@ impl Stdio {
                 }
             }
         };
-        // A process it started and left running holds stderr open; what was read by then is kept.
-        let stderr = self.stderr.recv_timeout(grace).unwrap_or_default();
+        // A process it started and left running can hold stderr open: what was read by then is kept.
+        let _ = self.stderr_closed.recv_timeout(grace);
+        let stderr = self.stderr.lock().map(|kept| kept.clone()).unwrap_or_default();
         Finished {
             stderr: String::from_utf8_lossy(&stderr).into_owned(),
             status,
@@ -422,17 +431,18 @@ fn read_messages(pipe: impl Read, limit: usize, deliver: impl Fn(Incoming) -> bo
     }
 }
 
-/// Everything `pipe` writes until it closes, keeping only the last `maximum` bytes.
-fn read_tail(mut pipe: impl Read, maximum: usize) -> Vec<u8> {
-    let mut kept = Vec::new();
+/// Everything `pipe` writes until it closes, into `kept` as it arrives, keeping only the last `maximum` bytes.
+fn read_tail(mut pipe: impl Read, maximum: usize, kept: &Mutex<Vec<u8>>) {
     let mut buffer = [0; 8192];
     loop {
         match pipe.read(&mut buffer) {
-            Ok(0) | Err(_) => return kept,
+            Ok(0) | Err(_) => return,
             Ok(count) => {
+                let Ok(mut kept) = kept.lock() else { return };
                 kept.extend_from_slice(&buffer[..count]);
                 if kept.len() > maximum {
-                    kept.drain(..kept.len() - maximum);
+                    let excess = kept.len() - maximum;
+                    kept.drain(..excess);
                 }
             }
         }

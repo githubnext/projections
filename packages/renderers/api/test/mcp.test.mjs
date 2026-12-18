@@ -94,6 +94,16 @@ test('a changed declaration states each parameter and each other field it change
   assert.deepEqual(fieldChanges(byId(before, 'resource:notes://index'), byId(after, 'resource:notes://index')), [
     {key: 'Title', label: 'Title: `Note index`', was: 'Title: none', change: 'modified'},
   ])
+  const resource = (size, annotations) => ({id: 'r', kind: 'resource', label: 'r', data: {size, annotations}})
+  assert.deepEqual(fieldChanges(resource(10, {priority: 0.5, audience: ['user']}), resource(12, {audience: ['user'], priority: 1})), [
+    {key: 'Size', label: 'Size: 12 bytes', was: 'Size: 10 bytes', change: 'modified'},
+    {
+      key: 'Annotations',
+      label: 'Annotations: `audience: ["user"]`, `priority: 1`',
+      was: 'Annotations: `audience: ["user"]`, `priority: 0.5`',
+      change: 'modified',
+    },
+  ])
 })
 
 test("a held pane lists only its own revision's parameters, and a change states its defaults, constraints and residue", () => {
@@ -128,6 +138,16 @@ test("a held pane lists only its own revision's parameters, and a change states 
   assert.deepEqual(detailChanges(tool('Text', '{}', 80), changed), [
     {key: 'description:q', label: '`q`: Words', was: '`q`: Text', change: 'modified'},
     {key: 'input-schema', label: 'Input schema: `{"additionalProperties":false}`', was: 'Input schema: none', change: 'modified'},
+  ])
+  const nested = description => ({
+    ...changed,
+    data: {
+      ...changed.data,
+      inputSchema: {properties: {q: {description: 'Words', properties: {tags: {items: {description}}}}}},
+    },
+  })
+  assert.deepEqual(detailChanges(nested('A tag'), nested('A tag, lowercase')), [
+    {key: 'description:q.tags[]', label: '`q.tags[]`: A tag, lowercase', was: '`q.tags[]`: A tag', change: 'modified'},
   ])
 })
 

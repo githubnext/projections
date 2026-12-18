@@ -2063,8 +2063,14 @@ functions:
     params: ['targets', 'c']
     body: |-
       targets.exists(t, t.t == c.t || (c.p != null && t.p == t.t && c.p == t.t)
-        || (t.t == 'integer' && c.p == 'number' && c.t != 'number' && c.t != 'integer'
-          && !c.t.contains('.') && !c.t.lowerAscii().contains('e')))
+        || (t.t == 'integer' && c.p == 'number' && c.t != 'number' && c.t != 'integer' && mcpIntegral(c.t)))
+  mcpIntegral:
+    description: "Whether a number literal's value is a whole number, however it's spelled (`1`, `1.0`, `1e3`)."
+    params: ['text']
+    variables:
+      - name: value
+        expression: double(text)
+    body: 'math.isFinite(variables.value) && math.trunc(variables.value) == variables.value'
   mcpInputs:
     description: >-
       Inputs (or arguments, or variables) by name: one now required, removed, added as optional or
@@ -2087,18 +2093,28 @@ functions:
         expression: news.filter(p, p.optional && p.name in variables.wasRequired).map(p, p.name)
     body: |-
       collect({
-        size(variables.required) > 0: breaking('required-parameter-added', template('{noun} {names} {verb} now required; calls without {them} fail',
-          {'noun': noun, 'names': codes(variables.required), 'verb': size(variables.required) == 1 ? 'is' : 'are',
-           'them': size(variables.required) == 1 ? 'it' : 'them'})),
-        size(variables.removed) > 0: breaking('parameter-removed', template('{noun} {names} was removed; calls passing it may fail',
-          {'noun': noun, 'names': codes(variables.removed)})),
-        size(variables.added) > 0: additive('parameter-added', template('Optional {noun} {names} was added',
-          {'noun': noun.lowerAscii(), 'names': codes(variables.added)})),
-        size(variables.optionalized) > 0: additive('parameter-optional', template('{noun} {names} is now optional; calls may omit it',
-          {'noun': noun, 'names': codes(variables.optionalized)})),
+        size(variables.required) > 0: breaking('required-parameter-added', template('{names} {verb} now required; calls without {them} fail',
+          {'names': mcpNames(noun, variables.required), 'verb': mcpWord(variables.required, 'is', 'are'),
+           'them': mcpWord(variables.required, 'it', 'them')})),
+        size(variables.removed) > 0: breaking('parameter-removed', template('{names} {verb} removed; calls passing {them} may fail',
+          {'names': mcpNames(noun, variables.removed), 'verb': mcpWord(variables.removed, 'was', 'were'),
+           'them': mcpWord(variables.removed, 'it', 'them')})),
+        size(variables.added) > 0: additive('parameter-added', template('Optional {names} {verb} added',
+          {'names': mcpNames(noun.lowerAscii(), variables.added), 'verb': mcpWord(variables.added, 'was', 'were')})),
+        size(variables.optionalized) > 0: additive('parameter-optional', template('{names} {verb} now optional; calls may omit {them}',
+          {'names': mcpNames(noun, variables.optionalized), 'verb': mcpWord(variables.optionalized, 'is', 'are'),
+           'them': mcpWord(variables.optionalized, 'it', 'them')})),
       })
       + olds.filter(p, p.name in variables.newNames)
         .map(p, mcpInput(noun, p, news.filter(q, q.name == p.name)[0])).flatten()
+  mcpNames:
+    description: "Parameters by their noun and names: `Input `q``, or `Inputs `a`, `b``."
+    params: ['noun', 'names']
+    body: "(size(names) == 1 ? noun : noun + 's') + ' ' + codes(names)"
+  mcpWord:
+    description: 'The word for one name or for several.'
+    params: ['names', 'one', 'several']
+    body: 'size(names) == 1 ? one : several'
   mcpInput:
     description: 'One input kept by name: its type, constraints (such as `maximum`) and default.'
     params: ['noun', 'old', 'new']
@@ -2163,7 +2179,8 @@ functions:
       found + collect({
         mcpInputResidue(nativeFact(before, 'inputResidue'), nativeFact(after, 'inputResidue')):
           unknown('input-schema', "Its input schema changed in a way the rules don't classify"),
-        nativeText(before, 'outputResidue') != nativeText(after, 'outputResidue'):
+        nativeText(before, 'outputResidue') != null && nativeText(after, 'outputResidue') != null
+          && nativeText(before, 'outputResidue') != nativeText(after, 'outputResidue'):
           unknown('output-schema', "Its output schema changed in a way the rules don't classify"),
       })
   mcpInputResidue:

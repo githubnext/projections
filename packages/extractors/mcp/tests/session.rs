@@ -48,11 +48,12 @@ fn a_server_that_outlives_its_input_is_stopped() {
 
 /// A launcher that starts a worker and exits once its input closes, as `npx` and `uv run` can, leaves the worker in the
 /// extractor's own process group: the group the runner stops when the extractor finishes, times out or is cancelled.
+/// The worker holds the launcher's stderr open, and what the launcher wrote there is kept all the same.
 #[cfg(unix)]
 #[test]
 fn what_a_launcher_starts_stays_in_the_extractors_process_group() {
     let mut stdio = start(
-        "const worker = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {stdio: 'ignore'}); \
+        "const worker = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {stdio: ['ignore', 'ignore', 'inherit']}); \
          console.error('worker ' + worker.pid); worker.unref(); \
          require('readline').createInterface({input: process.stdin}).on('line', line => { const m = JSON.parse(line); \
          if (m.id !== undefined) process.stdout.write(JSON.stringify({jsonrpc: '2.0', id: m.id, result: {capabilities: {}}}) + '\\n') }) \

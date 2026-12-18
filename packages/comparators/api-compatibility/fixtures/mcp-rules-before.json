@@ -111,6 +111,52 @@
       }
     },
     {
+      "id": "tool:guarded",
+      "kind": "tool",
+      "label": "guarded",
+      "data": {
+        "signature": "guarded",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "q",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ],
+          "native": {
+            "inputResidue": {
+              "schema": "{}",
+              "properties": {
+                "q": "{}"
+              }
+            }
+          }
+        },
+        "description": "Runs a query."
+      }
+    },
+    {
       "id": "tool:page",
       "kind": "tool",
       "label": "page",
@@ -174,6 +220,92 @@
                       },
                       {
                         "text": "2",
+                        "primitive": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tool:report",
+      "kind": "tool",
+      "label": "report",
+      "data": {
+        "signature": "report",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "q",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ],
+          "native": {
+            "inputResidue": {
+              "schema": "{}",
+              "properties": {
+                "q": "{}"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tool:scale",
+      "kind": "tool",
+      "label": "scale",
+      "data": {
+        "signature": "scale",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "factor",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "1.0 | 1e3",
+                    "union": [
+                      {
+                        "text": "1.0",
+                        "primitive": "number"
+                      },
+                      {
+                        "text": "1e3",
                         "primitive": "number"
                       }
                     ]

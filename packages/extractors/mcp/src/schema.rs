@@ -316,9 +316,17 @@ pub fn shape(schema: &Value) -> Value {
 /// The keywords a type's text says (`type_text`), and an object's `required`, which its parameters' optionality says.
 const TYPED_KEYWORDS: [&str; 4] = ["type", "enum", "const", "required"];
 
-/// What a shaped schema says beyond its types: `schema` without [`TYPED_KEYWORDS`] at every depth, and without what
-/// that leaves empty (a property, an item or an alternative that said only its type). What remains (a nested
-/// constraint, `additionalProperties`, a `pattern` inside an array) is what no type text shows.
+/// Where a type's text reads a schema's parts (`type_text`): each property's, an array's items' and each alternative of
+/// `anyOf` and `oneOf`. Every other keyword holding schemas (`allOf`, `not`, `if`, `then`, `else`, `patternProperties`,
+/// a schema in `additionalProperties`…) is a constraint no type text shows, kept whole.
+const TYPED_MAPS: [&str; 1] = ["properties"];
+const TYPED_SCHEMAS: [&str; 1] = ["items"];
+const TYPED_LISTS: [&str; 2] = ["anyOf", "oneOf"];
+
+/// What a shaped schema says beyond its types: `schema` without [`TYPED_KEYWORDS`] where the type text reads them (at
+/// its root, and down its properties, items and alternatives), and without what that leaves empty (a property, an item
+/// or an alternative that said only its type). What remains (a nested constraint, `additionalProperties`, a `pattern`
+/// inside an array, and every `allOf`, `not` or conditional whole) is what no type text shows.
 pub fn residue(schema: &Value) -> Value {
     let Some(object) = schema.as_object() else {
         return schema.clone();
@@ -328,7 +336,7 @@ pub fn residue(schema: &Value) -> Value {
         if TYPED_KEYWORDS.contains(&keyword.as_str()) {
             continue;
         }
-        let value = if SCHEMA_MAPS.contains(&keyword.as_str()) {
+        let value = if TYPED_MAPS.contains(&keyword.as_str()) {
             match value.as_object() {
                 Some(map) => Value::Object(
                     map.iter()
@@ -338,9 +346,9 @@ pub fn residue(schema: &Value) -> Value {
                 ),
                 None => value.clone(),
             }
-        } else if SCHEMAS.contains(&keyword.as_str()) {
+        } else if TYPED_SCHEMAS.contains(&keyword.as_str()) {
             residue(value)
-        } else if SCHEMA_LISTS.contains(&keyword.as_str()) {
+        } else if TYPED_LISTS.contains(&keyword.as_str()) {
             match value.as_array() {
                 Some(list) => Value::Array(list.iter().map(residue).filter(|rest| !is_empty(rest)).collect()),
                 None => value.clone(),
@@ -451,6 +459,12 @@ mod tests {
                 "page": "{}", "q": "{}", "tags": "{\"items\":{\"pattern\":\"^[a-z]+$\"}}"}})
         );
         assert_eq!(residue(&json!({"anyOf": [{"type": "string"}, {"type": "null"}]})), json!({}));
+        // What no type shows is kept whole, typed keywords and all: a call it now rejects is a change.
+        let guarded = json!({"type": "string", "not": {"const": "blocked"}, "allOf": [{"required": ["q"]}]});
+        assert_eq!(
+            residue(&guarded),
+            json!({"not": {"const": "blocked"}, "allOf": [{"required": ["q"]}]})
+        );
     }
 
     #[test]

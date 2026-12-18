@@ -112,6 +112,52 @@
       }
     },
     {
+      "id": "tool:guarded",
+      "kind": "tool",
+      "label": "guarded",
+      "data": {
+        "signature": "guarded",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "q",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ],
+          "native": {
+            "inputResidue": {
+              "schema": "{\"allOf\":[{\"not\":{\"required\":[\"q\"]}}]}",
+              "properties": {
+                "q": "{}"
+              }
+            }
+          }
+        },
+        "description": "Runs a query, unless it is blocked."
+      }
+    },
+    {
       "id": "tool:page",
       "kind": "tool",
       "label": "page",
@@ -163,6 +209,89 @@
               "parameters": [
                 {
                   "name": "stars",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "integer",
+                    "union": [
+                      {
+                        "text": "integer",
+                        "primitive": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tool:report",
+      "kind": "tool",
+      "label": "report",
+      "data": {
+        "signature": "report",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "q",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "{rows: integer}"
+              }
+            }
+          ],
+          "native": {
+            "inputResidue": {
+              "schema": "{}",
+              "properties": {
+                "q": "{}"
+              }
+            },
+            "outputResidue": "{}"
+          }
+        }
+      }
+    },
+    {
+      "id": "tool:scale",
+      "kind": "tool",
+      "label": "scale",
+      "data": {
+        "signature": "scale",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "factor",
                   "optional": false,
                   "variadic": false,
                   "passing": "value",
@@ -320,6 +449,21 @@
                       }
                     ]
                   }
+                },
+                {
+                  "name": "m",
+                  "optional": true,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string",
+                    "union": [
+                      {
+                        "text": "string",
+                        "primitive": "string"
+                      }
+                    ]
+                  }
                 }
               ],
               "returns": {
@@ -332,7 +476,8 @@
               "schema": "{\"additionalProperties\":false}",
               "properties": {
                 "q": "{}",
-                "n": "{}"
+                "n": "{}",
+                "m": "{}"
               }
             }
           }

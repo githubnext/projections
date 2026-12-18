@@ -1,6 +1,6 @@
 // What a modified MCP declaration changed besides its parameters and description, each as a line of prose with its old
-// and new value: its title, annotations and output, its parameters' descriptions, and what its schemas say beyond their
-// types (their residue).
+// and new value: its title, size, annotations and output, its parameters' descriptions (nested ones by path), and what
+// its schemas say beyond their types (their residue).
 import type {Entity} from '@githubnext/projections-schemas'
 import {isRecord, parametersOf, text, type ChangedItem} from './mcp.js'
 
@@ -31,16 +31,40 @@ const outputOf = (entity: Entity): string | undefined => {
 
 const code = (value: string | undefined): string | undefined => (value === undefined ? undefined : `\`${value}\``)
 
+/** A value as stable JSON: object keys sorted, so a reordering isn't a change. */
+function stable(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`
+  if (isRecord(value)) {
+    const keys = Object.keys(value).sort()
+    return `{${keys.map(key => `${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}`
+  }
+  return JSON.stringify(value) ?? 'null'
+}
+
+/**
+ * A declaration's annotations, each `name: value`: a tool's, as its contract's attributes, and a resource's or
+ * template's (`audience`, `priority`, `lastModified`), as listed.
+ */
+function annotationsOf(entity: Entity): string[] {
+  if (entity.kind === 'tool') return attributesOf(entity)
+  const annotations = entity.data?.annotations
+  if (!isRecord(annotations)) return []
+  return Object.keys(annotations)
+    .sort()
+    .map(name => `${name}: ${stable(annotations[name])}`)
+}
+
 /** The fields a definition change states beside its parameters and description, each a line of prose. */
 const fields: Field[] = [
   {name: 'Title', read: entity => code(text(entity.data?.title))},
   {name: 'Name', read: entity => (entity.kind === 'resource' || entity.kind === 'resource-template' ? code(entity.label) : undefined)},
   {name: 'Output', read: entity => code(outputOf(entity))},
+  {name: 'Size', read: entity => (typeof entity.data?.size === 'number' ? `${entity.data.size} bytes` : undefined)},
   {
     name: 'Annotations',
     read: entity => {
-      const attributes = attributesOf(entity)
-      return attributes.length ? attributes.map(attribute => `\`${attribute}\``).join(', ') : undefined
+      const annotations = annotationsOf(entity)
+      return annotations.length ? annotations.map(annotation => `\`${annotation}\``).join(', ') : undefined
     },
   },
 ]
@@ -62,15 +86,32 @@ export function fieldChanges(before: Entity, after: Entity): ChangedItem[] {
   return fields.flatMap(field => changedLine(field.name, field.name, field.read(before), field.read(after)))
 }
 
-/** Each parameter's description, by name: a tool's input schema properties', or a prompt's arguments'. */
+/** The deepest a schema's descriptions are read: past it, a cyclic or generated schema says nothing more. */
+const MAX_DEPTH = 16
+
+/**
+ * Each description in a property's schema, by its path (`filter`, `filter.tags`, `filter.tags[]`): the property's own
+ * and its nested properties' and items', so a description changed deep inside an input is said where it is.
+ */
+function schemaDescriptions(schema: unknown, path: string, described: Map<string, string>, depth = 0): void {
+  if (!isRecord(schema) || depth > MAX_DEPTH) return
+  const description = text(schema.description)
+  if (description) described.set(path, description)
+  if (isRecord(schema.properties)) {
+    for (const [name, property] of Object.entries(schema.properties)) {
+      schemaDescriptions(property, `${path}.${name}`, described, depth + 1)
+    }
+  }
+  const items = Array.isArray(schema.items) ? schema.items : [schema.items]
+  for (const item of items) schemaDescriptions(item, `${path}[]`, described, depth + 1)
+}
+
+/** Each parameter's description, by path: a tool's input schema properties' (nested ones too), or a prompt's arguments'. */
 function parameterDescriptions(entity: Entity): Map<string, string> {
   const described = new Map<string, string>()
   const properties = isRecord(entity.data?.inputSchema) ? entity.data.inputSchema.properties : undefined
   if (isRecord(properties)) {
-    for (const [name, schema] of Object.entries(properties)) {
-      const description = isRecord(schema) ? text(schema.description) : undefined
-      if (description) described.set(name, description)
-    }
+    for (const [name, schema] of Object.entries(properties)) schemaDescriptions(schema, name, described)
   }
   if (Array.isArray(entity.data?.arguments)) {
     for (const argument of entity.data.arguments) {
@@ -99,7 +140,9 @@ export function detailChanges(before: Entity, after: Entity): ChangedItem[] {
   const was = parameterDescriptions(before)
   const now = parameterDescriptions(after)
   const kept = parametersOf(after).filter(parameter => parametersOf(before).some(old => old.name === parameter.name))
-  const descriptions = kept.flatMap(({name}) => changedLine(`description:${name}`, `\`${name}\``, was.get(name), now.get(name)))
+  const within = (path: string) => kept.some(({name}) => path === name || path.startsWith(`${name}.`) || path.startsWith(`${name}[]`))
+  const paths = [...new Set([...was.keys(), ...now.keys()])].filter(within)
+  const descriptions = paths.flatMap(path => changedLine(`description:${path}`, `\`${path}\``, was.get(path), now.get(path)))
   const oldInput = residueOf(before, 'inputResidue')
   const newInput = residueOf(after, 'inputResidue')
   const schema = changedLine(

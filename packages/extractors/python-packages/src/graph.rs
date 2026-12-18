@@ -4,6 +4,7 @@
 
 use crate::model::{DEV, Declaration, Dependency, Locked, Lockfile, OPTIONAL};
 use anyhow::{Result, bail};
+use projections_extractor_sdk::redaction::without_credentials;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -77,7 +78,7 @@ impl Builder<'_> {
         let exact: Vec<Target> = copies
             .iter()
             .filter(|i| Some(&self.packages[**i].version) == dependency.version.as_ref())
-            .filter(|i| dependency.source.is_none() || self.packages[**i].source == dependency.source)
+            .filter(|i| self.packages[**i].named_by(dependency))
             .map(|i| Target::Package(*i))
             .collect();
         if exact.is_empty() {
@@ -186,7 +187,9 @@ pub fn graph(projects: &[Project], lockfile: Option<&Lockfile>) -> Result<Graph>
             data["buildBackend"] = json!(backend);
         }
         if let Some(requires) = &project.build_requires {
-            data["buildRequires"] = json!(requires);
+            // Sorted and deduplicated as shown, so a rotated credential never reorders them.
+            let shown: BTreeSet<_> = requires.iter().map(|requirement| without_credentials(requirement)).collect();
+            data["buildRequires"] = json!(shown);
         }
         let mut entity = json!({"id":id,"kind":"project","label":label,"data":data,"confidence":"authoritative"});
         if let Some(manifest) = &project.manifest {
@@ -202,6 +205,8 @@ pub fn graph(projects: &[Project], lockfile: Option<&Lockfile>) -> Result<Graph>
         if !package.version.is_empty() {
             data["version"] = json!(package.version);
         }
+        // Already without credentials (see `Locked::source`); read again, a Git source's `@<commit>` would pass for
+        // user information.
         if let Some(source) = &package.source {
             data["source"] = json!(source);
         }
@@ -219,7 +224,7 @@ pub fn graph(projects: &[Project], lockfile: Option<&Lockfile>) -> Result<Graph>
         let mut relationship =
             json!({"from":from,"to":to,"kind":data["type"],"data":data,"confidence":"authoritative","evidence":evidence});
         if let Some(label) = label {
-            relationship["label"] = json!(label);
+            relationship["label"] = json!(without_credentials(label));
         }
         grouped
             .entry(format!("dependency:{}", json!(parts)))
@@ -352,7 +357,7 @@ fn distinct(id: String, mut group: Vec<(Vec<String>, Value)>) -> Vec<(String, Va
 fn data(kind: &str, dependency: &Dependency) -> Value {
     let mut data = json!({"type":kind});
     if let Some(specifier) = &dependency.specifier {
-        data["version"] = json!(specifier);
+        data["version"] = json!(without_credentials(specifier));
     }
     if !dependency.extras.is_empty() {
         data["extras"] = json!(dependency.extras);

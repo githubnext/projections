@@ -24,6 +24,7 @@ const badgeCategories: readonly (readonly [string, readonly string[]])[] = [
   ['Versions', ['upgraded', 'downgraded', 'changed']],
   ['Planned actions', ['replace', 'redeploy', 'import', 'read', 'blocked']],
   ['Severity', ['breaking']],
+  ['Marks', ['check', 'search', 'x']],
 ]
 
 /** The SDK's categories of the other icons, outline glyphs. */
@@ -69,7 +70,7 @@ const outlineCategories: readonly (readonly [string, readonly string[]])[] = [
 /**
  * The change color each badge is drawn in by the renderers that use it: a change kind's own, a version change and
  * most planned actions modified, an import added, a forgotten resource removed. `breaking` is in the text color: change
- * colors stay reserved for change status. A badge not listed here is drawn modified. The kit draws `replace` gray
+ * colors stay reserved for change status, and so are the marks, which answer a question rather than say a change. A badge not listed here is drawn modified. The kit draws `replace` gray
  * beside any status word, whatever its status.
  */
 const badgeStatuses: Partial<Record<IconName, ChangeClassification>> = {
@@ -81,6 +82,9 @@ const badgeStatuses: Partial<Record<IconName, ChangeClassification>> = {
   import: 'added',
   blocked: 'removed',
   breaking: 'unchanged',
+  check: 'unchanged',
+  search: 'unchanged',
+  x: 'unchanged',
 }
 
 /**

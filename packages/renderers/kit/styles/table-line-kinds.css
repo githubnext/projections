@@ -1,0 +1,34 @@
+/* Each data table row's kind of line, which layers it (src/table-layers.ts, `tableLinePrecedence`). */
+/*
+ * Each row's kind of line (`tableLinePrecedence`): `--pk-table-row-lines`, the layer of the lines it draws (which also
+ * decides whether a column's lines cross them, table-columns.css), and `--pk-table-row-z`, its own layer, the same but
+ * while ringed. These rules share one specificity, so the last that matches decides: an unchanged row's rules, a hued
+ * row (`pk-region` with `data-change`), a row drawn around its changed cells (nesting.css), the heading, a ringed row.
+ */
+.pk .pk-table > :where(.pk-table-row) {
+  --pk-table-row-lines: var(--pk-table-layer-row-rule);
+  --pk-table-row-z: var(--pk-table-row-lines);
+  z-index: var(--pk-table-row-z);
+}
+.pk .pk-table > :where(.pk-table-row.pk-region[data-change]) {
+  --pk-table-row-lines: var(--pk-table-layer-change-hue);
+}
+.pk .pk-table > :where(.pk-table-row.pk-region[data-change]:has([data-change])) {
+  --pk-table-row-lines: var(--pk-table-layer-held-change);
+}
+.pk .pk-table > :where(.pk-table-head) {
+  --pk-table-row-lines: var(--pk-table-layer-heading-rule);
+}
+.pk
+  .pk-table
+  > :where(
+    .pk-table-row:not(.pk-table-head):is(
+        :hover,
+        [data-projections-ring-hover],
+        [data-projections-ring-selected],
+        :focus-visible,
+        :has(:focus-visible)
+      )
+  ) {
+  --pk-table-row-z: var(--pk-table-layer-ring);
+}

@@ -49,6 +49,11 @@ inputs:
       look and with its images and change list first, into the comparison (pr-artifacts/<id>.html) for the artifact
       command to publish. 'true' writes them. Needs a CLI that has --pr-artifact.
     default: 'false'
+  pr-artifact-art:
+    description: >-
+      With pr-artifacts, open each page's source, which GitHub's Code view shows, with the Projections mark drawn in
+      text. 'false' leaves it out (--no-pr-artifact-art); the source still opens on a comment saying what the file is.
+    default: 'true'
   max-width:
     description: >-
       The most each image's width is, in CSS pixels; wider content is scaled down to fit. Empty hugs the content, up
@@ -120,6 +125,7 @@ runs:
         INPUT_HTML: ${{ inputs.html }}
         INPUT_APNG: ${{ inputs.apng }}
         INPUT_PR_ARTIFACTS: ${{ inputs.pr-artifacts }}
+        INPUT_PR_ARTIFACT_ART: ${{ inputs.pr-artifact-art }}
         INPUT_MAX_WIDTH: ${{ inputs.max-width }}
       run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/pull-request/render.mjs"
     - id: upload

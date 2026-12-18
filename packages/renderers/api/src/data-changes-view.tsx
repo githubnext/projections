@@ -6,6 +6,7 @@ import {identifier, type EntityChange} from '@githubnext/projections-renderer-sd
 import {BreakableText, Code, Fact, Facts, Replacement, Text} from '@githubnext/projections-renderer-kit/react'
 import {formatValue} from '@githubnext/projections-renderer-kit'
 import {dataChanges} from './model.js'
+import {showsMethodChange} from './route-pill.js'
 import {isStrings} from './contract-shapes.js'
 import {dataChangeLimit} from './constants.js'
 
@@ -80,11 +81,24 @@ function FieldChange({before, after, code}: {before: string | undefined; after: 
  * path and its old value struck through before the new one, so a change the signature doesn't show (a description, an
  * attribute, a union its parameter's alias names gaining a member) is still visible. Contract fields that can't be shown
  * as values are named in one `contract` fact (`details changed: supertypes`). Its colours follow the row's `emphasis`;
- * an unchanged row (whose values may differ within a volatile tolerance) lists nothing.
+ * an unchanged row (whose values may differ within a volatile tolerance) lists nothing. A route whose method alone
+ * changed (`methods`, shown by its pills) leaves out the field that only says so.
  */
-export function DataChanges({row, emphasis}: {row: EntityChange<Entity>; emphasis: number}) {
+export function DataChanges({
+  row,
+  emphasis,
+  methods,
+}: {
+  row: EntityChange<Entity>
+  emphasis: number
+  methods?: {was?: string | undefined; now?: string | undefined} | undefined
+}) {
   const {before, after, status} = row
-  const changes = useMemo(() => (before && after && status !== 'unchanged' ? dataChanges(before, after) : []), [before, after, status])
+  const {was, now} = methods ?? {}
+  const changes = useMemo(() => {
+    const all = before && after && status !== 'unchanged' ? dataChanges(before, after) : []
+    return was === undefined || now === undefined ? all : all.filter(change => !showsMethodChange(change, was, now))
+  }, [before, after, status, was, now])
   if (!changes.length) return null
   const more = changes.length - dataChangeLimit
   return (

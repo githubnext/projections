@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {dirname, join} from 'node:path'
+import {dirname, join, resolve as resolvePath} from 'node:path'
 import test from 'node:test'
 import {build, createServer} from 'vite'
 import {
@@ -11,6 +11,8 @@ import {
   rendererDevServerPlugin,
   rendererEntryId,
   rendererEntrySource,
+  rendererSourceOptions,
+  parseRendererSource,
 } from '../dist/vite.js'
 import {rendererMetaContentSecurityPolicy} from '../dist/protocol.js'
 
@@ -301,4 +303,101 @@ test('the development server serves the generated entry, and makes a mounting en
   } finally {
     rmSync(root, {recursive: true, force: true})
   }
+})
+
+test("a renderer's source renderer.json declares its build as data, and the build leaves the build fields out", async () => {
+  // No framework at all: classic JSX with the renderer's own factory, a stylesheet it doesn't import, and runtime "sdk".
+  const root = stubRenderer({
+    'renderer/renderer.json': JSON.stringify({
+      format: 'projections.renderer',
+      version: 0,
+      name: 'outline',
+      title: 'Outline',
+      handles: [],
+      comparisonModes: ['side-by-side'],
+      runtime: 'sdk',
+      entry: 'src/main.jsx',
+      jsx: {factory: 'h', fragment: 'Fragment'},
+      styles: ['src/outline.css'],
+    }),
+    'renderer/src/outline.css': '.outline { color: rebeccapurple }\n',
+    'renderer/src/main.jsx': [
+      'const Fragment = Symbol("fragment")',
+      'function h(tag, props, ...children) { return {tag, props, children} }',
+      'globalThis.drawn = <><div class="outline">Payments</div></>',
+      '',
+    ].join('\n'),
+  })
+  try {
+    const config = rendererConfig({source: join(root, 'renderer/renderer.json')})
+    await build({...config, root: join(root, 'renderer'), configFile: false, logLevel: 'silent'})
+    const html = readFileSync(join(root, 'renderer/dist/index.html'), 'utf8')
+    assert.match(html, /\.outline\s*\{\s*color:\s*(?:#639|rebeccapurple)/u, 'the declared stylesheet is inlined')
+    // eslint-disable-next-line no-new-func -- Runs the built bundle's script, as the renderer document would.
+    new Function(html.slice(html.lastIndexOf('<script>') + '<script>'.length, html.lastIndexOf('</script>')))()
+    assert.equal(globalThis.drawn.children[0].tag, 'div', 'JSX compiled with the declared factory')
+    assert.deepEqual(JSON.parse(readFileSync(join(root, 'renderer/dist/renderer.json'), 'utf8')), {
+      format: 'projections.renderer',
+      version: 0,
+      name: 'outline',
+      title: 'Outline',
+      handles: [],
+      comparisonModes: ['side-by-side'],
+    })
+  } finally {
+    delete globalThis.drawn
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test("a source's view maps to the same build options as code, paths from the source's own directory", () => {
+  const options = rendererSourceOptions(
+    {
+      format: 'projections.renderer',
+      version: 0,
+      name: 'flags',
+      title: 'Flags',
+      handles: [],
+      runtime: 'react',
+      view: 'src/view.tsx',
+      jsx: {importSource: 'react'},
+      capabilities: {changeHighlighting: 'none', drawsRelationships: true},
+    },
+    '/repo/renderer/renderer.json',
+    'out',
+  )
+  assert.deepEqual(options, {
+    view: resolvePath('/repo/renderer/src/view.tsx').replaceAll('\\', '/'),
+    name: 'flags',
+    title: 'Flags',
+    handles: [],
+    changeHighlighting: 'none',
+    capabilities: {drawsRelationships: true},
+    jsx: {importSource: 'react'},
+    outDir: 'out',
+  })
+  assert.deepEqual(rendererConfig(options).esbuild, {jsx: 'automatic', jsxImportSource: 'react'})
+})
+
+test('a renderer source is checked strictly, naming its first problem', () => {
+  const base = {format: 'projections.renderer', version: 0, name: 'flags', title: 'Flags', handles: []}
+  const valid = parseRendererSource({...base, runtime: 'none', entry: 'src/main.ts'})
+  assert.deepEqual(valid, {...base, runtime: 'none', entry: 'src/main.ts'})
+  const problems = [
+    [{...base, entry: 'src/main.ts'}, /runtime must be one of "react", "sdk", "none"/u],
+    [{...base, runtime: 'vue', entry: 'src/main.ts'}, /runtime must be one of/u],
+    [{...base, runtime: 'sdk'}, /exactly one of view/u],
+    [{...base, runtime: 'react', view: 'src/view.tsx', entry: 'src/main.ts'}, /exactly one of view/u],
+    [{...base, runtime: 'sdk', view: 'src/view.tsx'}, /needs runtime "react"/u],
+    [{...base, runtime: 'sdk', entry: '../outside.ts'}, /entry must be a path inside the package/u],
+    [{...base, runtime: 'sdk', entry: '/abs.ts'}, /inside the package/u],
+    [{...base, runtime: 'sdk', entry: 'src/main.ts', capabilities: {hover: true}}, /an entry declares its own/u],
+    [{...base, runtime: 'react', view: 'v.tsx', capabilities: {controls: []}}, /may declare changeHighlighting/u],
+    [{...base, runtime: 'sdk', entry: 'main.ts', jsx: {importSource: 'preact', factory: 'h'}}, /jsx must be/u],
+    [{...base, runtime: 'sdk', entry: 'main.ts', styles: ['a.css', 'a.css']}, /distinct/u],
+    [{...base, runtime: 'sdk', entry: 'main.ts', styles: ['..\\a.css']}, /stylesheet paths inside the package/u],
+    [{...base, runtime: 'sdk', entry: 'main.ts', kit: 'x'}, /unknown fields/u],
+    [JSON.parse(`{${JSON.stringify(base).slice(1, -1)}, "runtime": "sdk", "entry": "main.ts", "__proto__": {"x": 1}}`), /unknown fields/u],
+  ]
+  for (const [source, problem] of problems) assert.throws(() => parseRendererSource(source), problem, JSON.stringify(source))
 })

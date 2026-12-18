@@ -1043,7 +1043,7 @@ for (const colorMode of ['light', 'dark'] as const) {
         await expect(sink.locator('.node-kind')).toHaveCSS('text-decoration-line', 'none')
         await expect(sink.locator('.node-label')).toHaveCSS('text-decoration-line', 'line-through')
         const lost = renderer.frame.locator('.node-disc[data-change="removed"]').first()
-        await expect(lost.locator(':scope > circle')).not.toHaveCSS('stroke-dasharray', 'none')
+        await expect(lost.locator(':scope > .pk-svg-chip-edge')).not.toHaveCSS('stroke-dasharray', 'none')
       }
     }
   })
@@ -1184,7 +1184,9 @@ test("a label its card holds stays on one line in the diff when another card's m
       options: {reaches: true, metrics},
     })
     const route = renderer.frame.locator('.graph-node[data-entity-id="route:GET /api/forecast"]')
-    await expect(route.locator('.node-label')).toHaveText(label)
+    // The route's method is its pill (`SvgHttpMethod`), its path the label's text.
+    await expect(route.locator('.pk-svg-http-verb')).toHaveText('GET')
+    await expect(route.locator('.node-label')).toHaveText(label.slice('GET '.length))
     // One line however it is drawn (a diff card's line per element, a playback label's wrapped lines as tspans): the
     // label's text spans the height of one line, in card units, well under two lines apart (16).
     const height = await route.evaluate(card => {
@@ -1314,7 +1316,7 @@ test("a request flow's card facts say what runs a component and what it reaches,
   })
   expect(Math.abs(bottomGap)).toBeLessThan(1)
   const padding = await middleware.evaluate(node => {
-    const disc = node.querySelector('.node-disc circle')
+    const disc = node.querySelector('.node-disc > .pk-svg-chip-fill')
     const surface = node.querySelector('.node-surface')
     if (!disc || !surface) throw new Error('Missing last fact or card')
     return (surface.getBoundingClientRect().bottom - disc.getBoundingClientRect().bottom) / disc.getBoundingClientRect().height

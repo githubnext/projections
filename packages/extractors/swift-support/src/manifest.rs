@@ -7,6 +7,9 @@ pub mod dump;
 mod requirement;
 pub mod statics;
 
+use projections_extractor_sdk::redaction::url_without_credentials;
+use std::borrow::Cow;
+
 pub use requirement::Requirement;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,6 +37,10 @@ pub struct Dependency {
     /// SwiftPM's package identity: the last component of its URL or path
     /// without `.git`, or its registry ID, lowercased.
     pub identity: String,
+    /// The identity SwiftPM itself gives it when that differs from `identity`, one it takes from its location's
+    /// credentials (`https://token@host`): only to find the package a target's dependency names by it, never written
+    /// out.
+    pub alias: Option<String>,
     /// The name an old manifest gives it (`.package(name:url:…)`).
     pub name: Option<String>,
     pub source: Source,
@@ -94,9 +101,39 @@ impl Condition {
 
 /// SwiftPM's identity for a package at `location`, a URL or a path.
 pub fn identity(location: &str) -> String {
+    // A URL with no path (`https://token@host`) would otherwise name the package by its credentials.
+    as_written(&url_without_credentials(location))
+}
+
+/// The identity SwiftPM gives the package at `location` when it differs from [`identity`]'s: one it takes from the
+/// location's credentials, a target may name the package by. `None` when they agree.
+pub fn identity_alias(location: &str) -> Option<String> {
+    let written = as_written(location);
+    (written != identity(location)).then_some(written)
+}
+
+/// The last component of `location`, a URL or path, without `.git`, lowercased; for a URL with no path, its whole
+/// authority (`host:8443`), as SwiftPM takes it, so packages on different hosts never share an identity by their port.
+/// Like SwiftPM's, it keeps a query or fragment, so it matches the identity `Package.resolved` records.
+fn as_written(location: &str) -> String {
     let trimmed = location.trim_end_matches('/');
-    let last = trimmed.rsplit(['/', '\\', ':']).next().unwrap_or(trimmed);
+    let authority = trimmed.split_once("://").map(|(_, rest)| rest);
+    let last = match authority {
+        Some(authority) if !authority.contains(['/', '\\']) => authority,
+        _ => trimmed.rsplit(['/', '\\', ':']).next().unwrap_or(trimmed),
+    };
     last.strip_suffix(".git").unwrap_or(last).to_lowercase()
+}
+
+/// The identity of the package at `location` that SwiftPM `supplied` (in `dump-package` output or a version 2 or 3
+/// `Package.resolved`), unless `location` has credentials: then [`identity`]'s, from the location without them, since
+/// SwiftPM can name a URL with no path (`https://token@host`) by its credentials. For a location with a path, that is
+/// SwiftPM's own identity.
+pub fn supplied_identity(supplied: &str, location: &str) -> String {
+    match url_without_credentials(location) {
+        Cow::Borrowed(_) => supplied.to_owned(),
+        Cow::Owned(_) => identity(location),
+    }
 }
 
 /// Why a manifest can't be read without running it.

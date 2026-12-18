@@ -52,5 +52,13 @@ export const oneLineFactor = 1.5
 
 // mcp-fields.ts
 
-/** The deepest an MCP input schema's nested descriptions are read: past it, a cyclic or generated schema says nothing more. */
+/** The deepest an MCP schema's nested descriptions are read: past it, a cyclic or generated schema says nothing more. */
 export const maxSchemaDepth = 16
+
+// route-pill.ts
+
+/**
+ * The `data` fields that hold a route's methods (Rails', Phoenix's and Laravel's `verbs`, OpenAPI's `method`): only
+ * these say again the method change its pills show, however another field's values read.
+ */
+export const routeMethodFields: ReadonlySet<string> = new Set(['verbs', 'method'])

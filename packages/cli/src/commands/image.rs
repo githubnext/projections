@@ -151,6 +151,10 @@ pub struct Png {
     /// the text summary, wherever its scripts can't run. It leaves custom renderers out
     #[arg(long, value_name = "FILE", conflicts_with = "playback")]
     pub pr_artifact: Option<PathBuf>,
+    /// Leave the Projections mark, drawn in text, out of the top of the --pr-artifact page's opening comment, which
+    /// GitHub's Code view shows first; the comment still says what the file is
+    #[arg(long, requires = "pr_artifact")]
+    pub no_pr_artifact_art: bool,
     /// Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, to a new animated PNG FILE that loops forever and shows each frame for its duration; a hold is one frame. Browsers and GitHub play it; a viewer without animated PNG support shows its first frame
     #[arg(long, value_name = "FILE", conflicts_with_all = ["progress", "side"])]
     pub apng: Option<PathBuf>,
@@ -323,7 +327,11 @@ pub(super) async fn draw_with(
         let pictures = stills::pr_artifact_pictures(png, &document, runner, source, override_revision.clone(), cancel.clone()).await;
         export_html(
             path,
-            export(html_export::Target::PrArtifact(html_export::PrArtifact::of(&exported, pictures))),
+            export(html_export::Target::PrArtifact(html_export::PrArtifact::of(
+                &exported,
+                pictures,
+                !png.no_pr_artifact_art,
+            ))),
         )?;
     }
     if png.png.is_none() && !png.plays() {

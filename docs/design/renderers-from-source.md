@@ -349,6 +349,92 @@ fallback if it fails the bar. The bar: every built-in renderer and the
 renderer harness unchanged; the CLI grows by less than an agreed size; a small
 renderer builds in well under a second cold.
 
+#### Bundler spike: Rolldown
+
+Measured on 2026-12-17 with Rolldown 1.5.1's Rust crates in a small standalone
+program (no plugins, IIFE output, minified, `NODE_ENV` defined as `production`),
+on an Apple-silicon Mac, against renderers in this repository:
+
+| Renderer                                             | What the build holds                       | Output | Time                |
+| ---------------------------------------------------- | ------------------------------------------ | ------ | ------------------- |
+| `examples/renderers/minimal`, `runtime: "none"`      | Its code and the SDK                       | 276 KB | 220 ms (3.2 s cold) |
+| `examples/renderers/minimal`, `runtime: "sdk"`       | Its code only; the SDK external            | 3.8 KB | 5 ms                |
+| `self-code-breakdown`'s renderer, `runtime: "react"` | Its code only; React, kit and SDK external | 9.1 KB | 9 ms                |
+| `self-code-breakdown`'s renderer, `runtime: "none"`  | Everything                                 | Fails  |                     |
+
+What it says:
+
+- **The shared runtime does what it promises.** A kit renderer's own build is
+  kilobytes and takes milliseconds; the self-contained minimal build matches
+  Vite's (274 KB).
+- **CSS needs its own path.** Rolldown has removed CSS bundling
+  ([rolldown#4271](https://github.com/rolldown/rolldown/issues/4271)). The spike
+  kept stylesheets out of the JavaScript graph; the CLI collects the stylesheets
+  the graph imports and bundles them with
+  [Lightning CSS](https://lightningcss.dev), as the fallback row of the table
+  above already planned.
+- **`?raw` needs a loader.** The kit inlines ELK's worker as text
+  (`elkjs/lib/elk-worker.min.js?raw`), so a `none` build that bundles the kit
+  needs a small load hook for `?raw` imports. `sdk` and `react` builds don't
+  meet it, since the kit is in the runtime.
+- **Binary size, linked into the CLI.** Built with the CLI's release profile
+  (fat LTO, one codegen unit, stripped) from the same commit, with and without a
+  reachable Rolldown build, and without embedded assets: 22.1 MB without it,
+  32.2 MB with it, so Rolldown adds 10.0 MB. The shipped macOS arm64 binary
+  (0.8.0) is 48.2 MB, so it would be about 58 MB (+21%). Compressed with `xz` as
+  releases are, it adds 2.9 MB (6.4 MB to 9.3 MB for the code), taking the 9.6
+  MB download to about 12.4 MB (+30%). That's the main cost to weigh before
+  adopting it.
+- **Toolchain.** Rolldown 1.5.1's Oxc crates need rustc 1.98, newer than the
+  pinned 1.97.1; the spike built with 1.99.1.
+
+#### Rolldown or Oxc and Lightning CSS, side by side
+
+Measured on 2026-12-17, each linked into the CLI the same way: its release
+profile (fat LTO, one codegen unit, stripped), the same commit (`98286d02`),
+rustc 1.99.1, no embedded assets, with reachable calls so the linker keeps them.
+Rolldown no longer bundles CSS, so the fair comparison is Rolldown and Lightning
+CSS against Oxc and Lightning CSS; Rolldown alone is shown too. The Oxc build
+resolves imports with `oxc_resolver`, transforms (TypeScript, JSX) and minifies
+each module with Oxc, and bundles stylesheets with Lightning CSS.
+
+|                                                  | CLI without either | Rolldown 1.5.1 and Lightning CSS                    | Oxc 0.163 and Lightning CSS                    | Rolldown 1.5.1 alone |
+| ------------------------------------------------ | ------------------ | --------------------------------------------------- | ---------------------------------------------- | -------------------- |
+| Binary                                           | 22.1 MB            | 34.8 MB (+12.6 MB)                                  | 27.6 MB (+5.5 MB)                              | 32.2 MB (+10.0 MB)   |
+| Compressed with `xz`, as releases are            | 6.4 MB             | 9.9 MB (+3.4 MB)                                    | 7.9 MB (+1.5 MB)                               | 9.3 MB (+2.9 MB)     |
+| The shipped macOS arm64 binary (48.2 MB) becomes |                    | about 61 MB (+26%)                                  | about 54 MB (+11%)                             | about 58 MB (+21%)   |
+| Its 9.6 MB download becomes                      |                    | about 13.0 MB (+36%)                                | about 11.1 MB (+15%)                           | about 12.4 MB (+30%) |
+| CLI release build                                | 4.6 min            | 8.5 min                                             | 7.5 min                                        | 7.1 min              |
+| CSS                                              | –                  | Bundled and minified                                | Bundled and minified                           | Not bundled          |
+| Linking modules into one program                 | –                  | Yes: scope hoisting, tree shaking, CommonJS interop | No: per-module output only; the linker is ours | Yes                  |
+| Builds on the pinned rustc 1.97.1                | Yes                | 1.5.1 no (needs 1.98); 1.3.2 yes, see below         | 0.163 no (needs 1.98); 0.158 yes               | As the first column  |
+
+Rolldown 1.3.2 (on Oxc 0.158) builds on rustc 1.97.1, with one pin:
+`oxc_resolver` at 11.24.3, because 11.25.0 added fields that `rolldown_resolver`
+1.3.2 doesn't set, and Cargo picks 11.25.0 by default. It was only built, not
+run on renderers. Rolldown's crates make no semver promise, so pins like this
+one come with it.
+
+What the runtime case needs from each. With the SDK, kit and React supplied as
+runtimes, a renderer's own build is a handful of its own modules plus any
+third-party packages it imports. On the same two renderers:
+
+- **Rolldown** links them into one IIFE: 3.8 KB in 5 ms (`minimal`, `sdk`) and
+  9.1 KB in 9 ms (`self-code-breakdown`, `react`), ready to run.
+- **Oxc and Lightning CSS** resolve, transform and minify those modules (5.5 KB
+  in 5 ms and 3.5 KB in 2 ms, unlinked) and bundle the CSS (2.7 KB and 1.3 KB).
+  Turning modules into one runnable program needs a linker of our own: a module
+  registry that rewrites each module's imports and exports, with the runtimes'
+  exports as globals. For the renderer's own ES modules that's small. It grows
+  with third-party packages: CommonJS interop, and tree shaking (the unlinked,
+  self-contained `minimal` sums to 428 KB of modules, against Rolldown's
+  tree-shaken 276 KB).
+
+So the trade is about 7.1 MB of binary (1.9 MB of download) against owning a
+linker. If renderers mostly import only what the runtimes supply, Oxc's
+per-module path and a small linker cover them; renderers with their own
+CommonJS-heavy packages are where Rolldown earns its size.
+
 ### Third-party packages and workspaces
 
 Imports the declared runtime supplies resolve to it, and need nothing installed.
@@ -621,10 +707,11 @@ readers before the producer.
   renderer bundles is inside its build, not a runtime.
 - `manifest` is the built `renderer.json`, so a consumer can check `accepts` and
   comparison modes without loading code.
-- Limits join the `writer` profile: a build, a runtime and a prebuilt document
-  each up to a per-file cap (proposed 4 MiB, 4 MiB and 8 MiB), counted once
-  toward `files` and `totalBytes`. A destination that accepts less says so in
-  its profile, which the Action's `artifact-profile` input already checks.
+- Limits join the `writer` profile (decided; see [Limits](#limits-decided)): a
+  build up to 4 MiB, a runtime up to 2 MiB and a prebuilt document up to 8 MiB,
+  each distinct file counted once toward `files` and `totalBytes`. A destination
+  that accepts less says so in its profile, which the Action's
+  `artifact-profile` input already checks.
 
 ### Consumers: the base push run supplies the renderer
 
@@ -746,10 +833,23 @@ the renderer:
   `check` says so before CI does.
 - **16 MiB.** The runtimes and build are gzipped and base64'd as the page's
   other parts are. The [size spike](#size-spike-pull-request-artifact-pages)
-  below shows a custom renderer adds 0.15 to 0.41 MB to today's pages, which are
-  3.7 to 4.5 MB, so the limit leaves room. If a page would still exceed it with
-  the renderer, compare writes it with the built-in renderer and says why,
-  rather than skipping the projection.
+  below put real custom bundles into real pages: with one, a page is 8.0 to 9.8
+  MB, about half the limit, because it carries every built-in renderer too. The
+  encoded page's size is what decides: if a page would exceed the limit with the
+  renderer, compare writes it with the built-in renderer, rather than skipping
+  the projection, and the page says so in its info banner, since the reader is
+  looking at a degraded result. The banner names the renderer and gives its size
+  against the limit, and says what to do, for example: "Drawn with the built-in
+  graph renderer: with the custom renderer Service map (5.2 MiB), this page
+  would be 17.1 MiB, over GitHub's 16 MiB limit for an artifact. Keep the
+  renderer's build under 4 MiB, or view this comparison locally with
+  `projections compare --trust`." The comment's images say the same in one line.
+  Nothing else about the renderer goes in the banner: a page drawn with the
+  custom renderer as expected shows only its usual label.
+- **Embedded as `srcdoc`.** The `--html` page loads a custom renderer from a
+  `blob:` URL (`mountExport`, `packages/host/inspector/src/export/page.ts`),
+  which GitHub's preview blocks, so on a `--pr-artifact` page the custom
+  renderer goes into a `srcdoc` frame, as the built-ins do.
 - **Notices.** The page's notices gain the build's own, as `--html` does for a
   custom renderer today (`packages/cli/src/html_export.rs`, `notices`).
 
@@ -759,46 +859,77 @@ in the pull request's run.
 
 #### Size spike: pull request artifact pages
 
-Measured on 2026-12-17 from this repository's own pull request workflow (run
-50167752242, the `--pr-artifact` pages for `self-code-breakdown` and
-`self-topology`) and the two committed custom bundles we have. "Packed" is how
-the page holds a part: gzipped at the best level, then base64.
+Measured on 2026-12-17. The pages are the two `--pr-artifact` pages from this
+repository's own pull request workflow (run 50167752242), for
+`self-code-breakdown` and `self-topology`. A page with a custom renderer carries
+every built-in renderer, not only the one for the schema, because a custom
+renderer may ask for any of them (`requestDocument`; `needed` in
+`packages/cli/src/html_export.rs`). So each page was rebuilt the way the CLI's
+export builds one with a custom renderer: the renderer catalog and documents,
+and the notices, taken from the 0.8.0 CLI's own `--html` export of
+`self-code-breakdown`'s comparison with its custom renderer, and each custom
+bundle's `index.html` gzipped at the best level and base64'd into the page
+(`custom`), its notices appended. "Packed" is that encoding.
 
-| Part of a page                                  | `self-code-breakdown` | `self-topology`       |
-| ----------------------------------------------- | --------------------- | --------------------- |
-| Whole page                                      | 3.73 MB               | 4.47 MB               |
-| Page script (`export/page.js`, inline)          | 1.73 MB               | 1.73 MB               |
-| Engine as JavaScript, packed (1.45 MB raw)      | 0.54 MB               | 0.54 MB               |
-| Built-in `graph` renderer, packed (2.66 MB raw) | 1.15 MB               | 1.15 MB               |
-| Other page scripts, stylesheet and notices      | 0.28 MB               | 0.28 MB               |
-| The comparison, packed                          | 0.02 MB (0.12 MB raw) | 0.11 MB (1.05 MB raw) |
-| Stills (two PNGs)                               | none                  | 0.66 MB               |
+What every page holds whatever it draws:
 
-| Custom bundle (committed today, self-contained)      | Raw     | Packed  |
-| ---------------------------------------------------- | ------- | ------- |
-| `self-code-breakdown`'s renderer (kit, React, graph) | 0.84 MB | 0.41 MB |
-| A small demo request-flow renderer (kit, React)      | 0.37 MB | 0.15 MB |
+| Part                                                             | Size    |
+| ---------------------------------------------------------------- | ------- |
+| Page script (`export/page.js`, inline)                           | 1.73 MB |
+| Engine as JavaScript, packed (1.45 MB raw)                       | 0.54 MB |
+| Other page scripts, stylesheet and notices                       | 0.28 MB |
+| Built-in renderers: only the schema's `graph` (2.66 MB raw)      | 1.15 MB |
+| Built-in renderers: all 11, with a custom renderer (11.1 MB raw) | 5.32 MB |
+
+So a page is 3.70 MB before its content with built-ins only, and 7.87 MB with a
+custom renderer. Today, `self-code-breakdown`'s page is 3.73 MB (22.2% of
+GitHub's 16 MiB, 16,777,216 bytes) and `self-topology`'s, with a 1.05 MB
+comparison and two stills, 4.47 MB (26.6%).
+
+With each custom bundle:
+
+| Custom bundle                                                       | Raw     | Packed  | `self-code-breakdown` page | `self-topology` page |
+| ------------------------------------------------------------------- | ------- | ------- | -------------------------- | -------------------- |
+| `examples/renderers/minimal`, plain DOM on the SDK, built today     | 0.27 MB | 0.10 MB | 8.01 MB (47.7%)            | 8.75 MB (52.1%)      |
+| A demo request-flow renderer (kit, React), committed                | 0.37 MB | 0.15 MB | 8.05 MB (48.0%)            | 8.79 MB (52.4%)      |
+| `self-code-breakdown`'s own renderer (kit, React, graph), committed | 0.84 MB | 0.41 MB | 8.31 MB (49.5%)            | 9.05 MB (53.9%)      |
+| The built-in `graph` renderer, as a heavy stand-in                  | 2.66 MB | 1.15 MB | 9.05 MB (54.0%)            | 9.79 MB (58.4%)      |
 
 What it says:
 
-- **Custom renderers fit.** A page keeps the built-in renderer for its schema
-  (the fallback the switch needs) and adds the custom one, so
-  `self-code-breakdown`'s page would grow from 3.73 MB to about 4.14 MB: a
-  quarter of GitHub's 16 MiB (16,777,216 bytes). Splitting the bundle into a
-  runtime and a build doesn't change this much for a page, which holds both; it
-  matters for what's committed, cached and stored in artifacts.
-- **The fixed part is about 3.6 MB.** The page script, the engine and one
-  built-in renderer are most of every page. That leaves about 12 MB for the
-  comparison, the stills and a custom renderer. Comparisons pack about tenfold
-  (1.05 MB to 0.11 MB), so a comparison of roughly 100 MB raw would still fit
-  beside a custom renderer.
-- **The proposed caps hold.** A 4 MiB raw build, three times the largest custom
-  bundle measured and larger than the biggest built-in renderer, packs to about
-  1.5 to 2 MB. The page check that already enforces the limit, falling back to
-  the built-in renderer rather than dropping the page, covers the rest.
-- **Built-ins are the bigger lever.** The built-in `graph` renderer alone is
-  2.66 MB raw. Moving built-ins onto the shared runtime (phase 5) would shrink
-  every page more than custom renderers grow them.
+- **Custom renderers fit, with about half the page left.** The real case,
+  `self-code-breakdown`'s page with its own renderer, is 8.31 MB. Even the heavy
+  stand-in leaves 7 MB for the comparison and stills.
+- **The built-ins a custom renderer brings are most of the growth.** They add
+  4.17 MB to every such page; the custom bundle adds 0.10 to 1.15 MB. On a pull
+  request artifact page, carrying only the built-in for the schema (the switch's
+  fallback) plus any a custom renderer declares it nests would give that back.
+  That's a manifest addition to design with the implementation (proposed, not
+  decided); until then the page carries them all.
+- **Packing ratios are samples, not bounds.** These bundles packed to 0.37 to
+  0.49 of their raw size, but inline images and fonts compress much less, and
+  base64 alone is 1.33 times raw. So no per-file limit guarantees a page fits:
+  compare measures the encoded page, and that check decides.
+- **Built-ins are the bigger lever.** The built-ins are 11.1 MB raw; moving them
+  onto the shared runtime (phase 5) would shrink every page more than custom
+  renderers grow them.
+
+#### Limits (decided)
+
+Decided on 2026-12-17 from the spike above. The per-file limits bound what a
+build, runtime or bundle may hold; they're guards, not a promise that a page
+fits. What decides whether a page carries the custom renderer is its encoded
+size against GitHub's limit, measured when compare writes it.
+
+| What                                                | Limit                                 | Why                                                                                                                                                               |
+| --------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A source renderer's build (its module and CSS, raw) | 4 MiB                                 | 5 times the largest real custom bundle and 1.5 times the largest built-in renderer                                                                                |
+| Each shared runtime (raw)                           | 2 MiB                                 | A whole SDK-only renderer is 0.27 MB and a React kit renderer 0.84 MB, runtime included. It's Projections' own code, so the limit guards against a broken release |
+| A prebuilt, self-contained bundle (`{bundle}`, raw) | 8 MiB                                 | Room for a bundle with its own framework and assets; at the sampled ratios about 4 MB packed, though only the page check is authoritative                         |
+| A pull request artifact page                        | GitHub's 16 MiB, unchanged            | Compare measures the encoded page with the custom renderer; over the limit, it draws with the built-in renderer and says so in the banner                         |
+| An artifact (`writer` profile)                      | The existing `files` and `totalBytes` | Each distinct build, runtime and prebuilt document counts once                                                                                                    |
+
+These are the package's constants, with a comment each, when they're built.
 
 ### Fork pull requests
 
@@ -1026,7 +1157,11 @@ The project's owner settled these on 2026-12-16, except where marked.
 
 ## Still open
 
-1. **The limits** for builds, runtimes and prebuilt documents. The
-   [size spike](#size-spike-pull-request-artifact-pages) supports the proposed 4
-   MiB, 4 MiB and 8 MiB caps for the Artifacts tab; the bundler spike confirms
-   them for builds.
+1. **Rolldown or Oxc and Lightning CSS.** Linked into the CLI, Rolldown and
+   Lightning CSS add 12.6 MB (+26%) to the binary and 3.4 MB (+36%) to the
+   download; Oxc and Lightning CSS add 5.5 MB (+11%) and 1.5 MB (+15%) but leave
+   linking to us
+   ([side by side](#rolldown-or-oxc-and-lightning-css-side-by-side)).
+2. **The toolchain.** Rolldown 1.5.1 and Oxc 0.163 need rustc 1.98 or later;
+   Rolldown 1.3.2 (with `oxc_resolver` pinned) and Oxc 0.158 build on the pinned
+   1.97.1.

@@ -167,6 +167,18 @@
   align-items: center;
   height: round(up, 1lh, 1px);
 }
+/*
+ * In the diff, a route's pill shows its own change (`data-route-change`, its hue through `data-change-hue`) as the row's
+ * other changed values do: the change region's fill and edge (`--pk-region-fill`, `--pk-region-edge`), as the signature
+ * beside it draws them while highlighting is on. A removed route's method is struck through.
+ */
+[data-highlighting='on'] .api-declaration-head .api-route-method[data-route-change] .pk-http-verb {
+  --pk-verb-fill: var(--pk-region-fill);
+  border-color: var(--pk-region-edge);
+}
+.api-declaration-head .api-route-method[data-route-change='removed'] .pk-http-verb-text {
+  text-decoration: line-through;
+}
 /* A renamed declaration's previous label gives up its room (down to a letter and the arrow) before the current name does. */
 .api-declaration-head .api-previous-label {
   display: flex;

@@ -3,6 +3,7 @@
 
 use crate::manifest::{Requirement, requirements};
 use anyhow::{Context as _, Result, bail};
+use projections_extractor_sdk::redaction::url_without_credentials;
 use projections_extractor_sdk::{KeyLines, json_pointer, parse_json, without_bom};
 use serde_json::{Value, json};
 
@@ -73,7 +74,7 @@ impl Lockfile {
                     source: ["source", "dist"]
                         .iter()
                         .find_map(|field| package[field]["url"].as_str().filter(|_| path.is_none()))
-                        .map(str::to_owned),
+                        .map(|url| url_without_credentials(url).into_owned()),
                     reference: ["source", "dist"]
                         .iter()
                         .find_map(|field| package[field]["reference"].as_str().filter(|reference| !reference.is_empty()))
@@ -137,5 +138,22 @@ mod tests {
         );
         assert!(!monolog.dev && phpunit.dev);
         assert_eq!(phpunit.reference, None);
+    }
+
+    #[test]
+    fn a_source_loses_its_credentials() {
+        let lockfile = Lockfile::parse(
+            "composer.lock",
+            r#"{"packages": [
+  {"name": "acme/a", "version": "1.0.0", "source": {"type": "git", "url": "https://token:canary-composer@git.example.test/a.git"}},
+  {"name": "acme/b", "version": "1.0.0", "dist": {"type": "zip", "url": "https://canary-composer@repo.example.test/b.zip"}}
+]}"#,
+        )
+        .unwrap();
+        let sources: Vec<_> = lockfile.packages.iter().map(|package| package.source.as_deref()).collect();
+        assert_eq!(
+            sources,
+            [Some("https://git.example.test/a.git"), Some("https://repo.example.test/b.zip")]
+        );
     }
 }

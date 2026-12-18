@@ -153,6 +153,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     props.detail,
     props.metrics,
     props.prose,
+    props.method,
     props.describeStatus,
     props.synthetic,
     props.syntheticAction,
@@ -169,7 +170,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   const sized = useMemo(() => model.entities.filter(row => !compact.has(row.id)), [model, compact])
   const cards = useMemo(() => {
     if (!diff) return undefined
-    const {kindLine, kindLabel, detail, prose, describeStatus} = text.props
+    const {kindLine, kindLabel, detail, prose, method, describeStatus} = text.props
     const card = (row: EntityChange<Entity>, width?: number) => {
       const entity = (row.after ?? row.before)!
       return diffCardText({
@@ -180,6 +181,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
         detail,
         metrics: text.props.metrics,
         prose: prose?.(entity) ?? false,
+        method,
         labelLines: text.props.labelLines,
         fields: fields?.get(row.id),
         status: describeStatus?.(statusNode(row)) ?? statusParts(row),
@@ -198,9 +200,21 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   const widths = useMemo(() => {
     const own = [...compact].map(([id, card]) => [id, card.width] as const)
     if (cards) return new Map([...fanInWidths(model, new Map([...cards].map(([id, card]) => [id, card.width])), orientation), ...own])
-    const {kindLine, kindLabel, detail, prose, describeStatus} = text.props
+    const {kindLine, kindLabel, detail, prose, method, describeStatus} = text.props
     const status = describeStatus && ((row: EntityChange<Entity>) => describeStatus(statusNode(row)))
-    const rowText = {kindLine, kindLabel, detail, metrics: text.props.metrics, prose, icon, status, comparing, textScale, labelLines}
+    const rowText = {
+      kindLine,
+      kindLabel,
+      detail,
+      metrics: text.props.metrics,
+      prose,
+      method,
+      icon,
+      status,
+      comparing,
+      textScale,
+      labelLines,
+    }
     const width = Math.max(
       badgeWidth,
       cardWidthRange.min,

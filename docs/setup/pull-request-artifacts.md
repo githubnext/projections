@@ -101,7 +101,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       actions: read # the runs and their artifacts
-      contents: read # historical merges and v0/v1 custom comparators
+      contents: read # the merge commit, historical merges and v0/v1 custom comparators
       pull-requests: read # the pull request and its current merge
     outputs:
       skip: ${{ steps.compare.outputs.skip }}

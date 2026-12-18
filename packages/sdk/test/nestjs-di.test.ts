@@ -48,7 +48,7 @@ const request = {
   capabilities: {trusted: true, network: false},
 } as const
 
-const context = (trusted = true, inputs: Record<string, string> = {}): ExtractorContext => {
+const extractorContext = (trusted = true, inputs: Record<string, string> = {}): ExtractorContext => {
   const input = structuredClone(request)
   return {
     extractor: 'nestjs-di',
@@ -62,7 +62,7 @@ const context = (trusted = true, inputs: Record<string, string> = {}): Extractor
   }
 }
 
-const extractWith = async (pipeline: Pipeline<Analysis>) => run(await analyze(context()), pipeline)
+const extractWith = async (pipeline: Pipeline<Analysis>) => run(await analyze(extractorContext()), pipeline)
 
 test('the shop convention adds its queues and keeps every item of the built-in', async () => {
   const {builtIn, extraction, added} = await compose({
@@ -112,15 +112,15 @@ test('the default composition names its stages, and extensions keep to their own
 })
 
 test('loading the application needs a trusted run, checked before its inputs', async () => {
-  await assert.rejects(analyze(context(false)), /pass --trust/u)
-  await assert.rejects(analyze(context(false, {include: 'some'})), /pass --trust/u)
-  await assert.rejects(extract(context(false, {include: 'some'})), /pass --trust/u)
-  await assert.rejects(extract(context(true, {include: 'some'})), /inputs\.include must be "application" or "all"/u)
+  await assert.rejects(analyze(extractorContext(false)), /pass --trust/u)
+  await assert.rejects(analyze(extractorContext(false, {include: 'some'})), /pass --trust/u)
+  await assert.rejects(extract(extractorContext(false, {include: 'some'})), /pass --trust/u)
+  await assert.rejects(extract(extractorContext(true, {include: 'some'})), /inputs\.include must be "application" or "all"/u)
 })
 
 test("extract runs the stages while the application is loaded, in the project's directory", async () => {
   const seen: string[] = []
-  await extract(context(), options =>
+  await extract(extractorContext(), options =>
     defaults(options).after(STAGE_MODULES, {
       name: 'directory',
       run() {
@@ -133,10 +133,10 @@ test("extract runs the stages while the application is loaded, in the project's 
 })
 
 test('analyze reads the root module its options name', async () => {
-  const analysis = await analyze(context(), {module: 'src/orders/orders.module.ts#OrdersModule'})
+  const analysis = await analyze(extractorContext(), {module: 'src/orders/orders.module.ts#OrdersModule'})
   assert.equal(analysis.rootModule, 'OrdersModule')
   assert.equal(analysis.entry, undefined)
-  assert.equal((await analyze(context())).entry, 'src/main.ts')
+  assert.equal((await analyze(extractorContext())).entry, 'src/main.ts')
 })
 
 /** The shop as native ES modules: its package's `"type"` is `module`, and its imports name `.js` files. */
@@ -178,7 +178,7 @@ test('an application that runs as native ES modules keeps its own modules when i
   const root = await mkdtemp(path.join(checkout, 'tmp/nestjs-esm-'))
   t.after(() => rm(root, {recursive: true, force: true}))
   await write(root, esmShop)
-  const base = context()
+  const base = extractorContext()
   const esm: ExtractorContext = {
     ...base,
     files: Object.keys(esmShop),
@@ -257,7 +257,7 @@ test("two applications that import one ES module package each know its classes a
   const ids = async (name: string) => {
     const root = path.join(shared, name)
     await write(root, libraryApplication)
-    const base = context()
+    const base = extractorContext()
     const application: ExtractorContext = {
       ...base,
       files: Object.keys(libraryApplication),

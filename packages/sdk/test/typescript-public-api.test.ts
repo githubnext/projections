@@ -40,13 +40,13 @@ const request = {
   capabilities: {trusted: false, network: false},
 } as const
 
-const context = (root = fixture): ExtractorContext => {
+const extractorContext = (root = fixture): ExtractorContext => {
   const input = structuredClone(request)
   return {extractor: 'typescript-public-api', files, toolchain: {checkout}, input: {...input, repository: {...input.repository, root}}}
 }
 
 const extractWith = async (pipeline: Pipeline<Api>, root = fixture): Promise<Warned<Extraction>> =>
-  run(await analyze(context(root)), pipeline)
+  run(await analyze(extractorContext(root)), pipeline)
 
 const byId = (extraction: Extraction): Map<string, Entity> => new Map(extraction.entities.map(entity => [entity.id, entity]))
 
@@ -193,7 +193,7 @@ test('an export a wildcard subpath reaches is drawn under it once the subpath th
 })
 
 test('extract runs the default composition over the definition, as the built-in does', async () => {
-  const extraction = await extract(context())
+  const extraction = await extract(extractorContext())
   assert.deepEqual(extraction, await extractWith(defaults()))
   assert.equal(extraction.metadata?.ecosystem, 'typescript')
 })

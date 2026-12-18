@@ -36,14 +36,14 @@ const request = {
   capabilities: {trusted: false, network: false},
 } as const
 
-const context = (): ExtractorContext => ({
+const extractorContext = (): ExtractorContext => ({
   extractor: 'effect-di',
   files: ['shop.ts', 'tsconfig.json'],
   toolchain: {checkout},
   input: structuredClone(request),
 })
 
-const extract = async (pipeline: Pipeline<Analysis>) => run(await analyze(context()), pipeline)
+const extract = async (pipeline: Pipeline<Analysis>) => run(await analyze(extractorContext()), pipeline)
 
 test('the shop convention adds its stores and keeps every item of the built-in', async () => {
   const {builtIn, extraction, added} = await compose({
@@ -191,7 +191,7 @@ await main(options => defaults(options).after(STAGE_SERVICES, {
 })
 
 test('analyze reads the configuration its options name', async () => {
-  await assert.rejects(analyze(context(), {tsconfig: 'missing/tsconfig.json'}), /effect-shop[\\/]missing/u)
+  await assert.rejects(analyze(extractorContext(), {tsconfig: 'missing/tsconfig.json'}), /effect-shop[\\/]missing/u)
 })
 
 test('analyses and runs started together take turns and match those run alone', async () => {
@@ -235,7 +235,7 @@ module.exports = {
 }
 `,
       )
-      const base = context()
+      const base = extractorContext()
       const item: ExtractorContext = {
         ...base,
         files,

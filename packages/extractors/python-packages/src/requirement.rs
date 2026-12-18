@@ -77,7 +77,16 @@ pub fn parse(text: &str) -> Option<Requirement> {
 /// a `;` (in a password, say), so its marker is the `;` after the whitespace that ends the URL, as PEP 508 writes it.
 fn marker_at(text: &str) -> Option<usize> {
     let semicolon = text.find(';')?;
-    let Some(at) = text.find('@').filter(|at| *at < semicolon) else {
+    // A direct reference's `@` follows only its name and extras (`name[extra] @ url`); one in a version
+    // (`===build@local`) isn't one.
+    let named = |before: &str| {
+        let before = before.trim();
+        let name = before.split('[').next().unwrap_or_default().trim_end();
+        !name.is_empty()
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+            && (before.len() == name.len() || before.ends_with(']'))
+    };
+    let Some(at) = text.find('@').filter(|at| *at < semicolon && named(&text[..*at])) else {
         return Some(semicolon);
     };
     let url = text[at + 1..].trim_start();
@@ -98,6 +107,14 @@ pub fn marker_extra(marker: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_at_sign_in_a_version_is_no_direct_reference() {
+        let requirement = parse("tool===build@local; python_version < '3.12'").unwrap();
+        assert_eq!(requirement.marker.as_deref(), Some("python_version < '3.12'"));
+        let direct = parse("tool[cli] @ https://u:a;b@example.test/t.whl ; python_version < '3.12'").unwrap();
+        assert_eq!(direct.marker.as_deref(), Some("python_version < '3.12'"));
+    }
 
     #[test]
     fn names_compare_as_installers_compare_them() {

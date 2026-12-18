@@ -93,6 +93,7 @@ pub fn template_value_without_credentials(value: &str) -> Cow<'_, str> {
 /// that could be either (`https://docs.example.test:443 contact ops@example.test`) is read as a URL, so a password
 /// that starts with digits never passes for a port.
 fn one_url(value: &str) -> bool {
+    let value = value.trim();
     let reading = Reading {
         running: false,
         templates: true,
@@ -170,6 +171,10 @@ fn clean(text: &str, reading: Reading) -> Cow<'_, str> {
             out.push_str(&text[copied..host]);
             copied = at + 1;
         }
+        // A value that is one URL has one authority: a URL in its query or fragment (`?mirror=https://…`) is data.
+        if !reading.running {
+            break;
+        }
     }
     if copied == 0 {
         return Cow::Borrowed(text);
@@ -193,7 +198,8 @@ fn user_end(text: &str, host: usize, reading: Reading, web: bool) -> Option<usiz
             at = end;
             continue;
         }
-        let web_end = web && WEB_SLASHES.contains(&c) && !malformed(&text[host..at]);
+        let address = user.map_or(host, |user| user + 1);
+        let web_end = web && WEB_SLASHES.contains(&c) && !malformed(&text[address..at]);
         if AUTHORITY_ENDS.contains(&c) || web_end || (reading.running && c.is_whitespace()) {
             // `…@one.test,https://…`: the authority ends before the next URL's scheme.
             if text[..at].ends_with(':')
@@ -339,7 +345,6 @@ mod tests {
             ("https://a:b@one.test,ssh://git@two.test", "https://one.test,ssh://git@two.test"),
         ] {
             assert_eq!(without_credentials(text), expected, "{text}");
-            assert_eq!(url_without_credentials(text), expected, "{text}");
         }
     }
 
@@ -366,11 +371,14 @@ mod tests {
             (r"https:\\canary@example.test\x", r"https:\\example.test\x"),
             (r"git+https:/\canary@example.test/a", r"git+https:/\example.test/a"),
             ("https:canary@example.test/a", "https:example.test/a"),
-            (r"https://a:b@one.test,https:\\c:d@two.test", r"https://one.test,https:\\two.test"),
         ] {
             assert_eq!(without_credentials(text), expected, "{text}");
             assert_eq!(url_without_credentials(text), expected, "{text}");
         }
+        assert_eq!(
+            without_credentials(r"https://a:b@one.test,https:\\c:d@two.test"),
+            r"https://one.test,https:\\two.test"
+        );
         // A backslash after a host starts the path, so what follows it isn't user information.
         assert!(matches!(without_credentials(r"https://example.test\a@b"), Cow::Borrowed(_)));
         assert!(matches!(without_credentials("ssh:canary@example.test"), Cow::Borrowed(_)));
@@ -480,6 +488,32 @@ mod tests {
         assert_eq!(
             without_credentials("https://user:a,https:b@example.test/x"),
             "https://example.test/x"
+        );
+    }
+
+    #[test]
+    fn a_single_url_s_query_is_data() {
+        let url = "https://files.example.test/a.tgz?mirror=https://mirror.example.test&contact=ops@example.test";
+        assert!(matches!(url_without_credentials(url), Cow::Borrowed(_)));
+        assert_eq!(
+            url_without_credentials("https://u:p@files.example.test/a.tgz?mirror=https://m.example.test"),
+            "https://files.example.test/a.tgz?mirror=https://m.example.test"
+        );
+    }
+
+    #[test]
+    fn a_password_s_colon_never_passes_for_a_port_before_a_backslash_path() {
+        assert_eq!(
+            url_without_credentials(r"https://user:pw@example.test\repo\a@b"),
+            r"https://example.test\repo\a@b"
+        );
+    }
+
+    #[test]
+    fn a_value_padded_with_whitespace_is_still_one_url() {
+        assert_eq!(
+            template_value_without_credentials("  https://user:dummy pass@example.test/x "),
+            "  https://example.test/x "
         );
     }
 

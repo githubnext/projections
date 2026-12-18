@@ -37,7 +37,15 @@ pub(super) fn template_end(text: &str, start: usize) -> Option<usize> {
     let mut depth = 0usize;
     let mut quoted = false;
     let mut escaped = false;
+    let mut comment: Option<&str> = None;
     for (offset, c) in text[start..].char_indices() {
+        // An HCL comment in an element (`# …`, `// …` to the line's end, `/* … */`) holds no braces that count.
+        if let Some(end) = comment {
+            if text[..start + offset + c.len_utf8()].ends_with(end) {
+                comment = None;
+            }
+            continue;
+        }
         if quoted {
             match (escaped, c) {
                 (true, _) => escaped = false,
@@ -45,6 +53,15 @@ pub(super) fn template_end(text: &str, start: usize) -> Option<usize> {
                 (false, '"') => quoted = false,
                 _ => {}
             }
+            continue;
+        }
+        let rest = &text[start + offset..];
+        if depth > 0 && (c == '#' || rest.starts_with("//")) {
+            comment = Some("\n");
+            continue;
+        }
+        if depth > 0 && rest.starts_with("/*") {
+            comment = Some("*/");
             continue;
         }
         match c {
@@ -60,4 +77,16 @@ pub(super) fn template_end(text: &str, start: usize) -> Option<usize> {
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::template_end;
+
+    #[test]
+    fn a_brace_in_a_comment_never_ends_an_element() {
+        for text in ["${ var.a # } /\n}x", "${ var.a // } /\n}x", "${ var.a /* } / */ }x"] {
+            assert_eq!(template_end(text, 0), Some(text.len() - 1), "{text:?}");
+        }
+    }
 }

@@ -150,6 +150,10 @@ impl Escapes {
             match chars.next() {
                 Some('\\') => out.push('\\'),
                 Some('"') => out.push(self.quote),
+                // What web URL parsers ignore in a URL, read as itself so a scheme holding one is still seen.
+                Some('t') => out.push('\t'),
+                Some('n') => out.push('\n'),
+                Some('r') => out.push('\r'),
                 Some(next) => out.extend([self.other, next]),
                 None => out.push(self.other),
             }
@@ -163,6 +167,9 @@ impl Escapes {
         for c in text.chars() {
             match c {
                 '\\' => out.push_str("\\\\"),
+                '\t' => out.push_str("\\t"),
+                '\n' => out.push_str("\\n"),
+                '\r' => out.push_str("\\r"),
                 c if c == self.quote => out.push_str("\\\""),
                 c if c == self.other => out.push('\\'),
                 c => out.push(c),

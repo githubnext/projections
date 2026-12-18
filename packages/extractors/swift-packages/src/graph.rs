@@ -160,9 +160,11 @@ fn resolve(package: &Package, dependency: &TargetDependency, locals: &BTreeMap<&
     let manifest = &package.manifest;
     let has_target = manifest.targets.iter().any(|target| target.name == dependency.name);
     let named = |name: &str| {
+        // By the names SwiftPM knows it by (its identity, taken from credentials where they gave it one, and an old
+        // manifest's name), never the cleaned identity, which no manifest writes.
         manifest.dependencies.iter().find(|declared| {
             let identity = name.to_lowercase();
-            declared.identity == identity || declared.alias.as_ref() == Some(&identity) || declared.name.as_deref() == Some(name)
+            declared.alias.as_ref().unwrap_or(&declared.identity) == &identity || declared.name.as_deref() == Some(name)
         })
     };
     let declared = match &dependency.kind {

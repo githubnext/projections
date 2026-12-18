@@ -129,6 +129,7 @@ fn a_url_s_password_goes_whole_wherever_the_url_is_written() {
             r#""${lower("https://example.test/x")}""#,
         ),
         (r#"url = "https://user:80\"b@example.test/x""#, r#""https://example.test/x""#),
+        (r#"url = "ht\ttps://canary@example.test/x""#, r#""ht\ttps://example.test/x""#),
         (r#"url = "https://user:a\\b c@example.test/x\\y""#, r#""https://example.test/x\\y""#),
     ] {
         let values = block_values(&format!("{source}\n"));

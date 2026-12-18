@@ -1,0 +1,13 @@
+[package]
+name = "projections-extractor-conventions"
+publish = false
+description = "The one inputs.conventions shape built-in extractors read: shared sections, documentation tags, database naming and CEL hooks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+# The rules interpreter (cel 0.15) requires Rust 1.86.
+rust-version = "1.86"
+
+[dependencies]
+projections-extractor-sdk = { path = "../sdk", features = ["hooks"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }

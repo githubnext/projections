@@ -115,7 +115,7 @@ export const generators: Generator[] = [
   {
     name: 'sdkgen',
     description:
-      "What every extractor SDK shares, from one source: the SDK contract's constants and shared messages and the token estimator's weight tables as modules of the TypeScript, Python, Go and Rust SDKs, the protocol's and domain schemas' types (Go's protocol structs, the Rust SDK's schema module, the Python module's TypedDicts), and the concept table in the extractor contract",
+      "What every extractor SDK shares, from one source: the SDK contract's constants and shared messages and the token estimator's weight tables as modules of the TypeScript, Python, Go, Rust and .NET SDKs, the protocol's and domain schemas' types (Go's protocol structs, the Rust SDK's schema module, the Python module's TypedDicts, C# classes), and the concept table in the extractor contract",
     outputs: [
       'packages/sdk/src/extractor/constants/contract.generated.ts',
       'packages/sdk/src/extractor/constants/token-weights.generated.ts',
@@ -127,6 +127,13 @@ export const generators: Generator[] = [
       'packages/extractors/sdk-go/extractor/protocol.go',
       'packages/extractors/sdk/src/schema.rs',
       'packages/cli/python/projections/schema.py',
+      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract/Contract.cs',
+      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract/Messages.cs',
+      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/Protocol.cs',
+      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/Domains/Api.cs',
+      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/Domains/Database.cs',
+      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/Facts.cs',
+      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/SharedFacts.cs',
       'docs/contracts/extractors.md',
     ],
     // The contract's and the schemas' sources too: `tools fix --affected` plans once, before the schemas generator

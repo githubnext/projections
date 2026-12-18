@@ -40,6 +40,7 @@ Register all referenced schemas together when validating.
 | `extraction` | `https://schemas.projections.githubnext.com/extraction/v0.json` | Extractor stdout |
 | `extractor-request` | `https://schemas.projections.githubnext.com/extractor-request/v0.json` | Extractor stdin |
 | `definition` | `https://schemas.projections.githubnext.com/definition/v0.json` | Projection definition |
+| `conventions` | `https://schemas.projections.githubnext.com/conventions/v0.json` | [Conventions](contracts/conventions.md), a built-in's `inputs.conventions` |
 | `extraction-document` | `https://schemas.projections.githubnext.com/extraction-document/v0.json` | Saved extraction |
 | `comparison` | `https://schemas.projections.githubnext.com/comparison/v0.json` | Comparator output |
 | `comparison-document` | `https://schemas.projections.githubnext.com/comparison-document/v0.json` | Saved comparison |
@@ -48,6 +49,7 @@ Register all referenced schemas together when validating.
 | `rules` | `https://schemas.projections.githubnext.com/rules/v0.json` | [Structural rules](contracts/structural-rules.md), `<id>/rules.yaml` |
 | `rule-tests` | `https://schemas.projections.githubnext.com/rule-tests/v0.json` | [Rule tests](contracts/structural-rules.md#rule-tests), `<id>/rules.test.yaml` |
 | `verification` | `https://schemas.projections.githubnext.com/verification/v0.json` | [Verification document](contracts/structural-rules.md#the-verification-document), what enforcing rules found |
+| `facts` | `https://schemas.projections.githubnext.com/facts/v0.json`, and each kind's at `facts/<kind>/v0.json` | [Facts](contracts/facts.md) a gatherer collects for a library to read |
 
 ### Versioning and publishing
 
@@ -184,6 +186,9 @@ rules shared across all of them.
   work.
 - [Projection definitions](contracts/definitions.md) documents the definition
   file format.
+- [Conventions](contracts/conventions.md) specifies `inputs.conventions`, a
+  built-in's conventions as data and CEL hooks, and the extractor CEL
+  environment.
 - [Saved extractions and CI artifacts](contracts/saved-documents.md) covers
   saved extraction documents and CI artifact manifests.
 - [Comparisons](contracts/comparisons.md) specifies the comparison document, the
@@ -195,6 +200,8 @@ rules shared across all of them.
   exceptions and tests, outcomes and enforcement, and the verification document.
 - [Renderer frame protocol](contracts/renderer-frames.md) defines the message
   protocol between a host and a renderer iframe.
+- [Facts](contracts/facts.md) specifies the facts a gatherer collects for an
+  extractor library to read, their kinds and how kinds change.
 
 ## Text with inline code
 

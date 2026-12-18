@@ -20,29 +20,24 @@ function unchangedList(hidden: readonly ScopeHidden[]): string {
   return hidden[0]?.noun ? list.replace(/^(\S+) /u, '$1 unchanged ') : `unchanged ${list}`
 }
 
+/** A noun that says "hidden" itself ("hidden built-in tools", "tools hidden"), which the short words can't follow with it again. */
+const saysHidden = /\bhidden\b/iu
+
 /**
- * The summary bar's short words for what the Changes scope leaves out: `57 unchanged tables hidden` when it is of one
- * kind (`service (57) unchanged, hidden` for a kind nothing names), else the generic `60 unchanged items hidden` (its
- * tooltip, `scopeHiddenText`, names each kind). Undefined when it hides nothing.
+ * The summary bar's short words for what the Changes scope leaves out, live and in a static image alike: `57 unchanged
+ * tables hidden` when it is of one kind (`service (57) unchanged, hidden` for a kind nothing names), else the generic
+ * `60 unchanged items hidden`, as for a kind whose noun says "hidden" itself. The live bar's tooltip
+ * (`scopeHiddenText`) names each kind; an image, which has none, counts each kind in its other figures. Undefined when
+ * it hides nothing.
  */
 export function scopeHiddenShort(hidden: readonly ScopeHidden[]): string | undefined {
   const [first] = hidden
   if (!first) return undefined
   const count = hidden.reduce((total, item) => total + item.count, 0)
   if (hidden.length === 1 && !first.noun) return `${kindCountText(count, first.kind, undefined, 'en-US')} unchanged, hidden`
-  const noun = hidden.length === 1 && first.noun ? first.noun : {singular: 'item', plural: 'items'}
+  const own = hidden.length === 1 ? first.noun : undefined
+  const noun = own && !saysHidden.test(`${own.singular} ${own.plural}`) ? own : {singular: 'item', plural: 'items'}
   return `${count.toLocaleString('en-US')} unchanged ${count === 1 ? noun.singular : noun.plural} hidden`
-}
-
-/**
- * What the Changes scope leaves out, as a figure of a static summary, which has no tooltip to name each kind: the short
- * words for one kind (`scopeHiddenShort`), and every kind for several, `45 unchanged tables and 380 columns hidden`.
- * Undefined when it hides nothing.
- */
-export function scopeHiddenFigure(hidden: readonly ScopeHidden[]): string | undefined {
-  const [, second] = hidden
-  if (!second) return scopeHiddenShort(hidden)
-  return `${unchangedList(hidden)} hidden`
 }
 
 /** Why the scope switch has nothing to switch: every item is a change or gives one context. */

@@ -490,11 +490,9 @@ export const moveProgressSteps = 20
  */
 export const positionTolerance = 0.01
 /** A quarter circle's cubic handles are this share of its radius (4/3 · tan(π/8)): how routes and self-loops round a corner. */
-export const quarterCircleHandle = 0.5523
+export const quarterCircleHandle = (4 / 3) * Math.tan(Math.PI / 8)
 /** The index of a list's second-to-last item, for `Array.prototype.at`. */
 export const penultimate = -2
-/** A polyline needs this many points (two legs) to have a corner to round. */
-export const cornerPoints = 3
 
 // layout/back-edge-ports.ts
 
@@ -628,6 +626,20 @@ export const trunkMoveFailures = 6
 
 /** Room kept between a direct S and any card it passes. */
 export const routeClearance = 8
+
+// layout/routing/boundaries.ts
+
+/**
+ * Where a boundary's heading sits, from its top, and how tall it is, as `GroupNode` draws it (its baseline 28 down, in
+ * the extra-small type), with room round the glyphs: the box routes keep off.
+ */
+export const boundaryHeadingTop = 12
+/** See `boundaryHeadingTop`. */
+export const boundaryHeadingHeight = 22
+/** How far from the ends of the stretch of a card's top beside a heading the routes entering there keep: its corner. */
+export const entryInset = 8
+/** How far apart a route's samples are when it is tested against the boundaries, in layout units. */
+export const boundarySampleSpacing = 3
 /** The side of the square cells cards are indexed in, in layout units: about a card's width. */
 export const routingCellSize = 256
 /**
@@ -651,6 +663,8 @@ export const staggerLimit = 48
 
 /** The most places a route's run is tried at to move it off another's. */
 export const unhideAttempts = 12
+/** The most tracks either side of the gaps' middles a route round the boundaries is tried in to move it off another's. */
+export const unhideLanes = 2
 
 // layout/self-loops.ts
 
@@ -788,8 +802,10 @@ export const boundsSlot = {left: 0, right: 1, top: 2, bottom: 3} as const
 // routes/s-bend.ts
 
 /**
- * The largest radius of a route's turns, in drawing units (CSS px at a zoom of 1): wide enough to read as one
- * drafted S, tight enough that layers stay close (see `layerGap`).
+ * The radius of every turn a route makes, in drawing units (CSS px at a zoom of 1): wide enough to read as one
+ * drafted S, tight enough that layers stay close (see `layerGap`). A turn is smaller only where a leg beside it is too
+ * short to hold it, and then it meets the next turn, the route's start or its arrowhead's lead-in (see
+ * `orthogonalSpline`).
  */
 export const routeRadius = 20
 /** Shortest straight stub leaving a source before a route turns. */
@@ -800,21 +816,38 @@ export const routeTail = 8
  */
 export const shortestStretch = 0.5
 
+// routes/orthogonal.ts
+
+/**
+ * The smallest an S's turn shrinks to where its band's tail or its room before the lead-in gives way to a track (see
+ * `sTurn`), and the smallest a route's last turn shrinks to where its last leg is shorter than the lead-in asked for
+ * (`turnRadii`), in drawing units: still a turn, meeting the route's start or its lead-in.
+ */
+export const smallestTurn = 4
+
+// routes/brief.ts
+
+/**
+ * The most of a brief S's sideways shift its straight slant covers, as a share of the shift (see `briefShape`): the
+ * slant covers this share less the shift's share of two full turns, so it shortens to nothing both for a tiny shift
+ * and as the shift nears two full turns, where the S becomes two quarter turns.
+ */
+export const briefSlantShare = 0.5
+/** How many halvings find the largest bend radius a brief S fits its room with (`briefFitting`): well under a hundredth. */
+export const briefFitSteps = 24
+/**
+ * How far a cubic's handles reach along its tangents, as a share of its radius, to draw a circular arc of `angle`
+ * radians: (4/3) · tan(angle / 4), the standard approximation.
+ */
+export const arcHandle = (angle: number) => (4 / 3) * Math.tan(angle / 4)
+
 // routes/tracks.ts
 
 /** Space between the crossing runs of S routes that share a gap and would otherwise lie on one another. */
 export const trackSpacing = 10
 
-// routes/s-bend.ts (arcs) and routes/turns.ts
+// routes/turns.ts
 
-/**
- * A circular arc turning by an angle is drawn as a cubic whose handles are (4/3) · tan(angle / 4) of its radius: the
- * standard approximation.
- */
-export const arcHandleFactor = 4 / 3
-export const arcAngleParts = 4
-/** The most room an S's middle keeps from either end of its band, so both turns fit however far a track moves it. */
-export const sBendMargin = 4
 /** Degrees in a half turn, to read a turn in radians as degrees. */
 export const halfTurnDegrees = 180
 /** Runs of turns smaller than this many degrees in all are the imperceptible bends of a nearly straight stretch (`inflections`). */

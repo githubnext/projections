@@ -1774,7 +1774,7 @@
   },
   "packages/renderers/database/src/link-geometry.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 18
+      "count": 7
     }
   },
   "packages/renderers/database/src/links.ts": {
@@ -2290,11 +2290,6 @@
       "count": 5
     }
   },
-  "packages/renderers/kit/src/edge-arrows/flowing.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 24
-    }
-  },
   "packages/renderers/kit/src/edge-arrows/grid.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
@@ -2302,7 +2297,7 @@
   },
   "packages/renderers/kit/src/edge-arrows/paths.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 9
+      "count": 5
     }
   },
   "packages/renderers/kit/src/emphasis.ts": {
@@ -2414,9 +2409,6 @@
     }
   },
   "packages/renderers/kit/src/layout/geometry.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 16
-    },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
     }
@@ -2610,7 +2602,7 @@
   },
   "packages/renderers/kit/src/routes/smooth.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 17
+      "count": 6
     }
   },
   "packages/renderers/kit/src/routes/tracks.ts": {

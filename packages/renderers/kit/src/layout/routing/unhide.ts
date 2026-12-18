@@ -3,11 +3,11 @@ import {routeRadius} from '../../routes/s-bend.js'
 import {trackSpacing} from '../../routes/tracks.js'
 import {courseIndex} from '../../routes/courses.js'
 import type {RoutingContext, Segment} from './context.js'
-import {build} from './build.js'
+import {aroundBoundaries, build} from './build.js'
 import {drawnAs} from './keys.js'
 import {acceptance, accepts} from './objective.js'
 import {moveRun, restoreRun, runAt} from './runs.js'
-import {positionTolerance, unhideAttempts} from '../../constants.js'
+import {positionTolerance, unhideAttempts, unhideLanes} from '../../constants.js'
 
 /**
  * Last, where a route still runs along one drawn differently (each moved where it was best for its own gap, two turns can
@@ -34,11 +34,38 @@ export function unhide(ctx: RoutingContext): void {
       for (const segment of [b, a]) {
         if (tried.has(segment)) continue
         tried.add(segment)
-        const moved = segment.band ? moveOff(ctx, segment, () => clear(segment)) : reroute(ctx, segment, () => clear(segment))
+        const moved = moveAway(ctx, segment, () => clear(segment))
         if (moved) break
       }
     }
   }
+}
+
+/** How a segment moves off a route drawn differently: its run along its band, its grid course a lane over, or rebuilt. */
+function moveAway(ctx: RoutingContext, segment: Segment, clear: () => boolean): boolean {
+  if (segment.band) return moveOff(ctx, segment, clear)
+  if (ctx.boundaries.length && segment.route && segment.route === aroundBoundaries(ctx, segment)) return relane(ctx, segment, clear)
+  return reroute(ctx, segment, clear)
+}
+
+/**
+ * Moves a segment routed round the boundaries on their grid (`aroundBoundaries`) into a lane a track either side of the
+ * gaps' middles, then two, to the first where `clear` holds; whether it moved.
+ */
+function relane(ctx: RoutingContext, segment: Segment, clear: () => boolean): boolean {
+  const saved = segment.drawn
+  if (!saved) return false
+  for (let tracks = 1; tracks <= unhideLanes; tracks++) {
+    for (const offset of [tracks * trackSpacing, -tracks * trackSpacing]) {
+      const route = aroundBoundaries(ctx, segment, offset)
+      if (!route) continue
+      segment.drawn = {...saved, route}
+      if (clear()) return true
+    }
+  }
+  segment.drawn = saved
+  clear()
+  return false
 }
 
 /** Moves a segment's run along its band, nearest places first, to the first where `clear` holds; whether it moved. */

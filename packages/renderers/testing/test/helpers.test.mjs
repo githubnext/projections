@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 56)
+  assert.equal(allChecks.length, 57)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -2169,4 +2169,153 @@ test('ring probes measure each state and settle once after clearing the final se
     ['select', null],
     ['settle', undefined],
   ])
+})
+
+test('a route is read from its path data: square runs and standard quarter turns pass, diagonals, swoops and odd radii fail', async () => {
+  const {routeShapeOf} = await import('../dist/src/measure/route-shape.js')
+  // A quarter circle's cubic handles reach 0.5523 of its radius.
+  const k = 20 * 0.5523
+  const quarter = (x, y) => `C${x},${y + k} ${x + 20 - k},${y + 20} ${x + 20},${y + 20}`
+  // Down, a standard turn right, across, a standard turn down, down into the head: the kit's S.
+  const square = `M0,0 L0,30 ${quarter(0, 30)} L80,50 C${80 + k},50 100,${70 - k} 100,70 L100,120`
+  assert.equal(routeShapeOf('square', square), undefined)
+  // Two meeting quarter turns of half a short offset (6 across): allowed, each uses up the leg between them.
+  const h = 3 * 0.5523
+  const small = `M0,0 L0,40 C0,${40 + h} ${3 - h},43 3,43 C${3 + h},43 6,${46 - h} 6,46 L6,100`
+  assert.equal(routeShapeOf('small', small), undefined)
+  // A diagonal straight, a tall S of one cubic (a swoop) and a lone small turn between long runs all fail.
+  assert.deepEqual(routeShapeOf('diagonal', 'M0,0 L0,20 L40,80 L40,100')?.diagonal, [72.1])
+  assert.equal(routeShapeOf('swoop', 'M0,0 C0,60 80,40 80,100')?.curves?.length, 1)
+  const t = 8 * 0.5523
+  const tight = `M0,0 L0,40 C0,${40 + t} ${8 - t},48 8,48 L80,48 C${80 + k},48 100,${68 - k} 100,68 L100,120`
+  assert.deepEqual(routeShapeOf('tight', tight)?.radii, [8])
+  assert.equal(routeShapeOf('kink', 'M0,0 L0,40 L60,40 L60,100')?.kinks, 2)
+})
+
+test('link-shape reads the tangents either side of every join, so a turn entered or left across its tangent is a kink', async () => {
+  const {routeShapeOf} = await import('../dist/src/measure/route-shape.js')
+  const turn = 'C40,11.05 48.95,20 60,20'
+  assert.equal(routeShapeOf('smooth', `M40,-40 V0 ${turn} H90`), undefined)
+  assert.equal(routeShapeOf('entry-kink', `M0,0 H40 ${turn} H90`)?.kinks, 1)
+  assert.equal(routeShapeOf('exit-kink', `M40,-40 V0 ${turn} V60`)?.kinks, 1)
+  assert.equal(routeShapeOf('opposed', `M40,40 V0 ${turn} H90`)?.kinks, 1)
+  // A last turn collapsed to nothing (a 7-unit last leg with a 12-unit lead-in asked for, before the kit gave it room).
+  const shortLead =
+    'M20.37,29.85 C20.37,28.94 20.37,28.04 20.37,27.13 C20.37,16.08 11.42,7.13 0.37,7.13 C0.37,7.13 0.37,7.13 0.37,7.13 C0.37,4.8 0.37,2.46 0.37,0.13'
+  assert.equal(routeShapeOf('short-lead', shortLead)?.kinks, 1)
+})
+
+test('brief S shapes the kit draws pass link-shape, however their path data rounds them', async () => {
+  const {routeShapeOf} = await import('../dist/src/measure/route-shape.js')
+  // Room for 6 along: bends of about 3 joined by a slant less than a tenth of a unit across, so it reads as square.
+  const nearlySquareSlant =
+    'M0,0 C0,10 0,20 0,30 C0,31.44 1.01,32.68 2.42,32.96 C2.54,32.99 2.67,33.01 2.79,33.04 C4.2,33.32 5.21,34.56 5.21,36 C5.21,49.33 5.21,62.67 5.21,76'
+  assert.equal(routeShapeOf('nearly-square-slant', nearlySquareSlant), undefined)
+  // Bends of 88° a sliver apart: rounded, they read as two quarter turns of 3 that meet across it.
+  const sliver =
+    'M0,0 C0,10 0,20 0,30 C0,31.62 1.28,32.94 2.9,33 C2.92,33 2.94,33 2.96,33 C4.58,33.06 5.86,34.38 5.86,36 C5.86,49.33 5.86,62.67 5.86,76'
+  assert.equal(routeShapeOf('sliver', sliver), undefined)
+  // A quarter-unit shift: rounded to hundredths, its bends are short straight pieces.
+  const unseenJog =
+    'M0,0 C0,10 0,20 0,30 C0,30.53 0.02,31.06 0.06,31.58 C0.1,32.11 0.15,32.63 0.19,33.15 C0.23,33.67 0.25,34.2 0.25,34.73 C0.25,48.07 0.25,61.4 0.25,74.73'
+  assert.equal(routeShapeOf('unseen-jog', unseenJog), undefined)
+  // A jog of a pixel and a half drawn as straight pieces is seen: diagonal, with a kink at each end.
+  const seen = routeShapeOf('seen-jog', 'M0,0 L0,30 L0.75,31 L1.5,32 L1.5,100')
+  assert.deepEqual([seen?.diagonal, seen?.kinks], [[2.5], 2])
+})
+
+test('link-shape reads a turn cut into pieces, as a morph aligns two routes, as the one turn it draws', async () => {
+  const {routeShapeOf} = await import('../dist/src/measure/route-shape.js')
+  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+  // A cubic cut at `t` (de Casteljau): the curve it draws is unchanged.
+  const cut = ([p0, p1, p2, p3], t) => {
+    const [a, b, c] = [lerp(p0, p1, t), lerp(p1, p2, t), lerp(p2, p3, t)]
+    const [d, e] = [lerp(a, b, t), lerp(b, c, t)]
+    const f = lerp(d, e, t)
+    return [
+      [p0, a, d, f],
+      [f, e, c, p3],
+    ]
+  }
+  const cubic = ([, c1, c2, end]) => `C${[c1, c2, end].map(point => point.map(value => value.toFixed(2)).join(',')).join(' ')}`
+  const k = 20 * 0.5523
+  const quarter = [
+    [0, 30],
+    [0, 30 + k],
+    [20 - k, 50],
+    [20, 50],
+  ]
+  const [head, rest] = cut(quarter, 0.3)
+  const [middle, tail] = cut(rest, 0.5)
+  const pieces = [head, middle, tail].map(cubic).join(' ')
+  assert.equal(routeShapeOf('cut-turn', `M0,0 L0,30 ${pieces} L80,50`), undefined)
+  // Cut pieces of a curve that isn't one arc stay as they are: a swoop is still a swoop.
+  const [a, b] = cut(
+    [
+      [0, 0],
+      [0, 60],
+      [80, 40],
+      [80, 100],
+    ],
+    0.5,
+  )
+  assert.ok(routeShapeOf('cut-swoop', `M0,0 ${cubic(a)} ${cubic(b)}`)?.curves?.length)
+})
+
+test('link-shape refuses what it cannot read and what only looks like a turn or an unseen jog', async () => {
+  const {routeShapeOf, pathCubics} = await import('../dist/src/measure/route-shape.js')
+  // An arc is a command the reader doesn't take: the path isn't read, rather than its numbers read as a line's.
+  assert.equal(pathCubics('M0,0 L0,30 A20,20 0 0 0 20,50 L80,50'), undefined)
+  assert.equal(routeShapeOf('arc', 'M0,0 L0,30 A20,20 0 0 0 20,50 L80,50'), undefined)
+  // A cubic whose first handle turns back has a quarter circle's handle lengths, but is no quarter turn.
+  assert.ok(routeShapeOf('reversed', 'M0,40 V0 C0,-11.05 8.95,20 20,20 H80')?.curves?.length)
+  // A bulge 75 units out and back between two runs the same way is seen, though its ends are in line.
+  const bulge = routeShapeOf('bulge', 'M0,0 L0,30 C100,30 100,50 0,50 L0,100')
+  assert.ok(bulge && (bulge.curves?.length || bulge.kinks), JSON.stringify(bulge))
+})
+
+test('a small shift drawn as a brief S passes link-shape; stretched into a long swoop, it fails', async () => {
+  const {routeShapeOf} = await import('../dist/src/measure/route-shape.js')
+  // A brief S as the kit draws one (`briefSpline`): down, a bend of 20 turning 30°, a straight slant, a bend back down.
+  const briefPath = slant => {
+    const angle = Math.PI / 6
+    const handle = (4 / 3) * Math.tan(angle / 4) * 20
+    const [sin, cos] = [Math.sin(angle), Math.cos(angle)]
+    const [bx, by] = [20 * (1 - cos), 40 + 20 * sin]
+    const [cx, cy] = [bx + slant * sin, by + slant * cos]
+    const [dx, dy] = [cx + 20 * (1 - cos), cy + 20 * sin]
+    const f = value => value.toFixed(2)
+    return (
+      `M0,0 L0,40 C0,${f(40 + handle)} ${f(bx - handle * sin)},${f(by - handle * cos)} ${f(bx)},${f(by)}` +
+      ` L${f(cx)},${f(cy)} C${f(cx + handle * sin)},${f(cy + handle * cos)} ${f(dx)},${f(dy - handle)} ${f(dx)},${f(dy)} L${f(dx)},200`
+    )
+  }
+  assert.equal(routeShapeOf('brief', briefPath(4)), undefined)
+  assert.equal(routeShapeOf('brief-exit-kink', briefPath(4).replace(/ L[^ ]+,200$/u, ' h40'))?.kinks, 1)
+  // A slant read whatever its angle is still held to a brief S's length.
+  const swoop = routeShapeOf('swoop', briefPath(60))
+  assert.equal(swoop?.swoops?.length, 1)
+  assert.ok(swoop.swoops[0].extent > 40, JSON.stringify(swoop))
+})
+
+test('link-shape reports links that are not straight runs joined by standard turns, and skips a renderer that routes none', async () => {
+  const routesDriver = measurement => ({
+    async load() {
+      return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
+    },
+    async measure(call) {
+      return call === 'routes' ? measurement : undefined
+    },
+    sleep: () => Promise.resolve(),
+  })
+  const [clear] = await runChecks(routesDriver({count: 2, crossing: [], shape: []}), subject, {checks: ['link-shape']})
+  assert.equal(clear.status, 'pass', clear.details.join('\n'))
+  const shape = [{id: 'api->db', diagonal: [72.1], curves: [{degrees: 140, radius: 36}], radii: [8], kinks: 1}]
+  const [bent] = await runChecks(routesDriver({count: 2, crossing: [], shape}), subject, {checks: ['link-shape']})
+  assert.equal(bent.status, 'fail')
+  assert.match(bent.details.join('\n'), /api->db runs diagonally \(72\.1px\)/u)
+  assert.match(bent.details.join('\n'), /curves 140° at a radius of 36px/u)
+  assert.match(bent.details.join('\n'), /turns at a radius of 8px: turn at 20px/u)
+  const [none] = await runChecks(routesDriver({count: 0, crossing: []}), subject, {checks: ['link-shape']})
+  assert.equal(none.status, 'skip')
 })

@@ -6,7 +6,7 @@ import {trackSpacing} from '../../routes/tracks.js'
 import type {Point} from '../../edge-arrows.js'
 import type {RoutingContext, Segment} from './context.js'
 import {replan} from './segment.js'
-import {build} from './build.js'
+import {build, roundEither, turns} from './build.js'
 import {keepsPort} from './kept-ports.js'
 import {acceptance, accepts} from './objective.js'
 import {assign, byLeaving} from './ports.js'
@@ -97,7 +97,8 @@ function stagger(ctx: RoutingContext, a: Segment, b: Segment): boolean {
       build(ctx, segment)
     }
   }
-  return false
+  // Among boundaries, where a corridor beside them crosses the other: the course round them on their grid.
+  return roundEither(ctx, [a, b], fixed)
 }
 
 /** `segment`'s run moved early or late in its band, keeping full turns; whether that untangled the pair (else it's put back). */
@@ -113,7 +114,8 @@ function shift(ctx: RoutingContext, segment: Segment, other: Segment, fixed: () 
     if (Math.abs(run - now) < trackSpacing) continue
     replan(segment, {run})
     build(ctx, segment)
-    if (fixed() || recorridor(ctx, other, fixed)) return true
+    // Only a run it can turn on there: one the boundaries round cards turn away sends it another way, no shift.
+    if (turns(segment) && (fixed() || recorridor(ctx, other, fixed))) return true
   }
   replan(segment, {run: saved})
   build(ctx, segment)

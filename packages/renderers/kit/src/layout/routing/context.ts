@@ -1,5 +1,5 @@
 // The state shared by every phase of routing: the cards, their faces along the axis, and each route's segments.
-import type {Point} from '../../edge-arrows.js'
+import type {ArrowBox, Point} from '../../edge-arrows.js'
 import {polylinesCross} from '../../routes/crossings.js'
 import {crossingWork} from '../../routes/crossing-work.js'
 import {crossingSampleSpacing, positionTolerance, routePolishSamples, sharedEndRadius} from '../../constants.js'
@@ -8,6 +8,8 @@ import type {LayoutEdge} from '../model.js'
 import {straightRuns} from '../geometry.js'
 import {leaveByBundle} from './departures.js'
 import {clearance, routeClearance} from './clearance.js'
+import {keepsTo, ownBoundaries, type RouteBoundaries} from './boundaries.js'
+import type {ArrowBoundary} from '../../edge-arrows/boundaries.js'
 import {replan, Segment} from './segment.js'
 
 export {replan, Segment, type DrawnRoute, type RoutePlan} from './segment.js'
@@ -37,6 +39,8 @@ export interface RoutingInput {
   gap: number
   /** Whether the cards are on a grid of columns, so `polylines` go around every card (see `snapToGrid`). */
   grid?: boolean
+  /** The boundaries round cards, by ID (see `layoutBoundaries`): routes keep to them. */
+  boundaries?: RouteBoundaries
 }
 
 export {routeClearance}
@@ -78,6 +82,16 @@ export interface RoutingContext {
   crossingsOf: (segment: Segment, counted?: (other: Segment) => boolean) => number
   /** Whether a route keeps `routeClearance` from every card but its own. */
   clear: (route: Spline, own: readonly string[]) => boolean
+  /** The boundaries round cards, as top-left boxes: routes keep to them (see `keeps`). */
+  boundaries: readonly ArrowBoundary[]
+  /** The boundaries a segment's route may run inside: those holding its relationship's ends. */
+  ownOf: (segment: Segment) => ReadonlySet<ArrowBoundary>
+  /** Whether a segment's route keeps to the boundaries round cards (see `respectsBoundaries`). */
+  keeps: (segment: Segment, route: Spline) => boolean
+  /** A card's box with its top-left corner, as the grid routes round it. */
+  cornerBox: (id: string) => ArrowBox
+  /** Routes found round the cards and boundaries on their grid, by their ends: the grid never changes while routing. */
+  gridRoutes: Map<string, Spline | undefined>
   /** The cards whose clearance boxes may meet a rectangle (left, right, top, bottom): every one that does, and a few more. */
   cardsNear: (left: number, right: number, top: number, bottom: number) => Set<string>
   /** Where the next layer of cards begins after a card: the nearest card face beyond its out face. */
@@ -120,6 +134,13 @@ export function routingContext(input: RoutingInput): RoutingContext {
 
   const segments = new Map<string, Segment[]>()
   const incoming = new Map<string, Segment[]>()
+  const cornerBox = (id: string): ArrowBox => {
+    const {x, y, width, height} = box(id)
+    return {x: x - width / 2, y: y - height / 2, width, height}
+  }
+  const boundaryMap = input.boundaries ?? new Map<string, ArrowBoundary>()
+  const boundaryList = [...boundaryMap.values()]
+  const owns = new Map<Segment, ReadonlySet<ArrowBoundary>>()
   for (const edge of input.edges) {
     const keys = input.parts.get(edge.id)!
     const list = keys.map((key, index): Segment => {
@@ -131,7 +152,14 @@ export function routingContext(input: RoutingInput): RoutingContext {
       else incoming.set(segment.to, [...(incoming.get(segment.to) ?? []), segment])
     }
     segments.set(edge.id, list)
+    if (boundaryList.length) {
+      const own = ownBoundaries(boundaryMap, [edge.from, edge.to].filter(id => boxes.has(id)).map(cornerBox), [edge.from, edge.to])
+      for (const segment of list) owns.set(segment, own)
+    }
   }
+  const none: ReadonlySet<ArrowBoundary> = new Set()
+  const ownOf = (segment: Segment) => owns.get(segment) ?? none
+  const keeps = (segment: Segment, route: Spline) => !boundaryList.length || keepsTo(route, boundaryList, ownOf(segment))
   // The segments never change once made, only their routes: one list, and each card's segments by end.
   const every = [...segments.values()].flat()
   const all = () => every
@@ -262,6 +290,11 @@ export function routingContext(input: RoutingInput): RoutingContext {
     crossingsOf,
     clear,
     cardsNear,
+    boundaries: boundaryList,
+    ownOf,
+    keeps,
+    cornerBox,
+    gridRoutes: new Map(),
     firstGap,
     previousLayer,
     crowding: 0,

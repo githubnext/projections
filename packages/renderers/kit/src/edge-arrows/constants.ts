@@ -16,21 +16,6 @@ export const outlineNearGutters = 3
 export const departureStub = 14
 /** What a turn costs a course on the grid, against its length: fewer turns over a slightly shorter way. */
 export const turnCost = 28
-/** The corner radius of a course drawn orthogonal, or beside a boundary's outline, so a corner never cuts its gutter. */
-export const tightCornerRadius = 8
-/** The corner radius of a course drawn curved, where no outline is near. */
-export const roundCornerRadius = 36
-/**
- * An arrow's curve between two cards, and a blocked arrow's candidate curves (`leastOverlap`): their handles reach this
- * share of the distance between their ends, between `candidateReachMin` and `candidateReachMax`.
- */
-export const candidateReachShare = 0.35
-/** See `candidateReachShare`. */
-export const candidateReachMin = 18
-/** See `candidateReachShare`. */
-export const candidateReachMax = 64
-/** The shortest handle a curve finished into an arrowhead's lead-in arrives by (`finishArrow`). */
-export const minimumHandle = 8
 /**
  * How far a run may go along an outline, within `boundaryGutter` of it, before a route counts as running along it: a
  * crossing is never this long, and it stays inside the renderer check's limit (`link-craft`, 12 units within 8 of an
@@ -56,16 +41,3 @@ export const downwardDrop = 40
 export const downwardSpread = 0.22
 /** See `downwardDrop`. */
 export const downwardPortInset = 20
-/** A rounded corner's cubic handles are this share of its radius: a quarter circle's, 4/3 · tan(π/8). */
-export const cornerHandle = 0.55228475
-/** A course flows through its inner legs, so it needs at least this many corners, its ends included, to have one. */
-export const flowingCorners = 4
-/** The most inner legs a flowing curve passes through, the longest first. */
-export const flowingLanes = 4
-/**
- * A flowing curve's handles: at its ends, `endShare` of the way to the next waypoint and at most `endMost`; at a lane's
- * middle, at most `innerMost`, half the lane and `innerBeyondHalf` more, and `innerShare` of the way to either neighbour.
- */
-export const flowingHandle = {endShare: 0.45, endMost: 64, innerMost: 90, innerBeyondHalf: 12, innerShare: 0.7} as const
-/** How far apart a flowing curve is sampled to check it against cards. */
-export const flowingSampleSpacing = 4

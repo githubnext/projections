@@ -12,6 +12,7 @@ import {
 import {cardBox, drawnEdge, edgeEnd} from '../../graph-canvas/edges.js'
 import {crossedCards} from '../../surfaces.js'
 import {obstacleOpacity} from '../../constants/react.js'
+import {positionTolerance} from '../../constants.js'
 import {cardBorderOutset, type BorderWidths} from '../../border.js'
 import {interpolateSpline, type Spline} from '../../splines.js'
 import type {GraphTransition, TransitionBlock, TransitionNode} from '../../graph-transition.js'
@@ -66,18 +67,37 @@ function drawnKindsBetween(links: readonly DrawnLink[]): Map<string, Set<string>
   return kinds
 }
 
+/** Routes in turn, each drawn toward by `weight` of the way: with every weight 1, the last route. */
+function foldRoutes(routes: readonly {points: Spline; weight: number}[]): Spline | undefined {
+  let route: Spline | undefined
+  for (const {points, weight} of routes) route = route === undefined ? points : interpolateSpline(route, points, weight)
+  return route
+}
+
+/** Whether a route is one straight run across or along the page: every point on the line between its ends. */
+function straightAcrossOrAlong(route: Spline): boolean {
+  const start = route[0],
+    end = route.at(-1)
+  if (!start || !end) return false
+  const along = Math.abs(end.x - start.x) <= positionTolerance ? 'x' : 'y'
+  if (along === 'y' && Math.abs(end.y - start.y) > positionTolerance) return false
+  return route.every(point => Math.abs(point[along] - start[along]) <= positionTolerance)
+}
+
 /**
- * Routes averaged, each weighted by how present its relationship is: relationships merged into one route run between
- * where each ran, and one arriving or leaving draws the route toward its own as it does, never with a jump.
+ * One route for relationships merged into one arrow, drawn as the kit draws routes: where their routes in full average
+ * to one straight run across or along the page (two mirrored S's into ports side by side), that run; otherwise the
+ * carrier's own route (the last), never an average of two that would be neither, its turns no quarter turns. While
+ * one arrives or leaves, the arrow draws from each route in turn by how present its relationship is toward that route
+ * by the least present, so it moves without a jump and settles on it once all are drawn.
  */
 function weightedRoute(routes: readonly {points: Spline; weight: number}[]): Spline | undefined {
-  let route: Spline | undefined
-  let total = 0
-  for (const {points, weight} of routes) {
-    total += weight
-    route = route === undefined ? points : interpolateSpline(route, points, total > 0 ? weight / total : 0)
-  }
-  return route
+  const present = foldRoutes(routes)
+  const average = foldRoutes(routes.map(({points}, index) => ({points, weight: 1 / (index + 1)})))
+  const carrier = routes.at(-1)?.points
+  if (!present || !average || !carrier) return present
+  const settled = straightAcrossOrAlong(average) ? average : carrier
+  return interpolateSpline(present, settled, Math.min(...routes.map(({weight}) => weight)))
 }
 
 /**
@@ -91,7 +111,9 @@ function mergedLinks(label: EdgeLabel, byKey: ReadonlyMap<string, DrawnLink>, co
   const from = link && nodeById.get(link.edge.fromId)
   const to = link && nodeById.get(link.edge.toId)
   const members = label.members.flatMap(member => byKey.get(member) ?? [])
-  const points = weightedRoute(members.map(member => ({points: member.edge.points, weight: member.edge.opacity})))
+  // The carrier last, so the arrow takes its route.
+  const ordered = [...members.filter(member => member !== link), ...members.filter(member => member === link)]
+  const points = weightedRoute(ordered.map(member => ({points: member.edge.points, weight: member.edge.opacity})))
   if (!link || !from || !to || !points) return []
   const crossed = new Set(members.flatMap(member => member.crosses))
   const obstacles = context.nodes.filter(node => !node.group && node.opacity > obstacleOpacity)

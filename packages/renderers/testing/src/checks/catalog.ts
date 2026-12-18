@@ -131,6 +131,7 @@ export const checkTitles: Record<CheckId, string> = {
   'wrap-before-cut': 'Text wraps before it is cut',
   'link-routes': 'Links routed around cards',
   'link-craft': 'Links clear of boundaries, with room for their arrowheads',
+  'link-shape': 'Links drawn square, with standard turns',
   touching: 'Nothing touches',
   'repeated-headers': "Cells don't repeat their headings",
   'status-bands': 'Card status in a footer band',
@@ -283,6 +284,16 @@ export const checkDescriptions: Record<CheckId, string> = {
     "A name in a description list (a `dt`, as the kit's `Field` and `Fact` draw theirs) drawn beside its value (the `dd` after it) is on the value's first line: where the value wraps, its name lines up with where it starts, never with a later line, which would read as the value of the row above. Compared by the middle of their first characters, within half a character's height; a value drawn under its name is passed by. Checked where `text-breaks` is.",
   'link-routes':
     'Every link a renderer routes between cards (marked data-projections-route, as the kit\'s graph canvas marks every relationship it draws) goes around the cards in its way. When no route around them exists, the renderer draws the one that overlaps them least and marks it data-projections-route="crossing", naming the cards in data-projections-route-crosses, and this check reports it. Checked at full width in the diff and at the end of the animation; skipped for a renderer that routes no links.',
+  'link-shape':
+    'Every link a renderer routes between cards (data-projections-route) is drawn as the kit draws every route, read ' +
+    "from its path data: horizontal and vertical runs joined by quarter turns of 20px (the kit's `routeRadius`), " +
+    "smaller only where a turn meets the next, the route's start or its straight lead-in. A sideways shift under two " +
+    'turns is a brief S: two matching bends and a slant of at most 10px, no longer than two turns (`briefSpline`). ' +
+    "Fails for a diagonal run, a swoop (a small shift stretched longer), a curve that isn't a quarter turn square to " +
+    'the page, a turn of any other radius and a kink (a join where the tangents either side differ: a corner without ' +
+    'a turn, or a turn entered or left across its tangent). A jog under a pixel across, which path data rounded to ' +
+    'hundredths draws as short straight pieces, passes. Checked at full width in the diff and at the end of the ' +
+    'animation; skipped for a renderer that routes no links.',
   'link-craft':
     'Every link a renderer routes between cards (data-projections-route) runs straight for at least 8px into its ' +
     'arrowhead, so it never bends right behind the head, and keeps clear of the boundaries round cards ' +

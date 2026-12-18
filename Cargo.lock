@@ -1537,8 +1537,8 @@ dependencies = [
  "anyhow",
  "projections-extractor-ruby-support",
  "projections-extractor-sdk",
+ "projections-extractor-sql-ddl",
  "serde_json",
- "sqlparser",
  "tempfile",
 ]
 
@@ -1666,6 +1666,7 @@ dependencies = [
  "projections-extractor-go-orm-schema",
  "projections-extractor-go-public-api",
  "projections-extractor-go-request-flows",
+ "projections-extractor-graphql-schema",
  "projections-extractor-jpa-schema",
  "projections-extractor-kubernetes-resources",
  "projections-extractor-laravel-routes",
@@ -1689,6 +1690,7 @@ dependencies = [
  "projections-extractor-scip-file-references",
  "projections-extractor-sdk",
  "projections-extractor-spring-di",
+ "projections-extractor-sql-schema",
  "projections-extractor-swift-package-dependencies",
  "projections-extractor-swift-public-api",
  "projections-extractor-terraform-infrastructure",
@@ -2014,6 +2016,28 @@ dependencies = [
  "anyhow",
  "projections-extractor-sdk",
  "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-graphql"
+version = "0.8.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-graphql-schema"
+version = "0.8.0"
+dependencies = [
+ "anyhow",
+ "projections-comparator-default",
+ "projections-engine",
+ "projections-extractor-graphql",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2475,6 +2499,7 @@ dependencies = [
  "projections-engine",
  "projections-tokens",
  "regex",
+ "serde",
  "serde_json",
  "tempfile",
  "yaml-rust2",
@@ -2498,6 +2523,29 @@ dependencies = [
  "projections-extractor-sdk",
  "projections-extractor-spring-beans",
  "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-sql-ddl"
+version = "0.8.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "sqlparser",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-sql-schema"
+version = "0.8.0"
+dependencies = [
+ "anyhow",
+ "projections-engine",
+ "projections-extractor-sdk",
+ "projections-extractor-sql-ddl",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

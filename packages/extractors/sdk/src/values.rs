@@ -118,7 +118,7 @@ pub fn unique_relationships(relationships: Vec<Value>) -> Vec<Value> {
 }
 
 pub fn extraction(schema: &str, entities: Vec<Value>, relationships: Vec<Value>, metadata: Option<Value>) -> Value {
-    let mut value = json!({"protocolVersion":0,"schema":schema,"entities":entities,"relationships":relationships});
+    let mut value = json!({"protocolVersion":crate::PROTOCOL_VERSION,"schema":schema,"entities":entities,"relationships":relationships});
     if let Some(m) = metadata {
         value["metadata"] = m;
     }
@@ -128,7 +128,10 @@ pub fn extraction(schema: &str, entities: Vec<Value>, relationships: Vec<Value>,
 /// Checks only the exported transport envelope; the Engine validates every item.
 pub fn exported(value: Value, schema: &str) -> Result<Value> {
     ensure!(
-        value["protocolVersion"] == 0 && value["schema"] == schema && value["entities"].is_array() && value["relationships"].is_array(),
+        value["protocolVersion"] == crate::PROTOCOL_VERSION
+            && value["schema"] == schema
+            && value["entities"].is_array()
+            && value["relationships"].is_array(),
         "Exported extraction must have protocolVersion 0, schema {schema}, entities and relationships"
     );
     for item in array(&value["entities"], "entities")?

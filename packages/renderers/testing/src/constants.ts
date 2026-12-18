@@ -447,6 +447,14 @@ export const straightnessTolerance = 0.5
 /** How far, in CSS px, a band's sides may fall short of its unit's inner sides. */
 export const bandReach = 1.5
 
+// measure/host-selected.ts
+
+/**
+ * Animation frames a probe call waits once the host's selection has reached the renderer and been drawn: the SDK
+ * reveals it in the first, and the second has painted what that changed.
+ */
+export const settleFrames = 2
+
 // checks/frame/stage-frame.ts and measure/stage-frame.ts
 
 /** The stage padding, CSS px, when the host sends no `stage-inset`: the kit's (`--projections-space-3`). */
@@ -455,8 +463,22 @@ export const stagePaddingFallback = 12
 export const frameSlack = 1
 /** The frame height, CSS px, `stage-frame` measures in: a pane a host sizes, as `opens-fitted` opens in. */
 export const stageFrameHeight = 650
-/** ms the host's selection takes to reach a renderer and be revealed: the SDK reveals it on the next frame. */
-export const revealWait = 100
+
+// checks/frame/foot-clear.ts and measure/foot-clear.ts
+
+/**
+ * The floating summary bar a host lays over the frame's foot, CSS px, as the Inspector viewer and the gallery do
+ * (`StageFoot`): its height and how far it floats above the frame's bottom edge. The host sends the band from its top,
+ * less as much again as it floats, to the frame's bottom edge as `stage-inset-bottom` (its height and twice its lift).
+ */
+export const footBar = {height: 40, lift: 8}
+/**
+ * The frames `foot-clear` measures in, CSS px: a desktop window's width by a pane's height, and at phone width a
+ * phone's height (as `opens-fitted` opens in).
+ */
+export const footFrame = {width: 1280, height: 650, phoneHeight: 700}
+/** Most times `foot-clear` zooms a fitted drawing in for it to scroll down. */
+export const footZoomSteps = 8
 
 /**
  * How far, CSS px, a grid's tracks and every gutter between them may run past its content box and still count as

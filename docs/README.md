@@ -15,7 +15,10 @@ to the next page you're likely to need.
    see [the VS Code extension](setup/install.md#the-vs-code-extension).
 2. [Build your first projection](setup/first-projection.md) for something unique
    to your codebase, then [add Projections to CI](setup/ci.md) using the GitHub
-   Action.
+   Action. To show reviewers what a pull request changes, add
+   [pull request comments](setup/pull-request-comments.md), and
+   [pull request artifacts](setup/pull-request-artifacts.md) for an interactive
+   viewer in the pull request's **Artifacts** tab.
 3. [Run projections locally](runner.md) to learn every CLI workflow, including
    `explore`, `show`, `compare`, `check`, image export, and the GitHub CLI
    extension.
@@ -108,6 +111,9 @@ single renderer and comparator can work for all of them:
 
 - [Contributing](../CONTRIBUTING.md) covers local setup, checks, and the
   repository's invariants.
+- [Contribute a built-in extractor](guides/contribute-a-built-in-extractor.md)
+  explains what makes a good built-in extractor and what a pull request adding
+  one needs.
 - [State machines](guides/state-machines.md) explains how the hosts and
   integrations model lifecycles, along with the checks that enforce them.
 - [Design decisions](design/) explain why things are built the way they are,
@@ -117,7 +123,8 @@ single renderer and comparator can work for all of them:
   Worker responsiveness, and maximum-case qualifications, and
   [the Engine's verification](../packages/engine/VERIFICATION.md) to see what
   Verus proves.
-- Maintainer guides cover [releasing](maintainers/releasing.md),
+- Maintainer guides cover [merging](maintainers/merging.md),
+  [releasing](maintainers/releasing.md),
   [npm publishing](maintainers/npm-publishing.md),
   [schema publishing](maintainers/schema-publishing.md),
   [runner coverage](maintainers/runner-coverage.md),

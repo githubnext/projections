@@ -92,6 +92,10 @@ export function Arrows({
             key={link.key}
             className="gha-arrow"
             data-entity-id={row.id}
+            // What it draws, as the kit's graph links say it: a rewired need draws two arrows of one relationship.
+            data-link-key={link.key}
+            data-from={link.from}
+            data-to={link.to}
             data-kind={revision(row, link.part ?? side).kind}
             {...routeMark(crossedCards(route, cards, [link.from, link.to]))}
             {...(change !== 'unchanged' ? {'data-change': change} : {})}

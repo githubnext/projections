@@ -15,14 +15,16 @@
           "checkout": "/repo"
         },
         "capabilities": {"trusted":true,"network":false},
-        "upstream": {"crates":{"protocolVersion":0,"schema":"graph/v0","entities":[],"relationships":[]}}
+        "upstream": {"crates":{"protocolVersion":0,"schema":"graph/v0","entities":[],"relationships":[]}},
+        "cache": {"directory":"/cache/flags"}
       },
-      "accessors": ["project","repositoryRoot","root","checkout","id","definition","inputs","upstream","trusted"],
+      "accessors": ["project","repositoryRoot","root","checkout","cacheDirectory","id","definition","inputs","upstream","trusted"],
       "expected": {
         "project": "",
         "repositoryRoot": "/repo",
         "root": "/repo",
         "checkout": "/repo",
+        "cacheDirectory": "/cache/flags",
         "id": "flags",
         "definition": {"id":"flags","inputs":{"file":"flags.yaml"}},
         "inputs": {"file":"flags.yaml"},
@@ -44,12 +46,13 @@
         },
         "capabilities": {"trusted":true,"network":false}
       },
-      "accessors": ["project","repositoryRoot","root","checkout","id","definition","inputs","upstream","trusted"],
+      "accessors": ["project","repositoryRoot","root","checkout","cacheDirectory","id","definition","inputs","upstream","trusted"],
       "expected": {
         "project": "packages/app",
         "repositoryRoot": "/tmp/revision",
         "root": "/tmp/revision/packages/app",
         "checkout": "/repo/packages/app",
+        "cacheDirectory": null,
         "id": "flags",
         "definition": {"id":"flags","inputs":{"file":"flags.yaml"}},
         "inputs": {"file":"flags.yaml"},
@@ -69,12 +72,13 @@
         },
         "capabilities": {"trusted":false,"network":false}
       },
-      "accessors": ["project","repositoryRoot","root","checkout","id","definition","inputs","upstream","trusted"],
+      "accessors": ["project","repositoryRoot","root","checkout","cacheDirectory","id","definition","inputs","upstream","trusted"],
       "expected": {
         "project": "",
         "repositoryRoot": "/repo",
         "root": "/repo",
         "checkout": null,
+        "cacheDirectory": null,
         "id": "flags",
         "definition": {"id":"flags"},
         "inputs": {},

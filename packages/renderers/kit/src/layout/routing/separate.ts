@@ -5,8 +5,8 @@ import type {RoutingContext, Segment} from './context.js'
 import {moveRun, turnOf, type Run} from './runs.js'
 import {separateBundles} from './bundles.js'
 import {moveTrunksOff} from './trunk-moves.js'
-import {samePoint} from '../../tolerance.js'
-import {positionTolerance} from '../../constants.js'
+import {samePort, spansOverlap, trunkKey} from './keys.js'
+import {positionTolerance, runJogLeast} from '../../constants.js'
 
 /**
  * Crossing runs that would lie on one another in a shared gap take separate tracks, in the order that crosses
@@ -21,7 +21,7 @@ export function separateRuns(ctx: RoutingContext): void {
   for (const segment of all) {
     if (!segment.band) continue
     const turn = turnOf(ctx, segment)
-    if (!turn || Math.abs(turn.across) < 2) continue
+    if (!turn || Math.abs(turn.across) < runJogLeast) continue
     runs.set(segment, {
       along: along(segment.start) + turn.middle,
       low: Math.min(across(segment.start), across(segment.end!)),
@@ -40,8 +40,8 @@ function alignTrunks(ctx: RoutingContext, all: readonly Segment[]): void {
   for (const segment of all) {
     if (!segment.band) continue
     const turn = turnOf(ctx, segment)
-    if (!turn || Math.abs(turn.across) < 2) continue
-    const id = `${segment.start.x.toFixed(1)},${segment.start.y.toFixed(1)},${Math.sign(turn.across)}`
+    if (!turn || Math.abs(turn.across) < runJogLeast) continue
+    const id = trunkKey(segment.start, Math.sign(turn.across))
     trunks.set(id, [...(trunks.get(id) ?? []), segment])
   }
   for (const trunk of trunks.values()) {
@@ -64,7 +64,7 @@ function overlappingClusters(ctx: RoutingContext, runs: ReadonlyMap<Segment, Run
     // Routes leaving one port the same way that can turn in one place (their bands share room for a full turn) are one
     // trunk: in one group, so the group moves them as one (a group of one trunk has nothing to separate). Turning in
     // different gaps, they are not.
-    if (p.sign === q.sign && samePoint(a.start, b.start)) {
+    if (p.sign === q.sign && samePort(a.start, b.start)) {
       const reach = (segment: Segment) => {
         const [near, far] = segment.band ?? [0, 0]
         return [ctx.along(segment.start) + near, ctx.along(segment.start) + far] as const
@@ -72,7 +72,7 @@ function overlappingClusters(ctx: RoutingContext, runs: ReadonlyMap<Segment, Run
       const [low, high] = [Math.max(reach(a)[0], reach(b)[0]), Math.min(reach(a)[1], reach(b)[1])]
       return high - low >= 2 * routeRadius
     }
-    return Math.abs(p.along - q.along) < trackSpacing && Math.min(p.high, q.high) - Math.max(p.low, q.low) > 2
+    return Math.abs(p.along - q.along) < trackSpacing && spansOverlap(p, q)
   }
   const members = [...runs.keys()]
   const cluster = new Map(members.map(segment => [segment, segment]))

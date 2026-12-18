@@ -125,7 +125,8 @@ jobs:
       matrix:
         # The entries the rules choose: public-product's matrix in .github/ci-rules.json. Each names its runner (os)
         # and the parts of the check it runs (.github/actions/check): on Linux the checks, the Node suites (and the
-        # generated reference docs) and the Rust suites as three parallel jobs; on macOS, the Rust suites and the rest.
+        # generated reference docs) and the Rust suites as three parallel jobs; on macOS, the Rust suites in two nextest
+        # slices (its three cores are busy throughout: 47 minutes of tests in one job) and the rest.
         include: ${{ fromJson(needs.changes.outputs.public-product) }}
     runs-on: ${{ matrix.os }}
     steps:
@@ -137,6 +138,8 @@ jobs:
           native: ${{ runner.os == 'Linux' && contains(matrix.part, 'rust') }}
           reference-docs: ${{ runner.os == 'Linux' && contains(matrix.part, 'node') }}
           part: ${{ matrix.part }}
+          # Set on the macOS Rust entries alone: each runs one nextest slice (.github/ci-rules.json).
+          nextest-partition: ${{ matrix.partition }}
       # The GitHub Action itself, with the CLI the check built: a pull request in a small repository.
       - if: contains(matrix.part, 'node')
         uses: $/.github/actions/action-e2e
@@ -322,11 +325,16 @@ jobs:
         shell: bash
         run: dist plan && node tools/scripts/release-notes.mjs check
   # Native Windows: Job Object supervision, no-follow artifact I/O and the Rust suites
-  # that don't run POSIX shell scripts (those are ignored on Windows with their reason).
+  # that don't run POSIX shell scripts (those are ignored on Windows with their reason). The suites run in two jobs, the
+  # rules' `shards` for windows in .github/ci-rules.json, each one nextest slice (.github/actions/rust-suites), the
+  # doctests with the first: the suites alone took 28 minutes after a 24-minute build. ci-plan.test.ts keeps the matrix
+  # and the shard count the rules'.
   windows:
     needs: changes
     if: needs.changes.outputs.windows == 'true'
+    name: windows (${{ matrix.shard }})
     timeout-minutes: 60
+    strategy: {fail-fast: false, matrix: {shard: [0, 1]}}
     runs-on: windows-2025
     steps:
       - shell: bash
@@ -337,18 +345,9 @@ jobs:
       - uses: $/.github/actions/windows-build
         with:
           cache-key: windows-test
-      - uses: taiki-e/install-action@v2.90.0
+      - uses: $/.github/actions/rust-suites
         with:
-          tool: cargo-nextest@0.9.152
-      - shell: bash
-        run: |
-          # Which Python launchers this runner has: the Python suites run python3 through the CLI's resolution
-          # (packages/cli/src/python.rs), which finds python or py -3 where python3 is missing.
-          for launcher in python3 python py; do echo "$launcher: $(command -v "$launcher" || echo none)"; done
-          # Each test in its own process, in parallel across the test binaries (.config/nextest.toml), then the doctests,
-          # which nextest doesn't run.
-          cargo nextest run --locked --workspace --no-fail-fast
-          cargo test --locked --workspace --doc
+          shard: ${{ matrix.shard }}/2
   # Native Windows, Node: every workspace's Node suites, the CLI's own (its Rust suites run in `windows`), the installed
   # CLI proof, and the checks whose result can depend on the platform (paths, file names, line endings, processes). The
   # checks that read only text (format, lint, types, considered, generated docs) give the same result everywhere and run

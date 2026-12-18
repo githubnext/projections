@@ -1,11 +1,9 @@
+use crate::contract::MAX_ERROR_BYTES;
 use crate::{Context, Diagnostic, Failed, failure_report, take_warnings};
 use anyhow::Result;
 use serde_json::Value;
 use std::io::Write;
 use std::process::ExitCode;
-
-/// Error text stays well inside the runner's 64 KiB stderr bound.
-const MAX_ERROR_BYTES: usize = 16 * 1024;
 
 /// Runs an extractor process: reads the request on stdin, calls `collect` and
 /// writes its extraction on stdout, or its failure on stderr with a nonzero exit.

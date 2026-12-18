@@ -1,0 +1,74 @@
+//! The `sql-schema` built-in: [`projections_extractor_sql_ddl`]'s default composition of passes, which a team composes
+//! its own schema conventions on top of (see that library).
+
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sql_ddl::{defaults, extract};
+use serde_json::{Value, json};
+
+pub const ID: &str = "sql-schema";
+
+pub fn descriptor() -> Descriptor {
+    Descriptor {
+        id: ID,
+        title: "SQL schema",
+        description: "The tables a schema written in SQL declares, or its migrations build: columns, keys, indexes, checks, foreign keys, views and enums",
+        schema: "database/v0",
+        renderer: "database",
+        trust: Trust::None,
+        access: projections_extractor_sdk::Access::Files,
+        determinism: projections_extractor_sdk::Determinism::Pure,
+        inputs: json!({
+            "schema": "Schema files to read, or globs of them; otherwise an SSDT project's files, or the repository's one schema.sql when it has no migration directory",
+            "migrations": "Migration directories to replay in order; otherwise the repository's one migrations or migration directory",
+            "layout": "How the migrations are named and run: flyway, golang-migrate, dbmate, goose, liquibase, atlas, dbup or numbered; otherwise detected from the files",
+            "dialect": "postgresql, mysql, sqlite, sqlserver or oracle; otherwise sqlc's engine, or detected from the files' syntax",
+            "exclude": "Globs of more table names to leave out, beside the migration tools' bookkeeping tables",
+        }),
+        template_inputs: None,
+        template_execution: None,
+        detects: &[
+            "**/schema.sql",
+            "**/migrations/*.sql",
+            "**/migration/*.sql",
+            "**/sqlc.yaml",
+            "**/sqlc.yml",
+            "**/sqlc.json",
+            "**/*.sqlproj",
+        ],
+    }
+}
+
+pub fn requires_trust(_inputs: &Value) -> bool {
+    false
+}
+
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    // What it may read without inputs: any SQL file (sqlc and SSDT name files anywhere), and what decides which and in
+    // what order.
+    const AUTOMATIC: [&str; 6] = [
+        "**/*.sql",
+        "**/atlas.sum",
+        "**/*.sqlproj",
+        "**/sqlc.yaml",
+        "**/sqlc.yml",
+        "**/sqlc.json",
+    ];
+    // A hint naming a directory holds everything in it.
+    let hints: Vec<String> = globs(inputs, &["schema"])
+        .into_iter()
+        .chain(named(inputs, &["migrations"]))
+        .collect();
+    match hints.is_empty() {
+        true => AUTOMATIC.iter().map(|pattern| (*pattern).to_owned()).collect(),
+        false => hints,
+    }
+}
+
+pub fn collect(cx: &Context) -> Result<Value> {
+    extract(cx, defaults())
+}

@@ -1,0 +1,6 @@
+CREATE TABLE [dbo].[Bins]
+(
+    [Id] INT NOT NULL IDENTITY PRIMARY KEY,
+    [Aisle] NVARCHAR(10) NOT NULL,
+    [Shelf] TINYINT NOT NULL
+)

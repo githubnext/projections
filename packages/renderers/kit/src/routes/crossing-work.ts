@@ -1,4 +1,4 @@
-// How much work crossing tests have done: routing's polish budget (`routePolishTests`) and the kit's performance budgets
+// How much work crossing tests have done: routing's polish budgets (`passPolishSamples`) and the kit's performance budgets
 // (`test/performance.test.mjs`) read it; not exported.
 
 /**

@@ -124,11 +124,14 @@ export function mountExport(element: HTMLElement, data: ExportData, nonce: strin
     relayRendererFrames(customRenderers, () => Promise.resolve(url))
   }
   if (data.frames === 'srcdoc') srcdocFrames(data, nonce)
-  const host = data.theme === 'github' ? {theme: bundledTheme(document, githubThemeTokens)} : undefined
+  // GitHub's look is a pull request artifact's, on a page that names the pull request's base and head.
+  const host = data.theme === 'github' ? {theme: bundledTheme(document, githubThemeTokens), revisionsNamed: true} : undefined
   mountInspector(element, {
     transport: exportTransport(data),
     assets: exportAssets(data, nonce),
     chrome: 'none',
+    // A file that is shared opens for each reader as it was made: what one dismisses lasts only while the page is open.
+    noticeStorage: 'page',
     // A page with the engine's JavaScript build holds no comparator: its comparison is checked as saved.
     ...('script' in data.engine ? {comparisons: 'saved' as const} : {}),
     ...(data.details === 'panel' ? {detailsPanel: true} : {}),

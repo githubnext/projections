@@ -1,10 +1,12 @@
 // Writes the published JSON Schemas (`schemas/<name>/v<version>.json`) from the TypeBox sources in
 // `src/typebox`, the internal runner API's schema (`internal/runner-api.json`) from `src/runner`, the internal
 // schemas of the repository's own files (`internal/<name>.json`, which .dollarlint.toml uses) from `src/repository`,
-// `fixtures/data-rules.json`, the domain data rules the engine's rule table must equal, and
-// `fixtures/artifact-contract.json`, the CI artifact contract (src/artifact.ts) the CLI reads, which the GitHub
-// Action's scripts read as `artifact-contract.generated.mjs`, and the built-in comparators' IDs (src/constants.ts), which
-// they read as `builtin-comparators.generated.mjs`, formatted as the repository formats them. `--check` fails instead when a file differs.
+// `fixtures/data-rules.json`, the domain data rules the engine's rule table must equal,
+// `fixtures/sdk/contract.json`, the extractor SDK contract (src/sdk.ts) tools/sdkgen generates the SDKs' constants and
+// messages from, and `fixtures/artifact-contract.json`, the CI artifact contract (src/artifact.ts) the CLI reads, which
+// the GitHub Action's scripts read as `artifact-contract.generated.mjs`, and the built-in comparators' IDs
+// (src/constants.ts), which they read as `builtin-comparators.generated.mjs`, formatted as the repository formats them.
+// `--check` fails instead when a file differs.
 import {execFileSync} from 'node:child_process'
 import {existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
@@ -20,6 +22,7 @@ const {runnerApiSchema} = await import('../dist/runner/api.js')
 const {repositorySchemas, repositorySchemaDocument} = await import('../dist/repository/index.js')
 const {artifactContract} = await import('../dist/artifact.js')
 const {builtinComparators} = await import('../dist/constants.js')
+const {sdkContract} = await import('../dist/sdk.js')
 
 const require = createRequire(import.meta.url)
 const oxfmt = join(dirname(require.resolve('oxfmt/package.json')), 'bin/oxfmt')
@@ -80,6 +83,7 @@ const files = [
     {version: 0, vocabularies: Object.fromEntries(Object.entries(vocabularies).map(([name, {schemas}]) => [name, schemas])), rules},
   ],
   ['fixtures/artifact-contract.json', artifactContract],
+  ['fixtures/sdk/contract.json', sdkContract],
   ['internal/runner-api.json', runnerApiSchema()],
   ...repositorySchemas.map(schema => [`internal/${schema.name}.json`, repositorySchemaDocument(schema)]),
 ].map(([path, value]) => [path, format(`packages/schemas/${path}`, `${stringify(value)}\n`)])

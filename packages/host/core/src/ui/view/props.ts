@@ -11,6 +11,7 @@ import type {RendererDocuments, RendererEntry} from '../../registry.js'
 import type {ViewSubject} from '../../model.js'
 import type {EvidenceLink} from '../../details/evidence.js'
 import type {PairForm, ProjectionFeatures, ViewKind} from '../blocks.js'
+import type {NoticeMemory} from '../../notice-memory.js'
 
 /**
  * The props of `ProjectionView`: the subject to show and the renderers that can draw it, the projection's settings
@@ -33,6 +34,18 @@ export interface ProjectionViewProps {
   rendererNotice?: string | undefined
   /** Informational notices, for example how the compared revisions define the projection differently. */
   notices?: readonly string[]
+  /**
+   * Notices the surface keeps in About this projection from the start rather than above the stage: ones that say what
+   * the surface itself already says, such as which revisions a pull request page compares.
+   */
+  aboutNotices?: readonly string[]
+  /**
+   * Where the notices a person dismisses are remembered, by kind (`noticeKind`): a band's close button moves its
+   * notices to the end of About this projection. By default only while the page is open, under the projection's ID; a
+   * host with preference storage passes `{key, storage: 'local'}` to keep them across visits. Without About this
+   * projection (`features.info` off) notices can't be dismissed, since they would have nowhere to go.
+   */
+  noticeMemory?: NoticeMemory
   /**
    * A host's own panel for the whole view, such as a revision that failed to extract while the other is shown: drawn
    * under the toolbar, above the notices and the stage, in the view's flow.

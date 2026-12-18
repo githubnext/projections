@@ -76,6 +76,81 @@ cases:
         - id: api:Payments:M:Payments.Client.Pay(System.Decimal,System.String)
           summary: 'Breaking (source): Parameter `currency` was renamed to `currencyCode`, breaking named arguments.'
 
+  - name: GraphQL changes follow graphql-js
+    before: ../../renderers/api/fixtures/graphql-before.json
+    after: ../../renderers/api/fixtures/graphql-after.json
+    expect:
+      metadata:
+        compatibility:
+          ecosystem: graphql
+          rules: graphql-js findBreakingChanges, reproduced
+          counts: {breaking: 4, additive: 14, compatible: 3, unknown: 0}
+          notices: []
+      changes:
+        - id: type:Product.category
+          summary: 'Breaking: `category` was removed from `Product`.'
+        - id: type:Query.search
+          summary: 'Breaking: Required argument `limit` was added; requests without it fail.'
+        - id: type:CheckoutInput.paymentMethodId
+          summary: 'Breaking: Required input field `paymentMethodId` was added to `CheckoutInput`; requests without it fail.'
+        - id: type:Customer.name
+          summary: 'Compatible: Its type narrowed from `String` to `String!`.'
+        - id: type:Product.price
+          summary: 'Compatible: Was deprecated.'
+        - id: type:OrderStatus.CANCELLED
+          summary: >-
+            Additive: `CANCELLED` was added to enum `OrderStatus`; clients that handle every value may meet
+            one they don't know.
+    snapshot: snapshots/graphql.json
+
+  - name: GraphQL rules
+    # A change of every kind graphql-js's findBreakingChanges and findDangerousChanges
+    # classify, and the directives, deprecations and defaults they don't.
+    before: fixtures/graphql-rules-before.json
+    after: fixtures/graphql-rules-after.json
+    expect:
+      metadata:
+        compatibility:
+          counts: {breaking: 21, additive: 7, compatible: 12, unknown: 9}
+      changes:
+        - id: type:Post.title
+          summary: 'Breaking: Its type changed from `String!` to `String`.'
+        - id: type:Query.byIds
+          summary: >-
+            Breaking: Argument `ids` lost its default `[]`, so it is now required; requests that leave it out
+            fail.
+        - id: type:PostInput.priority
+          summary: 'Breaking: It lost its default `0`, so it is now required; requests that leave it out fail.'
+        - id: directive:rate
+          summary: >-
+            Breaking: Argument `per` lost its default `60`, so it is now required; requests that leave it out
+            fail.
+        - id: type:Query.recent
+          summary: >-
+            Unknown: Argument `limit`'s default changed from `5` to none; requests that leave it out get the
+            new one.
+    snapshot: snapshots/graphql-rules.json
+
+  - name: GraphQL native facts written by hand
+    # `contract.native` is open JSON, so the rules read it defensively: roots that aren't a map
+    # are none, and so is a root that isn't a type name; locations that aren't a list are none,
+    # and so is a location that isn't a name; a union without its type has no members. A schema
+    # declaration removed whole is removed.
+    before: fixtures/graphql-by-hand-before.json
+    after: fixtures/graphql-by-hand-after.json
+    expect:
+      metadata:
+        compatibility:
+          counts: {breaking: 3, additive: 2, compatible: 0, unknown: 0}
+      changes:
+        - id: schema
+          summary: 'Breaking: Its query root type, `Query`, was removed; every query fails.'
+        - id: schema:admin
+          summary: 'Additive: Now has a query root type, `Admin`.'
+        - id: schema:old
+          summary: 'Breaking: `old` was removed.'
+    snapshot: snapshots/graphql-by-hand.json
+
   - name: without an ecosystem, only the shared rules apply
     before: ../../renderers/api/fixtures/http-client-v1.json
     after: ../../renderers/api/fixtures/http-client-v2.json

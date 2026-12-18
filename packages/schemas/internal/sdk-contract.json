@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Extractor SDK contract (internal)",
+  "description": "Generated from packages/schemas/src/repository; internal and unversioned, never published. Validates packages/schemas/fixtures/sdk/contract.json (see .dollarlint.toml).",
+  "type": "object",
+  "required": ["version", "description", "languages", "constants", "codes", "messages", "concepts"],
+  "properties": {
+    "version": {"type": "number", "const": 0},
+    "description": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["language", "title"],
+        "properties": {
+          "language": {"enum": ["typescript", "python", "rust", "go"]},
+          "title": {"type": "string", "minLength": 1, "pattern": "\\S"}
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "constants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "description", "value"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z][a-zA-Z0-9]*$"},
+          "description": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "value": {
+            "anyOf": [
+              {"type": "string", "minLength": 1},
+              {"type": "integer", "minimum": 0},
+              {
+                "type": "object",
+                "required": ["bytes"],
+                "properties": {"bytes": {"type": "integer", "minimum": 1}},
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "codes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "description"],
+        "properties": {
+          "code": {"type": "string", "pattern": "^[A-Z][A-Z_]*$"},
+          "description": {"type": "string", "minLength": 1, "pattern": "\\S"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "when", "template", "placeholders"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z][a-zA-Z0-9]*$"},
+          "when": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "template": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "placeholders": {
+            "type": "object",
+            "propertyNames": {"pattern": "^[a-zA-Z]+$"},
+            "additionalProperties": {"type": "string", "minLength": 1, "pattern": "\\S"}
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "concepts": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "required": ["concept", "cells"],
+            "properties": {
+              "concept": {"type": "string", "minLength": 1, "pattern": "\\S"},
+              "cells": {
+                "type": "object",
+                "required": ["typescript", "python", "rust", "go"],
+                "properties": {
+                  "typescript": {
+                    "anyOf": [
+                      {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+                      {
+                        "type": "object",
+                        "required": ["gap"],
+                        "properties": {"gap": {"type": "string", "minLength": 1, "pattern": "\\S"}},
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "python": {
+                    "anyOf": [
+                      {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+                      {
+                        "type": "object",
+                        "required": ["gap"],
+                        "properties": {"gap": {"type": "string", "minLength": 1, "pattern": "\\S"}},
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "rust": {
+                    "anyOf": [
+                      {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+                      {
+                        "type": "object",
+                        "required": ["gap"],
+                        "properties": {"gap": {"type": "string", "minLength": 1, "pattern": "\\S"}},
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "go": {
+                    "anyOf": [
+                      {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+                      {
+                        "type": "object",
+                        "required": ["gap"],
+                        "properties": {"gap": {"type": "string", "minLength": 1, "pattern": "\\S"}},
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["concept", "constants"],
+            "properties": {
+              "concept": {"type": "string", "minLength": 1, "pattern": "\\S"},
+              "constants": {
+                "type": "array",
+                "items": {"type": "string", "pattern": "^[a-z][a-zA-Z0-9]*$"},
+                "minItems": 1
+              },
+              "gaps": {
+                "type": "object",
+                "properties": {
+                  "typescript": {"type": "string", "minLength": 1, "pattern": "\\S"},
+                  "python": {"type": "string", "minLength": 1, "pattern": "\\S"},
+                  "rust": {"type": "string", "minLength": 1, "pattern": "\\S"},
+                  "go": {"type": "string", "minLength": 1, "pattern": "\\S"}
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "additionalProperties": false
+}

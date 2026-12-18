@@ -5,7 +5,7 @@ import type {Point} from '../edge-arrows.js'
 import {routeRadius, routeTail} from '../routes/s-bend.js'
 import type {Alignment} from './alignment.js'
 import {cardWidth, cardHeight, type LayoutNode} from './model.js'
-import {columnGapSpare, edgeNodeSpacing, nodeSpacing} from '../constants.js'
+import {columnGapSpare, edgeEdgeSpacing, edgeNodeSpacing, nodeSpacing} from '../constants.js'
 export {layerGapGrowth, layerGapAttempts, edgeNodeSpacing, nodeSpacing, rootPadding, alignedEdgeLimit} from '../constants.js'
 
 /** Space between layers: room for a route's tail stub, two full turns (`routeRadius`) and its arrowhead's lead-in. */
@@ -56,7 +56,7 @@ export function elkOptions(
     'elk.spacing.edgeNode': String(edgeNodeSpacing),
     // A route around cards jogs at least a full turn (and, before its target, the arrowhead's lead-in) from each layer,
     // so every jog becomes an S with the standard radius in the gap, clear of the cards (see `smoothRoute`).
-    'elk.spacing.edgeEdge': '14',
+    'elk.spacing.edgeEdge': String(edgeEdgeSpacing),
     'elk.layered.spacing.edgeNodeBetweenLayers': String(Math.ceil(routeRadius + arrowHeadReach + growth / 2)),
     'elk.randomSeed': '1',
   }

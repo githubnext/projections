@@ -135,3 +135,20 @@ export function CellChange<T>({row, column, toned}: {row: TableRow<T>; column: D
 export function wrapMark(column: {wrap?: boolean | undefined}): {'data-wrap'?: ''} {
   return column.wrap === true ? {'data-wrap': ''} : {}
 }
+
+/** A column's divider at its leading edge (`DataTableColumn.divider`), on its heading and cells: none on the first. */
+function dividerMark(column: {divider?: boolean | undefined}, index: number): {'data-divider'?: ''} {
+  return column.divider === true && index > 0 ? {'data-divider': ''} : {}
+}
+
+/**
+ * A column's own marks on its cells and heading (`DataTableColumn.tint`, `divider`): its tint and hairlines (`data-tint`,
+ * the tint on body cells only),
+ * marked `data-frame-end` where the column reaches the frame's right edge (`atEnd`), whose edge its cells then draw over
+ * their tint (table-columns.css); and the line at its leading edge (`data-divider`). The first column draws no divider:
+ * its leading edge is the frame's.
+ */
+export function columnMarks(column: {tint?: boolean | undefined; divider?: boolean | undefined}, index: number, atEnd: boolean) {
+  const tint = column.tint === true ? {'data-tint': '', ...(atEnd ? {'data-frame-end': ''} : {})} : {}
+  return {...tint, ...dividerMark(column, index)}
+}

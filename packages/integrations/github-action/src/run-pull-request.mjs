@@ -43,3 +43,21 @@ export async function associatedPullRequests(request, run) {
       ).filter(pull => pull.head?.repo?.full_name === repository?.full_name)
   return [...new Set(listed.map(pull => pull.number))]
 }
+
+/**
+ * The pull request run a comparison compared (`id`, from its index), on a workflow_run `event`: the triggering run when
+ * it is that run, else as GitHub's API has it. A pull request run that triggered the comparison of another run must be
+ * `repository`'s own: its completion also compares the pull requests stacked on it (their base branch is its head),
+ * while a fork's run compares only itself. `{problem}` says why the comparison isn't of a run this event compares.
+ * @param {(route: string) => Promise<any>} request
+ * @param {any} event
+ * @param {number} id
+ * @param {string} repository
+ * @returns {Promise<{run?: any, problem?: string}>}
+ */
+export async function comparedRun(request, event, id, repository) {
+  const triggering = event?.workflow_run?.event === 'pull_request' ? event.workflow_run : undefined
+  if (triggering?.id === id) return {run: triggering}
+  if (triggering && triggering.head_repository?.full_name !== repository) return {problem: 'it is not of the run that triggered this one'}
+  return {run: await request(`/actions/runs/${id}`)}
+}

@@ -92,7 +92,10 @@ declares it (`InspectorHost.revisionsNamed`, or the host's own toolbar leaves
 the pair out), and no revision pair is drawn beside the title. The CLI viewer
 and the canvas say nothing of the sort, so their header keeps the pair. The
 stage's chips still label side by side's and swipe's panes on every surface:
-they say which pane is which, not what is compared.
+they say which pane is which, not what is compared. For the same reason a pull
+request's page keeps a saved comparison's notice naming its two files and
+commits ("Compared saved extractions: …") in About this projection rather than
+in a band above the stage.
 
 ## How a renderer keeps clear of it
 

@@ -359,6 +359,15 @@ export const sdkConcepts: readonly SdkConcept[] = [
     cells: {typescript: ['Request.checkout'], python: ['Request.checkout'], rust: ['Context::checkout'], go: ['Request.Checkout']},
   },
   {
+    concept: "The extractor's cache",
+    cells: {
+      typescript: ['Request.cacheDirectory'],
+      python: ['Request.cache_directory'],
+      rust: ['Context::cache_directory'],
+      go: ['Request.CacheDirectory'],
+    },
+  },
+  {
     concept: 'Trust',
     cells: {typescript: ['Request.trusted'], python: ['Request.trusted'], rust: ['Context::trusted'], go: ['Request.Trusted']},
   },

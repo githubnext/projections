@@ -1,7 +1,7 @@
 // The comment command's sticky comment, and the checks it makes of the index the compare command wrote before it
 // trusts any of it. Repository text is escaped; the body fits GitHub's limit. No dependencies.
 import {commentLimit, commitSha, htmlText, markdownCode, markdownText, projectionId} from '../lib.mjs'
-import {invalidBaseField} from './base-state.mjs'
+import {baseState, invalidBaseField} from './base-state.mjs'
 import {invalidPrArtifact} from './artifacts.mjs'
 import {picture} from './picture.mjs'
 import {animationName, htmlName, imageName, listsImages, maxChangeText, maxNoteText, maxNotes} from './lib.mjs'
@@ -23,6 +23,7 @@ const statuses = new Set([
   'unavailable',
   'error',
   'custom-comparator',
+  'withheld',
 ])
 
 /**
@@ -67,16 +68,17 @@ export function checkIndex(index) {
 
 /**
  * The comment's record of what it shows, on the line after its marker: the pull request head it compared, and the base
- * commit it compared with, or `missing` while it waited for one.
+ * commit it compared with, `missing` while it waited for one, or `partial` when, in a stack, the base from the pull
+ * request below's run left some projections uncompared (`base.withheld`).
  */
 export function comparisonState(index) {
-  return `<!-- projections:compared head=${index.head.head} base=${index.base.missing ? 'missing' : index.base.revision} -->`
+  return `<!-- projections:compared head=${index.head.head} base=${baseState(index.base)} -->`
 }
 
 /** What an earlier comment recorded it shows (comparisonState): `{head, base}`, or undefined when it recorded none. */
 export function shownState(body) {
   const [, head, base] =
-    /^<!-- projections:compared head=([0-9a-f]{40,64}) base=([0-9a-f]{40,64}|missing) -->$/mu.exec(String(body ?? '')) ?? []
+    /^<!-- projections:compared head=([0-9a-f]{40,64}) base=([0-9a-f]{40,64}|missing|partial) -->$/mu.exec(String(body ?? '')) ?? []
   return head ? {head, base} : undefined
 }
 
@@ -120,6 +122,7 @@ const tableResult = {
   unavailable: 'not extracted at the base',
   error: "couldn't be compared",
   'custom-comparator': 'not compared: its custom comparator was unavailable',
+  withheld: 'not compared: the base came from the pull request below',
 }
 
 /**
@@ -149,6 +152,8 @@ export function comparisonComment(
     head.push(
       `This pull request affects ${plural(shown.length, 'projection', 'projections')}: ${shown.map(projection => markdownCode(projection.id)).join(', ')}.`,
     )
+  } else if (rest.some(projection => projection.status === 'withheld')) {
+    head.push('This pull request changes none of the projections it could be compared in.')
   } else head.push('This pull request changes no projection.')
   const withImages = shown.filter(projection => projection.images?.length)
   const published = withImages.every(projection => images?.[imageName(projection.id, 'light')])
@@ -197,10 +202,15 @@ export function comparisonComment(
     : []
   // Bounded, like everything outside the projections' sections, so the comment fits GitHub's limit.
   const notes = (index.notes ?? []).slice(0, maxNotes).map(note => `> ${markdownText(String(note).slice(0, maxNoteText))}`)
+  // In a stack, the pull request below's run projected the base commit's files: its merge commit has the same tree.
+  const stackedBy =
+    index.base.stacked && index.base.run
+      ? ` (projected by pull request #${index.base.stacked}'s run, whose merge commit has its files)`
+      : ''
   const tail = [
     ...(notes.length ? ['', ...notes] : []),
     '',
-    `<sub>Compared ${commit(index.base.revision)}${run(index.base.run)}, the base branch commit, with ${commit(index.head.revision)}${run(index.head.run)}, the merge commit of head ${short(index.head.head)}${index.cli ? `, using Projections ${markdownText(String(index.cli).slice(0, maxVersionText))}` : ''}.${runUrl ? ` [Comparison run](${runUrl}).` : ''}</sub>`,
+    `<sub>Compared ${commit(index.base.revision)}${run(index.base.run)}, the base branch commit${stackedBy}, with ${commit(index.head.revision)}${run(index.head.run)}, the merge commit of head ${short(index.head.head)}${index.cli ? `, using Projections ${markdownText(String(index.cli).slice(0, maxVersionText))}` : ''}.${runUrl ? ` [Comparison run](${runUrl}).` : ''}</sub>`,
   ]
   // A projection's change list goes first when the comment would be too long, then whole projections.
   const size = lines => lines.join('\n').length + 1

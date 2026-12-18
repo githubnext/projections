@@ -195,6 +195,7 @@ export type ProbeCall =
   | 'stageFrame'
   | 'revealTarget'
   | 'scrollToEnd'
+  | 'hostSelected'
   | 'revealed'
   | 'footClear'
   | 'scrollStage'

@@ -201,13 +201,14 @@ function changeList(text) {
 }
 
 const projections = []
+const withheld = new Set(plan.base.withheld ?? [])
 const ids = plan.base.missing ? [] : [...new Set([...heads.keys(), ...bases.keys()])].toSorted()
 let drawn = 0
 let animationSeconds = 0
 for (const id of ids) {
   const head = heads.get(id)
   const base = bases.get(id)
-  const decision = projectionPlan(base, head)
+  const decision = projectionPlan(base, head, withheld.has(id))
   const projection = {id, status: decision.status, notable: Boolean(decision.notable)}
   const headDocument = head?.status === 'extracted' ? documentFile('head', head) : undefined
   const titled = headDocument ?? (base?.status === 'extracted' ? documentFile('base', base) : undefined)

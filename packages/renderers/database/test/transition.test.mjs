@@ -651,7 +651,7 @@ test('a link both revisions draw stays drawn through every frame, each way: pres
 
 test('a morph that would carry a link through a card between two checked frames is refused: on a long move, or clipping a corner', async () => {
   const {linkMorph} = await import('../node_modules/.cache/test/link-morph.js')
-  const {morphStaysClear} = await import('../node_modules/.cache/test/morph-clearance.js')
+  const {linkMorphStaysClear} = await import('../node_modules/.cache/test/link-clearance.js')
   // A link crossing one rank, drawn at an offset (dx, dy).
   const shape = (dx, dy) => ({
     mode: 'columns',
@@ -668,7 +668,7 @@ test('a morph that would carry a link through a card between two checked frames 
   })
   const clear = (from, to, card) => {
     const layout = {tables: new Map([['table:in-the-way', card]])}
-    return morphStaysClear(linkMorph(from, to), [layout, layout], false, [])
+    return linkMorphStaysClear(linkMorph(from, to), [layout, layout], false, [])
   }
   // Sliding 3200px down, the crossing passes a card about 1/64 of the way through.
   assert.equal(clear(shape(0, -29), shape(0, 3171), {x: 400, y: 74, width: 200, height: 71}), false)

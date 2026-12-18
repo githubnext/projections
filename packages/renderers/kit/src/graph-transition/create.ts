@@ -5,10 +5,15 @@ import {takesTime, type ScheduledStep} from '../timeline.js'
 import {unscheduledWindow, type StepWindows} from '../stages.js'
 import type {GraphTransition, GraphTransitionOptions} from '../graph-transition.js'
 import {classifyChange} from '../emphasis.js'
+import {ramp} from '../motion.js'
+import {fadeRadius} from '../constants.js'
 import {moveCollides} from './collisions.js'
 import {crossingMorphs} from './crossing.js'
 import {diffFrame} from './diff-frame.js'
-import {transitionFrame} from './frame.js'
+import {cardOpacity, transitionFrame} from './frame.js'
+import {clearMorphs} from './clear-morphs.js'
+import {moveProgress, VISIBLE, type RouteMorph} from './geometry.js'
+import type {MoveWindow} from './held-crossings.js'
 import {stageLayout} from './layouts.js'
 import {bandsLayers, layerBands} from './bands.js'
 import {holdUnion} from './held-union.js'
@@ -109,29 +114,6 @@ export async function createGraphTransition(
       drawn.set(`${change.id}:before`, own).set(`${change.id}:after`, own)
     }
   }
-  // Which routes each move redraws, once per pair of layouts: the held union's checks and the transition share them.
-  const redraws = new Map<GraphLayout, Map<GraphLayout, ReadonlySet<string>>>()
-  const redrawn = (before: GraphLayout, after: GraphLayout) => {
-    const known = redraws.get(before)?.get(after)
-    if (known) return known
-    const found = crossingMorphs(before, after, ends, axis, drawn)
-    redraws.set(before, (redraws.get(before) ?? new Map<GraphLayout, ReadonlySet<string>>()).set(after, found))
-    return found
-  }
-  const frameOf = (laid: readonly GraphLayout[]) =>
-    transitionFrame({
-      entities,
-      timing,
-      stages: laid,
-      events: moves.map((move, index) => ({
-        ...move,
-        before: laid[index]!,
-        after: laid[index + 1]!,
-        redraw: redrawn(laid[index]!, laid[index + 1]!),
-      })),
-      axis,
-    })
-  // Between the first step and the last, the union is held with no card moved one way that the last step moves back.
   // How each route looks, as its layout bundles it: its change, then how the renderer draws it (`options.drawn`).
   const looks = new Map<string, string>()
   for (const {change, old, next, same} of edgeAliases) {
@@ -142,10 +124,76 @@ export async function createGraphTransition(
       if (next) looks.set(`${change.id}:after`, look(1))
     }
   }
+  // Relationships drawn between the same two cards at both ends of the transition, which present in both revisions:
+  // the only ones a move should carry in full rather than fade (`clearMorphs`); any other fades with its own step anyway.
+  const kept = new Set(
+    edgeAliases
+      .filter(({same, next}) => same && next && [next.from, next.to].every(id => rows.get(id)?.before && rows.get(id)?.after))
+      .map(({change}) => change.id),
+  )
+  // How present each route is at a progress, as a frame draws it (`frameEdges`): a relationship whose cards stay is
+  // drawn throughout, and one rewired, arriving or leaving fades with its own step.
+  const presence = new Map<string, (t: number) => number>()
+  for (const {change, old, next, same, oldEvent, nextEvent, oldRadius, nextRadius} of edgeAliases) {
+    if (same && next) presence.set(change.id, () => 1)
+    else {
+      if (old) presence.set(`${change.id}:before`, t => 1 - ramp(t, oldEvent, Math.min(fadeRadius, oldRadius)))
+      if (next) presence.set(`${change.id}:after`, t => ramp(t, nextEvent, Math.min(fadeRadius, nextRadius)))
+    }
+  }
+  // How each move draws its routes, once per pair of layouts and move: which it redraws, faded out and in, and which a
+  // morph matched turn by turn carries clear of the cards it draws then (`clearMorphs`). The held union's checks and
+  // the transition share them.
+  const drawings = new Map<GraphLayout, Map<GraphLayout, Map<string, MoveDrawing>>>()
+  const drawingOf = (before: GraphLayout, after: GraphLayout, move: MoveWindow & {easing: StepWindows['easing']}): MoveDrawing => {
+    const id = `${move.time}:${move.radius}`
+    const known = drawings.get(before)?.get(after)?.get(id)
+    if (known) return known
+    const {redraw, hidden} = crossingMorphs(before, after, ends, axis, drawn)
+    // Where the move is in progress at each mix it is read at, worked out once.
+    const progresses = new Map<number, number>()
+    const progressAt = (mix: number) => {
+      const read = progresses.get(mix)
+      if (read !== undefined) return read
+      const t = moveProgress(move, mix)
+      progresses.set(mix, t)
+      return t
+    }
+    const visible = (card: string, mix: number) => cardOpacity(timing, card, progressAt(mix)) > VISIBLE
+    const present = (key: string, mix: number) => (presence.get(key)?.(progressAt(mix)) ?? 0) > VISIBLE
+    const morphs = clearMorphs({before, after, redraw, hidden, kept, ends, visible, present, axis, looks})
+    const found = {redraw: new Set([...redraw].filter(key => !morphs.has(key))), morphs}
+    const pairs = drawings.get(before) ?? new Map<GraphLayout, Map<string, MoveDrawing>>()
+    pairs.set(after, (pairs.get(after) ?? new Map<string, MoveDrawing>()).set(id, found))
+    drawings.set(before, pairs)
+    return found
+  }
+  const redrawn = (before: GraphLayout, after: GraphLayout, move: MoveWindow) =>
+    drawingOf(before, after, {...move, easing: moves.find(each => each.time === move.time)?.easing ?? 'restructure'}).redraw
+  const frameOf = (laid: readonly GraphLayout[]) =>
+    transitionFrame({
+      entities,
+      timing,
+      stages: laid,
+      events: moves.map((move, index) => ({
+        ...move,
+        before: laid[index]!,
+        after: laid[index + 1]!,
+        ...drawingOf(laid[index]!, laid[index + 1]!, move),
+      })),
+      axis,
+    })
+  // Between the first step and the last, the union is held with no card moved one way that the last step moves back.
   if (union) holdUnion(stages, union, ends, axis, moves, looks, frameOf, redrawn)
   const frame = frameOf(stages)
   const diff = union ? diffFrame(union, entities, edgeAliases) : frame(1)
   return Object.assign(frame, {layouts: stages.filter((stage, index) => stages.indexOf(stage) === index), diff})
+}
+
+/** How one move draws the routes a plain morph can't carry: redrawn (faded out and in), or morphed turn by turn. */
+interface MoveDrawing {
+  redraw: ReadonlySet<string>
+  morphs: ReadonlyMap<string, RouteMorph>
 }
 
 /**

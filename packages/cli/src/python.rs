@@ -35,6 +35,7 @@ const FILES: &[crate::cache::Entry] = &[
     ("projections/_report.py", include_bytes!("../python/projections/_report.py")),
     ("projections/_subject.py", include_bytes!("../python/projections/_subject.py")),
     ("projections/_tokens.py", include_bytes!("../python/projections/_tokens.py")),
+    ("projections/schema.py", include_bytes!("../python/projections/schema.py")),
     (
         "projections/_token_weights.py",
         include_bytes!("../python/projections/_token_weights.py"),

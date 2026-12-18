@@ -26,8 +26,10 @@ hairline, with no outer card, border, or rounded corners, and the stage spans
 edge to edge. A renderer's legend and the summary bar float over the stage's
 foot as a single centered glass overlay (see
 [the utility area](../design/utility-area.md#the-stages-foot-the-legend-and-summary)),
-while notices sit as flat bands between the toolbar and stage. Inside the
-toolbar, 4px padding frames every 32px control evenly on all four sides.
+while notices sit as flat bands between the toolbar and stage, each with a close
+button that moves it to the end of About this projection (see
+[the host guide](host.md)). Inside the toolbar, 4px padding frames every 32px
+control evenly on all four sides.
 
 The toolbar is organized into three regions from start to end:
 
@@ -56,7 +58,8 @@ The toolbar is organized into three regions from start to end:
      upward when there is more room above) with internal scrolling and full
      arrow-key navigation (Right Arrow opens a submenu, Left Arrow closes it).
   5. **About this projection**, summarizing the title, counts, active renderer,
-     comparator, diagnostics, and limitations.
+     comparator, diagnostics, and limitations, then the notices dismissed from
+     above the stage (and any the host keeps there, `aboutNotices`).
   6. Custom `actions`, followed by **Enter full screen** (using the Fullscreen
      API or a fixed-overlay fallback).
 
@@ -176,10 +179,10 @@ file, so the viewer shows it too, and it always stays in the bar rather than the
 "…" popover. PNG snapshots draw the same bar, for their static medium
 (`ProjectionOptions.medium`): nothing in it can be pressed, so its figures are
 text rather than toggles, it wraps rather than collapse into "…", and what the
-Changes scope hides is one more figure ("60 unchanged items hidden"), without
-Show all. A figure wider than the bar, such as a long fact or noun in a narrow
-image, wraps its own words onto more lines rather than being cut off at the
-bar's edge.
+Changes scope hides is the last of its figures, in the live bar's words ("60
+unchanged items hidden"), without Show all. A figure wider than the bar, such as
+a long fact or noun in a narrow image, wraps its own words onto more lines
+rather than being cut off at the bar's edge.
 
 Renderer facts appear right after kind counts—either domain findings
 (`2 breaking changes`, `1 newly enforced`, `3 to replace`) or non-kind measures
@@ -297,7 +300,7 @@ and wrap them in `ScopedRoot`:
 | `ViewSwitch` | `view`, `onViewChange`, `views`, `rendererTitle?`, `idPrefix?`, `compact?` | The renderer, Table and Text as tabs, for hosts that want them in the row. |
 | `FilterButton` | `projection`, `inline?`, `popover?` | Filter, expanding into "Filter rows" (or opening it in a popover). |
 | `SettingsMenu` | `projection`, `features?`, `showAs?` | The Settings menu (`settingsModel`): Show as and Changes only, then submenus for highlighting, the renderer, playback and the renderer's option groups. |
-| `InfoButton` | `projection`, `comparator?`, `diagnostics?` | About this projection. |
+| `InfoButton` | `projection`, `comparator?`, `diagnostics?`, `notices?` | About this projection; `notices` end it. |
 | `FullscreenButton`, `useViewFullscreen` | `target`, `fullscreen?` | Full screen for an element, with a fixed-overlay fallback; share one `useViewFullscreen` state between buttons (say, one in More). |
 | `MoreMenu`, `MoreSection` | `children`, `label` | The "More" overflow dialog and its labeled sections. |
 | `PaneLabel` | `side`, `children`, `corner?` | A revision's label as a chip over a pane, for custom stages (from the core): its side, a rule, then the revision, as every pane label reads; `ProjectionStage` draws header bands, or chips overlaid on each pane's frame with `paneLabels: 'chips'`. |

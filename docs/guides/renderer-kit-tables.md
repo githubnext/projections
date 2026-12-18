@@ -29,6 +29,25 @@ export function View(props: RendererProps) {
   `fit` column of words or code narrows to its longest word before the table
   scrolls; figures never wrap. A cell counts as changed when `value` differs
   between revisions or when `changed(before, after)` returns true.
+- **Column layout** — Peer columns (one per environment, one per platform) take
+  `width: 'equal'` to share one width, each as wide as the widest one's content
+  whatever their headings say, and take the width the table has to spare between
+  them; the other `fill` columns then fit their content. Where the frame is too
+  narrow for them, they stay one width and the table scrolls sideways. A table
+  has one set of them. `align: 'center'` centres a column's cells and heading,
+  for short marks read down the column. `tint: true` sets a column apart with a
+  quiet tint of the header band over each row's own surface (more of it in a
+  dark theme, whose band is closer to its rows), so it reads as one band down
+  the table with the stripes still showing through; a row in a change's hue
+  (added, removed, renamed) takes no tint, so hues never stack, while a row
+  neutral around its changed cells keeps it. It is edged by a hairline on both
+  sides, its heading included, quieter than a divider, so the band never looks
+  accidental. `divider: true` draws a line at a column's leading edge in the
+  frame's edge color, twice the rules' weight, in every row and its heading.
+  Where lines cross, the one that stands out more is drawn on top: a column's
+  hairlines and divider run unbroken over the quieter rules between rows, while
+  the heading's rule, the frame's edges and a changed row's hued lines are drawn
+  over them. The first column's leading edge is the frame's.
 - **Rows** — Pass `model.entities` or any compatible `TableRow` list (`id`,
   `before`, `after`, `status`). Each row is a ring unit with `data-entity-id`,
   and its first cell serves as the select button. `tone(item)` gives a row a
@@ -94,6 +113,7 @@ export function View(props: RendererProps) {
   icon's words are its tooltip and what assistive technology hears, so the
   `status-text` check still reads them, and its room is reserved on every row,
   so nothing moves as it fades. The default, `column`, is the Change column.
+  Either way the table is comparing, so `changesFirst` puts changed rows first.
 - **Rendered content** — A cell's plain text (from `value`, or a string from
   `render`) is a label, centred on its capitals and padded to whole line
   heights. Content `render` draws itself (an element, a `ValueList`) keeps its

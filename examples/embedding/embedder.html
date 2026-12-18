@@ -385,7 +385,9 @@
       const initial = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
       document.getElementById('theme').value = initial
       document.documentElement.dataset.mode = initial
-      frame.src = new URLSearchParams(location.search).get('artifact') ?? 'artifact.html'
+      // The artifact beside this page; the header's picker loads another. A URL from the query isn't taken: a page that
+      // framed whatever its link named would frame what a link's author chose.
+      frame.src = 'artifact.html'
     </script>
   </body>
 </html>

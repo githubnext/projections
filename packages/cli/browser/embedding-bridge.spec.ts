@@ -203,7 +203,10 @@ for (const kind of ['html', 'artifact'] as const) {
 
 test('the demo embedder frames an artifact, comments on the selected item and marks it', async ({page: tab}) => {
   await serve(tab, pages.html, readFileSync(demo, 'utf8'))
-  await tab.goto('https://embedder.test/embedder.html?artifact=https://artifact.test/page.html')
+  await tab.route('https://embedder.test/artifact.html', route =>
+    route.fulfill({contentType: 'text/html; charset=utf-8', body: pages.html}),
+  )
+  await tab.goto('https://embedder.test/embedder.html')
   await expect(tab.locator('#status')).toHaveText('· Dependencies', {timeout: 30_000})
   const packages = tab.frameLocator('#artifact').locator('iframe.ph-frame').first().contentFrame().locator('[data-entity-id^="package:"]')
   await packages.first().click()

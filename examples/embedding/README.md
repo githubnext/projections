@@ -37,10 +37,10 @@ projections compare --before-extraction ../saved-comparison/before.json \
 ```
 
 Then open `embedder.html` in a browser. It frames `artifact.html` from beside
-it; `?artifact=<url>` frames another one, and the header's file picker loads any
-artifact file into the frame. From `file://`, every page is its own origin, so
-the frame is cross-origin to the page, as it is on a real site; a static file
-server (`npx serve`, `python3 -m http.server`) works the same.
+it, and the header's file picker loads any other artifact file into the frame.
+From `file://`, every page is its own origin, so the frame is cross-origin to
+the page, as it is on a real site; a static file server (`npx serve`,
+`python3 -m http.server`) works the same.
 
 `artifact.html` holds the viewer, the engine and the renderers, so it is several
 megabytes; it isn't committed here.

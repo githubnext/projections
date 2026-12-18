@@ -1,6 +1,12 @@
 import type {ComponentProps, ComponentType, ReactNode} from 'react'
 import type {Definition, ExtractionDocument, Verification} from '@githubnext/projections-schemas'
-import {ComparisonError, type ComparisonPair, type LoadingStatusProps, type ViewSubject} from '@githubnext/projections-host'
+import {
+  ComparisonError,
+  type ComparisonMade,
+  type ComparisonPair,
+  type LoadingStatusProps,
+  type ViewSubject,
+} from '@githubnext/projections-host'
 import type {ProjectionView} from '@githubnext/projections-host/ui'
 import {Alert, AlertDescription, AlertTitle, Button, cn} from '@githubnext/projections-host/ui/components'
 import {CircleAlert, Inbox, Info, Square, X} from 'lucide-react'
@@ -191,6 +197,7 @@ export function PresentedView({
   notices,
   aboutNotices,
   noticeScope = pageOnly,
+  comparisonMade,
   banner,
   rendererNotice,
   onOpen,
@@ -219,6 +226,8 @@ export function PresentedView({
   aboutNotices?: readonly string[]
   /** The repository the view remembers dismissed notices in, and how long (`noticeMemoryOf`); by default none. */
   noticeScope?: {repository: string; storage: 'local' | 'page'}
+  /** Where a saved artifact's comparison was made (`InspectorAppProps.comparisonMade`); a live pair's is made here. */
+  comparisonMade?: ComparisonMade | undefined
   /** A panel under the view's toolbar, such as a side that didn't extract while the other is shown. */
   banner?: ReactNode
   rendererNotice: ComparisonPair['resolution']['notice']
@@ -270,6 +279,7 @@ export function PresentedView({
         noticeMemory={noticeMemoryOf(noticeScope.repository, document.projection.id, noticeScope.storage)}
         {...(banner !== undefined ? {banner} : {})}
         {...(pair.outcome.status === 'compared' ? {comparator: pair.outcome.result.comparator} : {})}
+        {...(comparisonMade && showing === 'artifact' ? {comparisonMade} : {})}
         {...(onOpen ? {onOpen} : {})}
         {...(verification ? {verification} : {})}
         details={details}

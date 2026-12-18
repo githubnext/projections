@@ -59,13 +59,7 @@ function scriptFactory(source: string, nonce: string): JsModuleFactory {
 function exportEngine(engine: ExportData['engine'], nonce: string): InspectorAssets['engine'] {
   if ('script' in engine) {
     return {
-      inDocument: () =>
-        Promise.resolve(
-          createJsEngine({
-            engine: scriptFactory(engine.script, nonce),
-            comparatorDigest: engine.comparatorDigest,
-          }),
-        ),
+      inDocument: () => Promise.resolve(createJsEngine({engine: scriptFactory(engine.script, nonce)})),
     }
   }
   return {workerUrl: moduleUrl(engine.worker), wasm: {module: engine.wasm}, comparator: {module: engine.comparator}}

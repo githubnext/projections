@@ -106,7 +106,13 @@ export function ViewToolbar(toolbarProps: ViewToolbarProps) {
           {!inMore('filter') && on('search') && <FilterButton projection={p} />}
           <SettingsMenu projection={p} features={settingsFeatures} {...showAs} />
           {!inMore('info') && on('info') && (
-            <InfoButton projection={p} comparator={props.comparator} diagnostics={props.diagnostics} notices={props.aboutNotices} />
+            <InfoButton
+              projection={p}
+              comparator={props.comparator}
+              comparisonMade={props.comparisonMade}
+              diagnostics={props.diagnostics}
+              notices={props.aboutNotices}
+            />
           )}
           {!inMore('fullscreen') && on('fullscreen') && <FullscreenButton target={root} state={fullscreen} />}
           {moreItems.length > 0 && (
@@ -118,6 +124,7 @@ export function ViewToolbar(toolbarProps: ViewToolbarProps) {
               fullscreenTarget={root}
               fullscreenState={fullscreen}
               comparator={props.comparator}
+              comparisonMade={props.comparisonMade}
               diagnostics={props.diagnostics}
               aboutNotices={props.aboutNotices}
             />

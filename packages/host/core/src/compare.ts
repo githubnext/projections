@@ -1,4 +1,5 @@
 import {
+  builtinComparators,
   rulesComparator,
   type DefaultComparatorOptions,
   type Comparison,
@@ -28,6 +29,19 @@ export type ComparatorSource = {kind: 'default'} | {kind: 'rules'; id: string; b
 export interface RulesRuntime {
   check: (rules: Uint8Array) => Promise<{digest: string}>
   compare: (rules: Uint8Array, input: unknown) => Promise<unknown>
+}
+
+/**
+ * Where a presented comparison was made: `here`, in this page, with the projection's comparator; `with-page`, when the
+ * page itself was made, as a pull request artifact presents the comparison its workflow made with the projection's own
+ * comparator, holding no comparator and checking that comparison here against both extractions.
+ */
+export type ComparisonMade = 'here' | 'with-page'
+
+/** What a comparison's comparator ID names: the default comparator, a built-in one (its ID) or a custom one (its file). */
+export function comparatorKind(id: string): 'default' | 'built-in' | 'custom' {
+  if (id === 'default') return 'default'
+  return (builtinComparators as readonly string[]).includes(id) ? 'built-in' : 'custom'
 }
 
 /**

@@ -14,17 +14,19 @@ import {EngineTransportError, limits, mib, type DefaultComparator} from './trans
  */
 export type JsModuleFactory = (env: {setTempRet0: (high: number) => void}) => Record<string, unknown>
 
-/** The JavaScript engine's modules, and the digest of the default comparator's WebAssembly module, which names it. */
-export interface JsEngineOptions {
-  engine: JsModuleFactory
-  /**
-   * The default comparator's module. A page that presents comparisons as saved (`loadArtifact`'s `comparisons:
-   * 'saved'`) and computes none may leave it out: comparing then fails.
-   */
-  comparator?: JsModuleFactory | undefined
-  /** `sha256:` digest of the comparator's WebAssembly bytes, as `createWasmEngine` computes it. */
-  comparatorDigest: string
-}
+/**
+ * The JavaScript engine's module and, to compare, the default comparator's module with the digest of its WebAssembly
+ * bytes, which names it. A page that presents comparisons as saved (`loadArtifact`'s `comparisons: 'saved'`) and
+ * computes none leaves both out, so it names no comparator but the one each comparison records: comparing then fails.
+ */
+export type JsEngineOptions = {engine: JsModuleFactory} & (
+  | {
+      comparator: JsModuleFactory
+      /** `sha256:` digest of the comparator's WebAssembly bytes, as `createWasmEngine` computes it. */
+      comparatorDigest: string
+    }
+  | {comparator?: undefined; comparatorDigest?: undefined}
+)
 
 interface Memory {
   buffer: ArrayBuffer
@@ -123,8 +125,7 @@ function jsComparator(factory: JsModuleFactory, digest: string): DefaultComparat
  */
 export function createJsEngine(options: JsEngineOptions): ProjectionEngine {
   const invoke = jsTransport(options.engine)
-  const {comparator: module} = options
-  const comparator = module ? Promise.resolve(jsComparator(module, options.comparatorDigest)) : undefined
+  const comparator = options.comparator ? Promise.resolve(jsComparator(options.comparator, options.comparatorDigest)) : undefined
   return engine(
     request => Promise.resolve(decodeResponse(invoke(encode(request)))),
     () => comparator ?? Promise.reject(new EngineTransportError('This page holds no comparator: it presents comparisons as saved')),

@@ -12,6 +12,7 @@ import type {ViewSubject} from '../../model.js'
 import type {EvidenceLink} from '../../details/evidence.js'
 import type {PairForm, ProjectionFeatures, ViewKind} from '../blocks.js'
 import type {NoticeMemory} from '../../notice-memory.js'
+import type {ComparisonMade} from '../../compare.js'
 
 /**
  * The props of `ProjectionView`: the subject to show and the renderers that can draw it, the projection's settings
@@ -170,6 +171,11 @@ export interface ProjectionViewProps {
   features?: ProjectionFeatures
   /** The comparator that produced the comparison, shown in About this projection (`.ph-comparator`). */
   comparator?: {id: string; digest: string} | undefined
+  /**
+   * Where the comparison was made, for the comparator's sentence: `here` (the default), in this page; `with-page`, when
+   * the page was made, as a pull request artifact's was (`ComparisonMade`).
+   */
+  comparisonMade?: ComparisonMade | undefined
   /**
    * Content at the start of the toolbar; `ComparisonExplorer` puts its `PairPicker` here. A function receives
    * whether the toolbar is condensed (`compact`) and the pair picker's planned `form` (`full`, `short` or `merged`),

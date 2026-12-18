@@ -148,7 +148,8 @@ export interface MountInspectorOptions {
   aside?: InspectorAppProps['aside']
   /**
    * How a saved comparison is checked as it loads (`loadArtifact`'s `comparisons`): `saved`, against its extractions
-   * only, for a page whose comparison its maker verified and which holds no comparator; omitted, rerun.
+   * only, for a page whose comparison its maker verified and which holds no comparator, whose comparator sentence then
+   * says the comparison was made with the page (`InspectorAppProps.comparisonMade`); omitted, rerun.
    */
   comparisons?: ArtifactComparisons
   /** Detail the selection in a docked panel (see `InspectorAppProps.detailsPanel`). */
@@ -359,6 +360,7 @@ export function mountInspector(element: HTMLElement, options: MountInspectorOpti
           {...(options.banner !== undefined ? {banner: options.banner} : {})}
           {...(options.aside !== undefined ? {aside: options.aside} : {})}
           {...(options.detailsPanel ? {detailsPanel: true} : {})}
+          {...(options.comparisons === 'saved' ? {comparisonMade: 'with-page' as const} : {})}
           {...(options.toolbarStart !== undefined ? {toolbarStart: options.toolbarStart} : {})}
           {...(options.utilityArea ? {utilityArea: options.utilityArea} : {})}
           {...(options.noticeStorage ? {noticeStorage: options.noticeStorage} : {})}

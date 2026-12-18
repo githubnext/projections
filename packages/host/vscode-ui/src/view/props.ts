@@ -1,6 +1,7 @@
 import type {ReactNode, Ref} from 'react'
 import type {
   AnnotationActivation,
+  ComparisonMade,
   ComparisonMode,
   ControlValue,
   EvidenceLink,
@@ -163,6 +164,8 @@ export interface VscodeProjectionViewProps {
   running?: Running | null | undefined
   /** The comparator that produced the comparison, for About this projection (`.ph-comparator`). */
   comparator?: {id: string; digest: string} | undefined
+  /** Where the comparison was made, for the comparator's sentence (`ComparisonMade`); `here` by default. */
+  comparisonMade?: ComparisonMade | undefined
   /**
    * Fill the container's height (default true; give the container a definite height): the toolbar row and notices
    * keep theirs, the stage takes the rest at full width, and frames fill their pane so renderers scroll inside. The

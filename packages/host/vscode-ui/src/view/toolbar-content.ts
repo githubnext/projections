@@ -9,7 +9,15 @@ export interface ViewToolbarProps {
   projection: ProjectionController
   props: Pick<
     VscodeProjectionViewProps,
-    'toolbarStart' | 'centreModes' | 'actions' | 'comparator' | 'diagnostics' | 'aboutNotices' | 'utilityArea' | 'playbackInViews'
+    | 'toolbarStart'
+    | 'centreModes'
+    | 'actions'
+    | 'comparator'
+    | 'comparisonMade'
+    | 'diagnostics'
+    | 'aboutNotices'
+    | 'utilityArea'
+    | 'playbackInViews'
   >
   features: VscodeProjectionFeatures
   /** The modes the features offer that the renderer supports. */

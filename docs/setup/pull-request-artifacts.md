@@ -164,9 +164,12 @@ input is in the
 - **Custom renderers.** A custom renderer is repository code, and code isn't
   published in an artifact, so the page draws each projection with the built-in
   renderer for its schema, as the comparison's images are.
-- **Large pages.** GitHub takes an artifact of up to 16 MiB. A page larger than
-  that isn't published, and the compare and artifact commands warn which one;
-  the comment still shows that projection's images.
+- **Large pages.** GitHub takes an artifact of up to 16 MiB, and shows a page
+  only once it has all of it. A typical page is 2 to 3 MB, most of it the
+  renderer, the viewer and the engine (see
+  [Size](../design/pull-request-artifact-pages.md#size)). A page larger than 16
+  MiB isn't published, and the compare and artifact commands warn which one; the
+  comment still shows that projection's images.
 - **Projections the comment doesn't draw.** Pages are written for the
   projections compare draws, at most 20 a comparison, the same ones the comment
   shows.

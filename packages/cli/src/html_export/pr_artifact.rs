@@ -2,10 +2,11 @@
 
 use serde_json::Value;
 
-use super::{html_text, license_comment, title};
+use super::{asset, html_text, license_comment, packed, title};
 use crate::{artifact, render};
 
 mod constants;
+mod palette;
 
 use constants::MARK;
 
@@ -69,12 +70,14 @@ pub struct PrArtifact {
 impl PrArtifact {
     /// The page for `document` with its still images: the comparison (or extraction) in words, as the CLI prints it,
     /// its opening comment starting with the Projections mark when `mark` is set.
+    /// The stills become palette PNGs ([`palette::compact`]), a third of the browser's capture.
     pub fn of(document: &Value, pictures: Vec<(&'static str, Vec<u8>)>, mark: bool) -> Self {
         let summary = if document["format"] == "projections.comparison" {
             render::comparison(document, &[])
         } else {
             render::extraction(document)
         };
+        let pictures = pictures.into_iter().map(|(theme, png)| (theme, palette::compact(&png))).collect();
         Self { pictures, summary, mark }
     }
 }
@@ -84,6 +87,18 @@ const PR_ARTIFACT_POLICY: &str = "default-src 'none'; script-src 'unsafe-inline'
 
 /// Where a pull request artifact's reader learns more about Projections.
 const HOMEPAGE: &str = "https://github.com/githubnext/projections";
+
+/// Inflates the page script and the viewer's stylesheet, gzipped in base64 in `#projections-page` and
+/// `#projections-style`, adds the stylesheet and runs the script as an inline module, which GitHub's policy allows
+/// (`script-src 'unsafe-inline'`). A classic script, so it runs where the loader copies it as well as where the page
+/// opens from a file.
+const PR_ARTIFACT_BOOT: &str = concat!(
+    "(()=>{const t=i=>new Response(new Blob([Uint8Array.from(atob(document.getElementById(i).textContent),",
+    "c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).text();",
+    "Promise.all([t('projections-page'),t('projections-style')]).then(([p,c])=>{const s=document.createElement('style');",
+    "s.textContent=c;document.head.append(s);const m=document.createElement('script');m.type='module';m.textContent=p;",
+    "document.body.append(m)})})()",
+);
 
 /// Starts the page's scripts where GitHub's preview inserted them as `innerHTML`, where they never run: an image's
 /// `onload` handler does, and replaces each `data-projections-boot` script with a copy, which runs. Where the scripts
@@ -134,9 +149,37 @@ fn comment(document: &Value, mark: bool) -> String {
     )
 }
 
+/// What the page carries for its viewer, each as its element holds it: the export data (JSON), and the notices, the
+/// page script and the viewer's stylesheet, each gzipped in base64.
+struct Parts<'a> {
+    data: &'a str,
+    notices: &'a str,
+    script: &'a str,
+    style: &'a str,
+}
+
+/// The page for a pull request's Artifacts tab, with its export `data` and `notices`. The page script and the viewer's
+/// stylesheet are gzipped too, which the page's boot script inflates and runs: a third of their size, which GitHub
+/// must download whole before it shows the page.
+pub(super) fn html(document: &Value, artifact: &PrArtifact, data: &str, notices: &str) -> anyhow::Result<String> {
+    let parts = Parts {
+        data,
+        notices,
+        script: &packed(&asset("export/page.js")?)?,
+        style: &packed(&asset("mount.css")?)?,
+    };
+    Ok(page(document, artifact, &parts))
+}
+
 /// The page for a pull request's Artifacts tab: the comparison in words and still images first, which is all that
 /// shows where its scripts never run, then the viewer.
-pub(super) fn html(document: &Value, artifact: &PrArtifact, data: &str, notices: &str, script: &str, style: &str) -> String {
+fn page(document: &Value, artifact: &PrArtifact, parts: &Parts) -> String {
+    let Parts {
+        data,
+        notices,
+        script,
+        style,
+    } = parts;
     let picture = picture(&artifact.pictures);
     format!(
         r#"<!doctype html>
@@ -171,11 +214,12 @@ body:has(> .projections-placeholder) .ph-loading {{ animation: projections-revea
 </head>
 <body>
 <div id="root"><figure class="projections-still"><pre>{summary}</pre>{picture}</figure></div>
-<style>{style}</style>
 {license}
 <script type="application/json" id="projections-export">{data}</script>
 <script type="application/gzip" id="projections-notices">{notices}</script>
-<script type="module" data-projections-boot>{script}</script>
+<script type="application/gzip" id="projections-style">{style}</script>
+<script type="application/gzip" id="projections-page">{script}</script>
+<script data-projections-boot>{PR_ARTIFACT_BOOT}</script>
 <script>window.projectionsExport = true</script>
 {PR_ARTIFACT_LOADER}
 </body>
@@ -247,11 +291,17 @@ mod tests {
         assert!(comment.contains("no network requests") && comment.ends_with("More: https://github.com/githubnext/projections\n-->"));
         // A title can't end the comment early.
         assert_eq!(comment.matches("-->").count(), 1, "{comment}");
-        let html = html(&document, &artifact, "{}", "", "run()", ".viewer{}");
+        let parts = Parts {
+            data: "{}",
+            notices: "",
+            script: "c2NyaXB0",
+            style: "c3R5bGU=",
+        };
+        let html = page(&document, &artifact, &parts);
         assert!(html.starts_with(&format!("<!doctype html>\n{comment}\n")));
         // The summary comes before the long lines: the images, the viewer's style and every script.
         let summary = html.find("Added &lt;x&gt;").unwrap();
-        for after in ["<picture>", ".viewer{}", "<script"] {
+        for after in ["<picture>", "c3R5bGU=", "c2NyaXB0", "<script"] {
             assert!(summary < html.find(after).unwrap(), "{after}");
         }
     }

@@ -10,8 +10,8 @@ pub const STILL_SCALE: f64 = 2.0;
 /// The stills' width, CSS px: the Artifacts tab's preview frame's, which the page's view spans.
 pub const STILL_WIDTH: u32 = 1066;
 /// The preview frame's height, CSS px, and what the view takes above its stage there: the toolbar, and a one-line
-/// notice band. The page keeps the notice naming the saved files in About this projection, so the one band it can
-/// count on is a custom renderer's, which a pull request artifact leaves out and says so.
+/// notice band. Routine provenance (which files were compared) is never a band, so the one band it can count on is a
+/// custom renderer's, which a pull request artifact leaves out and says so.
 const FRAME_HEIGHT: u32 = 817;
 const TOOLBAR_HEIGHT: u32 = 41;
 const NOTICE_BAND_HEIGHT: u32 = 39;

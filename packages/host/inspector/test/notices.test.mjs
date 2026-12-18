@@ -123,13 +123,12 @@ test('a failure reports the line that says what went wrong: Node, Python and Rus
   assert.equal(reported('src/main.rs:3:5\n\n'), undefined)
 })
 
-test("a pull request's page keeps the notice naming the saved sides in About this projection, as it names them itself", () => {
+test('the notice an older CLI saved naming the compared files is About this projection\'s, never a band', () => {
   const sides =
     'Compared saved extractions: before is base.json (extracted from commit 3b7252bf9762), after is head.json (extracted from commit 4bc72458a380).'
   const other = 'The compared revisions define this projection differently: the after revision adds an input.'
-  assert.deepEqual(noticesAbout([sides, other], true), {notices: [other], aboutNotices: [sides]})
-  // Anywhere else it is a band, as every notice is.
-  assert.deepEqual(noticesAbout([sides, other], false), {notices: [sides, other]})
+  assert.deepEqual(noticesAbout([sides, other]), {notices: [other], aboutNotices: [sides]})
+  assert.deepEqual(noticesAbout([other]), {notices: [other]})
 })
 
 test("dismissed notices are remembered under the shown document's projection, and a view without a repository shares none", () => {

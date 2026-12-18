@@ -40,6 +40,18 @@ pub fn revision(document: &Value) -> String {
     }
 }
 
+/// [`revision`], and the CI run whose artifact it is when it was imported rather than extracted here:
+/// `commit 1a2b3c4d5e6f (CI run 42)`.
+fn sourced(document: &Value) -> String {
+    let execution = &document["provenance"]["execution"];
+    match &execution["ci"]["run"] {
+        run @ (Value::Number(_) | Value::String(_)) if execution["source"] == "ci" => {
+            format!("{} (CI run {})", revision(document), run.as_str().map_or_else(|| run.to_string(), str::to_owned))
+        }
+        _ => revision(document),
+    }
+}
+
 pub(crate) fn heading(document: &Value) -> String {
     let projection = &document["projection"];
     let title = text(&projection["title"]);
@@ -182,7 +194,7 @@ pub fn comparison_of(document: &Value, notices: &[String], sides: Option<(&str, 
             let _ = writeln!(out, "Comparing {was} with {now}.");
         }
         None => {
-            let _ = writeln!(out, "Comparing {} with {}.", revision(before), revision(after));
+            let _ = writeln!(out, "Comparing {} with {}.", sourced(before), sourced(after));
         }
     }
     let comparator = &document["comparator"];

@@ -372,31 +372,19 @@ async fn compare_saved(directory: &Path, args: &Compare, before_file: &Path) -> 
         }
         (None, _) => None,
     };
-    let mut value = artifact::compare_extractions_from(
+    let value = artifact::compare_extractions_from(
         &before,
         &after,
         comparator.as_ref().map(|(bytes, _)| bytes.as_slice()),
         comparator.as_ref().map(|(_, file)| file.as_str()),
     )?;
-    // Each side by its file, not as the working tree or a revision this command never read: the text names the files as
-    // given, and the document only their names, as a saved document holds no path of the machine that made it.
+    // Each side by its file, not as the working tree or a revision this command never read. Only the text names the
+    // files: which files were compared is routine provenance, not a notice a viewer would draw as a band above the stage.
     let after_file = args.after_extraction.as_deref().context("Missing after extraction")?;
     let was = render::saved_side(&render::shown_path(before_file), &value["before"]);
     let now = render::saved_side(&render::shown_path(after_file), &value["after"]);
-    let (was_named, now_named) = (
-        render::saved_side(&render::file_name(before_file), &value["before"]),
-        render::saved_side(&render::file_name(after_file), &value["after"]),
-    );
-    let mut notices = artifact::notices(&value);
-    // The Inspector knows this notice by its opening (`noticesAbout`, packages/host/inspector/src/notices.ts): a pull
-    // request's page, which names its base and head, keeps it in About this projection.
-    notices.insert(
-        0,
-        format!("Compared saved extractions: before is {was_named}, after is {now_named}."),
-    );
-    artifact::set_notices(&mut value, &notices);
-    // Its attribution notices, as `compare <range>` says them beside a JSON document; the rest name the files. A
-    // comparator file applied in place of the definition's default comparator is said too.
+    // Its attribution notices, as `compare <range>` says them beside a JSON document. A comparator file applied in place
+    // of the definition's default comparator is said too.
     let overridden: Vec<String> = artifact::override_notice_of(&value).into_iter().collect();
     let said = artifact::ordered_notices(&value, &overridden, artifact::MAX_NOTICES);
     let cancel = Arc::new(AtomicBool::new(false));

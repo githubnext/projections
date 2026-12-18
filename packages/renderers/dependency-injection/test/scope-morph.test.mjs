@@ -113,3 +113,26 @@ test("a scope switch's scale is held, the view's own scale from before it isn't 
   assert.equal(stageHold(scope, later, 'module'), later)
   assert.equal(stageHold(scope, later, undefined), later)
 })
+
+test('a card arriving in a module that moves and grows stays inside the module as it is drawn', async () => {
+  const {diMetrics} = await import('../node_modules/.cache/test/geometry.js')
+  const top = unit => unit.y - diMetrics.height / 2
+  // The Shop module moves to another column and gains the cache card in All.
+  const from = picture([unit('api', 150, 100)], {}, [{module: 'Shop', x: 30, y: 40, width: 240, height: 140}])
+  const to = picture([unit('api', 650, 400), unit('cache', 650, 500)], {}, [{module: 'Shop', x: 530, y: 340, width: 240, height: 240}])
+  for (let step = 0; step <= 10; step++) {
+    const {units, frames} = morphPicture(from, to, step / 10, new Map(), sample)
+    const frame = frames.find(each => each.module === 'Shop')
+    const cache = units.find(each => each.id === 'cache')
+    const inside =
+      cache.x - cache.width / 2 >= frame.x - 1e-9 &&
+      cache.x + cache.width / 2 <= frame.x + frame.width + 1e-9 &&
+      top(cache) >= frame.y - 1e-9 &&
+      top(cache) + cache.height <= frame.y + frame.height + 1e-9
+    assert.ok(inside, `the arriving card is inside its module at ${step / 10}`)
+  }
+  assert.deepEqual(
+    ['x', 'y'].map(key => morphPicture(from, to, 1, new Map(), sample).units.find(each => each.id === 'cache')[key]),
+    [650, 500],
+  )
+})

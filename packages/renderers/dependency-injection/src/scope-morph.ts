@@ -117,11 +117,18 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
   const from = rebased(given, to.bounds, sample)
   const arriving = new Map<string, number>()
   const comes = arrivalPresence(mix, false)
+  const oldFrames = new Map(from.frames.map(frame => [frame.module, frame]))
+  const frames = to.frames.map(frame => {
+    const old = oldFrames.get(frame.module)
+    if (old) return {...frame, ...boxBetween(old, frame, mix)}
+    arriving.set(`frame:${frame.module}`, comes)
+    return frame
+  })
   const was = new Map(from.units.map(unit => [unit.id, unit]))
   const units = to.units.map(unit => {
     const old = was.get(unit.id)
     if (!old) arriving.set(unit.id, comes)
-    if (!old) return unit
+    if (!old) return arrivingIn(unit, to.frames, frames)
     return {
       ...unit,
       x: mixed(old.x, unit.x, mix),
@@ -155,14 +162,38 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
       return [key, routeCarried(route, away(joined?.from, route.start), away(joined?.to, route.end), sample)]
     }),
   )
-  const oldFrames = new Map(from.frames.map(frame => [frame.module, frame]))
-  const frames = to.frames.map(frame => {
-    const old = oldFrames.get(frame.module)
-    if (old) return {...frame, ...boxBetween(old, frame, mix)}
-    arriving.set(`frame:${frame.module}`, comes)
-    return frame
-  })
   return {units, routes, frames, bounds: to.bounds, arriving}
+}
+
+/** `unit`'s card box: centred across on `x`, its top `diMetrics.height / 2` above `y`. */
+const cardBox = (unit: DiDiffUnit): Box => ({
+  x: unit.x - unit.width / 2,
+  y: unit.y - diMetrics.height / 2,
+  width: unit.width,
+  height: unit.height,
+})
+
+const within = (inner: Box, outer: Box) =>
+  inner.x >= outer.x &&
+  inner.y >= outer.y &&
+  inner.x + inner.width <= outer.x + outer.width &&
+  inner.y + inner.height <= outer.y + outer.height
+
+const clamped = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high))
+
+/**
+ * A card only the new layout draws, in the module frame it sits in there (`ends`, the new layout's frames) as that frame
+ * is drawn now (`drawn`, by the same order): at the same share of the way across and down it, kept inside it, so it
+ * never fades in outside its own module while the module moves or grows. One outside every frame stands where it goes.
+ */
+function arrivingIn(unit: DiDiffUnit, ends: readonly ModuleFrame[], drawn: readonly ModuleFrame[]): DiDiffUnit {
+  const box = cardBox(unit)
+  const index = ends.findIndex(frame => within(box, frame))
+  const [end, now] = [ends[index], drawn[index]]
+  if (!end || !now || !end.width || !end.height) return unit
+  const left = clamped(now.x + ((box.x - end.x) * now.width) / end.width, now.x, now.x + now.width - box.width)
+  const top = clamped(now.y + ((box.y - end.y) * now.height) / end.height, now.y, now.y + now.height - box.height)
+  return {...unit, x: left + box.width / 2, y: top + diMetrics.height / 2}
 }
 
 /** The face of `unit`'s card `point` is on, or nearest: across (left or right) or along (top or bottom), and which side. */

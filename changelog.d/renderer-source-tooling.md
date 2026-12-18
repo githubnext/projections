@@ -1,5 +1,0 @@
----
-section: authoring
----
-
-- **`init`, `migrate`, `check` and `doctor` know renderer packages** (#NEW, [#996](https://github.com/githubnext/projections/issues/996)). `projections init --renderer custom` scaffolds a package named by `"renderer": {"source": ...}` with its own `renderer.json` (its manifest, and `build: {command: ["npm", "run", "build"], output: "dist"}`), a `vite.config.ts` of `rendererConfig({view: 'src/view.tsx'})`, and `dist/` ignored: nobody commits it. `projections migrate` names a renderer committed in its package's `dist/` by its package instead and writes the package's `renderer.json` from the committed manifest, with `build` when the package has a build script and `output: "dist"` otherwise; it deletes nothing. `check` validates a package's `renderer.json` and its output's manifest, warns when committed output is older than its sources, and with `--trust` runs `build` first when the output is missing or stale, failing with the command's output when it doesn't build. `doctor` reports the package, its command, and whether its output is there, running nothing.

@@ -1,0 +1,76 @@
+//! A process's memory ceiling: one that holds more is stopped and fails, saying so, and one within it runs as it
+//! would without one. The child is this test binary again, running [`allocates`].
+
+use super::{Bounds, Runner};
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
+
+/// What tells [`allocates`] to allocate rather than return at once.
+const ALLOCATE: &str = "PROJECTIONS_TEST_ALLOCATE";
+const MIB: u64 = 1024 * 1024;
+
+/// The child: with [`ALLOCATE`] set, it fills memory a chunk at a time, as a runaway hook would, then waits; without,
+/// it holds little and exits after a few of the watch's samples.
+#[test]
+#[ignore = "the child the memory ceiling tests start"]
+fn allocates() {
+    if std::env::var_os(ALLOCATE).is_none() {
+        // Alive for several of the watch's samples, so the test within its ceiling is measured too.
+        std::thread::sleep(Duration::from_millis(200));
+        return;
+    }
+    let mut held: Vec<Vec<u8>> = Vec::new();
+    for _ in 0..256 {
+        held.push(vec![1u8; 16 * MIB as usize]);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    std::thread::sleep(Duration::from_secs(60));
+    assert!(!held.is_empty());
+}
+
+/// Runs [`allocates`] as a child under a memory ceiling of `ceiling` bytes, with `environment`.
+fn run(ceiling: u64, environment: &[(&str, &str)]) -> anyhow::Result<()> {
+    let directory = tempfile::tempdir().unwrap();
+    let runner = Runner::new(directory.path().into(), false);
+    let program = std::env::current_exe().unwrap().to_string_lossy().into_owned();
+    let argv: Vec<String> = [
+        program.as_str(),
+        "runtime::process::tests::allocates",
+        "--exact",
+        "--ignored",
+        "--test-threads=1",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    let environment: BTreeMap<String, String> = environment
+        .iter()
+        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+        .collect();
+    let bounds = Bounds {
+        stdout: MIB as usize,
+        drain: MIB as usize,
+        log: None,
+        memory: Some((ceiling, "as the test sets")),
+    };
+    runner
+        .run_within(&argv, directory.path(), None, 120_000, &environment, &bounds)
+        .map(|_| ())
+}
+
+#[test]
+fn a_process_past_its_memory_ceiling_is_stopped_and_says_so() {
+    let start = Instant::now();
+    let error = run(256 * MIB, &[(ALLOCATE, "1")]).unwrap_err();
+    let message = format!("{error:#}");
+    assert!(
+        message.contains("held more than 256 MiB of memory and was stopped (as the test sets)"),
+        "{message}"
+    );
+    // Stopped as it crossed the ceiling, not when it finished or timed out.
+    assert!(start.elapsed() < Duration::from_secs(30), "{:?}", start.elapsed());
+}
+
+#[test]
+fn a_process_within_its_memory_ceiling_runs_as_it_would() {
+    run(256 * MIB, &[]).unwrap();
+}

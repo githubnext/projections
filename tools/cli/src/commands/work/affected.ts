@@ -13,7 +13,9 @@ export function affectedReport(root: string, since?: string) {
   }
   const tests = [...change.changed, ...change.dependants].filter(path => {
     const unit = byPath.get(path)
-    return unit?.scripts.includes('test') === true || unit?.kinds.includes('crate') === true || unit?.kinds.includes('go') === true
+    return (
+      unit?.scripts.includes('test') === true || unit?.kinds.some(kind => kind === 'crate' || kind === 'go' || kind === 'dotnet') === true
+    )
   })
   return {
     base: base

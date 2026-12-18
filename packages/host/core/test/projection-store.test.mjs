@@ -2,7 +2,7 @@
 // controlled settings, the modes and controls a renderer declares.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createProjection, scopeHiddenFigure, scopeHiddenShort, scopeHiddenText} from '../dist/index.js'
+import {createProjection, scopeHiddenShort, scopeHiddenText} from '../dist/index.js'
 
 const noop = () => undefined
 
@@ -170,17 +170,20 @@ test("the bar's short words for what is hidden name its kind, or items when kind
   assert.equal(scopeHiddenShort([]), undefined)
 })
 
-test("a static summary's figure for what is hidden names every kind, since an image has no tooltip", () => {
+test('the short words never say "hidden" twice: a noun that says it itself is counted as items', () => {
   const noun = (singular, plural) => ({singular, plural})
-  assert.equal(scopeHiddenFigure([{noun: noun('table', 'tables'), count: 57}]), '57 unchanged tables hidden')
+  assert.equal(scopeHiddenShort([{noun: noun('tool hidden', 'tools hidden'), count: 139}]), '139 unchanged items hidden')
+  assert.equal(scopeHiddenShort([{noun: noun('hidden built-in tool', 'hidden built-in tools'), count: 19}]), '19 unchanged items hidden')
   assert.equal(
-    scopeHiddenFigure([
-      {noun: noun('condition filter', 'condition filters'), count: 3},
-      {noun: noun('action executor', 'action executors'), count: 4},
+    scopeHiddenShort([
+      {noun: noun('tool', 'tools'), count: 46},
+      {noun: noun('hidden built-in tool', 'hidden built-in tools'), count: 19},
+      {noun: noun('tool hidden', 'tools hidden'), count: 139},
     ]),
-    '3 unchanged condition filters and 4 action executors hidden',
+    '204 unchanged items hidden',
   )
-  assert.equal(scopeHiddenFigure([]), undefined)
+  // A word that only contains it is the noun's own.
+  assert.equal(scopeHiddenShort([{noun: noun('hiddenness check', 'hiddenness checks'), count: 2}]), '2 unchanged hiddenness checks hidden')
 })
 
 test('a chosen mode the ready renderer lacks becomes one it offers, and is reported', () => {

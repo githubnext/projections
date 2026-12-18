@@ -1,8 +1,13 @@
 # Renderers from source, in artifacts and hosted views
 
 Status: **design; the main questions are decided** (see [Decided](#decided)).
-Nothing here is built. It covers three problems together because they share one
-answer:
+Nothing here is built yet beyond the parts noted. Revised on 2026-12-18: the CLI
+doesn't embed a bundler. A renderer's output comes from the team's own build,
+and Projections supplies the runtime and the trust and artifact rules around it
+(see
+[Considered and rejected: an embedded bundler](#considered-and-rejected-an-embedded-bundler)).
+
+It covers three problems together because they share one answer:
 
 1. A repository's own custom renderer has to be built and its output committed
    before the repository can see itself
@@ -14,60 +19,53 @@ answer:
 3. A hosted view of CI artifacts never loads a repository's renderer
    ([security architecture, Layer 6](../guides/security.md#layer-6-nothing-from-your-repository-runs-in-a-hosted-view)).
 
-File references are to this repository at `60dce36a`.
+File references are to this repository at `60dce36a` unless noted.
 
 ## The design in brief
 
-- **Build from source, in the CLI.** A definition names a renderer's source
-  directory (`"renderer": {"source": "renderer"}`) and the CLI builds it on
-  demand with an embedded bundler, cached by the digest of what the build read.
-  Nobody commits `dist/`.
-- **Building is not running.** The embedded bundler reads files and runs none of
-  the repository's code: no `vite.config.ts`, no plugins, no PostCSS config, no
-  install scripts. Third-party packages are read from an installed
-  `node_modules` that matches the renderer's lockfile; Projections never
-  downloads them. So a build needs no trust, like a built-in extractor that only
-  reads files. Running the built renderer is still repository code and still
-  needs trust, on every surface, as today.
-- **Any framework, or none.** Nothing assumes React. A renderer declares its
-  build as framework-neutral data (entry, JSX settings, styles) and builds from
-  source whether it uses the kit's React half, the framework-free kit, Lit,
-  Preact, Vue's render functions or plain DOM code. A framework that needs its
-  own compiler (Svelte, Vue's single-file components) keeps building with its
-  own toolchain, as a `bundle`.
-- **An optional, layered runtime.** The CLI can supply a shared runtime so a
-  renderer's build holds only its own code: `sdk` (the framework-free renderer
-  SDK and kit) or `react` (React and the kit's React half, on top of `sdk`). A
-  renderer may also declare `none` and bundle everything it imports. A React kit
-  renderer's build shrinks from the ~600 KB every bundle carries today to
-  kilobytes; another framework's build carries that framework. The frame's
-  content security policy admits no origin, so the host still puts the runtime
-  inside each frame's document; what shrinks is what's stored, cached and
-  shipped. A build names each runtime it was linked against by digest, so there
-  is no compatibility promise to keep between versions.
-- **CI ships renderers the way it ships comparators.** The producer builds the
-  renderers of the commit it projected and puts them in its artifact (a new
-  version, 3), content-addressed, beside one copy of each runtime they use. For
-  a pull request, the **base branch's push run** supplies the renderer, as it
-  supplies the comparator: only code already merged ever draws, and a pull
-  request can't change how its own changes are drawn.
+- **Two ways to get a renderer's output.** A definition names the renderer's
+  package (`"renderer": {"source": "renderer"}`), and the package's
+  `renderer.json` says where its output is: `output`, a built directory or a
+  plain HTML file, or `build: {command, output}`, a command the team's own
+  toolchain runs (`npm run build:renderer`, say) and the directory it writes.
+  Nobody has to commit `dist/`.
+- **Building is the team's code, so it needs trust.** Running `build.command`
+  runs repository code, under the same rule as a custom extractor or an
+  extension running team code: only with `--trust`. Drawing a custom renderer
+  needs trust too, as today. Projections never installs anything; the command
+  uses what the team installed.
+- **Any framework, or none.** Projections doesn't bundle, so it doesn't care how
+  the output was made: the kit's React half, the framework-free kit, Lit,
+  Preact, Svelte, Vue, or a raw HTML file with nothing to build.
+- **The runtime and the dev server come through a Vite plugin.** The SDK ships a
+  Vite plugin, growing out of today's `rendererConfig`, that treats the shared
+  runtime (`sdk`, or `react` on top of it) as external and writes the output
+  layout hosts read, and that works with the team's own dev server. Other
+  bundlers treat the runtime as external by a documented contract. Locally, the
+  viewer runs `build.command`, or loads from the team's running dev server. A
+  renderer may also bundle everything (`none`).
+- **Exact runtimes travel with the output.** A build names each runtime it was
+  built against by digest and carries a copy, so a host composes it with exactly
+  that runtime, whatever version the CLI is.
+- **In CI the renderer is just another built output.** Projections runs last,
+  after the job's own build, so the renderer's output is there like any other
+  build output, and the producer puts it in its artifact (version 3),
+  content-addressed. For a pull request, the **base branch's push run** supplies
+  the renderer, as it supplies the comparator: only code already merged ever
+  draws, and a pull request can't change how its own changes are drawn.
 - **The grant is the repository's, recorded.** A consumer draws the base run's
   renderer only when that run had `trust: true`, which its manifest already
-  records. That is the maintainers' trust grant for that commit's code, made in
-  the workflow on the base branch and verified from GitHub, not inferred from
-  local Git state. Any surface can still switch to the built-in renderer, and
-  every surface labels which renderer drew.
-- **Custom renderers draw by default.** Most useful renderers will be custom, so
-  drawing one is the norm, not an opt-in: wherever the grant exists, every
-  surface draws the repository's renderer without being asked, and offers a
-  switch back to the built-in one.
+  records. Every surface labels which renderer drew and offers a switch to the
+  built-in one.
+- **Custom renderers draw by default.** Wherever the grant exists, every surface
+  draws the repository's renderer without being asked.
 - **Hosted views follow the same rule.** A hosted view may draw a repository's
   renderer from a verified base push artifact under the conditions in
   [Hosted views](#hosted-views). Nothing from a pull request ever runs in one.
 
-The smallest useful slice is building from source locally (#996 alone); CI
-artifacts and hosted views follow. See [Phasing](#phasing), [Decided](#decided)
-for what the project's owner has settled, and [Still open](#still-open).
+The smallest useful slice is `output` and `build` locally (#996); the runtime
+plugin, CI artifacts and hosted views follow. See [Phasing](#phasing),
+[Decided](#decided) and [Still open](#still-open).
 
 ## Today
 
@@ -134,9 +132,11 @@ renderers are left out.
 
 Goals:
 
-- A repository draws its projections with its own renderer straight from source,
-  with no committed build output, and with no install at all for a renderer that
-  imports only what its runtime supplies.
+- A repository draws its projections with its own renderer without committing
+  build output: the CLI runs the team's build, or reads output the team's CI job
+  built.
+- The renderer builds with the team's own toolchain, so `npm run dev`, the
+  team's dev server and the build that draws behave the same.
 - Any web framework, or none. The kit's React half is the default way to write a
   renderer, never a requirement.
 - Pull request comments, interactive viewers, the Artifacts tab and hosted views
@@ -147,48 +147,26 @@ Goals:
 
 Non-goals:
 
+- Owning a bundler. Teams already have one, and one bundler wouldn't fit them
+  all.
 - Drawing a pull request's own (unmerged) renderer on any shared surface.
 - Making renderers safe to run without anyone's grant. The sandbox contains a
   renderer; it isn't a reason to run code nobody vouched for.
-- Replacing Vite for authoring. `npm run dev`, the fixtures workbench and the
-  Playwright checks keep using the SDK's Vite integration.
 
-## Building from source
+## Getting a renderer's output
 
-### A source renderer
+### The renderer's `renderer.json`
 
-A definition names the renderer's package directory instead of its output:
+A definition names the renderer's package directory:
 
 ```json
 "renderer": {"source": ".github/projections/service-map/renderer"}
 ```
 
-The CLI needs to know what to build without running the package's
-`vite.config.ts`, so the build's declarations move to data. The package's
-`renderer.json` becomes the source of truth: the same `projections.renderer`
-manifest the build writes today (`name`, `title`, `handles`, `comparisonModes`,
-`accepts`, `nouns`), plus the declarations `rendererConfig` takes today only as
-code. They're framework-neutral, and none defaults to React:
-
-| Field          | Meaning                                                                                                                                                                                                                                                                                                                       |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `entry`        | The module that starts the renderer: it connects to the host itself (`connectRenderer` from `/renderer`) or through the kit (`mountRenderer`). Any framework, or none                                                                                                                                                         |
-| `view`         | Sugar for the kit's React shell, as `rendererConfig({view})` is today: a module exporting `View`, which the build mounts with `mountRenderer`. Only with `runtime: "react"`. Give exactly one of `entry` and `view`                                                                                                           |
-| `runtime`      | Which [shared runtime](#the-shared-runtime) the host supplies: `"react"`, `"sdk"` or `"none"`. Required, so nothing is assumed                                                                                                                                                                                                |
-| `jsx`          | How to compile JSX: `{"importSource": "<package>"}` for the automatic runtime of that package (`react`, `preact`, `vue`, …), or `{"factory": "h", "fragment": "Fragment"}` for the classic one. Absent, the build reads `jsx` and `jsxImportSource` from `tsconfig.json`; with neither, a `.jsx` or `.tsx` module is an error |
-| `styles`       | Stylesheets to include besides those modules import. Plain CSS only                                                                                                                                                                                                                                                           |
-| `capabilities` | What `rendererConfig`'s `capabilities` and `changeHighlighting` declare today, for a `view`'s generated entry; an `entry` declares its own when it connects                                                                                                                                                                   |
-
-The source file has its own schema, `renderer-source/v0.json`: the manifest's
-fields plus these, with `runtime` required. The built manifest's schema,
-`renderer/v0.json`, and the hosts' strict parser don't change, because the build
-writes the manifest without the build fields. `rendererConfig()` reads the
-source too, so `npm run dev`, the workbench and `npm test` build exactly what
-the CLI builds. This landed first, in
-[#1302](https://github.com/githubnext/projections/pull/1302).
-
-Three renderers: React, no framework, and Preact. The scaffold's, on the kit's
-React half:
+The package's own `renderer.json` holds the manifest's fields (`name`, `title`,
+`handles` and optionally `comparisonModes`, `accepts`, `nouns` and `nests`,
+[#1316](https://github.com/githubnext/projections/pull/1316)) and one of two
+ways to get the output:
 
 ```json
 {
@@ -196,365 +174,114 @@ React half:
   "version": 0,
   "name": "service-map",
   "title": "Service map",
-  "runtime": "react",
-  "view": "src/view.tsx",
-  "jsx": {"importSource": "react"},
-  "comparisonModes": ["diff", "side-by-side", "animated", "swipe"],
-  "capabilities": {"drawsRelationships": true}
-}
-```
-
-The [minimal template](../../examples/renderers/minimal), plain DOM code on the
-SDK with no framework at all. Its `src/main.ts` imports `./styles.css`,
-`connectRenderer` and `applyEnvironment` from
-`@githubnext/projections-sdk/renderer` and the document types from `/schemas`,
-and builds its outline with `document.createElement`; it needs nothing else:
-
-```json
-{
-  "format": "projections.renderer",
-  "version": 0,
-  "name": "minimal",
-  "title": "Minimal outline",
   "handles": [],
-  "runtime": "sdk",
-  "entry": "src/main.ts"
+  "build": {"command": ["npm", "run", "build:renderer"], "output": "dist"}
 }
 ```
-
-And a renderer on Preact, a framework the CLI doesn't supply. It lists `preact`
-in its `package.json` dependencies and pins it in its `package-lock.json`; the
-build bundles Preact (about ten KB) into the renderer's own output:
 
 ```json
 {
   "format": "projections.renderer",
   "version": 0,
-  "name": "release-train",
-  "title": "Release train",
-  "runtime": "sdk",
-  "entry": "src/main.tsx",
-  "jsx": {"importSource": "preact"},
-  "styles": ["src/train.css"]
+  "name": "release-notes",
+  "title": "Release notes",
+  "handles": [],
+  "output": "index.html"
 }
 ```
 
-Lit (tagged templates, no JSX), Vue with render functions or `h`, and Solid or
-Mithril with hyperscript build the same way. A framework whose source format
-needs its own compiler doesn't: Svelte components, Vue single-file components,
-Angular templates and Solid's JSX transform are compiled by the framework's own
-JavaScript, which the embedded bundler would have to run (see the next section).
-Those renderers keep `{bundle}`, built by their own toolchain. Running such
-compilers in a sandbox, as comparators run, is possible later but not proposed
-here.
+- **`output`**: output that's already there. A directory the team built some
+  other way (a committed `dist/`, or one the CI job's build wrote), or a single
+  HTML file: a raw HTML renderer with nothing to build. Reading it runs nothing.
+- **`build: {command, output}`**: an argv array the CLI runs in the package's
+  directory, and the directory it writes. It's the team's toolchain, whatever it
+  is: `npm run build:renderer`, `pnpm --filter renderer build`, `make renderer`.
 
-`{bundle}` also stays (decided) for a renderer someone else built (see
-[Distributed renderers](#distributed-renderers)) and as the escape hatch for a
-renderer that needs any other build step (Tailwind, a Vite plugin). It keeps
-today's rules exactly: a bundle is already one self-contained document, which
-every host serves as it does today, and in artifacts it's a `prebuilt` entry
-verified like any other file.
+Paths are relative to the package and stay inside it. The file's schema is
+`renderer-source/v0.json`; its build fields from
+[#1302](https://github.com/githubnext/projections/pull/1302) are replaced (see
+[Migration](#migration-and-check)).
+
+`{bundle: dir}` keeps working, read as a source whose `output` is `dir`.
+
+### Building runs the team's code
+
+Running `build.command` is running repository code, so it needs `--trust` (a
+trusted workspace in VS Code, `trust: true` in the Action): the same rule as a
+custom extractor, or an extension running the team's code. The CLI runs it as it
+runs a custom extractor: from an argv array, never through a shell, with `PATH`,
+a fixed locale and the environment variables the definition grants, under a
+timeout and an output cap
+([Layer 1](../guides/security.md#layer-1-extractors-run-in-your-ci-with-your-toolchain)).
+
+Without trust, nothing runs. Output that's already there can still be read, for
+`check` to validate its manifest, but a custom renderer draws only with trust,
+as today ([trust contract](../contracts.md#trust)).
+
+Projections doesn't download or install anything for a build (decided; see
+[Decided](#decided), the downloads rule). The command uses whatever the team
+installed, as its own build does; if a dependency is missing, the command fails
+and says so in its own words.
+
+### Running the build locally
+
+The CLI service already runs a renderer package's `watch` or `build` script when
+its sources are saved (`packages/cli/src/renderer_builds/mod.rs`). That
+machinery runs `build.command` instead: when a view opens the projection and its
+`sources` (by default the package, less its output) changed since the last
+successful build, and on save while a view shows it. Its state (building, built,
+failed, with the command's output) reaches the viewer, VS Code's task terminal
+and Problems, and the agent, as today.
+
+The build runs in place, in the checkout, because that's where the team's
+install is. So it builds the working tree. Drawing another revision's renderer
+locally needs that revision built with its own dependencies installed; see
+[Still open](#still-open).
+
+A failed build draws nothing new: the host falls back to the built-in renderer
+for the schema and says the renderer couldn't be built, with the first lines of
+the command's output. It never draws the output an earlier build left behind: a
+stale renderer drawing new data is how a reader gets misled.
+
+### What an output holds
+
+An output is one of:
+
+- **A self-contained document**: an `index.html` with everything inline, as
+  bundles are today (`runtime` `none`, or a raw HTML renderer), beside an
+  optional `THIRD_PARTY_NOTICES.txt`.
+- **A build against a shared runtime**: `renderer.js` and `renderer.css` (the
+  renderer's own code), the built `renderer.json` naming the runtimes it was
+  built against by digest, a copy of each of those runtimes under `runtimes/`,
+  and `THIRD_PARTY_NOTICES.txt`. The host composes the frame's document from
+  them ([The shared runtime](#the-shared-runtime)).
+
+The manifest the host reads is the built `renderer.json` when the output has
+one, else the package's own.
+
+### Committed output
+
+Committed output keeps working (decided): `output: "dist"` with `dist/`
+committed, or `{bundle}`. It's how a renderer someone else built travels, and a
+team that prefers to commit can.
 
 Supporting it is worth it unless it gets messy. Messy would look like any of
 these, and any one is the signal to revisit:
 
-- The CLI service keeps two build paths alive for long: `renderer_builds`
-  running npm `watch` scripts with its own lifecycle, tasks and problem matcher
-  for bundles, beside in-process builds for sources, and the two keep diverging
-  in bugs or features (a capability one has that the other must copy).
-- A surface needs a second way to draw: a host that can't serve a bundle the way
-  it serves a composed document, so every host carries two frame paths.
-- Artifacts or hosted views need rules for prebuilt documents that builds don't
-  need: separate limits that keep growing, or checks that can't be made on a
-  document nobody built from source.
-- Checks or migration need bundle-only special cases that the conformance suite
-  can't cover with one renderer.
-
-Then the fallback is to drop `{bundle}` from definitions and keep built output
-only where it's distributed: `projections renderer build --out` for published
-packages, and the documents that embed a build.
-
-### Does building run repository code?
-
-With a bundler that runs the package's own build, yes: `vite.config.ts` is a
-program, and so are Vite and Rollup plugins, PostCSS and Tailwind configs, Babel
-plugins, and the install scripts `npm install` runs. That's why
-`renderer_builds` needs `--trust`.
-
-With an embedded bundler that only reads files, no. It reads:
-
-- the TypeScript, JavaScript, JSX and CSS modules the entry reaches, and assets
-  imported as text or data URLs (`?raw`, images, fonts);
-- `package.json` (`exports`, `main`, `module`, `workspaces`) and `tsconfig.json`
-  (`paths`, `jsx`) as data, to resolve imports;
-- third-party packages the renderer's lockfile pins, from an installed
-  `node_modules` whose versions and integrity match it
-  ([below](#third-party-packages-and-workspaces)).
-
-It transforms them (type stripping, JSX, CSS bundling, minification) with
-Projections' own code, and never evaluates them. It doesn't read
-`vite.config.*`, PostCSS, Tailwind or Babel configuration, doesn't load plugins,
-doesn't run a framework's compiler, and never installs or runs install scripts.
-A feature that needs any of those is a reason to keep `{bundle}`. The output is
-code, but code that only ever runs in a renderer frame, under the same trust
-rule as any renderer.
-
-So a build is like a built-in extractor that only reads files, and needs no
-trust (decided):
-
-| Step                                             | Runs                                                  | Needs trust                                                                       |
-| ------------------------------------------------ | ----------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Build a `source` renderer (embedded bundler)     | Projections' code, reading files                      | Never                                                                             |
-| Build a `bundle` renderer (`npm run build`)      | Repository code (npm scripts, Vite)                   | Always, as `renderer_builds` today                                                |
-| Read a renderer's installed third-party packages | Projections' code, checking them against the lockfile | Never                                                                             |
-| Install packages with `npm ci`                   | Install scripts                                       | The person or CI job, as for the application; the CLI never installs or downloads |
-| Draw any custom renderer (`source` or `bundle`)  | Repository code in a sandboxed frame                  | Always (see [The grant](#the-grant))                                              |
-
-What this buys: `check` reports a renderer's compile and resolution errors
-without `--trust`, and a CI producer can build and ship its renderers whether or
-not its run has `trust: true`, so the artifact can say a pull request changed
-its renderer even when nothing may draw it. Locally nothing changes for the
-person: the CLI only builds when it's about to draw or check, and drawing still
-needs `--trust`.
-
-The build also has to keep its own promises, since it handles repository
-content:
-
-- **Inputs stay in the revision.** For a commit it reads from Git objects (the
-  materialized tree), not the working tree; a symbolic link that resolves
-  outside the checkout, or a module path that escapes it, is a build error.
-  Third-party packages are the one exception, read only from an installed
-  `node_modules` that matches what the lockfile pins.
-- **Bounded.** A file count, a total input size, an output size and a time limit
-  (constants, with the numbers settled in the spike), each failing the build
-  with what exceeded which limit.
-- **Deterministic.** The same inputs and CLI give the same bytes, so a digest
-  identifies a build and two producers agree.
-
-### The bundler
-
-The CLI is one native executable and must keep building and running without Node
-for this, so the bundler is a library it links:
-
-| Option                                                                                                                                | For                                                                                                                                                      | Against                                                                                                                                                                                                                                                                                                                                              |
-| ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Rolldown](https://rolldown.rs) as Rust crates                                                                                        | Vite's own bundler, so output and resolution semantics match what authors run with `npm run dev`; handles `node_modules`, CommonJS interop, tree shaking | Its crates are published but [carry no semver, documentation or support](https://rolldown.rs/apis/rust-crates); pinned exactly, every update is ours to vet. 1.5.1's Oxc crates need rustc 1.98, newer than this repository's pinned 1.97.1, so adopting it means a toolchain bump or an older release. Binary size to measure. CSS support is young |
-| [Oxc](https://oxc.rs) (resolver, transformer, minifier) and [Lightning CSS](https://lightningcss.dev), with a small linker of our own | Stable, widely embedded crates; we own a small, auditable linker                                                                                         | The linker (module registry, CommonJS interop, no tree shaking at first) is ours to build and test; third-party packages bundle larger                                                                                                                                                                                                               |
-| esbuild as a sidecar binary                                                                                                           | Mature                                                                                                                                                   | A second executable per platform to ship, sign and update                                                                                                                                                                                                                                                                                            |
-| Vite through Node                                                                                                                     | Identical to today                                                                                                                                       | Needs Node and an installed SDK: the `npm install` this removes                                                                                                                                                                                                                                                                                      |
-
-**Decided:** start with Rolldown. Oxc and Lightning CSS are the documented
-fallback if it fails the bar. The bar: every built-in renderer and the
-[conformance renderers](#conformance) built as `source` renderers pass the
-renderer harness unchanged; the CLI grows by less than an agreed size; a small
-renderer builds in well under a second cold.
-
-#### Bundler spike: Rolldown
-
-Measured on 2026-12-17 with Rolldown 1.5.1's Rust crates in a small standalone
-program (no plugins, IIFE output, minified, `NODE_ENV` defined as `production`),
-on an Apple-silicon Mac, against renderers in this repository:
-
-| Renderer                                             | What the build holds                       | Output | Time                |
-| ---------------------------------------------------- | ------------------------------------------ | ------ | ------------------- |
-| `examples/renderers/minimal`, `runtime: "none"`      | Its code and the SDK                       | 276 KB | 220 ms (3.2 s cold) |
-| `examples/renderers/minimal`, `runtime: "sdk"`       | Its code only; the SDK external            | 3.8 KB | 5 ms                |
-| `self-code-breakdown`'s renderer, `runtime: "react"` | Its code only; React, kit and SDK external | 9.1 KB | 9 ms                |
-| `self-code-breakdown`'s renderer, `runtime: "none"`  | Everything                                 | Fails  |                     |
-
-What it says:
-
-- **The shared runtime does what it promises.** A kit renderer's own build is
-  kilobytes and takes milliseconds; the self-contained minimal build matches
-  Vite's (274 KB).
-- **CSS needs its own path.** Rolldown has removed CSS bundling
-  ([rolldown#4271](https://github.com/rolldown/rolldown/issues/4271)). The spike
-  kept stylesheets out of the JavaScript graph; the CLI collects the stylesheets
-  the graph imports and bundles them with
-  [Lightning CSS](https://lightningcss.dev), as the fallback row of the table
-  above already planned.
-- **`?raw` needs a loader.** The kit inlines ELK's worker as text
-  (`elkjs/lib/elk-worker.min.js?raw`), so a `none` build that bundles the kit
-  needs a small load hook for `?raw` imports. `sdk` and `react` builds don't
-  meet it, since the kit is in the runtime.
-- **Binary size, linked into the CLI.** Built with the CLI's release profile
-  (fat LTO, one codegen unit, stripped) from the same commit, with and without a
-  reachable Rolldown build, and without embedded assets: 22.1 MB without it,
-  32.2 MB with it, so Rolldown adds 10.0 MB. The shipped macOS arm64 binary
-  (0.8.0) is 48.2 MB, so it would be about 58 MB (+21%). Compressed with `xz` as
-  releases are, it adds 2.9 MB (6.4 MB to 9.3 MB for the code), taking the 9.6
-  MB download to about 12.4 MB (+30%). That's the main cost to weigh before
-  adopting it.
-- **Toolchain.** Rolldown 1.5.1's Oxc crates need rustc 1.98, newer than the
-  pinned 1.97.1; the spike built with 1.99.1.
-
-#### Rolldown or Oxc and Lightning CSS, side by side
-
-Measured on 2026-12-17, each linked into the CLI the same way: its release
-profile (fat LTO, one codegen unit, stripped), the same commit (`98286d02`),
-rustc 1.99.1, no embedded assets, with reachable calls so the linker keeps them.
-Rolldown no longer bundles CSS, so the fair comparison is Rolldown and Lightning
-CSS against Oxc and Lightning CSS; Rolldown alone is shown too. The Oxc build
-resolves imports with `oxc_resolver`, transforms (TypeScript, JSX) and minifies
-each module with Oxc, and bundles stylesheets with Lightning CSS.
-
-|                                                  | CLI without either | Rolldown 1.5.1 and Lightning CSS                    | Oxc 0.163 and Lightning CSS                    | Rolldown 1.5.1 alone |
-| ------------------------------------------------ | ------------------ | --------------------------------------------------- | ---------------------------------------------- | -------------------- |
-| Binary                                           | 22.1 MB            | 34.8 MB (+12.6 MB)                                  | 27.6 MB (+5.5 MB)                              | 32.2 MB (+10.0 MB)   |
-| Compressed with `xz`, as releases are            | 6.4 MB             | 9.9 MB (+3.4 MB)                                    | 7.9 MB (+1.5 MB)                               | 9.3 MB (+2.9 MB)     |
-| The shipped macOS arm64 binary (48.2 MB) becomes |                    | about 61 MB (+26%)                                  | about 54 MB (+11%)                             | about 58 MB (+21%)   |
-| Its 9.6 MB download becomes                      |                    | about 13.0 MB (+36%)                                | about 11.1 MB (+15%)                           | about 12.4 MB (+30%) |
-| CLI release build                                | 4.6 min            | 8.5 min                                             | 7.5 min                                        | 7.1 min              |
-| CSS                                              | –                  | Bundled and minified                                | Bundled and minified                           | Not bundled          |
-| Linking modules into one program                 | –                  | Yes: scope hoisting, tree shaking, CommonJS interop | No: per-module output only; the linker is ours | Yes                  |
-| Builds on the pinned rustc 1.97.1                | Yes                | 1.5.1 no (needs 1.98); 1.3.2 yes, see below         | 0.163 no (needs 1.98); 0.158 yes               | As the first column  |
-
-Rolldown 1.3.2 (on Oxc 0.158) builds on rustc 1.97.1, with one pin:
-`oxc_resolver` at 11.24.3, because 11.25.0 added fields that `rolldown_resolver`
-1.3.2 doesn't set, and Cargo picks 11.25.0 by default. It was only built, not
-run on renderers. Rolldown's crates make no semver promise, so pins like this
-one come with it.
-
-What the runtime case needs from each. With the SDK, kit and React supplied as
-runtimes, a renderer's own build is a handful of its own modules plus any
-third-party packages it imports. On the same two renderers:
-
-- **Rolldown** links them into one IIFE: 3.8 KB in 5 ms (`minimal`, `sdk`) and
-  9.1 KB in 9 ms (`self-code-breakdown`, `react`), ready to run.
-- **Oxc and Lightning CSS** resolve, transform and minify those modules (5.5 KB
-  in 5 ms and 3.5 KB in 2 ms, unlinked) and bundle the CSS (2.7 KB and 1.3 KB).
-  Turning modules into one runnable program needs a linker of our own: a module
-  registry that rewrites each module's imports and exports, with the runtimes'
-  exports as globals. For the renderer's own ES modules that's small. It grows
-  with third-party packages: CommonJS interop, and tree shaking (the unlinked,
-  self-contained `minimal` sums to 428 KB of modules, against Rolldown's
-  tree-shaken 276 KB).
-
-So the trade is about 7.1 MB of binary (1.9 MB of download) against owning a
-linker. If renderers mostly import only what the runtimes supply, Oxc's
-per-module path and a small linker cover them; renderers with their own
-CommonJS-heavy packages are where Rolldown earns its size.
-
-### Third-party packages and workspaces
-
-Imports the declared runtime supplies resolve to it, and need nothing installed.
-Every other bare import is a third-party package bundled into the renderer's
-build, with its license in the build's notices, as `rendererBundlePlugin` does
-today (`bundleNotices`): a framework (Preact, Lit, Vue), a chart or layout
-library, or, under `runtime: "none"`, the SDK itself.
-
-Projections doesn't download them (decided; see [Decided](#decided), the
-downloads rule). Putting dependencies on a machine is the person's or the CI
-job's job, as it is for the application:
-
-- **Installed and matching the lockfile.** The renderer's package, or the npm
-  workspace it belongs to, has a `package-lock.json` (other lockfiles can
-  follow). Every bare import must resolve to a package the lockfile pins, and
-  the copy under `node_modules` must have the version and `integrity` the
-  lockfile records, as npm writes both into `node_modules/.package-lock.json`.
-  That check is about metadata only: it says the installed package is the one
-  the lockfile pins, not that its files are still the bytes npm unpacked
-  (`integrity` hashes the tarball, which isn't kept, and editing an installed
-  file changes neither record). The bytes count another way: every installed
-  file the build bundles is an input, hashed into the build's identity like a
-  repository file (see [The cache](#the-cache)), so a changed file makes a
-  different build, never a cache hit on the old one. Verifying installed bytes
-  against the registry would need the tarball, which is a download, so the
-  design doesn't: what's installed is the person's or the CI job's
-  responsibility, as for the application itself. The CLI reads those files and
-  nothing else; it never installs, never runs lifecycle scripts and never writes
-  `node_modules`.
-- **Only what's imported.** It checks what the entry's import graph reaches, not
-  the whole lockfile, so a missing development dependency (Vite, Playwright,
-  type packages) never stops a build.
-- **Missing or mismatched fails clearly.** An import the lockfile doesn't pin, a
-  package that isn't installed, or one whose version or integrity differs from
-  the lockfile's fails the build with what to do, for example: "The service-map
-  renderer imports `preact`, which isn't installed. Install the renderer's
-  dependencies (`npm ci` in `.github/projections/service-map/renderer`) to draw
-  this revision with its custom renderer." The host draws with the built-in
-  renderer meanwhile, as for any [failed build](#when-a-build-fails).
-
-So a renderer that imports only what its runtime supplies (every kit renderer
-without other packages) draws with no install anywhere. One with third-party
-packages draws wherever they're installed: a developer's checkout after
-`npm ci`, and a CI job, which by design runs Projections last, after its
-installs, build and tests ([AGENTS.md](../../AGENTS.md#invariants)).
-
-The case this leaves out is a past revision whose dependencies differ from
-what's installed: comparing with an older commit locally, say, when the renderer
-has since added or upgraded a package. That revision's build fails with the
-message above and draws with the built-in renderer. For pull requests it rarely
-matters: the comment, the Artifacts tab and hosted views draw the build the
-base's own CI job made, with its own install
-([Renderers in CI artifacts](#renderers-in-ci-artifacts)), which is the path
-that matters. Revisit downloading only if real users hit "past revision, not
-installed".
-
-What that does to size, per renderer:
-
-| Renderer                          | Its build carries                              | The host adds                                                 |
-| --------------------------------- | ---------------------------------------------- | ------------------------------------------------------------- |
-| On the kit's React half (`react`) | Its own code: kilobytes                        | The `react` and `sdk` runtimes, together about today's bundle |
-| Plain DOM on the SDK (`sdk`)      | Its own code                                   | The `sdk` runtime, which has no React                         |
-| Another framework (`sdk`)         | Its own code and the framework (Preact ~10 KB) | The `sdk` runtime                                             |
-| Self-contained (`none`)           | Everything it imports, the SDK included        | Nothing                                                       |
-
-The sizes are estimates until the spike measures them. Frameworks bundled into
-builds aren't shared: two Preact renderers carry Preact twice, which is small
-beside what they no longer commit. A shared layer for third-party frameworks is
-not proposed.
-
-A repository that shares code between renderers keeps them in an npm workspace
-([sharing code across renderers](../guides/develop-a-renderer.md#sharing-code-across-renderers)).
-The bundler reads the root `package.json`'s `workspaces` to resolve a sibling
-workspace package from source, so in-repository sharing needs nothing installed.
-
-### The cache
-
-The cache key is the digest of the build's inputs: every file the build read
-(its path and bytes, installed third-party files included), every import's
-resolution (see below), the renderer's `renderer.json` (its `runtime` included),
-and the CLI's version (which fixes the bundler and the runtimes).
-
-A build records its inputs beside its output, so a later lookup can reuse it
-without transforming or bundling anything. Checking the files it read isn't
-enough, because the set of files can change which file an import picks: after
-`./helper` resolved to `src/helper/index.js`, adding `src/helper.js` changes
-nothing the build read, yet a fresh build would bundle the new file. So the
-record also holds each import's resolution, and a lookup first resolves every
-recorded import again, with the same resolver and its full candidate order
-(extensions, `index` files, `package.json` `exports`, `tsconfig.json` `paths`),
-which reads directory listings and manifests but transforms no code. The entry
-is reused only if every import resolves to the same file and every file has the
-same bytes: for a commit, compared as Git blob IDs without reading the files;
-for the working tree and installed packages, by hashing them, as
-`renderer_builds` already scans sources
-(`packages/cli/src/renderer_builds/sources.rs`). Any difference is a miss and a
-fresh build, never a stale renderer.
-
-Entries live in the per-user cache directory ([caches](../runner/caches.md)),
-under `renderers/<key>/`: the module, its manifest, its notices and the input
-list. Each commit draws with its own renderer, and two commits with the same
-renderer sources share one entry.
-
-### When a build fails
-
-A failed build draws nothing new. The host falls back to the built-in renderer
-for the schema, as it does without trust, and says the renderer couldn't be
-built, with the bundler's first errors (file, line, message). `check` fails the
-renderer step with the same errors. The VS Code extension and the viewer show
-them where they show `renderer_builds` failures today (the Definition view's
-Renderer row, Problems, the status line). It never falls back to an older build
-of the same renderer: a stale renderer drawing new data is how a reader gets
-misled.
+- A surface needs a second way to draw: a host that can't serve committed output
+  the way it serves a build, so every host carries two frame paths.
+- Artifacts or hosted views need rules for committed output that builds don't
+  need: separate limits that keep growing, or checks that can't be made on it.
+- Checks or migration need special cases for committed output that the
+  conformance suite can't cover with one renderer.
 
 ## The shared runtime
 
 ### What it is
 
-The runtime is optional, and comes in layers. Each is built once per release
-into one script that exposes its public entry points to renderer code:
+The runtime is optional, and comes in layers. Each is built once per release of
+the SDK, by Projections' own build, into one script that exposes its public
+entry points to renderer code:
 
 | Runtime | Supplies                                                                                                                               | For                                                                      |
 | ------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -563,28 +290,63 @@ into one script that exposes its public entry points to renderer code:
 | `none`  | Nothing                                                                                                                                | A renderer that bundles everything it imports, as a bundle does today    |
 
 `react` is a layer on `sdk`: a frame that uses it gets both scripts, and a page
-that draws both kinds holds `sdk` once. A renderer's build treats the imports
-its runtime supplies as external and refers to the runtime for them; it bundles
-everything else.
+that draws both kinds holds `sdk` once.
 
 A renderer frame's policy grants no source, so a frame can't fetch a runtime
 from anywhere. The host composes each frame's document from the runtimes and the
 renderer's build: a `<style>` and a `<script>` for each. A React kit renderer's
 document is about the size of today's bundle; an `sdk` renderer's is smaller.
-What shrinks is everything stored and shipped: no committed output, a KB-sized
-cache entry, an artifact that carries each runtime once whatever the number of
-renderers, and pages like `--html` that hold several renderers but each runtime
-once.
+What shrinks is everything stored and shipped: a KB-sized build, an artifact
+that carries each runtime once whatever the number of renderers, and pages like
+`--html` that hold several renderers but each runtime once.
+
+### The Vite plugin
+
+The SDK's Vite integration grows out of today's `rendererConfig`
+(`packages/renderers/sdk/src/vite.ts`, `vite-entry.ts`) into a plugin a team
+adds to its own Vite config:
+
+```ts
+// vite.config.ts
+import {defineConfig} from 'vite'
+import {projectionsRenderer} from '@githubnext/projections-sdk/vite'
+export default defineConfig({
+  plugins: [projectionsRenderer({view: 'src/view.tsx', runtime: 'react'})],
+})
+```
+
+- **Builds** treat what the runtime supplies as external and read it from the
+  runtime's globals, write the output layout above, and copy the runtimes they
+  were built against (the SDK package ships them) into `runtimes/`.
+  `runtime: 'none'` writes a self-contained `index.html`, as `rendererConfig`
+  does today.
+- **The dev server** is the team's own `vite`: the plugin serves the renderer
+  with hot updates and records its URL, as `rendererDevServerPlugin` does today
+  (`node_modules/.projections/renderer-dev-server.json`). In development it
+  serves the SDK from the installed package rather than the runtime, so nothing
+  changes for authors.
+- The view or entry, JSX settings, stylesheets and capabilities are the plugin's
+  options, in the team's config, where its dev server reads them too.
+
+The manifest's fields stay in the package's `renderer.json`, which the plugin
+reads, so the CLI and the build agree on them without running the config.
+
+**Other bundlers** build against the runtime by the same contract, which the SDK
+documents and exports as data (`rendererRuntimeGlobals`): each module the
+runtime supplies is external and read from the global the runtime defines for
+it, and the output layout and built `renderer.json` are as above. An esbuild
+example is part of the [conformance](#conformance) suite.
 
 ### Versions
 
-Each runtime is identified exactly, by the digest of its script. A renderer's
-build names the runtimes it was linked against by digest (and, for people, the
-SDK version), or none for `runtime: "none"`. A host composes a build only with
-exactly those runtimes:
+Each runtime is identified exactly, by the digest of its script. A build names
+the runtimes it was built against by digest (and, for people, the SDK version),
+or none for `runtime: "none"`. A host composes a build only with exactly those
+runtimes:
 
-- The CLI builds with its own runtimes and serves its own builds, so locally
-  they always match.
+- The output carries a copy of each runtime it names, so a host never needs a
+  runtime of its own, and the CLI's version and the team's SDK version are free
+  to differ.
 - A document or artifact that carries a build carries its runtimes too, each
   once.
 - A host never links a build against a runtime it wasn't built for.
@@ -597,64 +359,63 @@ No runtime ABI needs a promise.
 
 The alternative, a versioned runtime API that builds against SDK _X_ run on a
 host's SDK _Y_ when compatible, would let a host reuse its own runtimes and drop
-the copies from artifacts. Before 1.0 the kit's API changes between most
-releases, so such a version would change nearly every release or promise
-compatibility we don't test. Revisit it at 1.0, when a hosted view could keep
-the runtimes of supported versions and artifacts could leave them out.
+the copies from outputs and artifacts. Before 1.0 the kit's API changes between
+most releases, so such a version would change nearly every release or promise
+compatibility we don't test. Revisit it at 1.0.
 
 ### How each surface supplies it
 
-| Surface                                                             | Where the runtimes come from               | How the frame gets its document                                                              |
-| ------------------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| The viewer, Inspector and VS Code (the CLI service)                 | The CLI's own                              | Composed by the service and served at `/custom-renderers/…` with `RENDERER_CSP`, as today    |
-| `--png`, `--apng`, the `screenshot` tool, `check`                   | The CLI's own                              | The same composed document                                                                   |
-| `--html`                                                            | Embedded in the page, once                 | Composed in the page into the `blob:` documents it already uses                              |
-| `--pr-artifact`                                                     | Embedded in the page, once                 | Composed in the page into `srcdoc` frames, as built-ins are                                  |
-| Saved documents with `--projections DIR`, Pages, published packages | Inside a self-contained bundle (see below) | As a `bundle` today                                                                          |
-| CI consumers (compare)                                              | The base push run's artifact               | Composed by the CLI that compares, from the runtimes the artifact carries                    |
-| Hosted views                                                        | The base push run's artifact               | Composed in the browser, in a frame under `RENDERER_CSP` (see [Hosted views](#hosted-views)) |
+| Surface                                             | Where the runtimes come from | How the frame gets its document                                                              |
+| --------------------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------- |
+| The viewer, Inspector and VS Code (the CLI service) | The output                   | Composed by the service and served at `/custom-renderers/…` with `RENDERER_CSP`, as today    |
+| The team's dev server                               | The installed SDK, as today  | Served by the dev server, under the development policy, with `--trust`                       |
+| `--png`, `--apng`, the `screenshot` tool, `check`   | The output                   | The same composed document                                                                   |
+| `--html`                                            | Embedded in the page, once   | Composed in the page into the `blob:` documents it already uses                              |
+| `--pr-artifact`                                     | Embedded in the page, once   | Composed in the page into `srcdoc` frames, as built-ins are                                  |
+| CI consumers (compare)                              | The base push run's artifact | Composed by the CLI that compares, from the runtimes the artifact carries                    |
+| Hosted views                                        | The base push run's artifact | Composed in the browser, in a frame under `RENDERER_CSP` (see [Hosted views](#hosted-views)) |
 
 ### Distributed renderers
 
-Built output stays right for anything viewed without the CLI that built it. A
-new `projections renderer build <id> --out DIR` writes a self-contained `bundle`
-(its runtimes and build in one `index.html`, plus `renderer.json` and notices),
-exactly the shape `{bundle}` reads. A published renderer package ships that.
-`--html`, `--pr-artifact`, Pages and saved documents embed a build and its
-runtimes when they're written. `{bundle}` and these outputs are how a renderer
-travels; `{source}` is how a repository draws itself.
+Anything viewed without the CLI that composed it gets one self-contained
+document. `projections renderer pack <id> --out DIR` composes an output and its
+runtimes into one `index.html`, plus `renderer.json` and notices, which is the
+shape `{bundle}` reads; it concatenates, so it needs no bundler. A published
+renderer package ships that, or builds with `runtime: 'none'`. `--html`,
+`--pr-artifact`, Pages and saved documents embed a build and its runtimes when
+they're written.
 
 ### Types and authoring
 
-The CLI's runtime is what draws, but an editor and `tsc` still need the SDK's
-types, and the workbench and `npm test` still use the SDK's Vite integration. So
-an author keeps `@githubnext/projections-sdk` as a development dependency (a
-dependency under `runtime: "none"`, which bundles it), and `check` and `doctor`
-keep warning when its version differs from the CLI's. What goes away is the
-install for everyone else: teammates, reviewers, CI producers and every consumer
-draw without it.
+An author keeps `@githubnext/projections-sdk` as a development dependency for
+its types, the Vite plugin, the workbench and `npm test`, and `check` and
+`doctor` keep warning when its version differs from the CLI's.
 
 ## Renderers in CI artifacts
 
-### The producer builds its own commit's renderers
+### The producer: the renderer is just another built output
 
-The root Action already projects the commit its job checked out. It also builds
-every custom renderer the projected definitions name, with the CLI's embedded
-bundler, and puts them in the artifact. This keeps the invariant: a producer
-processes only its own commit, and only by reading it
+The root Action already projects the commit its job checked out, and it runs
+last, after the job's install, build and tests. So a renderer's output is there
+the way any build output an extractor reads is
+([build outputs](../runner/execution.md#build-outputs)): the job's own build
+wrote it (a step that runs `npm run build:renderer`, or the team's whole build),
+or it's committed. The producer reads it and puts it in the artifact. This keeps
+the invariant: a producer processes only its own commit
 ([AGENTS.md](../../AGENTS.md#invariants)).
 
-The build needs no trust, so it happens whether or not the run has
-`trust: true`; whether anything draws it is decided by consumers. This is the
-path that matters for everything a reviewer sees: comments, the Artifacts tab
-and hosted views draw the build the producer made, never one a consumer makes.
-The producer's job runs Projections last, after its installs, build and tests,
-so a renderer's third-party packages are already installed there and the build
-reads them as any local build does. If the job didn't install them, the
-renderer's entry records the failure with the same message as locally, and
-consumers draw with the built-in renderer.
+When the output isn't there and the renderer declares `build`, the Action runs
+`build.command` itself if the run has `trust: true`, as it runs a custom
+extractor. Without trust, or without `build`, the renderer's entry is
+`not-produced`, naming the output and the command, as a projection whose build
+outputs weren't produced is (`BUILD_OUTPUTS_UNAVAILABLE`), and consumers draw
+with the built-in renderer.
 
-A `{bundle}` renderer ships its committed `index.html` as it is.
+Packaging output that's already there reads files and needs no trust; whether
+anything draws it is decided by consumers ([The grant](#the-grant)). This is the
+path that matters for everything a reviewer sees: comments, the Artifacts tab
+and hosted views draw what the producer packaged, never a build a consumer
+makes.
 
 ### Artifact version 3
 
@@ -678,12 +439,13 @@ readers before the producer.
       "status": "built",
       "inputs": "<hex>",
       "module": {"sha256": "<hex>", "bytes": 18234},
+      "stylesheet": {"sha256": "<hex>", "bytes": 2210},
       "notices": {"sha256": "<hex>", "bytes": 912},
       "runtime": ["<sdk hex>", "<react hex>"],
       "manifest": {"format": "projections.renderer", "version": 0, "name": "service-map", "title": "Service map", "handles": []}
     },
-    {"path": "tools/flags-renderer/dist", "status": "prebuilt", "document": {"sha256": "<hex>", "bytes": 598311}, "manifest": {"…": "…"}},
-    {"path": ".github/projections/flags/renderer", "status": "error", "inputs": "<hex>", "diagnostics": [{"severity": "error", "code": "RENDERER_BUILD", "path": "src/view.tsx", "message": "…"}]}
+    {"path": "tools/release-notes", "status": "built", "inputs": "<hex>", "document": {"sha256": "<hex>", "bytes": 41311}, "manifest": {"…": "…"}},
+    {"path": ".github/projections/flags/renderer", "status": "not-produced", "inputs": "<hex>", "diagnostics": [{"severity": "error", "code": "RENDERER_OUTPUT_UNAVAILABLE", "path": "", "message": "…"}]}
   ],
   "projections": [
     {"id": "service-map", "status": "extracted", "path": "projections/service-map.json", "sha256": "<hex>", "renderer": ".github/projections/service-map/renderer"}
@@ -693,22 +455,25 @@ readers before the producer.
 
 - A projection references its renderer by resolved repository path, as it
   references its comparator.
+- An entry is `built` (a build against runtimes, or a self-contained
+  `document`), `not-produced` (no output, and no build that may run), or `error`
+  (the build ran and failed, or the output is invalid), with bounded
+  diagnostics.
 - Files are stored by the SHA-256 of their bytes, each distinct one once:
-  `renderers/<sha256>.js`, `notices/<sha256>.txt`, `runtimes/<sha256>.js` and,
-  for a prebuilt bundle, `renderers/<sha256>.html`. Every file is listed, as
+  `renderers/<sha256>.js`, `renderers/<sha256>.css`, `renderers/<sha256>.html`,
+  `notices/<sha256>.txt` and `runtimes/<sha256>.js`. Every file is listed, as
   every file is today.
-- `inputs` is the digest of what the build read (the cache key without the CLI
-  version). It changes only when the renderer's sources change, so comparing the
-  base's and the head's tells a consumer that a pull request changed the
-  renderer, whatever CLI versions built them.
-- `runtime` lists the digests of the runtimes the build was linked against, in
-  the order a frame loads them; it's empty for a `runtime: "none"` build. The
-  artifact carries only the runtimes its builds name, each once. A framework a
-  renderer bundles is inside its build, not a runtime.
-- `manifest` is the built `renderer.json`, so a consumer can check `accepts` and
-  comparison modes without loading code.
-- Limits join the `writer` profile (decided; see [Limits](#limits-decided)): a
-  build up to 4 MiB, a runtime up to 2 MiB and a prebuilt document up to 8 MiB,
+- `inputs` is the digest of the renderer's `sources` at the projected commit (by
+  default the package, less its output), as Git tree and blob IDs. It changes
+  only when the renderer's sources change, so comparing the base's and the
+  head's tells a consumer that a pull request changed the renderer, however each
+  side's build happened to come out.
+- `runtime` lists the digests of the runtimes the build was built against, in
+  the order a frame loads them; it's empty for a self-contained document. The
+  artifact carries only the runtimes its builds name, each once.
+- `manifest` is the manifest the host reads, so a consumer can check `accepts`,
+  comparison modes and `nests` without loading code.
+- Limits join the `writer` profile (decided; see [Limits](#limits-decided)),
   each distinct file counted once toward `files` and `totalBytes`. A destination
   that accepts less says so in its profile, which the Action's
   `artifact-profile` input already checks.
@@ -725,25 +490,25 @@ how its own changes are drawn
 
 Which renderer draws, case by case:
 
-| Case                                                                                  | Draws with                                      | The comment and page say                                                                        |
-| ------------------------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| The base built the renderer, its run had `trust: true`, and it accepts the extraction | The base's renderer                             | Its title, as every host labels the active renderer                                             |
-| The pull request changes the renderer (`inputs` differ)                               | The base's renderer                             | That the pull request changes the renderer, which draws once merged; `--trust` shows it locally |
-| The pull request adds a custom renderer (the base names none)                         | The built-in renderer for the schema            | The same, for a new renderer                                                                    |
-| The base's build failed                                                               | The built-in renderer                           | That the base's renderer couldn't be built, with its first diagnostic                           |
-| The base's renderer doesn't accept the head's extraction                              | The built-in renderer                           | What the renderer accepts, as hosts say today                                                   |
-| The base run had `trust: false`                                                       | The built-in renderer                           | That the base run didn't grant trust (see [The grant](#the-grant))                              |
-| The base artifact is v0 to v2                                                         | The built-in renderer                           | Nothing new: that version carries no renderers                                                  |
-| A file is missing or its digest doesn't match                                         | The built-in renderer, for that projection only | That the renderer failed verification                                                           |
-| The page or image would exceed a limit with the renderer                              | The built-in renderer                           | That the custom renderer made the page too large                                                |
+| Case                                                                                     | Draws with                                      | The comment and page say                                                                        |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| The base packaged the renderer, its run had `trust: true`, and it accepts the extraction | The base's renderer                             | Its title, as every host labels the active renderer                                             |
+| The pull request changes the renderer (`inputs` differ)                                  | The base's renderer                             | That the pull request changes the renderer, which draws once merged; `--trust` shows it locally |
+| The pull request adds a custom renderer (the base names none)                            | The built-in renderer for the schema            | The same, for a new renderer                                                                    |
+| The base's renderer is `not-produced` or `error`                                         | The built-in renderer                           | That the base's renderer wasn't built, with its first diagnostic                                |
+| The base's renderer doesn't accept the head's extraction                                 | The built-in renderer                           | What the renderer accepts, as hosts say today                                                   |
+| The base run had `trust: false`                                                          | The built-in renderer                           | That the base run didn't grant trust (see [The grant](#the-grant))                              |
+| The base artifact is v0 to v2                                                            | The built-in renderer                           | Nothing new: that version carries no renderers                                                  |
+| A file is missing or its digest doesn't match                                            | The built-in renderer, for that projection only | That the renderer failed verification                                                           |
+| The page or image would exceed a limit with the renderer                                 | The built-in renderer                           | That the custom renderer made the page too large                                                |
 
 A comparator works the other way: a missing comparator is an error, because
 substituting another judges differently. A built-in renderer draws the same
 comparison, so falling back is safe and only needs saying. It never falls back
 to the head's renderer.
 
-Locally, `projections compare --ci --trust` draws from source in the checkout,
-as any local comparison does. Given only artifact directories
+Locally, `projections compare --ci --trust` draws with the renderer the checkout
+builds, as any local comparison does. Given only artifact directories
 (`--before-extraction`, `--after-extraction`), it draws with the base artifact's
 renderer under `--trust`.
 
@@ -804,8 +569,7 @@ Alternatives considered:
   rules out.
 - **Pinned digests** (option (c) in
   [renderer trust](renderer-trust.md#c-a-pinned-or-signed-digest)). Robust, but
-  every rebuild changes the digest, and with builds from source a new CLI
-  release changes it too.
+  every rebuild changes the digest, including one with a new SDK version.
 
 ### The comment's images
 
@@ -916,18 +680,19 @@ What it says:
 
 #### Limits (decided)
 
-Decided on 2026-12-17 from the spike above. The per-file limits bound what a
-build, runtime or bundle may hold; they're guards, not a promise that a page
-fits. What decides whether a page carries the custom renderer is its encoded
-size against GitHub's limit, measured when compare writes it.
+Decided on 2026-12-17 from the spike above; they apply to a renderer's output
+however it was built. The per-file limits bound what a build, runtime or bundle
+may hold; they're guards, not a promise that a page fits. What decides whether a
+page carries the custom renderer is its encoded size against GitHub's limit,
+measured when compare writes it.
 
-| What                                                | Limit                                 | Why                                                                                                                                                               |
-| --------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A source renderer's build (its module and CSS, raw) | 4 MiB                                 | 5 times the largest real custom bundle and 1.5 times the largest built-in renderer                                                                                |
-| Each shared runtime (raw)                           | 2 MiB                                 | A whole SDK-only renderer is 0.27 MB and a React kit renderer 0.84 MB, runtime included. It's Projections' own code, so the limit guards against a broken release |
-| A prebuilt, self-contained bundle (`{bundle}`, raw) | 8 MiB                                 | Room for a bundle with its own framework and assets; at the sampled ratios about 4 MB packed, though only the page check is authoritative                         |
-| A pull request artifact page                        | GitHub's 16 MiB, unchanged            | Compare measures the encoded page with the custom renderer; over the limit, it draws with the built-in renderer and says so in the banner                         |
-| An artifact (`writer` profile)                      | The existing `files` and `totalBytes` | Each distinct build, runtime and prebuilt document counts once                                                                                                    |
+| What                                         | Limit                                 | Why                                                                                                                                                               |
+| -------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A renderer's build (its module and CSS, raw) | 4 MiB                                 | 5 times the largest real custom bundle and 1.5 times the largest built-in renderer                                                                                |
+| Each shared runtime (raw)                    | 2 MiB                                 | A whole SDK-only renderer is 0.27 MB and a React kit renderer 0.84 MB, runtime included. It's Projections' own code, so the limit guards against a broken release |
+| A self-contained document (raw)              | 8 MiB                                 | Room for a bundle with its own framework and assets; at the sampled ratios about 4 MB packed, though only the page check is authoritative                         |
+| A pull request artifact page                 | GitHub's 16 MiB, unchanged            | Compare measures the encoded page with the custom renderer; over the limit, it draws with the built-in renderer and says so in the banner                         |
+| An artifact (`writer` profile)               | The existing `files` and `totalBytes` | Each distinct build, runtime and self-contained document counts once                                                                                              |
 
 These are the package's constants, with a comment each, when they're built.
 
@@ -1023,145 +788,259 @@ custom renderers:
 
 ## Migration and `check`
 
-Dropping committed `dist/` is a breaking change, which is acceptable before 1.0.
+Dropping committed `dist/` as a requirement is a breaking change, which is
+acceptable before 1.0. So is replacing #1302's build fields.
 
-- `projections init --renderer custom` scaffolds a `source` renderer on the
-  kit's React half: a `renderer.json` with `runtime: "react"` and `view`, no
-  `dist/` and a `.gitignore` entry for it. A plain DOM renderer starts, as
-  today, from a copy of `examples/renderers/minimal`, now with `runtime: "sdk"`
-  and `entry`.
-- `projections migrate` converts a `{bundle: "<dir>/dist"}` definition whose
-  package uses `rendererConfig` into `{source: "<dir>"}`, filling
-  `renderer.json` from the committed `dist/renderer.json`, the `view` or `entry`
-  from `vite.config.ts` when it's a string literal (otherwise it asks), `jsx`
-  from `tsconfig.json`, and `runtime` from what the package imports: `react`
-  when it imports React or the kit's React half, `sdk` when it imports only the
-  framework-free SDK, `none` if it asks for a self-contained build. It doesn't
-  delete `dist/`; it says to.
-- `check` builds every `source` renderer, with or without `--trust`, and reports
-  build errors with file and line. Its stale-bundle rule applies only to a
-  `bundle` inside the repository with `sources`, and suggests migrating. The
-  browser renderer checks still need `--trust`, and gain the constrained profile
-  above.
-- `doctor` reports source renderers, their runtime, their last build, and
-  third-party packages the lockfile doesn't pin, that aren't installed, or whose
-  installed version or integrity differs from the lockfile's.
-- The VS Code extension and viewer rebuild a `source` renderer in-process on
-  save instead of running `watch`; `renderer_builds` keeps serving `bundle`
-  renderers.
+- **#1302's declared build is replaced.** The package's `renderer.json` keeps
+  the manifest's fields and gains `output` or `build: {command, output}`; its
+  `runtime`, `view`, `entry`, `jsx`, `styles` and `capabilities` move back into
+  the Vite plugin's options, in the team's Vite config.
+  `renderer-source/v0.json` and the SDK's `parseRendererSource` change with
+  them, in a follow-up code PR.
+- `projections init --renderer custom` scaffolds a React kit renderer: a
+  `renderer.json` with
+  `build: {"command": ["npm", "run", "build"], "output": "dist"}`, a Vite config
+  with the plugin and `runtime: 'react'`, and `dist/` ignored. A plain DOM
+  renderer starts, as today, from a copy of `examples/renderers/minimal`, with
+  `runtime: 'sdk'`.
+- `projections migrate` converts a `{bundle: "<dir>/dist"}` definition into
+  `{source: "<dir>"}`, filling the package's `renderer.json` from the committed
+  `dist/renderer.json`, with `build` when the package has a `build` script and
+  `output: "dist"` otherwise. It doesn't delete `dist/`; it says it can be.
+- `check` validates the package's `renderer.json` and its output's manifest
+  without trust. With `--trust` it runs `build.command` when the output is
+  missing or older than its `sources`, then runs the renderer checks, which gain
+  the constrained Artifacts tab profile. Its stale-bundle rule applies to
+  `output` without `build`.
+- `doctor` reports each renderer's source, its command, whether its output is
+  there, and the runtimes it names.
+- The VS Code extension and the viewer run `build.command` through
+  `renderer_builds` where they run npm scripts today, or load from the team's
+  dev server.
 - Docs to update: [first projection](../setup/first-projection.md),
   [create a projection](../agents/create-projection.md),
   [develop a renderer](../guides/develop-a-renderer.md),
+  [declare a renderer's build](../guides/renderer-source.md),
   [definitions](../contracts/definitions.md),
   [renderer frames](../contracts/renderer-frames.md),
   [CI artifacts](../contracts/saved-documents.md#ci-artifacts),
   [pull request comments](../setup/pull-request-comments.md), the pull request
   artifacts page, [security](../guides/security.md) Layers 4 to 6,
   [how it works](../guides/how-it-works.md#trust), the
-  [trust contract](../contracts.md#trust) (security Layer 1 already states the
-  downloads rule) and the skill (`packages/cli/templates/SKILL.md`).
+  [trust contract](../contracts.md#trust) and the skill
+  (`packages/cli/templates/SKILL.md`).
 
 This repository's `built-ins` self-projection can then use its own table
-renderer from source instead of the built-in `api` renderer (#996).
+renderer without committed output instead of the built-in `api` renderer (#996).
 
 ### Conformance
 
 "Any framework, or none" holds only if something checks it. This repository's CI
-builds these renderers from source with the CLI, with nothing installed but what
-each renderer's own lockfile pins, and runs each through the renderer harness,
-including the constrained Artifacts tab profile:
+builds these renderers with their own commands and runs each through the
+renderer harness, including the constrained Artifacts tab profile:
 
-- the React scaffold from `projections init --renderer custom` (`react`);
+- the React scaffold from `projections init --renderer custom` (the Vite plugin,
+  `react`);
 - [`examples/renderers/minimal`](../../examples/renderers/minimal), plain DOM
-  code on the SDK (`sdk`);
-- a small renderer on a framework the CLI doesn't supply, with JSX from
-  `jsx.importSource` (Preact), installed from its committed lockfile (`sdk`),
-  plus the same renderer without its install, which must fail with the
-  actionable message and draw with the built-in renderer;
-- the same minimal renderer built self-contained (`none`).
+  code on the SDK (the Vite plugin, `sdk`);
+- a small Preact renderer (the Vite plugin, `sdk`, Preact bundled);
+- a renderer built with esbuild against the documented runtime contract (`sdk`);
+- the minimal renderer built self-contained (`none`);
+- a raw HTML renderer with `output: "index.html"` and no build.
 
-Each must build without `--trust`, draw with it, and pass the checks every
-built-in passes. The harness also checks that an `sdk` or `none` frame loads no
-React, as the SDK's pack check confirms for Vite builds today
-(`packages/sdk/scripts/check-pack.mjs`).
+Each must draw with `--trust` and pass the checks every built-in passes; the
+harness checks that an `sdk` or `none` frame loads no React. A build whose
+command fails must fall back to the built-in renderer with the command's output.
 
 ## Phasing
 
-1. **Spike the bundler** (days): Rolldown, then Oxc if needed, against the bar
-   in [The bundler](#the-bundler). Settle the limits.
-2. **Source renderers locally** (#996, the smallest useful slice):
-   `renderer.json` as data, `{source}`, the embedded bundler, the `sdk` and
-   `react` runtimes in the CLI (and `none`), installed packages checked against
-   the lockfile, the cache, `check`, `init`, `migrate`, the VS Code rebuild, the
-   [conformance renderers](#conformance), docs. Trust rules unchanged. Everyone
-   who views a repository stops needing its build output.
-3. **Renderers in CI artifacts:** artifact version 3, the producer's builds,
-   compare drawing the base's renderer for the comment's images, `--html` and
-   `--pr-artifact`, the `custom-renderers` switch, the constrained check
-   profile, and the trust contract's new wording for consumers. The same pull
-   request updates the pull request artifacts page,
-   `docs/setup/pull-request-artifacts.md`
-   ([#1242](https://github.com/githubnext/projections/pull/1242)), which says
-   every page draws with the built-in renderer because custom renderer code
-   isn't published in an artifact: its "Custom renderers" bullet under "What's
-   left out" and the matching sentence in "What a reader sees" (drawn with the
-   same built-in renderer as the comment's images) change to say the page draws
-   with the base's renderer when the base run granted trust, and with the
-   built-in one otherwise, with the label and switch.
+1. **`output` and `build` locally** (#996, the smallest useful slice): the
+   package's `renderer.json` with `output` or `build: {command, output}`
+   (replacing #1302's build fields), `{source}`, `renderer_builds` running
+   `build.command` under trust, `check`, `doctor`, `init`, `migrate`, docs.
+   Trust rules unchanged. Everyone who views a repository stops needing its
+   committed output.
+2. **The runtime and the plugin:** the `sdk` and `react` runtimes in the SDK
+   package, the Vite plugin's runtime builds and output layout, the
+   other-bundler contract, hosts composing builds with their runtimes, `pack`,
+   and the [conformance renderers](#conformance).
+3. **Renderers in CI artifacts:** artifact version 3, the producer packaging
+   outputs (and running `build` under `trust: true`), compare drawing the base's
+   renderer for the comment's images, `--html` and `--pr-artifact`, the
+   `custom-renderers` switch, the constrained check profile, and the trust
+   contract's new wording for consumers. The same pull request updates the pull
+   request artifacts page, `docs/setup/pull-request-artifacts.md`
+   ([#1242](https://github.com/githubnext/projections/pull/1242)), whose "Custom
+   renderers" bullet under "What's left out" and the matching sentence in "What
+   a reader sees" change to say the page draws with the base's renderer when the
+   base run granted trust, and with the built-in one otherwise, with the label
+   and switch.
 4. **Hosted views:** the requirements above, the sandbox-gap tests, and the
    contract's Layer 6 rewrite.
 5. **Later:** built-in renderers on the shared runtime (the CLI embeds about a
-   dozen bundles that each carry their own React and kit), running framework
-   compilers (Svelte, Vue single-file components) in a sandbox, and a versioned
+   dozen bundles that each carry their own React and kit), and a versioned
    runtime API at 1.0.
 
-Phases 3 and 4 depend on phase 2 only for the build; a `bundle` renderer could
-travel in artifacts first if that ordering helps.
+Phase 3 doesn't depend on phase 2: a self-contained output can travel in
+artifacts first.
+
+## Considered and rejected: an embedded bundler
+
+The first revision of this design had the CLI build renderers from source
+itself, with a bundler linked into its binary (Rolldown, or Oxc and Lightning
+CSS), from build declarations in `renderer.json` (entry, JSX settings,
+stylesheets). It would have needed no install and no trust to build. The
+project's owner rejected it on 2026-12-18:
+
+- **Dev-server parity.** A team with a dev server wants the build that draws to
+  behave exactly as its dev server does, and that dev server is Vite (or the
+  team's own), not ours.
+- **Duplicate tooling.** Web teams already have a bundler; shipping another, 10
+  MB or more of it, in the CLI is odd.
+- **One bundler doesn't fit everyone,** and build configuration managed
+  separately from the team's own (declarations in `renderer.json` beside a Vite
+  config) is a smell that drifts.
+- **Some renderers have nothing to bundle:** raw HTML.
+- **Building without trust bought little.** Running a renderer always needs
+  trust, so a trust-free build only let `check` report compile errors and the
+  producer package a renderer nobody could draw without trust anyway.
+
+The measurements behind it stay as evidence.
+
+### Bundler spike: Rolldown
+
+Measured on 2026-12-17 with Rolldown 1.5.1's Rust crates in a small standalone
+program (no plugins, IIFE output, minified, `NODE_ENV` defined as `production`),
+on an Apple-silicon Mac, against renderers in this repository:
+
+| Renderer                                             | What the build holds                       | Output | Time                |
+| ---------------------------------------------------- | ------------------------------------------ | ------ | ------------------- |
+| `examples/renderers/minimal`, `runtime: "none"`      | Its code and the SDK                       | 276 KB | 220 ms (3.2 s cold) |
+| `examples/renderers/minimal`, `runtime: "sdk"`       | Its code only; the SDK external            | 3.8 KB | 5 ms                |
+| `self-code-breakdown`'s renderer, `runtime: "react"` | Its code only; React, kit and SDK external | 9.1 KB | 9 ms                |
+| `self-code-breakdown`'s renderer, `runtime: "none"`  | Everything                                 | Fails  |                     |
+
+What it says:
+
+- **The shared runtime does what it promises.** A kit renderer's own build is
+  kilobytes and takes milliseconds; the self-contained minimal build matches
+  Vite's (274 KB).
+- **CSS needs its own path.** Rolldown has removed CSS bundling
+  ([rolldown#4271](https://github.com/rolldown/rolldown/issues/4271)). The spike
+  kept stylesheets out of the JavaScript graph; an embedded build would have
+  collected them and bundled them with
+  [Lightning CSS](https://lightningcss.dev).
+- **`?raw` needs a loader.** The kit inlines ELK's worker as text
+  (`elkjs/lib/elk-worker.min.js?raw`), so a `none` build that bundles the kit
+  needs a small load hook for `?raw` imports. `sdk` and `react` builds don't
+  meet it, since the kit is in the runtime.
+- **Binary size, linked into the CLI.** Built with the CLI's release profile
+  (fat LTO, one codegen unit, stripped) from the same commit, with and without a
+  reachable Rolldown build, and without embedded assets: 22.1 MB without it,
+  32.2 MB with it, so Rolldown adds 10.0 MB. The shipped macOS arm64 binary
+  (0.8.0) is 48.2 MB, so it would be about 58 MB (+21%). Compressed with `xz` as
+  releases are, it adds 2.9 MB (6.4 MB to 9.3 MB for the code), taking the 9.6
+  MB download to about 12.4 MB (+30%). That's the main cost to weigh before
+  adopting it.
+- **Toolchain.** Rolldown 1.5.1's Oxc crates need rustc 1.98, newer than the
+  pinned 1.97.1; the spike built with 1.99.1.
+
+### Rolldown or Oxc and Lightning CSS, side by side
+
+Measured on 2026-12-17, each linked into the CLI the same way: its release
+profile (fat LTO, one codegen unit, stripped), the same commit (`98286d02`),
+rustc 1.99.1, no embedded assets, with reachable calls so the linker keeps them.
+Rolldown no longer bundles CSS, so the fair comparison is Rolldown and Lightning
+CSS against Oxc and Lightning CSS; Rolldown alone is shown too. The Oxc build
+resolves imports with `oxc_resolver`, transforms (TypeScript, JSX) and minifies
+each module with Oxc, and bundles stylesheets with Lightning CSS.
+
+|                                                  | CLI without either | Rolldown 1.5.1 and Lightning CSS                    | Oxc 0.163 and Lightning CSS                    | Rolldown 1.5.1 alone |
+| ------------------------------------------------ | ------------------ | --------------------------------------------------- | ---------------------------------------------- | -------------------- |
+| Binary                                           | 22.1 MB            | 34.8 MB (+12.6 MB)                                  | 27.6 MB (+5.5 MB)                              | 32.2 MB (+10.0 MB)   |
+| Compressed with `xz`, as releases are            | 6.4 MB             | 9.9 MB (+3.4 MB)                                    | 7.9 MB (+1.5 MB)                               | 9.3 MB (+2.9 MB)     |
+| The shipped macOS arm64 binary (48.2 MB) becomes |                    | about 61 MB (+26%)                                  | about 54 MB (+11%)                             | about 58 MB (+21%)   |
+| Its 9.6 MB download becomes                      |                    | about 13.0 MB (+36%)                                | about 11.1 MB (+15%)                           | about 12.4 MB (+30%) |
+| CLI release build                                | 4.6 min            | 8.5 min                                             | 7.5 min                                        | 7.1 min              |
+| CSS                                              | –                  | Bundled and minified                                | Bundled and minified                           | Not bundled          |
+| Linking modules into one program                 | –                  | Yes: scope hoisting, tree shaking, CommonJS interop | No: per-module output only; the linker is ours | Yes                  |
+| Builds on the pinned rustc 1.97.1                | Yes                | 1.5.1 no (needs 1.98); 1.3.2 yes, see below         | 0.163 no (needs 1.98); 0.158 yes               | As the first column  |
+
+Rolldown 1.3.2 (on Oxc 0.158) builds on rustc 1.97.1, with one pin:
+`oxc_resolver` at 11.24.3, because 11.25.0 added fields that `rolldown_resolver`
+1.3.2 doesn't set, and Cargo picks 11.25.0 by default. It was only built, not
+run on renderers. Rolldown's crates make no semver promise, so pins like this
+one come with it.
+
+What the runtime case needs from each. With the SDK, kit and React supplied as
+runtimes, a renderer's own build is a handful of its own modules plus any
+third-party packages it imports. On the same two renderers:
+
+- **Rolldown** links them into one IIFE: 3.8 KB in 5 ms (`minimal`, `sdk`) and
+  9.1 KB in 9 ms (`self-code-breakdown`, `react`), ready to run.
+- **Oxc and Lightning CSS** resolve, transform and minify those modules (5.5 KB
+  in 5 ms and 3.5 KB in 2 ms, unlinked) and bundle the CSS (2.7 KB and 1.3 KB).
+  Turning modules into one runnable program needs a linker of our own: a module
+  registry that rewrites each module's imports and exports, with the runtimes'
+  exports as globals. For the renderer's own ES modules that's small. It grows
+  with third-party packages: CommonJS interop, and tree shaking (the unlinked,
+  self-contained `minimal` sums to 428 KB of modules, against Rolldown's
+  tree-shaken 276 KB).
+
+So the trade is about 7.1 MB of binary (1.9 MB of download) against owning a
+linker. If renderers mostly import only what the runtimes supply, Oxc's
+per-module path and a small linker cover them; renderers with their own
+CommonJS-heavy packages are where Rolldown earns its size.
 
 ## Decided
 
-The project's owner settled these on 2026-12-16, except where marked.
+The project's owner settled these on 2026-12-16 unless marked.
 
-1. **Building is trust-free.** A `source` renderer built by the embedded bundler
-   runs no repository code, so building needs no trust. Drawing still does, on
-   every surface.
-2. **The base push run's `trust: true` is the grant** that lets a renderer draw
+1. **No embedded bundler** (2026-12-18). A renderer's output comes from `output`
+   or from `build: {command, output}`, run by the team's toolchain; the SDK's
+   Vite plugin supplies the runtime and works with the team's dev server. See
+   [Considered and rejected](#considered-and-rejected-an-embedded-bundler). This
+   replaces two earlier decisions: that building is trust-free, and that
+   Rolldown is the bundler to start with.
+2. **Building runs the team's code, so it needs trust** (2026-12-18), the same
+   rule as a custom extractor or an extension.
+3. **The base push run's `trust: true` is the grant** that lets a renderer draw
    in CI and on any consumer of its artifact.
-3. **Custom renderers draw by default, everywhere.** Custom renderers are the
+4. **Custom renderers draw by default, everywhere.** Custom renderers are the
    norm, not an opt-in. The pull request workflow defaults
    `custom-renderers: true`, and every surface draws the repository's renderer
    whenever the grant exists, with a switch back to the built-in one.
-4. **No per-reader opt-in.** Every view labels which renderer drew it and offers
+5. **No per-reader opt-in.** Every view labels which renderer drew it and offers
    the built-in switch.
-5. **Rolldown** is the bundler to start with. Oxc and Lightning CSS stay the
-   documented fallback if Rolldown fails the spike's bar.
 6. **Exact runtimes, no compatibility promise until 1.0** (a coordinator
-   decision; the owner had no strong preference). Runtimes are optional and
-   declared per renderer (`react`, `sdk` or `none`). A build names the exact
-   digest of each runtime it was built against, `none` naming nothing, and every
-   artifact or document that carries a build carries those runtimes. Nothing
-   promises a build works with another runtime before 1.0.
-7. **Committed bundles stay supported,** for published and custom-built
-   renderers, unless supporting them gets messy;
-   [A source renderer](#a-source-renderer) lists what messy would look like.
-
+   decision; the owner had no strong preference). Runtimes are optional
+   (`react`, `sdk` or `none`). A build names the exact digest of each runtime it
+   was built against and carries a copy, and every artifact or document that
+   carries a build carries those runtimes.
+7. **Committed output stays supported,** as `output` or `{bundle}`, unless
+   supporting it gets messy; [Committed output](#committed-output) lists what
+   messy would look like.
 8. **Projections doesn't download things onto a user's machine** (a standing
    rule, 2026-12-17). Users and their CI jobs install what their projects need;
    the only things Projections downloads are its own CI artifacts (`--ci`). Any
-   exception needs a very high bar: it's a security concern, and it breaks
-   against private package feeds and registries. For renderers, a build reads
-   third-party packages only from an installed `node_modules` that matches the
-   lockfile's versions and integrity, and fails with an actionable message
-   otherwise. Downloading is revisited only if real users hit "past revision,
-   not installed".
+   exception needs a very high bar. A renderer's build uses what the team
+   installed.
+9. **Size limits** (2026-12-17): see [Limits](#limits-decided).
+10. **`nests`** ([#1316](https://github.com/githubnext/projections/pull/1316)):
+    a pull request artifact page that carries a custom renderer carries only the
+    built-in renderers it declares, besides the one for its schema.
 
 ## Still open
 
-1. **Rolldown or Oxc and Lightning CSS.** Linked into the CLI, Rolldown and
-   Lightning CSS add 12.6 MB (+26%) to the binary and 3.4 MB (+36%) to the
-   download; Oxc and Lightning CSS add 5.5 MB (+11%) and 1.5 MB (+15%) but leave
-   linking to us
-   ([side by side](#rolldown-or-oxc-and-lightning-css-side-by-side)).
-2. **The toolchain.** Rolldown 1.5.1 and Oxc 0.163 need rustc 1.98 or later;
-   Rolldown 1.3.2 (with `oxc_resolver` pinned) and Oxc 0.158 build on the pinned
-   1.97.1.
+1. **Another revision's renderer, locally.** The CLI builds the working tree in
+   place, with the checkout's install. Drawing an older revision's renderer, or
+   both sides' in a local comparison, needs that revision built with its own
+   dependencies installed, which a checkout of one revision doesn't have. Until
+   then such a side draws with its CI artifact's renderer (`--ci`) when there is
+   one, else with the built-in renderer and a note. It's the same problem as
+   extensions' per-revision installs, the "Local comparisons across installs"
+   question in [#1309](https://github.com/githubnext/projections/pull/1309), and
+   should get one answer for both.
+2. **The other-bundler contract's details:** the global each runtime module is
+   read from, and whether the SDK also ships plugins for esbuild and Rollup or
+   only documents the contract.

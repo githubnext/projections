@@ -2,7 +2,7 @@
 // reached at any step of the pipeline, and `explorePasses`, which runs the pipeline checking invariants after every pass
 // (as the machine kit's `explore` checks a machine's), so a failure names the pass that broke one.
 import {routingContext} from '../dist/layout/routing/context.js'
-import {passes, pipeline, routingChecks, runPipeline} from '../dist/layout/routing/pipeline.js'
+import {checkDrawn, passes, pipeline, routingChecks, runPipeline} from '../dist/layout/routing/pipeline.js'
 
 /**
  * A routing input for a top-to-bottom layout: `cards` by ID as `[x, y, width, height]` (centres), and `edges` as
@@ -145,9 +145,13 @@ export async function auditPasses(work) {
   return {reads, writes}
 }
 
-/** Runs one pass on a state, as the pipeline does for the observers watching it (see `auditPasses`). */
+/**
+ * Runs one pass on a state, as the pipeline does for the observers watching it (see `auditPasses`), then checks it left
+ * no stale drawing when `routingChecks.drawn` is on.
+ */
 export function runPass(ctx, pass) {
   for (const observer of routingChecks.observers) observer.before?.(pass, ctx, -1)
   passes[pass].run(ctx)
   for (const observer of routingChecks.observers) observer.after?.(pass, ctx, -1)
+  if (routingChecks.drawn) checkDrawn(pass, ctx)
 }

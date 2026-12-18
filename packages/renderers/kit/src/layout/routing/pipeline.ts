@@ -214,7 +214,7 @@ export function runPipeline(ctx: RoutingContext, {stop, after}: PipelineOptions 
 }
 
 /** Throws when a pass left a segment drawn other than its plan draws now (see `routingChecks`). */
-function checkDrawn(pass: PassName, ctx: RoutingContext): void {
+export function checkDrawn(pass: PassName, ctx: RoutingContext): void {
   for (const segment of ctx.all()) {
     const kept = segment.drawn
     if (!kept) continue

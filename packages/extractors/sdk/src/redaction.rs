@@ -79,7 +79,7 @@ pub fn template_url_without_credentials(url: &str) -> Cow<'_, str> {
 /// information's `:`), the one place a URL parser reads past one, it is cleaned as one
 /// ([`template_url_without_credentials`]), so the whole password goes. Otherwise it is running text, so text that only
 /// starts with a link (`https://docs.example.test contact ops@example.test`) keeps its other words, unless they could
-/// be a password (see `one_url`).
+/// be that URL's password (after a `:` in its user information): then they go with it, so none of a password is left.
 pub fn template_value_without_credentials(value: &str) -> Cow<'_, str> {
     if one_url(value) {
         template_url_without_credentials(value)

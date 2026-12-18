@@ -31,7 +31,8 @@ import {largeScenarios} from './large.js'
  * grew there from 88 s to 103 s and failed. Checks that read a settled view now share its load (`settledReads` in the
  * testing package's presentations.ts), so a workstation takes about 81 s, 37 s and 45 s again, from 102 s, 48 s and
  * 50 s. The `scope-switch` check switches each document between Changes and All and back, waiting out each move: about
- * 4 s more for the dependency graph on CI, whose budget rose from 100 s to 108 s with it.
+ * 4 s more for each graph on CI, whose budgets rose with it (the architecture's from 90 s to 98 s, the dependency
+ * graph's from 100 s to 108 s).
  *
  * Timed runs must have the machine to themselves: sharing a four-core runner with three other workers once stretched
  * the schema's 68 s to 495 s. So they run in a project of their own (`performance`), one at a time, which CI gives a
@@ -44,7 +45,7 @@ test.describe.configure({mode: 'default'})
 // budget, and CI's.
 const budgets = [
   {renderer: 'database', name: 'schema', budgetMs: 95_000, ciMs: 290_000},
-  {renderer: 'graph', name: 'architecture', budgetMs: 50_000, ciMs: 90_000},
+  {renderer: 'graph', name: 'architecture', budgetMs: 50_000, ciMs: 98_000},
   {renderer: 'graph', name: 'dependencies', budgetMs: 55_000, ciMs: 108_000},
 ]
 

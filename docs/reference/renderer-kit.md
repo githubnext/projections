@@ -8571,7 +8571,7 @@ presents and `controls` the value of every declared control. An entry left out k
 stopGlide(root: Element): void
 ```
 
-Cancels the glide under `root`, if one plays: its blocks drawn where the view puts them.
+Cancels the glide under `root`, if one plays: its blocks drawn where the view puts them. A renderer's own moves play on.
 
 ### `SvgChangeStatus`
 

@@ -72,14 +72,15 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         return Ok(swept);
     }
     let commits = revisions(&changes);
-    // Each projection's own revisions in order, so failures are consecutive among those it extracts, not the sweep's.
+    // Each projection's own revisions in order, so failures are consecutive among those it samples, not the sweep's.
+    // A revision whose cells were all reused keeps its place: it wasn't extracted, so it breaks a run of failures
+    // rather than joining the ones on either side of it.
     let ordinals = (0..prepared.len())
         .map(|projection| {
-            commits
-                .iter()
-                .filter(|commit| plan.needs(projection, &request.changes, commit))
+            revisions(&plan.sampled(projection, &request.changes))
+                .into_iter()
                 .enumerate()
-                .map(|(ordinal, commit)| (commit.clone(), ordinal))
+                .map(|(ordinal, commit)| (commit, ordinal))
                 .collect()
         })
         .collect();

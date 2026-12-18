@@ -1599,6 +1599,95 @@ fn counted_sweep(
     (cells, swept)
 }
 
+/// A kept cell's revisions keep their place among a projection's revisions: a change it reuses between failed ones
+/// breaks their run, so the failures on either side of it don't make 3 consecutive ones and skip nothing.
+#[test]
+#[cfg(unix)]
+fn a_reused_change_between_failures_breaks_their_run() {
+    let repository = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let root = repository.path();
+    let git = |args: &[&str]| {
+        let output = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"])
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    };
+    git(&["init", "-q", "-b", "main"]);
+    // It extracts the revisions whose file says ok, and fails the same way on the rest.
+    let extraction =
+        r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[]}"#;
+    // It reads the revision's root from its request.
+    let script = format!(
+        "root=$(tr -d '\\n' | sed -n 's/.*\"root\": *\"\\([^\"]*\\)\".*/\\1/p'); \
+         if grep -q ok \"$root/file.txt\"; then printf '%s' '{extraction}'; else echo 'error: no API here' >&2; exit 1; fi"
+    );
+    std::fs::create_dir_all(root.join(".projections")).unwrap();
+    std::fs::write(
+        root.join(".projections/a.json"),
+        json!({"id": "a", "title": "A", "renderer": "graph", "execution": {"determinism": "pure"},
+            "extractor": {"command": ["/bin/sh", "-c", script]}})
+        .to_string(),
+    )
+    .unwrap();
+    let revisions: Vec<String> = ["bad 1", "bad 2", "ok 3", "ok 4", "bad 5", "bad 6"]
+        .iter()
+        .map(|content| {
+            std::fs::write(root.join("file.txt"), content).unwrap();
+            git(&["add", "-A"]);
+            git(&["commit", "-q", "-m", content]);
+            git(&["rev-parse", "HEAD"])
+        })
+        .collect();
+    // Three changes apart, as a sample spread over a window picks them, newest first.
+    let change = |before: usize, after: usize| super::Change {
+        before: revisions[before].clone(),
+        after: revisions[after].clone(),
+        title: String::new(),
+        number: None,
+        kind: "commit",
+        date: String::new(),
+        author: None,
+        bot: false,
+    };
+    let changes = [change(4, 5), change(2, 3), change(0, 1)];
+    let runner = crate::runtime::Runner::new(root.to_path_buf(), true).with_cache_base(cache.path());
+    let sweep = |changes: &[super::Change], stop_early, reuse| {
+        let cells = std::sync::Mutex::new(Vec::new());
+        let swept = super::run(
+            &runner,
+            super::Request {
+                projections: vec!["a".to_owned()],
+                changes: changes.to_vec(),
+                cache: &Cache::default(),
+                concurrency: 1,
+                stop_early,
+                reuse,
+                sampling: None,
+            },
+            &|_| {},
+            &|cell| cells.lock().unwrap().push(cell.value),
+        )
+        .unwrap();
+        (cells.into_inner().unwrap(), swept)
+    };
+    let (kept, swept) = sweep(&changes[1..2], super::StopEarly::Never, None);
+    assert_eq!(kept[0]["status"], "unchanged", "{kept:?}");
+    let results = super::Results::new(&swept.digests, &kept);
+
+    let (cells, swept) = sweep(&changes, super::StopEarly::OnRepeatedFailures, Some(&results));
+    assert_eq!(cells.len(), 3, "{cells:?}");
+    assert!(cells.iter().all(|cell| cell.get("skipped").is_none()), "{cells:?}");
+    assert_eq!(cells.iter().filter(|cell| cell["status"] == "failed").count(), 2, "{cells:?}");
+    assert!(swept.notes.is_empty(), "{:?}", swept.notes);
+}
+
 #[test]
 #[cfg(unix)]
 fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {

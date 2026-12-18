@@ -21,6 +21,7 @@ pub mod extract;
 pub mod extraction_cache;
 pub mod extractors;
 pub mod fixtures;
+pub(crate) mod footprint;
 pub mod generation_store;
 pub mod headless;
 pub mod help_text;

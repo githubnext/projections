@@ -145,11 +145,11 @@ export function doctorReport(root: string) {
     findings.push({
       check: `toolchain ${tool.name}`,
       status: tool.status,
-      detail: `${tool.installed ?? 'missing'}${tool.required ? ` (requires ${tool.required})` : ''}${tool.optional ? '; optional, for the native extractor suites' : ''}`,
+      detail: `${tool.installed ?? 'missing'}${tool.required ? ` (requires ${tool.required})` : ''}${tool.optional ? `; optional, ${tool.purpose ?? 'for the native extractor suites'}` : ''}`,
       ...(tool.status === 'ok'
         ? {}
         : {
-            fix: toolFix(tool.name, tool.required),
+            fix: tool.fix ?? toolFix(tool.name, tool.required),
           }),
     })
   }

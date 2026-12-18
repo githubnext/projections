@@ -36,3 +36,17 @@ export const domainSchemas = [
   'database/v0.json',
   'architecture/v0.json',
 ]
+
+/** The facts envelope: a document a gatherer writes and a library reads, its facts as JSON objects a library types. */
+export const factsTypes = [
+  {name: 'FactsDocument', at: 'facts/v0.json#'},
+  {name: 'Gatherer', at: 'facts/v0.json#/properties/gatherer'},
+]
+
+/** What the envelope holds without typing it: each fact, which a library's reader types by its kind. */
+export const factsOpaque = ['facts/v0.json#/$defs/fact']
+
+/** The fact kinds each library reads, by library (`shared`: the kinds every library reads, in each SDK's core). */
+export const factKinds = {
+  shared: ['source.location'],
+}

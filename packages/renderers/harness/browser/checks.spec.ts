@@ -83,7 +83,7 @@ const averagedArrow =
  * Advisory checks the built-in renderers are held to here: what they report fails as a failing check's would, so the
  * routes listed in `knownIssues` are the only ones left to change.
  */
-const heldAdvice: readonly CheckId[] = ['link-shape']
+const heldAdvice: ReadonlySet<CheckId> = new Set(['link-shape'])
 
 /**
  * Known failures of the built-in checks, each with its cause, or scoped to the details it explains. A listed check
@@ -193,7 +193,7 @@ for (const [index, {key}] of everyScenario.entries()) {
         ),
       )
       const results = await checkScenario(page, harnessInspector(), key, {checks})
-      const failures = results.filter(result => result.status === 'fail' || (result.status === 'advice' && heldAdvice.includes(result.id)))
+      const failures = results.filter(result => result.status === 'fail' || (result.status === 'advice' && heldAdvice.has(result.id)))
       /** Whether a known issue waives `detail` of its check: every detail, or only those it is scoped to. */
       const waived = (issue: string | ScopedIssue | undefined, detail: string) =>
         typeof issue === 'string' || (issue?.waives(detail) ?? false)

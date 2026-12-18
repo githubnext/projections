@@ -4,7 +4,7 @@
   "type": "module",
   "description": "A team's repository that extends @githubnext/projections-prisma with its soft-delete convention",
   "devDependencies": {
-    "@githubnext/projections-sdk": "0.8.0",
-    "@githubnext/projections-prisma": "0.8.0"
+    "@githubnext/projections-sdk": "0.9.0",
+    "@githubnext/projections-prisma": "0.9.0"
   }
 }

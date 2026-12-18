@@ -1,10 +1,10 @@
 {
   "name": "@githubnext/projections-prisma",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "A Projections extension for Prisma: reads Prisma 8's contract.json, or a Prisma 5–7 schema with the project's own Prisma, and builds its database schema, with public building blocks to compose a team's conventions on",
+  "description": "A Projections extension for Prisma: reads Prisma 8's contract.json, or a Prisma 5\u20137 schema with the project's own Prisma, and builds its database schema, with public building blocks to compose a team's conventions on",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/githubnext/projections.git",
@@ -46,10 +46,10 @@
     "test": "node --test test/*.test.ts"
   },
   "peerDependencies": {
-    "@githubnext/projections-sdk": "0.8.0"
+    "@githubnext/projections-sdk": "0.9.0"
   },
   "devDependencies": {
-    "@githubnext/projections-sdk": "0.8.0",
+    "@githubnext/projections-sdk": "0.9.0",
     "prisma": "6.19.3"
   }
 }

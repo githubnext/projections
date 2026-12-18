@@ -35,6 +35,7 @@ pub(super) fn normalized_upstream(value: &Value, id: &str) -> Result<Value> {
         if let Some(inputs) = entry.get("inputs") {
             let inputs = parse(&serde_json::to_string(inputs)?)?;
             object(&inputs, &format!("{label}.inputs"))?;
+            super::builtin_inputs::check(extractor, &inputs, &format!("/extractor/upstream/{name}"))?;
             upstream["inputs"] = inputs;
         }
         normalized.insert(name.clone(), upstream);

@@ -73,7 +73,7 @@ export function setProblems(set, base) {
   const byId = new Map(files.map(file => [file.schema.$id, file]))
 
   for (const {path, schema} of files) {
-    if (!/^(?:[a-z0-9][a-z0-9-]*\/){1,2}v\d+\.json$/u.test(path)) problems.push(`${path} is not at <name>/v<major>.json`)
+    if (!/^(?:[a-z0-9][a-z0-9.-]*\/){1,2}v\d+\.json$/u.test(path)) problems.push(`${path} is not at <name>/v<major>.json`)
     if (schema.$schema !== 'https://json-schema.org/draft/2020-12/schema') problems.push(`${path} is not draft 2020-12`)
     if (schema.$id !== `${base}${path}`) problems.push(`${path} has the $id ${schema.$id}, not ${base}${path}`)
     for (const reference of references(schema)) {

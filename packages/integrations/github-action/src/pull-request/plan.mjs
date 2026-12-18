@@ -5,8 +5,10 @@
 // - A push run of a base branch completed: the comparisons waiting on its artifact can now be made. Compare, for each
 //   open pull request into that branch, its newest completed pull_request run of the same workflow at its current head
 //   (a pull request that has moved on is left to its newer run), when its merge commit, as GitHub has it, merges into
-//   the pushed commit and GitHub doesn't record that run's base as another commit. The cap applies only to those.
-//   compare's expected-base checks again: it never compares with another ancestor.
+//   the pushed commit. The cap applies only to those. compare's expected-base checks again, and compare finds the base
+//   the run's own merge commit merged into: it never compares with another ancestor. Neither reads the base.sha GitHub
+//   lists with a pull request or a run: GitHub moves it only when the pull request is updated, not when the base branch
+//   moves and the merge commit is remade, so it can name an older commit.
 // - A pull request's run from this repository completed, and no push run of its head branch at that commit is still
 //   going, whose completion would compare them: in a
 //   stack, the pull requests into its head branch may be waiting on its artifact (compare takes it as their base only
@@ -125,10 +127,6 @@ async function waiting() {
       .toSorted((a, b) => b.id - a.id)
     // No completed run at its head: that run compares when it completes.
     if (!newest) continue
-    // GitHub's record of the base the run merged into, when it has one: a run that merged into another commit isn't
-    // waiting on this one.
-    const recorded = newest.pull_requests?.find(value => value.number === pull.number)?.base?.sha
-    if (recorded && recorded !== base) continue
     planned.push({run: newest.id, number: pull.number})
   }
   return planned

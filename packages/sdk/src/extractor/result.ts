@@ -1,14 +1,12 @@
 // `result()` writes an extractor's extraction to stdout, and `extraction()` builds it: the protocol's fields filled in,
 // entities and relationships given as lists or keyed by ID, sorted in the Engine's order and checked for basic shape.
 import type {Entity, Extraction, Relationship} from '@githubnext/projections-schemas'
-import {article, described, isObject, quoted} from './messages.ts'
+import {DEFAULT_SCHEMA, PROTOCOL_VERSION} from './constants/contract.generated.ts'
+import {article, described, isObject, quoted, say} from './messages.ts'
 import {withSubject} from './subject.ts'
 import {warnings} from './report.ts'
 
-/** The extractor protocol's version, of requests and extractions. */
-export const PROTOCOL_VERSION = 0
-/** The domain schema `result()` writes unless told otherwise: the general one. */
-export const DEFAULT_SCHEMA = 'graph/v0'
+export {DEFAULT_SCHEMA, PROTOCOL_VERSION} from './constants/contract.generated.ts'
 
 /** Items of one kind: a list (any iterable) with IDs, or a map or object of them keyed by ID. */
 export type Items<Item extends {readonly id: string}> =
@@ -30,9 +28,9 @@ const singular = {entities: 'entity', relationships: 'relationship'} as const
 
 function listed(items: unknown, field: 'entities' | 'relationships'): Record<string, unknown>[] {
   const keyed = (key: string, item: unknown) => {
-    if (!isObject(item)) throw new TypeError(`${field}[${quoted(key)}] is ${described(item)}, not an object`)
+    if (!isObject(item)) throw new TypeError(say('itemNotObject', {field, key: quoted(key), kind: described(item)}))
     if (item.id !== undefined && item.id !== key) {
-      throw new RangeError(`${field}[${quoted(key)}] has the id ${quoted(item.id)}; give it its key's, or none`)
+      throw new RangeError(say('itemKeyMismatch', {field, key: quoted(key), id: quoted(item.id)}))
     }
     const {id: _id, ...fields} = item
     return {id: key, ...fields}
@@ -40,20 +38,22 @@ function listed(items: unknown, field: 'entities' | 'relationships'): Record<str
   let list: Record<string, unknown>[]
   if (items instanceof Map) list = [...items].map(([key, item]) => keyed(key as string, item))
   else if (typeof items === 'string' || typeof items !== 'object' || items === null) {
-    throw new TypeError(`${field} must be an array of objects, or an object of them keyed by ID, not ${described(items)}`)
+    throw new TypeError(say('itemsNotCollection', {field, kind: described(items)}))
   } else if (Symbol.iterator in items) {
     list = [...(items as Iterable<unknown>)].map((item, index) => {
-      if (!isObject(item)) throw new TypeError(`${field}[${index}] is ${described(item)}, not an object`)
-      if (!('id' in item)) throw new RangeError(`${field}[${index}] has no id`)
+      if (!isObject(item)) throw new TypeError(say('itemNotObject', {field, key: index, kind: described(item)}))
+      if (!('id' in item)) throw new RangeError(say('itemNoId', {field, index}))
       return {...item}
     })
   } else list = Object.entries(items).map(([key, item]) => keyed(key, item))
   for (const item of list) {
     if (typeof item.id !== 'string' || !item.id) {
-      throw new RangeError(`${article(singular[field]).replace(/^a/u, 'A')}'s id must be a nonempty string, not ${quoted(item.id)}`)
+      throw new RangeError(say('itemIdNotString', {item: article(singular[field]).replace(/^a/u, 'A'), id: quoted(item.id)}))
     }
     for (const name of requiredFields[field]) {
-      if (typeof item[name] !== 'string') throw new RangeError(`The ${singular[field]} ${quoted(item.id)} needs ${name}, a string`)
+      if (typeof item[name] !== 'string') {
+        throw new RangeError(say('itemNeedsField', {item: singular[field], id: quoted(item.id), field: name}))
+      }
     }
   }
   // The Engine's order: UTF-16 code units, JavaScript's own string order.
@@ -75,7 +75,7 @@ export function sortedItems(entities: Items<Entity>, relationships: Items<Relati
   }
   const seen = new Set<string>()
   for (const item of [...sorted.entities, ...sorted.relationships]) {
-    if (seen.has(item.id)) throw new RangeError(`Two items have the id ${quoted(item.id)}; entities and relationships share one set of IDs`)
+    if (seen.has(item.id)) throw new RangeError(say('duplicateId', {id: quoted(item.id)}))
     seen.add(item.id)
   }
   return sorted
@@ -92,7 +92,7 @@ export function sortedItems(entities: Items<Entity>, relationships: Items<Relati
 export function extraction(fields: ExtractionFields = {}): Extraction {
   const {schema = DEFAULT_SCHEMA, entities = [], relationships = [], ...optional} = fields
   if (typeof schema !== 'string' || !schema.includes('/')) {
-    throw new RangeError(`schema must name a domain schema, such as ${quoted(DEFAULT_SCHEMA)}, not ${quoted(schema)}`)
+    throw new RangeError(say('schemaNotDomain', {defaultSchema: quoted(DEFAULT_SCHEMA), schema: quoted(schema)}))
   }
   const document: Record<string, unknown> = {
     protocolVersion: PROTOCOL_VERSION,
@@ -102,9 +102,7 @@ export function extraction(fields: ExtractionFields = {}): Extraction {
   // JavaScript callers can pass anything; an undefined or null field is left out.
   for (const [name, value] of Object.entries(optional as Record<string, unknown>)) {
     if (!optionalFields.has(name)) {
-      throw new TypeError(
-        `An extraction has no field ${quoted(name)}; besides its entities and relationships it may have ${[...optionalFields].join(', ')}`,
-      )
+      throw new TypeError(say('extractionUnknownField', {field: quoted(name), fields: [...optionalFields].join(', ')}))
     }
     if (value !== undefined && value !== null) document[name] = value
   }
@@ -119,7 +117,7 @@ let written = false
  * JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
  */
 export function result(fields: ExtractionFields = {}): Extraction {
-  if (written) throw new Error("result() already wrote this extractor's extraction; call it once, with everything")
+  if (written) throw new Error(say('resultWrittenTwice', {function: 'result()'}))
   const document = extraction(fields)
   const lists = new Set<unknown>([document.entities, document.relationships])
   // The warnings `warn()` reported travel beside the extraction; the runner takes them off before reading it.

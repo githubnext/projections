@@ -388,6 +388,8 @@ async fn compare_saved(directory: &Path, args: &Compare, before_file: &Path) -> 
         render::saved_side(&render::file_name(after_file), &value["after"]),
     );
     let mut notices = artifact::notices(&value);
+    // The Inspector knows this notice by its opening (`noticesAbout`, packages/host/inspector/src/notices.ts): a pull
+    // request's page, which names its base and head, keeps it in About this projection.
     notices.insert(
         0,
         format!("Compared saved extractions: before is {was_named}, after is {now_named}."),

@@ -2,6 +2,7 @@
 import {portInset, portSpacing, spreadPorts} from '../../routes/ports.js'
 import {compareIds} from '../model.js'
 import type {RoutingContext, Segment} from './context.js'
+import {replan} from './segment.js'
 import {drawnAs} from './keys.js'
 
 /**
@@ -44,7 +45,7 @@ export function leaveByBundle(
     )
     const face = along(outPort(from))
     for (const [index, [, {group}]] of order.entries()) {
-      for (const segment of group) segment.start = at(face, middle + (offsets[index] ?? 0))
+      for (const segment of group) replan(segment, {start: at(face, middle + (offsets[index] ?? 0))})
     }
   }
 }

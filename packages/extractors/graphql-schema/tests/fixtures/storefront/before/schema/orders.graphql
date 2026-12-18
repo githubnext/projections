@@ -1,0 +1,45 @@
+type Customer implements Node @auth {
+  id: ID!
+  email: String!
+  name: String
+  cart: Cart
+  orders: [Order!]!
+}
+
+type Cart {
+  id: ID!
+  lines: [CartLine!]!
+  total: Int!
+}
+
+type CartLine {
+  product: Product!
+  quantity: Int!
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  SHIPPED
+}
+
+type Order implements Node {
+  id: ID!
+  status: OrderStatus!
+  total: Int!
+  placedAt: DateTime!
+}
+
+input CheckoutInput {
+  cartId: ID!
+  shippingAddress: AddressInput!
+  note: String
+}
+
+input AddressInput {
+  line1: String!
+  line2: String
+  city: String!
+  postalCode: String!
+  country: String!
+}

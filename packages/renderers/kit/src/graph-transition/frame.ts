@@ -12,6 +12,18 @@ import {interpolate} from './morph.js'
 import {presenceOpacity} from '../policy/presence.js'
 import type {Timing} from './timing.js'
 
+/**
+ * How present a card is at progress `t`: fading in over its arrival's window, out over its leaving's, else drawn in
+ * full. Cards fade evenly (smoothstep, its own mirror), so a leaving card is visibly translucent through its window
+ * rather than holding nearly opaque and vanishing at the end.
+ */
+export function cardOpacity(timing: Timing, id: string, t: number): number {
+  const appearance = timing.entering(id),
+    disappearance = timing.leaving(id)
+  if (appearance) return ramp(t, appearance.time, appearance.radius)
+  return disappearance ? 1 - ramp(t, disappearance.time, disappearance.radius) : 1
+}
+
 export function transitionFrame(input: {
   entities: readonly EntityChange<Entity>[]
   timing: Timing
@@ -21,7 +33,7 @@ export function transitionFrame(input: {
   axis: Point
 }): (progress: number) => GraphFrame {
   const {entities, timing, stages, events, axis} = input
-  const {entering, leaving, local} = timing
+  const {local} = timing
   const initial = stages[0]!
 
   function nodePoint(id: string, primary: GraphLayout, secondary: GraphLayout): Point {
@@ -37,15 +49,7 @@ export function transitionFrame(input: {
     const points = new Map<string, Point>()
     const nodes: TransitionNode[] = []
     for (const row of entities) {
-      const appearance = entering(row.id)
-      const disappearance = leaving(row.id)
-      // Cards fade evenly (smoothstep, its own mirror), so a leaving card is visibly translucent through its window
-      // rather than holding nearly opaque and vanishing at the end.
-      const cardOpacity = () => {
-        if (appearance) return ramp(t, appearance.time, appearance.radius)
-        return disappearance ? 1 - ramp(t, disappearance.time, disappearance.radius) : 1
-      }
-      const opacity = cardOpacity()
+      const opacity = cardOpacity(timing, row.id, t)
       const a = nodePoint(row.id, from, to)
       const b = nodePoint(row.id, to, from)
       const point = {x: interpolate(a.x, b.x, mix), y: interpolate(a.y, b.y, mix)}

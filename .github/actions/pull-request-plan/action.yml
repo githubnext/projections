@@ -1,8 +1,10 @@
 name: Projections pull request plan
 description: >-
   The pull request workflow's first job: which pull request runs to compare, from the workflow_run event and GitHub's
-  API alone. A pull request's run: that run. A base branch's push run: each open pull request into that branch whose
-  newest run at its head is waiting on that commit's artifact. Reads no artifact and checks nothing out. Needs actions:
+  API alone. A pull request's run: that run, and, for this repository's run when no push run of its head branch at that
+  commit will compare them, each open pull request stacked on it (into its head branch) waiting on its artifact. A base
+  branch's push run: each open pull request into that branch whose newest run at its head is waiting on that commit's
+  artifact. Reads no artifact and checks nothing out. Needs actions:
   read, contents: read and pull-requests: read.
 author: GitHub Next
 inputs:
@@ -11,7 +13,9 @@ inputs:
     default: ${{ github.token }}
 outputs:
   runs:
-    description: 'JSON array of the pull request runs to compare: [{run, number}]'
+    description: >-
+      JSON array of the pull request runs to compare: [{run, number, base}], base (when set) being the commit the run's
+      merge commit must merge into
     value: ${{ steps.plan.outputs.runs }}
   expected-base:
     description: With a base branch's push run, its commit, which each compared merge commit must merge into

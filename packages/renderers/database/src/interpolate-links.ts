@@ -1,10 +1,10 @@
-import {arrowHeadReach} from '@githubnext/projections-renderer-kit'
+import {arrowHeadReach, redrawPresence} from '@githubnext/projections-renderer-kit'
 import {anchorY} from './geometry.js'
-import {lerp, redrawPresence, smooth, VISIBLE} from './fading.js'
+import {lerp, smooth, VISIBLE} from './fading.js'
 import type {FrameLink, FrameTable} from './frame.js'
 import {sideX, turnRoom, type LinkShape} from './links.js'
 import {drawnRoute, linkMorph, morphAt, type LinkMorph} from './link-morph.js'
-import {morphStaysClear} from './morph-clearance.js'
+import {linkMorphStaysClear} from './link-clearance.js'
 import type {SchemaPoint} from './schema.js'
 import {nearest, type Placed, type Stage, type Staged} from './interpolate.js'
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
@@ -36,7 +36,7 @@ function morphBetween(staged: Staged, key: string, from: number, to: number, sel
     const morph = a && b ? linkMorph(a, b) : undefined
     const link = staged.models[from]?.links.find(item => item.key === key)
     const ends = link ? [link.dependent, link.principal] : []
-    const clear = morph && morphStaysClear(morph, [staged.layouts[from]!, staged.layouts[to]!], self, ends)
+    const clear = morph && linkMorphStaysClear(morph, [staged.layouts[from]!, staged.layouts[to]!], self, ends)
     staged.morphs.set(id, clear ? morph : null)
   }
   return staged.morphs.get(id) ?? undefined

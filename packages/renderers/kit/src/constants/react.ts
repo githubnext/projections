@@ -217,6 +217,11 @@ export const edgeLabelMetrics = {
  */
 export const tableHeadingLines = 3
 
+// react/data-table-equal.ts
+
+/** Columns that share one width (`width: 'equal'`) this many CSS pixels apart or less are already equal. */
+export const equalWidthSlack = 0.5
+
 // react/layout-fit.ts
 
 /** How far a box's width may move without what is laid out in it being measured again: less than any line's room changes by. */

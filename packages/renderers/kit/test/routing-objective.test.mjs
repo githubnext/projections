@@ -34,3 +34,23 @@ test('better compares ranks in order, a weighted sum as one rank, and length wit
   assert.equal(accepts(weighted, {converging: 1, crossings: 0}, {converging: 0, crossings: 999}), true)
   assert.equal(accepts(weighted, {converging: 0, crossings: 3}, {converging: 0, crossings: 3}), false)
 })
+
+test('every pass ranks the terms it compares in one order, the harms most harmful first, but those listed out of it', async () => {
+  const {acceptance, harmOrder, outOfOrder} = await import('../dist/layout/routing/objective.js')
+  const inOrder = rule =>
+    rule.every(clause => {
+      if (clause.test !== 'better') return true
+      const ranks = clause.order.map(rank => (typeof rank === 'string' ? harmOrder.indexOf(rank) : -1))
+      return ranks.every((rank, index) => rank >= 0 && (index === 0 || rank > ranks[index - 1]))
+    })
+  // The exceptions are exactly the comparisons out of order: one put in order leaves the list.
+  assert.deepEqual(
+    Object.keys(acceptance).filter(name => !inOrder(acceptance[name])),
+    Object.keys(outOfOrder),
+  )
+})
+
+test('ranked compares terms in harmOrder whatever order they are given in', async () => {
+  const {ranked} = await import('../dist/layout/routing/objective.js')
+  assert.deepEqual(ranked('length', 'alike', 'hidden').order, ['hidden', 'alike', 'length'])
+})

@@ -1,5 +1,4 @@
 // How routing judges a move: one shared score, and each pass's acceptance test written as a rule over it.
-import {convergingCrossingWeight} from '../../constants.js'
 
 /**
  * What a move can make worse, in the order the guide ranks them (most harmful first). Each pass counts a term over its
@@ -109,6 +108,19 @@ function weighted<T extends Term>(weights: Weights<T>, value: (term: T) => numbe
   return sum
 }
 
+/**
+ * What a move can make worse, most harmful first: the one order every comparison ranks by (see `ranked`). A hidden line
+ * is worse than any crossing, which leaves both lines in sight; a crossing of routes drawn alike reads as one line
+ * crossing itself; then crossings of routes sharing an end, any crossing, crowding and, last, length.
+ */
+export const harmOrder: readonly Term[] = ['hidden', 'alike', 'converging', 'crossings', 'close', 'length']
+
+/** Lower on `terms`, ranked by `harmOrder` (whatever order they're given in): the one way a pass compares two moves. */
+export function ranked<T extends Term>(...terms: T[]): Clause<T> {
+  const given = new Set<Term>(terms)
+  return better(...harmOrder.filter((term): term is T => given.has(term)))
+}
+
 /** A rule on the terms `T`, its clauses tested in order. */
 const rule = <T extends Term>(...clauses: Clause<T>[]): Rule<T> => clauses
 
@@ -118,9 +130,9 @@ export function spotless(score: Partial<Score>): boolean {
 }
 
 /**
- * Every pass's acceptance test, in one place: the same score, each pass's projection of it. They differ (a weight here,
- * a rank order there, a hard limit in a third); each is exactly what its pass tested before it was written as a rule,
- * so routes are unchanged.
+ * Every pass's acceptance test, in one place: the same score, each pass's projection of it. Comparisons rank their
+ * terms in `harmOrder` (`ranked`), but for those `outOfOrder` names; the limits (`none`, `noWorse`) say what a pass may
+ * never make worse.
  */
 export const acceptance = {
   /** `moveRun`: a run moves where its route crosses no more routes sharing an end with it. */
@@ -135,19 +147,18 @@ export const acceptance = {
   /** `stagger`, then: the other routes sharing an end cross no more, and both routes keep their ports (none hidden). */
   stagger: rule<'converging' | 'hidden'>(noWorse('converging'), none('hidden')),
   /** `untangleConverging`'s port swap: the pair crosses less often. */
-  portSwap: rule<'converging'>(better('converging')),
-  /** `swapTrunks`: fewer crossings among the routes moved and those sharing an end with them, and no more hidden runs. */
-  trunkSwap: rule<'converging' | 'hidden'>(better('converging'), noWorse('hidden')),
-  /** `separateBundles`' order: fewer places where routes cross, any converging crossing outweighing all of them. */
-  bundleOrder: rule<'converging' | 'crossings'>(
-    better<'converging' | 'crossings'>([
-      ['converging', convergingCrossingWeight],
-      ['crossings', 1],
-    ]),
-  ),
+  portSwap: rule<'converging'>(ranked('converging')),
+  /**
+   * `swapTrunks`: fewer crossings among the routes moved and those sharing an end with them, and no more hidden runs. It
+   * never takes a move `harmOrder` ranks worse, but passes up one with fewer hidden runs and no fewer crossings; taking
+   * those changes routes.
+   */
+  trunkSwap: rule<'converging' | 'hidden'>(ranked('converging'), noWorse('hidden')),
+  /** `separateBundles`' order: fewer crossings of routes sharing an end, then fewer places where routes cross. */
+  bundleOrder: rule<'converging' | 'crossings'>(ranked('converging', 'crossings')),
   /** `separateBundles`, runs drawn alike: placed, they cross no more routes sharing an end than before. */
   bundlePlacing: rule<'converging'>(noWorse('converging')),
-  /** A corridor: alike, hidden, converging, close, then length (alike ranks above hidden here, unlike the guide). */
+  /** A corridor: alike, hidden, converging, close, then length (see `outOfOrder`). */
   corridor: rule<CorridorTerm>(better('alike', 'hidden', 'converging', 'close', 'length')),
   /** `unhide`: the route moved runs along none drawn differently. */
   unhide: rule<'hidden'>(none('hidden')),
@@ -155,3 +166,11 @@ export const acceptance = {
 
 /** The terms a corridor route is scored on (see `corridorAttempt`). */
 export type CorridorTerm = 'alike' | 'hidden' | 'converging' | 'close' | 'length'
+
+/**
+ * The comparisons that don't yet rank in `harmOrder`, and why each stays as it is: ranking it in order changes routes,
+ * which is a change of its own to review.
+ */
+export const outOfOrder: Readonly<Partial<Record<keyof typeof acceptance, string>>> = {
+  corridor: 'Ranks a crossing of routes drawn alike above a hidden line; in order, corridors move on crowded graphs.',
+}

@@ -71,9 +71,6 @@ export const bundleCrossingRadius = 6
 /** The cell, in layout units, crossings of bundled routes are counted in: crossings this close are one place. */
 export const bundleCrossingCell = 4
 
-/** How many crossings elsewhere one crossing of routes into or out of one card outweighs when bundles are ordered. */
-export const convergingCrossingWeight = 1000
-
 /** The least presence (`rowPresence`) a table row or a group's heading is drawn at; at or below it, it is absent. */
 export const tablePresentFrom = 0.01
 

@@ -760,6 +760,44 @@ test('a scope switch moves each card and arrow both layouts draw, and fades in w
   assert.equal(morphLayout(from, to, 1).arriving.get('test'), 1)
 })
 
+test('an arrow whose card resizes between the layouts is drawn again, carried with its cards, not morphed off them', async () => {
+  const {morphLayout, restingLayout} = await import('../node_modules/.cache/test/scope-morph.js')
+  const layout = (points, routes, sizes) => ({
+    points: new Map(Object.entries(points)),
+    routes: new Map(Object.entries(routes)),
+    sizes: new Map(Object.entries(sizes)),
+    groups: new Map(),
+    blocks: new Map(),
+    wraps: new Map(),
+    width: 1000,
+    height: 600,
+  })
+  const down = (y1, y2) => [
+    {x: 100, y: y1},
+    {x: 100, y: (y1 + y2) / 2},
+    {x: 100, y: y2},
+  ]
+  // The same faces (build's bottom to test's top), but build grows taller in All, as a card that loses a paragraph would.
+  const from = restingLayout(
+    layout(
+      {build: {x: 100, y: 100}, test: {x: 100, y: 300}},
+      {'build>test': down(130, 270)},
+      {build: {width: 120, height: 60}, test: {width: 120, height: 60}},
+    ),
+  )
+  const to = restingLayout(
+    layout(
+      {build: {x: 100, y: 100}, test: {x: 100, y: 300}},
+      {'build>test': down(150, 270)},
+      {build: {width: 120, height: 100}, test: {width: 120, height: 60}},
+    ),
+  )
+  const half = morphLayout(from, to, 0.5, new Map([['build>test', {from: 'build', to: 'test'}]]))
+  // Drawn at its new size at once, build's bottom is at 150: the arrow leaves from there, not from 140 inside it.
+  assert.equal(half.layout.routes.get('build>test')[0].y, 150)
+  assert.ok(half.arriving.get('build>test') < 1, 'and fades in again')
+})
+
 test('an arrow only the new layout draws stays on the cards it joins while they move', async () => {
   const {morphLayout, restingLayout} = await import('../node_modules/.cache/test/scope-morph.js')
   const layout = (points, routes) => ({

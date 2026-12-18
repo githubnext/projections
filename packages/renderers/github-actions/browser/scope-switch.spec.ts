@@ -86,6 +86,30 @@ test('panning while a scope switch moves the workflow keeps the pan', async ({pa
   expect(panned, 'the view stays where the person panned it, rather than scrolled back').toBeCloseTo(still + pan, 0)
 })
 
+test('panning while the new scope is laid out keeps the pan', async ({page}, info) => {
+  test.skip(info.project.name !== 'chromium-desktop', 'Reads one desktop browser.')
+  const landing = async (during?: () => Promise<void>) => {
+    const stage = await open(page)
+    const cdp = await page.context().newCDPSession(page)
+    // Slowed, so All takes a while to lay out.
+    await cdp.send('Emulation.setCPUThrottlingRate', {rate: slowCpu})
+    await stage.filter(all)
+    await expect(scroll(page)).toHaveAttribute('aria-busy', 'true')
+    await during?.()
+    await expect(scroll(page)).not.toHaveAttribute('aria-busy', 'true')
+    await rested(page)
+    await cdp.send('Emulation.setCPUThrottlingRate', {rate: 1})
+    return scroll(page).evaluate(element => element.scrollTop)
+  }
+  const still = await landing()
+  const panned = await landing(() =>
+    scroll(page).evaluate((element, by) => {
+      element.scrollTop += by
+    }, pan),
+  )
+  expect(panned, 'the view lands where the person panned it, rather than where it was as the switch began').toBeCloseTo(still + pan, 0)
+})
+
 test('switching back before a scope switch lands moves the workflow back, nothing jumping', async ({page}, info) => {
   test.skip(info.project.name !== 'chromium-desktop', 'Reads one desktop browser.')
   const stage = await open(page)

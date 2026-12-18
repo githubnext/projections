@@ -6,29 +6,25 @@ import {ScopeSwitchContext} from './shell/scope-glide.js'
 import type {ViewMorphing} from './view-morph.js'
 import type {HeldScale} from '../zoom.js'
 import {cameraHoldMs, cameraLeastMovePx} from '../constants.js'
+import {nextScopeHold, type ScopeHold, type ScopeHoldView} from '../scope-hold.js'
 
 /**
  * The drawn scale to hold across a switch between Changes and All (`StageZoomOptions.hold`): the scale drawn as `scope`
  * changed (`drawnScale`, the last render's), held again as each new fit is measured while the new layout is laid out
- * (`switching`) and the view moves to it (`moving`), and let go once the move has run. Without a switch, undefined, so
- * the view opens as it always has. Under reduced motion, where nothing moves, it is held until the next switch.
+ * (`switching`) and the view moves to it (`moving`), and let go once the move has run, or once the switch is taken
+ * back before its layout lands (`laidScope`, for a picture laid out in the background: see `nextScopeHold`). Without a
+ * switch, undefined, so the view opens as it always has. Under reduced motion, where nothing moves, it is held until
+ * the next switch.
  */
-export function useHeldScale(
-  scope: string,
-  drawnScale: number,
-  fit: number,
-  view: {switching: boolean; moving: boolean},
-): HeldScale | undefined {
-  const [held, setHeld] = useState<{scope: string; scale: number; moved: boolean}>()
+export function useHeldScale(scope: string, drawnScale: number, fit: number, view: ScopeHoldView): HeldScale | undefined {
+  const [held, setHeld] = useState<ScopeHold>()
   const [seen, setSeen] = useState(scope)
-  if (seen !== scope) {
-    setSeen(scope)
-    if (drawnScale > 0) setHeld({scope, scale: drawnScale, moved: false})
-  } else if (held && view.moving && !held.moved) {
-    setHeld({...held, moved: true})
-  } else if (held?.moved && !view.moving && !view.switching) {
-    setHeld(undefined)
-  }
+  // The scope of the layout the last render drew, for a picture laid out in the background (`laidScope`).
+  const [lastLaid, setLastLaid] = useState(view.laidScope)
+  const next = nextScopeHold(held, {switched: seen !== scope, scope, drawnScale, lastLaid}, view)
+  if (seen !== scope) setSeen(scope)
+  if (lastLaid !== view.laidScope) setLastLaid(view.laidScope)
+  if (next !== held) setHeld(next)
   return held && {key: `${held.scope} ${view.switching ? 'laying out' : 'laid out'} ${fit}`, scale: held.scale, below: true}
 }
 
@@ -133,6 +129,19 @@ export function useKeptView(
     // A switch taken back before it landed (`useLaidOutScope`) lands nowhere: what it noted is the next one's to note.
     if (!switching && landed.current === laidScope) before.current = undefined
   }, [switching, laidScope, canvas, cards])
+  // While the old layout is drawn as the new one is laid out, the person may pan: what is noted follows, so the landing
+  // keeps the card where they moved it rather than where it was as the switch began.
+  useEffect(() => {
+    const element = scroller.current
+    if (!switching || !element) return undefined
+    const follow = () => {
+      if (before.current && canvas.current) {
+        before.current = {cards: cardBoxes(canvas.current, cards), canvas: canvas.current.getBoundingClientRect()}
+      }
+    }
+    element.addEventListener('scroll', follow, {passive: true})
+    return () => element.removeEventListener('scroll', follow)
+  }, [switching, scroller, canvas, cards])
   useLayoutEffect(() => {
     const hold = held.current
     const element = scroller.current

@@ -155,6 +155,8 @@ const routeShapeIssues: Readonly<Partial<Record<string, string>>> = {
   'database/prisma-partners': databaseCorners,
   'database/prisma-shop': databaseCorners,
   'database/sql-billing': databaseCorners,
+  // Until database links take the kit's one route primitive (#821, part 2).
+  'database/sql-circulation': databaseCorners,
   'graph/aspire-branches': averagedArrow,
   'graph/aspire-ordering': averagedArrow,
 }

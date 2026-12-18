@@ -40,6 +40,7 @@ Register all referenced schemas together when validating.
 | `extraction` | `https://schemas.projections.githubnext.com/extraction/v0.json` | Extractor stdout |
 | `extractor-request` | `https://schemas.projections.githubnext.com/extractor-request/v0.json` | Extractor stdin |
 | `definition` | `https://schemas.projections.githubnext.com/definition/v0.json` | Projection definition |
+| `conventions` | `https://schemas.projections.githubnext.com/conventions/v0.json` | [Conventions](contracts/conventions.md), a built-in's `inputs.conventions` |
 | `extraction-document` | `https://schemas.projections.githubnext.com/extraction-document/v0.json` | Saved extraction |
 | `comparison` | `https://schemas.projections.githubnext.com/comparison/v0.json` | Comparator output |
 | `comparison-document` | `https://schemas.projections.githubnext.com/comparison-document/v0.json` | Saved comparison |
@@ -185,6 +186,9 @@ rules shared across all of them.
   work.
 - [Projection definitions](contracts/definitions.md) documents the definition
   file format.
+- [Conventions](contracts/conventions.md) specifies `inputs.conventions`, a
+  built-in's conventions as data and CEL hooks, and the extractor CEL
+  environment.
 - [Saved extractions and CI artifacts](contracts/saved-documents.md) covers
   saved extraction documents and CI artifact manifests.
 - [Comparisons](contracts/comparisons.md) specifies the comparison document, the

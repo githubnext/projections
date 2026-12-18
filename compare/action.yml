@@ -7,8 +7,8 @@ description: >-
   comparators. In a stack, where the base branch is the head of the pull request below, which gets no push runs, that
   pull request's run is the base's when its merge commit has exactly the base commit's files (the same Git tree), for
   the projections whose extraction a push run would have matched (a pure built-in, with no build outputs, prepare steps
-  or granted variables); the rest aren't compared. Allow contents: read for legacy custom comparators, to verify older merge commits and expected-base, and to compare
-  trees in a stack.
+  or granted variables); the rest aren't compared. Allow contents: read: a private repository needs it to read the merge commit it compares, the current one included,
+  and every repository for legacy custom comparators and to compare trees in a stack.
 author: GitHub Next
 branding:
   icon: git-pull-request

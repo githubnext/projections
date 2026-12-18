@@ -297,6 +297,7 @@ export function InspectorApp({
   useInspectorHandle({
     handleRef,
     controllers,
+    engine,
     state: {
       definitions,
       projection,

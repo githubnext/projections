@@ -1,0 +1,391 @@
+<!doctype html>
+<!--
+  A page that frames a Projections artifact (an `--html` page) in a sandboxed, cross-origin iframe and comments on its
+  items over the embedding bridge (docs/contracts/embedding-bridge.md). It uses no Projections package: everything it
+  does is the postMessage protocol below. Open it beside an artifact (see README.md), or choose an artifact file.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Embedding bridge demo</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --fg: #1f2328;
+        --muted: #59636e;
+        --border: #d1d9e0;
+        --accent: #0969da;
+        --panel: #f6f8fa;
+        font:
+          14px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          'Noto Sans',
+          Helvetica,
+          Arial,
+          sans-serif;
+      }
+      :root[data-mode='dark'] {
+        --bg: #0d1117;
+        --fg: #f0f6fc;
+        --muted: #9198a1;
+        --border: #3d444d;
+        --accent: #4493f8;
+        --panel: #151b23;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        display: grid;
+        grid-template-columns: 1fr 320px;
+        grid-template-rows: auto 1fr;
+        height: 100dvh;
+      }
+      header {
+        grid-column: 1 / -1;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 8px 16px;
+        border-bottom: 1px solid var(--border);
+      }
+      header h1 {
+        font-size: 18px;
+        margin: 0 auto 0 0;
+      }
+      main {
+        position: relative;
+        min-height: 0;
+      }
+      iframe {
+        border: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      aside {
+        border-left: 1px solid var(--border);
+        background: var(--panel);
+        overflow: auto;
+        padding: 12px 16px;
+      }
+      h2 {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+        margin: 16px 0 8px;
+      }
+      textarea {
+        width: 100%;
+        box-sizing: border-box;
+        min-height: 64px;
+        font: inherit;
+        color: inherit;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 6px;
+      }
+      button,
+      select {
+        font: inherit;
+        color: inherit;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 4px 10px;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      ol {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: grid;
+        gap: 8px;
+      }
+      .thread {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 8px;
+      }
+      .thread[data-state='resolved'] {
+        opacity: 0.7;
+      }
+      .thread[data-state='outdated'] .on {
+        text-decoration: line-through;
+      }
+      .thread .on {
+        color: var(--accent);
+        background: none;
+        border: 0;
+        padding: 0;
+        text-align: left;
+      }
+      .thread .meta {
+        color: var(--muted);
+        font-size: 12px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      #popover {
+        position: absolute;
+        background: var(--accent);
+        color: #ffffff;
+        border-radius: 6px;
+        padding: 2px 8px;
+        font-size: 12px;
+        pointer-events: none;
+        white-space: nowrap;
+      }
+      #log {
+        font:
+          12px/1.4 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          monospace;
+        white-space: pre-wrap;
+        color: var(--muted);
+        max-height: 200px;
+        overflow: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Code review <span id="status">· waiting for the artifact</span></h1>
+      <label>Artifact <input id="file" type="file" accept=".html,text/html" /></label>
+      <label
+        >Theme
+        <select id="theme">
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+          <option value="dimmed">Dark dimmed</option>
+          <option value="sepia">Sepia</option>
+        </select>
+      </label>
+    </header>
+    <main>
+      <iframe id="artifact" title="Projection" sandbox="allow-scripts"></iframe>
+      <div id="popover" hidden></div>
+    </main>
+    <aside>
+      <h2>Selected</h2>
+      <p id="selected">Select an item in the projection.</p>
+      <textarea id="draft" placeholder="Comment on the selected item" disabled></textarea>
+      <p><button id="add" disabled>Comment</button></p>
+      <h2>Comments</h2>
+      <ol id="threads"></ol>
+      <h2>Messages</h2>
+      <div id="log"></div>
+    </aside>
+    <script>
+      const frame = document.getElementById('artifact')
+      const protocol = {protocol: 'projections-embed', version: 1}
+      // The themes this page offers, as the Primer-style tokens the bridge reads.
+      const themes = {
+        light: {colorMode: 'light'},
+        dark: {colorMode: 'dark'},
+        dimmed: {
+          colorMode: 'dark',
+          tokens: {
+            'bgColor-default': '#212830',
+            'fgColor-default': '#d1d7e0',
+            'fgColor-muted': '#9198a1',
+            'borderColor-default': '#3d444d',
+            'fgColor-accent': '#478be6',
+          },
+        },
+        sepia: {
+          colorMode: 'light',
+          tokens: {
+            'bgColor-default': '#f4ecd8',
+            'fgColor-default': '#3b3024',
+            'fgColor-muted': '#6b5d4b',
+            'borderColor-default': '#d8c8a8',
+            'fgColor-accent': '#9a4d1c',
+          },
+        },
+      }
+      let ready = null // the artifact's `ready`: its projection and revisions
+      let selection = null // the latest `selection`
+      let threads = [] // {id, anchor, digest, text, state}: what a real page keeps on its server
+      const status = new Map() // anchor → its latest anchorStatus item
+
+      const log = (direction, data) => {
+        const line = `${direction} ${JSON.stringify(data)}`
+        const box = document.getElementById('log')
+        box.textContent = `${line.length > 240 ? `${line.slice(0, 239)}…` : line}\n${box.textContent}`.slice(0, 8000)
+      }
+      const send = (type, fields = {}) => {
+        const message = {...protocol, type, ...fields}
+        log('→', message)
+        // The frame's origin is opaque (sandboxed without allow-same-origin), so '*' it is: nothing sent here is secret.
+        frame.contentWindow?.postMessage(message, '*')
+      }
+      const storageKey = () => `projections-embed-demo:${ready?.projection.id}`
+      const save = () => {
+        try {
+          localStorage.setItem(storageKey(), JSON.stringify(threads))
+        } catch {
+          /* a page without storage keeps its comments while it is open */
+        }
+      }
+      const load = () => {
+        try {
+          threads = JSON.parse(localStorage.getItem(storageKey()) ?? '[]')
+        } catch {
+          threads = []
+        }
+      }
+      // A thread is outdated when its item is gone, or its digest moved since it was written.
+      const stateOf = thread => {
+        const now = status.get(thread.anchor)
+        if (thread.state === 'resolved') return 'resolved'
+        if (now && (!now.present || (thread.digest && now.digest && now.digest !== thread.digest))) return 'outdated'
+        return 'open'
+      }
+      const markers = () => {
+        const byAnchor = new Map()
+        for (const thread of threads) {
+          const entry = byAnchor.get(thread.anchor) ?? {anchor: thread.anchor, count: 0, states: new Set()}
+          entry.count++
+          entry.states.add(stateOf(thread))
+          byAnchor.set(thread.anchor, entry)
+        }
+        const state = states => ['open', 'outdated', 'resolved'].find(name => states.has(name))
+        send('annotations', {
+          items: [...byAnchor.values()].map(({anchor, count, states}) => ({
+            anchor,
+            count,
+            state: state(states),
+            label: `${count} comment${count === 1 ? '' : 's'}`,
+          })),
+        })
+      }
+      const render = () => {
+        const list = document.getElementById('threads')
+        list.replaceChildren(
+          ...threads.map(thread => {
+            const item = document.createElement('li')
+            item.className = 'thread'
+            item.dataset.state = stateOf(thread)
+            const on = document.createElement('button')
+            on.className = 'on'
+            on.textContent = thread.label // the artifact's label, as text
+            on.title = 'Show in the projection'
+            on.onclick = () => send('focus', {anchor: thread.anchor, id: `focus:${thread.id}`})
+            const text = document.createElement('div')
+            text.textContent = thread.text
+            const meta = document.createElement('div')
+            meta.className = 'meta'
+            const label = document.createElement('span')
+            label.textContent = item.dataset.state
+            const resolve = document.createElement('button')
+            resolve.textContent = thread.state === 'resolved' ? 'Reopen' : 'Resolve'
+            resolve.onclick = () => {
+              thread.state = thread.state === 'resolved' ? 'open' : 'resolved'
+              save()
+              render()
+              markers()
+            }
+            meta.append(label, resolve)
+            item.append(on, text, meta)
+            return item
+          }),
+        )
+      }
+      const showSelection = () => {
+        const selected = document.getElementById('selected')
+        const draft = document.getElementById('draft')
+        selected.textContent = selection?.label ?? 'Select an item in the projection.'
+        draft.disabled = !selection?.anchor
+        document.getElementById('add').disabled = !selection?.anchor
+        // A popover beside the item: its rectangle is in the frame's viewport; the frame's own box places it here.
+        const popover = document.getElementById('popover')
+        const rect = selection?.rect
+        popover.hidden = !rect
+        if (!rect) return
+        const comments = threads.filter(thread => thread.anchor === selection.anchor).length
+        popover.textContent = comments ? `${comments} comment${comments === 1 ? '' : 's'}` : 'No comments yet'
+        popover.style.left = `${Math.max(0, rect.x + rect.width + 8)}px`
+        popover.style.top = `${Math.max(0, rect.y)}px`
+      }
+
+      addEventListener('message', event => {
+        const data = event.data
+        // Only the frame this page made, and only the bridge's messages.
+        if (event.source !== frame.contentWindow || data?.protocol !== protocol.protocol || data.version !== protocol.version) return
+        log('←', data)
+        if (data.type === 'ready') {
+          ready = data
+          document.getElementById('status').textContent = `· ${data.projection.title}`
+          load()
+          send('theme', themes[document.getElementById('theme').value])
+          render()
+          markers()
+          if (threads.length) send('query', {anchors: [...new Set(threads.map(thread => thread.anchor))], id: 'check'})
+        }
+        if (data.type === 'selection') {
+          selection = data
+          showSelection()
+        }
+        if (data.type === 'anchorStatus') {
+          for (const item of data.items) status.set(item.anchor, item)
+          // A new comment stores the digest its item had when it was written.
+          for (const thread of threads) thread.digest ??= status.get(thread.anchor)?.digest
+          save()
+          render()
+          markers()
+        }
+        if (data.type === 'annotationActivate') {
+          const first = threads.find(thread => data.anchors.includes(thread.anchor))
+          if (first) document.querySelectorAll('.thread')[threads.indexOf(first)]?.scrollIntoView({block: 'nearest'})
+        }
+      })
+
+      document.getElementById('add').onclick = () => {
+        const draft = document.getElementById('draft')
+        const text = draft.value.trim()
+        if (!text || !selection?.anchor) return
+        threads.push({id: crypto.randomUUID(), anchor: selection.anchor, label: selection.label ?? selection.anchor, text, state: 'open'})
+        draft.value = ''
+        render()
+        markers()
+        send('query', {anchors: [selection.anchor], id: 'digest'})
+        showSelection()
+      }
+      document.getElementById('theme').onchange = event => {
+        const theme = themes[event.target.value]
+        document.documentElement.dataset.mode = theme.colorMode
+        if (ready) send('theme', theme)
+      }
+      document.getElementById('file').onchange = async event => {
+        const file = event.target.files?.[0]
+        if (!file) return
+        ready = null
+        frame.srcdoc = await file.text()
+      }
+      // Say hello until the artifact is ready: it answers once it presents its projection.
+      const greet = () => {
+        if (ready) return
+        send('hello')
+        setTimeout(greet, 250)
+      }
+      frame.addEventListener('load', greet)
+      const initial = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+      document.getElementById('theme').value = initial
+      document.documentElement.dataset.mode = initial
+      frame.src = new URLSearchParams(location.search).get('artifact') ?? 'artifact.html'
+    </script>
+  </body>
+</html>

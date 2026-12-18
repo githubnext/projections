@@ -1,4 +1,5 @@
 import {createContext, use, useSyncExternalStore, type ReactNode} from 'react'
+import type {AnnotationActivation, TargetAnnotation} from '@githubnext/projections-host'
 import {noop} from './noop.js'
 
 /**
@@ -54,6 +55,18 @@ export interface InspectorHost {
    * of the sort, and keep them.
    */
   revisionsNamed?: boolean
+  /**
+   * Markers the page embedding the Inspector asks for on the presented projection's items, such as its comment counts,
+   * following its changes (an `EmbeddingBridge`'s), and who hears that someone activated one.
+   */
+  annotations?: InspectorAnnotations
+}
+
+/** Markers on the presented projection's items that change over time, and who hears a marker activated. */
+export interface InspectorAnnotations {
+  get: () => readonly TargetAnnotation[]
+  subscribe: (listener: () => void) => () => void
+  onActivate?: (activation: AnnotationActivation) => void
 }
 
 /** The web's: no embedding host. */

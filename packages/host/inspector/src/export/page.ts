@@ -4,7 +4,14 @@
 // the engine's Worker and Wasm modules, and the renderer documents, gzipped (see `unpackExport`). Nothing is fetched: the transport answers from
 // the file, Workers start from `data:` URLs (a `file://` page can't start a module Worker from a Blob URL), and
 // renderer documents open as Blob documents in their sandboxed frames, with this page's nonce on their scripts.
-import {loadRendererCatalog, mountInspector, relayRendererFrames, rendererDocumentHtml, type InspectorAssets} from '../mount.js'
+import {
+  loadRendererCatalog,
+  mountInspector,
+  relayRendererFrames,
+  rendererDocumentHtml,
+  type InspectorAssets,
+  type MountedInspector,
+} from '../mount.js'
 import {InspectorRequestError, type InspectorTransport} from '../transport.js'
 import {addBundledFonts} from '../fonts.js'
 import {githubThemeTokens, setRendererDocuments} from '@githubnext/projections-host'
@@ -13,6 +20,7 @@ import {bundledTheme} from '../viewer/theme.js'
 import {readExport, unpackExport, type ExportData} from './data.js'
 import {httpNotFound} from '../constants.js'
 import {holdStill} from './still.js'
+import {exportEmbedding, type ExportEmbedding} from './embedding.js'
 
 /** The origin the page's transport names. It is never fetched: `.invalid` never resolves, and nothing here fetches. */
 const origin = 'https://projections.invalid'
@@ -117,16 +125,28 @@ function srcdocFrames(data: ExportData, nonce: string): void {
   )
 }
 
-/** Mounts the exported view into `element`, from the data the CLI wrote into the page. */
-export function mountExport(element: HTMLElement, data: ExportData, nonce: string): void {
+/**
+ * Mounts the exported view into `element`, from the data the CLI wrote into the page, with the embedding bridge's
+ * annotations and theme when a page frames it (`embedding`).
+ */
+export function mountExport(element: HTMLElement, data: ExportData, nonce: string, embedding?: ExportEmbedding): MountedInspector {
   if (data.custom !== undefined) {
     const url = URL.createObjectURL(new Blob([rendererDocumentHtml(data.custom, nonce)], {type: 'text/html'}))
     relayRendererFrames(customRenderers, () => Promise.resolve(url))
   }
   if (data.frames === 'srcdoc') srcdocFrames(data, nonce)
-  // GitHub's look is a pull request artifact's, on a page that names the pull request's base and head.
-  const host = data.theme === 'github' ? {theme: bundledTheme(document, githubThemeTokens), revisionsNamed: true} : undefined
-  mountInspector(element, {
+  // GitHub's look is a pull request artifact's, on a page that names the pull request's base and head. A page that frames
+  // the file may give it its own color mode and colors over the embedding bridge.
+  const github = data.theme === 'github'
+  const bridge = embedding?.bridge
+  const theme = github || bridge ? bundledTheme(document, github ? githubThemeTokens : undefined, bridge?.theme) : undefined
+  const annotations = bridge && {
+    get: bridge.annotations.get,
+    subscribe: bridge.annotations.subscribe,
+    onActivate: bridge.annotationActivated,
+  }
+  const host = theme ? {theme, ...(github ? {revisionsNamed: true} : {}), ...(annotations ? {annotations} : {})} : undefined
+  const mounted = mountInspector(element, {
     transport: exportTransport(data),
     assets: exportAssets(data, nonce),
     chrome: 'none',
@@ -137,6 +157,8 @@ export function mountExport(element: HTMLElement, data: ExportData, nonce: strin
     ...(data.details === 'panel' ? {detailsPanel: true} : {}),
     ...(host ? {host} : {}),
   })
+  embedding?.attach(data.document, mounted.handle())
+  return mounted
 }
 
 const root = typeof document === 'undefined' ? null : document.getElementById('root')
@@ -145,9 +167,11 @@ if (root) {
   holdStill(root)
   // A module script has no `currentScript`; the page's scripts all carry its nonce.
   const nonce = document.querySelector<HTMLScriptElement>('script[nonce]')?.nonce ?? ''
+  // Listening starts now, before the page unpacks, so a framing page's `hello` on load is never missed.
+  const embedding = exportEmbedding(globalThis)
   Promise.resolve()
     .then(() => unpackExport(readExport(document)))
-    .then(data => mountExport(root, data, nonce))
+    .then(data => mountExport(root, data, nonce, embedding))
     .catch((error: unknown) => {
       root.textContent = error instanceof Error ? error.message : String(error)
     })

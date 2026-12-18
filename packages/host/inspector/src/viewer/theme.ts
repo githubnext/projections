@@ -4,6 +4,8 @@ import {
   parseThemeSeedText,
   readCopilotCanvasTheme,
   themeSeedTokens,
+  type EmbeddingStore,
+  type EmbeddingTheme,
   type ThemeSeed,
   type ThemeSeedResult,
 } from '@githubnext/projections-host'
@@ -181,18 +183,28 @@ export function markStatusBar() {
 }
 
 /**
- * A theme the page brings for both color modes, such as GitHub's in a pull request artifact (`tokensFor`, renderer
- * token overrides for a mode), applied as an app's theme (`applyAppTheme`), with the system's color mode: a page that
- * another site frames hears nothing of that site's theme but `prefers-color-scheme`, and its own root's
- * `data-color-mode` may be the framing document's rather than the person's, so it is not read.
+ * The theme of a page another site frames, such as an HTML export: the page's own for both color modes, if it brings one
+ * (`tokensFor`, renderer token overrides for a mode, as GitHub's in a pull request artifact), applied as an app's theme
+ * (`applyAppTheme`), with the system's color mode. A page that another site frames hears nothing of that site's theme
+ * but `prefers-color-scheme`, and its own root's `data-color-mode` may be the framing document's rather than the
+ * person's, so it is not read. Unless the framing page says otherwise over the embedding bridge (`embedder`): then its
+ * color mode, and its colors where it sent them, are the page's, for that mode.
  */
-export function bundledTheme(doc: Document, tokensFor: (colorMode: ColorMode) => Tokens): NonNullable<InspectorHost['theme']> {
-  const modes = {light: tokensFor('light'), dark: tokensFor('dark')}
+export function bundledTheme(
+  doc: Document,
+  tokensFor?: (colorMode: ColorMode) => Tokens,
+  embedder?: EmbeddingStore<EmbeddingTheme | undefined>,
+): NonNullable<InspectorHost['theme']> {
+  const own: Partial<Record<ColorMode, Tokens>> = tokensFor ? {light: tokensFor('light'), dark: tokensFor('dark')} : {}
   const dark = matchMedia('(prefers-color-scheme: dark)')
   const read = (): InspectorHostTheme => {
-    const colorMode: ColorMode = dark.matches ? 'dark' : 'light'
-    const theme = applyAppTheme(doc, {colorMode, tokens: modes[colorMode], modes}) ?? {colorMode}
-    const accent = modes[colorMode]['color-accent']
+    const asked = embedder?.get()
+    const colorMode: ColorMode = asked?.colorMode ?? (dark.matches ? 'dark' : 'light')
+    const seeded = asked?.colors && themeSeedTokens({[colorMode]: asked.colors}, colorMode)
+    const modes: Partial<Record<ColorMode, Tokens>> = seeded ? {...own, [colorMode]: seeded} : own
+    const tokens = modes[colorMode]
+    const theme = applyAppTheme(doc, {colorMode, tokens, modes}) ?? {colorMode}
+    const accent = tokens?.['color-accent']
     return accent ? {...theme, accent} : theme
   }
   let current = read()
@@ -201,14 +213,22 @@ export function bundledTheme(doc: Document, tokensFor: (colorMode: ColorMode) =>
     current = read()
     for (const listener of Array.from(listeners)) listener()
   }
+  let stopEmbedder: (() => void) | undefined
   return {
     get: () => current,
     subscribe(listener) {
-      if (!listeners.size) dark.addEventListener('change', changed)
+      if (!listeners.size) {
+        dark.addEventListener('change', changed)
+        stopEmbedder = embedder?.subscribe(changed)
+        // The framing page may have sent its theme before anyone listened.
+        current = read()
+      }
       listeners.add(listener)
       return () => {
         listeners.delete(listener)
-        if (!listeners.size) dark.removeEventListener('change', changed)
+        if (listeners.size) return
+        dark.removeEventListener('change', changed)
+        stopEmbedder?.()
       }
     },
   }

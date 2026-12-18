@@ -30,7 +30,7 @@ import {markSnapshot} from './snapshot/marker.js'
 import {snapshotDocument} from './snapshot/document.js'
 import {noop} from './noop.js'
 
-export type {InspectorHost, InspectorHostTheme} from './host.js'
+export type {InspectorAnnotations, InspectorHost, InspectorHostTheme} from './host.js'
 export type {InspectorOpenedOn} from './index.js'
 export type {
   InspectorHandle,

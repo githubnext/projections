@@ -59,3 +59,9 @@ opaque origin, under the same renderer policy as in the Inspector (no network),
 loaded from a Blob document made from the copy in the file. The document is
 data; the renderers are code, exactly as `--png` and the Inspector would run
 them.
+
+**Framed by another page.** A page that shows the file in a sandboxed,
+cross-origin frame (`sandbox="allow-scripts"`) can put its comments on the
+projection's items, follow the selection and theme it with the
+[embedding bridge](../contracts/embedding-bridge.md), a small `postMessage`
+protocol the page speaks only once the framing page says `hello`.

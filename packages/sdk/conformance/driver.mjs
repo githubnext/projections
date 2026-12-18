@@ -9,7 +9,7 @@ import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import * as contract from '../src/extractor/constants/contract.generated.ts'
 import {estimateTokens, tokenPieces} from '../src/extractor/tokens.ts'
-import {fail, readRequest, request, result, warn} from '../src/extractor.ts'
+import {basis, basisDigest, canonicalJson, fail, generations, readRequest, request, result, warn} from '../src/extractor.ts'
 
 /** A contract constant's name as this SDK spells it: `maxWarnings` is `MAX_WARNINGS`. */
 const screaming = name => name.replaceAll(/[A-Z]/gu, letter => `_${letter}`).toUpperCase()
@@ -55,12 +55,34 @@ function protocol(testCase) {
   return error ? {error: error[1]} : {error: `the extractor exited with ${run.status}: ${run.stderr}`}
 }
 
+/** A canonical case's value, with the number it names in place of every `@nonFinite`. */
+function withNonFinite(value, number) {
+  if (value === '@nonFinite') return number
+  if (Array.isArray(value)) return value.map(item => withNonFinite(item, number))
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withNonFinite(item, number)]))
+  }
+  return value
+}
+
+/** A generations case: the basis, its digest and, with a store, the value stored for the case's path. */
+async function generated(testCase) {
+  const made = basis(testCase.parts, testCase.verbatim ? {verbatim: ['model', ...testCase.verbatim]} : {})
+  const value = {basis: made, digest: basisDigest(made)}
+  if (!testCase.request) return {value}
+  const store = await generations(testCase.request)
+  return {value: {...value, stored: store.get(testCase.path, made) ?? null}}
+}
+
 const families = {
   protocol,
   'round-trip': testCase =>
     testCase.message === 'request'
       ? {value: requestFrom(JSON.stringify(testCase.value)).toJSON()}
       : {value: structuredClone(testCase.value)},
+  files: testCase => ({value: requestFrom(JSON.stringify(testCase.request)).files()}),
+  canonical: testCase => ({value: canonicalJson(withNonFinite(testCase.value, Number(testCase.nonFinite)))}),
+  generations: generated,
   contract: testCase => ({value: contract[screaming(testCase.name)] ?? null}),
   tokens: testCase => {
     const settings = {estimator: testCase.estimator, ...(testCase.family ? {family: testCase.family} : {})}
@@ -79,7 +101,7 @@ if (process.argv.includes('--extract')) {
   const {family, case: testCase} = JSON.parse(readFileSync(0, 'utf8'))
   let answer
   try {
-    answer = families[family] ? families[family](testCase) : {error: `this driver has no family ${family}`}
+    answer = families[family] ? await families[family](testCase) : {error: `this driver has no family ${family}`}
   } catch (error) {
     answer = {error: error.message}
   }

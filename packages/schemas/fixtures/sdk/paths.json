@@ -1,0 +1,30 @@
+{
+  "version": 0,
+  "description": "The paths family of the extractor SDK conformance suite: reading a path of the revision (`read`, relative to a fresh root holding the case's `tree`: its `files`, empty, and its `symlinks`, each a name and its target), allowing a final symlink (`finalSymlink`) or a missing file (`missing`) or not, and the repository-relative path it reads, or why it is refused; a project's path (`project` and `relative`) joined lexically, never leaving the repository; and why Windows can't create a file name (`windows`), or null.",
+  "cases": [
+    {"id": "a-file-is-read", "tree": {"files": ["src/a.txt"]}, "read": "src/a.txt", "expected": "src/a.txt"},
+    {"id": "dot-segments-drop", "tree": {"files": ["src/a.txt"]}, "read": "./src/./a.txt", "expected": "src/a.txt"},
+    {"id": "a-missing-file-when-allowed", "tree": {"files": []}, "read": "gone.txt", "missing": true, "expected": "gone.txt"},
+    {"id": "a-missing-file", "tree": {"files": []}, "read": "gone.txt", "error": "Cannot access extractor input gone.txt"},
+    {"id": "a-parent-that-is-a-file", "tree": {"files": ["a.txt"]}, "read": "a.txt/b.txt", "error": "Extractor input parent must be a directory: a.txt/b.txt"},
+    {"id": "a-path-that-leaves-the-repository", "tree": {"files": []}, "read": "../outside.txt", "error": "Path must stay within the repository: ../outside.txt"},
+    {"id": "a-rooted-path", "tree": {"files": []}, "read": "/etc/passwd", "error": "Path must stay within the repository: /etc/passwd"},
+    {"id": "a-symlinked-directory-is-not-traversed", "tree": {"files": ["real/a.txt"], "symlinks": {"link": "real"}}, "read": "link/a.txt", "error": "Extractor input may not traverse symlinks: link/a.txt"},
+    {"id": "a-final-symlink-when-allowed", "tree": {"files": ["a.txt"], "symlinks": {"alias.txt": "a.txt"}}, "read": "alias.txt", "finalSymlink": true, "expected": "alias.txt"},
+    {"id": "a-final-symlink", "tree": {"files": ["a.txt"], "symlinks": {"alias.txt": "a.txt"}}, "read": "alias.txt", "error": "Extractor input may not traverse symlinks: alias.txt"},
+    {"id": "a-project-path", "project": "packages/app", "relative": "src/./index.ts", "expected": "packages/app/src/index.ts"},
+    {"id": "a-project-path-may-leave-the-project", "project": "packages/app", "relative": "../shared/x.ts", "expected": "packages/shared/x.ts"},
+    {"id": "the-project-itself", "project": "packages/app", "relative": ".", "expected": "packages/app"},
+    {"id": "the-repositorys-root", "project": "packages/app", "relative": "../..", "expected": ""},
+    {"id": "a-project-path-may-not-leave-the-repository", "project": "packages/app", "relative": "../../../x", "error": "Path must stay within the repository: ../../../x"},
+    {"id": "an-ordinary-name", "windows": "src/index.ts", "expected": null},
+    {"id": "a-colon", "windows": "src/a:b.ts", "expected": "Windows doesn't allow ':' in file names"},
+    {"id": "a-control-character", "windows": "a\tb.txt", "expected": "Windows doesn't allow '\\t' in file names"},
+    {"id": "a-trailing-dot", "windows": "notes.", "expected": "Windows drops a trailing dot or space from file names"},
+    {"id": "a-trailing-space", "windows": "dir /a.txt", "expected": "Windows drops a trailing dot or space from file names"},
+    {"id": "a-reserved-device-name", "windows": "src/con.ts", "expected": "con is a reserved device name on Windows"},
+    {"id": "a-numbered-device-name", "windows": "LPT3.log", "expected": "LPT3 is a reserved device name on Windows"},
+    {"id": "a-superscript-device-name", "windows": "COM¹", "expected": "COM¹ is a reserved device name on Windows"},
+    {"id": "not-a-device-name", "windows": "COM0.txt", "expected": null}
+  ]
+}

@@ -401,3 +401,14 @@ export const SdkGapsSchema = Closed({
     go: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
   }),
 })
+
+/**
+ * `packages/schemas/fixtures/sdk/<family>.json` for the families whose cases have no shape of their own here (files,
+ * canonical, generations, paths, processes): each case has an `id`, what it gives, and an `expected` value or an
+ * `error`, as the family's `description` says.
+ */
+export const SdkCasesSchema = Closed({
+  version: Type.Literal(0),
+  description: Text,
+  cases: Type.Array(Type.Object({id: Id}, {additionalProperties: true}), {minItems: 1}),
+})

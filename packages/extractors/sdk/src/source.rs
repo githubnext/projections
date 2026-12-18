@@ -305,8 +305,12 @@ pub fn within(scope: &[String], relative: &str) -> bool {
 pub(crate) fn listed_files(listing: &Path) -> Result<Vec<String>> {
     let bytes = crate::paths::read_file(listing, 1024 * 1024 * 1024)
         .with_context(|| format!("Cannot read the revision's file list {}", listing.display()))?;
-    let mut files: Vec<String> =
-        serde_json::from_slice(&bytes).with_context(|| format!("Invalid file list {}: expected an array of paths", listing.display()))?;
+    let mut files: Vec<String> = serde_json::from_slice(&bytes).map_err(|_| {
+        anyhow!(crate::say::say(
+            crate::contract::messages::FILE_LIST_NOT_PATHS,
+            &[("file", &listing.display().to_string())]
+        ))
+    })?;
     for file in &files {
         ensure!(
             !file.is_empty() && crate::paths::repository_path(file).is_ok_and(|normalized| &normalized == file),

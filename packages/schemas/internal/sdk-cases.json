@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Extractor SDK conformance cases (internal)",
+  "description": "Generated from packages/schemas/src/repository; internal and unversioned, never published. Validates packages/schemas/fixtures/sdk/{files,canonical,generations,paths,processes}.json (see .dollarlint.toml).",
+  "type": "object",
+  "required": ["version", "description", "cases"],
+  "properties": {
+    "version": {"type": "number", "const": 0},
+    "description": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {"id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"}},
+        "additionalProperties": true
+      },
+      "minItems": 1
+    }
+  },
+  "additionalProperties": false
+}

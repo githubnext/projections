@@ -78,6 +78,8 @@ const messages = {
   diagnosticFieldNotPositive: "{label}'s {field} must be a whole number from 1, not {value}",
   /** Said when a failure's summary is not a nonempty string. */
   failNeedsSummary: '{function} needs a summary, a nonempty string, not {summary}',
+  /** Said when a value to write as JSON holds a number JSON cannot hold. */
+  numberNotFinite: 'JSON numbers are finite, not {value}',
   /** Said when a basis has no parts, or too many. */
   basisPartCount: 'A basis has 1 to {maxBasisParts} parts, not {count}',
   /** Said when a basis part's name is not a letter, then up to 63 letters, digits, `_` or `-`. */
@@ -1983,7 +1985,7 @@ const partName = /^[A-Za-z][\w-]{0,63}$/u
  */
 function canonicalJson(value) {
   if (value === null || typeof value !== 'object') {
-    if (typeof value === 'number' && !Number.isFinite(value)) throw new TypeError('JSON numbers are finite')
+    if (typeof value === 'number' && !Number.isFinite(value)) throw new TypeError(say('numberNotFinite', {value: String(value)}))
     return JSON.stringify(value)
   }
   if (Array.isArray(value)) return `[${value.map(item => canonicalJson(item)).join(',')}]`

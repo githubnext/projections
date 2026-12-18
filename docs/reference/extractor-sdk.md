@@ -283,6 +283,14 @@ pub const NO_ROOT: &str = "This request has no repository.root, so the extractor
 
 Said when the request has no repository root to read files from.
 
+### `contract::messages::NUMBER_NOT_FINITE`
+
+```rust
+pub const NUMBER_NOT_FINITE: &str = "JSON numbers are finite, not {value}"
+```
+
+Said when a value to write as JSON holds a number JSON cannot hold.
+
 ### `contract::messages::REQUEST_NO_PROTOCOL_VERSION`
 
 ```rust
@@ -468,6 +476,17 @@ pub fn canonical(path: &Path) -> Result<PathBuf>
 `fs::canonicalize`, without the `\\?\` verbatim prefix Windows adds whenever the
 ordinary spelling denotes the same path. Tools such as MSBuild can't expand
 wildcards under verbatim paths, so every path handed to a tool uses this.
+
+### `canonical_json`
+
+```rust
+pub fn canonical_json(value: &Value) -> Result<String>
+```
+
+`value` as RFC 8785 canonical JSON: object keys in UTF-16 code-unit order,
+numbers and strings as JavaScript's `JSON.stringify` writes them, no
+whitespace. These are the bytes the Engine hashes. (A `Value` holds no
+number JSON can't, so the other SDKs' error for one has no case here.)
 
 ### `database_extraction`
 
@@ -1180,6 +1199,7 @@ The shared protocol messages, each with `{placeholder}`s the SDK fills.
 | `ITEMS_NOT_COLLECTION` | `pub const ITEMS_NOT_COLLECTION: &str = "{field} must be an array of objects, or an object of them keyed by ID, not {kind}"` | Said when entities or relationships are neither a list nor a map keyed by ID. |
 | `NO_REQUEST` | `pub const NO_REQUEST: &str = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in"` | Said when stdin is a terminal, so no runner sent a request. |
 | `NO_ROOT` | `pub const NO_ROOT: &str = "This request has no repository.root, so the extractor can't read the examined revision"` | Said when the request has no repository root to read files from. |
+| `NUMBER_NOT_FINITE` | `pub const NUMBER_NOT_FINITE: &str = "JSON numbers are finite, not {value}"` | Said when a value to write as JSON holds a number JSON cannot hold. |
 | `REQUEST_NO_PROTOCOL_VERSION` | `pub const REQUEST_NO_PROTOCOL_VERSION: &str = "The extractor request has no protocolVersion; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor"` | Said when the request has no protocol version. |
 | `REQUEST_NOT_JSON` | `pub const REQUEST_NOT_JSON: &str = "The extractor request on stdin is not JSON: {error}"` | Said when the request is not JSON. |
 | `REQUEST_NOT_OBJECT` | `pub const REQUEST_NOT_OBJECT: &str = "The extractor request on stdin is not a JSON object"` | Said when the request is JSON but not an object. |

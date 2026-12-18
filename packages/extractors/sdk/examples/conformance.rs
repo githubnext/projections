@@ -4,7 +4,10 @@
 //! point's.
 
 use anyhow::{Context as _, Result, bail};
-use projections_extractor_sdk::{Context, Diagnostic, contract, fail, schema, serve};
+use projections_extractor_sdk::{
+    Basis, Context, Diagnostic, Failure, Generations, canonical_json, contract, fail, path, project_path, schema, serve, slashed,
+    spawn_bounded, windows_reason,
+};
 use serde_json::{Map, Value, json};
 use std::io::{Read, Write};
 use std::process::{Command, ExitCode, Stdio};
@@ -35,6 +38,12 @@ fn answer(input: &str) -> Result<Value> {
     match given["family"].as_str().unwrap_or_default() {
         "protocol" => protocol(case),
         "round-trip" => round_trip(case),
+        "files" => files(case),
+        "canonical" => Ok(Value::from(canonical_json(&case["value"])?)),
+        "generations" => generations(case),
+        // The SDK's message, without the operating system's words for the cause it wraps.
+        "paths" => paths(case).map_err(|error| anyhow::anyhow!("{error}")),
+        "processes" => processes(case).map_err(|error| anyhow::anyhow!("{error}")),
         "contract" => contract_value(case["name"].as_str().unwrap_or_default()),
         "tokens" => tokens(case),
         family => bail!("this driver has no family {family}"),
@@ -175,6 +184,71 @@ fn round_trip(case: &Value) -> Result<Value> {
         Some("request") => serde_json::to_value(serde_json::from_value::<schema::Request>(case["value"].clone())?)?,
         _ => serde_json::to_value(serde_json::from_value::<schema::Extraction>(case["value"].clone())?)?,
     })
+}
+
+/// The files of the revision the case's request names.
+fn files(case: &Value) -> Result<Value> {
+    let cx = Context::new("conformance", case["request"].clone())?;
+    Ok(Value::from(cx.files()?.to_vec()))
+}
+
+/// A basis from the case's parts (`model` and the parts it names verbatim kept, strings hashed as text and anything
+/// else as canonical JSON), its digest and, with a store, the value stored for the case's path.
+fn generations(case: &Value) -> Result<Value> {
+    let verbatim: Vec<&str> = case["verbatim"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let mut basis = Basis::new();
+    for (name, part) in case["parts"].as_object().into_iter().flatten() {
+        basis = match part {
+            _ if name == "model" || verbatim.contains(&name.as_str()) => basis.keep(name, part.as_str().unwrap_or_default())?,
+            Value::String(text) => basis.hash(name, text)?,
+            _ => basis.hash_json(name, part)?,
+        };
+    }
+    let mut answer = json!({"basis": basis.to_value(), "digest": basis.digest()});
+    if let Some(file) = case["request"]["generations"]["file"].as_str() {
+        let store = Generations::parse(&std::fs::read_to_string(file)?);
+        answer["stored"] = store
+            .get(case["path"].as_str().unwrap_or_default(), &basis)
+            .cloned()
+            .unwrap_or(Value::Null);
+    }
+    Ok(answer)
+}
+
+/// A paths case: a path of the case's root read, a project's path joined, or why Windows can't create a name.
+fn paths(case: &Value) -> Result<Value> {
+    if let Some(name) = case["windows"].as_str() {
+        return Ok(windows_reason(name).map_or(Value::Null, Value::from));
+    }
+    if let Some(project) = case["project"].as_str() {
+        return Ok(Value::from(project_path(project, case["relative"].as_str().unwrap_or_default())?));
+    }
+    let root = std::path::Path::new(case["root"].as_str().context("no root")?);
+    let read = path(
+        root,
+        case["read"].as_str().unwrap_or_default(),
+        case["finalSymlink"].as_bool().unwrap_or_default(),
+        case["missing"].as_bool().unwrap_or_default(),
+    )?;
+    Ok(Value::from(slashed(read.strip_prefix(root)?)))
+}
+
+/// A processes case: its tool run with its limit, and what was kept, or what the failed tool said.
+fn processes(case: &Value) -> Result<Value> {
+    let argv: Vec<String> = serde_json::from_value(case["argv"].clone())?;
+    let limit = case["limit"].as_u64().map_or(contract::DEFAULT_STDOUT, |limit| limit as usize);
+    match spawn_bounded(&argv, &std::env::temp_dir(), None, &Default::default(), limit) {
+        Ok(output) => Ok(json!({"stdout": output.stdout, "stderr": output.stderr})),
+        Err(error) => match error.downcast_ref::<Failure>() {
+            Some(failure) => Ok(json!({"said": failure.said()})),
+            None => Err(error),
+        },
+    }
 }
 
 /// A contract constant by its name in the contract: the value this SDK uses.

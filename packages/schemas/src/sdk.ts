@@ -14,6 +14,7 @@ import {
   sdkMaxUpstreamBytes,
   sdkMaxWarnings,
 } from './constants.js'
+import {sdkFamilies, sdkTiers} from './sdk-conformance.js'
 
 /** A language an SDK of this repository is written in, as `.sdks/` and the emitters name it. */
 export type SdkLanguage = 'typescript' | 'python' | 'rust' | 'go'
@@ -294,6 +295,12 @@ export const sdkMessages: readonly SdkMessage[] = [
     placeholders: {function: "the SDK's name for reporting a failure", summary: value},
   },
   {
+    name: 'numberNotFinite',
+    when: 'a value to write as JSON holds a number JSON cannot hold',
+    template: 'JSON numbers are finite, not {value}',
+    placeholders: {value: '`NaN`, `Infinity` or `-Infinity`'},
+  },
+  {
     name: 'basisPartCount',
     when: 'a basis has no parts, or too many',
     template: 'A basis has 1 to {maxBasisParts} parts, not {count}',
@@ -434,7 +441,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
   },
   {
     concept: 'Canonical JSON',
-    cells: {typescript: ['canonicalJson()'], python: notYetShort, rust: ['stable'], go: ['CanonicalJSON']},
+    cells: {typescript: ['canonicalJson()'], python: ['canonical_json()'], rust: ['canonical_json'], go: ['CanonicalJSON']},
   },
   {concept: 'The basis limits', constants: ['maxBasisParts', 'maxBasisPartBytes'], gaps: {python: 'not yet'}},
   {
@@ -478,63 +485,8 @@ export const sdkConcepts: readonly SdkConcept[] = [
   },
 ]
 
-/** A tier of the conformance suite: families an SDK passes whole, or declares it doesn't implement yet. */
-export interface SdkTier {
-  name: string
-  description: string
-  /** Whether every SDK passes it: core. */
-  required: boolean
-}
-
-/**
- * A family of the conformance suite: its cases, in `fixtures/` (`sdk/protocol.json`), or derived from the contract
- * (`contract`), and what a driver does with one.
- */
-export interface SdkFamily {
-  name: string
-  tier: string
-  description: string
-  /** The file of its cases under `packages/schemas/fixtures`; absent when the runner derives them from the contract. */
-  cases?: string
-}
-
-/** The conformance suite's tiers, in order (docs/contracts/extractors.md#conformance). */
-export const sdkTiers: readonly SdkTier[] = [
-  {name: 'core', required: true, description: 'The request, the extraction, the contract and failures: what every SDK passes to ship.'},
-  {name: 'paths-and-processes', required: false, description: "Repository-contained paths, and tools run in the runner's supervision."},
-  {name: 'generated-values', required: false, description: 'Bases, their digests and the generation store.'},
-  {name: 'tokens', required: false, description: "The token estimator's ports, against the reference's answers."},
-  {name: 'decomposition', required: false, description: 'Passes, their composition and what an extension preserves.'},
-  {name: 'redaction', required: false, description: "#1179's shared Redaction utility."},
-]
-
-/** The conformance suite's families. */
-export const sdkFamilies: readonly SdkFamily[] = [
-  {
-    name: 'protocol',
-    tier: 'core',
-    cases: 'sdk/protocol.json',
-    description:
-      'A request (or text) and a revision; the accessors, subject checks, warnings, failure or extraction it gives, or the shared message it fails with.',
-  },
-  {
-    name: 'round-trip',
-    tier: 'core',
-    cases: 'sdk/round-trip.json',
-    description: "A request or an extraction using every property, decoded into the SDK's types and encoded again, unchanged.",
-  },
-  {
-    name: 'contract',
-    tier: 'core',
-    description: "A constant of the contract by name, and the value the SDK uses: the contract's, which every SDK echoes.",
-  },
-  {
-    name: 'tokens',
-    tier: 'tokens',
-    cases: 'token-estimates.json',
-    description: "Text, an estimator version and a family; the reference estimator's estimate, or its message.",
-  },
-]
+export type {SdkFamily, SdkTier} from './sdk-conformance.js'
+export {sdkFamilies, sdkTiers} from './sdk-conformance.js'
 
 /** The contract as `fixtures/sdk/contract.json` holds it. */
 export const sdkContract = {

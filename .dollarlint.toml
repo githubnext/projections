@@ -411,6 +411,26 @@ file = "packages/schemas/fixtures/sdk/round-trip.json"
 schema = "./packages/schemas/internal/sdk-round-trip.json"
 
 [[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/files.json"
+schema = "./packages/schemas/internal/sdk-cases.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/canonical.json"
+schema = "./packages/schemas/internal/sdk-cases.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/generations.json"
+schema = "./packages/schemas/internal/sdk-cases.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/paths.json"
+schema = "./packages/schemas/internal/sdk-cases.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/processes.json"
+schema = "./packages/schemas/internal/sdk-cases.json"
+
+[[schemas.associations]]
 file = "packages/schemas/fixtures/sdk/gaps.json"
 schema = "./packages/schemas/internal/sdk-gaps.json"
 

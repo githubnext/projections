@@ -3,6 +3,8 @@
 //! store's snapshot the runner hands it, so an equal basis reuses the earlier
 //! value byte for byte. See `docs/design/generated-values.md`.
 
+use crate::contract::messages;
+use crate::say::{quoted, say};
 use anyhow::{Result, ensure};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, HashMap};
@@ -38,11 +40,19 @@ impl Basis {
     fn insert(mut self, name: &str, value: String) -> Result<Self> {
         ensure!(
             part_name(name),
-            "Basis part {name:?}: a letter, then up to 63 letters, digits, _ or -"
+            "{}",
+            say(messages::BASIS_PART_NAME, &[("name", &quoted(&Value::from(name)))])
         );
         ensure!(
             self.0.len() < MAX_BASIS_PARTS || self.0.contains_key(name),
-            "A basis has at most {MAX_BASIS_PARTS} parts"
+            "{}",
+            say(
+                messages::BASIS_PART_COUNT,
+                &[
+                    ("maxBasisParts", &MAX_BASIS_PARTS.to_string()),
+                    ("count", &(self.0.len() + 1).to_string())
+                ]
+            )
         );
         self.0.insert(name.to_owned(), value);
         Ok(self)
@@ -56,7 +66,7 @@ impl Basis {
 
     /// Adds a part hashed from a JSON value's canonical form.
     pub fn hash_json(self, name: &str, value: &Value) -> Result<Self> {
-        let canonical = projections_engine::canonical(value).map_err(|failure| anyhow::anyhow!("{}", failure[0].message))?;
+        let canonical = canonical_json(value)?;
         self.insert(name, sha256(&canonical))
     }
 
@@ -64,7 +74,11 @@ impl Basis {
     pub fn keep(self, name: &str, value: &str) -> Result<Self> {
         ensure!(
             !value.is_empty() && value.len() <= MAX_BASIS_PART_BYTES,
-            "Basis part {name} must be a nonempty string of at most {MAX_BASIS_PART_BYTES} bytes"
+            "{}",
+            say(
+                messages::BASIS_VERBATIM_PART,
+                &[("name", name), ("maxBasisPartBytes", &MAX_BASIS_PART_BYTES.to_string())]
+            )
         );
         self.insert(name, value.to_owned())
     }
@@ -83,6 +97,14 @@ impl Basis {
     pub fn digest(&self) -> String {
         basis_digest(&self.to_value())
     }
+}
+
+/// `value` as RFC 8785 canonical JSON: object keys in UTF-16 code-unit order,
+/// numbers and strings as JavaScript's `JSON.stringify` writes them, no
+/// whitespace. These are the bytes the Engine hashes. (A [`Value`] holds no
+/// number JSON can't, so the other SDKs' error for one has no case here.)
+pub fn canonical_json(value: &Value) -> Result<String> {
+    projections_engine::canonical(value).map_err(|failure| anyhow::anyhow!("{}", failure[0].message))
 }
 
 /// A basis value's digest: `sha256:` over its RFC 8785 canonical JSON.

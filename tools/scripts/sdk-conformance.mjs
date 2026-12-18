@@ -5,13 +5,14 @@
 //
 //   node tools/scripts/sdk-conformance.mjs [--sdk <language>]… [--family <name>] [--filter <text>] [--base <revision>] [--json]
 import {spawnSync} from 'node:child_process'
-import {mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs'
+import {mkdtempSync, readdirSync, readFileSync, rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {isDeepStrictEqual, parseArgs} from 'node:util'
 import {parse} from 'yaml'
 import {cargoTargetDirectory} from './cargo-target-directory.mjs'
+import {prepared} from './sdk-conformance/prepare.mjs'
 import {ratchet} from './sdk-conformance/ratchet.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -75,7 +76,7 @@ export function gapProblems({contract, sdks, gaps}, repository = root) {
 }
 
 /** The families whose answers hold the paths of the case's files, which Windows writes with `\\`. */
-const pathFamilies = new Set(['protocol'])
+const pathFamilies = new Set(['protocol', 'files'])
 
 /** `value` with Windows separators written as `/`, as the cases are, in a family whose answers hold paths. */
 const portable = (family, value) => (pathFamilies.has(family) ? JSON.parse(JSON.stringify(value).replaceAll('\\\\', '/')) : value)
@@ -116,38 +117,6 @@ function expectation(family, testCase) {
     default:
       return testCase.expected
   }
-}
-
-/** `value` with every string that is `from`, or a path under it, moved under `to`. */
-function moved(value, from, to) {
-  if (typeof value === 'string') return value === from || value.startsWith(`${from}/`) ? `${to}${value.slice(from.length)}` : value
-  if (Array.isArray(value)) return value.map(item => moved(item, from, to))
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, moved(item, from, to)]))
-  }
-  return value
-}
-
-/**
- * A protocol case ready for a driver: its revision, a fresh directory holding its `files`, in place of the root its
- * request names, in the request and in what it expects, so an SDK that opens the revision when it reads the request
- * opens a real one.
- */
-function prepared(family, testCase) {
-  if (family !== 'protocol' || !testCase.stdin?.repository) return {testCase}
-  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'projections-conformance-')))
-  for (const name of testCase.files ?? []) {
-    mkdirSync(join(directory, name, '..'), {recursive: true})
-    writeFileSync(join(directory, name), '')
-  }
-  const named = testCase.stdin.repository.root
-  const stdin =
-    named === undefined
-      ? testCase.stdin
-      : {...testCase.stdin, repository: {...moved(testCase.stdin.repository, named, directory), root: directory}}
-  const outcomes = Object.fromEntries(['expected', 'report'].filter(key => testCase[key] !== undefined).map(key => [key, testCase[key]]))
-  const expected = named === undefined ? outcomes : moved(outcomes, named, directory)
-  return {testCase: {...testCase, stdin, ...expected}, cleanup: () => rmSync(directory, {recursive: true, force: true})}
 }
 
 /** The first of `python3` and `python` (Windows has only the second) that is Python 3.9 or later. */

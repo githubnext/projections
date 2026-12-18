@@ -3,6 +3,7 @@ package extractor
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"reflect"
@@ -78,9 +79,15 @@ func plain(v any) (any, error) {
 	return decoded, nil
 }
 
+// finite is f, or the shared message for a number JSON can't hold, naming it as JavaScript does.
 func finite(f float64) (any, error) {
-	if math.IsInf(f, 0) || math.IsNaN(f) {
-		return nil, fmt.Errorf("JSON numbers are finite, not %v", f)
+	switch {
+	case math.IsNaN(f):
+		return nil, errors.New(say(messageNumberNotFinite, "value", "NaN"))
+	case math.IsInf(f, 1):
+		return nil, errors.New(say(messageNumberNotFinite, "value", "Infinity"))
+	case math.IsInf(f, -1):
+		return nil, errors.New(say(messageNumberNotFinite, "value", "-Infinity"))
 	}
 	return f, nil
 }
@@ -97,8 +104,11 @@ func canonical(buffer *bytes.Buffer, value any) error {
 		buffer.WriteString(number(v))
 	case json.Number:
 		f, err := strconv.ParseFloat(string(v), 64)
-		if err != nil || math.IsInf(f, 0) || math.IsNaN(f) {
-			return fmt.Errorf("JSON numbers are finite, not %s", v)
+		if err != nil && !math.IsInf(f, 0) {
+			return err
+		}
+		if _, err := finite(f); err != nil {
+			return err
 		}
 		buffer.WriteString(number(f))
 	case []any:

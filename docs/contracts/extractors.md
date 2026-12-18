@@ -418,7 +418,7 @@ rather than the table:
 | Its digest | `basisDigest()` | — not yet | `basis_digest` | `BasisDigest` |
 | The generation store | `generations()` | — not yet | `Context::generations` | `LoadGenerations` |
 | Reuse or generate a value | `Generations.generate` | — not yet | `Generations::generate` | `Generate` |
-| Canonical JSON | `canonicalJson()` | — not yet | `stable` | `CanonicalJSON` |
+| Canonical JSON | `canonicalJson()` | `canonical_json()` | `canonical_json` | `CanonicalJSON` |
 | The basis limits | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | — not yet | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MaxBasisParts`, `MaxBasisPartBytes` |
 | Report a warning | `warn()` | `warn()` | `Context::warn` | `Request.Warn` |
 | A located message | `Diagnostic` | — a dict with its fields, or a string for a message alone | `Diagnostic` | `Diagnostic` |
@@ -455,9 +455,9 @@ lists both):
 <!-- prettier-ignore -->
 | Tier | Families |
 |---|---|
-| `core` (required) | `protocol`, `round-trip`, `contract` |
-| `paths-and-processes` | — none yet |
-| `generated-values` | — none yet |
+| `core` (required) | `protocol`, `round-trip`, `files`, `canonical`, `contract` |
+| `paths-and-processes` | `paths`, `processes` |
+| `generated-values` | `generations` |
 | `tokens` | `tokens` |
 | `decomposition` | — none yet |
 | `redaction` | — none yet |

@@ -1,0 +1,112 @@
+{
+  "version": 0,
+  "description": "The canonical family of the extractor SDK conformance suite: a JSON value and its RFC 8785 canonical text, the bytes the Engine hashes (object keys in UTF-16 code-unit order, numbers and strings as JavaScript writes them, no whitespace), or, for a number JSON cannot hold (`nonFinite`: NaN, Infinity or -Infinity, which a driver puts wherever the value holds the string `@nonFinite`), the shared message an SDK fails with.",
+  "cases": [
+    {
+      "id": "scalars",
+      "value": null,
+      "expected": "null"
+    },
+    {
+      "id": "true",
+      "value": true,
+      "expected": "true"
+    },
+    {
+      "id": "a-string-with-escapes",
+      "value": "quote \" backslash \\ newline \n tab \t bell \u0007 slash / é 😀",
+      "expected": "\"quote \\\" backslash \\\\ newline \\n tab \\t bell \\u0007 slash / é 😀\""
+    },
+    {
+      "id": "integers",
+      "value": [
+        0,
+        1,
+        -1,
+        42,
+        9007199254740991,
+        -9007199254740991
+      ],
+      "expected": "[0,1,-1,42,9007199254740991,-9007199254740991]"
+    },
+    {
+      "id": "decimals",
+      "value": [
+        0.1,
+        2.5,
+        -0.5,
+        1.75,
+        100.25
+      ],
+      "expected": "[0.1,2.5,-0.5,1.75,100.25]"
+    },
+    {
+      "id": "large-and-small-numbers",
+      "value": [
+        1e+21,
+        1e-7,
+        1.5e+300,
+        5e-324,
+        123456789012345680000
+      ],
+      "expected": "[1e+21,1e-7,1.5e+300,5e-324,123456789012345680000]"
+    },
+    {
+      "id": "keys-in-utf-16-order",
+      "value": {
+        "b": 1,
+        "a": 2,
+        "😀": 3,
+        "～": 4,
+        "A": 5,
+        "": 6
+      },
+      "expected": "{\"\":6,\"A\":5,\"a\":2,\"b\":1,\"😀\":3,\"～\":4}"
+    },
+    {
+      "id": "nested-values",
+      "value": {
+        "z": [
+          1,
+          {
+            "y": null,
+            "x": [
+              true,
+              false
+            ]
+          }
+        ],
+        "a": {
+          "c": "d",
+          "b": []
+        },
+        "m": {}
+      },
+      "expected": "{\"a\":{\"b\":[],\"c\":\"d\"},\"m\":{},\"z\":[1,{\"x\":[true,false],\"y\":null}]}"
+    },
+    {
+      "id": "not-a-number",
+      "value": "@nonFinite",
+      "nonFinite": "NaN",
+      "error": "JSON numbers are finite, not NaN"
+    },
+    {
+      "id": "infinity-in-an-array",
+      "value": [
+        1,
+        "@nonFinite"
+      ],
+      "nonFinite": "Infinity",
+      "error": "JSON numbers are finite, not Infinity"
+    },
+    {
+      "id": "negative-infinity-in-an-object",
+      "value": {
+        "a": 1,
+        "b": "@nonFinite"
+      },
+      "nonFinite": "-Infinity",
+      "error": "JSON numbers are finite, not -Infinity"
+    }
+  ]
+}

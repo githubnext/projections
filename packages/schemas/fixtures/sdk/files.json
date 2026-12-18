@@ -1,0 +1,314 @@
+{
+  "version": 0,
+  "description": "The files family of the extractor SDK conformance suite: a revision and how the runner gives it, and the project's files an SDK lists (`files()`): project-relative, `/`-separated, in byte order, with the definition's build outputs, within its scope. The runner writes `files` to a fresh root, the runner's `listing` (`repository.files`) to a file beside it, and, for `git`, commits `tracked`, deletes `deleted`, then writes `untracked` and a `.gitignore` of `ignored` (in-place) or names the commit's tree (git-objects, with no root). `{listing}` in an expected message is that file's path.",
+  "cases": [
+    {
+      "id": "the-runners-listing-is-the-revisions-files",
+      "repository": {
+        "mode": "in-place"
+      },
+      "files": [
+        "a.txt",
+        "src/b.js",
+        "prepared/output.js"
+      ],
+      "listing": [
+        "a.txt",
+        "src/b.js"
+      ],
+      "expected": [
+        "a.txt",
+        "src/b.js"
+      ]
+    },
+    {
+      "id": "a-nested-project-lists-its-own-files",
+      "repository": {
+        "mode": "in-place",
+        "project": "packages/app"
+      },
+      "files": [
+        "README.md",
+        "packages/app/package.json",
+        "packages/app/src/index.ts",
+        "packages/other/x.ts"
+      ],
+      "listing": [
+        "README.md",
+        "packages/app/package.json",
+        "packages/app/src/index.ts",
+        "packages/other/x.ts"
+      ],
+      "expected": [
+        "package.json",
+        "src/index.ts"
+      ]
+    },
+    {
+      "id": "the-scope-filters-the-files",
+      "repository": {
+        "mode": "workspace",
+        "scope": [
+          "src",
+          "config.yml"
+        ]
+      },
+      "files": [
+        "a.txt",
+        "config.yml",
+        "src/b.js",
+        "src/c/d.js",
+        "srcx/e.js"
+      ],
+      "listing": [
+        "a.txt",
+        "config.yml",
+        "src/b.js",
+        "src/c/d.js",
+        "srcx/e.js"
+      ],
+      "expected": [
+        "config.yml",
+        "src/b.js",
+        "src/c/d.js"
+      ]
+    },
+    {
+      "id": "build-outputs-join-the-files",
+      "repository": {
+        "mode": "in-place",
+        "buildOutputs": [
+          "dist/app.js"
+        ]
+      },
+      "files": [
+        "src/a.ts",
+        "dist/app.js"
+      ],
+      "listing": [
+        "src/a.ts"
+      ],
+      "expected": [
+        "dist/app.js",
+        "src/a.ts"
+      ]
+    },
+    {
+      "id": "a-project-the-revision-does-not-have-yet",
+      "repository": {
+        "mode": "in-place",
+        "project": "packages/later"
+      },
+      "files": [
+        "a.txt"
+      ],
+      "listing": [
+        "a.txt"
+      ],
+      "expected": []
+    },
+    {
+      "id": "a-copys-nested-project-is-walked",
+      "repository": {
+        "mode": "materialized",
+        "project": "packages/app"
+      },
+      "files": [
+        "README.md",
+        "packages/app/package.json"
+      ],
+      "expected": [
+        "package.json"
+      ]
+    },
+    {
+      "id": "build-outputs-outside-the-scope-are-not",
+      "repository": {
+        "mode": "in-place",
+        "scope": [
+          "src"
+        ],
+        "buildOutputs": [
+          "debug.log"
+        ]
+      },
+      "files": [
+        "a.txt",
+        "src/b.js",
+        "debug.log"
+      ],
+      "listing": [
+        "a.txt",
+        "src/b.js"
+      ],
+      "expected": [
+        "src/b.js"
+      ]
+    },
+    {
+      "id": "generated-files-join-only-as-build-outputs",
+      "repository": {
+        "mode": "materialized",
+        "buildOutputs": [
+          "dist/generated.js"
+        ]
+      },
+      "files": [
+        "a.txt",
+        "dist/generated.js",
+        "dist/other.js"
+      ],
+      "listing": [
+        "a.txt"
+      ],
+      "expected": [
+        "a.txt",
+        "dist/generated.js"
+      ]
+    },
+    {
+      "id": "in-byte-order",
+      "repository": {
+        "mode": "in-place"
+      },
+      "files": [
+        "b.txt",
+        "B.txt",
+        "a/z.txt",
+        "a-b.txt",
+        "é.txt"
+      ],
+      "listing": [
+        "é.txt",
+        "b.txt",
+        "B.txt",
+        "a/z.txt",
+        "a-b.txt"
+      ],
+      "expected": [
+        "B.txt",
+        "a-b.txt",
+        "a/z.txt",
+        "b.txt",
+        "é.txt"
+      ]
+    },
+    {
+      "id": "a-copy-without-a-listing-is-walked",
+      "repository": {
+        "mode": "materialized"
+      },
+      "files": [
+        "b.txt",
+        "a/x.txt"
+      ],
+      "expected": [
+        "a/x.txt",
+        "b.txt"
+      ]
+    },
+    {
+      "id": "a-checkout-without-a-listing-is-what-git-lists",
+      "repository": {
+        "mode": "in-place"
+      },
+      "git": {
+        "tracked": [
+          "a.txt",
+          "src/b.js"
+        ],
+        "untracked": [
+          "new.txt"
+        ],
+        "ignored": [
+          "build/out.js"
+        ]
+      },
+      "expected": [
+        ".gitignore",
+        "a.txt",
+        "new.txt",
+        "src/b.js"
+      ]
+    },
+    {
+      "id": "a-tracked-file-deleted-from-the-checkout-is-gone",
+      "repository": {
+        "mode": "in-place"
+      },
+      "git": {
+        "tracked": [
+          "a.txt",
+          "gone.txt"
+        ],
+        "deleted": [
+          "gone.txt"
+        ]
+      },
+      "expected": [
+        "a.txt"
+      ]
+    },
+    {
+      "id": "an-ignored-directory-is-not-listed",
+      "repository": {
+        "mode": "in-place"
+      },
+      "git": {
+        "tracked": [
+          "a.txt"
+        ],
+        "ignored": [
+          "node_modules/x/index.js"
+        ]
+      },
+      "expected": [
+        ".gitignore",
+        "a.txt"
+      ]
+    },
+    {
+      "id": "a-checkouts-project",
+      "repository": {
+        "mode": "workspace",
+        "project": "packages/app"
+      },
+      "git": {
+        "tracked": [
+          "a.txt",
+          "packages/app/package.json"
+        ]
+      },
+      "expected": [
+        "package.json"
+      ]
+    },
+    {
+      "id": "git-objects-are-the-commits-tree",
+      "repository": {
+        "mode": "git-objects"
+      },
+      "git": {
+        "tracked": [
+          "a.txt",
+          "src/b.js"
+        ]
+      },
+      "expected": [
+        "a.txt",
+        "src/b.js"
+      ]
+    },
+    {
+      "id": "a-listing-that-is-not-an-array-of-paths",
+      "repository": {
+        "mode": "in-place"
+      },
+      "files": [
+        "a.txt"
+      ],
+      "listingText": "{\"a.txt\": true}",
+      "error": "The revision's file list {listing} is not an array of paths"
+    }
+  ]
+}

@@ -84,6 +84,8 @@ pub mod messages {
     pub const DIAGNOSTIC_FIELD_NOT_POSITIVE: &str = "{label}'s {field} must be a whole number from 1, not {value}";
     /// Said when a failure's summary is not a nonempty string.
     pub const FAIL_NEEDS_SUMMARY: &str = "{function} needs a summary, a nonempty string, not {summary}";
+    /// Said when a value to write as JSON holds a number JSON cannot hold.
+    pub const NUMBER_NOT_FINITE: &str = "JSON numbers are finite, not {value}";
     /// Said when a basis has no parts, or too many.
     pub const BASIS_PART_COUNT: &str = "A basis has 1 to {maxBasisParts} parts, not {count}";
     /// Said when a basis part's name is not a letter, then up to 63 letters, digits, `_` or `-`.

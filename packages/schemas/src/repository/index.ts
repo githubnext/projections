@@ -100,6 +100,12 @@ export const repositorySchemas: RepositorySchema[] = [
     schema: fixtures.SdkRoundTripSchema,
   },
   {
+    name: 'sdk-cases',
+    title: 'Extractor SDK conformance cases',
+    files: 'packages/schemas/fixtures/sdk/{files,canonical,generations,paths,processes}.json',
+    schema: fixtures.SdkCasesSchema,
+  },
+  {
     name: 'sdk-gaps',
     title: 'Extractor SDK conformance gaps',
     files: 'packages/schemas/fixtures/sdk/gaps.json',

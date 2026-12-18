@@ -77,7 +77,36 @@ def _tokens(case):
     return {"value": {"expected": expected, "pieces": _token_pieces(case["text"], case["estimator"])}}
 
 
-FAMILIES = {"protocol": _protocol, "round-trip": _round_trip, "contract": _contract, "tokens": _tokens}
+def _files(case):
+    import projections
+
+    return {"value": projections.read_request(io.StringIO(json.dumps(case["request"]))).files()}
+
+
+def _with_non_finite(value, number):
+    if value == "@nonFinite":
+        return number
+    if isinstance(value, list):
+        return [_with_non_finite(item, number) for item in value]
+    if isinstance(value, dict):
+        return {key: _with_non_finite(item, number) for key, item in value.items()}
+    return value
+
+
+def _canonical(case):
+    from projections import canonical_json
+
+    return {"value": canonical_json(_with_non_finite(case["value"], float(case.get("nonFinite", "nan"))))}
+
+
+FAMILIES = {
+    "protocol": _protocol,
+    "round-trip": _round_trip,
+    "files": _files,
+    "canonical": _canonical,
+    "contract": _contract,
+    "tokens": _tokens,
+}
 
 if __name__ == "__main__":
     if "--extract" in sys.argv:

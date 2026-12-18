@@ -1,7 +1,7 @@
 {
   "version": 0,
   "description": "Per SDK, each conformance case it does not run (<family>/<case>) and why: a case about values its types rule out, or behaviour it does not implement yet. The runner (tools/scripts/sdk-conformance.mjs) fails a gap for a case that no longer exists. ceiling is how many there are: a gap can only be removed, lowering it.",
-  "ceiling": 32,
+  "ceiling": 39,
   "gaps": {
     "go": {
       "protocol/items-that-are-a-string": "Extraction.Entities is a slice",
@@ -16,7 +16,8 @@
       "protocol/an-entity-without-a-label": "Label is a string, and an empty label is allowed",
       "protocol/a-field-an-extraction-has-not": "Extraction is a struct",
       "protocol/missing-inputs-that-are-not-an-array-are-left-for-the-runner": "MissingInputs is a []string",
-      "protocol/missing-inputs-that-are-not-all-strings-are-left-for-the-runner": "MissingInputs is a []string"
+      "protocol/missing-inputs-that-are-not-all-strings-are-left-for-the-runner": "MissingInputs is a []string",
+      "files/git-objects-are-the-commits-tree": "git-objects mode is for built-ins, which are Rust: this SDK reads the revision from repository.root"
     },
     "rust": {
       "protocol/items-that-are-a-string": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
@@ -37,7 +38,17 @@
       "protocol/items-keyed-or-listed-in-order-of-id": "The Rust SDK writes items in the order its extractor gives them, and the Engine sorts them",
       "protocol/ids-in-utf-16-code-unit-order": "The Rust SDK writes items in the order its extractor gives them, and the Engine sorts them",
       "protocol/no-root-in-git-objects-mode": "The Rust SDK opens the revision's Git objects when it reads the request, so a request that names none fails then",
-      "protocol/a-warning-without-a-message": "A Rust Diagnostic always has a message, so Context::warn has nothing to refuse"
+      "protocol/a-warning-without-a-message": "A Rust Diagnostic always has a message, so Context::warn has nothing to refuse",
+      "canonical/not-a-number": "a serde_json Value holds no number JSON can't",
+      "canonical/infinity-in-an-array": "a serde_json Value holds no number JSON can't",
+      "canonical/negative-infinity-in-an-object": "a serde_json Value holds no number JSON can't",
+      "generations/no-parts": "Basis is a builder that starts empty; the Engine rejects an empty basis when it checks the extraction"
+    },
+    "typescript": {
+      "files/git-objects-are-the-commits-tree": "git-objects mode is for built-ins, which are Rust: this SDK reads the revision from repository.root"
+    },
+    "python": {
+      "files/git-objects-are-the-commits-tree": "git-objects mode is for built-ins, which are Rust: this SDK reads the revision from repository.root"
     }
   }
 }

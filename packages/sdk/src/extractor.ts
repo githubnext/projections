@@ -37,7 +37,7 @@ const partName = /^[A-Za-z][\w-]{0,63}$/u
  */
 export function canonicalJson(value: Json): string {
   if (value === null || typeof value !== 'object') {
-    if (typeof value === 'number' && !Number.isFinite(value)) throw new TypeError('JSON numbers are finite')
+    if (typeof value === 'number' && !Number.isFinite(value)) throw new TypeError(say('numberNotFinite', {value: String(value)}))
     return JSON.stringify(value)
   }
   if (Array.isArray(value)) return `[${value.map(item => canonicalJson(item as Json)).join(',')}]`

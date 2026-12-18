@@ -1,0 +1,118 @@
+{
+  "version": 0,
+  "description": "The processes family of the extractor SDK conformance suite: a tool (`tool`: what it writes to `stdout` and `stderr` and its `exit` status; or `missing`, a tool that doesn't exist) run with a stdout limit (`limit`, bytes; the contract's `defaultStdout` when absent); what is kept of its output, what a failed tool `said`, or why running it failed. The runner runs the tool as Node with a script writing the case's text, and puts its path in place of `{tool}` in an expected message. A text is a string or `{repeat, times}` (in UTF-8), `{hex}` (raw bytes) or an array of texts, joined.",
+  "cases": [
+    {
+      "id": "output-is-kept",
+      "tool": {
+        "stdout": "hello\n",
+        "stderr": "a warning\n"
+      },
+      "expected": {
+        "stdout": "hello\n",
+        "stderr": "a warning\n"
+      }
+    },
+    {
+      "id": "a-long-stderr-keeps-its-end",
+      "tool": {
+        "stdout": "done\n",
+        "stderr": [
+          {
+            "repeat": "warning: deprecated\n",
+            "times": 4000
+          },
+          "error: the last line\n"
+        ]
+      },
+      "expected": {
+        "stdout": "done\n",
+        "stderr": [
+          "[earlier output omitted]\n",
+          "ng: deprecated\n",
+          {
+            "repeat": "warning: deprecated\n",
+            "times": 3275
+          },
+          "error: the last line\n"
+        ]
+      }
+    },
+    {
+      "id": "text-beyond-ascii-is-kept",
+      "tool": {
+        "stdout": "café ✓\n",
+        "stderr": "naïve warning\n"
+      },
+      "expected": {
+        "stdout": "café ✓\n",
+        "stderr": "naïve warning\n"
+      }
+    },
+    {
+      "id": "a-failing-tool-says-why",
+      "tool": {
+        "stderr": "warning: a\nerror: it broke\n",
+        "exit": 2
+      },
+      "expected": {
+        "said": "warning: a\nerror: it broke\n"
+      }
+    },
+    {
+      "id": "a-tool-that-reports-on-stdout",
+      "tool": {
+        "stdout": "[ERROR] BUILD FAILURE\n",
+        "exit": 1
+      },
+      "expected": {
+        "said": "[ERROR] BUILD FAILURE\n"
+      }
+    },
+    {
+      "id": "a-long-failure-keeps-its-last-lines",
+      "tool": {
+        "stderr": {
+          "repeat": "line of output\n",
+          "times": 300
+        },
+        "exit": 1
+      },
+      "expected": {
+        "said": [
+          "[earlier output omitted]\n",
+          {
+            "repeat": "line of output\n",
+            "times": 204
+          }
+        ]
+      }
+    },
+    {
+      "id": "over-the-limit",
+      "tool": {
+        "stdout": {
+          "repeat": "x",
+          "times": 3000
+        },
+        "exit": 3
+      },
+      "limit": 1024,
+      "error": "{tool} wrote 3000 bytes (2 KiB) to stdout, more than the extraction's limit of 1024 bytes (1 KiB), which execution.maxOutputBytes sets: set execution.maxOutputBytes to at least 3000 (it may be up to 134217728, 128 MiB)"
+    },
+    {
+      "id": "stdout-that-is-not-utf-8",
+      "tool": {
+        "stdout": {
+          "hex": "fffe"
+        }
+      },
+      "error": "Extractor tool stdout is not UTF-8"
+    },
+    {
+      "id": "a-tool-that-does-not-start",
+      "tool": "missing",
+      "error": "Could not start {tool}"
+    }
+  ]
+}

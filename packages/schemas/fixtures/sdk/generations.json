@@ -1,0 +1,260 @@
+{
+  "version": 0,
+  "description": "The generations family of the extractor SDK conformance suite: a generated value's basis from named `parts` (each hashed, a string as its UTF-8 bytes and anything else as its canonical JSON, except `model` and the parts `verbatim` names, kept as written) and its digest; with a generation `store` (its lines, JSON Lines of `{path, basis, value}` keyed by basis digest, which the runner writes and names in the request's `generations.file`), also the value stored for `path` and that basis, or null, since a damaged line is skipped and never fails the run. Or the shared message an invalid basis fails with.",
+  "cases": [
+    {
+      "id": "text-parts-are-hashed",
+      "parts": {
+        "source": "export const a = 1\n"
+      },
+      "expected": {
+        "basis": {
+          "source": "sha256:a3b135bcfeaabda5d6780642cf256059889ad4649c9ba4f7a4d5d6e83a68b402"
+        },
+        "digest": "sha256:f9c0450780aa7a4e5499450a6a2f2c93b5e3f8c1012b7d91bf7b8c62c6aa0b87"
+      }
+    },
+    {
+      "id": "json-parts-are-hashed-as-canonical-json",
+      "parts": {
+        "prompt": {
+          "template": "Summarize {x}",
+          "examples": [
+            1,
+            2
+          ]
+        },
+        "source": "text"
+      },
+      "expected": {
+        "basis": {
+          "prompt": "sha256:d45631b93d9221218ae9fe42021f25632cbbab2e0e1a73a005de413a0a7cad5a",
+          "source": "sha256:982d9e3eb996f559e633f4d194def3761d909f5a3b647d1a851fead67c32c9d1"
+        },
+        "digest": "sha256:aabd8445838f2406a1ea1a389d249c50a2af2f84ab57903a367fb6c6bf386015"
+      }
+    },
+    {
+      "id": "model-is-kept-verbatim",
+      "parts": {
+        "model": "gpt-x-2026-01-01",
+        "source": "text"
+      },
+      "expected": {
+        "basis": {
+          "model": "gpt-x-2026-01-01",
+          "source": "sha256:982d9e3eb996f559e633f4d194def3761d909f5a3b647d1a851fead67c32c9d1"
+        },
+        "digest": "sha256:14f664ab8a4f6c887ef147068b2c22003277fdf93aadb0d5217b4fb27bcbf7ba"
+      }
+    },
+    {
+      "id": "named-parts-kept-verbatim",
+      "parts": {
+        "pinned": "v3",
+        "source": "text"
+      },
+      "verbatim": [
+        "pinned"
+      ],
+      "expected": {
+        "basis": {
+          "pinned": "v3",
+          "source": "sha256:982d9e3eb996f559e633f4d194def3761d909f5a3b647d1a851fead67c32c9d1"
+        },
+        "digest": "sha256:8aca2a5d2133cbee4b05b55a88c76b224ea22177fd97a7ca7cf8aa8b469a4f8b"
+      }
+    },
+    {
+      "id": "sixteen-parts",
+      "parts": {
+        "p0": "0",
+        "p1": "1",
+        "p2": "2",
+        "p3": "3",
+        "p4": "4",
+        "p5": "5",
+        "p6": "6",
+        "p7": "7",
+        "p8": "8",
+        "p9": "9",
+        "p10": "10",
+        "p11": "11",
+        "p12": "12",
+        "p13": "13",
+        "p14": "14",
+        "p15": "15"
+      },
+      "expected": {
+        "basis": {
+          "p0": "sha256:5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+          "p1": "sha256:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+          "p2": "sha256:d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+          "p3": "sha256:4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+          "p4": "sha256:4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+          "p5": "sha256:ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+          "p6": "sha256:e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683",
+          "p7": "sha256:7902699be42c8a8e46fbbb4501726517e86b22c56a189f7625a6da49081b2451",
+          "p8": "sha256:2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+          "p9": "sha256:19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7",
+          "p10": "sha256:4a44dc15364204a80fe80e9039455cc1608281820fe2b24f1e5233ade6af1dd5",
+          "p11": "sha256:4fc82b26aecb47d2868c4efbe3581732a3e7cbcc6c2efb32062c08170a05eeb8",
+          "p12": "sha256:6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918",
+          "p13": "sha256:3fdba35f04dc8c462986c992bcf875546257113072a909c162f7e470e581e278",
+          "p14": "sha256:8527a891e224136950ff32ca212b45bc93f69fbb801c3b1ebedac52775f99e61",
+          "p15": "sha256:e629fa6598d732768f7c726b4b621285f9c3b85303900aa912017db7617d8bdb"
+        },
+        "digest": "sha256:474158e7a3c7af31987f70b2f7e2d408b0b6e659421647915d37a97b7471c0c8"
+      }
+    },
+    {
+      "id": "no-parts",
+      "parts": {},
+      "error": "A basis has 1 to 16 parts, not 0"
+    },
+    {
+      "id": "seventeen-parts",
+      "parts": {
+        "p0": "0",
+        "p1": "1",
+        "p2": "2",
+        "p3": "3",
+        "p4": "4",
+        "p5": "5",
+        "p6": "6",
+        "p7": "7",
+        "p8": "8",
+        "p9": "9",
+        "p10": "10",
+        "p11": "11",
+        "p12": "12",
+        "p13": "13",
+        "p14": "14",
+        "p15": "15",
+        "p16": "16"
+      },
+      "error": "A basis has 1 to 16 parts, not 17"
+    },
+    {
+      "id": "a-part-name-that-starts-with-a-digit",
+      "parts": {
+        "1st": "x"
+      },
+      "error": "Basis part \"1st\": a letter, then up to 63 letters, digits, _ or -"
+    },
+    {
+      "id": "a-verbatim-part-that-is-not-a-string",
+      "parts": {
+        "model": 3
+      },
+      "error": "Basis part model is kept verbatim, so it must be a nonempty string of at most 256 bytes"
+    },
+    {
+      "id": "a-verbatim-part-too-long",
+      "parts": {
+        "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "error": "Basis part model is kept verbatim, so it must be a nonempty string of at most 256 bytes"
+    },
+    {
+      "id": "a-stored-value-for-the-same-path-and-basis-is-reused",
+      "parts": {
+        "source": "text",
+        "model": "m1"
+      },
+      "path": "/data/summary",
+      "store": [
+        "{\"path\":\"/data/summary\",\"basis\":\"sha256:1db69fd72ae7dfb4a3dd35ddceacb3d47321fb707e54b265b94b41c909e18d40\",\"value\":\"A summary\"}"
+      ],
+      "expected": {
+        "basis": {
+          "source": "sha256:982d9e3eb996f559e633f4d194def3761d909f5a3b647d1a851fead67c32c9d1",
+          "model": "m1"
+        },
+        "digest": "sha256:1db69fd72ae7dfb4a3dd35ddceacb3d47321fb707e54b265b94b41c909e18d40",
+        "stored": "A summary"
+      }
+    },
+    {
+      "id": "another-basis-reuses-nothing",
+      "parts": {
+        "source": "changed",
+        "model": "m1"
+      },
+      "path": "/data/summary",
+      "store": [
+        "{\"path\":\"/data/summary\",\"basis\":\"sha256:1db69fd72ae7dfb4a3dd35ddceacb3d47321fb707e54b265b94b41c909e18d40\",\"value\":\"A summary\"}"
+      ],
+      "expected": {
+        "basis": {
+          "source": "sha256:d67e2e944994496c8d8ec76eed0cf9f09679448d584b532bebf941852a37f5ed",
+          "model": "m1"
+        },
+        "digest": "sha256:aa21deec857b2e5e4aee736976cdf77a10ef7886beaf2e915a0e47fb418ceb6c",
+        "stored": null
+      }
+    },
+    {
+      "id": "another-model-reuses-nothing",
+      "parts": {
+        "source": "text",
+        "model": "m2"
+      },
+      "path": "/data/summary",
+      "store": [
+        "{\"path\":\"/data/summary\",\"basis\":\"sha256:1db69fd72ae7dfb4a3dd35ddceacb3d47321fb707e54b265b94b41c909e18d40\",\"value\":\"A summary\"}"
+      ],
+      "expected": {
+        "basis": {
+          "source": "sha256:982d9e3eb996f559e633f4d194def3761d909f5a3b647d1a851fead67c32c9d1",
+          "model": "m2"
+        },
+        "digest": "sha256:25cf4fd42fa6a712ee8d65db35a7b9a66243472ba7cf9c40a8b7fe8cbbcad9f9",
+        "stored": null
+      }
+    },
+    {
+      "id": "another-path-reuses-nothing",
+      "parts": {
+        "source": "text",
+        "model": "m1"
+      },
+      "path": "/data/title",
+      "store": [
+        "{\"path\":\"/data/summary\",\"basis\":\"sha256:1db69fd72ae7dfb4a3dd35ddceacb3d47321fb707e54b265b94b41c909e18d40\",\"value\":\"A summary\"}"
+      ],
+      "expected": {
+        "basis": {
+          "source": "sha256:982d9e3eb996f559e633f4d194def3761d909f5a3b647d1a851fead67c32c9d1",
+          "model": "m1"
+        },
+        "digest": "sha256:1db69fd72ae7dfb4a3dd35ddceacb3d47321fb707e54b265b94b41c909e18d40",
+        "stored": null
+      }
+    },
+    {
+      "id": "a-damaged-line-is-skipped",
+      "parts": {
+        "source": "text",
+        "model": "m1"
+      },
+      "path": "/data/summary",
+      "store": [
+        "{\"path\": \"/data/summary\", \"basis\":",
+        "",
+        "{\"path\":\"/data/summary\",\"basis\":\"sha256:1db69fd72ae7dfb4a3dd35ddceacb3d47321fb707e54b265b94b41c909e18d40\",\"value\":{\"text\":\"A summary\",\"words\":2}}"
+      ],
+      "expected": {
+        "basis": {
+          "source": "sha256:982d9e3eb996f559e633f4d194def3761d909f5a3b647d1a851fead67c32c9d1",
+          "model": "m1"
+        },
+        "digest": "sha256:1db69fd72ae7dfb4a3dd35ddceacb3d47321fb707e54b265b94b41c909e18d40",
+        "stored": {
+          "text": "A summary",
+          "words": 2
+        }
+      }
+    }
+  ]
+}

@@ -111,7 +111,9 @@ export function layoutStates(
   })
   if (plan.mode === 'columns') {
     const placed = backwards(models, (model, later) => columnsLayout(model, plan.cardWidth, sizer, later))
-    return links ? placed.map(layout => widenGaps(layout, sharedGrowth(models, placed))) : placed
+    if (!links) return placed
+    const growth = sharedGrowth(models, placed)
+    return placed.map(layout => widenGaps(layout, growth))
   }
   if (plan.mode === 'stack') {
     const {cardWidth, sharing} = plan

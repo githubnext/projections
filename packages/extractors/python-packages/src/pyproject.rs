@@ -5,6 +5,7 @@
 use crate::model::{DEPENDENCIES, DEV, Declaration, Dependency, OPTIONAL};
 use crate::requirement::{self, normalize};
 use anyhow::{Context as _, Result, bail};
+use projections_extractor_sdk::redaction::url_without_credentials;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -280,6 +281,7 @@ fn dependency(text: &str) -> Option<Dependency> {
         extras: requirement.extras,
         marker: requirement.marker,
         source: None,
+        lockfile_source: None,
     })
 }
 
@@ -318,10 +320,14 @@ pub fn poetry_dependency(name: &str, value: &Value) -> (Dependency, bool) {
                 optional = false;
             }
             Value::Object(table) => {
+                // A `git` or `url` value is one URL, cleaned as one so a password with a space in it goes whole.
                 let constraint = ["version", "path", "git", "url", "file"]
                     .into_iter()
-                    .find_map(|key| table.get(key).and_then(Value::as_str));
-                specifiers.extend(constraint.map(str::to_owned));
+                    .find_map(|key| table.get(key).and_then(Value::as_str).map(|value| (key, value)));
+                specifiers.extend(constraint.map(|(key, value)| match key {
+                    "git" | "url" => url_without_credentials(value).into_owned(),
+                    _ => value.to_owned(),
+                }));
                 match table.get("markers").and_then(Value::as_str) {
                     Some(marker) => markers.push(marker.to_owned()),
                     None => unconditional = true,
@@ -354,6 +360,7 @@ pub fn poetry_dependency(name: &str, value: &Value) -> (Dependency, bool) {
         extras: extras.into_iter().collect(),
         marker,
         source: None,
+        lockfile_source: None,
     };
     (dependency, optional)
 }
@@ -361,6 +368,15 @@ pub fn poetry_dependency(name: &str, value: &Value) -> (Dependency, bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_poetry_git_or_url_dependency_loses_its_whole_password() {
+        for key in ["git", "url"] {
+            let value = serde_json::json!({key: "https://user:dummy pass@example.test/repo.git"});
+            let (dependency, _) = poetry_dependency("tool", &value);
+            assert_eq!(dependency.specifier.as_deref(), Some("https://example.test/repo.git"), "{key}");
+        }
+    }
 
     fn manifest(text: &str) -> Manifest {
         Manifest {

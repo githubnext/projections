@@ -11,7 +11,7 @@ use std::rc::Rc;
 const MAIN: &str = r#"resource "aws_ssm_parameter" "reporting" {
   name  = "/app/reporting"
   type  = "SecureString"
-  value = "postgres://reports:fixture-dsn-never-persist@db.internal/reports"
+  value = "reports/fixture-dsn-never-persist@db.internal:5432/reports"
 }
 
 resource "aws_lambda_function" "export" {
@@ -21,22 +21,23 @@ resource "aws_lambda_function" "export" {
       MODE = "nightly"
     }
   }
-  warehouse_dsn = "snowflake://export:fixture-dsn-never-persist@acme/warehouse"
+  warehouse_dsn = "export/fixture-dsn-never-persist@acme:443/warehouse"
   password      = "fixture-password-never-persist"
 }
 
 locals {
-  billing_dsn = "postgres://billing:fixture-dsn-never-persist@db.internal/billing"
+  billing_dsn = "billing/fixture-dsn-never-persist@db.internal:5432/billing"
   region      = "us-east-1"
 }
 
 variable "audit_dsn" {
   type    = string
-  default = "postgres://audit:fixture-dsn-never-persist@db.internal/audit"
+  default = "audit/fixture-dsn-never-persist@db.internal:5432/audit"
 }
 "#;
 
-/// The team's convention: a `*_dsn` name holds a database DSN, whose password is in it, so its value is a secret.
+/// The team's convention: a `*_dsn` name holds a database DSN, whose password is in it, so its value is a secret. Its
+/// DSNs are written `user/password@host:port/database`, which isn't a URL, so the built-in's URL rule doesn't see them.
 fn dsn() -> Pass {
     Pass::new("dsn", |database| {
         database.secret = Rc::new(|name| sensitive_name(name) || name.ends_with("_dsn"));

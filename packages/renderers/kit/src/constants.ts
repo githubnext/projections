@@ -153,6 +153,7 @@ export const cardTextMetrics = {
  * text longer than the widest card holds is cut short with an ellipsis, and the card's tooltip has it whole.
  */
 export const cardWidthRange = {min: 112, max: 216} as const
+export {httpMethodPill, svgMethodMetrics} from './constants/http-method.js'
 /** A recessed card section: room for a leading icon, rows, and overlapping system discs. */
 export const bandMetrics = {
   width: 320,

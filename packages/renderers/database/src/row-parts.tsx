@@ -6,8 +6,8 @@ import type {ReactNode} from 'react'
 import {Breakable} from './measure.js'
 import {wrapCut} from './wrap.js'
 import {textMetrics} from './text.js'
-import {rowShows, type ChangeLine} from './change-lines.js'
-import {typeChange} from './types.js'
+import {rowShows, showsTypes, type ChangeLine} from './change-lines.js'
+import {typeChange, typeFont} from './types.js'
 import {listChangeLines, listChangeText, type ListFragment} from './list-change.js'
 import type {DatabaseTransition} from './transition.js'
 import {pixelTolerance} from './constants.js'
@@ -59,8 +59,9 @@ export function ChangeLines({
   return lines.map((line, index) => {
     const shown = rowShows(line, shows)
     const fits = oneLine(slots[index] ?? 0)
+    const font = showsTypes(line) ? typeFont : undefined
     const value = (text: string | undefined) =>
-      text === undefined ? undefined : <Breakable lines={wrap('type', text, fits, 'pill')} text={text} />
+      text === undefined ? undefined : <Breakable lines={wrap('type', text, fits, 'pill')} text={text} font={font} />
     if (line.list) {
       return (
         <span key={line.key} className={`database-slot database-change-line${fits ? '' : ' wrapped'}`}>

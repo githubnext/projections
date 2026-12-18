@@ -22,7 +22,7 @@ import {
 import {Breakable, RowText} from './measure.js'
 import {textMetrics} from './text.js'
 import type {ChangeLine} from './change-lines.js'
-import {baseType, columnType, declaredType} from './types.js'
+import {baseType, columnType, declaredType, typeFont} from './types.js'
 import type {FrameColumn, SchemaFrame} from './frame.js'
 import {ChangeLines, describeColumn, GlyphStatus, oneLine, type Wrap} from './row-parts.js'
 import {placeAttributes, rowPlaces, runAttributes, type RowPlace} from './row-edges.js'
@@ -348,7 +348,7 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
               title={declaredType(version) ? `${type} (${declaredType(version)})` : undefined}
               {...identifier}
             >
-              <Breakable lines={wrap('type', type, fits)} text={type} />
+              <Breakable lines={wrap('type', type, fits)} text={type} font={typeFont} />
             </code>
           </RowText>
           <GlyphStatus change={glyph.change} emphasis={glyph.emphasis} />

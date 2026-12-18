@@ -1,5 +1,5 @@
 import {useLayoutEffect, useRef, useState, type ReactNode} from 'react'
-import {identifier, keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {declaredFont, identifier, keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {ChangeStatus} from '@githubnext/projections-renderer-kit/react'
 import {defaultChrome, wrapCut, type MeasureText, type TextChrome, type TextRole} from './text.js'
 import {statusIconEms, tokenFallbacks} from './constants.js'
@@ -9,12 +9,12 @@ import {statusIconEms, tokenFallbacks} from './constants.js'
  * a line of its own (styles.css `.database-line`), so the browser's lines are the layout's and the text reads (and
  * copies) as one string. Breaking only where the browser had to would join two lines the layout split (it measures each
  * piece with `slack`), under a row counted a line taller. Lines cut short (`wrapCut`) give the whole `text` as their
- * tooltip.
+ * tooltip. A `font` declares what the text is (`declaredFont`), for text whose words don't say (`typeFont`).
  */
-export function Breakable({lines, text}: {lines: readonly string[]; text: string}): ReactNode {
+export function Breakable({lines, text, font}: {lines: readonly string[]; text: string; font?: 'text' | 'code' | undefined}): ReactNode {
   const title = wrapCut(text, lines) ? text : undefined
   return keyed(lines, line => line).map(([key, line]) => (
-    <span key={key} className="database-line" title={title}>
+    <span key={key} className="database-line" title={title} {...declaredFont(font)}>
       {line}
     </span>
   ))

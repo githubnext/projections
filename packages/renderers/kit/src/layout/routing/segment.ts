@@ -56,6 +56,10 @@ export class Segment {
     this.plan = plan
   }
 
+  /** Where its plan says it leaves (a card's only route out may be drawn leaving elsewhere; see `RoutePlan.slides`). */
+  get plannedStart(): Point {
+    return this.plan.start
+  }
   /** Where it leaves: where its drawn route leaves, or its plan's start. */
   get start(): Point {
     return this.drawn?.start ?? this.plan.start

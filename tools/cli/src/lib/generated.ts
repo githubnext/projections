@@ -196,6 +196,17 @@ export const generators: Generator[] = [
     fix: true,
   },
   {
+    name: 'table-layers',
+    description:
+      "A data table's layers: every z-index its CSS uses (packages/renderers/kit/styles/table-layers.generated.css) and the lists in the table guide's \"How table lines layer\", from the kit's ordered lists (src/table-layers.ts)",
+    outputs: ['packages/renderers/kit/styles/table-layers.generated.css', 'docs/guides/renderer-kit-tables.md'],
+    inputs: ['packages/renderers/kit/src/table-layers.ts', 'packages/renderers/kit/scripts/table-layers.mjs', '.oxfmtrc.json'],
+    generate: [node('packages/renderers/kit/scripts/table-layers.mjs')],
+    check: {mode: 'script', commands: [node('packages/renderers/kit/scripts/table-layers.mjs', '--check')]},
+    needs: [],
+    fix: true,
+  },
+  {
     name: 'codicon-tokens',
     description: 'packages/host/vscode-ui/src/icons.generated.ts: the renderer icon tokens as codicons',
     outputs: ['packages/host/vscode-ui/src/icons.generated.ts'],

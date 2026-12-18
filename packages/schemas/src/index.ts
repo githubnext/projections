@@ -74,7 +74,15 @@ export {
   kindColors,
   kindHues,
   kindTones,
+  maxJsxNameLength,
+  maxPackageNameLength,
+  maxRendererPaceStepMs,
+  maxRendererSourcePathLength,
+  maxRendererStyles,
+  minRendererPaceStepMs,
   protocolVersion,
+  rendererCapabilityFlags,
+  rendererRuntimes,
   schemaBaseUrl,
   schemaUrl,
   vocabularyNames,
@@ -82,6 +90,7 @@ export {
   type DomainSchema,
   type Json,
   type KindColor,
+  type RendererRuntime,
   type Vocabulary,
 } from './constants.js'
 

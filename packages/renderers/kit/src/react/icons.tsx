@@ -1,5 +1,5 @@
 import {useLayoutEffect, useState} from 'react'
-import {iconGlyphScale, resolveIconVariant, type IconName, type IconVariant} from '@githubnext/projections-renderer-sdk/protocol'
+import {resolveIconVariant, type IconName, type IconVariant} from '@githubnext/projections-renderer-sdk/protocol'
 import {resolvedLayersLimit} from '../constants/react.js'
 
 /**
@@ -108,18 +108,16 @@ export function SvgIcon({
   const [glyph = '', frame = ''] = layers
   const drawn = resolveIconVariant(name, variant)
   const cut = drawn === 'filled' && frame !== ''
-  // A variant at another stroke than the badge's draws its glyph scaled about the centre.
-  const scale = iconGlyphScale(name, variant)
-  const inset = (1 - scale) / 2
   // Definitions in the icon's own box units, so every icon of a name and variant shares one id and frames stay deterministic.
   const id = `pk-icon-${name}-${drawn}`
-  const image = (href: string, white: boolean, scaled = false) => (
+  // Every layer is the icon's size, an outline glyph drawn smaller in its own image (the SDK's `outlineIconValues`).
+  const image = (href: string, white: boolean) => (
     <image
       href={href}
-      x={scaled ? inset : 0}
-      y={scaled ? inset : 0}
-      width={scaled ? scale : 1}
-      height={scaled ? scale : 1}
+      x={0}
+      y={0}
+      width={1}
+      height={1}
       preserveAspectRatio="xMidYMid meet"
       {...(white ? {filter: 'url(#pk-icon-white)'} : {})}
     />
@@ -134,9 +132,9 @@ export function SvgIcon({
               <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0" />
             </filter>
             <mask id={id} maskUnits="objectBoundingBox" maskContentUnits="objectBoundingBox" x="0" y="0" width="1" height="1">
-              {/* The frame at full size; the glyph cut out of a filled icon's disc, else painted, scaled for its variant. */}
+              {/* The frame; the glyph cut out of a filled icon's disc, else painted. */}
               {frame && image(frame, true)}
-              {glyph && image(glyph, !cut, true)}
+              {glyph && image(glyph, !cut)}
             </mask>
           </defs>
           <rect x={x} y={y} width={size} height={size} fill="currentColor" stroke="none" mask={`url(#${id})`} />

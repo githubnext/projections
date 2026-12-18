@@ -45,6 +45,7 @@ Register all referenced schemas together when validating.
 | `comparison` | `https://schemas.projections.githubnext.com/comparison/v0.json` | Comparator output |
 | `comparison-document` | `https://schemas.projections.githubnext.com/comparison-document/v0.json` | Saved comparison |
 | `scenarios` | `https://schemas.projections.githubnext.com/scenarios/v0.json` | Authored renderer scenarios (`scenarios.json`) |
+| `renderer-source` | `https://schemas.projections.githubnext.com/renderer-source/v0.json` | A renderer package's own `renderer.json`: its manifest and its build, as data ([declare a renderer's build as data](guides/renderer-source.md)) |
 | `artifact` | `https://schemas.projections.githubnext.com/artifact/v2.json` (`v0.json` and `v1.json` still read) | [CI artifact](contracts/saved-documents.md#ci-artifacts) manifest, `projections.artifact.json` |
 | `rules` | `https://schemas.projections.githubnext.com/rules/v0.json` | [Structural rules](contracts/structural-rules.md), `<id>/rules.yaml` |
 | `rule-tests` | `https://schemas.projections.githubnext.com/rule-tests/v0.json` | [Rule tests](contracts/structural-rules.md#rule-tests), `<id>/rules.test.yaml` |

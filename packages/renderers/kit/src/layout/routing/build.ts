@@ -76,7 +76,7 @@ interface Corridor {
  */
 export function draw(ctx: RoutingContext, segment: Segment): Drawing {
   const {along, axis, clear, firstGap} = ctx
-  const start = segment.slides ? slide(ctx, segment) : segment.plan.start,
+  const start = segment.slides ? slide(ctx, segment) : segment.plannedStart,
     end = segment.end!
   // A card's only route out leaves across from its port: its drawn route leaves there, not at its plan's start.
   const drawnAt = (drawn: DrawnRoute): DrawnRoute => (segment.slides ? {...drawn, start} : drawn)

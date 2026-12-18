@@ -4,9 +4,11 @@
 //! client configuration starts from the repository, a Node package's committed `bin`, or a Python package's script run
 //! with uv.
 
+mod commands;
 mod packages;
 
 use crate::launch::{CONFIGURATION_FILES, parse_jsonc, servers, stdio_entry};
+use commands::{names_a_path, runs_a_project, runs_code, working_directory};
 use packages::{node_bin, python_script};
 use regex::Regex;
 use serde_json::{Value, json};
@@ -177,9 +179,8 @@ fn configured(files: &[String], read: &dyn Fn(&str) -> Option<String>) -> Vec<En
             let Some(directory) = entry.directory.map_or(Some(String::new()), working_directory) else {
                 continue;
             };
-            let runs_here = std::iter::once(entry.command)
-                .chain(entry.arguments.iter().copied())
-                .any(|part| names_a_path(part, &directory, files))
+            let runs_here = names_a_path(entry.command, &directory, files)
+                || entry.arguments.iter().any(|part| runs_code(entry.command, part, &directory, files))
                 || runs_a_project(entry.command, &entry.arguments, &directory, files);
             // The same server in two clients' configurations is proposed once, from the first.
             if runs_here && !found.iter().any(|known| &known.name == name) {
@@ -192,54 +193,6 @@ fn configured(files: &[String], read: &dyn Fn(&str) -> Option<String>) -> Vec<En
         }
     }
     found
-}
-
-/// A configuration's `cwd` as a project-relative directory (`""` or ending in `/`): `${workspaceFolder}/servers/notes`
-/// or `servers/notes`. `None` for one outside the project or that only a person can resolve.
-fn working_directory(cwd: &str) -> Option<String> {
-    let path = match cwd.strip_prefix("${workspaceFolder}") {
-        Some(rest) => rest.trim_start_matches(['/', '\\']),
-        None => cwd,
-    };
-    let path = path.trim_start_matches("./").trim_end_matches(['/', '\\']);
-    if path.contains("${") || path.starts_with("..") || path.starts_with('/') || path.contains(':') {
-        return None;
-    }
-    Some(if path.is_empty() { String::new() } else { format!("{path}/") })
-}
-
-/// Whether a command's part names a file or directory of the project: `${workspaceFolder}/server.mjs`, or, from where it
-/// runs (`directory`), `./cmd/server` or `dist/index.js`.
-fn names_a_path(part: &str, directory: &str, files: &[String]) -> bool {
-    let (base, path) = match part.strip_prefix("${workspaceFolder}") {
-        Some(rest) => ("", rest.trim_start_matches(['/', '\\'])),
-        None => (directory, part),
-    };
-    let path = path.trim_start_matches("./").trim_end_matches('/');
-    if path.is_empty() || path.starts_with('-') || path.contains("${") || path.starts_with("..") || path.starts_with('/') {
-        return false;
-    }
-    let path = format!("{base}{path}");
-    let inside = format!("{path}/");
-    files.iter().any(|file| *file == path || file.starts_with(&inside))
-}
-
-/// Whether a command runs the project's own package with its toolchain, in the directory it runs in: `cargo run`,
-/// `uv run`, `dotnet run`, or a script of the package.json there.
-fn runs_a_project(command: &str, arguments: &[&str], directory: &str, files: &[String]) -> bool {
-    let has = |manifest: &str| files.iter().any(|file| *file == format!("{directory}{manifest}"));
-    let first = arguments.first().copied();
-    let project = |file: &String| {
-        file.strip_prefix(directory)
-            .is_some_and(|name| !name.contains('/') && name.ends_with(".csproj"))
-    };
-    match command {
-        "cargo" => first == Some("run") && has("Cargo.toml"),
-        "uv" => first == Some("run") && has("pyproject.toml"),
-        "dotnet" => first == Some("run") && files.iter().any(project),
-        "npm" | "pnpm" | "yarn" | "bun" => matches!(first, Some("run" | "start")) && has("package.json"),
-        _ => false,
-    }
 }
 
 #[cfg(test)]
@@ -265,6 +218,9 @@ mod tests {
                 r#"{"dependencies": {"@modelcontextprotocol/sdk": "^1"}, "bin": "dist/index.js"}"#,
             ),
             ("src/server.ts", ""),
+            ("config.json", "{}"),
+            ("docs/notes.txt", ""),
+            ("cmd/server/main.go", ""),
             (
                 ".vscode/mcp.json",
                 r#"{
@@ -272,6 +228,11 @@ mod tests {
                     "servers": {
                         "notes": {"type": "stdio", "command": "npx", "args": ["tsx", "${workspaceFolder}/src/server.ts"]},
                         "fetch": {"command": "npx", "args": ["-y", "@example/fetch-server"]},
+                        // Someone else's servers, given the project's configuration or files to read.
+                        "configured": {"command": "npx", "args": ["-y", "@example/server", "--config", "config.json"]},
+                        "files": {"command": "npx", "args": ["-y", "@example/filesystem-server", "./docs"]},
+                        // A toolchain that builds a directory of the project runs its code.
+                        "built": {"command": "go", "args": ["run", "./cmd/server"]},
                         "remote": {"type": "http", "url": "https://example.com/mcp"},
                     },
                 }"#,
@@ -281,14 +242,12 @@ mod tests {
                 r#"{"mcpServers": {"notes": {"command": "npx", "args": ["tsx", "src/server.ts"]}}}"#,
             ),
         ]);
-        assert_eq!(
-            found,
-            [EntryPoint {
-                name: "notes".into(),
-                inputs: json!({"configuration": {"file": ".vscode/mcp.json", "server": "notes"}}),
-                file: ".vscode/mcp.json".into(),
-            }]
-        );
+        let entry = |name: &str| EntryPoint {
+            name: name.into(),
+            inputs: json!({"configuration": {"file": ".vscode/mcp.json", "server": name}}),
+            file: ".vscode/mcp.json".into(),
+        };
+        assert_eq!(found, [entry("built"), entry("notes")]);
     }
 
     #[test]

@@ -435,6 +435,47 @@
       }
     },
     {
+      "id": "tool:flag",
+      "kind": "tool",
+      "label": "flag",
+      "data": {
+        "signature": "flag",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "on",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "true | false",
+                    "union": [
+                      {
+                        "text": "true",
+                        "primitive": "boolean"
+                      },
+                      {
+                        "text": "false",
+                        "primitive": "boolean"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
       "id": "tool:guarded",
       "kind": "tool",
       "label": "guarded",
@@ -698,6 +739,43 @@
                       {
                         "text": "integer",
                         "primitive": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "content"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tool:pin",
+      "kind": "tool",
+      "label": "pin",
+      "data": {
+        "signature": "pin",
+        "contract": {
+          "declaration": "function",
+          "term": "tool",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "on",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "true",
+                    "union": [
+                      {
+                        "text": "true",
+                        "primitive": "boolean"
                       }
                     ]
                   }

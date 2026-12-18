@@ -317,23 +317,31 @@ pub fn shape(schema: &Value) -> Value {
 const TYPED_KEYWORDS: [&str; 4] = ["type", "enum", "const", "required"];
 
 /// Where a type's text reads a schema's parts (`type_text`): each property's, an array's items' and each alternative of
-/// `anyOf` and `oneOf`. Every other keyword holding schemas (`allOf`, `not`, `if`, `then`, `else`, `patternProperties`,
-/// a schema in `additionalProperties`…) is a constraint no type text shows, kept whole.
+/// `anyOf`. Every other keyword holding schemas (`oneOf`, whose alternatives exclude each other as no union says,
+/// `allOf`, `not`, `if`, `then`, `else`, `patternProperties`, a schema in `additionalProperties`…) is a constraint no
+/// type text shows, kept whole.
 const TYPED_MAPS: [&str; 1] = ["properties"];
 const TYPED_SCHEMAS: [&str; 1] = ["items"];
-const TYPED_LISTS: [&str; 2] = ["anyOf", "oneOf"];
+const TYPED_LISTS: [&str; 1] = ["anyOf"];
+
+/// Whether the type text reads `keyword` of `object`: its type, enum and const always, and its `required` only beside
+/// the `properties` it marks optional or not (an alternative's `required` alone is a constraint).
+fn typed(keyword: &str, object: &Map<String, Value>) -> bool {
+    TYPED_KEYWORDS.contains(&keyword) && (keyword != "required" || object.contains_key("properties"))
+}
 
 /// What a shaped schema says beyond its types: `schema` without [`TYPED_KEYWORDS`] where the type text reads them (at
-/// its root, and down its properties, items and alternatives), and without what that leaves empty (a property, an item
-/// or an alternative that said only its type). What remains (a nested constraint, `additionalProperties`, a `pattern`
-/// inside an array, and every `allOf`, `not` or conditional whole) is what no type text shows.
+/// its root, and down its properties, items and `anyOf` alternatives), and without what that leaves empty (a property,
+/// an item or an alternative that said only its type). What remains (a nested constraint, `additionalProperties`, a
+/// `pattern` inside an array, an alternative's `required`, and every `oneOf`, `allOf`, `not` or conditional whole) is
+/// what no type text shows.
 pub fn residue(schema: &Value) -> Value {
     let Some(object) = schema.as_object() else {
         return schema.clone();
     };
     let mut kept = Map::new();
     for (keyword, value) in object {
-        if TYPED_KEYWORDS.contains(&keyword.as_str()) {
+        if typed(keyword, object) {
             continue;
         }
         let value = if TYPED_MAPS.contains(&keyword.as_str()) {
@@ -377,10 +385,13 @@ fn is_empty(value: &Value) -> bool {
 /// its parameter's change.
 pub fn input_residue(schema: &Value) -> Value {
     let shaped = shape(schema);
-    let mut own = shaped.clone();
-    let properties = own.as_object_mut().and_then(|object| object.remove("properties"));
-    let properties: Map<String, Value> = properties
-        .as_ref()
+    // Its own residue is read with its properties beside it (its `required` marks them), then compared without them.
+    let mut own = residue(&shaped);
+    if let Some(object) = own.as_object_mut() {
+        object.remove("properties");
+    }
+    let properties: Map<String, Value> = shaped
+        .get("properties")
         .and_then(Value::as_object)
         .into_iter()
         .flatten()
@@ -395,7 +406,7 @@ pub fn input_residue(schema: &Value) -> Value {
             (name.clone(), json!(stable(&residue(&property))))
         })
         .collect();
-    json!({"schema": stable(&residue(&own)), "properties": properties})
+    json!({"schema": stable(&own), "properties": properties})
 }
 
 #[cfg(test)]
@@ -465,6 +476,12 @@ mod tests {
             residue(&guarded),
             json!({"not": {"const": "blocked"}, "allOf": [{"required": ["q"]}]})
         );
+        // A `oneOf` excludes what its alternatives share, and an alternative's `required` says which inputs it needs.
+        let exclusive = json!({"oneOf": [{"type": "string"}, {"enum": ["a"]}]});
+        assert_eq!(residue(&exclusive), exclusive);
+        let either = json!({"type": "object", "properties": {"a": {"type": "string"}}, "required": ["a"],
+            "anyOf": [{"required": ["a"]}, {"required": ["b"]}]});
+        assert_eq!(residue(&either), json!({"anyOf": [{"required": ["a"]}, {"required": ["b"]}]}));
     }
 
     #[test]

@@ -88,8 +88,9 @@ export function fieldChanges(before: Entity, after: Entity): ChangedItem[] {
 }
 
 /**
- * Each description in a property's schema, by its path (`filter`, `filter.tags`, `filter.tags[]`): the property's own
- * and its nested properties' and items', so a description changed deep inside an input is said where it is.
+ * Each description in a property's schema, by its path (`filter`, `filter.tags`, `filter.tags[]`, `filter.anyOf[0]`):
+ * the property's own and its nested properties', items' and alternatives', so a description changed deep inside an
+ * input is said where it is.
  */
 function schemaDescriptions(schema: unknown, path: string, described: Map<string, string>, depth = 0): void {
   if (!isRecord(schema) || depth > maxSchemaDepth) return
@@ -102,6 +103,20 @@ function schemaDescriptions(schema: unknown, path: string, described: Map<string
   }
   const items = Array.isArray(schema.items) ? schema.items : [schema.items]
   for (const item of items) schemaDescriptions(item, `${path}[]`, described, depth + 1)
+  for (const keyword of ['anyOf', 'oneOf', 'allOf']) {
+    const branches = schema[keyword]
+    if (!Array.isArray(branches)) continue
+    for (const [index, branch] of branches.entries()) {
+      schemaDescriptions(branch, `${path}.${keyword}[${index}]`, described, depth + 1)
+    }
+  }
+}
+
+/** Each description in a tool's output schema, by its path from `output` (`output.result`). */
+function outputDescriptions(entity: Entity): Map<string, string> {
+  const described = new Map<string, string>()
+  if (entity.kind === 'tool') schemaDescriptions(entity.data?.outputSchema, 'output', described)
+  return described
 }
 
 /** Each parameter's description, by path: a tool's input schema properties' (nested ones too), or a prompt's arguments'. */
@@ -141,6 +156,10 @@ export function detailChanges(before: Entity, after: Entity): ChangedItem[] {
   const within = (path: string) => kept.some(({name}) => path === name || path.startsWith(`${name}.`) || path.startsWith(`${name}[]`))
   const paths = [...new Set([...was.keys(), ...now.keys()])].filter(within)
   const descriptions = paths.flatMap(path => changedLine(`description:${path}`, `\`${path}\``, was.get(path), now.get(path)))
+  const [oldOutput, newOutput] = [outputDescriptions(before), outputDescriptions(after)]
+  const outputs = [...new Set([...oldOutput.keys(), ...newOutput.keys()])].flatMap(path =>
+    changedLine(`description:${path}`, `\`${path}\``, oldOutput.get(path), newOutput.get(path)),
+  )
   const oldInput = residueOf(before, 'inputResidue')
   const newInput = residueOf(after, 'inputResidue')
   const schema = changedLine(
@@ -160,5 +179,5 @@ export function detailChanges(before: Entity, after: Entity): ChangedItem[] {
     residueText(residueOf(before, 'outputResidue')),
     residueText(residueOf(after, 'outputResidue')),
   )
-  return [...descriptions, ...schema, ...properties, ...output]
+  return [...descriptions, ...outputs, ...schema, ...properties, ...output]
 }

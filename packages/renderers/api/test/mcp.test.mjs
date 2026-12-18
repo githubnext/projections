@@ -149,6 +149,18 @@ test("a held pane lists only its own revision's parameters, and a change states 
   assert.deepEqual(detailChanges(nested('A tag'), nested('A tag, lowercase')), [
     {key: 'description:q.tags[]', label: '`q.tags[]`: A tag, lowercase', was: '`q.tags[]`: A tag', change: 'modified'},
   ])
+  const documented = (alternative, result) => ({
+    ...changed,
+    data: {
+      ...changed.data,
+      inputSchema: {properties: {q: {description: 'Words', anyOf: [{description: alternative}]}}},
+      outputSchema: {properties: {result: {description: result}}},
+    },
+  })
+  assert.deepEqual(detailChanges(documented('Text', 'Rows'), documented('Plain text', 'Matching rows')), [
+    {key: 'description:q.anyOf[0]', label: '`q.anyOf[0]`: Plain text', was: '`q.anyOf[0]`: Text', change: 'modified'},
+    {key: 'description:output.result', label: '`output.result`: Matching rows', was: '`output.result`: Rows', change: 'modified'},
+  ])
 })
 
 test('an MCP surface is a table per kind, each row its status in its heading and its estimated tokens', async () => {

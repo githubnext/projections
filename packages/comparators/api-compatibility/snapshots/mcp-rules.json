@@ -145,6 +145,19 @@
     },
     {
       "after": [
+        "tool:flag"
+      ],
+      "before": [
+        "tool:flag"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:flag",
+      "status": "modified",
+      "summary": "Compatible: Input `on` changed from `boolean` to `true | false`, which accept the same values."
+    },
+    {
+      "after": [
         "tool:guarded"
       ],
       "before": [
@@ -220,6 +233,19 @@
       "id": "tool:page",
       "status": "modified",
       "summary": "Breaking: Input `size` no longer accepts `number` (now `integer`)."
+    },
+    {
+      "after": [
+        "tool:pin"
+      ],
+      "before": [
+        "tool:pin"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:pin",
+      "status": "modified",
+      "summary": "Breaking: Input `on` no longer accepts `boolean` (now `true`)."
     },
     {
       "after": [
@@ -512,6 +538,17 @@
           "level": "breaking",
           "reason": "Input `value` no longer accepts `any` (now `string`)"
         },
+        "tool:flag": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Input `on` changed from `boolean` to `true | false`, which accept the same values",
+              "rule": "parameter-type"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Input `on` changed from `boolean` to `true | false`, which accept the same values"
+        },
         "tool:guarded": {
           "findings": [
             {
@@ -592,6 +629,17 @@
           ],
           "level": "breaking",
           "reason": "Input `size` no longer accepts `number` (now `integer`)"
+        },
+        "tool:pin": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Input `on` no longer accepts `boolean` (now `true`)",
+              "rule": "parameter-narrowed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Input `on` no longer accepts `boolean` (now `true`)"
         },
         "tool:rate": {
           "findings": [
@@ -743,8 +791,8 @@
       },
       "counts": {
         "additive": 8,
-        "breaking": 7,
-        "compatible": 7,
+        "breaking": 8,
+        "compatible": 8,
         "unknown": 7
       },
       "ecosystem": "mcp",
@@ -771,12 +819,14 @@
         "tool:document",
         "tool:drop",
         "tool:filter",
+        "tool:flag",
         "tool:guarded",
         "tool:keep",
         "tool:loose",
         "tool:narrow",
         "tool:nullable",
         "tool:page",
+        "tool:pin",
         "tool:rate",
         "tool:report",
         "tool:same",

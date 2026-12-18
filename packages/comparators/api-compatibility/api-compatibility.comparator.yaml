@@ -2058,11 +2058,12 @@ functions:
   mcpAccepts:
     description: >-
       Whether a target constituent accepts a source one: the same text, a literal of its primitive,
-      or an integral number literal for `integer`.
+      an integral number literal for `integer`, or `boolean` for both its literals (`true | false`).
     params: ['targets', 'c']
     body: |-
       targets.exists(t, t.t == c.t || (c.p != null && t.p == t.t && c.p == t.t)
         || (t.t == 'integer' && c.p == 'number' && c.t != 'number' && mcpIntegral(c.t)))
+        || (c.t == 'boolean' && ['true', 'false'].all(v, targets.exists(t, t.t == v)))
   mcpIntegral:
     description: >-
       Whether a number literal's value is a whole number, however it's spelled (`1`, `1.0`, `1e3`);

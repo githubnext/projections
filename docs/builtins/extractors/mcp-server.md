@@ -37,9 +37,10 @@ revisions before comparing them. `projections explore` proposes it only for a
 project that depends on an MCP SDK (TypeScript, Python, Go, Rust, C# or Java) or
 publishes a server manifest (`server.json`), and only where it can identify a
 stdio entry point that runs the repository's own code: a server the project's
-`.vscode/mcp.json`, `.mcp.json` or `.cursor/mcp.json` starts from the
-repository, else a Node package's committed `bin` or a uv-managed Python
-package's script.
+`.vscode/mcp.json`, `.mcp.json` or `.cursor/mcp.json` starts from the repository
+(its command, a script it runs, or a directory `go run` or `dotnet run` builds;
+not a configuration file or directory it's given to read), else a Node package's
+committed `bin` or a uv-managed Python package's script.
 
 ## What it reads
 

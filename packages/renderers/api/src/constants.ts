@@ -49,3 +49,8 @@ export const mostIdDecodings = 8
  * value can add a few pixels, never half a line.
  */
 export const oneLineFactor = 1.5
+
+// mcp-fields.ts
+
+/** The deepest an MCP input schema's nested descriptions are read: past it, a cyclic or generated schema says nothing more. */
+export const maxSchemaDepth = 16

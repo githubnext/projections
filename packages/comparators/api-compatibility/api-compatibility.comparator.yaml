@@ -2108,7 +2108,7 @@ functions:
       + olds.filter(p, p.name in variables.newNames)
         .map(p, mcpInput(noun, p, news.filter(q, q.name == p.name)[0])).flatten()
   mcpNames:
-    description: "Parameters by their noun and names: `Input `q``, or `Inputs `a`, `b``."
+    description: 'Parameters by their noun and names: `Input `q``, or `Inputs `a`, `b``.'
     params: ['noun', 'names']
     body: "(size(names) == 1 ? noun : noun + 's') + ' ' + codes(names)"
   mcpWord:

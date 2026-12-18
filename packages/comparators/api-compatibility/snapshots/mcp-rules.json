@@ -41,6 +41,19 @@
     },
     {
       "after": [
+        "tool:guarded"
+      ],
+      "before": [
+        "tool:guarded"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:guarded",
+      "status": "modified",
+      "summary": "Unknown: Its input schema changed in a way the rules don't classify."
+    },
+    {
+      "after": [
         "tool:page"
       ],
       "before": [
@@ -64,6 +77,32 @@
       "id": "tool:rate",
       "status": "modified",
       "summary": "Additive: Input `stars` now also accepts `integer`."
+    },
+    {
+      "after": [
+        "tool:report"
+      ],
+      "before": [
+        "tool:report"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:report",
+      "status": "modified",
+      "summary": "Additive: It now declares structured output, `{rows: integer}`."
+    },
+    {
+      "after": [
+        "tool:scale"
+      ],
+      "before": [
+        "tool:scale"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:scale",
+      "status": "modified",
+      "summary": "Additive: Input `factor` now also accepts `integer`."
     },
     {
       "after": [
@@ -146,6 +185,22 @@
           "level": "breaking",
           "reason": "Input `value` no longer accepts `any` (now `string`)"
         },
+        "tool:guarded": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Its input schema changed in a way the rules don't classify",
+              "rule": "input-schema"
+            },
+            {
+              "level": "compatible",
+              "reason": "Its description changed",
+              "rule": "description"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Its input schema changed in a way the rules don't classify"
+        },
         "tool:page": {
           "findings": [
             {
@@ -167,6 +222,28 @@
           ],
           "level": "additive",
           "reason": "Input `stars` now also accepts `integer`"
+        },
+        "tool:report": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "It now declares structured output, `{rows: integer}`",
+              "rule": "output-schema"
+            }
+          ],
+          "level": "additive",
+          "reason": "It now declares structured output, `{rows: integer}`"
+        },
+        "tool:scale": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Input `factor` now also accepts `integer`",
+              "rule": "parameter-widened"
+            }
+          ],
+          "level": "additive",
+          "reason": "Input `factor` now also accepts `integer`"
         },
         "tool:search": {
           "findings": [
@@ -199,7 +276,7 @@
           "findings": [
             {
               "level": "additive",
-              "reason": "Optional input `n` was added",
+              "reason": "Optional inputs `n`, `m` were added",
               "rule": "parameter-added"
             },
             {
@@ -213,10 +290,10 @@
         }
       },
       "counts": {
-        "additive": 3,
+        "additive": 5,
         "breaking": 3,
         "compatible": 0,
-        "unknown": 2
+        "unknown": 3
       },
       "ecosystem": "mcp",
       "notices": [],
@@ -234,8 +311,11 @@
         "prompt:review",
         "resource:notes://index",
         "tool:filter",
+        "tool:guarded",
         "tool:page",
         "tool:rate",
+        "tool:report",
+        "tool:scale",
         "tool:search",
         "tool:sort",
         "tool:strict"

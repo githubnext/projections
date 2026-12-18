@@ -2,6 +2,7 @@
 // and new value: its title, size, annotations and output, its parameters' descriptions (nested ones by path), and what
 // its schemas say beyond their types (their residue).
 import type {Entity} from '@githubnext/projections-schemas'
+import {maxSchemaDepth} from './constants.js'
 import {isRecord, parametersOf, text, type ChangedItem} from './mcp.js'
 
 /** A field a declaration's definition has besides its name, parameters, description and tokens, which the view says. */
@@ -35,10 +36,10 @@ const code = (value: string | undefined): string | undefined => (value === undef
 function stable(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`
   if (isRecord(value)) {
-    const keys = Object.keys(value).sort()
+    const keys = Object.keys(value).toSorted()
     return `{${keys.map(key => `${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}`
   }
-  return JSON.stringify(value) ?? 'null'
+  return value === undefined ? 'null' : JSON.stringify(value)
 }
 
 /**
@@ -50,7 +51,7 @@ function annotationsOf(entity: Entity): string[] {
   const annotations = entity.data?.annotations
   if (!isRecord(annotations)) return []
   return Object.keys(annotations)
-    .sort()
+    .toSorted()
     .map(name => `${name}: ${stable(annotations[name])}`)
 }
 
@@ -86,15 +87,12 @@ export function fieldChanges(before: Entity, after: Entity): ChangedItem[] {
   return fields.flatMap(field => changedLine(field.name, field.name, field.read(before), field.read(after)))
 }
 
-/** The deepest a schema's descriptions are read: past it, a cyclic or generated schema says nothing more. */
-const MAX_DEPTH = 16
-
 /**
  * Each description in a property's schema, by its path (`filter`, `filter.tags`, `filter.tags[]`): the property's own
  * and its nested properties' and items', so a description changed deep inside an input is said where it is.
  */
 function schemaDescriptions(schema: unknown, path: string, described: Map<string, string>, depth = 0): void {
-  if (!isRecord(schema) || depth > MAX_DEPTH) return
+  if (!isRecord(schema) || depth > maxSchemaDepth) return
   const description = text(schema.description)
   if (description) described.set(path, description)
   if (isRecord(schema.properties)) {

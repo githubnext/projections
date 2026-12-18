@@ -383,7 +383,7 @@ workspace's registry setting.
 | --- | --- | --- |
 | npm | `https://packagefeedproxy.microsoft.io/npm/` | `.npmrc`; CI also sets `npm_config_registry` for installs outside the workspace |
 | PyPI | `https://packagefeedproxy.microsoft.io/pypi/simple/` | `PIP_INDEX_URL` in CI (the Django helper's requirements) |
-| NuGet | `https://packagefeedproxy.microsoft.io/nuget/v3/index.json` | `nuget.config`, and the `--source` of the native suites' own restores |
+| NuGet | `https://packagefeedproxy.microsoft.io/nuget/v3/index.json` | `nuget.config` (the .NET extractor SDK's restores too), and the `--source` of the native suites' own restores |
 | Maven | Maven Central and the Gradle Plugin Portal | The Spring fixture's `pom.xml`, `build.gradle` and `settings.gradle` (the defaults) |
 
 Because pip has no committed config file here, set `PIP_INDEX_URL` the same way
@@ -547,9 +547,11 @@ Node execution, authentication, or host-specific UI dependencies.
 
 Follow [runner and extractor guidance](docs/runner.md) and the language-neutral
 examples when building new extractors; supported-domain extractors shouldn't
-need their names added to the Engine. Keep fixtures synthetic and reproducible—
-never commit credentials, private source, captured private artifacts, or machine
-state—and keep generated build output out of source changes.
+need their names added to the Engine. To add a built-in extractor, read
+[contribute a built-in extractor](docs/guides/contribute-a-built-in-extractor.md)
+first. Keep fixtures synthetic and reproducible— never commit credentials,
+private source, captured private artifacts, or machine state—and keep generated
+build output out of source changes.
 
 When opening a pull request, describe what behavior changed, its limits, and the
 evidence backing it. Update affected docs, include regression tests for fixes,

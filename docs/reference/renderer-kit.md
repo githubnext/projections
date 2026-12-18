@@ -8583,9 +8583,13 @@ Keeps the point at the middle of a scroll container in the middle when the
 content's scale changes (fit, zoom, resize). While `opening` (the person has
 neither zoomed nor scrolled), content that overflows stays at `start` (by
 default its top left, where reading begins) rather than cut through the middle.
+The host scrolling it (revealing a selection, or mirroring another pane:
+`hostScrollEvent`) ends the opening as the person's own scrolling does, so a
+later render never puts the view back at `start` over what the host showed.
 `onMove` is called when the person first scrolls, drags, taps or presses a
-scroll key in content that overflows: the moment they start to pan.
-Returns a function that keeps the view where its caller just scrolled it.
+scroll key in content that overflows, or the host scrolls it: the moment it
+starts to pan. Returns a function that keeps the view where its caller just
+scrolled it.
 
 ### `useScrolledPadding`
 

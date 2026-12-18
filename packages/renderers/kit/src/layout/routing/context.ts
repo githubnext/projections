@@ -87,15 +87,26 @@ export interface RoutingContext {
   /** How much wider the layer gap must grow for parallel runs to keep full turns. */
   crowding: number
   /**
+   * The polish budget of the pass running now: from `crossingWork.walked` at `from`, `samples` more (see
+   * `passPolishSamples`). The pipeline gives each pass its own; outside it, routing has every pass's together
+   * (`routePolishSamples`).
+   */
+  budget: PolishBudget
+  /**
    * Whether this pass may still polish its routes (corridors, track orders, untangling, trunk swaps, unhiding): until
-   * it has walked `routePolishSamples` samples testing routes for crossings.
+   * it has spent its budget (`budget`) testing routes for crossings.
    */
   polishing: () => boolean
 }
 
+/** Crossing work a pass may spend: from `crossingWork.walked` at `from`, `samples` more. */
+export interface PolishBudget {
+  readonly from: number
+  readonly samples: number
+}
+
 export function routingContext(input: RoutingInput): RoutingContext {
   const {boxes, cards, direction} = input
-  const walked = crossingWork.walked
   const axis = direction === 'DOWN' ? {x: 0, y: 1} : {x: 1, y: 0}
   const along = (point: Point) => point.x * axis.x + point.y * axis.y
   const across = (point: Point) => point.x * axis.y + point.y * axis.x
@@ -229,7 +240,7 @@ export function routingContext(input: RoutingInput): RoutingContext {
     }
     return value
   }
-  return {
+  const ctx: RoutingContext = {
     input,
     cards,
     axis,
@@ -254,6 +265,8 @@ export function routingContext(input: RoutingInput): RoutingContext {
     firstGap,
     previousLayer,
     crowding: 0,
-    polishing: () => crossingWork.walked - walked < routePolishSamples,
+    budget: {from: crossingWork.walked, samples: routePolishSamples},
+    polishing: () => crossingWork.walked - ctx.budget.from < ctx.budget.samples,
   }
+  return ctx
 }

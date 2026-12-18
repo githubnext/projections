@@ -1,13 +1,22 @@
 // Generates what every extractor SDK shares from one source (docs/design/proposals/extractor-sdks.md): the SDK
 // contract's constants and shared messages, and the token estimator's weight tables, as modules of the TypeScript, Go,
-// Python and Rust SDKs, and the concept table in the extractor contract. Offline and deterministic, with no toolchain:
-// each emitter writes its language formatted. `--check` fails instead when a file differs.
+// Python, Rust and .NET SDKs, and the concept table in the extractor contract. Offline and deterministic, with no
+// toolchain: each emitter writes its language formatted. `--check` fails instead when a file differs.
 import {readFileSync, writeFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {readContract, readWeights} from './contract.mjs'
+import {domainKinds} from './domains.mjs'
+import {loadSchemas, Model, schemaBase} from './model.mjs'
+import {domainSchemas, factKinds, factsOpaque, factsTypes, opaqueTypes, protocolTypes} from './selection.mjs'
+import {pythonTypes} from './emit/python-types.mjs'
+import {rustTypes} from './emit/rust-types.mjs'
 import {conceptsPath, withConceptTable} from './concepts.mjs'
+import {csharp} from './emit/csharp.mjs'
+import {csharpTypes} from './emit/csharp-types.mjs'
+import {csharpFacts, kindClass} from './emit/csharp-facts.mjs'
 import {go} from './emit/go.mjs'
+import {goTypes} from './emit/go-types.mjs'
 import {python} from './emit/python.mjs'
 import {rust} from './emit/rust.mjs'
 import {typescript} from './emit/typescript.mjs'
@@ -17,13 +26,32 @@ const contract = readContract(repository)
 const weights = readWeights(repository)
 
 checkTemplates(contract)
+const schemas = loadSchemas(repository)
+const protocol = new Model(schemas, {named: protocolTypes, opaque: opaqueTypes})
+/** Each domain schema that refines kinds, with the model of its kinds' data. */
+const domains = domainSchemas
+  .map(document => ({document, ...domainKinds(schemas, document)}))
+  .filter(({kinds}) => kinds.length)
+  .map(domain => ({...domain, model: new Model(schemas, {named: domain.named})}))
+
+/** The facts envelope, whose facts stay JSON, and the model of every kind a library reads. */
+const facts = new Model(schemas, {named: factsTypes, opaque: factsOpaque})
+const kinds = [...new Set(Object.values(factKinds).flat())]
+const factKindsModel = new Model(schemas, {named: kinds.map(kind => ({name: kindClass(kind), at: `facts/${kind}/v0.json#`}))})
+const kindSchema = kind => schemas.get(`${schemaBase}facts/${kind}/v0.json`)
 
 /** Every file sdkgen writes, and its text. */
 const outputs = Object.entries({
   ...typescript(contract, weights),
   ...python(contract, weights),
   ...go(contract, weights),
+  ...goTypes(protocol),
   ...rust(contract),
+  ...rustTypes(protocol, domains),
+  ...pythonTypes(protocol, domains),
+  ...csharp(contract),
+  ...csharpTypes(protocol, domains),
+  ...csharpFacts(facts, factKindsModel, factKinds, kindSchema, id => schemas.get(id)),
 }).map(([path, lines]) => [path, lines.join('\n')])
 outputs.push([conceptsPath, withConceptTable(readFileSync(join(repository, conceptsPath), 'utf8'), contract)])
 

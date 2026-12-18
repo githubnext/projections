@@ -7,17 +7,25 @@
   "additionalProperties": false,
   "required": ["protocolVersion", "projection", "repository", "capabilities"],
   "properties": {
-    "protocolVersion": {"type": "number", "const": 0},
+    "protocolVersion": {"description": "The extractor protocol's version.", "type": "number", "const": 0},
     "projection": {
+      "description": "The projection's ID and definition.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "definition"],
       "properties": {
-        "id": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
-        "definition": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json"}
+        "id": {
+          "$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier",
+          "description": "The projection's ID."
+        },
+        "definition": {
+          "$ref": "https://schemas.projections.githubnext.com/definition/v0.json",
+          "description": "The projection's definition, as its definition file holds it."
+        }
       }
     },
     "repository": {
+      "description": "Where the examined revision is and what it is.",
       "type": "object",
       "additionalProperties": false,
       "required": ["mode", "revision"],
@@ -37,12 +45,17 @@
           "additionalProperties": false,
           "required": ["directory", "tree"],
           "properties": {
-            "directory": {"type": "string", "minLength": 1},
-            "tree": {"type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"}
+            "directory": {"description": "The Git directory.", "type": "string", "minLength": 1},
+            "tree": {
+              "description": "The examined tree's object ID.",
+              "type": "string",
+              "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+            }
           }
         },
         "revision": {
-          "$ref": "https://schemas.projections.githubnext.com/extraction-document/v0.json#/$defs/revision"
+          "$ref": "https://schemas.projections.githubnext.com/extraction-document/v0.json#/$defs/revision",
+          "description": "The examined revision."
         },
         "project": {
           "description": "The definition's project: the directory holding its `.github/projections` or `.projections`, relative to `root` (and to the Git tree in `git-objects` mode), `/`-separated; empty for the repository's root. The definition's paths and inputs are relative to it, and the extractor runs there. Absent means the root.",
@@ -92,10 +105,14 @@
       }
     },
     "capabilities": {
+      "description": "Whether the run is trusted and may use the network.",
       "type": "object",
       "additionalProperties": false,
       "required": ["trusted", "network"],
-      "properties": {"trusted": {"type": "boolean"}, "network": {"type": "boolean"}}
+      "properties": {
+        "trusted": {"description": "Whether the run is trusted (`--trust`).", "type": "boolean"},
+        "network": {"description": "Whether the run may use the network.", "type": "boolean"}
+      }
     },
     "upstream": {
       "description": "The normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the definition gives them. Present only when it declares some.",

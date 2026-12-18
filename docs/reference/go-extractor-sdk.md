@@ -331,12 +331,12 @@ A BasisOption changes how `NewBasis` records its parts.
 type Capabilities struct
 ```
 
-Capabilities are what the run may do.
+Capabilities is whether the run is trusted and may use the network.
 
 | Member | Signature | Description |
 |---|---|---|
 | `Network` | `Network bool` | Network is whether the run may use the network. |
-| `Trusted` | `Trusted bool` | Trusted is whether the run is trusted (--trust). |
+| `Trusted` | `Trusted bool` | Trusted is whether the run is trusted (`--trust`). |
 
 ### `Confidence`
 
@@ -374,13 +374,13 @@ Entity is one thing an extraction describes.
 
 | Member | Signature | Description |
 |---|---|---|
-| `Confidence` | `Confidence Confidence` | Confidence is how the entity is known. |
+| `Confidence` | `Confidence Confidence` | Confidence is how the item is known. |
 | `Data` | `Data map[string]any` | Data is what the renderer shows, as JSON. |
-| `Evidence` | `Evidence []Evidence` | Evidence is where the entity was found. |
-| `ID` | `ID string` | ID identifies the entity across revisions; entities and relationships share one set of IDs. |
-| `Kind` | `Kind string` | Kind is what the entity is, such as package, service or flag; renderers and comparators key on it. |
+| `Evidence` | `Evidence []Evidence` | Evidence is where the item was found. |
+| `ID` | `ID string` | ID identifies the item across revisions; entities and relationships share one set of IDs. |
+| `Kind` | `Kind string` | Kind is what the entity is, such as `package`, `service` or `flag`; renderers and comparators key on it. |
 | `Label` | `Label string` | Label is the entity's name as people read it. |
-| `PreviousIDs` | `PreviousIDs []string` | PreviousIDs are IDs the entity had in earlier revisions, so a rename isn't a removal and an addition. |
+| `PreviousIDs` | `PreviousIDs []string` | PreviousIDs is iDs the item had at earlier revisions, so a rename is not a removal and an addition. |
 
 ### `Evidence`
 
@@ -392,8 +392,8 @@ Evidence is where an item was found: a file and, optionally, a place in it.
 
 | Member | Signature | Description |
 |---|---|---|
-| `Kind` | `Kind string` | Kind is what the source is, such as file. |
-| `Location` | `Location *Location` | Location is the place in the source, if known. |
+| `Kind` | `Kind string` | Kind is what the source is, such as `file`. |
+| `Location` | `Location *Location` | Location is the place in the source, when known. |
 | `Source` | `Source string` | Source is the file or other source, relative to the project for a file. |
 
 ### `Extraction`
@@ -426,11 +426,13 @@ write it with `Result` or `Write`, which check it and sort its items in the Engi
 type ExtractorCache struct
 ```
 
-ExtractorCache names a custom extractor's own cache directory.
+ExtractorCache is a custom extractor's cache for what it builds and downloads, such as a harness it compiles against
+the examined revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors
+and under container isolation.
 
 | Member | Signature | Description |
 |---|---|---|
-| `Directory` | `Directory string` | Directory is the directory, also named in PROJECTIONS_EXTRACTOR_CACHE. |
+| `Directory` | `Directory string` | Directory is a directory the extractor may write, also named in `PROJECTIONS_EXTRACTOR_CACHE`: the projection's own, kept across runs and revisions and trimmed to a budget, or a private one removed when the run ends when there is none. |
 
 ### `Failed`
 
@@ -453,11 +455,15 @@ located when it knows where. Return one with `Fail`; `Main` writes it as the fai
 type FileList struct
 ```
 
-FileList names a list of the examined revision's own files.
+FileList is the examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked
+files and untracked ones Git doesn't ignore), listed before any prepare step ran, so installed dependencies and
+generated files are never among them, whatever the mode. The SDKs' `files()` lists these, with `buildOutputs`, within
+`scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in `git-objects`
+mode, where the Git tree is the list.
 
 | Member | Signature | Description |
 |---|---|---|
-| `File` | `File string` | File is a read-only JSON file holding an array of repository-relative, /-separated paths in byte order. |
+| `File` | `File string` | File is a read-only JSON file holding an array of repository-relative, `/`-separated paths in byte order. |
 
 ### `Generations`
 
@@ -478,11 +484,12 @@ Generations holds earlier generated values, by declared path and basis: the gene
 type GenerationSnapshot struct
 ```
 
-GenerationSnapshot names the generation store's snapshot.
+GenerationSnapshot is earlier generated values to reuse for an equal basis. Absent when the store is empty or the run
+regenerates.
 
 | Member | Signature | Description |
 |---|---|---|
-| `File` | `File string` | File is a read-only JSON Lines file of {path, basis, value}; `LoadGenerations` reads it. |
+| `File` | `File string` | File is a read-only JSON Lines snapshot of the generation store: one `{"path", "basis", "value"}` per line, keyed by a generated declaration's `path` and its basis digest. |
 
 ### `GitObjects`
 
@@ -490,7 +497,7 @@ GenerationSnapshot names the generation store's snapshot.
 type GitObjects struct
 ```
 
-GitObjects is the Git directory and examined tree of a revision given as Git objects.
+GitObjects is in `git-objects` mode: the Git directory and the examined tree.
 
 | Member | Signature | Description |
 |---|---|---|
@@ -503,12 +510,12 @@ GitObjects is the Git directory and examined tree of a revision given as Git obj
 type Location struct
 ```
 
-Location is a place in a source: a 1-based line and, optionally, column.
+Location is the place in the source, when known.
 
 | Member | Signature | Description |
 |---|---|---|
-| `Column` | `Column int` | Column is the 1-based column, or 0 for none. |
-| `Line` | `Line int` | Line is the 1-based line. |
+| `Column` | `Column int` | Column is the column in the line, from 1. |
+| `Line` | `Line int` | Line is the line, from 1. |
 
 ### `Presence`
 
@@ -525,11 +532,11 @@ at the examined revision. Empty is unknown: not reported.
 type Projection struct
 ```
 
-Projection is the request's projection: its ID and its definition, as the definition file holds it.
+Projection is the projection's ID and definition.
 
 | Member | Signature | Description |
 |---|---|---|
-| `Definition` | `Definition map[string]any` | Definition is the projection's definition, its numbers json.Number; see `Request.Inputs` and `Request.DecodeInputs`. |
+| `Definition` | `Definition map[string]any` | Definition is the projection's definition, as its definition file holds it. |
 | `ID` | `ID string` | ID is the projection's ID. |
 
 ### `Relationship`
@@ -542,14 +549,14 @@ Relationship is a directed link between two entities, by their IDs.
 
 | Member | Signature | Description |
 |---|---|---|
-| `Confidence` | `Confidence Confidence` | Confidence is how the relationship is known. |
+| `Confidence` | `Confidence Confidence` | Confidence is how the item is known. |
 | `Data` | `Data map[string]any` | Data is what the renderer shows, as JSON. |
-| `Evidence` | `Evidence []Evidence` | Evidence is where the relationship was found. |
+| `Evidence` | `Evidence []Evidence` | Evidence is where the item was found. |
 | `From` | `From string` | From is the ID of the entity the link starts at. |
-| `ID` | `ID string` | ID identifies the relationship across revisions; entities and relationships share one set of IDs. |
-| `Kind` | `Kind string` | Kind is what the link is, such as depends-on or contains. |
+| `ID` | `ID string` | ID identifies the item across revisions; entities and relationships share one set of IDs. |
+| `Kind` | `Kind string` | Kind is what the link is, such as `depends-on` or `contains`. |
 | `Label` | `Label string` | Label is the link's name as people read it, if it has one. |
-| `PreviousIDs` | `PreviousIDs []string` | PreviousIDs are IDs the relationship had in earlier revisions. |
+| `PreviousIDs` | `PreviousIDs []string` | PreviousIDs is iDs the item had at earlier revisions, so a rename is not a removal and an addition. |
 | `To` | `To string` | To is the ID of the entity the link ends at. |
 
 ### `Repository`
@@ -558,19 +565,19 @@ Relationship is a directed link between two entities, by their IDs.
 type Repository struct
 ```
 
-Repository says where the examined revision is and what it is.
+Repository is where the examined revision is and what it is.
 
 | Member | Signature | Description |
 |---|---|---|
-| `BuildOutputs` | `BuildOutputs []string` | BuildOutputs are the files the definition's execution.buildOutputs matched, repository-relative: build output the revision doesn't track, which `Request.Files` lists with the revision's own files. |
-| `Checkout` | `Checkout string` | Checkout is where the repository's dependencies are installed for this run, if anywhere. |
-| `Files` | `Files *FileList` | Files names the runner's list of the revision's own files, taken before any prepare step ran; see `Request.Files`. Nil in git-objects mode and from runners that don't list them. |
-| `Git` | `Git *GitObjects` | Git is the Git directory and examined tree, in git-objects mode. |
-| `Mode` | `Mode string` | Mode is how the revision is given: in-place, workspace, materialized or git-objects. |
-| `Project` | `Project string` | Project is the definition's project, relative to Root and /-separated; empty for the repository's root. |
+| `BuildOutputs` | `BuildOutputs []string` | BuildOutputs is files under `root` that the definition's `execution.buildOutputs` matched, repository-relative: build output the revision doesn't track (Git may ignore them), which the extractor lists and reads with the revision's own files. Absent when the definition declares none. |
+| `Checkout` | `Checkout string` | Checkout is where the repository's dependencies (such as `node_modules`) are installed for this run: the root itself in place or in a prepared workspace, or the user's checkout when a materialized revision borrows them; a nested project's are in its `project` directory there. Absent under container isolation and in `git-objects` mode. |
+| `Files` | `Files *FileList` | Files is the examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones Git doesn't ignore), listed before any prepare step ran, so installed dependencies and generated files are never among them, whatever the mode. The SDKs' `files()` lists these, with `buildOutputs`, within `scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in `git-objects` mode, where the Git tree is the list. |
+| `Git` | `Git *GitObjects` | Git is in `git-objects` mode: the Git directory and the examined tree. |
+| `Mode` | `Mode string` | Mode is how the revision is given: the user's checkout read in place, a reused workspace, a temporary materialization, or Git objects with nothing on disk. |
+| `Project` | `Project string` | Project is the definition's project: the directory holding its `.github/projections` or `.projections`, relative to `root` (and to the Git tree in `git-objects` mode), `/`-separated; empty for the repository's root. The definition's paths and inputs are relative to it, and the extractor runs there. Absent means the root. |
 | `Revision` | `Revision Revision` | Revision is the examined revision. |
-| `Root` | `Root string` | Root is the directory holding the examined revision; empty in git-objects mode. |
-| `Scope` | `Scope []string` | Scope is the scope the runner enforces, repository-relative; nil when there is none. |
+| `Root` | `Root string` | Root is the directory holding the examined revision. Absent in `git-objects` mode. |
+| `Scope` | `Scope []string` | Scope is the enforced scope, repository-relative (the definition's own, resolved from its project): files outside it are not listed and reads fail. |
 
 ### `Request`
 
@@ -578,33 +585,32 @@ Repository says where the examined revision is and what it is.
 type Request struct
 ```
 
-Request is the extractor request the runner sends on stdin: the protocol's JSON object, with accessors for what
-extractors usually read. Its fields are the protocol's; the accessors answer for those a request may leave out.
+Request is the document an extractor receives on stdin.
 
 | Member | Signature | Description |
 |---|---|---|
-| `Cache` | `Cache *ExtractorCache` | Cache is the custom extractor's own cache directory for its projection; see `Request.CacheDirectory`. |
+| `Cache` | `Cache *ExtractorCache` | Cache is a custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under container isolation. |
 | `CacheDirectory` | `func (*Request) CacheDirectory() (string, bool)` | CacheDirectory is the custom extractor's own cache directory for its projection, and whether there is one: kept across runs and revisions for what it builds and downloads, never its extractions. There is none for a built-in or under container isolation. |
-| `Capabilities` | `Capabilities Capabilities` | Capabilities are whether the run is trusted and may use the network. |
+| `Capabilities` | `Capabilities Capabilities` | Capabilities is whether the run is trusted and may use the network. |
 | `Checkout` | `func (*Request) Checkout() (string, bool)` | Checkout is the project's directory where its dependencies (node_modules, a virtualenv, a module cache) are installed, and whether there is one. |
 | `DecodeInputs` | `func (*Request) DecodeInputs(v any) error` | DecodeInputs decodes the definition's inputs into v, a pointer to a struct or map, as encoding/json does. |
 | `Definition` | `func (*Request) Definition() map[string]any` | Definition is the projection's definition, never nil. |
 | `EstimateTokens` | `func (*Request) EstimateTokens(text string, family string) (TokenEstimate, error)` | EstimateTokens estimates how many tokens a language model counts in text, with the estimator version and family the definition's `tokens` names (a nonempty family overrides its family). A definition without `tokens` is an error: the version is never implicit, so an extraction's estimates are the same in every release. |
 | `Files` | `func (*Request) Files() ([]string, error)` | Files is the project's files in the examined revision: project-relative, /-separated and in byte order, only those in Repository.Scope when it declares one. They are the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), and the build output the definition declares (Repository.BuildOutputs), even where Git ignores it. The runner lists them before any prepare step runs (Repository.Files), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. Without the runner's list, a checkout is listed as Git lists it and a copy (materialized, which has no .git) whole. List the revision's files with this rather than walking the root or running git ls-files yourself, which fails in a copy. |
 | `Finish` | `func (*Request) Finish(e Extraction) (Extraction, error)` | Finish is e with what the extractor found of its subject through `Request.SubjectExists` and `Request.SubjectMatches`: the anchors it lacks added to MissingInputs and, when it checked any and e doesn't report its Presence itself, Presence: `Absent` when none exists, else `Present`. It fails when none exists but e has items, as an absent subject has none. `Main` calls it, as the Rust SDK's serve calls Context::finish; call it yourself before `Result` when you don't use Main. |
-| `Generations` | `Generations *GenerationSnapshot` | Generations is the generation store's snapshot, when it holds values to reuse; see `LoadGenerations`. |
+| `Generations` | `Generations *GenerationSnapshot` | Generations is earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates. |
 | `ID` | `func (*Request) ID() string` | ID is the projection's ID. |
 | `Inputs` | `func (*Request) Inputs() map[string]any` | Inputs is the definition's inputs, never nil. Their numbers are json.Number, as written; `Request.DecodeInputs` decodes them into your own types. |
 | `Project` | `func (*Request) Project() string` | Project is the definition's project, relative to the repository's root and /-separated; "" for the root. |
 | `Projection` | `Projection Projection` | Projection is the projection's ID and definition. |
-| `ProtocolVersion` | `ProtocolVersion int` | ProtocolVersion is the extractor protocol's version: always `ProtocolVersion` in a request ReadRequest returns. |
+| `ProtocolVersion` | `ProtocolVersion int` | ProtocolVersion is the extractor protocol's version. |
 | `Repository` | `Repository Repository` | Repository is where the examined revision is and what it is. |
 | `RepositoryRoot` | `func (*Request) RepositoryRoot() (string, error)` | RepositoryRoot is the examined revision's root directory, Repository.Root. A request in git-objects mode has none, which is an error. |
 | `Root` | `func (*Request) Root() (string, error)` | Root is the project's directory in the examined revision: read its files here, and give evidence relative to it. |
 | `SubjectExists` | `func (*Request) SubjectExists(path string) (bool, error)` | SubjectExists is whether path, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), is one of the project's `Request.Files` or a folder holding some. One that isn't is recorded as a missing input, and `Request.Finish` reports the subject's presence: `Absent` when no anchor checked exists (the extraction must then have no items), else `Present`. Don't check inputs whose absence leaves the subject in place this way. |
 | `SubjectMatches` | `func (*Request) SubjectMatches(pattern string) (bool, error)` | SubjectMatches is `Request.SubjectExists` for a glob anchor: whether pattern (* within a folder, ** across folders, ? one character) matches one of the project's `Request.Files`. One that matches none is recorded as a missing input. |
 | `Trusted` | `func (*Request) Trusted() bool` | Trusted is whether the run is trusted (--trust): call it before running repository code or ecosystem tools. |
-| `Upstream` | `Upstream map[string]Extraction` | Upstream holds the upstream built-in extractions the definition names, by name; nil, which reads as empty, when it names none. |
+| `Upstream` | `Upstream map[string]Extraction` | Upstream is the normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the definition gives them. Present only when it declares some. |
 | `Warn` | `func (*Request) Warn(warning Diagnostic) error` | Warn reports warning about the examined revision without failing: `Request.Finish` puts it beside the extraction, among its warnings, which the runner records with the saved extraction's limitations, and it is written to stderr. At most `MaxWarnings` are kept. |
 
 ### `Revision`
@@ -618,9 +624,9 @@ Revision is the examined revision: a commit, or the working tree.
 | Member | Signature | Description |
 |---|---|---|
 | `Commit` | `Commit string` | Commit is the commit's object ID; for the working tree, the commit it is based on. |
-| `Dirty` | `Dirty bool` | Dirty is whether the working tree differs from Commit. |
-| `Kind` | `Kind string` | Kind is commit or working-tree. |
-| `Ref` | `Ref string` | Ref is the revision as it was named, such as HEAD or a branch. |
+| `Dirty` | `Dirty bool` | Dirty is whether the working tree differs from `commit`. |
+| `Kind` | `Kind string` | Kind is a commit, or the working tree. |
+| `Ref` | `Ref string` | Ref is the revision as it was named, such as `HEAD` or a branch. |
 
 ### `TokenEstimate`
 
@@ -657,14 +663,15 @@ TokenSettings names the estimator version to estimate with, and which of its fam
 type Tolerance struct
 ```
 
-Tolerance is how much a numeric value may vary: within when any bound it sets holds.
+Tolerance is how much a numeric value may vary. Within when any declared bound holds; values that are not numbers on
+both sides are beyond.
 
 | Member | Signature | Description |
 |---|---|---|
-| `Absolute` | `Absolute *float64` | Absolute bounds \|after - before\|. |
-| `Factor` | `Factor *float64` | Factor scales the spread bound; nil for 1. It needs Spread. |
-| `Relative` | `Relative *float64` | Relative bounds \|after - before\| by this fraction of the larger magnitude. |
-| `Spread` | `Spread string` | Spread is a pointer under /data/ to the spread the extractor recorded, such as a standard deviation. |
+| `Absolute` | `Absolute *float64` | Absolute is within when `\|after − before\| ≤ absolute`. |
+| `Factor` | `Factor *float64` | Factor scales the spread bound; defaults to 1. Requires `spread`. |
+| `Relative` | `Relative *float64` | Relative is within when `\|after − before\| ≤ relative × max(\|before\|, \|after\|)`. |
+| `Spread` | `Spread string` | Spread is a pointer under `/data/` into the same item naming the spread the extractor recorded, such as a standard deviation. Within when `\|after − before\| ≤ factor × √(spread_before² + spread_after²)`; a spread missing or not a finite nonnegative number on either side can't hold. Its `*` segments take the keys the path's `*` segments matched, in order. |
 
 ### `Volatile`
 
@@ -672,13 +679,15 @@ Tolerance is how much a numeric value may vary: within when any bound it sets ho
 type Volatile struct
 ```
 
-Volatile declares a value, by its path under /data/, that may vary between runs at one revision.
+Volatile is values that may vary between runs at one revision. Without a tolerance any difference is expected
+variation; with one, only numbers within it are; a generated value is judged by its basis. A pair's declarations from
+both sides combine, the tighter winning.
 
 | Member | Signature | Description |
 |---|---|---|
-| `Basis` | `Basis string` | Basis is a pointer under /data/ into the same item naming the generated value's basis; see `NewBasis`. |
-| `Collection` | `Collection string` | Collection is entities (the default, when empty) or relationships. |
-| `Generated` | `Generated bool` | Generated marks a generated value, judged by its Basis rather than its wording. |
-| `Kinds` | `Kinds []string` | Kinds are the kinds it applies to; nil for every kind. |
-| `Path` | `Path string` | Path is a JSON pointer under /data/; a * segment matches any key or index. |
-| `Tolerance` | `Tolerance *Tolerance` | Tolerance is how much a number may vary; nil for any difference. |
+| `Basis` | `Basis string` | Basis is a pointer under `/data/` into the same item naming the generated value's basis: an object of 1 to 16 named parts (`input`, `prompt`, `model`, ...), each a nonempty string of at most 256 bytes. Equal bases make any rewording expected variation; a changed part makes a change. Its `*` segments take the keys the path's `*` segments matched, in order, and it can't be volatile itself. |
+| `Collection` | `Collection string` | Collection is defaults to `entities`. |
+| `Generated` | `Generated bool` | Generated is a generated value, such as a summary a language model wrote: judged by its `basis`, not its wording. Requires `basis`; has no `tolerance`. |
+| `Kinds` | `Kinds []string` | Kinds is the kinds it applies to; absent for every kind. |
+| `Path` | `Path string` | Path is a JSON pointer under `/data/`, with RFC 6901 escapes; a `*` segment matches any object key or array index, so a key that is literally `*` cannot be addressed. |
+| `Tolerance` | `Tolerance *Tolerance` | Tolerance is how much a number may vary; absent for any difference. |

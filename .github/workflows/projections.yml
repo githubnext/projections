@@ -32,9 +32,13 @@ jobs:
       - uses: actions/setup-dotnet@v6.0.0
         with:
           dotnet-version: 8.0.x
+      # kit-routing draws the renderers' scenarios in this revision's Inspector: the CLI (with the renderer bundles it
+      # embeds), the stage helpers and Playwright's Chromium.
       - run: |
           npm ci --no-audit --no-fund
           npm run tools -- build packages/cli
+          npm run tools -- build packages/renderers/testing
+          tools/scripts/install-browsers.sh chromium
       # Never runs: it locks, for this workflow, the actions of the GitHub Action, which the next step runs as `./`.
       - if: false
         uses: $/.github/actions/action-dependencies

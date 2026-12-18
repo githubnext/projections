@@ -1,5 +1,7 @@
 // The router's passes in order, as data: what each reads and writes, and where routing may stop early.
+import {passPolishSamples} from '../../constants.js'
 import {crossingWork} from '../../routes/crossing-work.js'
+import {routingWork} from '../routing-work.js'
 import type {Spline} from '../../splines.js'
 import {build} from './build.js'
 import type {RoutingContext, Segment} from './context.js'
@@ -21,6 +23,8 @@ export interface Pass {
   readonly writes: readonly (keyof Segment)[]
   /** Whether it raises crowding (`RoutingContext.crowding`), which decides whether routing stops early. */
   readonly crowds: boolean
+  /** The crossing work it may spend polishing, each time it runs (`passPolishSamples`). */
+  readonly budget: number
   /** Runs the pass on the routing state and returns the state it leaves. */
   readonly run: (ctx: RoutingContext) => RoutingContext
 }
@@ -40,6 +44,7 @@ export const passes: Readonly<Record<PassName, Pass>> = {
     reads: ['start'],
     writes: ['end'],
     crowds: false,
+    budget: passPolishSamples.ports,
     run: editing(ctx => {
       for (const [target, list] of ctx.incoming) assign(ctx, target, byLeaving(ctx, list))
     }),
@@ -49,6 +54,7 @@ export const passes: Readonly<Record<PassName, Pass>> = {
     reads: ['start', 'end', 'slides', 'late', 'around', 'run'],
     writes: ['start', 'route', 'bend', 'band', 'track'],
     crowds: false,
+    budget: passPolishSamples.build,
     run: editing(ctx => {
       for (const list of ctx.segments.values()) for (const segment of list) build(ctx, segment)
     }),
@@ -58,6 +64,7 @@ export const passes: Readonly<Record<PassName, Pass>> = {
     reads: ['band', 'route', 'run', 'bundle'],
     writes: ['run', 'route', 'bend', 'band', 'track'],
     crowds: true,
+    budget: passPolishSamples.separate,
     run: editing(separateRuns),
   },
   untangle: {
@@ -65,6 +72,7 @@ export const passes: Readonly<Record<PassName, Pass>> = {
     reads: ['route', 'band', 'run', 'late', 'around'],
     writes: ['run', 'late', 'around', 'end', 'route', 'bend', 'band', 'track'],
     crowds: false,
+    budget: passPolishSamples.untangle,
     run: editing(untangleConverging),
   },
   corridors: {
@@ -72,6 +80,7 @@ export const passes: Readonly<Record<PassName, Pass>> = {
     reads: ['route'],
     writes: ['route', 'bend', 'band', 'track'],
     crowds: false,
+    budget: passPolishSamples.corridors,
     run: editing(rebuildCorridors),
   },
   trunks: {
@@ -79,6 +88,7 @@ export const passes: Readonly<Record<PassName, Pass>> = {
     reads: ['route', 'band', 'run'],
     writes: ['run', 'route', 'bend', 'band', 'track'],
     crowds: false,
+    budget: passPolishSamples.trunks,
     run: editing(swapCrossingTrunks),
   },
   unhide: {
@@ -86,6 +96,7 @@ export const passes: Readonly<Record<PassName, Pass>> = {
     reads: ['route', 'band', 'run', 'bundle'],
     writes: ['run', 'route', 'bend', 'band', 'track'],
     crowds: false,
+    budget: passPolishSamples.unhide,
     run: editing(unhide),
   },
 }
@@ -99,7 +110,7 @@ export type Checkpoint = 'widest' | 'final'
 /** One step of the pipeline: a pass, or a checkpoint where routing may stop. */
 export type Step = {readonly pass: PassName; readonly why: string} | {readonly checkpoint: Checkpoint; readonly why: string}
 
-/** Routing, in order. Past the polish budget (`RoutingContext.polishing`), each pass after `separate` leaves routes as they are. */
+/** Routing, in order. Past its own polish budget (`Pass.budget`), a pass leaves the rest of its routes as they are. */
 export const pipeline: readonly Step[] = [
   {pass: 'ports', why: 'First where each route leaves its source, then where it enters its target.'},
   {pass: 'build', why: 'Every route, against the ports.'},
@@ -124,6 +135,8 @@ export interface PassTrace {
   readonly walked: number
   /** Crowding after it ran. */
   readonly crowding: number
+  /** Whether it spent its polish budget (`Pass.budget`), leaving the rest of its routes as they were. */
+  readonly exhausted: boolean
 }
 
 /**
@@ -150,11 +163,16 @@ export function runPipeline(ctx: RoutingContext, {stop, after}: PipelineOptions 
     }
     const tracing = routingTrace.enabled
     const routes = tracing ? routesOf(state) : undefined
-    const walked = crossingWork.walked
-    state = passes[entry.pass].run(state)
+    const pass = passes[entry.pass]
+    const from = crossingWork.walked
+    state.budget = {from, samples: pass.budget}
+    state = pass.run(state)
+    const walked = crossingWork.walked - from
+    const exhausted = walked >= pass.budget
+    if (exhausted) routingWork.exhausted[entry.pass]++
     if (routes) {
       const changed = state.all().flatMap(segment => (sameRoute(routes.get(segment), segment.route) ? [] : [segment.key]))
-      routingTrace.log.push({pass: entry.pass, step, changed, walked: crossingWork.walked - walked, crowding: state.crowding})
+      routingTrace.log.push({pass: entry.pass, step, changed, walked, crowding: state.crowding, exhausted})
     }
     after?.(entry.pass, state, step)
   }

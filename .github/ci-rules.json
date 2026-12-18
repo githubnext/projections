@@ -67,6 +67,14 @@
         }
       ]
     },
+    "dotnet": {
+      "description": "Every .NET solution: the .NET extractor SDK",
+      "include": [
+        {
+          "kind": "dotnet"
+        }
+      ]
+    },
     "engine": {
       "description": "The core Engine and the crate Verus proves",
       "include": ["packages/engine", "packages/engine/verified"]
@@ -228,6 +236,12 @@
         }
       ]
     },
+    "dotnet": {
+      "description": "The .NET solutions' build with warnings as errors, dotnet format and tests, on the .NET SDK their global.json pins: a .NET solution",
+      "when": {
+        "touches": "dotnet"
+      }
+    },
     "verus": {
       "description": "Verus proofs of the Engine's verified crate: the Engine's crates",
       "when": {
@@ -377,7 +391,9 @@
         "narrow": {
           "description": "A change to some built-in renderers alone leaves the other renderers' tests out (--grep-invert)",
           "group": "harness-renderers",
-          "projects": {"performance": ["database", "graph"]},
+          "projects": {
+            "performance": ["database", "graph"]
+          },
           "full": ["graph"]
         }
       },

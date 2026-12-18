@@ -618,6 +618,118 @@ pub fn run(cx: &Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>, env
 
 `execute` for a tool that writes JSON, parsed by the Engine.
 
+### `schema::api::class`
+
+```rust
+pub fn class(id: &str, label: &str, data: &ExportData) -> Entity
+```
+
+A `class` entity, its `data` the record given.
+
+### `schema::api::enum`
+
+```rust
+pub fn enum(id: &str, label: &str, data: &ExportData) -> Entity
+```
+
+A `enum` entity, its `data` the record given.
+
+### `schema::api::export`
+
+```rust
+pub fn export(id: &str, label: &str, data: &ExportData) -> Entity
+```
+
+A `export` entity, its `data` the record given.
+
+### `schema::api::function`
+
+```rust
+pub fn function(id: &str, label: &str, data: &ExportData) -> Entity
+```
+
+A `function` entity, its `data` the record given.
+
+### `schema::api::interface`
+
+```rust
+pub fn interface(id: &str, label: &str, data: &ExportData) -> Entity
+```
+
+A `interface` entity, its `data` the record given.
+
+### `schema::api::member`
+
+```rust
+pub fn member(id: &str, label: &str, data: &ExportData) -> Entity
+```
+
+A `member` entity, its `data` the record given.
+
+### `schema::api::method`
+
+```rust
+pub fn method(id: &str, label: &str, data: &ExportData) -> Entity
+```
+
+A `method` entity, its `data` the record given.
+
+### `schema::api::property`
+
+```rust
+pub fn property(id: &str, label: &str, data: &ExportData) -> Entity
+```
+
+A `property` entity, its `data` the record given.
+
+### `schema::api::type`
+
+```rust
+pub fn type(id: &str, label: &str, data: &ExportData) -> Entity
+```
+
+A `type` entity, its `data` the record given.
+
+### `schema::database::column`
+
+```rust
+pub fn column(id: &str, label: &str, data: &ColumnData) -> Entity
+```
+
+A `column` entity, its `data` the record given.
+
+### `schema::database::constraint`
+
+```rust
+pub fn constraint(id: &str, label: &str, data: &ConstraintData) -> Entity
+```
+
+A `constraint` entity, its `data` the record given.
+
+### `schema::database::foreign_key`
+
+```rust
+pub fn foreign_key(id: &str, from: &str, to: &str, data: &ForeignKeyData) -> Relationship
+```
+
+A `foreign-key` relationship, its `data` the record given.
+
+### `schema::database::primary_key`
+
+```rust
+pub fn primary_key(id: &str, label: &str, data: &PrimaryKeyData) -> Entity
+```
+
+A `primary-key` entity, its `data` the record given.
+
+### `schema::database::relation`
+
+```rust
+pub fn relation(id: &str, from: &str, to: &str, data: &ForeignKeyData) -> Relationship
+```
+
+A `relation` relationship, its `data` the record given.
+
 ### `serve`
 
 ```rust
@@ -874,6 +986,89 @@ A path an input names is a literal, and an input's globs are the SDK's (`crate::
 | `path` | `pub fn path(inputs: &Value, name: &str) -> Option<String>` | The path the input `name` names, as a hint naming exactly it (`literal`). |
 | `under` | `pub fn under(directory: &str, patterns: &[&str]) -> Vec<String>` | `patterns` within `directory`, a path relative to the project already escaped as a hint (`literal`, `path`, `parent` of either): the patterns themselves for the project (`.` or empty). |
 | `under_input` | `pub fn under_input(inputs: &Value, name: &str, patterns: &[&str]) -> Vec<String>` | `patterns` within the directory the input `name` names, the project itself when `inputs` doesn't set it. |
+
+### `schema`
+
+```rust
+pub mod schema
+```
+
+The protocol and its domain schemas as types, beside the `Value` API, generated from the published JSON
+Schemas: the request and an extraction (`Request`, `Extraction`, `Entity`, …), and per domain schema each
+kind's `data` with a constructor that draws the item (`schema::database::column`). Unknown fields are kept,
+so a document read and written back is unchanged.
+
+| Member | Signature | Description |
+|---|---|---|
+| `api` | `pub mod api` | `api/v0`'s kinds and what their `data` holds. |
+| `Capabilities` | `pub struct Capabilities { .. }` | Whether the run is trusted and may use the network. |
+| `Confidence` | `pub enum Confidence` | How an item is known: `authoritative`, read from the source of truth such as a compiler or a lockfile; `derived`, computed from authoritative facts; or `inferred`, a heuristic guess. |
+| `database` | `pub mod database` | `database/v0`'s kinds and what their `data` holds. |
+| `Entity` | `pub struct Entity { .. }` | One thing an extraction describes. |
+| `Evidence` | `pub struct Evidence { .. }` | Where an item was found: a file and, optionally, a place in it. |
+| `Extraction` | `pub struct Extraction { .. }` | One aspect of the code at one revision, as produced by an extractor on stdout. |
+| `ExtractorCache` | `pub struct ExtractorCache { .. }` | A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under container isolation. |
+| `FileList` | `pub struct FileList { .. }` | The examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones Git doesn't ignore), listed before any prepare step ran, so installed dependencies and generated files are never among them, whatever the mode. The SDKs' `files()` lists these, with `buildOutputs`, within `scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in `git-objects` mode, where the Git tree is the list. |
+| `GenerationSnapshot` | `pub struct GenerationSnapshot { .. }` | Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates. |
+| `GitObjects` | `pub struct GitObjects { .. }` | In `git-objects` mode: the Git directory and the examined tree. |
+| `Location` | `pub struct Location { .. }` | The place in the source, when known. |
+| `Presence` | `pub enum Presence` | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
+| `Projection` | `pub struct Projection { .. }` | The projection's ID and definition. |
+| `Relationship` | `pub struct Relationship { .. }` | A directed link between two entities, by their IDs. |
+| `Repository` | `pub struct Repository { .. }` | Where the examined revision is and what it is. |
+| `Request` | `pub struct Request { .. }` | The document an extractor receives on stdin. |
+| `Revision` | `pub struct Revision { .. }` | The examined revision: a commit, or the working tree. |
+| `Tolerance` | `pub struct Tolerance { .. }` | How much a numeric value may vary. Within when any declared bound holds; values that are not numbers on both sides are beyond. |
+| `Volatile` | `pub struct Volatile { .. }` | Values that may vary between runs at one revision. Without a tolerance any difference is expected variation; with one, only numbers within it are; a generated value is judged by its basis. A pair's declarations from both sides combine, the tighter winning. |
+
+### `schema::api`
+
+```rust
+pub mod api
+```
+
+`api/v0`'s kinds and what their `data` holds.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Access` | `pub struct Access { .. }` | A property's accessors, each with who can use it; an accessor that is absent doesn't exist. |
+| `class` | `pub fn class(id: &str, label: &str, data: &ExportData) -> Entity` | A `class` entity, its `data` the record given. |
+| `Constituent` | `pub struct Constituent { .. }` | One member of a union type. |
+| `Contract` | `pub struct Contract { .. }` | The language-neutral facts compatibility rules read about one declaration. Booleans that are absent are false. Facts only one ecosystem's rules read are in `native`. |
+| `enum` | `pub fn enum(id: &str, label: &str, data: &ExportData) -> Entity` | A `enum` entity, its `data` the record given. |
+| `export` | `pub fn export(id: &str, label: &str, data: &ExportData) -> Entity` | A `export` entity, its `data` the record given. |
+| `ExportData` | `pub struct ExportData { .. }` | What an entity's `data` holds when its kind is `export`, `type`, `member`, `function`, `class`, `interface`, `method`, `property`, `enum`. |
+| `function` | `pub fn function(id: &str, label: &str, data: &ExportData) -> Entity` | A `function` entity, its `data` the record given. |
+| `interface` | `pub fn interface(id: &str, label: &str, data: &ExportData) -> Entity` | A `interface` entity, its `data` the record given. |
+| `member` | `pub fn member(id: &str, label: &str, data: &ExportData) -> Entity` | A `member` entity, its `data` the record given. |
+| `method` | `pub fn method(id: &str, label: &str, data: &ExportData) -> Entity` | A `method` entity, its `data` the record given. |
+| `Parameter` | `pub struct Parameter { .. }` | A parameter, in position order. |
+| `property` | `pub fn property(id: &str, label: &str, data: &ExportData) -> Entity` | A `property` entity, its `data` the record given. |
+| `Signature` | `pub struct Signature { .. }` | One way to call or construct a declaration. |
+| `Supertype` | `pub struct Supertype { .. }` | A type a declaration derives from or implements. |
+| `type` | `pub fn type(id: &str, label: &str, data: &ExportData) -> Entity` | A `type` entity, its `data` the record given. |
+| `TypeParameter` | `pub struct TypeParameter { .. }` | A generic parameter. |
+| `TypeRef` | `pub struct TypeRef { .. }` | A type where values flow: its text as the language writes it, and, when the extractor resolves it, its union constituents. |
+
+### `schema::database`
+
+```rust
+pub mod database
+```
+
+`database/v0`'s kinds and what their `data` holds.
+
+| Member | Signature | Description |
+|---|---|---|
+| `column` | `pub fn column(id: &str, label: &str, data: &ColumnData) -> Entity` | A `column` entity, its `data` the record given. |
+| `ColumnData` | `pub struct ColumnData { .. }` | What an entity's `data` holds when its kind is `column`. |
+| `constraint` | `pub fn constraint(id: &str, label: &str, data: &ConstraintData) -> Entity` | A `constraint` entity, its `data` the record given. |
+| `ConstraintData` | `pub struct ConstraintData { .. }` | What an entity's `data` holds when its kind is `constraint`. |
+| `foreign_key` | `pub fn foreign_key(id: &str, from: &str, to: &str, data: &ForeignKeyData) -> Relationship` | A `foreign-key` relationship, its `data` the record given. |
+| `ForeignKeyData` | `pub struct ForeignKeyData { .. }` | What a relationship's `data` holds when its kind is `foreign-key`, `relation`. |
+| `primary_key` | `pub fn primary_key(id: &str, label: &str, data: &PrimaryKeyData) -> Entity` | A `primary-key` entity, its `data` the record given. |
+| `PrimaryKeyData` | `pub struct PrimaryKeyData { .. }` | What an entity's `data` holds when its kind is `primary-key`. |
+| `relation` | `pub fn relation(id: &str, from: &str, to: &str, data: &ForeignKeyData) -> Relationship` | A `relation` relationship, its `data` the record given. |
 
 ### `token_estimators`
 
@@ -1320,6 +1515,502 @@ A program a built-in extractor runs, which Projections never installs: `projecti
 | `named` | `pub fn named(inputs: &Value, input: &'static str, program: &str, install: &'static str) -> Self` | `program`, or the one `inputs` names in `input` when it names one: installed as `install` says. |
 | `or` | `pub fn or(self, alternatives: &[&str]) -> Self` | This program, or when it isn't installed the first of `alternatives` that is. |
 | `program` | `pub program: String` | What the extractor runs: a name it finds on `PATH`, or a path from the project. |
+
+### `schema::api::Access`
+
+```rust
+pub struct Access { .. }
+```
+
+A property's accessors, each with who can use it; an accessor that is absent doesn't exist.
+
+| Member | Signature | Description |
+|---|---|---|
+| `init` | `pub init: Option<String>` | An accessor that sets it only while an instance is created: .NET `init`. |
+| `read` | `pub read: Option<String>` | The getter. |
+| `write` | `pub write: Option<String>` | The setter. |
+
+### `schema::api::Constituent`
+
+```rust
+pub struct Constituent { .. }
+```
+
+One member of a union type.
+
+| Member | Signature | Description |
+|---|---|---|
+| `primitive` | `pub primitive: Option<String>` | The primitive it is, or a literal of it widens to, such as `string` or `undefined`; absent for other types. |
+| `text` | `pub text: String` | The constituent as the language writes it, such as `"low"`. |
+
+### `schema::api::Contract`
+
+```rust
+pub struct Contract { .. }
+```
+
+The language-neutral facts compatibility rules read about one declaration. Booleans that are absent are false.
+Facts only one ecosystem's rules read are in `native`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `abstract` | `pub abstract: Option<bool>` | It has no implementation: implementers or subclasses must provide it (.NET `abstract` members and interface members without a default body, TypeScript's `abstract`, Rust trait items without a default, Go interface methods); a class that is abstract can't be instantiated. |
+| `access` | `pub access: Option<Access>` | A property's accessors. |
+| `attributes` | `pub attributes: Option<Vec<String>>` | Its attributes or annotations, each as the language writes it, such as .NET `System.ObsoleteAttribute("Use Run")`. |
+| `constraints` | `pub constraints: Option<Vec<String>>` | What an associated type must satisfy, each as the language writes it. |
+| `declaration` | `pub declaration: String` | What kind of declaration it is. |
+| `hidden_members` | `pub hidden_members: Option<bool>` | It has fields or variants consumers can't see, so they can't construct it from its fields or destructure it exhaustively: Rust private fields and hidden variants. |
+| `native` | `pub native: Option<Map<String, Value>>` | Ecosystem-specific facts, read only by that ecosystem's compatibility rules. Each public API extractor documents its own. |
+| `non_exhaustive` | `pub non_exhaustive: Option<bool>` | It may gain members without a breaking change, so consumers may not match every variant or name every field in literals and patterns: Rust `#[non_exhaustive]`. |
+| `optional` | `pub optional: Option<bool>` | It may be absent: a TypeScript optional (`?`) member. |
+| `readonly` | `pub readonly: Option<bool>` | Consumers can read it but not assign it: .NET `readonly` fields, TypeScript `readonly` properties, Rust statics that aren't `mut`. |
+| `required` | `pub required: Option<bool>` | Code creating an instance must set it: .NET `required` members. |
+| `sealed` | `pub sealed: Option<bool>` | Consumers can't inherit or implement it: a .NET type that is sealed, static or has no accessible constructor; a Rust trait with a supertrait outside the public API; a Go interface with unexported methods. |
+| `signatures` | `pub signatures: Option<Vec<Signature>>` | How it is called or constructed: one signature, or each overload in order. An indexer has one, whose parameters are its keys. |
+| `source` | `pub source: Option<String>` | What a re-export re-exports, as a path. |
+| `static` | `pub static: Option<bool>` | It belongs to its type rather than to instances. |
+| `supertypes` | `pub supertypes: Option<Vec<Supertype>>` | What it derives from or implements, as its ecosystem lists them: .NET base types and every implemented interface, TypeScript heritage clauses, Rust supertraits and the trait an implementation implements, the Go interfaces of the package a type implements. |
+| `term` | `pub term: String` | The ecosystem's own word for the kind of declaration, such as Rust's `trait-method`, Go's `func` or .NET's `record class`; a change of `term` is a change of kind. |
+| `type` | `pub type: Option<TypeRef>` | Its type: a field's, property's, variable's, constant's or event's; the type an alias names; the type an implementation is for; a Go function's or method's type. |
+| `type_parameters` | `pub type_parameters: Option<Vec<TypeParameter>>` | Its generic parameters; a callable's are its signatures'. |
+| `underlying` | `pub underlying: Option<String>` | The type an enum or a defined type is represented by: a .NET enum's, a Go defined type's. |
+| `value` | `pub value: Option<String>` | A constant's or enum member's value, as the language writes it. |
+| `visibility` | `pub visibility: String` | Who can use it. |
+
+### `schema::api::ExportData`
+
+```rust
+pub struct ExportData { .. }
+```
+
+What an entity's `data` holds when its kind is `export`, `type`, `member`, `function`, `class`, `interface`,
+`method`, `property`, `enum`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `contract` | `pub contract: Option<Contract>` | The facts compatibility rules read about the declaration, in terms every ecosystem shares. |
+| `signature` | `pub signature: String` | The declaration as source shows it, such as `(a: string) => void`. |
+| `unknown` | `pub unknown: Map<String, Value>` | Fields this release doesn't know, kept so that what is read is written back unchanged. |
+
+### `schema::api::Parameter`
+
+```rust
+pub struct Parameter { .. }
+```
+
+A parameter, in position order.
+
+| Member | Signature | Description |
+|---|---|---|
+| `attributes` | `pub attributes: Option<Vec<String>>` | The parameter's attributes, as the language writes them. |
+| `default` | `pub default: Option<String>` | The value an omitted argument takes, as the language writes it. |
+| `name` | `pub name: String` | The parameter's name. |
+| `optional` | `pub optional: bool` | Callers may omit it. |
+| `passing` | `pub passing: String` | How the argument is passed: by `value`, or by reference as .NET `ref`, `out`, `in` and `ref readonly`. |
+| `type` | `pub type: TypeRef` | The parameter's type. |
+| `variadic` | `pub variadic: bool` | It takes any number of arguments: a TypeScript rest parameter, a .NET `params` array. |
+
+### `schema::api::Signature`
+
+```rust
+pub struct Signature { .. }
+```
+
+One way to call or construct a declaration.
+
+| Member | Signature | Description |
+|---|---|---|
+| `parameters` | `pub parameters: Vec<Parameter>` | Its parameters, in order. |
+| `return_attributes` | `pub return_attributes: Option<Vec<String>>` | Attributes of what it returns, as the language writes them. |
+| `returns` | `pub returns: TypeRef` | What a call returns; a constructor its instance, or the language's void. |
+| `type_parameters` | `pub type_parameters: Option<Vec<TypeParameter>>` | Its generic parameters. |
+
+### `schema::api::Supertype`
+
+```rust
+pub struct Supertype { .. }
+```
+
+A type a declaration derives from or implements.
+
+| Member | Signature | Description |
+|---|---|---|
+| `relation` | `pub relation: String` | Whether it derives from the type (a base class, a supertrait, an interface an interface extends) or implements it. |
+| `type` | `pub type: String` | The type, as the language writes it. |
+
+### `schema::api::TypeParameter`
+
+```rust
+pub struct TypeParameter { .. }
+```
+
+A generic parameter.
+
+| Member | Signature | Description |
+|---|---|---|
+| `constraints` | `pub constraints: Vec<String>` | What an argument must satisfy, each as the language writes it: bounds, constraints or a single constraint type. |
+| `default` | `pub default: Option<String>` | The argument used when none is given. |
+| `name` | `pub name: String` | The parameter's name, such as `T` or Rust's lifetime `'a`. |
+| `type` | `pub type: Option<String>` | A value parameter's type, such as a Rust `const` generic's `usize`. |
+
+### `schema::api::TypeRef`
+
+```rust
+pub struct TypeRef { .. }
+```
+
+A type where values flow: its text as the language writes it, and, when the extractor resolves it, its union
+constituents.
+
+| Member | Signature | Description |
+|---|---|---|
+| `text` | `pub text: String` | The type as the language writes it, such as `System.Int32` or `number \| undefined`. |
+| `union` | `pub union: Option<Vec<Constituent>>` | Each constituent of the type, a single one when it is no union; absent when the extractor resolves no unions. |
+
+### `schema::Capabilities`
+
+```rust
+pub struct Capabilities { .. }
+```
+
+Whether the run is trusted and may use the network.
+
+| Member | Signature | Description |
+|---|---|---|
+| `network` | `pub network: bool` | Whether the run may use the network. |
+| `trusted` | `pub trusted: bool` | Whether the run is trusted (`--trust`). |
+
+### `schema::Confidence`
+
+```rust
+pub enum Confidence
+```
+
+How an item is known: `authoritative`, read from the source of truth such as a compiler or a lockfile; `derived`,
+computed from authoritative facts; or `inferred`, a heuristic guess.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Authoritative` | `Authoritative` |  |
+| `Derived` | `Derived` |  |
+| `Inferred` | `Inferred` |  |
+
+### `schema::database::ColumnData`
+
+```rust
+pub struct ColumnData { .. }
+```
+
+What an entity's `data` holds when its kind is `column`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `database_type` | `pub database_type: Option<Option<String>>` | The column's native database type with its arguments, such as `varchar(200)`; null or absent when unknown. |
+| `list` | `pub list: Option<bool>` | Whether the column holds a list of `type` values, such as Prisma's `String[]`. |
+| `nullable` | `pub nullable: Option<bool>` | Whether the column accepts null. |
+| `primary_key` | `pub primary_key: Option<bool>` | Whether the column is (part of) its table's primary key. |
+| `type` | `pub type: String` | The column's type as the framework or source declares it, such as Prisma's `String` or Django's `CharField`. |
+| `unknown` | `pub unknown: Map<String, Value>` | Fields this release doesn't know, kept so that what is read is written back unchanged. |
+
+### `schema::database::ConstraintData`
+
+```rust
+pub struct ConstraintData { .. }
+```
+
+What an entity's `data` holds when its kind is `constraint`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `columns` | `pub columns: Option<Vec<String>>` | The constrained columns, by label. |
+| `table` | `pub table: Option<String>` | The constrained table's label, when no relationship connects them. |
+| `type` | `pub type: Option<String>` | The kind of constraint, such as `primary-key`, `unique` or `foreign-key`. |
+| `unknown` | `pub unknown: Map<String, Value>` | Fields this release doesn't know, kept so that what is read is written back unchanged. |
+
+### `schema::database::ForeignKeyData`
+
+```rust
+pub struct ForeignKeyData { .. }
+```
+
+What a relationship's `data` holds when its kind is `foreign-key`, `relation`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `columns` | `pub columns: Option<Vec<String>>` | The dependent table’s columns, by label, when the relationship connects tables. |
+| `principal_columns` | `pub principal_columns: Option<Vec<String>>` | The referenced columns, by label, in the order of `columns`. |
+| `unknown` | `pub unknown: Map<String, Value>` | Fields this release doesn't know, kept so that what is read is written back unchanged. |
+
+### `schema::database::PrimaryKeyData`
+
+```rust
+pub struct PrimaryKeyData { .. }
+```
+
+What an entity's `data` holds when its kind is `primary-key`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `columns` | `pub columns: Option<Vec<String>>` | The key columns, by label. |
+| `table` | `pub table: Option<String>` | The keyed table's label, when no relationship connects them. |
+| `unknown` | `pub unknown: Map<String, Value>` | Fields this release doesn't know, kept so that what is read is written back unchanged. |
+
+### `schema::Entity`
+
+```rust
+pub struct Entity { .. }
+```
+
+One thing an extraction describes.
+
+| Member | Signature | Description |
+|---|---|---|
+| `confidence` | `pub confidence: Option<Confidence>` | How the item is known. |
+| `data` | `pub data: Option<Map<String, Value>>` | What the renderer shows, as JSON. |
+| `evidence` | `pub evidence: Option<Vec<Evidence>>` | Where the item was found. |
+| `id` | `pub id: String` | Identifies the item across revisions; entities and relationships share one set of IDs. |
+| `kind` | `pub kind: String` | What the entity is, such as `package`, `service` or `flag`; renderers and comparators key on it. |
+| `label` | `pub label: String` | The entity's name as people read it. |
+| `previous_ids` | `pub previous_ids: Option<Vec<String>>` | IDs the item had at earlier revisions, so a rename is not a removal and an addition. |
+
+### `schema::Evidence`
+
+```rust
+pub struct Evidence { .. }
+```
+
+Where an item was found: a file and, optionally, a place in it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `kind` | `pub kind: String` | What the source is, such as `file`. |
+| `location` | `pub location: Option<Location>` | The place in the source, when known. |
+| `source` | `pub source: String` | The file or other source, relative to the project for a file. |
+
+### `schema::Extraction`
+
+```rust
+pub struct Extraction { .. }
+```
+
+One aspect of the code at one revision, as produced by an extractor on stdout.
+
+| Member | Signature | Description |
+|---|---|---|
+| `entities` | `pub entities: Vec<Entity>` | The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at most 250,000. |
+| `metadata` | `pub metadata: Option<Map<String, Value>>` | Data about the extraction as a whole. |
+| `missing_inputs` | `pub missing_inputs: Option<Vec<String>>` | Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. |
+| `presence` | `pub presence: Option<Presence>` | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
+| `protocol_version` | `pub protocol_version: i64` | The extractor protocol's version. |
+| `relationships` | `pub relationships: Vec<Relationship>` | The extraction's relationships: directed links between its entities, by their IDs. |
+| `schema` | `pub schema: String` | The domain schema the extraction follows, such as `graph/v0`. |
+| `vocabularies` | `pub vocabularies: Option<Vec<String>>` | Vocabularies the extraction follows: typed conventions over its schema, such as `dependency-injection/v0` over `architecture/v0`. The engine checks their rules too. |
+| `volatile` | `pub volatile: Option<Vec<Volatile>>` | Data that may vary between runs at the same revision, such as durations or measurements, and how much. Part of the digest. |
+
+### `schema::ExtractorCache`
+
+```rust
+pub struct ExtractorCache { .. }
+```
+
+A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined
+revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under
+container isolation.
+
+| Member | Signature | Description |
+|---|---|---|
+| `directory` | `pub directory: String` | A directory the extractor may write, also named in `PROJECTIONS_EXTRACTOR_CACHE`: the projection's own, kept across runs and revisions and trimmed to a budget, or a private one removed when the run ends when there is none. |
+
+### `schema::FileList`
+
+```rust
+pub struct FileList { .. }
+```
+
+The examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked files and
+untracked ones Git doesn't ignore), listed before any prepare step ran, so installed dependencies and generated
+files are never among them, whatever the mode. The SDKs' `files()` lists these, with `buildOutputs`, within `scope`.
+Files under `root` that aren't listed (prepare output) can still be read by path. Absent in `git-objects` mode,
+where the Git tree is the list.
+
+| Member | Signature | Description |
+|---|---|---|
+| `file` | `pub file: String` | A read-only JSON file holding an array of repository-relative, `/`-separated paths in byte order. |
+
+### `schema::GenerationSnapshot`
+
+```rust
+pub struct GenerationSnapshot { .. }
+```
+
+Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
+
+| Member | Signature | Description |
+|---|---|---|
+| `file` | `pub file: String` | A read-only JSON Lines snapshot of the generation store: one `{"path", "basis", "value"}` per line, keyed by a generated declaration's `path` and its basis digest. |
+
+### `schema::GitObjects`
+
+```rust
+pub struct GitObjects { .. }
+```
+
+In `git-objects` mode: the Git directory and the examined tree.
+
+| Member | Signature | Description |
+|---|---|---|
+| `directory` | `pub directory: String` | The Git directory. |
+| `tree` | `pub tree: String` | The examined tree's object ID. |
+
+### `schema::Location`
+
+```rust
+pub struct Location { .. }
+```
+
+The place in the source, when known.
+
+| Member | Signature | Description |
+|---|---|---|
+| `column` | `pub column: Option<i64>` | The column in the line, from 1. |
+| `line` | `pub line: i64` | The line, from 1. |
+
+### `schema::Presence`
+
+```rust
+pub enum Presence
+```
+
+Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined
+revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision
+predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted:
+not reported, which is unknown, never present; v1 will require it. Part of the digest when written.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Absent` | `Absent` |  |
+| `Present` | `Present` |  |
+
+### `schema::Projection`
+
+```rust
+pub struct Projection { .. }
+```
+
+The projection's ID and definition.
+
+| Member | Signature | Description |
+|---|---|---|
+| `definition` | `pub definition: Map<String, Value>` | The projection's definition, as its definition file holds it. |
+| `id` | `pub id: String` | The projection's ID. |
+
+### `schema::Relationship`
+
+```rust
+pub struct Relationship { .. }
+```
+
+A directed link between two entities, by their IDs.
+
+| Member | Signature | Description |
+|---|---|---|
+| `confidence` | `pub confidence: Option<Confidence>` | How the item is known. |
+| `data` | `pub data: Option<Map<String, Value>>` | What the renderer shows, as JSON. |
+| `evidence` | `pub evidence: Option<Vec<Evidence>>` | Where the item was found. |
+| `from` | `pub from: String` | The ID of the entity the link starts at. |
+| `id` | `pub id: String` | Identifies the item across revisions; entities and relationships share one set of IDs. |
+| `kind` | `pub kind: String` | What the link is, such as `depends-on` or `contains`. |
+| `label` | `pub label: Option<String>` | The link's name as people read it, if it has one. |
+| `previous_ids` | `pub previous_ids: Option<Vec<String>>` | IDs the item had at earlier revisions, so a rename is not a removal and an addition. |
+| `to` | `pub to: String` | The ID of the entity the link ends at. |
+
+### `schema::Repository`
+
+```rust
+pub struct Repository { .. }
+```
+
+Where the examined revision is and what it is.
+
+| Member | Signature | Description |
+|---|---|---|
+| `build_outputs` | `pub build_outputs: Option<Vec<String>>` | Files under `root` that the definition's `execution.buildOutputs` matched, repository-relative: build output the revision doesn't track (Git may ignore them), which the extractor lists and reads with the revision's own files. Absent when the definition declares none. |
+| `checkout` | `pub checkout: Option<String>` | Where the repository's dependencies (such as `node_modules`) are installed for this run: the root itself in place or in a prepared workspace, or the user's checkout when a materialized revision borrows them; a nested project's are in its `project` directory there. Absent under container isolation and in `git-objects` mode. |
+| `files` | `pub files: Option<FileList>` | The examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones Git doesn't ignore), listed before any prepare step ran, so installed dependencies and generated files are never among them, whatever the mode. The SDKs' `files()` lists these, with `buildOutputs`, within `scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in `git-objects` mode, where the Git tree is the list. |
+| `git` | `pub git: Option<GitObjects>` | In `git-objects` mode: the Git directory and the examined tree. |
+| `mode` | `pub mode: String` | How the revision is given: the user's checkout read in place, a reused workspace, a temporary materialization, or Git objects with nothing on disk. |
+| `project` | `pub project: Option<String>` | The definition's project: the directory holding its `.github/projections` or `.projections`, relative to `root` (and to the Git tree in `git-objects` mode), `/`-separated; empty for the repository's root. The definition's paths and inputs are relative to it, and the extractor runs there. Absent means the root. |
+| `revision` | `pub revision: Revision` | The examined revision. |
+| `root` | `pub root: Option<String>` | The directory holding the examined revision. Absent in `git-objects` mode. |
+| `scope` | `pub scope: Option<Vec<String>>` | The enforced scope, repository-relative (the definition's own, resolved from its project): files outside it are not listed and reads fail. |
+
+### `schema::Request`
+
+```rust
+pub struct Request { .. }
+```
+
+The document an extractor receives on stdin.
+
+| Member | Signature | Description |
+|---|---|---|
+| `cache` | `pub cache: Option<ExtractorCache>` | A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under container isolation. |
+| `capabilities` | `pub capabilities: Capabilities` | Whether the run is trusted and may use the network. |
+| `generations` | `pub generations: Option<GenerationSnapshot>` | Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates. |
+| `projection` | `pub projection: Projection` | The projection's ID and definition. |
+| `protocol_version` | `pub protocol_version: i64` | The extractor protocol's version. |
+| `repository` | `pub repository: Repository` | Where the examined revision is and what it is. |
+| `upstream` | `pub upstream: Option<BTreeMap<String, Extraction>>` | The normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the definition gives them. Present only when it declares some. |
+
+### `schema::Revision`
+
+```rust
+pub struct Revision { .. }
+```
+
+The examined revision: a commit, or the working tree.
+
+| Member | Signature | Description |
+|---|---|---|
+| `commit` | `pub commit: String` | The commit's object ID; for the working tree, the commit it is based on. |
+| `dirty` | `pub dirty: bool` | Whether the working tree differs from `commit`. |
+| `kind` | `pub kind: String` | A commit, or the working tree. |
+| `ref` | `pub ref: String` | The revision as it was named, such as `HEAD` or a branch. |
+
+### `schema::Tolerance`
+
+```rust
+pub struct Tolerance { .. }
+```
+
+How much a numeric value may vary. Within when any declared bound holds; values that are not numbers on both sides
+are beyond.
+
+| Member | Signature | Description |
+|---|---|---|
+| `absolute` | `pub absolute: Option<f64>` | Within when `\|after − before\| ≤ absolute`. |
+| `factor` | `pub factor: Option<f64>` | Scales the spread bound; defaults to 1. Requires `spread`. |
+| `relative` | `pub relative: Option<f64>` | Within when `\|after − before\| ≤ relative × max(\|before\|, \|after\|)`. |
+| `spread` | `pub spread: Option<String>` | A pointer under `/data/` into the same item naming the spread the extractor recorded, such as a standard deviation. Within when `\|after − before\| ≤ factor × √(spread_before² + spread_after²)`; a spread missing or not a finite nonnegative number on either side can't hold. Its `*` segments take the keys the path's `*` segments matched, in order. |
+
+### `schema::Volatile`
+
+```rust
+pub struct Volatile { .. }
+```
+
+Values that may vary between runs at one revision. Without a tolerance any difference is expected variation; with
+one, only numbers within it are; a generated value is judged by its basis. A pair's declarations from both sides
+combine, the tighter winning.
+
+| Member | Signature | Description |
+|---|---|---|
+| `basis` | `pub basis: Option<String>` | A pointer under `/data/` into the same item naming the generated value's basis: an object of 1 to 16 named parts (`input`, `prompt`, `model`, ...), each a nonempty string of at most 256 bytes. Equal bases make any rewording expected variation; a changed part makes a change. Its `*` segments take the keys the path's `*` segments matched, in order, and it can't be volatile itself. |
+| `collection` | `pub collection: Option<String>` | Defaults to `entities`. |
+| `generated` | `pub generated: Option<bool>` | A generated value, such as a summary a language model wrote: judged by its `basis`, not its wording. Requires `basis`; has no `tolerance`. |
+| `kinds` | `pub kinds: Option<Vec<String>>` | The kinds it applies to; absent for every kind. |
+| `path` | `pub path: String` | A JSON pointer under `/data/`, with RFC 6901 escapes; a `*` segment matches any object key or array index, so a key that is literally `*` cannot be addressed. |
+| `tolerance` | `pub tolerance: Option<Tolerance>` | How much a number may vary; absent for any difference. |
 
 ### `Scratch`
 

@@ -2,7 +2,7 @@
 
 If you want to try Projections before a release reaches you—new npm versions and
 Marketplace extensions can sit in quarantine for days—you can build and install
-it straight from a clone. You'll need Node 26.12.1 or later and Rustup; run
+it straight from a clone. You'll need Node 26.15.1 or later and Rustup; run
 `npm run tools -- doctor` to check whether your machine is ready.
 
 ```sh

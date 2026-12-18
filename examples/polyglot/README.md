@@ -33,6 +33,6 @@ revision through `request.repository.root`. Each definition declares its script
 in `extractor.sources`, so a changed script changes the definition digest and a
 saved extraction is compared only with one made by the same script. Use
 `--definition head` to apply the head revision's version instead. Review the
-extractor before granting `--trust`. Python 3 and Node >=26.12.1 are explicit
+extractor before granting `--trust`. Python 3 and Node >=26.15.1 are explicit
 prerequisites; no dependency install, network request, paid API, credentials or
 private runtime is needed.

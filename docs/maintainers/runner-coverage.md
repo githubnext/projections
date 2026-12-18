@@ -442,7 +442,7 @@ host-user mapping — with the native engine producing the exact same extraction
 digest as a local run:
 
 ```sh
-export PROJECTIONS_CONTAINER_IMAGE=node:26.12.1-bookworm-slim@sha256:88e480776c6149ff1d098cd304f44bf18057fb5d284a3329b78162d29821e28c
+export PROJECTIONS_CONTAINER_IMAGE=node:26.15.1-bookworm-slim@sha256:7aca44a7e957ff8170d0ea1fcfdc4c5828cd31927abd829007d4e5b668ad207e
 docker pull "$PROJECTIONS_CONTAINER_IMAGE"
 npm run test:container
 ```

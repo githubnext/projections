@@ -8,7 +8,7 @@ are stated with each release.
 
 ## Runtime and platform scope
 
-- **Building from source** requires Node >=26.12.1, npm, and the checked-in
+- **Building from source** requires Node >=26.15.1, npm, and the checked-in
   Rustup toolchain. The semantic implementation compiles both natively and to
   Wasm from the same source.
 - **CI and release platforms:** Native CI runs on Linux and macOS, alongside the

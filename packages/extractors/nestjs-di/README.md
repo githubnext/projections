@@ -132,13 +132,13 @@ without forking or patching the built-in.
   `registrations` (`STAGE_REGISTRATIONS`), then `dependencies`
   (`STAGE_DEPENDENCIES`). Put a stage of your own before or after one of them,
   or replace or remove one, with `before`, `after`, `replace` and `without`.
-- **Helpers.** `drawModule(flow, module)`, `register(flow, registration)` and
-  `depend(flow, link)` draw what the built-in draws for one module, registration
-  or injection; `moduleId`, `implementationOf` and `dependencyOf` give their IDs
-  and relationships without drawing them.
+- **Helpers.** `drawModule(context, module)`, `register(context, registration)`
+  and `depend(context, link)` draw what the built-in draws for one module,
+  registration or injection; `moduleId`, `implementationOf` and `dependencyOf`
+  give their IDs and relationships without drawing them.
 - **Identity.** The built-in's IDs start with `module:`, `service:`
   (registrations are under their service) and `implementation:`. Draw your items
-  in a namespace of your own with `flow.graph.draw`; the library rejects the
+  in a namespace of your own with `context.graph.draw`; the library rejects the
   built-in's.
 
 Here the shop's workers name the queue each consumes with a decorator of its

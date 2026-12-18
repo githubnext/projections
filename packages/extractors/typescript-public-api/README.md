@@ -233,7 +233,7 @@ top in a custom extractor, without forking or patching the built-in.
 
 - **Facts.** `analyze(context)` loads the project's programs with its own
   compiler, as described above (`analysis.project`, with its packages, programs
-  and errors). The stages share an `Api` (`flow.analysis`): the entry points
+  and errors). The stages share an `Api` (`context.analysis`): the entry points
   (`api.entries`), each name they export (`api.exports`, with its entry, ID,
   resolved symbol and declaration), and the entities drawn from them
   (`api.declarations()`, `api.members()`).
@@ -259,8 +259,8 @@ top in a custom extractor, without forking or patching the built-in.
 - **Identity.** The built-in's entities are in the `ts-api` namespace: an
   export's ID is `exportId(package, subpath, name)`, a member's is below it, and
   each `contains` relationship goes from an export to a member. Draw your own
-  items in a namespace of your own with `flow.graph.draw`; the library rejects
-  the built-in's.
+  items in a namespace of your own with `context.graph.draw`; the library
+  rejects the built-in's.
 
 Here a team's conventions hide what isn't its API and mark what is unstable:
 generated clients, `@internal` exports and members, and a subpath's repeat of

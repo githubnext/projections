@@ -33,12 +33,12 @@ without forking or patching the built-in.
   `provisions` (`STAGE_PROVISIONS`), then `layers` (`STAGE_LAYERS`). Put a stage
   of your own before or after one of them, or replace or remove one, with
   `before`, `after`, `replace` and `without`.
-- **Helpers.** `declare(flow, tag)` and `service(flow, checker, type, site)`
-  return a service's ID, drawing it the first time; `register(flow, root)` draws
-  what a root builds.
+- **Helpers.** `declare(context, tag)` and
+  `service(context, checker, type, site)` return a service's ID, drawing it the
+  first time; `register(context, root)` draws what a root builds.
 - **Identity.** The built-in's IDs start with `service:` (registrations are
   under their service) and `implementation:`. Draw your items in a namespace of
-  your own with `flow.graph.draw`; the library rejects the built-in's.
+  your own with `context.graph.draw`; the library rejects the built-in's.
 
 Here the shop's services name the store each owns in a static `store` on the tag
 class, and the extension draws each store beside the built-in's items:

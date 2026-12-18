@@ -336,6 +336,22 @@ public sealed class Entity
     public required string Label { get; set; }
 
     /// <summary>
+    /// What the whole label is, <c>code</c> or <c>text</c>. Absent: the default the item's kind has in a vocabulary the
+    /// extraction declares, else <c>code</c>.
+    /// </summary>
+    [JsonPropertyName("labelFormat")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LabelFormat { get; set; }
+
+    /// <summary>
+    /// The label as runs of code and text, in order, for a label that mixes them, such as a route <c>GET /users</c>
+    /// (text, then code). Their texts joined must equal <c>label</c>. Takes precedence over <c>labelFormat</c>.
+    /// </summary>
+    [JsonPropertyName("labelParts")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<LabelPart>? LabelParts { get; set; }
+
+    /// <summary>
     /// What the renderer shows, as JSON.
     /// </summary>
     [JsonPropertyName("data")]
@@ -362,6 +378,41 @@ public sealed class Entity
     [JsonPropertyName("confidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Confidence { get; set; }
+}
+
+/// <summary>
+/// <c>code</c>: an identifier, a path, a route, a package ID, set in the code font. <c>text</c>: words people wrote (a
+/// display name, a task name, a schedule), set in the UI font.
+/// </summary>
+public static class LabelFormat
+{
+    /// <summary>
+    /// <c>code</c>.
+    /// </summary>
+    public const string Code = "code";
+
+    /// <summary>
+    /// <c>text</c>.
+    /// </summary>
+    public const string Text = "text";
+}
+
+/// <summary>
+/// One run of a label, in one format.
+/// </summary>
+public sealed class LabelPart
+{
+    /// <summary>
+    /// The run's text; never empty.
+    /// </summary>
+    [JsonPropertyName("text")]
+    public required string Text { get; set; }
+
+    /// <summary>
+    /// What the run is.
+    /// </summary>
+    [JsonPropertyName("format")]
+    public required string Format { get; set; }
 }
 
 /// <summary>
@@ -465,6 +516,22 @@ public sealed class Relationship
     [JsonPropertyName("label")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Label { get; set; }
+
+    /// <summary>
+    /// What the whole label is, <c>code</c> or <c>text</c>. Absent: the default the item's kind has in a vocabulary the
+    /// extraction declares, else <c>code</c>.
+    /// </summary>
+    [JsonPropertyName("labelFormat")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LabelFormat { get; set; }
+
+    /// <summary>
+    /// The label as runs of code and text, in order, for a label that mixes them, such as a route <c>GET /users</c>
+    /// (text, then code). Their texts joined must equal <c>label</c>. Takes precedence over <c>labelFormat</c>.
+    /// </summary>
+    [JsonPropertyName("labelParts")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<LabelPart>? LabelParts { get; set; }
 
     /// <summary>
     /// What the renderer shows, as JSON.

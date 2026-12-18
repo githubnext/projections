@@ -15,7 +15,7 @@ pub use passes::{PASS_GRAPH, PASS_JOBS, PASS_WORKFLOW, Pass, Passes, defaults};
 
 use anyhow::{Result, bail, ensure};
 use constants::*;
-use projections_extractor_sdk::{Context, extraction, input, key, object, parse_yaml, relationship, strings};
+use projections_extractor_sdk::{Context, LabelFormat, extraction, input, key, label_format, object, parse_yaml, relationship, strings};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
@@ -34,6 +34,8 @@ pub struct Job {
     pub needs: Vec<String>,
     /// Its label: its `name`, or its key when only a run can spell the name (`Build on ${{ matrix.os }}`).
     pub label: String,
+    /// Its label's declared format: text for a `name` its author wrote, none for its key, which is code as undeclared.
+    pub label_format: Option<LabelFormat>,
     /// Its entity's data: what it declares about how it runs ([`job::details`]). Empty data is left out.
     pub data: Map<String, Value>,
 }
@@ -142,14 +144,15 @@ impl<'c> Workflow<'c> {
         for (id, job) in jobs {
             let declaration = job.as_object().unwrap().clone();
             // A name that only a run can spell (`Build on ${{ matrix.os }}`) leaves the job's key as its label, as Actions does.
-            let label = match declaration.get("name").and_then(Value::as_str) {
-                Some(name) if !expression::has_expression(name) => name.to_owned(),
-                _ => id.clone(),
-            };
+            let name = declaration
+                .get("name")
+                .and_then(Value::as_str)
+                .filter(|name| !expression::has_expression(name));
             read.push(Job {
                 id: id.clone(),
                 needs: needs[id.as_str()].clone(),
-                label,
+                label: name.map_or_else(|| id.clone(), str::to_owned),
+                label_format: name.map(|_| LabelFormat::Text),
                 data: job::details(&declaration),
                 declaration,
             });
@@ -184,6 +187,9 @@ impl<'c> Workflow<'c> {
         for job in &self.jobs {
             let id = key(&[JOB, &job.id]);
             let mut entity = json!({"id": id, "kind": JOB, "label": job.label, "confidence": "authoritative", "evidence": evidence});
+            if let Some(format) = job.label_format {
+                entity = label_format(entity, format);
+            }
             if !job.data.is_empty() {
                 entity["data"] = Value::Object(job.data.clone());
             }

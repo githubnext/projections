@@ -132,6 +132,12 @@ type Entity struct {
 	Kind string `json:"kind"`
 	// Label is the entity's name as people read it.
 	Label string `json:"label"`
+	// LabelFormat is what the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary
+	// the extraction declares, else `code`.
+	LabelFormat LabelFormat `json:"labelFormat,omitempty"`
+	// LabelParts is the label as runs of code and text, in order, for a label that mixes them, such as a route `GET
+	// /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`.
+	LabelParts []LabelPart `json:"labelParts,omitempty"`
 	// Data is what the renderer shows, as JSON.
 	Data map[string]any `json:"data,omitempty"`
 	// PreviousIDs is iDs the item had at earlier revisions, so a rename is not a removal and an addition.
@@ -154,6 +160,12 @@ type Relationship struct {
 	To string `json:"to"`
 	// Label is the link's name as people read it, if it has one.
 	Label string `json:"label,omitempty"`
+	// LabelFormat is what the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary
+	// the extraction declares, else `code`.
+	LabelFormat LabelFormat `json:"labelFormat,omitempty"`
+	// LabelParts is the label as runs of code and text, in order, for a label that mixes them, such as a route `GET
+	// /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`.
+	LabelParts []LabelPart `json:"labelParts,omitempty"`
 	// Data is what the renderer shows, as JSON.
 	Data map[string]any `json:"data,omitempty"`
 	// PreviousIDs is iDs the item had at earlier revisions, so a rename is not a removal and an addition.
@@ -180,6 +192,14 @@ type Location struct {
 	Line int `json:"line"`
 	// Column is the column in the line, from 1.
 	Column int `json:"column,omitempty"`
+}
+
+// LabelPart is one run of a label, in one format.
+type LabelPart struct {
+	// Text is the run's text; never empty.
+	Text string `json:"text"`
+	// Format is what the run is.
+	Format LabelFormat `json:"format"`
 }
 
 // Volatile is values that may vary between runs at one revision. Without a tolerance any difference is expected

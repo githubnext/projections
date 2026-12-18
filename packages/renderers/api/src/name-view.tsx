@@ -1,12 +1,15 @@
 // A declaration's name as its row draws it: the button that selects it.
 import {useId, type HTMLAttributes} from 'react'
-import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
-import {BreakableText, HttpMethod} from '@githubnext/projections-renderer-kit/react'
+import type {Entity} from '@githubnext/projections-schemas'
+import {identifier, labelRuns, runsFormat, type LabelRun} from '@githubnext/projections-renderer-sdk/presentation'
+import {BreakableText, HttpMethod, LabelText} from '@githubnext/projections-renderer-kit/react'
+import {alignedRuns, runsFrom} from './label-slices.js'
 
 /**
- * A declaration's name, the button that selects it: its compact row's `qualified` name, else its `label`, cut at its
- * end where its column is too narrow. A compact row shows `shown` of its name (from its package down, without its
- * section's route prefix: `rowNames`), which wraps onto as many lines as it needs, broken where the kit's
+ * A declaration's name, the button that selects it: its compact row's `qualified` name, else its `label`, cut at its end
+ * where its column is too narrow; either keeps its label's declared runs (`rowNames`, `alignedRuns`), so a label in words is set in
+ * words in a list of any length. A compact row shows `shown` of its name (from its package down, without its section's
+ * route prefix: `rowNames`), which wraps onto as many lines as it needs, broken where the kit's
  * `BreakableText` breaks data text (after `.` and `, `, before a camelCase word or an argument list's `(`), unless its
  * row would otherwise be one line: there `useNameCuts` marks it a density cut, which the stylesheet draws on one line,
  * cut at its start so its end, where names differ, stays. Its markup is the same either way, so which one a row draws,
@@ -22,18 +25,24 @@ import {BreakableText, HttpMethod} from '@githubnext/projections-renderer-kit/re
  * pills, the old method struck through, an arrow, then the new.
  */
 export function DeclarationName({
-  label,
+  entity,
   qualified,
   shown,
+  runs: shownRuns,
   method,
   change,
   was,
   select,
   onClick,
 }: {
-  label: string
+  entity: Entity
   qualified: string | undefined
   shown: string | undefined
+  /**
+   * What a compact row shows of its name (`shown`, else `qualified`) as runs, from its qualified name's runs
+   * (`rowNames`); without them, its label's runs where what it shows keeps the label's ends (`alignedRuns`).
+   */
+  runs?: readonly LabelRun[] | undefined
   /** A route's request method, which its name starts with (`GET /pets`): drawn as a pill before the rest. */
   method?: string | undefined
   /** The route's own change in the diff, which its pill takes; none elsewhere. */
@@ -45,7 +54,8 @@ export function DeclarationName({
   onClick: () => void
 }) {
   const id = useId()
-  const text = qualified === undefined ? label : (shown ?? qualified)
+  const text = qualified === undefined ? entity.label : (shown ?? qualified)
+  const runs = qualified === undefined ? labelRuns(entity) : (shownRuns ?? alignedRuns(labelRuns(entity), text))
   if (method !== undefined && text.startsWith(`${method} `)) {
     return (
       <span className="api-route-name">
@@ -57,9 +67,9 @@ export function DeclarationName({
           <HttpMethod method={method} was={was} />
         </span>{' '}
         <NameButton
-          label={label}
+          entity={entity}
           qualified={qualified}
-          shown={text.slice(`${method} `.length)}
+          runs={runsFrom(runs, `${method} `.length)}
           select={select}
           onClick={onClick}
           labelledBy={`${id}-method ${id}-path`}
@@ -68,51 +78,61 @@ export function DeclarationName({
       </span>
     )
   }
-  return (
-    <NameButton label={label} qualified={qualified} shown={qualified === undefined ? undefined : shown} select={select} onClick={onClick} />
-  )
+  return <NameButton entity={entity} qualified={qualified} runs={runs} select={select} onClick={onClick} />
 }
 
 /**
- * The button of `DeclarationName`: what it shows of the name (`shown`, else the whole name), the whole name its title.
+ * The button of `DeclarationName`: what it shows of the name, as one identifier when that is code whole (a compact
+ * name breakable where data text breaks), else run by run (`LabelText`), the whole name its title.
  * A route's button is named by its method's pill and itself (`labelledBy`, its own `pathId`).
  */
 function NameButton({
-  label,
+  entity,
   qualified,
-  shown,
+  runs,
   select,
   onClick,
   labelledBy,
   pathId,
 }: {
-  label: string
+  entity: Entity
   qualified: string | undefined
-  shown: string | undefined
+  /** What it shows of the name, as runs of code and text. */
+  runs: readonly LabelRun[]
   select: HTMLAttributes<HTMLButtonElement>
   onClick: () => void
   labelledBy?: string | undefined
   pathId?: string | undefined
 }) {
   const naming = labelledBy === undefined ? {} : {id: pathId, 'aria-labelledby': labelledBy}
+  const inCode = runsFormat(runs) === 'code'
+  const text = runs.map(run => run.text).join('')
   if (qualified !== undefined) {
     return (
       <button
         type="button"
         className="entity-link api-compact-name"
-        {...identifier}
+        {...(inCode ? identifier : {})}
         title={qualified}
         {...naming}
         {...select}
         onClick={onClick}
       >
-        <BreakableText text={shown ?? qualified} title={qualified} />
+        {inCode ? <BreakableText text={text} title={qualified} /> : <LabelText runs={runs} />}
       </button>
     )
   }
   return (
-    <button type="button" className="entity-link pk-truncate" {...identifier} title={label} {...naming} {...select} onClick={onClick}>
-      {shown ?? label}
+    <button
+      type="button"
+      className="entity-link pk-truncate"
+      {...(inCode ? identifier : {})}
+      title={entity.label}
+      {...naming}
+      {...select}
+      onClick={onClick}
+    >
+      {inCode ? text : <LabelText runs={runs} />}
     </button>
   )
 }

@@ -1,13 +1,17 @@
 // What a declaration's row is called: its qualified names in the revisions it shows, and in a compact list the one
 // name it is drawn by.
 import type {Entity} from '@githubnext/projections-schemas'
+import type {LabelRun} from '@githubnext/projections-renderer-sdk/presentation'
 import {routeNameUnder} from './routes.js'
+import {alignedRuns, runsText as runsTextOf} from './label-slices.js'
 import type {Side} from './signature.js'
 
 /** Each revision's names of its declarations, by ID. */
 export interface Names {
   before: ReadonlyMap<string, string>
   after: ReadonlyMap<string, string>
+  /** The same names as runs (`comparisonNames`), where the list has them: its own label in its runs, the rest code. */
+  runs?: {before: ReadonlyMap<string, readonly LabelRun[]>; after: ReadonlyMap<string, readonly LabelRun[]>}
 }
 
 /** What a row needs to be named: its entity (and Before's when compared), the pane's revision, and the list's names. */
@@ -21,21 +25,30 @@ export interface Naming {
   routePrefix: string | undefined
 }
 
-/** A revision's name of an entity: the pane's, or After's in the diff, Before's for a removed one. */
-function nameIn(names: Names, entity: Entity, side: Side | undefined): string | undefined {
+/** A revision's entry for an entity: the pane's, or After's in the diff, Before's for a removed one. */
+function entryIn<T>(
+  names: {before: ReadonlyMap<string, T>; after: ReadonlyMap<string, T>},
+  entity: Entity,
+  side: Side | undefined,
+): T | undefined {
   const own = side === undefined ? undefined : names[side].get(entity.id)
   return own ?? names.after.get(entity.id) ?? names.before.get(entity.id)
 }
 
+/** A revision's name of an entity (`entryIn`). */
+const nameIn = (names: Names, entity: Entity, side: Side | undefined): string | undefined => entryIn(names, entity, side)
+
 /**
  * A row's names: its qualified name in each revision it compares (`ids`, Before's then After's); in a compact list,
  * the one it is drawn by (`qualified`) when both revisions name it alike and its label is the same, and that name as
- * the list writes it (`short`): from its package down, without the path prefix its section shows (`routeNameUnder`).
+ * the list writes it (`short`): from its package down, without the path prefix its section shows (`routeNameUnder`),
+ * and as runs (`shortRuns`): the compact name's runs, its label in its declared fonts, where the list has them.
  */
 export function rowNames({entity, previous, side, names, compactNames, compact, routePrefix}: Naming): {
   ids: string[]
   qualified: string | undefined
   short: string | undefined
+  shortRuns?: LabelRun[] | undefined
 } {
   const relabelled = previous !== undefined && previous.label !== entity.label
   const ids = previous
@@ -44,5 +57,8 @@ export function rowNames({entity, previous, side, names, compactNames, compact, 
   const alike = ids.every(id => id === ids[0])
   const qualified = compact && !relabelled && alike ? ids[0] : undefined
   if (qualified === undefined) return {ids, qualified, short: undefined}
-  return {ids, qualified, short: routeNameUnder(nameIn(compactNames, entity, side) ?? qualified, routePrefix)}
+  const name = nameIn(compactNames, entity, side) ?? qualified
+  const short = routeNameUnder(name, routePrefix)
+  const runs = compactNames.runs && entryIn(compactNames.runs, entity, side)
+  return {ids, qualified, short, shortRuns: runs && runsTextOf(runs) === name ? alignedRuns(runs, short) : undefined}
 }

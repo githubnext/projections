@@ -592,6 +592,25 @@ The JSON pointer of the value `keys` lead to from a document's top: `["dependenc
 pub fn key(parts: &[&str]) -> String
 ```
 
+### `label_format`
+
+```rust
+pub fn label_format(item: Value, format: LabelFormat) -> Value
+```
+
+Declares what an item's whole label is (`labelFormat`), and returns it.
+
+### `label_parts`
+
+```rust
+pub fn label_parts(item: Value, parts: &[(LabelFormat, &str)]) -> Value
+```
+
+Sets an item's label from runs of code and text (`labelParts`), and
+returns it: the label is the runs joined. Empty runs are dropped and
+neighbours in one format joined; a label of one format is declared whole
+(`labelFormat`) instead, and an empty one not at all.
+
 ### `main`
 
 ```rust
@@ -1489,6 +1508,8 @@ so a document read and written back is unchanged.
 | `FileList` | `pub struct FileList { .. }` | The examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones Git doesn't ignore), listed before any prepare step ran, so installed dependencies and generated files are never among them, whatever the mode. The SDKs' `files()` lists these, with `buildOutputs`, within `scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in `git-objects` mode, where the Git tree is the list. |
 | `GenerationSnapshot` | `pub struct GenerationSnapshot { .. }` | Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates. |
 | `GitObjects` | `pub struct GitObjects { .. }` | In `git-objects` mode: the Git directory and the examined tree. |
+| `LabelFormat` | `pub enum LabelFormat` | `code`: an identifier, a path, a route, a package ID, set in the code font. `text`: words people wrote (a display name, a task name, a schedule), set in the UI font. |
+| `LabelPart` | `pub struct LabelPart { .. }` | One run of a label, in one format. |
 | `Location` | `pub struct Location { .. }` | The place in the source, when known. |
 | `Presence` | `pub enum Presence` | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
 | `Projection` | `pub struct Projection { .. }` | The projection's ID and definition. |
@@ -1959,6 +1980,23 @@ replays have no line of their own, and neither do array items.
 | `nearest` | `pub fn nearest(&self, pointer: &str) -> Option<usize>` | The line of the nearest key on `pointer`: its own, else its closest enclosing key's. For a value the document doesn't write where the pointer says (one a `$ref` or a merge brings in), the line of what holds it. |
 | `yaml` | `pub fn yaml(source: &str) -> Self` | The keys of a YAML document (the first, of a stream with several). |
 
+### `LabelFormat`
+
+```rust
+pub enum LabelFormat
+```
+
+What a label, or a run of one, is: code (an identifier, a path, a route),
+which renderers set in the code font, or text (words people wrote: a
+display name, a task name, a schedule), set in the UI font. A label that
+declares neither is code.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Code` | `Code` |  |
+| `name` | `pub fn name(self) -> &'static str` | The format as an extraction writes it. |
+| `Text` | `Text` |  |
+
 ### `Output`
 
 ```rust
@@ -2249,6 +2287,8 @@ One thing an extraction describes.
 | `id` | `pub id: String` | Identifies the item across revisions; entities and relationships share one set of IDs. |
 | `kind` | `pub kind: String` | What the entity is, such as `package`, `service` or `flag`; renderers and comparators key on it. |
 | `label` | `pub label: String` | The entity's name as people read it. |
+| `label_format` | `pub label_format: Option<LabelFormat>` | What the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the extraction declares, else `code`. |
+| `label_parts` | `pub label_parts: Option<Vec<LabelPart>>` | The label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`. |
 | `previous_ids` | `pub previous_ids: Option<Vec<String>>` | IDs the item had at earlier revisions, so a rename is not a removal and an addition. |
 
 ### `schema::Evidence`
@@ -2340,6 +2380,33 @@ In `git-objects` mode: the Git directory and the examined tree.
 | `directory` | `pub directory: String` | The Git directory. |
 | `tree` | `pub tree: String` | The examined tree's object ID. |
 
+### `schema::LabelFormat`
+
+```rust
+pub enum LabelFormat
+```
+
+`code`: an identifier, a path, a route, a package ID, set in the code font. `text`: words people wrote (a display
+name, a task name, a schedule), set in the UI font.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Code` | `Code` |  |
+| `Text` | `Text` |  |
+
+### `schema::LabelPart`
+
+```rust
+pub struct LabelPart { .. }
+```
+
+One run of a label, in one format.
+
+| Member | Signature | Description |
+|---|---|---|
+| `format` | `pub format: LabelFormat` | What the run is. |
+| `text` | `pub text: String` | The run's text; never empty. |
+
 ### `schema::Location`
 
 ```rust
@@ -2399,6 +2466,8 @@ A directed link between two entities, by their IDs.
 | `id` | `pub id: String` | Identifies the item across revisions; entities and relationships share one set of IDs. |
 | `kind` | `pub kind: String` | What the link is, such as `depends-on` or `contains`. |
 | `label` | `pub label: Option<String>` | The link's name as people read it, if it has one. |
+| `label_format` | `pub label_format: Option<LabelFormat>` | What the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the extraction declares, else `code`. |
+| `label_parts` | `pub label_parts: Option<Vec<LabelPart>>` | The label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`. |
 | `previous_ids` | `pub previous_ids: Option<Vec<String>>` | IDs the item had at earlier revisions, so a rename is not a removal and an addition. |
 | `to` | `pub to: String` | The ID of the entity the link ends at. |
 

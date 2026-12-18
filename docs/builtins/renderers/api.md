@@ -90,13 +90,16 @@ as an HTTP operation's security or a vendor extension, each a muted name and its
 value; quiet ones, such as a type's `format` or `pattern`, are muted whole so
 they never outweigh the row.
 
-Labels, names, and signatures are rendered in monospace. Long labels truncate
-with an ellipsis only when the column runs out of room, with the full label in a
-tooltip. Signatures wrap between their parameters, so each moves to the next
-line whole. Containment relationships aren't drawn. A list of more than 30 rows
-is compact: rows sit closer, and a nested declaration is named by its qualified
-name alone instead of its label with the qualified name underneath. That name
-starts from the declaration's package (`dynamic.RequestMirror.DeepCopyInto`, not
+Labels, names, and signatures are rendered in monospace, except a label its
+extractor declares in words or as runs of words and code (`labelFormat`,
+`labelParts`), which keeps those fonts, in a compact list too. Long labels
+truncate with an ellipsis only when the column runs out of room, with the full
+label in a tooltip. Signatures wrap between their parameters, so each moves to
+the next line whole. Containment relationships aren't drawn. A list of more than
+30 rows is compact: rows sit closer, and a nested declaration is named by its
+qualified name alone instead of its label with the qualified name underneath.
+That name starts from the declaration's package
+(`dynamic.RequestMirror.DeepCopyInto`, not
 `github.com/traefik/traefik/v3/pkg/config/dynamic.RequestMirror.DeepCopyInto`),
 since the package's own row above it gives the rest. Two packages of the same
 own name are written by as much of their paths as tells them apart

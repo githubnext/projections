@@ -40,7 +40,8 @@
       ],
       "id": "selector:tetragon:TracingPolicy:rendered/kprobe:sys_ptrace/*",
       "kind": "selector",
-      "label": "every call"
+      "label": "every call",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -206,7 +207,8 @@
       },
       "id": "subject:workloads:all%20host%20and%20pod%20workloads",
       "kind": "subject",
-      "label": "all host and pod workloads"
+      "label": "all host and pod workloads",
+      "labelFormat": "text"
     },
     {
       "data": {
@@ -220,7 +222,17 @@
       },
       "id": "subject:workloads:pods%20in%20namespace%20checkout",
       "kind": "subject",
-      "label": "pods in namespace checkout"
+      "label": "pods in namespace checkout",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "pods in namespace "
+        },
+        {
+          "format": "code",
+          "text": "checkout"
+        }
+      ]
     }
   ],
   "metadata": {

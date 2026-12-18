@@ -8,7 +8,8 @@
       },
       "id": "output:lines",
       "kind": "output",
-      "label": "lines"
+      "label": "lines",
+      "labelFormat": "text"
     }
   ],
   "metadata": {

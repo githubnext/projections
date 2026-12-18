@@ -213,3 +213,8 @@ export const routeSampleCache = 4000
  * so its head, which turns to follow it, points at its card throughout the move.
  */
 export const routeEndTangent = 1
+/**
+ * How far past its drawn box a card growing across a scope switch still shows what it holds, layout units: room for its
+ * border and selection ring, which a tighter clip would cut.
+ */
+export const growingClipMargin = 6

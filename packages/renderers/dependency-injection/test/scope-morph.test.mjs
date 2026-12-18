@@ -100,13 +100,16 @@ test('a route is sampled just before its head, so its last stretch is its own wa
   assert.ok(sampleLengths(0.5).every((at, index, all) => index === 0 || at >= all[index - 1]))
 })
 
-test("a scope switch's scale is held while it moves, and the view's own scale from before it isn't restored after", () => {
+test("a scope switch's scale is held, the view's own scale from before it isn't restored, and one set since wins", () => {
   const module = {key: 'module', scale: 0.5}
   const scope = {key: 'scope', scale: 0.8}
   assert.equal(stageHold(undefined, module, undefined), module)
-  assert.equal(stageHold(scope, module, undefined), scope)
-  // Once the switch has held the scale, the module's hold is a scale the person has left.
+  // The switch began with the module's hold in place: the switch holds, and the module's isn't restored after.
+  assert.equal(stageHold(scope, module, 'module'), scope)
   assert.equal(stageHold(undefined, module, 'module'), undefined)
-  // A module opened after the switch holds again.
-  assert.equal(stageHold(undefined, {key: 'later', scale: 0.6}, 'module')?.key, 'later')
+  // A module opened since the switch began is the person's latest choice, even while the switch still holds (as under
+  // reduced motion, until the next switch).
+  const later = {key: 'later', scale: 0.6}
+  assert.equal(stageHold(scope, later, 'module'), later)
+  assert.equal(stageHold(scope, later, undefined), later)
 })

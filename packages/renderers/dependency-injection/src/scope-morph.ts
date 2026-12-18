@@ -239,11 +239,10 @@ export interface HeldScale {
 }
 
 /**
- * The scale the stage holds: a scope switch's (`held`) while it moves, else `earlier` (a module opened or folded again),
- * unless a scope switch has held the scale since `earlier` was set (`superseded` is its key), as the stage would then go
- * back to a scale the person had left.
+ * The scale the stage holds: `earlier`, the view's own (a module opened or folded again), if the person set it since the
+ * last scope switch began, as their latest choice; else the switch's (`held`) while it holds. The view's own hold from
+ * before the switch (`superseded` is its key) is a scale the person has left, so it isn't restored after.
  */
 export function stageHold(held: HeldScale | undefined, earlier: HeldScale | undefined, superseded: unknown): HeldScale | undefined {
-  if (held) return held
-  return earlier && earlier.key !== superseded ? earlier : undefined
+  return earlier && earlier.key !== superseded ? earlier : held
 }

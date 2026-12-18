@@ -60,7 +60,7 @@ import {ListingDiffCard} from './listing-card.js'
 import {dependencySpeech, facetSpeech, unitStatusParts} from './diff-words.js'
 import {compositionMargin, emptyComposition} from './constants.js'
 import type {DiPicture} from './scope-morph.js'
-import {Arriving, ArrivingLinks, useScopeHold, useScopeMove} from './scope-move.js'
+import {Arriving, ArrivingLinks, Growing, useScopeHold, useScopeMove} from './scope-move.js'
 
 export {dependencyWords, facetWords, unitStatusParts} from './diff-words.js'
 
@@ -452,6 +452,8 @@ export function DiffView(props: RendererProps<typeof accepts>) {
   modules.usePlace(scale)
   if (drawnScale !== scale) setDrawnScale(scale)
   const target = useMemo<DiPicture>(() => ({units, routes, frames, bounds, arriving: new Map()}), [units, routes, frames, bounds])
+  // How tall each card will be, so one a scope switch grows shows what it holds only as room opens (`Growing`).
+  const heights = useMemo(() => new Map(units.map(unit => [unit.id, unit.height])), [units])
   const {
     picture,
     canvas,
@@ -509,17 +511,19 @@ export function DiffView(props: RendererProps<typeof accepts>) {
             .filter(unit => !diff.folds.has(unit.id))
             .map((unit, index) => (
               <Arriving key={unit.id} presence={picture.arriving.get(unit.id)}>
-                <DiffCard
-                  key={unit.id}
-                  unit={unit}
-                  diff={diff}
-                  emphasis={emphasis}
-                  selectedId={selectedId}
-                  onSelect={onSelect}
-                  clipId={`${markerId}-card-${index}`}
-                  inset={emphasisInset(borders)}
-                  fillInset={emphasisInset(borders) + borders.strong / 2}
-                />
+                <Growing unit={unit} height={heights.get(unit.id)} id={`${markerId}-grow-${index}`}>
+                  <DiffCard
+                    key={unit.id}
+                    unit={unit}
+                    diff={diff}
+                    emphasis={emphasis}
+                    selectedId={selectedId}
+                    onSelect={onSelect}
+                    clipId={`${markerId}-card-${index}`}
+                    inset={emphasisInset(borders)}
+                    fillInset={emphasisInset(borders) + borders.strong / 2}
+                  />
+                </Growing>
               </Arriving>
             ))}
           {links.map(link => (

@@ -3,6 +3,9 @@ import {keptViewStyle, useHeldScale, useKeptView, useViewMorph, type RendererPro
 import type {accepts} from './accepts.js'
 import type {DiDiff} from './diff-model.js'
 import {morphPicture, pictureTravel, sampleRoute, stageHold, type DiPicture, type HeldScale} from './scope-morph.js'
+import type {DiDiffUnit} from './diff-model.js'
+import {diMetrics} from './geometry.js'
+import {growingClipMargin} from './constants.js'
 
 type Props = RendererProps<typeof accepts>
 
@@ -16,15 +19,17 @@ export interface ScopeHold {
 }
 
 /**
- * The scale the stage holds: a switch between Changes and All's while its cards move (the kit's `useHeldScale`), else
- * `earlier`, the view's own (a module opened), unless a switch has held the scale since (`stageHold`).
+ * The scale the stage holds: a switch between Changes and All's while it holds (the kit's `useHeldScale`), unless the
+ * person opened or folded a module since it began (`earlier`, the view's own), which the stage then keeps (`stageHold`).
  */
 export function useScopeHold(scope: Props['scope'], drawnScale: number, fit: number, earlier?: HeldScale): ScopeHold {
   const key = scope ? 'changes' : 'all'
   const [morphing, setMorphing] = useState(false)
   const held = useHeldScale(key, drawnScale, fit, {switching: false, moving: morphing})
-  const [superseded, setSuperseded] = useState<unknown>()
-  if (held && earlier && superseded !== earlier.key) setSuperseded(earlier.key)
+  // The view's own hold as the switch to this scope began: the one a switch retires.
+  const [switched, setSwitched] = useState<{scope: string; superseded: unknown}>({scope: key, superseded: undefined})
+  const superseded = switched.scope === key ? switched.superseded : earlier?.key
+  if (switched.scope !== key) setSwitched({scope: key, superseded})
   return {scope: key, hold: stageHold(held, earlier, superseded), morphing, setMorphing}
 }
 
@@ -72,9 +77,11 @@ export function useScopeMove(
   return {picture: morph.frame, canvas, style: morph.moving ? {...style, overflow: 'visible'} : style}
 }
 
-/** What only the new layout draws, faded in as a scope switch moves to it (`DiPicture.arriving`); the rest as it is. */
+/**
+ * What only the new layout draws, faded in as a scope switch moves to it (`DiPicture.arriving`); the rest as it is. Its
+ * group stays as the move ends, so what it holds (a card reached by the keyboard) stays where it is in the tree.
+ */
 export function Arriving({presence, children}: {presence: number | undefined; children: ReactNode}) {
-  if (presence === undefined) return children
   return <g opacity={presence}>{children}</g>
 }
 
@@ -92,12 +99,36 @@ export function ArrivingLinks<Link extends {key: string}>({
   draw: (links: readonly Link[]) => ReactNode
 }) {
   const coming = links.filter(link => arriving.has(link.key))
-  if (!coming.length) return draw(links)
-  const presence = Math.min(...coming.map(link => arriving.get(link.key) ?? 1))
+  const presence = coming.length ? Math.min(...coming.map(link => arriving.get(link.key) ?? 1)) : undefined
+  // Both layers always, so neither is drawn anew as a move starts or ends.
   return (
     <>
       {draw(links.filter(link => !arriving.has(link.key)))}
       <g opacity={presence}>{draw(coming)}</g>
     </>
+  )
+}
+
+/**
+ * A card drawn shorter than it will be (`height`), as a scope switch grows it: what it holds (a listing's new rows) is
+ * shown only as room opens, inside the card as drawn, never past its foot. At its full height, as it is.
+ */
+export function Growing({unit, height, id, children}: {unit: DiDiffUnit; height: number | undefined; id: string; children: ReactNode}) {
+  const grows = height !== undefined && unit.height < height
+  const top = unit.y - diMetrics.height / 2
+  return (
+    <g clipPath={grows ? `url(#${id})` : undefined}>
+      {grows && (
+        <clipPath id={id}>
+          <rect
+            x={unit.x - unit.width / 2 - growingClipMargin}
+            y={top - growingClipMargin}
+            width={unit.width + 2 * growingClipMargin}
+            height={unit.height + 2 * growingClipMargin}
+          />
+        </clipPath>
+      )}
+      {children}
+    </g>
   )
 }

@@ -7480,8 +7480,8 @@ Group({ title, titleFont, icon, meta, count, change: given, emphasis, mark, acti
 ```
 
 A titled panel: a raised, edged unit whose header band, inside its edge, names what it holds, then its body. The
-band holds the subject's `icon`, if any, the title (`titleFont="code"` when the title is code), then at its end muted
-`meta`, any `actions` and, in a comparison, the item's `change` in words; a group marked removed in the diff strikes
+band holds the subject's `icon`, if any, the title (`titleFont="code"` when the title is code), muted `meta` on a line
+of its own under it, and at the end of the title's line any `actions` and, in a comparison, the item's `change` in words; a group marked removed in the diff strikes
 its title through. With `id` the group presents a selectable item, ringed by the SDK over its own edge, and its title
 is the button that selects it.
 A table in the body is flush with the group's sides, so its rows run edge to edge, under the group's paint so its
@@ -7517,10 +7517,10 @@ Props of `Group`: only `title` and `children` are required.
 | Member | Signature | Description |
 |---|---|---|
 | `actions` | `actions?: ReactNode` | Content buttons at the header's end, before the status: never settings, which the host draws. |
-| `change` | `change?: { renamed?: boolean \| undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] \| undefined }` | In a comparison, the change of the item the group presents: stated in words at the header's end, in a cell of `--pk-status-width` that every group reserves, so status fading in or out never moves the title. |
+| `change` | `change?: { renamed?: boolean \| undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] \| undefined }` | In a comparison, the change of the item the group presents: stated in words at the end of the title's line, in a cell of `--pk-status-width` that a changed group reserves throughout, so status fading in or out never moves the title. An unchanged group has no status to show at any step, so it reserves none, and its title has the room. |
 | `children` | `children: ReactNode` | The body. A kit table (`DataTable`) or fold reaches the group's sides under its header band; cards and groups straight in it or stacked keep the band's inset from its edge, and so does anything else (a card grid, a matrix, prose), unless the group is `flush`. |
 | `className` | `className?: string` | The renderer's own class, for styling its body. |
-| `count` | `count?: GroupCount \| undefined` | How many items the group lists, shown muted beside the title (`meta` sits at the band's end), counted from the entries its rows are drawn from (`listedCount`): each item once and each closed fold's items, so the count always matches the rows. `noun` words it (`6 workflows`); without one, or when it gives nothing, the count stands alone. Mark each row drawn from them `listedMark()` (the kit's `EntityCard` and `Fold` mark themselves): the `header-counts` check holds the count to the rows it visibly lists. A list cut short by a limit passes the row IDs it is cut from (`source`), and the header reads `500 of 600`. |
+| `count` | `count?: GroupCount \| undefined` | How many items the group lists, shown muted beside the title (`meta` takes the line under it), counted from the entries its rows are drawn from (`listedCount`): each item once and each closed fold's items, so the count always matches the rows. `noun` words it (`6 workflows`); without one, or when it gives nothing, the count stands alone. Mark each row drawn from them `listedMark()` (the kit's `EntityCard` and `Fold` mark themselves): the `header-counts` check holds the count to the rows it visibly lists. A list cut short by a limit passes the row IDs it is cut from (`source`), and the header reads `500 of 600`. |
 | `emphasis` | `emphasis?: number` | The host's emphasis for `change` (`props.emphasis(row)`): 0 at both endpoints and before its step. |
 | `flush` | `flush?: boolean` | The body is the renderer's own rows, which pad their cells and reach the group's sides under its header band, as a kit table's do. By default only a kit table or fold runs edge to edge, and other content keeps the band's inset. |
 | `holdsChanges` | `holdsChanges?: boolean` | Changes are drawn inside it that no `data-change` marks (a nested renderer's frame): drawn neutral, as `EntityCard`'s. |
@@ -7528,7 +7528,7 @@ Props of `Group`: only `title` and `children` are required.
 | `id` | `id?: string` | The selection ID of the item the group presents: the group becomes a ring unit and its title selects it. |
 | `level` | `level?: 2 \| 3 \| 4` | The title's heading level; 2 by default. |
 | `mark` | `mark?: ChangeClassification \| { renamed?: boolean \| undefined; status: ChangeStatus }` | In diff mode: the change the group marks (`changeMark`); a removed group's title is struck through and muted. |
-| `meta` | `meta?: ReactNode` | Secondary text, muted: a qualifier such as a source, a kind or how a figure was worked out. It closes the title's line, aligned to the band's end before any `actions` and the status, as a card's `aside` closes its first line. Where it doesn't fit beside the title it starts a line of its own under the title, from the start, and wraps between its words there (the wrap-before-truncating rule), never cut short. The `count` stays beside the title. |
+| `meta` | `meta?: ReactNode` | Secondary text, muted: a qualifier such as a source, a kind or how a figure was worked out. It is a line of its own under the title, from the start, in every group, and wraps between its words there (the wrap-before-truncating rule), never cut short. The `count` stays beside the title, and any `actions` and the status at the end of the title's line. |
 | `onSelect` | `onSelect?: (id: string) => void` | Selects the item (the renderer's `onSelect`), when its title is activated. |
 | `padded` | `padded?: boolean` | Inset the body as one block by the kit's standard inset, the header band's own, so prose, chips or a list line up with the title. |
 | `selected` | `selected?: boolean` | Whether the item is the host's selection: its title is pressed. |

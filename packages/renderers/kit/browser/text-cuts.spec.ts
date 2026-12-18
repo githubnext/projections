@@ -119,7 +119,7 @@ test('a box cut on one line is reported by whether its first word fits it, whate
   }
 })
 
-test("a group's meta closes its title's line at the band's end where it fits whole, else wraps on its own lines under it from the start, never cut", async ({
+test("a group's meta is a line of its own under its title, from the start, wrapping there and never cut, with the status on the title's line", async ({
   page: target,
 }) => {
   await target.setContent(await textCutPage())
@@ -130,33 +130,26 @@ test("a group's meta closes its title's line at the band's end where it fits who
     'start a dev server in the current directory, watching every configured root for changes',
     'late shipments',
   ]
-  await target.evaluate(() => globalThis.showMeta(1280))
-  const wide = await target.evaluate(() => globalThis.metaBoxes())
-  // With room, each meta is one line on its title's line, at the band's end: it ends where the status cell's gap starts.
-  expect(wide.map(meta => [meta.lines, meta.below])).toEqual(texts.map(() => [1, false]))
-  for (const meta of wide) expect(Math.abs(meta.toStatus), `"${meta.text}" ends at the band's end`).toBeLessThan(1)
-  for (const width of [390, 320]) {
+  for (const width of [1280, 390, 320]) {
     await target.evaluate(shown => globalThis.showMeta(shown), width)
-    const narrow = await target.evaluate(() => globalThis.metaBoxes())
-    expect(narrow.map(meta => meta.text)).toEqual(texts)
-    for (const meta of narrow) {
+    const boxes = await target.evaluate(() => globalThis.metaBoxes())
+    expect(boxes.map(meta => meta.text)).toEqual(texts)
+    for (const meta of boxes) {
       expect(meta.clipped, `${width}px: "${meta.text}" is whole`).toBe(false)
       expect(meta.height, `${width}px: "${meta.text}" is drawn`).toBeGreaterThan(0)
+      expect(meta.below, `${width}px: "${meta.text}" is under its title`).toBe(true)
       // Under a title with no icon, its text starts where the title's does, at the band's inset.
-      if (meta.below && meta.iconBeside === undefined) {
+      if (meta.iconBeside === undefined) {
         expect(Math.abs(meta.inset), `${width}px: "${meta.text}" starts under the title's text`).toBeLessThan(1)
       }
+      // The status keeps to the title's first line, not the middle of the band.
+      expect(Math.abs(meta.statusOffset), `${width}px: "${meta.text}"'s status is on the title's line`).toBeLessThan(1)
     }
+    // Short meta is one line however wide the band; meta longer than the band wraps between its words.
+    expect(boxes[0]?.lines, `${width}px`).toBe(1)
+    if (width < 1280) expect(boxes[3]?.lines, `${width}px`).toBeGreaterThan(1)
     // A title too long for the band wraps beside its icon, never under it.
-    expect(narrow[4]?.iconBeside, `${width}px`).toBe(true)
-    const [short, , , long] = narrow
-    // A few words that fit beside a short title stay there, at the band's end; a long title puts its meta under it.
-    expect(short?.below, `${width}px`).toBe(false)
-    expect(Math.abs(short?.toStatus ?? Number.NaN), `${width}px`).toBeLessThan(1)
-    expect(narrow[2]?.below, `${width}px`).toBe(true)
-    // Meta longer than the band wraps between its words on lines of its own, rather than ending in an ellipsis.
-    expect(long?.below, `${width}px`).toBe(true)
-    expect(long?.lines, `${width}px`).toBeGreaterThan(1)
+    if (width < 1280) expect(boxes[4]?.iconBeside, `${width}px`).toBe(true)
     expect(
       (await target.evaluate(() => globalThis.cuts())).map(found => found.text),
       `${width}px`,

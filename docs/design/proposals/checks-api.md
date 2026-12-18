@@ -11,14 +11,15 @@ evidence below (results, API responses and screenshots) is all there is.
 
 When this is picked up, add a `Projections` check, created by the pull request
 workflow's consumer (`workflow_run`) from the artifact the Action already
-uploads, behind an opt-in input in v0 and on by default in the next major
-version. It carries the verification's verdict as its conclusion, a summary of
-every projection's rules, and an annotation for each violation, without the
-10-per-step cap. Keep `sarif: true` as an opt-in for teams that want code
-scanning alerts. Don't send `images` (they rendered in a public repository; a
-private one wasn't checked), `requested_action` buttons (GitHub says a click on
-a GitHub Actions check starts no workflow) or a `details_url` (GitHub replaces
-it with the check's own page).
+uploads: a separate reusable workflow that repositories opt into in v0 (a new
+job in the existing one would break its callers), then part of the pull request
+workflow in the next major version. It carries the verification's verdict as its
+conclusion, a summary of every projection's rules, and an annotation for each
+violation, without the 10-per-step cap. Keep `sarif: true` as an opt-in for
+teams that want code scanning alerts. Don't send `images` (they rendered in a
+public repository; a private one wasn't checked), `requested_action` buttons
+(GitHub says a click on a GitHub Actions check starts no workflow) or a
+`details_url` (GitHub replaces it with the check's own page).
 
 The check works for pull requests from forks, and a ruleset can require it. The
 caveat that matters most is cosmetic: GitHub files the check under another
@@ -208,19 +209,40 @@ What a check gives that code scanning doesn't:
 
 ### Who creates it
 
-A new job in `pull-request-run.yml`, beside compare, publish and comment, with
-`checks: write` and `actions: read`. It reads the pull request run's artifact
-(the manifest and each `verifications/<id>.json`) and creates one check run on
-the run's head SHA. It checks out nothing and runs no extractor, so the
+A job with `checks: write`, `actions: read` and `pull-requests: read`: in v0 a
+reusable workflow of its own, and in the next major version a job in
+`pull-request-run.yml` beside compare, publish and comment
+([permissions](#permissions) explains why). It reads the pull request run's
+artifact (the manifest and each `verifications/<id>.json`) and creates one check
+run on the run's head SHA. It checks out nothing and runs no extractor, so the
 [invariant](../../../CONTRIBUTING.md#invariants) holds: the producer projects
 its own commit, and the consumer only combines artifacts.
 
 The Action itself doesn't create the check. Its job runs the repository's build
 and, on a fork's pull request, has a read-only token. It still runs last in CI,
-after the build and tests, and nothing it does changes.
+after the build and tests. It changes in one way: its artifact records what the
+check job can't learn from the artifact today (next section).
 
 The check job is a dependency-free Node script like the Action's others. It
 downloads nothing but the artifact, which the consumer already reads.
+
+### What the artifact records
+
+Today's manifest has each projection's verification and its enforcement, but not
+the Action's inputs or what reached code scanning (`splitBatch` in `lib.mjs`).
+The check job needs both, so the manifest gains, additively:
+
+- **The gate:** `enforce` (`true`, `check` or `false`; see
+  [migration](#migration-and-defaults)) and `fail-on-error`, as the Action ran
+  with them.
+- **SARIF delivery:** whether SARIF was written, whether the upload succeeded,
+  and which findings it carried. Today the Action uploads its artifact before it
+  uploads SARIF, so the upload moves first, and its outcome goes into the
+  manifest before the artifact is uploaded. The findings SARIF carries are the
+  ones `verificationAnnotations` already leaves out with `sarif`.
+
+An artifact without these fields (from an older Action) gets the v0 defaults:
+`enforce: true`, `fail-on-error: false`, and no SARIF delivered.
 
 ### Its name and place
 
@@ -234,21 +256,28 @@ different app. A required check that names its source tells them apart.
 
 ### Its conclusion
 
-| Conclusion | When                                                                                                                                                                                                |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `success`  | Every projection's rules pass or only warn, and no projection failed (or `fail-on-error` is off).                                                                                                   |
-| `failure`  | A required rule fails and `enforce` is on, a stale, moved or loose exception fails a rule, rules couldn't be enforced, or a projection failed with `fail-on-error` on.                              |
-| `neutral`  | Rules fail but `enforce` is off: reported, not gating. A required check counts `neutral` as passing, which is what `enforce: false` means.                                                          |
-| `failure`  | The run finished without an artifact: the build failed before the Action ran, or the Action failed. The title says which run, so a required check never passes for a commit Projections didn't see. |
+| Conclusion | When                                                                                                                                                                                                        |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `success`  | Every projection's rules pass or only warn, and no projection failed (or `fail-on-error` is off).                                                                                                           |
+| `failure`  | A required rule fails and `enforce` (as the manifest records it) isn't `false`, a stale, moved or loose exception fails a rule, rules couldn't be enforced, or a projection failed with `fail-on-error` on. |
+| `neutral`  | Rules fail but `enforce` is `false`: reported, not gating. A required check counts `neutral` as passing, which is what `enforce: false` means.                                                              |
+| `failure`  | The run finished without an artifact: the build failed before the Action ran, or the Action failed. The title says which run, so a required check never passes for a commit Projections didn't see.         |
 
-The check is created only for a pull request's newest run: the plan job already
-skips runs a pull request has moved on from. `skipped` is never used, since a
-required check counts it as passing.
+`skipped` is never used, since a required check counts it as passing.
 
-Once the check carries the gate, the Action's `enforce` no longer needs to fail
-the build job. In v0 it still does, so nothing changes for anyone who doesn't
-turn the check on. In the next major version, `enforce` decides the check's
-conclusion and the Action's job fails only for `fail-on-error`.
+The check job guards against stale and duplicate results itself, since the plan
+job schedules a pull request's own run without checking it is current (that
+guard is in `resolve.mjs`, inside the compare job) and runs can finish out of
+order:
+
+- It reads the pull request and posts nothing when its head is no longer the
+  run's head SHA. A check on an old head wouldn't show on the pull request, but
+  it would still be read by anyone looking at that commit.
+- Each check records its run in `external_id` (`<run id>.<attempt>`). Before it
+  posts, the job lists the head SHA's `Projections` check runs and posts nothing
+  when one already records a later run, or a later attempt of the same run. A
+  redelivered event for the same attempt updates that attempt's check instead of
+  adding another.
 
 ### Its summary
 
@@ -280,8 +309,12 @@ from the commit the Action projected, the pull request's merge commit, as
 today's do; where the base branch changed the same file, a line can be off by
 the base's edits.
 
-With `sarif: true`, code scanning annotates the violations and the check
-doesn't, so each shows once. It still carries the conclusion and the summary.
+When the manifest records that code scanning received the SARIF, the check
+leaves out the findings SARIF carried, so each shows once, and annotates the
+rest, as the Action's annotations do today. When SARIF wasn't delivered (a
+fork's pull request, which `uploadsSarif` skips, or an upload that failed), the
+check annotates everything, whatever `sarif` was set to. It carries the
+conclusion and the summary either way.
 
 Once the check is on, the Action's own violation annotations repeat it. A new
 Action input, `annotations: false`, turns them off; the setup guide sets it
@@ -300,24 +333,40 @@ approval rules for fork workflows, as every Actions check is.
 
 ### Permissions
 
-| Job                                | Needs                                                                     |
-| ---------------------------------- | ------------------------------------------------------------------------- |
-| The Action                         | No change: `contents: read`, plus `security-events: write` with `sarif`.  |
-| The pull request workflow's caller | `checks: write` added to the permissions it grants the reusable workflow. |
-| The new check job                  | `actions: read` (the artifact) and `checks: write`.                       |
+| Job               | Needs                                                                                                 |
+| ----------------- | ----------------------------------------------------------------------------------------------------- |
+| The Action        | No change: `contents: read`, plus `security-events: write` with `sarif`.                              |
+| The caller        | `checks: write` granted to `checks.yml` in v0, and to `pull-request.yml` from the next major version. |
+| The new check job | `actions: read` (the artifact), `pull-requests: read` (the pull request's head) and `checks: write`.  |
 
-A caller that doesn't grant `checks: write` would fail the reusable workflow, so
-the check is opt-in (`check: true`) until the next major version.
+GitHub checks a call against the permissions of every job in a reusable
+workflow, even a job that won't run: callers already grant `contents: write` for
+a publish job that may never run. So the check job can't sit in
+`pull-request.yml` behind an input in v0; adding it would break every existing
+`@v0` caller that doesn't grant `checks: write`. In v0 it is a separate reusable
+workflow, `checks.yml`, that a repository calls from its own `workflow_run`
+workflow (or as a second job of the one it has) with `checks: write`. The next
+major version moves the job into `pull-request.yml`, and callers grant
+`checks: write` there.
 
 ### Migration and defaults
 
-1. **v0, opt-in.** `check: true` on the pull request workflow adds the check.
-   The Action is unchanged; `annotations: false` is available to drop the
-   duplicate annotations.
-2. **The next major version.** The check is on by default, the caller grants
-   `checks: write`, `enforce` decides the check's conclusion rather than failing
-   the build job, and the Action no longer prints violation annotations.
-   `check: false` and `annotations: true` restore the old behaviour.
+The Action's `enforce` gains a third value, which decides where the gate is:
+
+| `enforce` | The Action's job                          | The check                         |
+| --------- | ----------------------------------------- | --------------------------------- |
+| `true`    | Fails when a required rule fails (today). | `failure` too, when there is one. |
+| `check`   | Doesn't fail for rules.                   | `failure`: the check is the gate. |
+| `false`   | Doesn't fail for rules.                   | `neutral`: reported, not gating.  |
+
+1. **v0, opt-in.** A repository calls `checks.yml` to add the check. The
+   Action's `enforce` stays `true` by default and its annotations stay on;
+   `enforce: check` and `annotations: false` move the gate and the annotations
+   to the check.
+2. **The next major version.** `pull-request.yml` creates the check, `enforce`
+   defaults to `check` and `annotations` to `false`. `enforce: true` and
+   `annotations: true` on the Action restore the old behaviour, gate and
+   annotations in the build job, whether or not the check is there too.
 
 `sarif` keeps its meaning throughout.
 

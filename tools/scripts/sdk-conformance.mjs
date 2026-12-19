@@ -14,7 +14,7 @@ import {parse} from 'yaml'
 import {cargoTargetDirectory} from './cargo-target-directory.mjs'
 import {prepared} from './sdk-conformance/prepare.mjs'
 import {ratchet} from './sdk-conformance/ratchet.mjs'
-import {keptSecrets} from './sdk-conformance/tool-cases.mjs'
+import {keptSecrets, unrunNote, unrunnable} from './sdk-conformance/tool-cases.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const readJson = path => JSON.parse(readFileSync(path, 'utf8'))
@@ -170,8 +170,7 @@ function runSdk(sdk, {contract, gaps}, options, eligible) {
         if (`${family.name}/${given.id}` in skipped) continue
         if (options.filter !== undefined) eligible.add(given.id)
         if (options.filter && !given.id.includes(options.filter)) continue
-        // Its tools are sh scripts.
-        if (given.tools && process.platform === 'win32') {
+        if (unrunnable(given)) {
           unrun++
           continue
         }
@@ -272,8 +271,7 @@ function main() {
   else {
     for (const problem of problems) console.error(problem)
     for (const {sdk, failures, ran, unrun} of results) {
-      const needing = unrun > 0 ? ` (${unrun} more need a POSIX shell, which Windows hasn't)` : ''
-      console.log(`${sdk}: ${ran - failures.length} of ${ran} cases pass${needing}`)
+      console.log(`${sdk}: ${ran - failures.length} of ${ran} cases pass${unrunNote(unrun)}`)
       for (const {family, id, message} of failures) console.log(`  ${family}/${id}: ${message}`)
     }
   }

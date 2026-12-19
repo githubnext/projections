@@ -337,17 +337,12 @@ application's own text in `first.message`, never in the summary. The run's log
 names its stderr's line that says why: its first error line, else the first line
 naming a file and line with a message (`src/a.ts:3: …`,
 `App.cs(12,7): error CS0103: …`, never a warning), never just the last line when
-one names a file. The Rust SDK's `main` writes a failure report for every error,
-not only `fail`'s: one that isn't is reported by its own messages, where a tool
-that failed says only that it failed.
-
-**What every SDK guarantees**
-([0033](../../.decisions/0033-no-shell-string-parsing.md),
-[0034](../../.decisions/0034-failure-summaries-are-the-sdks-words.md)): once a
-failed tool is behind an error you didn't report, the summary is the SDK's own
-words, never what the tool was given or wrote: the program (only from the SDK's
-own tool runner, else `A command`), how it ended and which stage failed,
-followed where others read it by where the whole error is. Use `fail` for yours.
+one names a file. Every SDK's `main` reports every error as a failure, not only
+`fail`'s, by the error's own messages; **behind a failed tool, by the SDK's own
+words** ([0033](../../.decisions/0033-no-shell-string-parsing.md),
+[0034](../../.decisions/0034-failure-summaries-are-the-sdks-words.md)): the
+program only from its own tool runner (else `A command`), how it ended and the
+stage, never what the tool was given or wrote, then where the whole error is.
 
 A warning is something about the revision that doesn't fail the extraction, such
 as errors in files outside what it reads. It is a diagnostic like `first`,

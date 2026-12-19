@@ -532,6 +532,55 @@ function withSubject(document) {
   }
   return document
 }
+// src/extractor/log.ts
+/**
+ * A thrown value as the log shows it, or nothing when showing it throws: whole, every cause however deep and every
+ * string however long, so a URL isn't cut before the `@host` the runner's redaction needs to find its password.
+ */
+function shown(thrown) {
+  try {
+    const text = inspect(thrown, {
+      customInspect: false,
+      depth: Infinity,
+      maxArrayLength: Infinity,
+      maxStringLength: Infinity,
+    })
+    if (text) return text
+  } catch {}
+  return said(thrown)
+}
+/** What `thrown` and its causes say, each read guarded: its stack, else its message, else its text. */
+function said(thrown) {
+  const lines = []
+  const visited = /* @__PURE__ */ new Set()
+  let at = thrown
+  for (let depth = 0; at !== void 0 && at !== null && depth < 16 && !visited.has(at); depth++) {
+    visited.add(at)
+    lines.push(textOf(at))
+    at = property$1(at, 'cause')
+  }
+  return lines.filter(Boolean).join('\n[cause] ')
+}
+/** `value`'s property `key`, or nothing when reading it throws. */
+function property$1(value, key) {
+  try {
+    return typeof value === 'object' && value !== null ? Reflect.get(value, key) : void 0
+  } catch {
+    return
+  }
+}
+/** What one thrown value says for the log: its stack, else its message, else its text. */
+function textOf(value) {
+  const stack = property$1(value, 'stack')
+  if (typeof stack === 'string' && stack) return stack
+  const message = property$1(value, 'message')
+  if (typeof message === 'string' && message) return message
+  try {
+    return String(value)
+  } catch {
+    return ''
+  }
+}
 // src/extractor/errors.ts
 /** Whether `thrown` is an error, made in this realm or another, such as a `node:vm` context's. */
 const isError = thrown => isNativeError(thrown) || thrown instanceof Error
@@ -590,6 +639,33 @@ function toolFailure(thrown) {
   if (typeof signal === 'string' && Object.hasOwn(constants.signals, signal)) return `${A_COMMAND} was stopped by ${signal}`
   return `${A_COMMAND} failed`
 }
+// src/extractor/shared.ts
+/** Where every copy of the SDK finds the process's shared state. */
+const SHARED = Symbol.for('githubnext.projections.extractor.shared')
+/** Whether `value` is the shared state, as another copy of the SDK made it. */
+const isShared = value =>
+  typeof value === 'object' &&
+  value !== null &&
+  'stdout' in value &&
+  'summaries' in value &&
+  (value.summaries === 'sdk' || value.summaries === 'messages')
+/** The process's shared state: another copy's, or a new one. */
+function sharedState() {
+  const found = Reflect.get(globalThis, SHARED)
+  if (isShared(found)) return found
+  const made = {
+    stdout: void 0,
+    summaries: 'sdk',
+  }
+  Object.defineProperty(globalThis, SHARED, {
+    value: made,
+    enumerable: false,
+    writable: false,
+    configurable: false,
+  })
+  return made
+}
+const shared = sharedState()
 // src/extractor/stage-failure.ts
 /** The registry's key on `globalThis`. */
 const REGISTRY = Symbol.for('githubnext.projections.extractor.stageFailures')
@@ -677,11 +753,10 @@ function typeOf(thrown) {
     return 'Error'
   }
 }
-let summaries = 'sdk'
 /** Makes a failure report's summary share what `chosen` says ({@link Summaries}): call it before reading the request. */
 function setSummaries(chosen) {
   if (!['sdk', 'messages'].includes(chosen)) throw new TypeError(`Summaries are 'sdk' or 'messages', not ${JSON.stringify(chosen)}`)
-  summaries = chosen
+  shared.summaries = chosen
 }
 /**
  * What a thrown value says, for `'messages'` summaries: an error's message, a string itself, a number or the like as
@@ -712,7 +787,7 @@ function ownWords(message, cause) {
  * wrote, or a secret, and the summary is shared beyond the run's log, which keeps the whole error and which the runner's
  * summary points to. Report a reason you want shared with `fail`.
  */
-function failureSummary(error, chosen = summaries) {
+function failureSummary(error, chosen = shared.summaries) {
   const stages = []
   const said = []
   let type
@@ -835,24 +910,6 @@ function warn(warning) {
 }
 /** The warnings reported so far, for `result()`. */
 const warnings = () => reported
-/** Where every copy of this module in the process finds whether stdout holds its one document. */
-const STDOUT = Symbol.for('githubnext.projections.extractor.stdout')
-/** Whether `value` is the process's stdout state, as another copy of this module made it. */
-const isStdout = value => typeof value === 'object' && value !== null && 'taken' in value && typeof value.taken === 'boolean'
-/** The process's stdout state: another copy of this module's (the CLI's embedded one, an installed library's), or a new one. */
-function stdoutState() {
-  const found = Reflect.get(globalThis, STDOUT)
-  if (isStdout(found)) return found
-  const made = {taken: false}
-  Object.defineProperty(globalThis, STDOUT, {
-    value: made,
-    enumerable: false,
-    writable: false,
-    configurable: false,
-  })
-  return made
-}
-const stdout = stdoutState()
 /**
  * Ends the extractor because it failed for `summary`, the first error it found being `first` (a string is one without
  * a location): writes the failure report to stdout, with the warnings reported so far, and the failure to stderr, and
@@ -875,9 +932,9 @@ function fail(summary, first) {
     },
     ...(reported.length ? {warnings: reported} : {}),
   }
-  if (!stdout.taken) {
+  if (shared.stdout === void 0) {
     writeAll(1, reportJson(report))
-    stdout.taken = true
+    shared.stdout = 'failure'
   }
   const stop = /[.!?:]$/u.test(summary) ? '' : '.'
   writeAll(2, `error: ${located ? `${summary}${stop} First: ${diagnosticText(located)}` : summary}\n`)
@@ -891,27 +948,14 @@ function reportJson(report) {
   return JSON.stringify(report, (_key, value) => (typeof value === 'string' ? value.replace(LONE_SURROGATE, '�') : value))
 }
 /** Whether stdout holds its one document: the extraction, or a failure report. */
-const stdoutTaken = () => stdout.taken
+const stdoutTaken = () => shared.stdout !== void 0
+/** Whether stdout holds the extraction, which any copy of the SDK wrote. */
+const extractionWritten = () => shared.stdout === 'extraction'
 /** Records that `result()` wrote the extraction. */
 function wroteExtraction() {
-  stdout.taken = true
+  shared.stdout = 'extraction'
 }
 let reporting = false
-/**
- * A thrown value as the log shows it, or nothing when showing it throws: whole, every cause however deep and every
- * string however long, so a URL isn't cut before the `@host` the runner's redaction needs to find its password.
- */
-function shown(thrown) {
-  try {
-    return inspect(thrown, {
-      depth: Infinity,
-      maxArrayLength: Infinity,
-      maxStringLength: Infinity,
-    })
-  } catch {
-    return ''
-  }
-}
 /** Whether an uncaught error is ending the run: the first one's report stands. */
 let ending = false
 /**
@@ -924,11 +968,14 @@ function reportFailures() {
   if (reporting) return
   reporting = true
   const end = error => {
-    if (ending) return
+    if (ending) {
+      process.removeAllListeners('exit')
+      process.exit(1)
+    }
     ending = true
     process.exitCode = 1
     const summary = failureSummary(error)
-    if (!stdout.taken) {
+    if (shared.stdout === void 0) {
       writeAll(
         1,
         reportJson({
@@ -937,7 +984,7 @@ function reportFailures() {
           ...(reported.length ? {warnings: reported} : {}),
         }),
       )
-      stdout.taken = true
+      shared.stdout = 'failure'
     }
     writeAll(2, `error: ${summary}\n${shown(error)}\n`)
     process.stdout.write('', () => process.exit(1))
@@ -1096,7 +1143,7 @@ let written = false
  * JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
  */
 function result(fields = {}) {
-  if (written) throw new Error(say('resultWrittenTwice', {function: 'result()'}))
+  if (written || extractionWritten()) throw new Error(say('resultWrittenTwice', {function: 'result()'}))
   const document = extraction(fields)
   const lists = /* @__PURE__ */ new Set([document.entities, document.relationships])
   const warned = warnings()

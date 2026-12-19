@@ -147,7 +147,7 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
   if (options.target === SDK_CONFORMANCE) {
     // The extractor SDKs' shared conformance suite: one runner, a driver per SDK (.sdks/).
     // The runner's own tests first, then the runner.
-    const tests = ['node', '--test', 'tools/scripts/sdk-conformance/ratchet.test.mjs']
+    const tests = ['node', '--test', 'tools/scripts/sdk-conformance/ratchet.test.mjs', 'tools/scripts/sdk-conformance/filter.test.mjs']
     const argv = ['node', 'tools/scripts/sdk-conformance.mjs', ...(filter === undefined ? [] : ['--filter', filter])]
     return {
       runs: [

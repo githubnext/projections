@@ -2,6 +2,7 @@
 // boxes around them that scroll or clip their overflow.
 import {visible, visuallyHidden} from './paint.js'
 import {wholeInView, noneInView} from '../constants.js'
+import {labelRuns} from './names.js'
 import {endsInEllipsis, scrolls, scaleOf} from './ellipsis.js'
 
 /** Whether a part, or anything around it up to `element`, is shown only to assistive technology (`sr-only`). */
@@ -76,12 +77,21 @@ function ownText(node: Node, element: Element, parts: readonly Element[]): node 
 }
 
 /**
- * The text that names an entity: every painted run of the label its first painted run of text is in (a table row's
- * heading, a card's title, or text of the entity's own), outside its status parts and nested entities, so a name broken
- * into segments (`BreakableText`) is measured whole. A tooltip (`<title>`) or text only for assistive technology isn't
- * painted.
+ * The text that names an entity. Given its labels (`labels`, as the extraction writes them), the runs of its own
+ * painted text that draw one (`labelRuns`): a graph card's title, not the kind caption drawn above it, which a card cut
+ * at a canvas's edge may show whole. Else, or when none does, every painted run of the label its first painted run of
+ * text is in (a table row's heading, a card's title, or text of the entity's own). Either way outside its status parts
+ * and nested entities, so a name broken into segments (`BreakableText`) is measured whole. A tooltip (`<title>`) or
+ * text only for assistive technology isn't painted.
  */
-function nameOf(element: Element, parts: readonly Element[]): Text[] {
+function nameOf(element: Element, parts: readonly Element[], labels: readonly string[]): Text[] {
+  if (labels.length) {
+    const own: Text[] = []
+    const all = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    for (let node = all.nextNode(); node; node = all.nextNode()) if (ownText(node, element, parts)) own.push(node)
+    const named = labelRuns(own, labels)
+    if (named.length) return named
+  }
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
   let first: Text | undefined
   for (let node = walker.nextNode(); node && !first; node = walker.nextNode()) if (ownText(node, element, parts)) first = node
@@ -96,11 +106,11 @@ function nameOf(element: Element, parts: readonly Element[]): Text[] {
 }
 
 /**
- * An entity's status texts drawn out of view while its name is wholly in view: a row whose status column was pushed past
- * the edge of the box that scrolls it. An item only partly in view (a card at a canvas's edge) is the reader's to scroll.
+ * An entity's status texts drawn out of view while its name (`nameOf`, by its `labels`) is wholly in view: a row whose
+ * status column was pushed past the edge of the box that scrolls it. An item only partly in view (a card at a canvas's edge) is the reader's to scroll.
  */
-export function outOfViewStatus(element: Element, parts: readonly Element[]): string[] {
-  const name = parts.length ? nameOf(element, parts) : []
+export function outOfViewStatus(element: Element, parts: readonly Element[], labels: readonly string[] = []): string[] {
+  const name = parts.length ? nameOf(element, parts, labels) : []
   if (!name.length || name.some(run => textShown(run) < wholeInView)) return []
   return parts.flatMap(hiddenWords)
 }

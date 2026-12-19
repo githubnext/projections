@@ -54,6 +54,9 @@ const exportsHtml = environment.INPUT_HTML === 'true'
 // With apng, each changed projection's playback too, as animated PNGs beside its images; a CLI from before --apng
 // turns it off for the rest of the run.
 let animates = environment.INPUT_APNG === 'true'
+// Testing the recording itself: fewer frames a second than the CLI's default, so a test records a real animated PNG
+// without recording every frame of a long playback.
+const testFps = environment.PROJECTIONS_TEST_APNG_FPS ? ['--fps', environment.PROJECTIONS_TEST_APNG_FPS] : []
 // With pr-artifacts, each drawn projection's page for the pull request's Artifacts tab, in the comparison itself, for the
 // artifact command to publish.
 const exportsPrArtifacts = environment.INPUT_PR_ARTIFACTS === 'true'
@@ -272,7 +275,7 @@ for (const id of ids) {
     if (images.length) projection.images = images
     if (text && projection.status === 'changed') projection.text = changeList(text).slice(0, maxChangeText)
     if (animates) {
-      const recorded = await animateProjection(out, projection, (options, limits) => show(drawing, options, limits), {
+      const recorded = await animateProjection(out, projection, (options, limits) => show(drawing, [...options, ...testFps], limits), {
         maxWidth,
         notes,
         failure,

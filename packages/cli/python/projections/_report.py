@@ -117,6 +117,31 @@ _WHITE_SPACE = frozenset(
 _extracted = []
 
 
+# What a failure report's summary shares: `"sdk"` or `"messages"` (`set_summaries`).
+_SUMMARIES = ["sdk"]
+
+
+def set_summaries(summaries):
+    """Makes a failure report's summary share what `summaries` says, of an exception the extractor doesn't report with
+    `fail()` (.decisions/0034-failure-summaries-are-the-sdks-words.md): `"sdk"`, only the SDK's words (the default), or
+    `"messages"`, the exception's message, then its causes' (`raise … from …`), outermost first, a failed subprocess still
+    said only in the SDK's words. With `"messages"` the messages are shared beyond the run's log (a pull request comment,
+    a CI artifact): you are responsible for none of them holding a subprocess's output or a secret. Either way the
+    traceback goes to stderr. Call it before reading the request."""
+    if summaries not in ("sdk", "messages"):
+        raise ValueError(f"Summaries are 'sdk' or 'messages', not {summaries!r}")
+    _SUMMARIES[0] = summaries
+
+
+def _message_of(error):
+    """`error`'s message, for `"messages"` summaries; nothing when it can't be had, as a `__str__` that raises."""
+    try:
+        said = str(error)
+        return said.strip() if type(said) is str else ""
+    except BaseException:  # noqa: BLE001 - a message that can't be had says nothing
+        return ""
+
+
 def _type_of(error):
     """The class `error` is (`RuntimeError`), as a failure's summary may say it: a name, never text; `None` when its
     class has none, asked of its type, never its own `__class__`."""
@@ -134,6 +159,7 @@ def _failure_summary(error):
     what a subprocess was given or wrote, or a secret, and the summary is shared beyond the run's log, which keeps the
     whole error and which the runner's summary points to. Report a reason you want shared with `fail()`."""
     visited = set()
+    messages = []
     at = error
     for _ in range(_MAX_CAUSES):
         if at is None or id(at) in visited:
@@ -142,13 +168,30 @@ def _failure_summary(error):
         said = _tool_failure(at)
         if said:
             return _bounded(said)
+        message = _message_of(at)
+        if message and message not in messages:
+            messages.append(message)
         try:
             at = at.__cause__ if at.__cause__ is not None or at.__suppress_context__ else at.__context__
         except BaseException:  # noqa: BLE001 - a chain that can't be read ends here
             break
+    if _SUMMARIES[0] == "messages":
+        return _bounded(": ".join(_own_words(messages))) if messages else _say("extractor_failed")
     kind = _type_of(error)
     failed = _say("extractor_failed")
     return f"{failed} with {kind}" if kind else failed
+
+
+def _own_words(messages):
+    """`messages`, outermost first, each without the next's when it repeats it after `: `: the chain says it next."""
+    own = []
+    for index, message in enumerate(messages):
+        said = messages[index + 1] if index + 1 < len(messages) else ""
+        if said and message.endswith(f": {said}"):
+            message = message[: -len(f": {said}")].rstrip()
+        if message:
+            own.append(message)
+    return own
 
 
 def _bounded(text):

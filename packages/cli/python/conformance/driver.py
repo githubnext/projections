@@ -148,6 +148,8 @@ def _wrapped(case):
 def _failing(case):
     import projections
 
+    if "summaries" in case:
+        projections.set_summaries(case["summaries"])
     projections.request.root  # noqa: B018 - reading the request is the point
     for warning in case.get("warnings", []):
         projections.warn(warning)

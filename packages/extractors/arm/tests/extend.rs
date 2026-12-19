@@ -121,7 +121,7 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("graph", [vaults()])).unwrap_err().to_string();
     assert!(
-        error.contains("a stage after `graph`") && error.contains("what-if, resources, containment, references, dependencies"),
+        error.contains("a stage after `graph`") && error.contains("azure-what-if/what-if, azure-what-if/resources, azure-what-if/containment, azure-what-if/references, azure-what-if/dependencies"),
         "{error}"
     );
 }
@@ -134,7 +134,10 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = extract(
         &cx,
         defaults()
-            .before("what-if", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "azure-what-if/what-if",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("graph", [vaults()]),
     )
     .unwrap_err()

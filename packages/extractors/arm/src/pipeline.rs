@@ -5,15 +5,15 @@ use crate::Database;
 use projections_extractor_sdk::pipeline;
 
 /// Reads the what-if result and the compiled template (`inputs.whatIfJsonPath`, or `az` with trust).
-pub const STAGE_WHAT_IF: &str = "what-if";
+pub const STAGE_WHAT_IF: &str = "azure-what-if/what-if";
 /// Lists the resources the deployment leaves, each with its change and safe values, and those it deletes.
-pub const STAGE_RESOURCES: &str = "resources";
+pub const STAGE_RESOURCES: &str = "azure-what-if/resources";
 /// Draws each resource inside its nearest listed ancestor, else its resource group.
-pub const STAGE_CONTAINMENT: &str = "containment";
+pub const STAGE_CONTAINMENT: &str = "azure-what-if/containment";
 /// Finds the references between resources from the resource IDs in their payloads.
-pub const STAGE_REFERENCES: &str = "references";
+pub const STAGE_REFERENCES: &str = "azure-what-if/references";
 /// Marks the references the compiled template's `dependsOn` declares, and adds the dependencies it declares alone.
-pub const STAGE_DEPENDENCIES: &str = "dependencies";
+pub const STAGE_DEPENDENCIES: &str = "azure-what-if/dependencies";
 
 /// The family of [`Database`]s, whatever context they borrow.
 pub enum Databases {}

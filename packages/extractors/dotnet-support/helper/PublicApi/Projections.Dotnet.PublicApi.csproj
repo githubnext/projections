@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The public API reader, the helper's only Roslyn code. The helper (../Projections.Dotnet.csproj)
+       loads it for dotnet-public-api alone, so dotnet-di and efcore-schema never load an assembly
+       whose types reference Roslyn. Its types use the helper's internals, and scripts/publish.mjs
+       publishes its one assembly beside the helper's. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Projections.Dotnet</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <DebugType>embedded</DebugType>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Projections.Dotnet.csproj" Private="false" />
+    <!-- Compile-time reference assemblies only: nothing from these packages ships. At
+         extraction time Roslyn is loaded from the SDK that built the project
+         ($(RoslynTargetsPath)/bincore). 4.8 is the Roslyn of the oldest supported SDK
+         (8.0.100); newer SDK compilers satisfy this reference. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Common" Version="4.8.0" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

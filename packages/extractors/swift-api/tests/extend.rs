@@ -110,7 +110,7 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("symbols", [underscored()])).unwrap_err().to_string();
     assert!(
-        error.contains("a stage after `symbols`") && error.contains("graphs, declarations"),
+        error.contains("a stage after `symbols`") && error.contains("swift-public-api/graphs, swift-public-api/declarations"),
         "{error}"
     );
 }
@@ -123,7 +123,10 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = extract(
         &cx,
         defaults()
-            .before("graphs", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "swift-public-api/graphs",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("symbols", [underscored()]),
     )
     .unwrap_err()

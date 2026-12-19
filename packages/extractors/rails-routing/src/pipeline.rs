@@ -5,11 +5,11 @@ use crate::extract::Routing;
 use projections_extractor_sdk::pipeline;
 
 /// Finds each application's routes file and reads it, its inflections and whether it is API-only.
-pub const STAGE_FILES: &str = "files";
+pub const STAGE_FILES: &str = "rails-routes/files";
 /// Evaluates each routes file with the routing DSL ([`Routing::dsl`]).
-pub const STAGE_EVALUATE: &str = "evaluate";
+pub const STAGE_EVALUATE: &str = "rails-routes/evaluate";
 /// Draws each application's constrained scopes, routes and unresolved declarations as entities.
-pub const STAGE_ENTITIES: &str = "entities";
+pub const STAGE_ENTITIES: &str = "rails-routes/entities";
 
 /// The family of [`Routing`]s, whatever context they borrow.
 pub enum Routings {}

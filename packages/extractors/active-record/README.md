@@ -69,11 +69,11 @@ context (`cx`), the schema files' `sources`, the `inflections` (and the
 initializer they came from), the `dsl`, the `schemas` read, and the `entities`,
 `relationships` and more `metadata`. `defaults()` is, in order:
 
-| Stage      | What it does                                                                                            |
-| ---------- | ------------------------------------------------------------------------------------------------------- |
-| `files`    | Finds the schema files (`inputs.schema`, `inputs.schemas`, or the application's) and its inflections.   |
-| `schemas`  | Reads each file's declarations, `db/schema.rb`'s with `Database::dsl`.                                  |
-| `entities` | Draws each table and view, its columns, keys and indexes, the foreign keys between them, and the enums. |
+| Stage                   | What it does                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------- |
+| `rails-schema/files`    | Finds the schema files (`inputs.schema`, `inputs.schemas`, or the application's) and its inflections.   |
+| `rails-schema/schemas`  | Reads each file's declarations, `db/schema.rb`'s with `Database::dsl`.                                  |
+| `rails-schema/entities` | Draws each table and view, its columns, keys and indexes, the foreign keys between them, and the enums. |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

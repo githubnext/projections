@@ -6,13 +6,13 @@ use crate::Database;
 use projections_extractor_sdk::pipeline;
 
 /// Reads the options, finds the apps and reads their migration modules.
-pub const STAGE_FILES: &str = "files";
+pub const STAGE_FILES: &str = "django-migrations/files";
 /// Parses the migrations and orders them by their dependencies.
-pub const STAGE_MIGRATIONS: &str = "migrations";
+pub const STAGE_MIGRATIONS: &str = "django-migrations/migrations";
 /// Replays the migrations' operations into the state they build.
-pub const STAGE_STATE: &str = "state";
+pub const STAGE_STATE: &str = "django-migrations/state";
 /// Draws each table, its columns, keys, indexes and constraints, and the keys between them, as entities.
-pub const STAGE_ENTITIES: &str = "entities";
+pub const STAGE_ENTITIES: &str = "django-migrations/entities";
 
 /// The family of [`Database`]s, whatever context they borrow.
 pub enum Databases {}

@@ -113,7 +113,7 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("a stage before `services`") && error.contains("namespaces, networking, workloads, scaling, access"),
+        error.contains("a stage before `services`") && error.contains("kubernetes-resources/namespaces, kubernetes-resources/networking, kubernetes-resources/workloads, kubernetes-resources/scaling, kubernetes-resources/access"),
         "{error}"
     );
 

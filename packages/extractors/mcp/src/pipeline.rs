@@ -6,11 +6,11 @@ use crate::Results;
 use projections_extractor_sdk::pipeline;
 
 /// Reads how the definition starts the server ([`Results::launch`]).
-pub const STAGE_LAUNCH: &str = "launch";
+pub const STAGE_LAUNCH: &str = "mcp-server/launch";
 /// Starts the server, once trusted, and lists its surface over stdio ([`Results::surface`]).
-pub const STAGE_LIST: &str = "list";
+pub const STAGE_LIST: &str = "mcp-server/list";
 /// Draws a declaration for each tool, resource, resource template and prompt ([`Results::entities`]).
-pub const STAGE_ENTITIES: &str = "entities";
+pub const STAGE_ENTITIES: &str = "mcp-server/entities";
 
 /// The family of [`Results`], whatever context they borrow.
 pub enum Servers {}

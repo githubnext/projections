@@ -63,12 +63,12 @@ the `entities`, `relationships`, `unresolved` dependencies and `limitations` it
 draws. `add_entity`, `link` and `entity` add and change items as the built-in
 draws them. `defaults()` is, in order:
 
-| Stage         | What it does                                                                                                     |
-| ------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `packages`    | Reads the root package's manifest and, breadth first, each local package it depends on, as `mode` says.          |
-| `pins`        | Reads the versions the root package's `Package.resolved` pins, when the revision has one.                        |
-| `graph`       | Draws each package's targets and products, what each target depends on and the external packages they come from. |
-| `limitations` | Names the version-specific manifests a static read left out.                                                     |
+| Stage                                    | What it does                                                                                                     |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `swift-package-dependencies/packages`    | Reads the root package's manifest and, breadth first, each local package it depends on, as `mode` says.          |
+| `swift-package-dependencies/pins`        | Reads the versions the root package's `Package.resolved` pins, when the revision has one.                        |
+| `swift-package-dependencies/graph`       | Draws each package's targets and products, what each target depends on and the external packages they come from. |
+| `swift-package-dependencies/limitations` | Names the version-specific manifests a static read left out.                                                     |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

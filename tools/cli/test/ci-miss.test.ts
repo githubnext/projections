@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import test from 'node:test'
-import {misses} from '../src/lib/ci-miss.ts'
+import {misses, savedPlan} from '../src/lib/ci-miss.ts'
 
 const plan = {
   gated: ['public-product', 'windows', 'mutants-diff', 'browser', 'browser-macos'],
@@ -50,4 +50,16 @@ test('the miss detector runs on pushes to main after every other job, and never 
   const ok = /^ {2}ci-ok:\n[\s\S]*?needs:\n((?: {6}- [\w-]+\n)+)/mu.exec(workflow)?.[1] ?? ''
   const needs = (block: string) => [...block.matchAll(/^ {6}- ([\w-]+)$/gmu)].map(match => match[1])
   assert.deepEqual(needs(job), needs(ok))
+})
+
+test("the macOS shards' one build is gated, and ran whenever a shard did", () => {
+  const saved = (checks: string[]) => savedPlan({plan: {jobs: {windows: true}}, checks: checks.map(check => ({check}))})
+  const parent = {'browser-macos-build': 'success'}
+  const withShards = saved(['browser-macos (packages/renderers/harness, webkit-desktop, 1/7)'])
+  const without = saved(['windows'])
+  assert.ok(without.gated.includes('browser-macos-build'))
+  assert.deepEqual(misses({failed: ['browser-macos-build'], plan: withShards, parent}), [
+    {job: 'browser-macos-build', verdict: 'ran on the pull request'},
+  ])
+  assert.deepEqual(misses({failed: ['browser-macos-build'], plan: without, parent}), [{job: 'browser-macos-build', verdict: 'likely miss'}])
 })

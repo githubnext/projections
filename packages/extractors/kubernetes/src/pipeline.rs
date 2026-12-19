@@ -5,15 +5,15 @@ use crate::references;
 use projections_extractor_sdk::pipeline;
 
 /// Puts each namespace around the objects in it.
-pub const STAGE_NAMESPACES: &str = "namespaces";
+pub const STAGE_NAMESPACES: &str = "kubernetes-resources/namespaces";
 /// Refers each Ingress to its Services and Secrets, and each Service to the workloads it selects.
-pub const STAGE_NETWORKING: &str = "networking";
+pub const STAGE_NETWORKING: &str = "kubernetes-resources/networking";
 /// Refers each workload to the ConfigMaps, Secrets, volume claims and ServiceAccount its pods run with.
-pub const STAGE_WORKLOADS: &str = "workloads";
+pub const STAGE_WORKLOADS: &str = "kubernetes-resources/workloads";
 /// Refers each HorizontalPodAutoscaler to what it scales.
-pub const STAGE_SCALING: &str = "scaling";
+pub const STAGE_SCALING: &str = "kubernetes-resources/scaling";
 /// Refers each role binding to its role and ServiceAccounts.
-pub const STAGE_ACCESS: &str = "access";
+pub const STAGE_ACCESS: &str = "kubernetes-resources/access";
 
 /// One named step of a composition.
 pub type Stage = pipeline::Stage<pipeline::Plain<Cluster>>;

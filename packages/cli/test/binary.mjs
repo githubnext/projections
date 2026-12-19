@@ -387,6 +387,7 @@ try {
     assert.doesNotMatch(signatures, /Hidden/u)
     const helper = path.join(await cached(), 'dotnet')
     assert.deepEqual((await readdir(helper)).toSorted(), [
+      'Projections.Dotnet.PublicApi.dll',
       'Projections.Dotnet.deps.json',
       'Projections.Dotnet.dll',
       'Projections.Dotnet.runtimeconfig.json',

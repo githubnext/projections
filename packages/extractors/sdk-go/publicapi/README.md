@@ -52,12 +52,12 @@ A `Stage` is a named step that adds declarations to the `API` they share (`Add`,
 `Declaration`, `Declarations`, `Packages`, `Remove`, `Evidence`, and `Metadata`
 for the extraction's). `Default(options)` is, in order:
 
-| Stage          | What it adds                                                                                                                  |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `packages`     | Each package the API covers: `Packages(Importable)`, the matched packages other modules can import.                           |
-| `declarations` | Each exported package-level constant, variable, function and type of those packages, with its contract facts.                 |
-| `methods`      | Each exported method of their named types: an interface's methods, or the type's pointer method set with the receiver needed. |
-| `fields`       | Each exported field a selector reaches on their structs, promoted ones included.                                              |
+| Stage                        | What it adds                                                                                                                  |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `go-public-api/packages`     | Each package the API covers: `Packages(Importable)`, the matched packages other modules can import.                           |
+| `go-public-api/declarations` | Each exported package-level constant, variable, function and type of those packages, with its contract facts.                 |
+| `go-public-api/methods`      | Each exported method of their named types: an interface's methods, or the type's pointer method set with the receiver needed. |
+| `go-public-api/fields`       | Each exported field a selector reaches on their structs, promoted ones included.                                              |
 
 Compose with `Before`, `After`, `Replace` and `Without`, by stage name. A
 composition that names a stage it doesn't have, or a stage that fails or panics,

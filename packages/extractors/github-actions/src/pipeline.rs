@@ -5,11 +5,11 @@ use crate::Workflow;
 use projections_extractor_sdk::pipeline;
 
 /// Reads `inputs.workflowPath`, parses the workflow and reads what starts it.
-pub const STAGE_WORKFLOW: &str = "workflow";
+pub const STAGE_WORKFLOW: &str = "github-actions-jobs/workflow";
 /// Reads each job: its `needs`, checked against the jobs declared and for cycles, its label and its details.
-pub const STAGE_JOBS: &str = "jobs";
+pub const STAGE_JOBS: &str = "github-actions-jobs/jobs";
 /// Draws the trigger and the jobs as entities, and the `triggers` and `precedes` relationships between them.
-pub const STAGE_GRAPH: &str = "graph";
+pub const STAGE_GRAPH: &str = "github-actions-jobs/graph";
 
 /// The family of [`Workflow`]s, whatever context they borrow.
 pub enum Workflows {}

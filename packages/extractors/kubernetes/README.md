@@ -40,13 +40,13 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 A `Stage` is a named step over the `Cluster` stages share, whose `resources` are
 read from the manifests first. `defaults()` is, in order:
 
-| Stage        | What it adds                                                                                                   |
-| ------------ | -------------------------------------------------------------------------------------------------------------- |
-| `namespaces` | Each namespace as a boundary around its objects, declared or not.                                              |
-| `networking` | References from an Ingress to its Services and TLS Secrets, and from a Service to the workloads it selects.    |
-| `workloads`  | References from a workload to the ConfigMaps, Secrets, volume claims and ServiceAccount its pods run with.     |
-| `scaling`    | References from a HorizontalPodAutoscaler to what it scales.                                                   |
-| `access`     | References from a RoleBinding or ClusterRoleBinding to its role and the ServiceAccounts it grants the role to. |
+| Stage                             | What it adds                                                                                                   |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `kubernetes-resources/namespaces` | Each namespace as a boundary around its objects, declared or not.                                              |
+| `kubernetes-resources/networking` | References from an Ingress to its Services and TLS Secrets, and from a Service to the workloads it selects.    |
+| `kubernetes-resources/workloads`  | References from a workload to the ConfigMaps, Secrets, volume claims and ServiceAccount its pods run with.     |
+| `kubernetes-resources/scaling`    | References from a HorizontalPodAutoscaler to what it scales.                                                   |
+| `kubernetes-resources/access`     | References from a RoleBinding or ClusterRoleBinding to its role and the ServiceAccounts it grants the role to. |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

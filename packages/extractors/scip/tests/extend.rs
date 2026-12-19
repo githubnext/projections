@@ -165,7 +165,7 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let cx = testing::context(scratch.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().before("files", [generated()])).unwrap_err().to_string();
     assert!(
-        error.contains("a stage before `files`") && error.contains("index, documents, definitions, references, graph"),
+        error.contains("a stage before `files`") && error.contains("scip-file-references/index, scip-file-references/documents, scip-file-references/definitions, scip-file-references/references, scip-file-references/graph"),
         "{error}"
     );
 }
@@ -178,7 +178,10 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = extract(
         &cx,
         defaults()
-            .before("index", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "scip-file-references/index",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .before("files", [generated()]),
     )
     .unwrap_err()

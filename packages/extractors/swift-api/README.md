@@ -59,10 +59,10 @@ context (`cx`), the symbol `graphs`, the `modules` whose declarations are the
 API, the `sources`, and the `entities`, `relationships` and more `metadata`.
 `defaults()` is, in order:
 
-| Stage          | What it does                                                                                                          |
-| -------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `graphs`       | Reads `inputs.symbolGraphPath`'s graphs, or runs `swift package dump-symbol-graph` (with trust); chooses the modules. |
-| `declarations` | Converts the modules' public symbols into declarations with their contract facts.                                     |
+| Stage                           | What it does                                                                                                          |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `swift-public-api/graphs`       | Reads `inputs.symbolGraphPath`'s graphs, or runs `swift package dump-symbol-graph` (with trust); chooses the modules. |
+| `swift-public-api/declarations` | Converts the modules' public symbols into declarations with their contract facts.                                     |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

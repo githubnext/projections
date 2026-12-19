@@ -173,7 +173,8 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let cx = testing::context(scratch.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("graph", [flags()])).unwrap_err().to_string();
     assert!(
-        error.contains("a stage after `graph`") && error.contains("tables, uses, dependencies"),
+        error.contains("a stage after `graph`")
+            && error.contains("openrewrite-data-tables/tables, openrewrite-data-tables/uses, openrewrite-data-tables/dependencies"),
         "{error}"
     );
 }
@@ -186,7 +187,10 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = extract(
         &cx,
         defaults()
-            .before("tables", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "openrewrite-data-tables/tables",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("graph", [flags()]),
     )
     .unwrap_err()

@@ -338,6 +338,11 @@ export const rgbChannels = 3
 
 /** A name this much in view shows whole: a hundredth less allows for edges that fall between pixels. */
 export const wholeInView = 0.99
+/**
+ * The least share of an item's label (its letters) a run of its painted text must draw to be its name (`status-text`):
+ * a title cut short in an ellipsis keeps most of it; a word the label happens to share (`title` of `a card title`) doesn't.
+ */
+export const nameCoverage = 0.5
 /** A status this little in view shows none of itself: a hundredth allows for an edge pixel's antialiasing. */
 export const noneInView = 0.01
 

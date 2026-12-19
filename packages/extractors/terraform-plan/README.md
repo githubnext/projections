@@ -48,10 +48,10 @@ A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the plan or state `document`, and the `entities`,
 `relationships` and `metadata`. `defaults()` is, in order:
 
-| Stage   | What it does                                                                                                |
-| ------- | ----------------------------------------------------------------------------------------------------------- |
-| `plan`  | Reads `inputs.planJsonPath`'s document, or runs Terraform with trust; a revision without the plan has none. |
-| `graph` | Draws each resource after apply, its module and the references between them.                                |
+| Stage                            | What it does                                                                                                |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `terraform-infrastructure/plan`  | Reads `inputs.planJsonPath`'s document, or runs Terraform with trust; a revision without the plan has none. |
+| `terraform-infrastructure/graph` | Draws each resource after apply, its module and the references between them.                                |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

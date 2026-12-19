@@ -67,11 +67,11 @@ context (`cx`), the drawing `options`, whether the tables are `present`, the
 `tables` read, the CSV files `ignored` and every other CSV file `beside` them,
 the `graph`, and more `metadata`. `defaults()` is, in order:
 
-| Stage          | What it does                                                                                          |
-| -------------- | ----------------------------------------------------------------------------------------------------- |
-| `tables`       | Finds the tables and reads the ones the built-in knows; the other CSV files beside them are `beside`. |
-| `uses`         | Draws each source file's uses of packages (or types), inside its build module.                        |
-| `dependencies` | Draws each build project's dependencies, inside the module `inputs.projects` or its name places it.   |
+| Stage                                  | What it does                                                                                          |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `openrewrite-data-tables/tables`       | Finds the tables and reads the ones the built-in knows; the other CSV files beside them are `beside`. |
+| `openrewrite-data-tables/uses`         | Draws each source file's uses of packages (or types), inside its build module.                        |
+| `openrewrite-data-tables/dependencies` | Draws each build project's dependencies, inside the module `inputs.projects` or its name places it.   |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

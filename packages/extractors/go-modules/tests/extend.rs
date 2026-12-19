@@ -107,7 +107,8 @@ fn a_teams_conventions_compose_on_the_built_in() {
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let error = collect(defaults().after("lockfile", [ours()])).unwrap_err().to_string();
     assert!(
-        error.contains("a stage after `lockfile`") && error.contains("manifest, requirements, graph"),
+        error.contains("a stage after `lockfile`")
+            && error.contains("go-dependencies/manifest, go-dependencies/requirements, go-dependencies/graph"),
         "{error}"
     );
 }
@@ -116,7 +117,10 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
         defaults()
-            .before("manifest", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "go-dependencies/manifest",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("lockfile", [ours()]),
     )
     .unwrap_err()

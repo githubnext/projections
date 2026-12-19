@@ -6,15 +6,15 @@ use crate::Database;
 use projections_extractor_sdk::pipeline;
 
 /// Finds the schema files and reads them.
-pub const STAGE_FILES: &str = "files";
+pub const STAGE_FILES: &str = "prisma-schema/files";
 /// Parses each schema file into its blocks, with their documentation comments.
-pub const STAGE_PARSE: &str = "parse";
+pub const STAGE_PARSE: &str = "prisma-schema/parse";
 /// Resolves the files' blocks into one validated data model.
-pub const STAGE_RESOLVE: &str = "resolve";
+pub const STAGE_RESOLVE: &str = "prisma-schema/resolve";
 /// Draws each table and view, its columns, keys and indexes, the relations between them and the enums, as entities.
-pub const STAGE_ENTITIES: &str = "entities";
+pub const STAGE_ENTITIES: &str = "prisma-schema/entities";
 /// Draws the definition's conventions (`inputs.conventions`) on the entities: nothing without them.
-pub const STAGE_CONVENTIONS: &str = "conventions";
+pub const STAGE_CONVENTIONS: &str = "prisma-schema/conventions";
 
 /// The family of [`Database`]s, whatever context they borrow.
 pub enum Databases {}

@@ -6,11 +6,11 @@ use crate::Database;
 use projections_extractor_sdk::pipeline;
 
 /// Finds the schema files and the application's inflections, and reads them.
-pub const STAGE_FILES: &str = "files";
+pub const STAGE_FILES: &str = "rails-schema/files";
 /// Reads each schema file's declarations, `db/schema.rb`'s with the schema DSL.
-pub const STAGE_SCHEMAS: &str = "schemas";
+pub const STAGE_SCHEMAS: &str = "rails-schema/schemas";
 /// Draws each table and view, its columns, keys and indexes, the foreign keys between them and the enums, as entities.
-pub const STAGE_ENTITIES: &str = "entities";
+pub const STAGE_ENTITIES: &str = "rails-schema/entities";
 
 /// The family of [`Database`]s, whatever context they borrow.
 pub enum Databases {}

@@ -67,13 +67,13 @@ context (`cx`), the schema files' `sources`, their parsed `files`, the resolved
 conventions' hooks share and the entities as `drawn` before them, which those
 hooks see. `defaults()` is, in order:
 
-| Stage         | What it does                                                                                       |
-| ------------- | -------------------------------------------------------------------------------------------------- |
-| `files`       | Finds the schema files (`inputs.schema`, `inputs.schemas` or every `.prisma` file) and reads them. |
-| `parse`       | Parses each file into its blocks, with their documentation comments.                               |
-| `resolve`     | Resolves the blocks into one validated data model.                                                 |
-| `entities`    | Draws each table and view, its columns, keys and indexes, the relations, and the enums.            |
-| `conventions` | Draws the definition's `inputs.conventions` on the entities; nothing without them.                 |
+| Stage                       | What it does                                                                                       |
+| --------------------------- | -------------------------------------------------------------------------------------------------- |
+| `prisma-schema/files`       | Finds the schema files (`inputs.schema`, `inputs.schemas` or every `.prisma` file) and reads them. |
+| `prisma-schema/parse`       | Parses each file into its blocks, with their documentation comments.                               |
+| `prisma-schema/resolve`     | Resolves the blocks into one validated data model.                                                 |
+| `prisma-schema/entities`    | Draws each table and view, its columns, keys and indexes, the relations, and the enums.            |
+| `prisma-schema/conventions` | Draws the definition's `inputs.conventions` on the entities; nothing without them.                 |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

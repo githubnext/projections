@@ -43,15 +43,13 @@ public class HelperAgreementTests
             }
 
             var writtenFields = Fields(written);
-            if (!read.IsSubclassOf(typeof(Fact)))
+            // Only a source.location, which no other fact refers to, is written without an ID.
+            if (written == typeof(Helper.SourceLocation))
             {
-                Assert.Equal(readFields, writtenFields);
+                readFields.Remove("id");
             }
-            else
-            {
-                Assert.Subset(readFields, writtenFields);
-                Assert.Equal(readFields.Except(["id"]), writtenFields.Except(["id"]));
-            }
+
+            Assert.Equal(readFields, writtenFields);
         }
     }
 

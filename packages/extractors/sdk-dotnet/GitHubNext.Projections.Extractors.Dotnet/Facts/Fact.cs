@@ -108,6 +108,38 @@ internal abstract class Fact
         }
     }
 
+    /// <summary><paramref name="value"/>, the JSON field <paramref name="field"/>, is a string among <paramref name="values"/>, when it is there.</summary>
+    protected static void CheckJsonEnum(string field, JsonNode? value, params string[] values)
+    {
+        if (value is not null && !(value is JsonValue text && text.TryGetValue<string>(out var said) && values.Contains(said, StringComparer.Ordinal)))
+        {
+            throw new ArgumentException($"its {field} must be one of {string.Join(", ", values.Select(each => JsonSerializer.Serialize(each)))}, not {value.ToJsonString()}");
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="value"/>, the JSON field <paramref name="field"/>, is of the JSON type <paramref name="type"/>
+    /// (<c>string</c>, <c>boolean</c>, <c>array</c> or <c>object</c>), when it is there.
+    /// </summary>
+    protected static void CheckJsonType(string field, JsonNode? value, string type)
+    {
+        if (value is not null && JsonTypeOf(value) != type)
+        {
+            throw new ArgumentException($"its {field} must be a JSON {type}, not {value.ToJsonString()}");
+        }
+    }
+
+    /// <summary>The JSON type of <paramref name="value"/>, as JSON Schema names it.</summary>
+    private static string JsonTypeOf(JsonNode value) => value.GetValueKind() switch
+    {
+        JsonValueKind.String => "string",
+        JsonValueKind.True or JsonValueKind.False => "boolean",
+        JsonValueKind.Array => "array",
+        JsonValueKind.Object => "object",
+        JsonValueKind.Number => "number",
+        _ => "null",
+    };
+
     /// <summary><paramref name="value"/>, the field <paramref name="field"/>, is one of <paramref name="values"/>, when it is there.</summary>
     protected static void CheckEnum(string field, string? value, params string[] values)
     {

@@ -133,6 +133,14 @@ public class FactKindsTests
         {"kind": "api.symbol", "id": "api:A:T:A.T", "symbol": "type", "name": "T", "parent": "api:A", "signature": "public class A.T",
          "contract": {"declaration": "class", "term": "A.T"}}
         """, "Fact 0, a api.symbol, isn't one: its contract must have visibility")]
+    [InlineData("""
+        {"kind": "api.symbol", "id": "api:A:T:A.T", "symbol": "type", "name": "T", "parent": "api:A", "signature": "public class A.T",
+         "contract": {"declaration": "class", "term": "A.T", "visibility": "internal"}}
+        """, "Fact 0, a api.symbol, isn't one: its contract.visibility must be one of \"public\", \"protected\", not \"internal\"")]
+    [InlineData("""
+        {"kind": "api.symbol", "id": "api:A:T:A.T", "symbol": "type", "name": "T", "parent": "api:A", "signature": "public class A.T",
+         "contract": {"declaration": "class", "term": "A.T", "visibility": "public", "static": "yes"}}
+        """, "Fact 0, a api.symbol, isn't one: its contract.static must be a JSON boolean, not \"yes\"")]
     public void AKindsConstraintsAreCheckedThroughEveryRecordListAndMapItHolds(string fact, string message)
     {
         var kinds = DiFacts.Kinds.With(EfCoreFacts.Kinds).With(ApiFacts.Kinds);

@@ -57,8 +57,8 @@ allow:
     count: 1
     reason: Asks Playwright for the running test to annotate a retry; outside a test, test.info() throws and there is none.
   - path: packages/sdk/src/extractor/failure.ts
-    count: 1
-    reason: Follows a thrown error's cause chain for a failure summary; a cause whose getter throws ends the chain there, and the whole error still goes to the log.
+    count: 2
+    reason: Reads a thrown error for a failure summary, its cause chain and whether it is a failed child process; a value whose getters throw ends the chain there or reads as no child process, and the whole error still goes to the log.
   - path: tools/cli/src/commands/link.ts
     count: 1
     reason: Checks whether the link path exists before writing it.

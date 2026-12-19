@@ -1,7 +1,7 @@
 // A failure's summary (docs/contracts/extractors.md#failures-and-warnings): what an error the extractor didn't catch
 // says, its causes' messages joined as the other SDKs join them, which report.ts writes as the failure report.
 import {isNativeError} from 'node:util/types'
-import {MAX_FAILURE_CAUSES, MAX_SUMMARY_CHARS, WHITE_SPACE} from './constants.ts'
+import {COMMAND_FAILED, MAX_FAILURE_CAUSES, MAX_SUMMARY_CHARS, WHITE_SPACE} from './constants.ts'
 import {say} from './messages.ts'
 
 /** Whether `thrown` is an error, made in this realm or another, such as a `node:vm` context's. */
@@ -62,13 +62,59 @@ function messageOf(thrown: unknown): string {
 }
 
 /**
+ * What a child process that failed (`execFileSync`, `execSync`, `spawnSync`'s or `execFile`'s error) says: its program
+ * and how it ended, as the Rust SDK's `Failure` says, never its command line or what it wrote. Those can hold a token,
+ * and the summary is shared beyond the run's log, which keeps the whole error. Undefined for any other value.
+ */
+function toolFailure(thrown: unknown): string | undefined {
+  try {
+    if (!isError(thrown)) return undefined
+    const failed = thrown as Error & {
+      output?: unknown
+      pid?: unknown
+      cmd?: unknown
+      spawnargs?: unknown
+      path?: unknown
+      status?: unknown
+      code?: unknown
+      signal?: unknown
+    }
+    // A synchronous call's error has the process's output and ID; an asynchronous one's has its command line.
+    const synchronous = Array.isArray(failed.output) && 'pid' in failed && 'status' in failed
+    if (!synchronous && typeof failed.cmd !== 'string' && !Array.isArray(failed.spawnargs)) return undefined
+    const message = errorMessage(failed)
+    const program = [
+      failed.path,
+      Array.isArray(failed.spawnargs) ? failed.spawnargs[0] : undefined,
+      typeof failed.cmd === 'string' ? failed.cmd : undefined,
+      message.startsWith(COMMAND_FAILED) ? message.slice(COMMAND_FAILED.length) : undefined,
+    ]
+      .map(command => (typeof command === 'string' ? command.trim().split(/\s/u)[0] : undefined))
+      .find((name): name is string => name !== undefined && name.length > 0)
+    const named = program ?? 'A command'
+    const status = typeof failed.status === 'number' ? failed.status : failed.code
+    if (typeof status === 'number') return `${named} exited with exit code ${status}`
+    if (typeof failed.signal === 'string') return `${named} was stopped by ${failed.signal}`
+    return `${named} failed`
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * A failure's summary: the error's message, then each of its causes' (`cause`), outermost first and joined with `: `,
- * as the Rust SDK joins an error's chain, cut as `bounded` cuts it; the shared words when they say nothing.
+ * as the Rust SDK joins an error's chain, cut as `bounded` cuts it; the shared words when they say nothing. A child
+ * process's failure says only its program and how it ended (`toolFailure`), and ends the chain there.
  */
 export function failureSummary(error: unknown): string {
   const parts: string[] = []
   let at: unknown = error
   for (let depth = 0; at !== undefined && at !== null && depth < MAX_FAILURE_CAUSES; depth++) {
+    const tool = toolFailure(at)
+    if (tool !== undefined) {
+      if (!parts.includes(tool)) parts.push(tool)
+      break
+    }
     const message = messageOf(at).trim()
     if (message && !parts.includes(message)) parts.push(message)
     at = causeOf(at)

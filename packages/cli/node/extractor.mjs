@@ -272,13 +272,52 @@ function messageOf(thrown) {
   }
 }
 /**
+ * What a child process that failed (`execFileSync`, `execSync`, `spawnSync`'s or `execFile`'s error) says: its program
+ * and how it ended, as the Rust SDK's `Failure` says, never its command line or what it wrote. Those can hold a token,
+ * and the summary is shared beyond the run's log, which keeps the whole error. Undefined for any other value.
+ */
+function toolFailure(thrown) {
+  try {
+    if (!isError(thrown)) return void 0
+    const failed = thrown
+    if (
+      !(Array.isArray(failed.output) && 'pid' in failed && 'status' in failed) &&
+      typeof failed.cmd !== 'string' &&
+      !Array.isArray(failed.spawnargs)
+    )
+      return void 0
+    const message = errorMessage(failed)
+    const named =
+      [
+        failed.path,
+        Array.isArray(failed.spawnargs) ? failed.spawnargs[0] : void 0,
+        typeof failed.cmd === 'string' ? failed.cmd : void 0,
+        message.startsWith('Command failed: ') ? message.slice(16) : void 0,
+      ]
+        .map(command => (typeof command === 'string' ? command.trim().split(/\s/u)[0] : void 0))
+        .find(name => name !== void 0 && name.length > 0) ?? 'A command'
+    const status = typeof failed.status === 'number' ? failed.status : failed.code
+    if (typeof status === 'number') return `${named} exited with exit code ${status}`
+    if (typeof failed.signal === 'string') return `${named} was stopped by ${failed.signal}`
+    return `${named} failed`
+  } catch {
+    return
+  }
+}
+/**
  * A failure's summary: the error's message, then each of its causes' (`cause`), outermost first and joined with `: `,
- * as the Rust SDK joins an error's chain, cut as `bounded` cuts it; the shared words when they say nothing.
+ * as the Rust SDK joins an error's chain, cut as `bounded` cuts it; the shared words when they say nothing. A child
+ * process's failure says only its program and how it ended (`toolFailure`), and ends the chain there.
  */
 function failureSummary(error) {
   const parts = []
   let at = error
   for (let depth = 0; at !== void 0 && at !== null && depth < 16; depth++) {
+    const tool = toolFailure(at)
+    if (tool !== void 0) {
+      if (!parts.includes(tool)) parts.push(tool)
+      break
+    }
     const message = messageOf(at).trim()
     if (message && !parts.includes(message)) parts.push(message)
     at = causeOf(at)

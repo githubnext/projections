@@ -353,3 +353,18 @@ test('a write to a full pipe waits for its reader rather than spinning', () => {
     syncBuiltinESMExports()
   }
 })
+
+test("a child process's failure says its program and how it ended, not what it wrote", () => {
+  // Its command line and output can hold a token; the summary is shared beyond the run's log.
+  let thrown: unknown
+  try {
+    execFileSync(process.execPath, ['-e', 'console.error("Authorization: Bearer s3cr3t"); process.exit(3)'], {stdio: 'pipe'})
+  } catch (error) {
+    thrown = error
+  }
+  assert.equal(failureSummary(thrown), `${process.execPath} exited with exit code 3`)
+  assert.equal(
+    failureSummary(new Error('Cannot read the schema', {cause: thrown})),
+    `Cannot read the schema: ${process.execPath} exited with exit code 3`,
+  )
+})

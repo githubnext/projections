@@ -108,6 +108,18 @@ internal abstract class Fact
         }
     }
 
+    /// <summary>
+    /// The JSON object <paramref name="record"/>'s field <paramref name="name"/> (<paramref name="field"/>) isn't null,
+    /// when the object and the field are there.
+    /// </summary>
+    protected static void CheckJsonNotNull(string field, JsonObject? record, string name)
+    {
+        if (record is not null && record.TryGetPropertyValue(name, out var value) && value is null)
+        {
+            throw new ArgumentException($"its {field} is null, which its schema doesn't allow");
+        }
+    }
+
     /// <summary><paramref name="value"/>, the JSON field <paramref name="field"/>, is a string among <paramref name="values"/>, when it is there.</summary>
     protected static void CheckJsonEnum(string field, JsonNode? value, params string[] values)
     {

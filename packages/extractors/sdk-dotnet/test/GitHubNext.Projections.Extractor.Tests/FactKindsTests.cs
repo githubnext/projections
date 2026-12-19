@@ -141,6 +141,22 @@ public class FactKindsTests
         {"kind": "api.symbol", "id": "api:A:T:A.T", "symbol": "type", "name": "T", "parent": "api:A", "signature": "public class A.T",
          "contract": {"declaration": "class", "term": "A.T", "visibility": "public", "static": "yes"}}
         """, "Fact 0, a api.symbol, isn't one: its contract.static must be a JSON boolean, not \"yes\"")]
+    [InlineData("""
+        {"kind": "api.symbol", "id": "api:A:T:A.T", "symbol": "type", "name": "T", "parent": "api:A", "signature": "public class A.T",
+         "contract": {"declaration": "class", "term": 1, "visibility": "public"}}
+        """, "Fact 0, a api.symbol, isn't one: its contract.term must be a JSON string, not 1")]
+    [InlineData("""
+        {"kind": "api.symbol", "id": "api:A:T:A.T", "symbol": "type", "name": "T", "parent": "api:A", "signature": "public class A.T",
+         "contract": {"declaration": "class", "term": "", "visibility": "public"}}
+        """, "Fact 0, a api.symbol, isn't one: its contract.term must have at least 1 characters, not 0")]
+    [InlineData("""
+        {"kind": "api.symbol", "id": "api:A:T:A.T", "symbol": "type", "name": "T", "parent": "api:A", "signature": "public class A.T",
+         "contract": {"declaration": "class", "term": "A.T", "visibility": null}}
+        """, "Fact 0, a api.symbol, isn't one: its contract.visibility is null, which its schema doesn't allow")]
+    [InlineData("""
+        {"kind": "api.symbol", "id": "api:A:T:A.T", "symbol": "type", "name": "T", "parent": "api:A", "signature": "public class A.T",
+         "contract": {"declaration": "class", "term": "A.T", "visibility": "public", "static": null}}
+        """, "Fact 0, a api.symbol, isn't one: its contract.static is null, which its schema doesn't allow")]
     public void AKindsConstraintsAreCheckedThroughEveryRecordListAndMapItHolds(string fact, string message)
     {
         var kinds = DiFacts.Kinds.With(EfCoreFacts.Kinds).With(ApiFacts.Kinds);

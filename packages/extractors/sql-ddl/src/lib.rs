@@ -239,8 +239,8 @@ impl<'c> Database<'c> {
         if assumed || types::builtins(dialect).is_none() {
             return Ok(());
         }
-        let mut declared = types::declared(self.files.iter().map(|file| file.sql.as_str()));
-        declared.extend(
+        let mut declared = types::declarations(self.files.iter().map(|file| file.sql.as_str()));
+        declared.types.extend(
             self.types
                 .iter()
                 .map(|name| name.rsplit('.').next().unwrap_or(name).to_ascii_lowercase()),

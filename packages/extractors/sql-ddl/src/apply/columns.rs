@@ -89,6 +89,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             name: definition.name.value.clone(),
             origin: self.origin(line),
             data_type: definition.data_type.clone(),
+            retyped: None,
             nullable: true,
             primary_key: false,
             default: None,
@@ -207,6 +208,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             let at = tokens.find_keyword(start, end, Keyword::DEFAULT)?;
             Some(tokens.text(at + 1, end - 1))
         });
+        let at = self.origin(line_of(name, tokens.line()));
         let Some(column) = self.schema.table_mut(table).and_then(|t| t.column_mut(&name.value)) else {
             return false;
         };
@@ -215,7 +217,10 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             AlterColumnOperation::DropDefault => drop_default(column),
             AlterColumnOperation::SetNotNull => column.nullable = false,
             AlterColumnOperation::DropNotNull => column.nullable = true,
-            AlterColumnOperation::SetDataType { data_type, .. } => column.data_type = data_type.clone(),
+            AlterColumnOperation::SetDataType { data_type, .. } => {
+                column.data_type = data_type.clone();
+                column.retyped = Some(at);
+            }
             AlterColumnOperation::AddGenerated { .. } => column.identity = Some(Identity::Identity),
             _ => return false,
         }
@@ -268,15 +273,18 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         let Some(existing) = self.schema.table(table).and_then(|t| t.column(from)) else {
             return false;
         };
+        let retyped = Some(self.origin(self.tokens().line()));
         // MySQL's `MODIFY` and `CHANGE` define the column again; Oracle's `MODIFY` changes only what it names.
         let mut column = match self.dialect {
             Dialect::Oracle => Column {
                 data_type: data_type.clone(),
+                retyped,
                 ..existing.clone()
             },
             _ => Column {
                 name: to.to_owned(),
                 data_type: data_type.clone(),
+                retyped,
                 nullable: true,
                 default: None,
                 identity: None,

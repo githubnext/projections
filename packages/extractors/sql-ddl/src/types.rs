@@ -12,294 +12,16 @@
 //! - A type is declared by `CREATE TYPE` or `CREATE DOMAIN` anywhere in the files' text, a `DO` block's included, by an
 //!   enum, by a table or view (PostgreSQL's row types), by a widely used extension whether or not the files create it,
 //!   or by name in [`crate::Database::types`] (`inputs.types`). A file that creates an extension this list doesn't know
-//!   turns the check off.
+//!   (in a `DO` block too) turns the check off.
 
 use crate::dialect::Dialect;
 use crate::schema::Schema;
 use sqlparser::ast::{ArrayElemTypeDef, DataType, ObjectName, ObjectNamePart};
 use std::collections::BTreeSet;
 
-/// PostgreSQL's own types, by every name it takes, lower-cased: those the parser keeps by name are among them.
-pub const POSTGRES: &[&str] = &[
-    "smallint",
-    "int2",
-    "integer",
-    "int",
-    "int4",
-    "bigint",
-    "int8",
-    "decimal",
-    "dec",
-    "numeric",
-    "real",
-    "float",
-    "float4",
-    "float8",
-    "double",
-    "smallserial",
-    "serial2",
-    "serial",
-    "serial4",
-    "bigserial",
-    "serial8",
-    "money",
-    "character",
-    "char",
-    "bpchar",
-    "nchar",
-    "varchar",
-    "text",
-    "name",
-    "bytea",
-    "timestamp",
-    "timestamptz",
-    "date",
-    "time",
-    "timetz",
-    "interval",
-    "boolean",
-    "bool",
-    "point",
-    "line",
-    "lseg",
-    "box",
-    "path",
-    "polygon",
-    "circle",
-    "cidr",
-    "inet",
-    "macaddr",
-    "macaddr8",
-    "bit",
-    "varbit",
-    "tsvector",
-    "tsquery",
-    "gtsvector",
-    "regconfig",
-    "regdictionary",
-    "uuid",
-    "xml",
-    "json",
-    "jsonb",
-    "jsonpath",
-    "int4range",
-    "int8range",
-    "numrange",
-    "tsrange",
-    "tstzrange",
-    "daterange",
-    "int4multirange",
-    "int8multirange",
-    "nummultirange",
-    "tsmultirange",
-    "tstzmultirange",
-    "datemultirange",
-    "oid",
-    "regclass",
-    "regcollation",
-    "regnamespace",
-    "regoper",
-    "regoperator",
-    "regproc",
-    "regprocedure",
-    "regrole",
-    "regtype",
-    "xid",
-    "xid8",
-    "cid",
-    "tid",
-    "pg_lsn",
-    "pg_snapshot",
-    "txid_snapshot",
-    "refcursor",
-    "aclitem",
-    "int2vector",
-    "oidvector",
-    "pg_node_tree",
-    "pg_ndistinct",
-    "pg_dependencies",
-    "pg_mcv_list",
-    "record",
-    "unknown",
-    "void",
-    "trigger",
-    "event_trigger",
-    "cstring",
-    "internal",
-    "anyelement",
-    "anyarray",
-    "anynonarray",
-    "anyenum",
-    "anyrange",
-    "anymultirange",
-    "anycompatible",
-    "anycompatiblearray",
-    "anycompatiblenonarray",
-    "anycompatiblerange",
-    "anycompatiblemultirange",
-    "language_handler",
-    "fdw_handler",
-    "index_am_handler",
-    "tsm_handler",
-    "table_am_handler",
-];
+mod names;
 
-/// The column types of widely used PostgreSQL extensions, known whether or not the files create the extension: a
-/// database often has them from its provider or its setup.
-pub const POSTGRES_EXTENSION_TYPES: &[&str] = &[
-    // citext, hstore, ltree, lo
-    "citext",
-    "hstore",
-    "ltree",
-    "lquery",
-    "ltxtquery",
-    "lo",
-    // PostGIS
-    "geometry",
-    "geography",
-    "box2d",
-    "box3d",
-    "raster",
-    "topogeometry",
-    // pgvector
-    "vector",
-    "halfvec",
-    "sparsevec",
-    // cube, earthdistance, seg, isn
-    "cube",
-    "earth",
-    "seg",
-    "isbn",
-    "isbn13",
-    "ismn",
-    "ismn13",
-    "issn",
-    "issn13",
-    "ean13",
-    "upc",
-];
-
-/// The PostgreSQL extensions whose column types are all in [`POSTGRES_EXTENSION_TYPES`], or that add none: a file
-/// that creates any other turns the check off, as its types are unknown here.
-pub const POSTGRES_EXTENSIONS: &[&str] = &[
-    "plpgsql",
-    "pgcrypto",
-    "uuid-ossp",
-    "pg_trgm",
-    "btree_gin",
-    "btree_gist",
-    "unaccent",
-    "fuzzystrmatch",
-    "pg_stat_statements",
-    "tablefunc",
-    "intarray",
-    "dblink",
-    "postgres_fdw",
-    "file_fdw",
-    "citext",
-    "hstore",
-    "ltree",
-    "lo",
-    "postgis",
-    "postgis_topology",
-    "postgis_raster",
-    "postgis_tiger_geocoder",
-    "postgis_sfcgal",
-    "address_standardizer",
-    "vector",
-    "cube",
-    "earthdistance",
-    "seg",
-    "isn",
-    "pgrowlocks",
-    "pg_buffercache",
-    "pgstattuple",
-    "pg_prewarm",
-    "pg_visibility",
-    "pg_walinspect",
-    "pg_freespacemap",
-    "amcheck",
-    "bloom",
-    "moddatetime",
-    "insert_username",
-    "autoinc",
-    "tcn",
-    "sslinfo",
-    "pg_cron",
-    "pg_partman",
-    "pgaudit",
-    "pg_repack",
-    "timescaledb",
-    "pg_stat_monitor",
-];
-
-/// MySQL's and MariaDB's types, by every name they take, lower-cased. Neither has types of a user's own.
-pub const MYSQL: &[&str] = &[
-    "bit",
-    "tinyint",
-    "smallint",
-    "mediumint",
-    "middleint",
-    "int",
-    "integer",
-    "bigint",
-    "int1",
-    "int2",
-    "int3",
-    "int4",
-    "int8",
-    "decimal",
-    "dec",
-    "numeric",
-    "fixed",
-    "float",
-    "float4",
-    "float8",
-    "double",
-    "real",
-    "bool",
-    "boolean",
-    "serial",
-    "date",
-    "datetime",
-    "timestamp",
-    "time",
-    "year",
-    "char",
-    "character",
-    "nchar",
-    "varchar",
-    "varcharacter",
-    "nvarchar",
-    "national",
-    "binary",
-    "varbinary",
-    "tinyblob",
-    "blob",
-    "mediumblob",
-    "longblob",
-    "tinytext",
-    "text",
-    "mediumtext",
-    "longtext",
-    "long",
-    "enum",
-    "set",
-    "json",
-    "geometry",
-    "point",
-    "linestring",
-    "polygon",
-    "multipoint",
-    "multilinestring",
-    "multipolygon",
-    "geometrycollection",
-    "geomcollection",
-    "vector",
-    "uuid",
-    "inet4",
-    "inet6",
-];
+pub use names::{MYSQL, POSTGRES, POSTGRES_EXTENSION_TYPES, POSTGRES_EXTENSIONS};
 
 /// The types `dialect` has of its own, or `None` when it isn't checked.
 pub fn builtins(dialect: Dialect) -> Option<&'static [&'static str]> {
@@ -320,64 +42,82 @@ pub struct Unknown {
     pub line: usize,
 }
 
-/// The names the files' text declares as types: each `CREATE [OR REPLACE] TYPE` and `CREATE DOMAIN`, with or without
-/// `IF NOT EXISTS`, wherever it is (a `DO` block's or a function's body included), lower-cased and without its schema.
-/// A name in a comment counts too, which only keeps a type from being reported.
-pub fn declared<'a>(sources: impl IntoIterator<Item = &'a str>) -> BTreeSet<String> {
-    let mut names = BTreeSet::new();
+/// What the files' text declares, wherever it is (a `DO` block's or a function's body included): the types `CREATE
+/// [OR REPLACE] TYPE` and `CREATE DOMAIN` name, and the extensions `CREATE EXTENSION` names, with or without `IF NOT
+/// EXISTS`, lower-cased and without their schema. Comments are passed over.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Declarations {
+    pub types: BTreeSet<String>,
+    pub extensions: BTreeSet<String>,
+}
+
+/// The [`Declarations`] in `sources`' text.
+pub fn declarations<'a>(sources: impl IntoIterator<Item = &'a str>) -> Declarations {
+    let mut found = Declarations::default();
     for source in sources {
-        let words = words(source);
-        for at in 0..words.len() {
-            if !words[at].eq_ignore_ascii_case("create") {
+        let tokens = tokens(source);
+        let keyword = |at: usize, word: &str| matches!(tokens.get(at), Some(Token::Word(w)) if w.eq_ignore_ascii_case(word));
+        for at in 0..tokens.len() {
+            if !keyword(at, "create") {
                 continue;
             }
             let mut next = at + 1;
-            if words.get(next).is_some_and(|w| w.eq_ignore_ascii_case("or"))
-                && words.get(next + 1).is_some_and(|w| w.eq_ignore_ascii_case("replace"))
-            {
+            if keyword(next, "or") && keyword(next + 1, "replace") {
                 next += 2;
             }
-            if !words
-                .get(next)
-                .is_some_and(|w| w.eq_ignore_ascii_case("type") || w.eq_ignore_ascii_case("domain"))
-            {
+            let into = if keyword(next, "type") || keyword(next, "domain") {
+                &mut found.types
+            } else if keyword(next, "extension") {
+                &mut found.extensions
+            } else {
                 continue;
-            }
+            };
             next += 1;
-            if words.get(next).is_some_and(|w| w.eq_ignore_ascii_case("if"))
-                && words.get(next + 1).is_some_and(|w| w.eq_ignore_ascii_case("not"))
-                && words.get(next + 2).is_some_and(|w| w.eq_ignore_ascii_case("exists"))
-            {
+            if keyword(next, "if") && keyword(next + 1, "not") && keyword(next + 2, "exists") {
                 next += 3;
             }
-            if let Some(name) = words.get(next) {
-                let last = name.rsplit('.').next().unwrap_or(name).trim_matches(['"', '`']);
-                names.insert(last.to_ascii_lowercase());
+            if let Some(name) = qualified_last(&tokens, next) {
+                into.insert(name.to_ascii_lowercase());
             }
         }
     }
-    names
+    found
 }
 
-/// `text` as words: runs of letters, digits, `_`, `$`, `.` and quoted names (`"Mood"`, `public."Mood"`).
-fn words(text: &str) -> Vec<&str> {
+/// A token of SQL text as [`declarations`] reads it: a name (a quoted one without its quotes), a `.`, or anything else.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Token<'a> {
+    Word(&'a str),
+    Dot,
+    Other,
+}
+
+/// `text` as [`Token`]s, without its whitespace and its `--` and `/* */` comments. Strings aren't told apart, so a
+/// procedural body's statements are read as any other.
+fn tokens(text: &str) -> Vec<Token<'_>> {
     let bytes = text.as_bytes();
     let mut found = Vec::new();
     let mut at = 0;
     while at < bytes.len() {
-        let start = at;
-        while at < bytes.len() && (word_byte(bytes[at]) || bytes[at] == b'"') {
-            if bytes[at] == b'"' {
-                at += 1;
-                while at < bytes.len() && bytes[at] != b'"' {
-                    at += 1;
-                }
-            }
+        let byte = bytes[at];
+        if byte.is_ascii_whitespace() {
             at += 1;
-        }
-        if at > start {
-            found.push(&text[start..at.min(bytes.len())]);
+        } else if text[at..].starts_with("--") {
+            at = text[at..].find('\n').map_or(bytes.len(), |end| at + end);
+        } else if text[at..].starts_with("/*") {
+            at = text[at + 2..].find("*/").map_or(bytes.len(), |end| at + 2 + end + 2);
+        } else if byte == b'"' || byte == b'`' {
+            let close = text[at + 1..].find(char::from(byte)).map_or(bytes.len(), |end| at + 1 + end);
+            found.push(Token::Word(&text[at + 1..close]));
+            at = (close + 1).min(bytes.len());
+        } else if word_byte(byte) {
+            let start = at;
+            while at < bytes.len() && word_byte(bytes[at]) {
+                at += 1;
+            }
+            found.push(Token::Word(&text[start..at]));
         } else {
+            found.push(if byte == b'.' { Token::Dot } else { Token::Other });
             at += 1;
         }
     }
@@ -385,7 +125,19 @@ fn words(text: &str) -> Vec<&str> {
 }
 
 fn word_byte(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$' | b'.') || !byte.is_ascii()
+    byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$') || !byte.is_ascii()
+}
+
+/// The last part of the qualified name at `tokens[at]` (`billing . cents` is `cents`), if one is there.
+fn qualified_last<'a>(tokens: &[Token<'a>], mut at: usize) -> Option<&'a str> {
+    let Some(Token::Word(mut last)) = tokens.get(at).copied() else {
+        return None;
+    };
+    while let (Some(Token::Dot), Some(Token::Word(part))) = (tokens.get(at + 1), tokens.get(at + 2)) {
+        last = part;
+        at += 2;
+    }
+    Some(last)
 }
 
 /// The name of a type the parser kept by name, an array's element's included, when it is one this check reads: not
@@ -422,20 +174,20 @@ fn plain(name: &ObjectName) -> Option<String> {
 }
 
 /// The columns of `schema`'s tables whose type `dialect` doesn't have and nothing declares: not one of its
-/// [`builtins`], nor in `declared` (the files' [`declared`] names and any more the database has), nor an enum, a
-/// table or a view of `schema`. Empty when `dialect` isn't checked, or a file creates an extension whose types aren't
-/// known here. In the order the tables and their columns are.
-pub fn unknown(schema: &Schema, dialect: Dialect, declared: &BTreeSet<String>) -> Vec<Unknown> {
+/// [`builtins`], nor in `declared.types` (the files' [`declarations`] and any more the database has), nor an enum, a
+/// table or a view of `schema`. Empty when `dialect` isn't checked, or `schema` or `declared` has an extension whose
+/// types aren't known here. In the order the tables and their columns are, each where its type was last set.
+pub fn unknown(schema: &Schema, dialect: Dialect, declared: &Declarations) -> Vec<Unknown> {
     let Some(builtins) = builtins(dialect) else {
         return Vec::new();
     };
     let postgres = dialect == Dialect::Postgres;
-    if postgres
-        && schema
-            .extensions
-            .iter()
-            .any(|extension| !POSTGRES_EXTENSIONS.contains(&extension.name.to_ascii_lowercase().as_str()))
-    {
+    let mut extensions = schema
+        .extensions
+        .iter()
+        .map(|extension| extension.name.as_str())
+        .chain(declared.extensions.iter().map(String::as_str));
+    if postgres && extensions.any(|extension| !POSTGRES_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())) {
         return Vec::new();
     }
     let last = |name: &str| name.rsplit('.').next().unwrap_or(name).to_ascii_lowercase();
@@ -445,22 +197,22 @@ pub fn unknown(schema: &Schema, dialect: Dialect, declared: &BTreeSet<String>) -
         known.extend(schema.tables.iter().map(|table| last(&table.name)));
     }
     known.extend(schema.enums.iter().map(|item| last(&item.name)));
-    known.extend(declared.iter().cloned());
+    known.extend(declared.types.iter().cloned());
     let mut found = Vec::new();
     for table in schema.tables.iter().filter(|table| !table.view) {
         for column in &table.columns {
             let Some(name) = checked_name(&column.data_type) else { continue };
-            // An array type's internal name (`_int4`) is its element's.
-            let element = name.strip_prefix('_').unwrap_or(&name);
-            if known.contains(&name) || known.contains(element) {
+            // In PostgreSQL an array type's internal name (`_int4`) is its element's.
+            let element = name.strip_prefix('_').filter(|_| postgres);
+            if known.contains(&name) || element.is_some_and(|element| known.contains(element)) {
                 continue;
             }
             found.push(Unknown {
                 table: table.name.clone(),
                 column: column.name.clone(),
                 type_name: name,
-                source: column.origin.source.clone(),
-                line: column.origin.line,
+                source: column.type_origin().source.clone(),
+                line: column.type_origin().line,
             });
         }
     }
@@ -474,7 +226,7 @@ mod tests {
 
     fn unknown_in(sql: &str, dialect: Dialect) -> Vec<(String, String)> {
         let schema = read(&[("schema.sql".to_owned(), sql.to_owned())], dialect, &Rules::default());
-        unknown(&schema, dialect, &declared([sql]))
+        unknown(&schema, dialect, &declarations([sql]))
             .into_iter()
             .map(|u| (format!("{}.{}", u.table, u.column), u.type_name))
             .collect()
@@ -527,14 +279,69 @@ mod tests {
     }
 
     #[test]
-    fn declared_names_are_read_from_any_create_type_or_domain() {
-        let names = declared([
-            "create or replace type \"Status\" as enum ('a'); CREATE DOMAIN IF NOT EXISTS billing.cents AS bigint;\n\
-             -- CREATE TYPE commented",
+    fn declarations_are_read_past_comments_spacing_and_schemas() {
+        let found = declarations([
+            "create or replace type \"Status\" as enum ('a'); CREATE DOMAIN IF NOT EXISTS billing . cents AS bigint;\n\
+             CREATE /* idempotent */ DOMAIN public.email AS text; -- CREATE TYPE commented\n\
+             DO $$ BEGIN CREATE EXTENSION IF NOT EXISTS \"pg_hashids\"; END $$;",
         ]);
         assert_eq!(
-            names,
-            BTreeSet::from(["status".to_owned(), "cents".to_owned(), "commented".to_owned()])
+            found.types,
+            BTreeSet::from(["status".to_owned(), "cents".to_owned(), "email".to_owned()])
+        );
+        assert_eq!(found.extensions, BTreeSet::from(["pg_hashids".to_owned()]));
+    }
+
+    #[test]
+    fn an_unknown_extension_created_in_a_do_block_turns_the_check_off_too() {
+        let sql = "DO $$ BEGIN CREATE EXTENSION IF NOT EXISTS pg_hashids; END $$; CREATE TABLE t (a hashid);";
+        assert_eq!(unknown_in(sql, Dialect::Postgres), Vec::<(String, String)>::new());
+    }
+
+    #[test]
+    fn only_postgresql_names_an_array_type_by_its_element() {
+        assert_eq!(
+            unknown_in("CREATE TABLE t (id int, a _int);", Dialect::Mysql),
+            [("t.a".to_owned(), "_int".to_owned())]
+        );
+    }
+
+    #[test]
+    fn a_column_retyped_later_is_reported_where_its_type_was_set() {
+        let files = [
+            (
+                "001.sql".to_owned(),
+                "CREATE TABLE orders (id bigint, notes text, created timestamptz);".to_owned(),
+            ),
+            (
+                "002.sql".to_owned(),
+                "\nALTER TABLE orders ALTER COLUMN notes TYPE varchr(20);".to_owned(),
+            ),
+        ];
+        let schema = read(&files, Dialect::Postgres, &Rules::default());
+        let found = unknown(&schema, Dialect::Postgres, &Declarations::default());
+        assert_eq!(
+            found
+                .iter()
+                .map(|u| (u.source.as_str(), u.line, u.type_name.as_str()))
+                .collect::<Vec<_>>(),
+            [("002.sql", 2, "varchr")]
+        );
+        let mysql = [
+            (
+                "001.sql".to_owned(),
+                "CREATE TABLE orders (id int AUTO_INCREMENT PRIMARY KEY, notes text);".to_owned(),
+            ),
+            ("002.sql".to_owned(), "\n\nALTER TABLE orders MODIFY notes varchr(20);".to_owned()),
+        ];
+        let schema = read(&mysql, Dialect::Mysql, &Rules::default());
+        let found = unknown(&schema, Dialect::Mysql, &Declarations::default());
+        assert_eq!(
+            found
+                .iter()
+                .map(|u| (u.source.as_str(), u.line, u.type_name.as_str()))
+                .collect::<Vec<_>>(),
+            [("002.sql", 3, "varchr")]
         );
     }
 }

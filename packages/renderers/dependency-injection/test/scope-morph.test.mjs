@@ -116,7 +116,7 @@ test("a scope switch's scale is held, the view's own scale from before it isn't 
 
 test('a card arriving in a module that moves and grows stays inside the module as it is drawn', async () => {
   const {diMetrics} = await import('../node_modules/.cache/test/geometry.js')
-  const top = unit => unit.y - diMetrics.height / 2
+  const top = card => card.y - diMetrics.height / 2
   // The Shop module moves to another column and gains the cache card in All.
   const from = picture([unit('api', 150, 100)], {}, [{module: 'Shop', x: 30, y: 40, width: 240, height: 140}])
   const to = picture([unit('api', 650, 400), unit('cache', 650, 500)], {}, [{module: 'Shop', x: 530, y: 340, width: 240, height: 240}])

@@ -178,72 +178,8 @@ cases:
   - name: TypeScript parameter names and optionality
     # Arguments are positional: a rename alone is compatible, and a required
     # parameter that becomes optional only lets calls omit it.
-    before:
-      extraction:
-        protocolVersion: 0
-        schema: api/v0
-        metadata: {ecosystem: typescript}
-        entities:
-          - id: fail
-            kind: export
-            label: fail
-            data:
-              signature: 'fail(status: number): never'
-              contract:
-                declaration: function
-                term: function
-                visibility: public
-                signatures:
-                  - parameters:
-                      - {name: status, optional: false, variadic: false, passing: value, type: {text: number}}
-                    returns: {text: never}
-          - id: retry
-            kind: export
-            label: retry
-            data:
-              signature: 'retry(attempts: number): void'
-              contract:
-                declaration: function
-                term: function
-                visibility: public
-                signatures:
-                  - parameters:
-                      - {name: attempts, optional: false, variadic: false, passing: value, type: {text: number}}
-                    returns: {text: void}
-        relationships: []
-    after:
-      extraction:
-        protocolVersion: 0
-        schema: api/v0
-        metadata: {ecosystem: typescript}
-        entities:
-          - id: fail
-            kind: export
-            label: fail
-            data:
-              signature: 'fail(statusCode: number): never'
-              contract:
-                declaration: function
-                term: function
-                visibility: public
-                signatures:
-                  - parameters:
-                      - {name: statusCode, optional: false, variadic: false, passing: value, type: {text: number}}
-                    returns: {text: never}
-          - id: retry
-            kind: export
-            label: retry
-            data:
-              signature: 'retry(attempts?: number): void'
-              contract:
-                declaration: function
-                term: function
-                visibility: public
-                signatures:
-                  - parameters:
-                      - {name: attempts, optional: true, variadic: false, passing: value, type: {text: number}}
-                    returns: {text: void}
-        relationships: []
+    before: fixtures/typescript-parameter-names-before.json
+    after: fixtures/typescript-parameter-names-after.json
     expect:
       metadata:
         compatibility:
@@ -253,6 +189,26 @@ cases:
           summary: 'Compatible: Parameter `status` was renamed to `statusCode`; arguments are passed by position.'
         - id: retry
           summary: 'Additive: Parameter `attempts` is now optional; calls may omit it.'
+
+  - name: TypeScript readonly arrays
+    # A `ReadonlyArray<T>` lacks an array's methods that write (`push`, `splice`): an array is
+    # assignable to it, never the reverse. So a parameter may become readonly, but not stop being
+    # readonly; a return type or a property that is written may not become readonly.
+    before: fixtures/typescript-readonly-arrays-before.json
+    after: fixtures/typescript-readonly-arrays-after.json
+    expect:
+      metadata:
+        compatibility:
+          counts: {breaking: 3, additive: 1, compatible: 0, unknown: 0}
+      changes:
+        - id: accept
+          summary: 'Additive: Parameter `urls` now also accepts `ReadonlyArray<string>`.'
+        - id: filter
+          summary: 'Breaking: Parameter `urls` no longer accepts `ReadonlyArray<string>` (now `Array<string>`).'
+        - id: list
+          summary: 'Breaking: Returns `ReadonlyArray<string>` instead of `Array<string>`.'
+        - id: Options:statusCodes
+          summary: 'Breaking: Its type changed from `Array<number>` to `ReadonlyArray<number>`; it is both read and written, so it must stay the same.'
 
   - name: Rust parameter names
     # Rust has no named arguments: a rename alone is compatible, as in TypeScript and Go.

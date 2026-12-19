@@ -1738,20 +1738,39 @@ functions:
   typescriptAccepts:
     description: >-
       Whether a target constituent accepts the source constituent: the same text, a literal
-      widening to its primitive, or `undefined` to `void`.
+      widening to its primitive, `undefined` to `void`, or an array to a readonly array of the
+      same elements (`Array<T>` to `ReadonlyArray<T>`).
     params: ['targets', 'c']
     body: |-
       targets.exists(t, t.t == c.t || (c.p != null && t.p == t.t
-          && c.p == t.t) || (c.t == 'undefined' && t.t == 'void'))
+          && c.p == t.t) || (c.t == 'undefined' && t.t == 'void')
+          || (typescriptArray(c.t) && t.t == 'Readonly' + c.t))
+  typescriptArray:
+    description: A mutable array type as the extractor writes one, `Array<T>`.
+    params: ['text']
+    body: "text.startsWith('Array<') && text.endsWith('>') && typescriptOneType(text)"
+  typescriptReadonlyArray:
+    description: A readonly array type as the extractor writes one, `ReadonlyArray<T>`.
+    params: ['text']
+    body: "text.startsWith('ReadonlyArray<') && text.endsWith('>') && typescriptOneType(text)"
+  typescriptOneType:
+    description: >-
+      Whether a constituent's text can only be one generic type: an intersection
+      (`Array<A> & B<C>`) or a conditional type starts and ends the same way, so text holding
+      either decides nothing.
+    params: ['text']
+    body: "!text.contains(' & ') && !text.contains(' extends ')"
   typescriptRejected:
     description: >-
       The verdict from the source constituents no target accepts: only closed sets of
-      primitives and literals can be proven disjoint.
+      primitives and literals can be proven disjoint, and a readonly array from mutable arrays,
+      which it lacks the methods of (`push`, `splice`).
     params: ['rejected', 'targets']
     body: |-
       cond({
         size(rejected) == 0: 'yes',
         rejected.exists(c, c.p != null) && targets.all(t, t.p != null): 'no',
+        rejected.exists(c, typescriptReadonlyArray(c.t)) && targets.all(t, t.p != null || typescriptArray(t.t)): 'no',
       }, 'undecided')
   typescriptVerdict:
     params: ['sourceText', 'sources', 'targets']

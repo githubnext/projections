@@ -206,8 +206,8 @@ those changes. Breaking changes appear at the top of the diff with their
 reasons, and the **Breaking only** toggle (`breakingOnly` in
 `presentation.rendererOptions`) hides the rest. The counts are also in
 `metadata.compatibility.counts` for tools that report on them. See
-[API compatibility](../../models/api-compatibility.md#go-apidiffs-rules) for the
-full rule list.
+[API compatibility](../../models/api-compatibility/go.md) for the full rule
+list.
 
 ## Start from this definition
 

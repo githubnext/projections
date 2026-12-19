@@ -340,8 +340,11 @@ export function typeText(
     if (value.flags & ts.TypeFlags.NumberLiteral) return String((value as ts.NumberLiteralType).value)
     if (checker.isTupleType(value)) return tuple(value, next)
     if (checker.isArrayType(value)) {
-      return `Array<${checker
-        .getTypeArguments(value as ts.TypeReference)
+      const generic = value as ts.TypeReference
+      // `readonly T[]` is a `ReadonlyArray<T>`, which can't be written to: a different type from `Array<T>`.
+      const array = generic.target.symbol.name === 'ReadonlyArray' ? 'ReadonlyArray' : 'Array'
+      return `${array}<${checker
+        .getTypeArguments(generic)
         .map(item => type(item, next))
         .join(', ')}>`
     }

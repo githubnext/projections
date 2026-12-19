@@ -665,6 +665,36 @@ test('recursive generic instantiations are spelled by reference instead of expan
   // An alias of a generic type is spelled with its own arguments (none), not the aliased type's.
   assert.equal(signature('names'), 'names(): Names')
 })
+test('a readonly array is written as one, so making an array readonly or writable shows', async t => {
+  // As ky's `Hooks` arrays became `readonly`; `ReadonlyArray<T>` and `readonly T[]` are one type.
+  const source = (readonly: string, numbers: string) => `export type Hook = (name: string) => void;
+    export type Hooks = { beforeRequest?: ${readonly}Hook[] | undefined; afterResponse?: ${readonly}Hook[] | undefined };
+    export interface Options { hooks?: Hooks; statusCodes: ${numbers} }
+    export function send(urls: ${readonly}string[]): ${readonly}string[] { return urls }`
+  const before = await collectTypeScript(await fixture(t, {'index.ts': source('', 'number[]')}, 'typescript-public-api'))
+  const after = await collectTypeScript(
+    await fixture(t, {'index.ts': source('readonly ', 'ReadonlyArray<number>')}, 'typescript-public-api'),
+  )
+  const signature = (state: Extraction, label: string): string =>
+    stringData(
+      state.entities.find(node => node.label === label),
+      'signature',
+    )
+  assert.equal(signature(before, 'send'), 'send(urls: Array<string>): Array<string>')
+  assert.equal(signature(after, 'send'), 'send(urls: ReadonlyArray<string>): ReadonlyArray<string>')
+  assert.equal(signature(after, 'statusCodes'), 'statusCodes: ReadonlyArray<number>')
+  assert.equal(
+    signature(after, 'Hooks'),
+    'type Hooks = { afterResponse?: ReadonlyArray<Hook> | undefined; beforeRequest?: ReadonlyArray<Hook> | undefined }',
+  )
+  assert.deepEqual(after.entities.find(node => node.label === 'statusCodes')?.data?.contract, {
+    declaration: 'property',
+    term: 'property',
+    visibility: 'public',
+    type: {text: 'ReadonlyArray<number>', union: [{text: 'ReadonlyArray<number>'}]},
+  })
+  assert.deepEqual(modifiedLabels(await compareExtractions(before, after), after), new Set(['Hooks', 'send', 'statusCodes']))
+})
 test("another package's declared types are named, and unexported ones expand only while short", async t => {
   const options = '"GET" | "POST"; headers: Record<string, string>; timeout: number; retries: number; credentials: "omit" | "include"'
   const context = await fixture(

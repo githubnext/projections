@@ -76,10 +76,10 @@ function Own({scoped}: {scoped: boolean}) {
 /** A block 200 px further down in All than in Changes, so a switch moves it. */
 function View({scoped, reducedMotion, pending}: Drawn) {
   const page = useRef<HTMLDivElement>(null)
-  const report = useScopeGlide(page, client, scoped ? {} : undefined, {reducedMotion})
+  const {reportLanding} = useScopeGlide(page, client, scoped ? {} : undefined, {reducedMotion})
   return h(
     ScopeLandingContext,
-    {value: report},
+    {value: reportLanding},
     h(
       'div',
       {ref: page},

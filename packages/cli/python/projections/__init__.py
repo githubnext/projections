@@ -249,16 +249,18 @@ def result(entities=(), relationships=(), *, schema=None, **fields):
         if _extracted:
             # A failure report holds stdout: the extractor is ending with it, and stdout takes one document.
             return document
+        # Claimed before it's written: an interrupt part-way through mustn't let a failure report follow it.
+        _written = True
+        _extracted.append(True)
+        encoded = text.encode("utf-8")
         sys.stdout.flush()
         buffer = getattr(sys.stdout, "buffer", None)
         if buffer is not None:
-            buffer.write(text.encode("utf-8"))
+            buffer.write(encoded)
             buffer.flush()
         else:
             sys.stdout.write(text)
             sys.stdout.flush()
-        _written = True
-        _extracted.append(True)
     return document
 
 

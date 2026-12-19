@@ -358,6 +358,16 @@ class FailureTest(unittest.TestCase):
         finally:
             projections.set_summaries("sdk")
 
+    def test_the_log_has_what_a_failed_subprocess_captured(self):
+        failed = subprocess.CalledProcessError(3, ["curl"], output=b"partial", stderr=b"curl: (6) Could not resolve host")
+        wrapper = RuntimeError("Cannot fetch")
+        wrapper.__cause__ = failed
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            projections._report._log_subprocess_output(wrapper)
+        self.assertIn("Could not resolve host", stderr.getvalue())
+        self.assertIn("partial", stderr.getvalue())
+
     def test_a_metaclass_never_names_an_exception(self):
         class Named(type):
             @property

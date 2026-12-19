@@ -5,6 +5,7 @@ same shapes."""
 
 import json
 import os
+import subprocess
 import sys
 import threading
 from collections.abc import Mapping
@@ -173,7 +174,8 @@ def _failure_summary(error):
                 return _bounded(said)
             # With messages shared, a failed subprocess follows the words around it, its own message never.
             return _bounded(": ".join([*_own_words(messages, _message_of(at)), said]))
-        message = _message_of(at)
+        # An exception's text is asked for only when it may be shared: a `__str__` can write or wait.
+        message = _message_of(at) if _SUMMARIES[0] == "messages" else ""
         if message and message not in messages:
             messages.append(message)
         try:
@@ -248,11 +250,35 @@ def _report_uncaught(error):
             _write_stdout(json.dumps(_well_formed(report), ensure_ascii=False, separators=(",", ":")))
             _extracted.append(True)
     sys.stderr.write(f"error: {summary}\n")
+    _log_subprocess_output(error)
+
+
+def _log_subprocess_output(error):
+    """Writes to stderr, the run's log, what each failed subprocess `error` holds captured (`capture_output=True`),
+    which Python's traceback leaves out: the log is where the summary points for the whole error."""
+    visited = set()
+    at = error
+    for _ in range(_MAX_CAUSES):
+        if at is None or id(at) in visited:
+            break
+        visited.add(id(at))
+        try:
+            if issubclass(type(at), subprocess.CalledProcessError):
+                for name in ("stdout", "stderr"):
+                    said = getattr(at, name, None)
+                    if isinstance(said, bytes):
+                        said = said.decode("utf-8", "replace")
+                    if isinstance(said, str) and said.strip():
+                        sys.stderr.write(f"The failed command's {name}:\n{said.rstrip()}\n")
+            at = at.__cause__ if at.__cause__ is not None or at.__suppress_context__ else at.__context__
+        except BaseException:  # noqa: BLE001 - the log keeps what it could write
+            break
 
 
 def _report_failures():
-    """Makes every exception the extractor doesn't catch a failure report, as `fail()` writes one: its summary is the
-    exception's messages, with the warnings reported so far, on stdout, and the traceback on stderr, the run's log; the
+    """Makes every exception the extractor doesn't catch a failure report, as `fail()` writes one: its summary is only
+    the SDK's words (`_failure_summary`), with the warnings reported so far, on stdout, and the traceback on stderr, the
+    run's log the summary points to; the
     extractor then exits as Python does. That includes a `BaseException` such as `KeyboardInterrupt`; Python never hooks
     `SystemExit`, the extractor's own exit. An exception a worker thread doesn't catch ends the extractor too, with status
     1, so it can't go on to write a partial extraction. Reading the request from stdin calls it."""

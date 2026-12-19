@@ -4,8 +4,12 @@
 against [OSV](https://osv.dev), which covers GitHub advisories for npm and
 RustSec advisories for Rust crates. The script sends only package names and
 versions to `api.osv.dev` and never touches npm's audit endpoint. CI runs this
-check nightly and on every push to `main` via the `advisories` job in
-`.github/workflows/ci.yml`, while pull requests rely on dependency review (see
+check nightly, on every push to `main` and on pull requests that change an npm
+or Cargo manifest or lockfile, via the `advisories` job in
+`.github/workflows/ci.yml`;
+[`.github/ci-rules.json`](../../.github/ci-rules.json) says which. Other pull
+requests rely on dependency review alone, so an advisory published upstream
+doesn't block a change that can't fix it (see
 [Vulnerabilities in dependencies](../../CONTRIBUTING.md#vulnerabilities-in-dependencies)).
 Fixture lockfiles are test data and aren't scanned.
 

@@ -20,6 +20,7 @@
           "coverage": false,
           "renderer-coverage": false,
           "mutants-diff": false,
+          "advisories": false,
           "actions-lock": false
         },
         "browser": [],
@@ -150,6 +151,7 @@
       "expect": {
         "jobs": {
           "windows": true,
+          "advisories": false,
           "mutants-diff": false,
           "verus": false,
           "coverage": false
@@ -176,9 +178,21 @@
         "allBrowserJobs": true,
         "jobs": {
           "actions-lock": true,
+          "advisories": true,
           "release-config": true,
           "mutants-diff": true,
           "docs": true
+        }
+      }
+    },
+    {
+      "name": "A workspace's or crate's manifest runs the advisory scan, which dependency review can let a locked advisory past",
+      "each": true,
+      "files": ["packages/extractors/prisma-typescript/package.json", "packages/engine/Cargo.toml"],
+      "expect": {
+        "full": false,
+        "jobs": {
+          "advisories": true
         }
       }
     },

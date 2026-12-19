@@ -437,8 +437,10 @@ proxy doesn't reliably serve npm's audit endpoint, so `.npmrc` and CI set
   [Dependency updates](#dependency-updates)). Because security updates have no
   cooldown, CI may need to wait up to a week before the proxy serves a brand-new
   fix.
-- **OSV** (`npm run check:advisories`, run in the weekly `advisories` job) scans
-  root lockfiles for any known advisory, including maintenance notices. See
+- **OSV** (`npm run check:advisories`, run in the `advisories` job nightly, on
+  `main` and on pull requests that change an npm or Cargo manifest or lockfile)
+  scans root lockfiles for any known advisory, including maintenance notices and
+  ones dependency review lets through. See
   [dependency advisories](docs/maintainers/dependency-advisories.md) for allowed
   exceptions and overrides patching transitive dependencies.
 

@@ -7,8 +7,7 @@ what a pull request of that change runs. A case of several files planned one at
 a time shows its first. [What CI runs](../../CONTRIBUTING.md#what-ci-runs)
 explains the rules, and `npm run tools -- ci explain <files>` explains any
 change. Every pull request also runs `changes`, `dollarlint`,
-`release-fragments`, `dependency-review` and `ci-ok`; `advisories` runs on
-`main`, nightly and manually.
+`release-fragments`, `dependency-review` and `ci-ok`.
 
 ## Pull requests
 
@@ -25,6 +24,7 @@ change. Every pull request also runs `changes`, `dollarlint`,
 | An Engine change runs the Rust, Windows, Verus, coverage and mutation jobs and every browser suite | `packages/engine/src/lib.rs` | `public-product (ubuntu-latest, checks)`, `public-product (ubuntu-latest, Node)`, `public-product (ubuntu-latest, Rust)`, `public-product (macos-latest, Rust 1/2)`, `public-product (macos-latest, Rust 2/2)`, `public-product (macos-latest, Node)`, `verus`, `windows`, `windows-node`, `windows-integration (browser)`, `windows-integration (VS Code)`, `package`, `coverage`, `mutants-diff`; browser: host/core ×3, storybook ×3, renderers/harness ×22, host/inspector ×2, rest (examples/renderers/minimal, cli, comparators/runtime/js, engine/js, host/vscode-ui), 7 on macOS |
 | An extractor's change runs the Inspector, which extracts, and the CLI's other suites, but not the renderer harness | `packages/extractors/django-schema/src/lib.rs` | `public-product (ubuntu-latest, checks)`, `public-product (ubuntu-latest, Node)`, `public-product (ubuntu-latest, Rust)`, `public-product (macos-latest, Rust 1/2)`, `public-product (macos-latest, Rust 2/2)`, `public-product (macos-latest, Node)`, `windows`, `windows-node`, `windows-integration (browser)`, `windows-integration (VS Code)`, `package`; browser: host/inspector ×2, rest (examples/renderers/minimal, cli) |
 | CI, toolchain, lockfile, tooling and rules changes, and unrecognised files, run every job | `.github/workflows/ci.yml`, and each of the others | Everything |
+| A workspace's or crate's manifest runs the advisory scan, which dependency review can let a locked advisory past | `packages/extractors/prisma-typescript/package.json`, and each of the others | `public-product (ubuntu-latest, checks)`, `public-product (ubuntu-latest, Node)`, `public-product (ubuntu-latest, Rust)`, `windows`, `windows-node`, `windows-integration (browser)`, `windows-integration (VS Code)`, `package`, `advisories`; browser: host/inspector ×2, rest (examples/renderers/minimal, cli) |
 | The ci:full label runs everything | `README.md` (labels ci:full, documentation) | Everything |
 | Pushes, the nightly run and manual runs run everything | no files (push) | Everything |
 | A file a crate's sources read by path is that crate's change, though no manifest says so | `packages/schemas/fixtures/conformance.json`, and each of the others | `public-product (ubuntu-latest, checks)`, `public-product (ubuntu-latest, Node)`, `public-product (ubuntu-latest, Rust)`, `verus`, `windows`, `windows-node`, `windows-integration (browser)`, `windows-integration (VS Code)`, `package`, `coverage`; browser: host/core ×3, storybook ×3, renderers/harness ×22, host/inspector ×2, rest (examples/renderers/minimal, cli, comparators/runtime/js, engine/js, host/vscode-ui), 7 on macOS |

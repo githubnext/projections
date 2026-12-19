@@ -67,8 +67,9 @@ credentials to extractors.
 Every pull request runs GitHub's dependency review, which fails on a new or
 upgraded dependency with a known high or critical advisory. Dependabot alerts
 and security update pull requests cover npm and Cargo dependencies that are
-already locked, and a weekly OSV scan of the root lockfiles catches advisories
-published since. See
+already locked, and an OSV scan of the root lockfiles, nightly and on pull
+requests that change npm or Cargo dependencies, catches advisories published
+since and ones dependency review misses. See
 [Vulnerabilities in dependencies](CONTRIBUTING.md#vulnerabilities-in-dependencies).
 Report a vulnerability in Projections itself by email, as above.
 

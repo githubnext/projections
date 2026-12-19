@@ -54,6 +54,7 @@ jobs:
       renderer-coverage: ${{ steps.plan.outputs.renderer-coverage }}
       mutants-diff: ${{ steps.plan.outputs.mutants-diff }}
       actions-lock: ${{ steps.plan.outputs.actions-lock }}
+      advisories: ${{ steps.plan.outputs.advisories }}
       browser: ${{ steps.plan.outputs.browser }}
       browser-macos: ${{ steps.plan.outputs.browser-macos }}
     steps:
@@ -234,18 +235,20 @@ jobs:
           gh extension install github/gh-actions-lock --pin v0.4.1
           gh actions-lock --verify --ignore-local-actions
   # Known advisories in what is already locked: OSV (GitHub's advisories for npm, RustSec's for crates) against the root
-  # package-lock.json and Cargo.lock, nightly and on main. Pull requests rely on dependency review above.
+  # package-lock.json and Cargo.lock. It runs nightly, on main, and on a pull request that changes an npm or Cargo
+  # manifest or lockfile, since dependency review can pass a locked version OSV knows is affected. Other pull requests
+  # leave it out (unless they run everything), so an advisory published upstream doesn't block a change that can't fix
+  # it.
   advisories:
-    if: github.event_name != 'pull_request'
+    needs: changes
+    if: needs.changes.outputs.advisories == 'true'
     timeout-minutes: 10
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: .node-version
+        with: {node-version-file: .node-version}
       - run: npm run --silent check:advisories
   # Verus proves the Engine's verified crate and the mutation check plants one bug per specification clause
   # (packages/engine/VERIFICATION.md), when a change reaches the Engine's crates. It needs no npm install or build, so it

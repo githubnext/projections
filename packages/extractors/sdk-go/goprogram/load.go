@@ -20,7 +20,6 @@ import (
 	"go/types"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -70,18 +69,6 @@ func Visitors(visitors ...Visitor) Visitor {
 	}
 }
 
-func goCommand(dir string, args ...string) ([]byte, error) {
-	command := exec.Command("go", args...)
-	command.Dir = dir
-	var stderr bytes.Buffer
-	command.Stderr = &stderr
-	output, err := command.Output()
-	if err != nil {
-		return nil, fmt.Errorf("go %s: %v\n%s", strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
-	}
-	return output, nil
-}
-
 func list(dir string, patterns []string) ([]*listed, error) {
 	args := append([]string{"list", "-e", "-json", "-export", "-compiled", "-deps", "--"}, patterns...)
 	output, err := goCommand(dir, args...)
@@ -124,7 +111,11 @@ func Load(dir string, patterns []string, visit Visitor) (*Program, error) {
 		}
 	}
 	if len(problems) > 0 {
-		return nil, fmt.Errorf("Go package loading/type checking failed:\n%s", strings.Join(problems, "\n"))
+		return nil, &toolError{
+			text:    "Go package loading/type checking failed:\n" + strings.Join(problems, "\n"),
+			summary: "Go package loading/type checking failed",
+			first:   problems[0],
+		}
 	}
 	if matched == 0 {
 		return nil, fmt.Errorf("Go package patterns matched no packages")

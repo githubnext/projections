@@ -3,25 +3,72 @@ package extractor
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"strings"
+	"unicode"
 )
 
 // Main runs an extractor: it reads the request on stdin, calls extract, adds what the subject checks found and the
-// warnings it reported ([Request.Finish]) and writes the extraction to stdout. When any of it fails it writes "error: "
-// and the message to stderr and exits with status 1; when the error is a [Failed] ([Fail]), it first writes the
-// failure report to stdout, so the runner names its first error. Call it from your main function:
+// warnings it reported ([Request.Finish]) and writes the extraction to stdout. When any of it fails it writes the
+// failure report to stdout, so the runner names the failure rather than a line of stderr: the one extract returned
+// ([Fail]), else one whose summary is the error's own message. Then it writes "error: " and the message to stderr, the
+// run's log, and exits with status 1. Call it from your main function:
 //
 //	func main() { extractor.Main(extract) }
 func Main(extract func(*Request) (Extraction, error)) {
 	request, err := run(extract)
 	if err != nil {
-		var failed *Failed
-		if errors.As(err, &failed) {
-			_, _ = os.Stdout.Write(FailureReport(failed, request))
-		}
+		reportFailure(os.Stdout, err, request)
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
 	}
+}
+
+// reportFailure writes err's failure report to stdout, unless stdout already holds its one document: an extraction
+// [Result] wrote, after which a failure is the log's alone.
+func reportFailure(stdout io.Writer, err error, request *Request) {
+	resultOnce.Lock()
+	defer resultOnce.Unlock()
+	if resultWritten {
+		return
+	}
+	_, _ = stdout.Write(FailureReport(failedOf(err), request))
+	resultWritten = true
+}
+
+// bounded is text when it has at most maxSummaryChars characters, else at most that many of them followed by an
+// ellipsis, as the Rust SDK cuts a summary. A cut inside a word keeps none of that word: a URL cut before its @host
+// would keep credentials no redaction can recognise.
+func bounded(text string) string {
+	characters := []rune(text)
+	if len(characters) <= maxSummaryChars {
+		return text
+	}
+	end := maxSummaryChars
+	for end > 0 && !unicode.IsSpace(characters[end]) {
+		end--
+	}
+	return strings.TrimRightFunc(string(characters[:end]), unicode.IsSpace) + "…"
+}
+
+// failedOf is the failure err reports: the [Failed] it wraps, else one whose summary is its message (the messages of
+// the errors it wraps included, as Go writes them) cut as [bounded] cuts it, or the shared words for an error that says
+// nothing or whose Error or As method panics.
+func failedOf(err error) (failed *Failed) {
+	defer func() {
+		if recover() != nil {
+			failed = &Failed{Summary: messageExtractorFailed}
+		}
+	}()
+	if errors.As(err, &failed) {
+		return failed
+	}
+	summary := strings.TrimSpace(err.Error())
+	if summary == "" {
+		summary = messageExtractorFailed
+	}
+	return &Failed{Summary: bounded(summary)}
 }
 
 func run(extract func(*Request) (Extraction, error)) (*Request, error) {

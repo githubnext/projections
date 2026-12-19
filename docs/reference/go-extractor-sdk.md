@@ -223,9 +223,10 @@ func Main(extract func(*Request) (Extraction, error))
 ```
 
 Main runs an extractor: it reads the request on stdin, calls extract, adds what the subject checks found and the
-warnings it reported (`Request.Finish`) and writes the extraction to stdout. When any of it fails it writes "error: "
-and the message to stderr and exits with status 1; when the error is a `Failed` (`Fail`), it first writes the
-failure report to stdout, so the runner names its first error. Call it from your main function:
+warnings it reported (`Request.Finish`) and writes the extraction to stdout. When any of it fails it writes the
+failure report to stdout, so the runner names the failure rather than a line of stderr: the one extract returned
+(`Fail`), else one whose summary is the error's own message. Then it writes "error: " and the message to stderr, the
+run's log, and exits with status 1. Call it from your main function:
 
 ```go
 func main() { extractor.Main(extract) }

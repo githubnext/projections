@@ -3,6 +3,7 @@ package extractor
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -324,5 +325,40 @@ func TestNumbersKeepTheirPrecision(t *testing.T) {
 		`"relationships":[],"metadata":{"n":9007199254740993}}`
 	if out.String() != want {
 		t.Fatalf("got %s, want %s", out.String(), want)
+	}
+}
+
+func TestAnErrorsSummaryKeepsWholeWordsWithinAThousandCharacters(t *testing.T) {
+	words := strings.Repeat("ééé ", 300000)
+	if summary := failedOf(fmt.Errorf("%s", words)).Summary; summary != strings.Repeat("ééé ", 250)[:len(strings.Repeat("ééé ", 250))-1]+"…" {
+		t.Errorf("the summary has %d characters", len([]rune(summary)))
+	}
+	// A URL the cut lands in keeps none of itself, its credentials included.
+	cut := strings.Repeat("a", maxSummaryChars-20) + " https://user:" + strings.Repeat("t", 100) + "@example.test"
+	if summary := failedOf(fmt.Errorf("%s", cut)).Summary; strings.Contains(summary, "https") || strings.Contains(summary, "user") {
+		t.Errorf("the summary keeps part of the URL: …%s", summary[len(summary)-30:])
+	}
+}
+
+func TestAFailureAfterResultLeavesStdoutAlone(t *testing.T) {
+	resultOnce.Lock()
+	resultWritten = true
+	resultOnce.Unlock()
+	defer func() { resultWritten = false }()
+	var stdout bytes.Buffer
+	reportFailure(&stdout, errors.New("after the extraction"), nil)
+	if stdout.Len() != 0 {
+		t.Fatalf("stdout gained %s", stdout.String())
+	}
+}
+
+// panicking is an error whose Error method panics.
+type panicking struct{}
+
+func (panicking) Error() string { panic("no message") }
+
+func TestAnErrorThatCannotSayWhatItIsHasTheSharedSummary(t *testing.T) {
+	if got := failedOf(panicking{}).Summary; got != messageExtractorFailed {
+		t.Fatalf("summary %q, want %q", got, messageExtractorFailed)
 	}
 }

@@ -14,6 +14,10 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "--extract" {
+		extractor.Main(extract)
+		return
+	}
 	var given struct {
 		Family string          `json:"family"`
 		Case   json.RawMessage `json:"case"`
@@ -25,6 +29,7 @@ func main() {
 	families := map[string]func(json.RawMessage) (any, error){
 		"protocol":     protocol,
 		"round-trip":   roundTrip,
+		"failures":     failures,
 		"composition":  composition,
 		"preservation": preservation,
 		"contract":     contract,

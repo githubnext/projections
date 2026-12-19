@@ -13,7 +13,10 @@ export interface ScopeHold {
   from: string | undefined
 }
 
-/** What the view is doing in a render: laying out a new scope, moving to it, and the scope of the layout it draws. */
+/**
+ * What the view is doing in a render: laying out a new scope, moving to the layout it draws, and the scope that layout
+ * was laid out for, in the same terms as the scope held (`ScopeHold.scope`).
+ */
 export interface ScopeHoldView {
   switching: boolean
   moving: boolean
@@ -35,7 +38,13 @@ export function nextScopeHold(
     return change.drawnScale > 0 ? {scope: change.scope, scale: change.drawnScale, moved: false, from: change.lastLaid} : held
   }
   if (!held) return held
-  if (view.moving) return held.moved ? held : {...held, moved: true}
+  if (view.moving) {
+    // A move to another scope's layout (the last switch's, still under way as this one began) isn't this switch's: its
+    // end doesn't let the hold go.
+    const own = view.laidScope === undefined || view.laidScope === held.scope
+    if (!own || held.moved) return held
+    return {...held, moved: true}
+  }
   if (view.switching) return held
   if (held.moved) return undefined
   const undone = view.laidScope !== undefined && view.laidScope === held.from

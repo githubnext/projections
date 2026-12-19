@@ -70,7 +70,8 @@ func failedOf(err error) (failed *Failed) {
 			failed = &Failed{Summary: messageExtractorFailed}
 		}
 	}()
-	if errors.As(err, &failed) {
+	// An error can hold a typed nil *Failed, which says no failure.
+	if errors.As(err, &failed) && failed != nil {
 		return failed
 	}
 	var exited *exec.ExitError

@@ -389,3 +389,14 @@ func TestAnErrorHoldingAFailedProgramSaysOnlyHowItExited(t *testing.T) {
 		t.Errorf("reported %q", failed.Summary)
 	}
 }
+
+// A typed nil *Failed is no failure: the report still has a summary, the shared words.
+func TestAnErrorHoldingANilFailureHasTheSharedSummary(t *testing.T) {
+	var none *Failed
+	for _, err := range []error{none, fmt.Errorf("Cannot fetch: %w", error(none))} {
+		failed := failedOf(err)
+		if failed == nil || failed.Summary == "" {
+			t.Errorf("reported %+v for %#v", failed, err)
+		}
+	}
+}

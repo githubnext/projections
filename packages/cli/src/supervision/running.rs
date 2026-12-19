@@ -6,7 +6,7 @@
 #[cfg(unix)]
 use super::DRAIN_BOUND;
 #[cfg(unix)]
-use super::processes::{boot, exited, started};
+use super::processes::{boot, exited, started, stop};
 #[cfg(unix)]
 use anyhow::{Context, Result, bail};
 #[cfg(unix)]
@@ -192,38 +192,6 @@ fn ensure_not_own(pid: u32) -> Result<()> {
         bail!("Process group {pid}, recorded as an interrupted run's, is this run's own; it is never stopped");
     }
     Ok(())
-}
-
-/// Stops the group `pid` whose leader started `then`, signalling it until it is empty (a member mid-fork can miss one
-/// signal), within [`DRAIN_BOUND`]. Its leader is checked before every signal: while it, or nothing, has the ID, the
-/// group is the one confirmed, since a process ID is never reused while its group is left; once another process has it,
-/// the group ended. One whose members have all exited, left unreaped by a parent that never reaps (a container's first
-/// process, say), is stopped: nothing in it runs.
-#[cfg(unix)]
-fn stop(pid: u32, then: &str) -> Result<()> {
-    let start = Instant::now();
-    loop {
-        if started(pid).is_some_and(|now| now != then) {
-            return Ok(());
-        }
-        unsafe { libc::kill(-(pid as i32), libc::SIGSTOP) };
-        if unsafe { libc::kill(-(pid as i32), libc::SIGKILL) } != 0 {
-            let error = std::io::Error::last_os_error();
-            match error.raw_os_error() {
-                Some(libc::ESRCH) => return Ok(()),
-                Some(libc::EPERM) => {}
-                _ => return Err(error.into()),
-            }
-        }
-        if start.elapsed() > DRAIN_BOUND {
-            return if exited(pid) {
-                Ok(())
-            } else {
-                bail!("Its processes could not be stopped")
-            };
-        }
-        std::thread::sleep(Duration::from_millis(2));
-    }
 }
 
 /// The workspace whose slot holds the records in `directory`.

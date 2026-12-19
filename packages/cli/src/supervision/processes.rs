@@ -1,5 +1,12 @@
-//! What the kernel says of a process: when it started and in which boot, and whether a group's members have all exited.
+//! What the kernel says of a process (when it started and in which boot, and whether a group's members have all
+//! exited), and stopping a recorded group checking its leader at each signal.
 
+#[cfg(unix)]
+use super::DRAIN_BOUND;
+#[cfg(unix)]
+use anyhow::{Result, bail};
+#[cfg(unix)]
+use std::time::{Duration, Instant};
 #[cfg(target_os = "linux")]
 use std::{fs, path::Path};
 
@@ -119,4 +126,64 @@ fn start(pid: u32) -> Option<u64> {
 #[cfg(all(unix, not(any(target_os = "macos", target_os = "linux"))))]
 fn start(_pid: u32) -> Option<u64> {
     None
+}
+
+/// Stops the group `pid` whose leader started `then`, signalling it until it is empty (a member mid-fork can miss one
+/// signal), within [`DRAIN_BOUND`]. Its leader is checked before every signal: while it, or nothing, has the ID, the
+/// group is the one confirmed, since a process ID is never reused while its group is left; once another process has it,
+/// the group ended. One whose members have all exited, left unreaped by a parent that never reaps (a container's first
+/// process, say), is stopped: nothing in it runs.
+#[cfg(unix)]
+pub(super) fn stop(pid: u32, then: &str) -> Result<()> {
+    let start = Instant::now();
+    loop {
+        if started(pid).is_some_and(|now| now != then) {
+            return Ok(());
+        }
+        // Frozen, then its leader checked again: a group with the ID whose leader is another process isn't this one.
+        let frozen = signal(pid, libc::SIGSTOP)?;
+        if frozen == Signalled::Gone {
+            return Ok(());
+        }
+        if frozen == Signalled::Sent && started(pid).is_some_and(|now| now != then) {
+            unsafe { libc::kill(-(pid as i32), libc::SIGCONT) };
+            return Ok(());
+        }
+        if frozen == Signalled::Sent && signal(pid, libc::SIGKILL)? == Signalled::Gone {
+            return Ok(());
+        }
+        if start.elapsed() > DRAIN_BOUND {
+            return if exited(pid) {
+                Ok(())
+            } else {
+                bail!("Its processes could not be stopped")
+            };
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+/// What signalling a group did.
+#[cfg(unix)]
+#[derive(PartialEq)]
+enum Signalled {
+    Sent,
+    /// No process is left in it.
+    Gone,
+    /// Refused: on macOS, a group of exited processes not yet reaped.
+    Refused,
+}
+
+/// Sends `signal` to the group `pid`.
+#[cfg(unix)]
+fn signal(pid: u32, signal: libc::c_int) -> Result<Signalled> {
+    if unsafe { libc::kill(-(pid as i32), signal) } == 0 {
+        return Ok(Signalled::Sent);
+    }
+    let error = std::io::Error::last_os_error();
+    match error.raw_os_error() {
+        Some(libc::ESRCH) => Ok(Signalled::Gone),
+        Some(libc::EPERM) => Ok(Signalled::Refused),
+        _ => Err(error.into()),
+    }
 }

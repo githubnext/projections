@@ -10,15 +10,7 @@ import {
   type SchemaPoint,
 } from './schema.js'
 import type {FrameLink} from './frame.js'
-import {
-  selfLoop,
-  rowPortInset,
-  selfLoopClearance,
-  pointEpsilon,
-  rankGapGrowth,
-  trackGrowthPerLack,
-  trackSlack,
-} from './constants.js'
+import {selfLoop, rowPortInset, selfLoopClearance, pointEpsilon, rankGapGrowth, trackGrowthPerLack, trackSlack} from './constants.js'
 export {selfLoop, turnRoom} from './constants.js'
 
 /**

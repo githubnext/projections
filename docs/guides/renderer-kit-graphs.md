@@ -379,10 +379,9 @@ target perpendicular to its face, finishing with the arrowhead's lead-in
 (`arrowHeadReach`). Straight segments are never diagonal, every join is
 tangent-continuous, and routes have a single inflection without doubling back.
 Every route is built by `orthogonalSpline`: horizontal and vertical runs joined
-by quarter turns of `routeRadius` (20), smaller only where a leg beside one is
-too short, meeting the next turn, the start or the arrowhead's lead-in. A shift
-under two radii is a **brief S** (`briefSpline`): two matching bends and a short
-slant. (`sTurn` computes an S without rendering it.) `link-shape` checks this.
+by quarter turns of `routeRadius` (20), smaller only where a leg is too short. A
+shift under two radii is a **brief S** (`briefSpline`): two matching bends and a
+short slant. (`sTurn` computes an S without rendering it.)
 
 A route prefers to turn in the gap immediately after its source (its band to the
 next layer) so edges leaving the same card in the same direction share a single

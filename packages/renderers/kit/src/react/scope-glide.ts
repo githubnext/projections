@@ -93,8 +93,8 @@ export function stopGlide(root: Element): void {
 /**
  * Moves the page under `root` from the view `captured` measured to the one drawn now: each block both draw from its old
  * box to its new one, and each block only the new view draws fading in where it goes, or out of the fold that presented
- * it (`planGlide`), all on the view change clock. A block keeps its own transform and opacity: the glide adds its offset
- * to the one and ends on the other. The animations carry `viewChangeAnimationId`, so a check can wait for them.
+ * it (`planGlide`), all on the view change clock. A block keeps its own translate, transform and opacity: the glide adds
+ * its offset to its translate (before its transform, so the block's own scale doesn't scale it) and ends on its opacity. The animations carry `viewChangeAnimationId`, so a check can wait for them.
  */
 export function playGlide(root: Element, captured: GlideCapture): void {
   stopGlide(root)
@@ -128,11 +128,12 @@ export function playGlide(root: Element, captured: GlideCapture): void {
     const frames = glideFrames(step, duration, step.arrives ? Number(getComputedStyle(step.key).opacity) : 1)
     const timing = {duration, id: viewChangeAnimationId}
     if (step.offset.x || step.offset.y) {
-      // The offset is on screen; a translate is drawn at the scale of what the block sits in (a zoomed stage, say).
+      // The offset is on screen; a translate is drawn at the scale of what the block sits in (a zoomed stage, say), and,
+      // as the `translate` property, before the block's own transform, so its own scale or rotation leaves it whole.
       const {x: sx, y: sy} = drawnScale(step.key.parentElement)
       started(
         step.key.animate(
-          frames.map(({offset, x, y}) => ({offset, transform: `translate(${x / sx}px, ${y / sy}px)`})),
+          frames.map(({offset, x, y}) => ({offset, translate: `${x / sx}px ${y / sy}px`})),
           {...timing, composite: 'add'},
         ),
       )

@@ -870,8 +870,15 @@ export interface StageApi {
    * out in every frame, as a host does.
    */
   runChecks: (scenario: string, options?: {checks?: CheckId[]; shareLayouts?: boolean; builtInRenderer?: boolean}) => Promise<CheckResult[]>
-  /** Starts `runChecks` on a scenario without waiting for it, replacing any earlier run's progress (`checkProgress`). */
-  startChecks: (scenario: string, options?: {checks?: CheckId[]; shareLayouts?: boolean; builtInRenderer?: boolean}) => void
+  /**
+   * Starts `runChecks` on a scenario without waiting for it, replacing any earlier run's progress (`checkProgress`).
+   * With `part`, only every `of`th of the checks it would run, from the `index`th: one of the parts several stages run
+   * at once, whose results, taken in turn, are the whole run's in order.
+   */
+  startChecks: (
+    scenario: string,
+    options?: {checks?: CheckId[]; shareLayouts?: boolean; builtInRenderer?: boolean; part?: {index: number; of: number}},
+  ) => void
   /** How the run `startChecks` started is going. */
   checkProgress: () => CheckProgress
   /** How many layouts the stage's check runs kept, and how many times a frame took one instead of laying out. */

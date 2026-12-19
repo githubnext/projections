@@ -2,7 +2,7 @@
 //! stage in the real host frame of a headless browser.
 
 use super::budget::{Budget, Measured, RanOut};
-use super::constants::{CHECKS_TIMEOUT, PROGRESS_POLL, PROGRESS_RESPONSE};
+use super::constants::{CHECK_PAGES, CHECKS_TIMEOUT, PROGRESS_POLL, PROGRESS_RESPONSE};
 use crate::{
     assets, browser,
     headless::{self, Host},
@@ -92,6 +92,7 @@ pub(super) async fn renderer_checks(
         options["builtInRenderer"] = json!(true);
     }
     let browsers = browsers.clone();
+    let pages = check_pages(checks.len());
     let results = tokio::task::spawn_blocking(move || -> Result<Checked> {
         let mut browser = browsers.take(browser::LaunchOptions {
             executable: &executable,
@@ -107,9 +108,22 @@ pub(super) async fn renderer_checks(
         // time ([`Budget`]).
         let deadline = Instant::now() + timeout;
         let page = browser.open_page(deadline)?;
-        let results = served
-            .attach(&mut browser, &page.session, handle, deadline)
-            .and_then(|()| run_stage(&mut browser, &page.session, &url, (keys, &options), budget, deadline));
+        let mut more = Vec::new();
+        let results = served.attach(&mut browser, &page.session, handle.clone(), deadline).and_then(|()| {
+            for _ in 1..pages {
+                let opened = browser.open_page(deadline)?;
+                let session = opened.session.clone();
+                more.push(opened);
+                served.attach(&mut browser, &session, handle.clone(), deadline)?;
+            }
+            let sessions: Vec<&str> = std::iter::once(page.session.as_str())
+                .chain(more.iter().map(|opened| opened.session.as_str()))
+                .collect();
+            run_stage(&mut browser, &sessions, &url, (keys, &options), budget, deadline)
+        });
+        for opened in more {
+            let _ = browser.close_page(opened);
+        }
         browsers.give(browser, page)?;
         results
     })
@@ -119,22 +133,36 @@ pub(super) async fn renderer_checks(
     Ok(results)
 }
 
-/// Opens the stage at `url` on `session` and runs the checks of every scenario in `keys`, each held to its `budget`.
-/// A scenario whose budget runs out keeps the checks that finished, and the stage is opened again for the next one. A
-/// scenario that can't run, or a stage that can't be opened again, stops the rest, keeping the results so far.
+/// How many pages a scenario's renderer checks run in at once: [`CHECK_PAGES`], no more than the machine's processors
+/// or the `checks` asked for (none for every check), unless `PROJECTIONS_CHECK_PAGES` says how many.
+fn check_pages(checks: usize) -> usize {
+    let wanted = std::env::var("PROJECTIONS_CHECK_PAGES")
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .filter(|pages| *pages > 0)
+        .unwrap_or_else(|| thread::available_parallelism().map_or(1, usize::from).min(CHECK_PAGES));
+    if checks == 0 { wanted } else { wanted.min(checks) }
+}
+
+/// Opens the stage at `url` on every page of `sessions` and runs the checks of every scenario in `keys` across them,
+/// each held to its `budget`. A scenario whose budget runs out keeps the checks that finished, and the stages are
+/// opened again for the next one. A scenario that can't run, or a stage that can't be opened again, stops the rest,
+/// keeping the results so far.
 fn run_stage(
     browser: &mut browser::Browser,
-    session: &str,
+    sessions: &[&str],
     url: &str,
     (keys, options): (Vec<String>, &Value),
     budget: Budget,
     deadline: Instant,
 ) -> Result<Checked> {
-    open_stage(browser, session, url, deadline)?;
+    for session in sessions {
+        open_stage(browser, session, url, deadline)?;
+    }
     let mut scenarios = Vec::new();
     let count = keys.len();
     for (index, key) in keys.into_iter().enumerate() {
-        let checked = match run_scenario(browser, session, &key, options, budget) {
+        let checked = match run_scenario(browser, sessions, &key, options, budget) {
             Ok(checked) => checked,
             Err(error) if scenarios.is_empty() => return Err(error),
             Err(error) => {
@@ -146,8 +174,12 @@ fn run_stage(
         };
         let reopen = checked.ran_out.is_some() && index + 1 < count;
         scenarios.push(checked);
-        // Its last check still runs in the page: a fresh stage for the next scenario.
-        if reopen && let Err(error) = open_stage(browser, session, url, Instant::now() + CHECKS_TIMEOUT) {
+        // Its last checks still run in the pages: fresh stages for the next scenario.
+        if reopen
+            && let Err(error) = sessions
+                .iter()
+                .try_for_each(|session| open_stage(browser, session, url, Instant::now() + CHECKS_TIMEOUT))
+        {
             return Ok(Checked {
                 scenarios,
                 stopped: Some(error),
@@ -166,63 +198,106 @@ fn open_stage(browser: &mut browser::Browser, session: &str, url: &str, deadline
     wait_for_stage(browser, session, deadline)
 }
 
-/// Runs scenario `key`'s checks, reading their progress (`window.projectionsStage.checkProgress()`) until they finish
-/// or the `budget`, measured from their first render once it has finished, runs out.
-fn run_scenario(browser: &mut browser::Browser, session: &str, key: &str, options: &Value, budget: Budget) -> Result<ScenarioChecks> {
+/// Runs scenario `key`'s checks across the stages of `sessions`, each part every `sessions.len()`th check (its
+/// `part`), reading their progress (`window.projectionsStage.checkProgress()`) until they all finish or the `budget`,
+/// measured from their first renders once they have finished, runs out. The parts' results, taken in turn, are the
+/// checks' in order ([`merged`]).
+fn run_scenario(browser: &mut browser::Browser, sessions: &[&str], key: &str, options: &Value, budget: Budget) -> Result<ScenarioChecks> {
     let started = Instant::now();
-    evaluate(
-        browser,
-        session,
-        started + CHECKS_TIMEOUT,
-        &format!("window.projectionsStage.startChecks({}, {})", serde_json::to_string(key)?, options),
-    )?;
-    let mut last = json!({"finished": []});
+    let count = sessions.len();
+    for (index, session) in sessions.iter().enumerate() {
+        let mut part = options.clone();
+        if count > 1 {
+            part["part"] = json!({"index": index, "of": count});
+        }
+        evaluate(
+            browser,
+            session,
+            started + CHECKS_TIMEOUT,
+            &format!("window.projectionsStage.startChecks({}, {})", serde_json::to_string(key)?, part),
+        )?;
+    }
+    let mut last = vec![json!({"finished": []}); count];
     loop {
         thread::sleep(PROGRESS_POLL);
-        // Each read ends by the budget's end, so a run that finishes after it never passes.
-        let read_by = (Instant::now() + PROGRESS_RESPONSE).min(started + budget.limit(measured(&last)));
-        match evaluate(browser, session, read_by, "JSON.stringify(window.projectionsStage.checkProgress())") {
-            Ok(read) => last = serde_json::from_str(read.as_str().unwrap_or("{}"))?,
-            // A page too busy to answer in time is still running its checks; the last progress read stands. Anything
-            // else (a cancellation, a browser that went away) ends the run.
-            Err(_) if Instant::now() >= read_by => {}
-            Err(error) => return Err(error),
-        }
-        if last["done"] == true {
-            if let Some(error) = last["error"].as_str() {
-                bail!("{error}");
+        for (index, session) in sessions.iter().enumerate() {
+            if last[index]["done"] == true {
+                continue;
             }
+            // Each read ends by the budget's end, so a run that finishes after it never passes.
+            let read_by = (Instant::now() + PROGRESS_RESPONSE).min(started + budget.limit(measured(&last)));
+            match evaluate(browser, session, read_by, "JSON.stringify(window.projectionsStage.checkProgress())") {
+                Ok(read) => last[index] = serde_json::from_str(read.as_str().unwrap_or("{}"))?,
+                // A page too busy to answer in time is still running its checks; the last progress read stands. Anything
+                // else (a cancellation, a browser that went away) ends the run.
+                Err(_) if Instant::now() >= read_by => {}
+                Err(error) => return Err(error),
+            }
+        }
+        if let Some(error) = last.iter().find(|part| part["done"] == true && part["error"].is_string()) {
+            bail!("{}", error["error"].as_str().unwrap_or_default());
+        }
+        if last.iter().all(|part| part["done"] == true) {
             return Ok(ScenarioChecks {
                 key: key.to_owned(),
-                checks: last["finished"].clone(),
+                checks: Value::Array(merged(&last).0),
                 ran_out: None,
             });
         }
         let measured = measured(&last);
         if started.elapsed() >= budget.limit(measured) {
-            let running = last["running"].as_object().map(|running| {
-                (
-                    running["id"].as_str().unwrap_or_default().to_owned(),
-                    running["title"].as_str().unwrap_or_default().to_owned(),
-                    Duration::from_millis(running["elapsedMs"].as_u64().unwrap_or(0)),
-                )
-            });
+            // The checks that finished before the first that didn't, as one page would have run them, and that one if it
+            // is running.
+            let (checks, first) = merged(&last);
+            let (part, position) = first;
+            let running = last[part]["running"]
+                .as_object()
+                .filter(|_| last[part]["finished"].as_array().map_or(0, Vec::len) == position)
+                .map(|running| {
+                    (
+                        running["id"].as_str().unwrap_or_default().to_owned(),
+                        running["title"].as_str().unwrap_or_default().to_owned(),
+                        Duration::from_millis(running["elapsedMs"].as_u64().unwrap_or(0)),
+                    )
+                });
             return Ok(ScenarioChecks {
                 key: key.to_owned(),
-                checks: last["finished"].clone(),
+                checks: Value::Array(checks),
                 ran_out: Some(RanOut { budget, measured, running }),
             });
         }
     }
 }
 
-/// What a check run's `progress` has measured that its budget grows with: how many checks it runs and, once it has
-/// finished, its first render.
-fn measured(progress: &Value) -> Option<Measured> {
-    Some(Measured {
-        checks: u32::try_from(progress["checks"].as_u64()?).ok()?,
-        first_render: Duration::from_millis(progress["firstRenderMs"].as_u64()?),
-    })
+/// The parts' finished checks in the order one page runs them, taking each part's in turn, up to the first that hasn't
+/// finished: with that one's part and its position there.
+fn merged(parts: &[Value]) -> (Vec<Value>, (usize, usize)) {
+    let finished: Vec<&[Value]> = parts
+        .iter()
+        .map(|part| part["finished"].as_array().map_or(&[][..], Vec::as_slice))
+        .collect();
+    let mut checks = Vec::new();
+    let mut at = 0;
+    loop {
+        let (part, position) = (at % parts.len(), at / parts.len());
+        let Some(check) = finished[part].get(position) else {
+            return (checks, (part, position));
+        };
+        checks.push(check.clone());
+        at += 1;
+    }
+}
+
+/// What the parts of a check run have measured that its budget grows with, once each has finished its first render:
+/// how many checks they run together, and the slowest first render.
+fn measured(parts: &[Value]) -> Option<Measured> {
+    let mut checks = 0;
+    let mut first_render = Duration::ZERO;
+    for part in parts {
+        checks += u32::try_from(part["checks"].as_u64()?).ok()?;
+        first_render = first_render.max(Duration::from_millis(part["firstRenderMs"].as_u64()?));
+    }
+    Some(Measured { checks, first_render })
 }
 
 fn evaluate(browser: &mut browser::Browser, session: &str, deadline: Instant, expression: &str) -> Result<Value> {
@@ -265,5 +340,55 @@ fn wait_for_stage(browser: &mut browser::Browser, session: &str, deadline: Insta
             ),
             _ => thread::sleep(Duration::from_millis(100)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn part(finished: &[&str], done: bool) -> Value {
+        json!({"finished": finished.iter().map(|id| json!({"id": id})).collect::<Vec<_>>(), "done": done})
+    }
+
+    fn ids(checks: &[Value]) -> Vec<&str> {
+        checks.iter().filter_map(|check| check["id"].as_str()).collect()
+    }
+
+    #[test]
+    fn parts_merge_into_the_order_one_page_runs_the_checks() {
+        // Five checks over three pages: a, d on the first; b, e on the second; c on the third.
+        let parts = [part(&["a", "d"], true), part(&["b", "e"], true), part(&["c"], true)];
+        let (checks, _) = merged(&parts);
+        assert_eq!(ids(&checks), ["a", "b", "c", "d", "e"]);
+    }
+
+    #[test]
+    fn a_run_cut_short_keeps_the_checks_before_the_first_unfinished_one() {
+        // The second page is still on its second check (e): f, after it on the third page, finished but isn't kept.
+        let parts = [part(&["a", "d"], false), part(&["b"], false), part(&["c", "f"], false)];
+        let (checks, first) = merged(&parts);
+        assert_eq!(ids(&checks), ["a", "b", "c", "d"]);
+        assert_eq!(first, (1, 1));
+    }
+
+    #[test]
+    fn parts_measure_their_checks_together_and_the_slowest_first_render() {
+        let parts = [
+            json!({"checks": 19, "firstRenderMs": 400}),
+            json!({"checks": 19, "firstRenderMs": 650}),
+            json!({"checks": 18, "firstRenderMs": 500}),
+        ];
+        assert_eq!(
+            measured(&parts),
+            Some(Measured {
+                checks: 56,
+                first_render: Duration::from_millis(650)
+            })
+        );
+        assert_eq!(
+            measured(&parts[..2].iter().cloned().chain([json!({"checks": 18})]).collect::<Vec<_>>()),
+            None
+        );
     }
 }

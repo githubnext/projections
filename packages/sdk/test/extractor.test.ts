@@ -230,7 +230,8 @@ test('a second uncaught error still lets the exit listeners clean up', () => {
 })
 
 test('an exit listener that throws as fail() or the extractor exits still lets it exit', () => {
-  for (const ending of [`fail('failed')`, `result(); process.exit(0)`]) {
+  const prepended = `process.prependListener('exit', () => { throw new Error('exit-failed') }); result(); process.exit(0)`
+  for (const ending of [`fail('failed')`, `result(); process.exit(0)`, prepended]) {
     const outcome = ranModule([
       `import {fail} from ${source('report.ts')}`,
       `import {result} from ${source('result.ts')}`,

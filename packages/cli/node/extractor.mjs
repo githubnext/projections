@@ -970,6 +970,11 @@ function wroteExtraction() {
 let reporting = false
 /** Whether an uncaught error is ending the run: the first one's report stands. */
 let ending = false
+/** Exits with status 1 at once, without the exit listeners: one of them threw, or the exit they belong to has. */
+function exitNow() {
+  process.removeAllListeners('exit')
+  process.exit(1)
+}
 /** Reports an uncaught error: a failure report on stdout, unless it holds its one document, and the whole error on stderr. */
 function reportUncaught(error) {
   const summary = failureSummary(error)
@@ -1002,10 +1007,14 @@ function reportFailures() {
     ending = true
     if (first) reportUncaught(error)
     else writeAll(2, `${shown(error)}\n`)
-    if (exiting) {
-      process.removeAllListeners('exit')
-      process.exit(1)
-    }
+    if (exiting) exitNow()
+    let ticked = false
+    process.nextTick(() => {
+      ticked = true
+    })
+    setImmediate(() => {
+      if (!ticked) exitNow()
+    })
     process.stdout.write('', () => {
       exiting = true
       process.exit(1)

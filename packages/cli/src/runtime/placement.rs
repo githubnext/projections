@@ -87,8 +87,8 @@ impl Runner {
     pub(super) fn place(&self, examined: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<Placement> {
         let mut placement = self.place_anywhere(examined, program, definition, files_only)?;
         placement.scope = examined.scope(definition);
-        // Where the working tree's packages couldn't be lent, the run says so rather than claim they resolve.
-        let unlent: Vec<String> = placement._lent.iter().filter_map(Lent::limitation).collect();
+        // Where the working tree's packages couldn't be lent, or load its source, the run says so.
+        let unlent: Vec<String> = placement._lent.iter().flat_map(Lent::limitations).collect();
         placement.limitations.extend(unlent);
         // An extractor reading a commit's Git objects reads its blobs itself: in a partial clone, those it reads are
         // fetched first, in one batch, rather than each as it reads it, within its time.

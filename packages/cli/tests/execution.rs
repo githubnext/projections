@@ -2349,13 +2349,11 @@ fn check_verifies_a_scope_whose_modules_import_installed_packages() {
     assert!(ok, "{report}");
 }
 
-/// A package lent to the scope's copy that links to the repository's own
-/// source outside the scope (an npm workspace package) lets the scoped run read
-/// that source from the working tree, so check doesn't verify the scope, and
-/// names the package.
-#[test]
-fn check_does_not_verify_a_scope_whose_lent_packages_link_to_source_outside_it() {
-    let root = items_importing_installed_packages(json!({"scope": ["data"]}));
+/// [`items_importing_installed_packages`], its `items-label` an npm workspace
+/// package: the repository's own `lib/items-label`, which `node_modules` links
+/// to, committed.
+fn items_with_a_workspace_package(execution: Value) -> tempfile::TempDir {
+    let root = items_importing_installed_packages(execution);
     let package = root.path().join("lib/items-label");
     fs::create_dir_all(&package).unwrap();
     for file in ["package.json", "index.js"] {
@@ -2364,6 +2362,112 @@ fn check_does_not_verify_a_scope_whose_lent_packages_link_to_source_outside_it()
     fs::remove_dir(root.path().join("node_modules/items-label")).unwrap();
     std::os::unix::fs::symlink("../lib/items-label", root.path().join("node_modules/items-label")).unwrap();
     commit(root.path());
+    root
+}
+
+/// A workspace package the examined commit holds loads that commit's source,
+/// not the working tree's, so a comparison shows what changed in it.
+#[test]
+fn a_workspace_package_loads_the_examined_commits_source() {
+    let root = items_with_a_workspace_package(Value::Null);
+    fs::write(
+        root.path().join("lib/items-label/index.js"),
+        "export const label = id => `new ${id}`\n",
+    )
+    .unwrap();
+    commit(root.path());
+    for strategy in ["fresh", "worktree"] {
+        let output = run_cli(
+            root.path(),
+            &[
+                "compare",
+                "HEAD~1..HEAD",
+                "-p",
+                "items",
+                "--trust",
+                "--no-cache",
+                "--json",
+                "--workspace",
+                strategy,
+            ],
+        );
+        assert!(output.status.success(), "{strategy}: {output:?}");
+        let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(
+            document["before"]["extraction"]["entities"][0]["label"], "label a",
+            "{strategy}: {document}"
+        );
+        assert_eq!(
+            document["after"]["extraction"]["entities"][0]["label"], "new a",
+            "{strategy}: {document}"
+        );
+        let changes = document["comparison"]["changes"].as_array().unwrap();
+        assert!(
+            !changes.is_empty() && changes.iter().all(|change| change["status"] == "modified"),
+            "{document}"
+        );
+    }
+}
+
+/// A scope that holds only build outputs Git ignores (`dist/label.mjs`) still
+/// has the installed packages its generated module imports lent to it.
+#[test]
+fn check_verifies_a_scope_of_build_outputs_that_import_installed_packages() {
+    let root = tempfile::tempdir().unwrap();
+    git(root.path(), &["init", "--template=", "--quiet"]);
+    fs::write(root.path().join(".gitignore"), "node_modules/\ndist/\n").unwrap();
+    let package = root.path().join("node_modules/items-label");
+    fs::create_dir_all(&package).unwrap();
+    fs::write(
+        package.join("package.json"),
+        r#"{"name":"items-label","type":"module","main":"index.js"}"#,
+    )
+    .unwrap();
+    fs::write(package.join("index.js"), "export const label = id => `label ${id}`\n").unwrap();
+    fs::create_dir_all(root.path().join("tools")).unwrap();
+    fs::write(
+        root.path().join("tools/extract.mjs"),
+        "import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {pathToFileURL} from 'node:url'
+const request = JSON.parse(readFileSync(0, 'utf8'))
+const {label} = await import(pathToFileURL(join(request.repository.root, request.repository.project, 'dist/label.mjs')).href)
+process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', entities: [{id: 'x', kind: 'item', label: label('x')}], relationships: []}))
+",
+    )
+    .unwrap();
+    let node = std::env::var("PROJECTIONS_TEST_NODE").unwrap_or_else(|_| "node".into());
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    fs::write(
+        root.path().join(".projections/items.json"),
+        serde_json::to_vec(&json!({"id":"items","renderer":"graph",
+            "extractor":{"command":[node,"tools/extract.mjs"],"sources":["tools/extract.mjs"]},
+            "execution":{"scope":["dist"],"buildOutputs":["dist/label.mjs"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    commit(root.path());
+    fs::create_dir_all(root.path().join("dist")).unwrap();
+    fs::write(root.path().join("dist/label.mjs"), "export {label} from 'items-label'\n").unwrap();
+    let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
+    let step = report["projections"][0]["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|step| step["id"] == "scope")
+        .cloned()
+        .unwrap_or_else(|| panic!("no scope step: {report}"));
+    assert_eq!(step["status"], "pass", "{report}");
+    assert!(ok, "{report}");
+}
+
+/// A package lent to the scope's copy that links to the repository's own
+/// source outside the scope (an npm workspace package) lets the scoped run read
+/// that source from the working tree, so check doesn't verify the scope, and
+/// names the package.
+#[test]
+fn check_does_not_verify_a_scope_whose_lent_packages_link_to_source_outside_it() {
+    let root = items_with_a_workspace_package(json!({"scope": ["data"]}));
     let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
     let step = report["projections"][0]["steps"]
         .as_array()

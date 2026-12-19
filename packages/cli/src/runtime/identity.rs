@@ -289,13 +289,15 @@ impl Runner {
         // The copy's own files, listed before the build outputs join them.
         let files = Some(super::listing::files_list(&copy.files)?);
         super::build_outputs::copy_into(&repository, copy.root(), &build_outputs)?;
-        // Its dependencies are borrowed: the project's modules the extractor loads from the copy import the working
-        // tree's installed packages, as they do in place. Lent once the build outputs are copied, so none is copied
-        // through a link.
-        let lent = super::lending::lend(&repository, copy.root(), &copy.files, None)?;
+        // Its dependencies are borrowed: the project's modules the extractor loads from the copy, the build outputs
+        // among them, import the working tree's installed packages, as they do in place. Lent once the build outputs
+        // are copied, so none is copied through a link.
+        let mut lending = copy.files.clone();
+        lending.extend(build_outputs.iter().filter_map(|output| output["path"].as_str().map(str::to_owned)));
+        let lent = super::lending::lend(&repository, copy.root(), &lending, None)?;
         let own = super::placement::program_paths(&definition);
         let definitions = super::definition_directories();
-        let linked = lent.linked_source(&repository, |path| {
+        let linked = lent.linked_source(|path| {
             let holds = |inner: &String| inner == path || inner.starts_with(&format!("{path}/"));
             super::scope::within(&held, path)
                 || super::scope::within(&own, path)
@@ -314,7 +316,7 @@ impl Runner {
             tree: None,
             limitations: ["Extracted from the scope alone, to verify it.".to_owned()]
                 .into_iter()
-                .chain(lent.limitation())
+                .chain(lent.limitations())
                 .collect(),
             check: None,
             prepared: Vec::new(),

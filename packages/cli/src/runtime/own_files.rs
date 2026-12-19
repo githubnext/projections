@@ -55,7 +55,7 @@ impl Runner {
                 "Run from a copy of the definition's own files, to verify that it reads the revision through repository.root.".to_owned(),
             ]
             .into_iter()
-            .chain(lent.limitation())
+            .chain(lent.limitations())
             .collect(),
             check: None,
             prepared: Vec::new(),

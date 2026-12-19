@@ -169,7 +169,7 @@ directory holding the revision being examined (with the project at
 repository files through `request.repository.root`. When a toolchain runs on a
 temporary copy, it borrows installed dependencies from your checkout via
 `request.repository.checkout`, and Node resolves its imports from your
-checkout's `node_modules`, linked into the copy; there are no hidden fixture
+checkout's installed packages, linked into the copy; there are no hidden fixture
 inputs or automatic dependency repairs, and any installed-language executable
 argv extractor works without an SDK.
 

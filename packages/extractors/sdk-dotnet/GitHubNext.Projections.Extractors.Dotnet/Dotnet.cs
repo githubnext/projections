@@ -145,14 +145,16 @@ internal sealed class Dotnet
 
         // NuGet's locks for a packages folder are in the scratch folder inside it, whoever restores into it, the Rust
         // extractors too. A private folder has nothing to share; a granted NUGET_SCRATCH applies as it is.
-        if (!Granted(request, "NUGET_SCRATCH") && !isPrivate && Usable(locks))
+        var sharedLocks = Granted(request, "NUGET_SCRATCH") || isPrivate || Usable(locks);
+        if (!Granted(request, "NUGET_SCRATCH") && !isPrivate && sharedLocks)
         {
             Environment["NUGET_SCRATCH"] = locks;
         }
 
         // NuGet's HTTP cache, which those locks cover too, goes with the packages folder: by default it is the user's own
-        // on Windows, which extractions restoring into other folders, under other locks, would share.
-        if (!Granted(request, "NUGET_HTTP_CACHE_PATH") && Usable(httpCache))
+        // on Windows, which extractions restoring into other folders, under other locks, would share. Without shared locks
+        // it stays NuGet's own, since restores sharing it then would write it under locks of their own.
+        if (!Granted(request, "NUGET_HTTP_CACHE_PATH") && sharedLocks && Usable(httpCache))
         {
             Environment["NUGET_HTTP_CACHE_PATH"] = httpCache;
         }

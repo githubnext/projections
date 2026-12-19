@@ -458,6 +458,35 @@ public sealed class DotnetHelperTests
     }
 
     [Fact]
+    public void WithoutSharedLocksTheHttpCacheStaysNugetsOwn()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Only the lock folder can't be written: restores sharing the HTTP cache would write it under locks of their own.
+        using var fake = new FakeDotnet("unshared-locks");
+        var packages = Path.Join(fake.Root, "packages");
+        var locks = Path.Join(packages, ".projections-scratch");
+        Directory.CreateDirectory(locks);
+        File.SetUnixFileMode(locks, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        fake.User["NUGET_PACKAGES"] = packages;
+        try
+        {
+            fake.Collect(Api);
+        }
+        finally
+        {
+            File.SetUnixFileMode(locks, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        var build = fake.Environments()[fake.Runs().FindIndex(argv => argv[1] == "build")];
+        Assert.Null(build.GetValueOrDefault("NUGET_SCRATCH"));
+        Assert.Null(build.GetValueOrDefault("NUGET_HTTP_CACHE_PATH"));
+    }
+
+    [Fact]
     public void OnlyTheFoldersExtractionChoosesAreTried()
     {
         if (OperatingSystem.IsWindows())

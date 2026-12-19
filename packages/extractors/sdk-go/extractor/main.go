@@ -3,6 +3,7 @@ package extractor
 import (
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"strings"
@@ -59,20 +60,22 @@ func bounded(text string) string {
 	return strings.TrimRightFunc(text[:space], unicode.IsSpace) + "…"
 }
 
-// held is the first error of type T in err's tree (as errors.As walks it, through Unwrap() error and Unwrap() []error)
-// that isn't a typed nil, searching at most maxHeldErrors errors. errors.As stops at the first of type T, a typed nil
-// among them, so one after it, in errors.Join say, would go unseen.
-func held[T comparable](err error) (T, bool) {
-	var none T
+// held is the first error in err's tree (as errors.As walks it, through Unwrap() error and Unwrap() []error) that
+// matches, searching at most maxHeldErrors errors, and whether the search finished: past that, one may be held unseen.
+// errors.As stops at the first of a type, a typed nil among them, so one after it, in errors.Join say, would go unseen.
+func held(err error, matches func(error) bool) (error, bool) {
 	pending := []error{err}
-	for searched := 0; len(pending) > 0 && searched < maxHeldErrors; searched++ {
+	for searched := 0; len(pending) > 0; searched++ {
+		if searched == maxHeldErrors {
+			return nil, false
+		}
 		at := pending[0]
 		pending = pending[1:]
 		if at == nil {
 			continue
 		}
-		if found, ok := at.(T); ok && found != none {
-			return found, true
+		if matches(at) {
+			return at, true
 		}
 		switch tree := at.(type) {
 		case interface{ Unwrap() error }:
@@ -81,7 +84,27 @@ func held[T comparable](err error) (T, bool) {
 			pending = append(pending, tree.Unwrap()...)
 		}
 	}
-	return none, false
+	return nil, true
+}
+
+// isFailed is whether err is a [Failed] that isn't a typed nil.
+func isFailed(err error) bool {
+	failed, ok := err.(*Failed)
+	return ok && failed != nil
+}
+
+// isProgram is whether err is a program's failure, as os/exec reports it: one that exited ([exec.ExitError]), or one
+// that never started ([exec.Error], or the [fs.PathError] starting it gave), whose message repeats its command.
+func isProgram(err error) bool {
+	switch program := err.(type) {
+	case *exec.ExitError:
+		return program != nil
+	case *exec.Error:
+		return program != nil
+	case *fs.PathError:
+		return program != nil && program.Op == startOp
+	}
+	return false
 }
 
 // failedOf is the failure err reports: the [Failed] it wraps; else, for an error holding a program that failed
@@ -94,14 +117,23 @@ func failedOf(err error) (failed *Failed) {
 			failed = &Failed{Summary: messageExtractorFailed}
 		}
 	}()
-	if found, ok := held[*Failed](err); ok {
-		return found
+	found, complete := held(err, isFailed)
+	if found != nil {
+		return found.(*Failed)
 	}
-	if exited, ok := held[*exec.ExitError](err); ok {
+	program, searched := held(err, isProgram)
+	if exited, ok := program.(*exec.ExitError); ok {
 		if code := exited.ExitCode(); code >= 0 {
 			return &Failed{Summary: fmt.Sprintf(commandExited, code)}
 		}
 		return &Failed{Summary: commandStopped}
+	}
+	if program != nil {
+		return &Failed{Summary: commandFailed}
+	}
+	// A failed program may be held past what was searched: any message could repeat what it was given or wrote.
+	if !complete || !searched {
+		return &Failed{Summary: messageExtractorFailed}
 	}
 	summary := strings.TrimSpace(err.Error())
 	if summary == "" {

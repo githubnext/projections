@@ -390,6 +390,33 @@ func TestAnErrorHoldingAFailedProgramSaysOnlyHowItExited(t *testing.T) {
 	}
 }
 
+// A program that never started says only that a command failed: exec's error repeats the command it was given.
+func TestAProgramThatNeverStartedSaysOnlyThatACommandFailed(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "TOKEN=s3cr3t-missing tool")
+	for _, command := range []*exec.Cmd{exec.Command("TOKEN=s3cr3t-missing missing-tool"), exec.Command(missing)} {
+		err := command.Run()
+		if err == nil {
+			t.Fatalf("%v started", command.Args)
+		}
+		if failed := failedOf(fmt.Errorf("Cannot fetch: %w", err)); failed.Summary != "A command failed" {
+			t.Errorf("reported %q for %v", failed.Summary, err)
+		}
+	}
+}
+
+// An error tree too large to search whole might hold a failed program unseen: it says only the shared words.
+func TestAnErrorTreeTooLargeToSearchHasTheSharedSummary(t *testing.T) {
+	padding := make([]error, maxHeldErrors+44)
+	for index := range padding {
+		padding[index] = errors.New("")
+	}
+	held := &exec.ExitError{ProcessState: &os.ProcessState{}}
+	joined := errors.Join(append(padding, held)...)
+	if failed := failedOf(fmt.Errorf("Cannot fetch: Authorization: Bearer s3cr3t-quoted: %w", joined)); failed.Summary != messageExtractorFailed {
+		t.Errorf("reported %q", failed.Summary)
+	}
+}
+
 // A typed nil *Failed is no failure: the report still has a summary, the shared words.
 func TestAnErrorHoldingANilFailureHasTheSharedSummary(t *testing.T) {
 	var none *Failed

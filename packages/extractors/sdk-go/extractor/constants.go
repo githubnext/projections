@@ -13,3 +13,9 @@ const commandExited = "A command exited with exit code %d"
 
 // commandStopped is the summary of an error holding a program a signal stopped.
 const commandStopped = "A command was stopped by a signal"
+
+// commandFailed is the summary of an error holding a program that never started.
+const commandFailed = "A command failed"
+
+// startOp is the operation of the [io/fs.PathError] os/exec gives for a program it couldn't start.
+const startOp = "fork/exec"

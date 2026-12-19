@@ -29,7 +29,7 @@ import {
   type Json,
   type Warned,
 } from '@githubnext/projections-typescript-support/api'
-import {Context, Pipeline, type Stage} from '../../extractor/pipeline.ts'
+import {Context, Pipeline, type Stage, type StageName, stageNames} from '../../extractor/pipeline.ts'
 import {inTurn} from '../turns.ts'
 import {analyzeNow, apiOptions, type Analysis, type Options} from './analysis.ts'
 import {Api, ENTITY, NAMESPACE, RESERVED, type ApiContext, type Export} from './api.ts'
@@ -37,14 +37,17 @@ import {Api, ENTITY, NAMESPACE, RESERVED, type ApiContext, type Export} from './
 /** A named step of typescript-public-api's composition. */
 export type ApiStage = Stage<Api>
 
-/** Finds the entry points: each package's `exports` (or `types`), or `inputs.entrypoints`. */
-export const STAGE_ENTRIES = 'entries'
-/** Lists what each entry point exports, resolved through re-exports, without reading any declaration yet. */
-export const STAGE_EXPORTS = 'exports'
-/** Reads each export's declaration and draws it: its signature and contract facts. */
-export const STAGE_DECLARATIONS = 'declarations'
-/** Draws the public members of each drawn class and interface. */
-export const STAGE_MEMBERS = 'members'
+/** typescript-public-api's stage names, each `typescript-public-api/` and the stage's own name. */
+export const TYPESCRIPT_PUBLIC_API = stageNames('typescript-public-api', {
+  /** Finds the entry points: each package's `exports` (or `types`), or `inputs.entrypoints`. */
+  ENTRIES: 'entries',
+  /** Lists what each entry point exports, resolved through re-exports, without reading any declaration yet. */
+  EXPORTS: 'exports',
+  /** Reads each export's declaration and draws it: its signature and contract facts. */
+  DECLARATIONS: 'declarations',
+  /** Draws the public members of each drawn class and interface. */
+  MEMBERS: 'members',
+})
 
 /** The extraction's schema. */
 export const SCHEMA = 'api/v0'
@@ -64,7 +67,7 @@ const ownFailures = new WeakSet<object>()
  * while a stage that replaces it under its name fails as an extension's, unless what fails is the built-in's own stage
  * it runs.
  */
-function own(name: string, body: (context: ApiContext) => void): ApiStage {
+function own(name: StageName, body: (context: ApiContext) => void): ApiStage {
   return {
     name,
     run(context: ApiContext) {
@@ -78,11 +81,11 @@ function own(name: string, body: (context: ApiContext) => void): ApiStage {
   }
 }
 
-const entries = own(STAGE_ENTRIES, context => {
+const entries = own(TYPESCRIPT_PUBLIC_API.ENTRIES, context => {
   context.analysis.entries = apiEntries(context.analysis.analysis.project)
 })
 
-const exports = own(STAGE_EXPORTS, context => {
+const exports = own(TYPESCRIPT_PUBLIC_API.EXPORTS, context => {
   context.analysis.exports = exportsOf(context.analysis)
 })
 
@@ -123,7 +126,7 @@ function reporting(found: readonly Omit<Export, 'reported'>[]): Export[] {
   return found.map(item => ({...item, reported: item.declaration === undefined || reports(item.entry, item.name, item.declaration)}))
 }
 
-const declarations = own(STAGE_DECLARATIONS, context => {
+const declarations = own(TYPESCRIPT_PUBLIC_API.DECLARATIONS, context => {
   // Which entry reports each declaration is decided again among the exports the stages kept.
   context.analysis.exports = reporting(context.analysis.exports)
   // Every surface a subpath reaches is compared, including one another subpath reports, so a wildcard subpath's
@@ -164,7 +167,7 @@ export function declare(api: Api, item: Export, surfaces: Map<string, string>): 
   api.draw({exported: {...item, symbol, declaration}, description: described, entity})
 }
 
-const members = own(STAGE_MEMBERS, context => {
+const members = own(TYPESCRIPT_PUBLIC_API.MEMBERS, context => {
   for (const declaration of context.analysis.declarations()) {
     if (declaration.description.structured) drawMembers(context.analysis, declaration.entity.id)
   }

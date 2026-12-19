@@ -62,10 +62,13 @@ pub fn find(package: &Path) -> Option<(String, Value)> {
     (manifest["name"] == value["name"]).then(|| (url.to_owned(), manifest))
 }
 
-/// The renderer package a definition's custom bundle is built from: the
-/// bundle's parent directory, when the bundle is its `dist` and it has a
-/// `package.json`.
+/// The renderer package a definition's custom renderer is built from, when it has a `package.json`: its `source`, or
+/// its bundle's parent directory when the bundle is its `dist`.
 pub fn package(root: &Path, definition: &Value) -> Option<std::path::PathBuf> {
+    if let Some(crate::renderer_source::Location::Package(package)) = crate::renderer_source::location(definition).ok()? {
+        let package = root.join(package);
+        return package.join("package.json").is_file().then_some(package);
+    }
     let bundle = crate::project::renderer_bundle(definition).ok()??;
     let bundle = Path::new(&bundle);
     if bundle.file_name()? != "dist" {

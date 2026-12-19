@@ -26,12 +26,16 @@ fn newest(path: &Path, depth: usize) -> Option<SystemTime> {
         .max()
 }
 
-/// Whether a custom renderer's bundle exists, is valid and is newer than its sources.
-pub(super) fn renderer_step(root: &Path, definition: &Value) -> (Value, Option<PathBuf>) {
+/// Whether a custom renderer's bundle exists, is valid and is newer than its sources; for a renderer package, see
+/// [`super::renderer_package::package_step`], which builds it first with `trust` when its package builds it.
+pub(super) fn renderer_step(root: &Path, definition: &Value, trust: bool) -> (Value, Option<PathBuf>) {
     let title = "Renderer";
     let renderer = &definition["renderer"];
     if let Some(name) = renderer.as_str() {
         return (step("renderer", title, "pass", format!("Built-in renderer {name}")), None);
+    }
+    if renderer["source"].is_string() {
+        return super::renderer_package::package_step(root, definition, trust);
     }
     let bundle = renderer["bundle"].as_str().unwrap_or_default();
     let directory = root.join(crate::project::renderer_bundle(definition).ok().flatten().unwrap_or_default());

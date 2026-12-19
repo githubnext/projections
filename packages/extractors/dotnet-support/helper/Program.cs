@@ -20,7 +20,10 @@ internal static class Program
         {
             using var document = await JsonDocument.ParseAsync(Console.OpenStandardInput());
             var input = document.RootElement;
-            if (input.GetProperty("protocolVersion").GetInt32() != 0)
+            // The number 0 however JSON writes it (0.0, 0e10): every digit before its exponent is 0. Read as a double,
+            // 1e-400 would be 0 too.
+            var version = input.GetProperty("protocolVersion");
+            if (version.ValueKind != JsonValueKind.Number || version.GetRawText().Split('e', 'E')[0].Any(c => c is not ('0' or '.' or '-')))
                 throw new InvalidOperationException("ExtractorRequest.protocolVersion must be 0");
             if (!input.GetProperty("capabilities").GetProperty("trusted").GetBoolean())
                 throw new InvalidOperationException("Native extractors execute MSBuild/application code; pass --trust.");

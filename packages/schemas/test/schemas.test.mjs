@@ -188,6 +188,9 @@ test('public schemas accept extractions, any-language extractors, component defi
     }),
     true,
   )
+  // A renderer by its package, whose own renderer.json says where its output is; never both a package and a bundle.
+  assert.equal(validate('definition', {...definition, renderer: {source: 'renderers/flags', sources: ['renderers/flags/src']}}), true)
+  assert.equal(validate('definition', {...definition, renderer: {source: 'renderers/flags', bundle: 'renderers/flags/dist'}}), false)
   assert.equal(validate('definition', {...definition, comparator: {}}), true)
   assert.equal(
     validate('definition', {

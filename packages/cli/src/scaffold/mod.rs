@@ -44,6 +44,7 @@ const COMPARATOR_TESTS: &str = include_str!("../../templates/starter.comparator.
 /// The custom renderer package, relative to its directory.
 const RENDERER: &[(&str, &str)] = &[
     ("package.json", include_str!("../../templates/renderer/package.json")),
+    ("renderer.json", include_str!("../../templates/renderer/renderer.json")),
     ("vite.config.ts", include_str!("../../templates/renderer/vite.config.ts")),
     ("tsconfig.json", include_str!("../../templates/renderer/tsconfig.json")),
     (".gitignore", include_str!("../../templates/renderer/gitignore")),

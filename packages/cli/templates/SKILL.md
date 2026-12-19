@@ -808,7 +808,7 @@ and the kit declares the ones it implements.
 ```sh
 cd .github/projections/<id>/renderer
 npm install
-npm run build        # writes dist/index.html and dist/renderer.json; commit dist/
+npm run build        # writes dist/ (never committed); --trust runs it for you
 npx playwright install chromium   # once
 npm test             # builds, then runs the renderer checks on every scenario; keep them passing
 npm run workbench    # for the person: the scenarios and checks in a browser
@@ -1277,8 +1277,9 @@ without the person's say. Reference:
 }
 ```
 
-A custom renderer is `{"bundle": ".github/projections/<id>/renderer/dist",
-"sources": [...]}`; a custom comparator is the comparator file's path,
+A custom renderer is `{"source": ".github/projections/<id>/renderer",
+"sources": [...]}`, its package, whose `renderer.json` gives its manifest and
+`build: {command, output}` (or `output`, already built); a custom comparator is the comparator file's path,
 `".github/projections/<id>/comparator.yaml"`, or `{"file": ..., "options":
 {...}}` with options (an object without `file` is the default comparator).
 Comparator files are named `comparator.yaml` or end in `.comparator.yaml`.
@@ -1295,8 +1296,11 @@ definition directory is the environment file, never a definition.
 - `requires --trust`: the projection runs repository code; add `--trust`.
 - Extractor errors include its exit status and stderr; run it directly as
   above.
-- `Renderer bundle ... must contain index.html`: build the renderer
-  (`npm run build` in its package).
+- `Renderer bundle ... must contain index.html`, or the renderer `didn't
+  build`: build it (`npm run build` in its package) and fix what it reports;
+  with `--trust` the CLI runs `renderer.json`'s `build` itself.
+- A definition naming `{"bundle": "<dir>/dist"}`: `projections migrate` names
+  the package instead and writes its `renderer.json`.
 - `projections validate FILE` checks a saved extraction or comparison.
 - `projections doctor` lists what this checkout is missing, running nothing.
 - `uses the flat projection layout, which is deprecated`: run

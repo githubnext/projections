@@ -237,10 +237,13 @@ top in a custom extractor, without forking or patching the built-in.
   (`api.entries`), each name they export (`api.exports`, with its entry, ID,
   resolved symbol and declaration), and the entities drawn from them
   (`api.declarations()`, `api.members()`).
-- **Stages.** `defaults(options)` is `entries` (`STAGE_ENTRIES`, the entry
-  points), then `exports` (`STAGE_EXPORTS`, what they export, without reading a
-  declaration yet), then `declarations` (`STAGE_DECLARATIONS`, each export's
-  signature and contract facts), then `members` (`STAGE_MEMBERS`, each class's
+- **Stages.** `defaults(options)` is `typescript-public-api/entries`
+  (`TYPESCRIPT_PUBLIC_API.ENTRIES`, the entry points), then
+  `typescript-public-api/exports` (`TYPESCRIPT_PUBLIC_API.EXPORTS`, what they
+  export, without reading a declaration yet), then
+  `typescript-public-api/declarations` (`TYPESCRIPT_PUBLIC_API.DECLARATIONS`,
+  each export's signature and contract facts), then
+  `typescript-public-api/members` (`TYPESCRIPT_PUBLIC_API.MEMBERS`, each class's
   and interface's public members). Put a stage of your own before or after one
   of them, or replace or remove one, with `before`, `after`, `replace` and
   `without`.
@@ -267,19 +270,10 @@ generated clients, `@internal` exports and members, and a subpath's repeat of
 what the package's barrel exports; a `@beta` export says so in its data.
 
 ```ts
-import {
-  defaults,
-  generatedSource,
-  hasTag,
-  main,
-  STAGE_EXPORTS,
-  STAGE_MEMBERS,
-  type ApiStage,
-  type Export,
-} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+import {type ApiStage, defaults, type Export, generatedSource, hasTag, main, TYPESCRIPT_PUBLIC_API} from '@githubnext/projections-sdk/extractors/typescript-public-api'
 
 const published: ApiStage = {
-  name: 'published',
+  name: 'shop/published',
   run(context) {
     const key = (item: Export) => `${item.entry.pkg.name}\0${item.declaration?.getSourceFile().fileName}\0${item.declaration?.pos}`
     const barrel = new Set(context.analysis.exports.filter(item => item.entry.subpath === '.').map(key))
@@ -293,7 +287,7 @@ const published: ApiStage = {
 }
 
 const releases: ApiStage = {
-  name: 'releases',
+  name: 'shop/releases',
   run(context) {
     for (const member of context.analysis.members()) if (hasTag(member.symbol, 'internal')) context.analysis.remove(member.entity.id)
     for (const {exported, entity} of context.analysis.declarations()) {
@@ -302,7 +296,7 @@ const releases: ApiStage = {
   },
 }
 
-await main(options => defaults(options).after(STAGE_EXPORTS, published).after(STAGE_MEMBERS, releases))
+await main(options => defaults(options).after(TYPESCRIPT_PUBLIC_API.EXPORTS, published).after(TYPESCRIPT_PUBLIC_API.MEMBERS, releases))
 ```
 
 Declare the script and its sources as a custom extractor run with `node`, with

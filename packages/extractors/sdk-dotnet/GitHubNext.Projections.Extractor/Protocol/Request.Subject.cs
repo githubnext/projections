@@ -29,7 +29,9 @@ public sealed partial class Request
     /// <see cref="SubjectExists"/> for a glob anchor: whether <paramref name="pattern"/> (<c>*</c> within a folder,
     /// <c>**</c> across folders, <c>?</c> one character) matches one of the project's <see cref="Files"/>. One that
     /// matches none is recorded as a missing input. A literal outside the declared scope raises the same error as
-    /// <see cref="SubjectExists"/>.
+    /// <see cref="SubjectExists"/>. A pattern with a wildcard is matched within the listed scope: the runner expands the
+    /// scope's own globs against each revision, so the scope can't tell a pattern whose files the revision lacks from
+    /// one outside it.
     /// </summary>
     public bool SubjectMatches(string pattern)
     {

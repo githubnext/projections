@@ -1,4 +1,4 @@
-import type {RendererBundle} from '@githubnext/projections-schemas'
+import type {CustomRenderer} from '@githubnext/projections-schemas'
 import {loadRendererCatalog, type RendererEntry, type RendererResolution} from './registry.js'
 
 /**
@@ -87,7 +87,7 @@ export function catalogRenderers(result: RendererCatalogResult): readonly Render
  */
 export function withCatalogFailure(
   resolution: RendererResolution,
-  requested: string | RendererBundle,
+  requested: string | CustomRenderer,
   failure: string | undefined,
 ): RendererResolution {
   return failure !== undefined && !resolution.renderer && typeof requested === 'string'

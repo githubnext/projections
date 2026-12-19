@@ -49,6 +49,9 @@ pub(crate) fn part_text(name: &str, value: &Value) -> String {
         ("renderer", value) if value["bundle"].is_string() => {
             format!("custom bundle {}", text(&value["bundle"]))
         }
+        ("renderer", value) if value["source"].is_string() => {
+            format!("custom renderer package {}", text(&value["source"]))
+        }
         (_, value) => value.to_string(),
     }
 }

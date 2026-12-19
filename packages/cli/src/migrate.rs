@@ -6,7 +6,9 @@
 //! project), and inside the moved files themselves (relative to them: a
 //! `$schema`, a `yaml-language-server` comment, a comparator test's fixtures
 //! and snapshots). Nothing moves when anything is in the way, and running it
-//! again when nothing is left to move changes nothing.
+//! again when nothing is left to move changes nothing. A definition whose
+//! renderer is a committed bundle in its package's `dist` names the package
+//! instead, which gains its own `renderer.json` (see `renderers`).
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -18,6 +20,8 @@ use regex::Regex;
 use serde_json::{Value, json};
 
 use crate::{artifact, layout};
+
+mod renderers;
 
 /// A file a migration moves, repository-relative.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,6 +45,8 @@ pub struct Plan {
     pub projections: Vec<Projection>,
     /// Definitions already in their folders whose paths to moved files were rewritten.
     pub updated: Vec<String>,
+    /// Definitions whose renderer is named by its package from now on.
+    pub renderers: Vec<renderers::Renderer>,
     /// The new contents of rewritten files, by their final path.
     writes: BTreeMap<String, String>,
 }
@@ -58,12 +64,15 @@ impl Plan {
                 "rewritten": projection.rewritten,
             })).collect::<Vec<_>>(),
             "updated": self.updated,
+            "renderers": self.renderers.iter().map(|renderer| json!({
+                "id": renderer.id, "definition": renderer.definition, "package": renderer.package, "build": renderer.built,
+            })).collect::<Vec<_>>(),
         })
     }
 
     /// The plan as text, in the past tense once `written`.
     pub fn text(&self, written: bool) -> String {
-        if self.projections.is_empty() {
+        if self.projections.is_empty() && self.renderers.is_empty() {
             return "Nothing to migrate: every projection is in its own folder.\n".to_owned();
         }
         let (moved, rewrote) = if written {
@@ -83,6 +92,9 @@ impl Plan {
         }
         for path in &self.updated {
             text.push_str(&format!("{rewrote} {path}\n"));
+        }
+        for renderer in &self.renderers {
+            text.push_str(&renderer.text(written));
         }
         if !written {
             text.push_str("\nNothing was changed (--dry-run).\n");
@@ -409,6 +421,22 @@ pub fn plan(root: &Path) -> Result<Plan> {
             }
         }
     }
+    // Each definition, at its final path, whose renderer is a committed bundle in its package's dist.
+    let finals = definitions
+        .iter()
+        .map(|(_, from, to)| (from.clone(), to.clone()))
+        .chain(folders.values().map(|path| (path.clone(), path.clone())));
+    for (from, to) in finals {
+        let text = match plan.writes.get(&to) {
+            Some(text) => text.clone(),
+            None => read(root, &from)?,
+        };
+        if let Some((renderer, rewritten, (source, contents))) = renderers::plan(root, &to, &text)? {
+            plan.writes.insert(to, rewritten);
+            plan.writes.insert(source, contents);
+            plan.renderers.push(renderer);
+        }
+    }
     for projection in &mut plan.projections {
         for moving in &projection.moves {
             if !(moving.from.ends_with(".yaml") || moving.from.ends_with(".yml")) {
@@ -471,6 +499,14 @@ pub fn apply(root: &Path, plan: &Plan, git: Option<&crate::runtime::Runner>) -> 
         .filter(|moving| tracked.contains(&moving.from) && plan.writes.contains_key(&moving.to))
         .map(|moving| moving.to.as_str())
         .chain(plan.updated.iter().filter(|path| tracked.contains(*path)).map(String::as_str))
+        .collect();
+    // A staged definition that names its renderer's package now stages that package's new renderer.json with it.
+    let staged: Vec<&str> = plan
+        .renderers
+        .iter()
+        .filter(|renderer| staged.contains(&renderer.definition.as_str()))
+        .map(|renderer| renderer.source.as_str())
+        .chain(staged.iter().copied())
         .collect();
     if let Some(runner) = git
         && !staged.is_empty()

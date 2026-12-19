@@ -8,7 +8,7 @@ import {
   type Relationship,
   type Warned,
 } from '@githubnext/projections-typescript-support/effect'
-import {Context, Pipeline, type Stage} from '../../extractor/pipeline.ts'
+import {Context, Pipeline, type Stage, stageNames} from '../../extractor/pipeline.ts'
 import {analyze, effectOptions, type Analysis, type Options} from './analysis.ts'
 import {declare, register, RESERVED, type EffectContext} from './registry.ts'
 import {inTurn} from '../turns.ts'
@@ -16,12 +16,15 @@ import {inTurn} from '../turns.ts'
 /** A named step of effect-di's composition. */
 export type EffectStage = Stage<Analysis>
 
-/** Draws a service for each tag the project declares. A stage that needs every declared service goes after it. */
-export const STAGE_SERVICES = 'services'
-/** Draws what each `Effect.provide` builds. */
-export const STAGE_PROVISIONS = 'provisions'
-/** Draws what each named Layer nothing else provides builds. */
-export const STAGE_LAYERS = 'layers'
+/** effect-di's stage names, each `effect-di/` and the stage's own name. */
+export const EFFECT_DI = stageNames('effect-di', {
+  /** Draws a service for each tag the project declares. A stage that needs every declared service goes after it. */
+  SERVICES: 'services',
+  /** Draws what each `Effect.provide` builds. */
+  PROVISIONS: 'provisions',
+  /** Draws what each named Layer nothing else provides builds. */
+  LAYERS: 'layers',
+})
 
 /** The extraction's schema and vocabulary. */
 export const SCHEMA = 'architecture/v0'
@@ -29,21 +32,21 @@ export const SCHEMA = 'architecture/v0'
 export const VOCABULARY = 'dependency-injection/v0'
 
 const services: EffectStage = {
-  name: STAGE_SERVICES,
+  name: EFFECT_DI.SERVICES,
   run(context: EffectContext) {
     for (const tag of context.analysis.tags) declare(context, tag)
   },
 }
 
 const provisions: EffectStage = {
-  name: STAGE_PROVISIONS,
+  name: EFFECT_DI.PROVISIONS,
   run(context: EffectContext) {
     for (const root of context.analysis.provisions) register(context, root)
   },
 }
 
 const layers: EffectStage = {
-  name: STAGE_LAYERS,
+  name: EFFECT_DI.LAYERS,
   run(context: EffectContext) {
     for (const root of context.analysis.layers) register(context, root)
   },

@@ -1,5 +1,5 @@
 import type {ReactNode} from 'react'
-import {type DefaultComparatorOptions, type Definition, customComparator} from '@githubnext/projections-schemas'
+import {type DefaultComparatorOptions, type Definition, customComparator, customRendererPath} from '@githubnext/projections-schemas'
 import type {PartOverrides} from '../parts/model.js'
 import type {InspectorDefinitionList, InspectorPolicy} from '../types.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
@@ -20,7 +20,7 @@ export function partPath(definition: Definition | undefined, part: 'extractor' |
     if (typeof extractor === 'string') return undefined
     return extractor.sources?.[0] ?? extractor.command.slice(1).find(arg => /\.[a-z0-9]+$/iu.test(arg) && !arg.startsWith('-'))
   }
-  if (part === 'renderer') return typeof definition.renderer === 'string' ? undefined : definition.renderer.bundle
+  if (part === 'renderer') return typeof definition.renderer === 'string' ? undefined : customRendererPath(definition.renderer)
   return customComparator(definition.comparator)?.file
 }
 

@@ -54,6 +54,12 @@ pub(super) async fn custom(state: &Arc<ServiceState>, rest: &str) -> Result<Resp
     let (id, path) = rest.split_once('/').ok_or_else(unknown)?;
     let id = projection_parameter(Some(&format!("projection={id}")))?;
     renderer_path(path)?;
+    // A renderer its package builds shows only a build that succeeded: never what an earlier one left behind.
+    if reference == "working-tree"
+        && let Some(why) = state.renderer_builds.as_ref().and_then(|builds| builds.unavailable(&id))
+    {
+        return Err(HttpError::new(StatusCode::CONFLICT, why));
+    }
     let filename = path.to_owned();
     let trusted = state.trust;
     let bytes = blocking_runner(state, move |runner| {

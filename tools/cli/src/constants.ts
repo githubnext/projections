@@ -298,3 +298,24 @@ export const devStampLength = 14
 
 /** Characters read from a file's start to find its first line, where a generated file's marker is. */
 export const markerProbeLength = 300
+
+// Decisions (lib/decisions.ts, tools decisions)
+
+/** Digits in a decision's ID and the prefix of its file name: `0001-short-slug.md`. */
+export const decisionIdDigits = 4
+/** Characters of a decision's one-line summary `tools decisions` shows; the record holds the rest. */
+export const decisionSummaryLength = 200
+/** Characters of a rejected alternative a problem with it quotes. */
+export const decisionAlternativeShown = 60
+/** Decisions `tools decisions <words…>` lists by default, best first. */
+export const decisionResults = 12
+/** Score for a query word found in a decision's title or ID. */
+export const decisionTitleScore = 4
+/** Score for a query word found in a decision's keywords, which list its synonyms and related terms on purpose. */
+export const decisionKeywordScore = 3
+/** Score for a query word found only in a decision's body. */
+export const decisionBodyScore = 1
+/** Score added when the whole query, as typed, appears in a decision's title or keywords. */
+export const decisionPhraseScore = 5
+/** Shortest query word matched inside longer words (`test` finds `testing`); shorter ones must match a whole word. */
+export const decisionPrefixLength = 3

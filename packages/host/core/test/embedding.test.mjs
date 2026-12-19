@@ -105,7 +105,7 @@ test('every list and map an embedder sends is capped', () => {
   assert.equal(parseEmbedderMessage(envelope('focus', {anchor: 'a'.repeat(embeddingLimits.anchorMaxLength + 1)})), undefined)
 })
 
-test("a theme takes only colors, by their Primer-style names, and a value that isn't one refuses it whole", () => {
+test("a theme takes only colors, by design token names, and a value that isn't one refuses it whole", () => {
   assert.deepEqual(embeddingTheme('dark'), {colorMode: 'dark'})
   assert.deepEqual(
     embeddingTheme('dark', {

@@ -15,6 +15,7 @@ import type {
   PresentationSettingsSchema,
   ProjectionNounSchema,
   RendererBundleSchema,
+  RendererPackageSchema,
   TokenSettingsSchema,
 } from './typebox/definition.js'
 import type {
@@ -307,6 +308,18 @@ export interface CustomComparator extends Static<typeof CustomComparatorSchema> 
  * directories its code is built from, part of the definition digest; both relative to the definition's project.
  */
 export interface RendererBundle extends Static<typeof RendererBundleSchema> {}
+/**
+ * A custom renderer by its package: `source`, the package directory whose own `renderer.json` (`RendererSource` in the
+ * SDK) gives its manifest and where its output comes from, and `sources`, as for a `RendererBundle`; both relative to the
+ * definition's project.
+ */
+export interface RendererPackage extends Static<typeof RendererPackageSchema> {}
+/** A definition's custom renderer, by its package or by its built bundle. */
+export type CustomRenderer = RendererPackage | RendererBundle
+/** The directory a custom renderer reference names: its package (`source`) or its bundle (`bundle`). */
+export function customRendererPath(renderer: CustomRenderer): string {
+  return 'source' in renderer ? renderer.source : renderer.bundle
+}
 /** How viewers present one extraction kind (`presentation.kinds.<kind>`): its color, its summary noun and its fields. */
 export interface KindPresentation extends Static<typeof KindPresentationSchema> {}
 /**
@@ -337,7 +350,7 @@ export interface Definition extends Omit<
    * or `{file, ...}` is a custom comparator; an object with neither is the default comparator.
    */
   comparator?: string | BuiltinComparator | CustomComparator | DefaultComparator
-  renderer: string | RendererBundle
+  renderer: string | CustomRenderer
   /** Initial host and renderer settings for viewers, who can still change them. */
   presentation?: PresentationSettings
 }
@@ -389,7 +402,7 @@ export interface Provenance extends Omit<Static<typeof ProvenanceSchema>, 'revis
  * one.
  */
 export interface ExtractionDocument extends Omit<Static<typeof ExtractionDocumentSchema>, 'projection' | 'extraction' | 'provenance'> {
-  projection: {id: string; title: string; renderer: string | RendererBundle}
+  projection: {id: string; title: string; renderer: string | CustomRenderer}
   extraction: Extraction
   provenance: Provenance
 }

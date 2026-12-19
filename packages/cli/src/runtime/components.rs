@@ -8,7 +8,13 @@ use super::{
     definitions::definition_paths,
     revision::{Revision, safe_path},
 };
-use crate::artifact;
+use crate::{
+    artifact,
+    renderer_source::{Location, MAX_SOURCE_BYTES, Output, RendererSource, SOURCE_FILE},
+};
+
+/// The license notices a renderer's build writes beside its `index.html`.
+const NOTICES_FILE: &str = "THIRD_PARTY_NOTICES.txt";
 
 impl Runner {
     /// The comparator file of a definition's custom comparator (relative to its
@@ -104,25 +110,122 @@ impl Runner {
         Ok(json!({"rules": artifact::base64(&bytes), "digest": rules.digest()}))
     }
 
-    /// Whether `definition`'s renderer needs explicit trust. A custom renderer
-    /// bundle is repository code, so, like an extractor that runs repository
-    /// code, it runs only with `--trust`, whichever revision supplies it. This
-    /// reads only the definition: deciding it runs no Git.
+    /// Whether `definition`'s renderer needs explicit trust. A custom renderer, by package or bundle, is repository
+    /// code, so, like an extractor that runs repository code, it runs only with `--trust`, whichever revision supplies
+    /// it. This reads only the definition: deciding it runs no Git.
     pub fn renderer_requires_trust(definition: &Value) -> bool {
-        definition["renderer"]["bundle"].as_str().is_some()
+        crate::renderer_source::is_custom(definition)
     }
 
-    /// One file of a projection's custom renderer bundle, from the definition
-    /// at `reference`.
+    /// One file of a projection's custom renderer (`index.html` or `renderer.json`), from the definition at
+    /// `reference`. A bundle's, or a package's committed `output`, is read from that revision. A package's `build`
+    /// output is read from the working tree, where its command builds it: another revision's isn't here.
     pub fn renderer_file(&self, id: &str, reference: &str, path: &str) -> Result<Vec<u8>> {
-        let definitions = self.capture_paths(reference, Some(&definition_paths()))?;
-        let definition = self.definition(&definitions, id)?;
-        let bundle = crate::project::renderer_bundle(&definition)?.with_context(|| format!("Projection {id} uses a built-in renderer"))?;
         ensure!(
             RENDERER_FILES.contains(&path),
             "Renderer bundles contain only index.html and renderer.json"
         );
-        let filename = format!("{bundle}/{path}");
+        match self.renderer_output(id, reference)? {
+            RendererOutput::Directory { directory, built } => {
+                if built {
+                    return self
+                        .built_file(&directory, path)?
+                        .with_context(|| format!("Renderer file {directory}/{path} does not exist: build the renderer"));
+                }
+                self.revision_renderer_file(reference, &directory, path)
+            }
+            RendererOutput::Document { file, manifest } => {
+                if path == "renderer.json" {
+                    return Ok(manifest);
+                }
+                self.revision_renderer_file(reference, "", &file)
+            }
+        }
+    }
+
+    /// The license notices beside a projection's custom renderer output (`THIRD_PARTY_NOTICES.txt`, which the
+    /// renderer SDK's build writes), from the definition at `reference`; `None` when it has none, or is one document.
+    pub fn renderer_notices(&self, id: &str, reference: &str) -> Result<Option<Vec<u8>>> {
+        let definitions = self.capture_paths(reference, Some(&definition_paths()))?;
+        let definition = self.definition(&definitions, id)?;
+        if crate::renderer_source::location(&definition)?.is_none() {
+            return Ok(None);
+        }
+        let RendererOutput::Directory { directory, built } = self.renderer_output(id, reference)? else {
+            return Ok(None);
+        };
+        if built {
+            return self.built_file(&directory, NOTICES_FILE);
+        }
+        let filename = crate::renderer_source::join(&directory, NOTICES_FILE);
+        safe_path(&filename)?;
+        let revision = self.capture_paths(reference, Some(std::slice::from_ref(&filename)))?;
+        if !revision.files.iter().any(|file| file == &filename) || !revision.is_regular(&filename) {
+            return Ok(None);
+        }
+        self.read_file(&revision, &filename, MAX_RENDERER_BYTES).map(Some)
+    }
+
+    /// The package `renderer.json` of a projection's custom renderer at `reference`, and its package; `None` for a
+    /// bundle or a built-in renderer.
+    pub fn renderer_source(&self, id: &str, reference: &str) -> Result<Option<(String, RendererSource)>> {
+        let definitions = self.capture_paths(reference, Some(&definition_paths()))?;
+        let definition = self.definition(&definitions, id)?;
+        let Some(Location::Package(package)) = crate::renderer_source::location(&definition)? else {
+            return Ok(None);
+        };
+        let filename = crate::renderer_source::join(&package, SOURCE_FILE);
+        safe_path(&filename)?;
+        let revision = self.capture_paths(reference, Some(std::slice::from_ref(&filename)))?;
+        ensure!(
+            revision.files.iter().any(|file| file == &filename) && revision.is_regular(&filename),
+            "The renderer package {package} has no {SOURCE_FILE}: it gives the renderer's manifest and its output or build"
+        );
+        let bytes = self.read_file(&revision, &filename, MAX_SOURCE_BYTES)?;
+        let source = crate::renderer_source::parse_bytes(&bytes).with_context(|| format!("{filename} is invalid"))?;
+        Ok(Some((package, source)))
+    }
+
+    /// Where a projection's custom renderer output is at `reference`.
+    fn renderer_output(&self, id: &str, reference: &str) -> Result<RendererOutput> {
+        let definitions = self.capture_paths(reference, Some(&definition_paths()))?;
+        let definition = self.definition(&definitions, id)?;
+        let location =
+            crate::renderer_source::location(&definition)?.with_context(|| format!("Projection {id} uses a built-in renderer"))?;
+        let Location::Package(_) = location else {
+            return Ok(RendererOutput::Directory {
+                directory: location.path().to_owned(),
+                built: false,
+            });
+        };
+        let (package, source) = self.renderer_source(id, reference)?.context("Missing renderer source")?;
+        let path = crate::renderer_source::join(&package, source.output_path());
+        if let Some(build) = &source.build {
+            ensure!(
+                reference == "working-tree",
+                "The renderer {package} is built by `{}`, and this revision's build isn't here: only the working tree's is built locally. View it with --ci to draw with its CI artifact's renderer, or check it out and build it",
+                build.display()
+            );
+            return Ok(RendererOutput::Directory {
+                directory: path,
+                built: true,
+            });
+        }
+        Ok(match source.output {
+            Output::Directory(_) => RendererOutput::Directory {
+                directory: path,
+                built: false,
+            },
+            Output::Document(_) => RendererOutput::Document {
+                file: path,
+                manifest: source.manifest_bytes(),
+            },
+        })
+    }
+
+    /// A renderer file `directory`/`path` (repository-relative) at `reference`, read through Git as the revision has it.
+    fn revision_renderer_file(&self, reference: &str, directory: &str, path: &str) -> Result<Vec<u8>> {
+        let filename = crate::renderer_source::join(directory, path);
         safe_path(&filename)?;
         let revision = self.capture_paths(reference, Some(std::slice::from_ref(&filename)))?;
         if !revision.files.iter().any(|file| file == &filename) {
@@ -132,7 +235,7 @@ impl Runner {
                 let ignored = self.git_text(&root, &["ls-files", "--others", "--ignored", "--exclude-standard", "--", &filename])?;
                 ensure!(
                     ignored.is_empty(),
-                    "Renderer file {filename} is ignored by Git, so the working tree doesn't include it: commit the bundle with the renderer's sources (re-include it, for example with `!dist/` in the renderer package's .gitignore)"
+                    "Renderer file {filename} is ignored by Git, so the working tree doesn't include it: commit the output with the renderer's sources (re-include it, for example with `!dist/` in the renderer package's .gitignore), or have the package's renderer.json build it (`build: {{command, output}}`)"
                 );
             }
             bail!("Renderer file {filename} does not exist");
@@ -141,20 +244,40 @@ impl Runner {
         self.read_file(&revision, &filename, MAX_RENDERER_BYTES)
     }
 
-    /// The license notices the renderer SDK's build writes beside a projection's custom renderer bundle
-    /// (`THIRD_PARTY_NOTICES.txt`), from the definition at `reference`; `None` when the bundle has none.
-    pub fn renderer_notices(&self, id: &str, reference: &str) -> Result<Option<Vec<u8>>> {
-        let definitions = self.capture_paths(reference, Some(&definition_paths()))?;
-        let definition = self.definition(&definitions, id)?;
-        let Some(bundle) = crate::project::renderer_bundle(&definition)? else {
+    /// A file of a renderer's build output in the working tree, `directory`/`path` (repository-relative), whether Git
+    /// ignores it or not; `None` when it isn't there. It must be a regular file inside the directory.
+    fn built_file(&self, directory: &str, path: &str) -> Result<Option<Vec<u8>>> {
+        let root = self.repository_root()?;
+        let directory = root.join(directory);
+        let Ok(canonical_directory) = directory.canonicalize() else {
             return Ok(None);
         };
-        let filename = format!("{bundle}/THIRD_PARTY_NOTICES.txt");
-        safe_path(&filename)?;
-        let revision = self.capture_paths(reference, Some(std::slice::from_ref(&filename)))?;
-        if !revision.files.iter().any(|file| file == &filename) || !revision.is_regular(&filename) {
+        ensure!(
+            canonical_directory.starts_with(root.canonicalize()?),
+            "The renderer's output {} leaves the repository",
+            directory.display()
+        );
+        let file = canonical_directory.join(path);
+        let Ok(metadata) = std::fs::symlink_metadata(&file) else {
             return Ok(None);
-        }
-        self.read_file(&revision, &filename, MAX_RENDERER_BYTES).map(Some)
+        };
+        ensure!(metadata.is_file(), "Renderer files must be regular files");
+        ensure!(
+            metadata.len() <= MAX_RENDERER_BYTES as u64,
+            "Renderer file {} is larger than {MAX_RENDERER_BYTES} bytes",
+            file.display()
+        );
+        std::fs::read(&file)
+            .map(Some)
+            .with_context(|| format!("Cannot read {}", file.display()))
     }
+}
+
+/// Where a custom renderer's output is.
+enum RendererOutput {
+    /// A directory holding `index.html` and `renderer.json`, repository-relative: committed (read through Git), or
+    /// `built` in the working tree by its package's command.
+    Directory { directory: String, built: bool },
+    /// One HTML document, repository-relative, and the package's manifest.
+    Document { file: String, manifest: Vec<u8> },
 }

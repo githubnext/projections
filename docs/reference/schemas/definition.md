@@ -87,7 +87,7 @@ Type: `"api-compatibility"`.
 
 ### `renderer`
 
-Type: [`identifier`](#identifier) or object.
+Type: [`identifier`](#identifier) or object or object.
 
 ### `reproducibility`
 

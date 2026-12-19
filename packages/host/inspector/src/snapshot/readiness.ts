@@ -1,4 +1,4 @@
-import type {ExtractionDocument} from '@githubnext/projections-schemas'
+import {customRendererPath, type ExtractionDocument} from '@githubnext/projections-schemas'
 import {paintedAtFrameSize, paintState, type PaneKey, type useProjection} from '@githubnext/projections-host'
 import type {SnapshotSettings} from './settings.js'
 
@@ -23,7 +23,7 @@ export interface SnapshotState {
 /** Why no renderer presents the snapshot, if none does. */
 function rendererFailure({projection, settings, requested, custom, notice, catalogFailure}: SnapshotState): string | undefined {
   if (typeof requested !== 'string' && !settings.withheld && !custom) {
-    return `The custom renderer ${requested.bundle} is not served for this snapshot`
+    return `The custom renderer ${customRendererPath(requested)} is not served for this snapshot`
   }
   if (!projection.renderer) {
     if (typeof requested === 'string' && catalogFailure !== undefined) return `The renderers couldn't load: ${catalogFailure}`

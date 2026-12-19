@@ -131,7 +131,8 @@ async function wrapped(testCase) {
     } else if (wrap.embed !== undefined) {
       error = new Error(`${wrap.embed} (${error.message})`, {cause: error})
     } else if (wrap.quote !== undefined) {
-      error = new Error(`${wrap.quote}: ${`${error.stderr}`.slice(0, QUOTED_CHARS)}`, {cause: error})
+      // What the first tool wrote, wherever its error now is.
+      error = new Error(`${wrap.quote}: ${`${errors[0].stderr}`.slice(0, QUOTED_CHARS)}`, {cause: error})
     } else {
       const raised = error
       try {

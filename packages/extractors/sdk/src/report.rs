@@ -177,17 +177,17 @@ impl Failed {
         {
             return failed.clone();
         }
-        let causes: Vec<_> = error.chain().collect();
         let mut parts: Vec<String> = vec![];
-        match causes.iter().find_map(|cause| cause.downcast_ref::<crate::Failure>()) {
-            Some(failure) => parts.push(failure.message.clone()),
-            None => {
-                for (index, cause) in causes.iter().enumerate() {
-                    let part = own_words(cause.to_string(), causes.get(index + 1).map(ToString::to_string));
-                    if !part.is_empty() && !parts.contains(&part) {
-                        parts.push(part);
-                    }
-                }
+        for cause in error.chain() {
+            let part = match cause.downcast_ref::<crate::Failure>() {
+                Some(failure) => failure.message.clone(),
+                None => cause.to_string(),
+            };
+            if !part.is_empty() && !parts.contains(&part) {
+                parts.push(part);
+            }
+            if cause.is::<crate::Failure>() {
+                break;
             }
         }
         let summary = parts.join(": ");
@@ -240,21 +240,6 @@ impl Failed {
             summary: bounded(said.as_deref().unwrap_or(crate::contract::messages::EXTRACTOR_FAILED)),
             first: None,
         }
-    }
-}
-
-/// `message` without the next message in the chain, `next`, when it repeats it, alone or after `: `: the chain says it
-/// next.
-fn own_words(message: String, next: Option<String>) -> String {
-    let Some(said) = next.map(|said| said.trim().to_owned()).filter(|said| !said.is_empty()) else {
-        return message;
-    };
-    if message.trim() == said {
-        return String::new();
-    }
-    match message.trim_end().strip_suffix(&format!(": {said}")) {
-        Some(own) => own.trim_end().to_owned(),
-        None => message,
     }
 }
 
@@ -440,10 +425,15 @@ mod tests {
         };
         let error = anyhow::Error::new(tool).context("Extractor tool dotnet failed");
         assert!(format!("{error:#}").contains("pj-canary-stderr"), "the run's log keeps it");
+        // Sharing its messages, the error says the context's words and the tool's, never what the tool wrote.
         let failed = Failed::of(&error);
-        // Any other message in the error could repeat what the tool was given or wrote: only the tool's words are said.
-        assert_eq!(failed.summary, "dotnet exited with exit status: 1");
+        assert_eq!(failed.summary, "Extractor tool dotnet failed: dotnet exited with exit status: 1");
         assert!(!failed.to_string().contains("pj-canary"), "{failed}");
+        // In the SDK's words, only the tool's.
+        assert_eq!(
+            Failed::summarized(&error, Summaries::Sdk).summary,
+            "dotnet exited with exit status: 1"
+        );
         // A failure the extractor reported is reported as it is, the context around it aside.
         let reported = fail("It failed", Some(Diagnostic::new("why"))).context("outer");
         assert_eq!(Failed::of(&reported).to_string(), "It failed. First: why");

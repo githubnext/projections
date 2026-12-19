@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {AsyncLocalStorage} from 'node:async_hooks'
 import {inspect} from 'node:util'
+import {constants} from 'node:os'
 import {isNativeError} from 'node:util/types'
 import {lstatSync, readFileSync, readdirSync, writeSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
@@ -282,10 +283,6 @@ const MILLI_PER_TOKEN = 1e3
 const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
 /** What a failure's summary calls a failed child process: Projections names a program only from its own tool runner. */
 const A_COMMAND = 'A command'
-/** A signal's name as Node gives it (`SIGTERM`), which a failure's summary may say. */
-const SIGNAL_NAME = /^SIG[A-Z0-9]{1,16}$/u
-/** An error's type as a failure's summary may say it (`TypeError`): a name, never text. */
-const TYPE_NAME = /^[A-Za-z_$][\w$]{0,63}$/u
 /** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
 const MAX_SUMMARY_CHARS = 1e3
 /**
@@ -590,7 +587,7 @@ function toolFailure(thrown) {
   if (!(outputs === true && pid !== void 0 && status !== void 0) && typeof cmd !== 'string' && argv !== true) return void 0
   const ended = typeof status === 'number' ? status : code
   if (typeof ended === 'number' && Number.isSafeInteger(ended)) return `${A_COMMAND} exited with exit code ${ended}`
-  if (typeof signal === 'string' && SIGNAL_NAME.test(signal)) return `${A_COMMAND} was stopped by ${signal}`
+  if (typeof signal === 'string' && Object.hasOwn(constants.signals, signal)) return `${A_COMMAND} was stopped by ${signal}`
   return `${A_COMMAND} failed`
 }
 // src/extractor/stage-failure.ts
@@ -660,14 +657,24 @@ function causeOf(thrown) {
     return
   }
 }
-/** The type an error says it is (`TypeError`), when its name is one, else `Error`; nothing for anything else thrown. */
+/** The error types JavaScript itself defines, which a failure's summary may name. */
+const BUILT_IN_ERRORS = [TypeError, RangeError, SyntaxError, ReferenceError, EvalError, URIError, AggregateError]
+/**
+ * The type an error is (`TypeError`), as a failure's summary may say it: the nearest of JavaScript's own error types it
+ * inherits from, by identity, else `Error`, never its `name`, which can be anything; nothing for anything else thrown.
+ */
 function typeOf(thrown) {
+  let error
   try {
-    if (!isError(thrown)) return void 0
-    const name = Reflect.get(thrown, 'name')
-    return typeof name === 'string' && TYPE_NAME.test(name) ? name : 'Error'
+    error = isError(thrown)
   } catch {
     return
+  }
+  if (!error) return void 0
+  try {
+    return BUILT_IN_ERRORS.find(type => thrown instanceof type)?.name ?? 'Error'
+  } catch {
+    return 'Error'
   }
 }
 let summaries = 'sdk'
@@ -714,7 +721,7 @@ function failureSummary(error, chosen = summaries) {
   for (let depth = 0; at !== void 0 && at !== null && depth < 16 && !visited.has(at); depth++) {
     visited.add(at)
     const tool = toolFailure(at)
-    if (tool !== void 0) return bounded([...stages, tool].join(': '))
+    if (tool !== void 0) return bounded([...(chosen === 'messages' ? said : stages), tool].join(': '))
     const stage = stageWords(at)
     const cause = causeOf(at)
     if (stage === void 0) type ??= typeOf(at)

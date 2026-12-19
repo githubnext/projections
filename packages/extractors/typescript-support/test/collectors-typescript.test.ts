@@ -2659,3 +2659,30 @@ test('merged function and namespace exports preserve both callable signatures an
   assert.ok(removed.some(entityId => entityId.endsWith(':run:static:version')))
   assert.ok(after.entities.some(node => node.id.endsWith(':run:static:reset')))
 })
+test('callable const values with properties do not synthesize static namespace members', async t => {
+  const state = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': [
+          'export interface Context<T> {',
+          '  (props: { value: T }): string;',
+          '  readonly $$typeof: symbol;',
+          '  Provider: { (props: { value: T }): string };',
+          '  Consumer: { (props: { children: (value: T) => string }): string };',
+          '  displayName?: string;',
+          '}',
+          'export declare const ThemeContext: Context<"light" | "dark">;',
+        ].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const contextExport = state.entities.find(node => node.label === 'ThemeContext')
+  assert.equal(contextExport?.kind, 'export')
+  assert.equal(stringData(contextExport, 'signature'), 'ThemeContext(props: { value: "dark" | "light" }): string')
+  assert.deepEqual(
+    state.entities.filter(node => node.kind === 'member' && node.id.includes(':ThemeContext:')),
+    [],
+  )
+})

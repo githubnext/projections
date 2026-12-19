@@ -1,0 +1,325 @@
+{
+  "test": "callable const values with properties do not synthesize static namespace members",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Context",
+            "kind": "type",
+            "label": "Context",
+            "data": {
+              "signature": "interface Context<T>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Context:call",
+            "kind": "member",
+            "label": "call",
+            "data": {
+              "signature": "(props: { value: T }): string",
+              "contract": {
+                "declaration": "call",
+                "term": "call",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "props",
+                        "type": {
+                          "text": "{ value: T }",
+                          "union": [
+                            {
+                              "text": "{ value: T }"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Context:instance:%24%24typeof",
+            "kind": "member",
+            "label": "$$typeof",
+            "data": {
+              "signature": "readonly $$typeof: symbol",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "symbol",
+                  "union": [
+                    {
+                      "text": "symbol",
+                      "primitive": "symbol"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Context:instance:Consumer",
+            "kind": "member",
+            "label": "Consumer",
+            "data": {
+              "signature": "Consumer: (props: { children: (value: T) => string }) => string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "(props: { children: (value: T) => string }) => string",
+                  "union": [
+                    {
+                      "text": "(props: { children: (value: T) => string }) => string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Context:instance:Provider",
+            "kind": "member",
+            "label": "Provider",
+            "data": {
+              "signature": "Provider: (props: { value: T }) => string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "(props: { value: T }) => string",
+                  "union": [
+                    {
+                      "text": "(props: { value: T }) => string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Context:instance:displayName",
+            "kind": "member",
+            "label": "displayName",
+            "data": {
+              "signature": "displayName?: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "string | undefined",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ThemeContext",
+            "kind": "export",
+            "label": "ThemeContext",
+            "data": {
+              "signature": "ThemeContext(props: { value: \"dark\" | \"light\" }): string",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "props",
+                        "type": {
+                          "text": "{ value: \"dark\" | \"light\" }",
+                          "union": [
+                            {
+                              "text": "{ value: \"dark\" | \"light\" }"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 22
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Context:ts-api:%40example%2Fapp:.:Context:call",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Context",
+            "to": "ts-api:%40example%2Fapp:.:Context:call"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Context:ts-api:%40example%2Fapp:.:Context:instance:%24%24typeof",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Context",
+            "to": "ts-api:%40example%2Fapp:.:Context:instance:%24%24typeof"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Context:ts-api:%40example%2Fapp:.:Context:instance:Consumer",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Context",
+            "to": "ts-api:%40example%2Fapp:.:Context:instance:Consumer"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Context:ts-api:%40example%2Fapp:.:Context:instance:Provider",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Context",
+            "to": "ts-api:%40example%2Fapp:.:Context:instance:Provider"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Context:ts-api:%40example%2Fapp:.:Context:instance:displayName",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Context",
+            "to": "ts-api:%40example%2Fapp:.:Context:instance:displayName"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

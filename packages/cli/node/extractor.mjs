@@ -287,6 +287,14 @@ function property(value, key) {
     return UNREADABLE
   }
 }
+/** Whether `value` is an array, or `UNREADABLE` when that can't be asked, as of a revoked proxy. */
+function list(value) {
+  try {
+    return Array.isArray(value)
+  } catch {
+    return UNREADABLE
+  }
+}
 /** Whether `value` is an error; not, for one that can't be asked, such as a revoked proxy. */
 function errorLike(value) {
   try {
@@ -313,11 +321,12 @@ function toolFailure(thrown) {
     'code',
     'signal',
   ].map(key => property(thrown, key))
+  const [outputs, argv] = [output, spawnargs].map(list)
   if (
-    ![output, pid, status, cmd, spawnargs].includes(UNREADABLE) &&
-    !(Array.isArray(output) && pid !== void 0 && status !== void 0) &&
+    ![output, pid, status, cmd, spawnargs, outputs, argv].includes(UNREADABLE) &&
+    !(outputs === true && pid !== void 0 && status !== void 0) &&
     typeof cmd !== 'string' &&
-    !Array.isArray(spawnargs)
+    argv !== true
   )
     return void 0
   const named = programNamed(thrown, path, spawnargs, cmd) ?? 'A command'

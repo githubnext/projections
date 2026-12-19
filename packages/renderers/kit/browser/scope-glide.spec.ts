@@ -111,8 +111,12 @@ test('a block drawn at its own scale starts its glide where it was, not part of 
   const top = () => page.evaluate(() => document.getElementById('scaled')?.getBoundingClientRect().top ?? Number.NaN)
   const was = await top()
   await switchToChanges(page)
-  await page.evaluate(() => globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}}))
-  expect(Math.abs((await top()) - was), 'drawn where it was as the glide starts').toBeLessThan(2)
+  // Read in the task that draws the new scope: a slow machine may draw frames of the glide before a later read.
+  const started = await page.evaluate(() => {
+    globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}})
+    return document.getElementById('scaled')?.getBoundingClientRect().top ?? Number.NaN
+  })
+  expect(Math.abs(started - was), 'drawn where it was as the glide starts').toBeLessThan(2)
 })
 
 test('a glide starts where the block was and moves on a step a frame, however long a frame takes', async ({page}) => {

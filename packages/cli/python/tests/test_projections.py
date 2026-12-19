@@ -393,6 +393,16 @@ class FailureTest(unittest.TestCase):
         # A cause that can't be read could hide a failed subprocess: only the shared words are safe.
         self.assertEqual(projections._report._failure_summary(Guarded("The schema has no tables")), "The extractor failed")
 
+    def test_a_cause_whose_getter_raises_attribute_error_is_unreadable_not_absent(self):
+        failed = subprocess.CalledProcessError(1, ["git", "fetch", "--token=s3cr3t"])
+
+        class Guarded(RuntimeError):
+            @property
+            def __cause__(self):
+                raise AttributeError("unreadable")
+
+        self.assertNotIn("s3cr3t", projections._report._failure_summary(Guarded(f"Cannot fetch: {failed}")))
+
     def test_an_unreadable_link_hides_no_failed_subprocess_another_link_holds(self):
         failed = subprocess.CalledProcessError(1, ["git", "fetch", "--token=s3cr3t"])
 

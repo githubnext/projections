@@ -1,6 +1,7 @@
 """A failed subprocess, as a failure's summary says it (_report.py): its program and how it ended, and every line of what
 it was given or wrote, which no summary repeats (docs/contracts/extractors.md#failures-and-warnings)."""
 
+import builtins
 import os
 import re
 import subprocess
@@ -68,10 +69,11 @@ def _tool_failure(error):
 _UNREADABLE = object()
 
 
-def _attribute(error, name):
-    """`error`'s attribute `name`, or `_UNREADABLE` when reading it raises."""
+def _attribute(error, name, required):
+    """`error`'s attribute `name`, or `_UNREADABLE` when reading it raises; absent is `None` only for one not `required`,
+    since a getter can raise `AttributeError` for an attribute every exception has."""
     try:
-        return getattr(error, name, None)
+        return getattr(error, name) if required else getattr(error, name, None)
     except BaseException:  # noqa: BLE001 - an attribute that can't be read is told apart from one that's absent
         return _UNREADABLE
 
@@ -89,7 +91,8 @@ def _held_tool(error):
         seen.add(id(at))
         if isinstance(at, subprocess.SubprocessError):
             return at, True
-        links = [_attribute(at, name) for name in ("exceptions", "__cause__", "__context__")]
+        group = isinstance(at, getattr(builtins, "BaseExceptionGroup", ()))
+        links = [_attribute(at, "exceptions", group), _attribute(at, "__cause__", True), _attribute(at, "__context__", True)]
         if any(link is _UNREADABLE for link in links):
             return None, False
         members, cause, context = links

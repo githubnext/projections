@@ -2,7 +2,7 @@
 // opened from disk with every network request refused, as someone the file was sent to would open it.
 import {test, expect, type Page, type Request} from '@playwright/test'
 import {execFileSync, spawnSync} from 'node:child_process'
-import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {gunzipSync, gzipSync} from 'node:zlib'
 import {join, resolve} from 'node:path'
@@ -154,6 +154,20 @@ test("selecting an item or a relationship in an exported page opens the view's d
   await graph.click({position: {x: target.x, y: target.y}})
   await expect(card).toHaveAttribute('data-detail-card', target.id)
   await expect(card.getByRole('button', {name: /^From: /u})).toBeVisible()
+})
+
+/**
+ * The most a typical pull request artifact page may weigh: one comparison drawn by the graph renderer, the largest
+ * built-in one, with its two stills. GitHub shows nothing until it has the whole page, so a page that grows past this
+ * opens later for every reader; it was 2.9 MB when this was set, and 4.5 MB before its script and stills shrank.
+ */
+const typicalPageBytes = 3_300_000
+
+test('a typical pull request artifact page stays within its size budget', () => {
+  const html = readFileSync(artifact, 'utf8')
+  // The budget counts the stills: without them, the page would pass for the wrong reason.
+  expect(html.match(/data:image\/png;base64,/gu)).toHaveLength(2)
+  expect(statSync(artifact).size).toBeLessThanOrEqual(typicalPageBytes)
 })
 
 /** How long a pull request artifact page's loading indicators wait while it holds a still (INDICATOR_DELAY). */

@@ -23,6 +23,8 @@ test('a replay finds what a rules change runs differently, by check, and prices 
     writeFileSync(join(directory, '.github/ci-rules.json'), JSON.stringify(changed))
     const before = await loadPlanner(root, lib, root)
     const after = await loadPlanner(root, lib, directory)
+    // A workflow with no browser-macos-build (here, none) builds in each macOS shard.
+    assert.deepEqual([before.macosBuild, after.macosBuild], ['shared', 'per shard'])
     const result = replay(before, after, [], ['packages/renderers/database/src/styles.css', 'README.md'], root)
     assert.equal(result.files?.changed, 1)
     const [kind] = result.files.kinds
@@ -41,6 +43,8 @@ test('the planner archived at a ref loads, with what its modules import from out
   try {
     const planner = await loadPlanner(root, join(checkout.directory, 'tools/cli/src/lib'), checkout.directory)
     assert.equal(typeof planner.plan, 'function')
+    // Its workflow comes with it, which says how it builds for the macOS shards.
+    assert.equal(planner.macosBuild, 'shared')
   } finally {
     checkout.remove()
   }
@@ -81,16 +85,17 @@ test('browser (rest) is priced by the suites it runs; sharded workflow jobs by t
       })),
     ).minutes
   assert.equal(Math.round(harness(7) - harness(4)), 3 * 14)
-  // The macOS shards build once between them: one more runner, and its minutes, whatever the shard count.
-  const macos = price(
-    ['1/2', '2/2'].map(shard => ({
-      check: `browser-macos (packages/renderers/harness, webkit-desktop, ${shard})`,
-      job: 'browser-macos',
-      shard,
-    })),
-  )
-  assert.equal(macos.runners, 3)
-  assert.equal(macos.macos, 2 * PRICES.macos.full + PRICES.macos.build)
+  // The macOS shards build once between them: one more runner, and its minutes, whatever the shard count. A workflow
+  // from before builds in each shard: no more runners, and each shard at its old price.
+  const shards = ['1/2', '2/2'].map(shard => ({
+    check: `browser-macos (packages/renderers/harness, webkit-desktop, ${shard})`,
+    job: 'browser-macos',
+    shard,
+  }))
+  const shared = price(shards, 'shared')
+  assert.deepEqual([shared.runners, shared.macos], [3, 2 * PRICES.macos.full + PRICES.macos.build])
+  const perShard = price(shards, 'per shard')
+  assert.deepEqual([perShard.runners, perShard.macos], [2, 2 * PRICES.macos.perShard.full])
   // A project in one job has no shard in its name, and runs all of the project's tests.
   const whole = price([
     {check: 'browser (packages/renderers/harness, chromium-desktop)', job: 'browser', project: 'chromium-desktop', shard: ''},

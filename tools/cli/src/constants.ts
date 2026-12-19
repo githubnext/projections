@@ -272,10 +272,11 @@ export const ciPrices = {
     'webkit-mobile': 19,
     performance: 13,
   } as Record<string, number>,
-  // A full job is one of seven shards: the median of 80 three-shard jobs on 2026-12-13, as their build plus three
-  // sevenths of their tests. Since 2026-12-19 the shards build nothing: one job (`build`) builds for them all, once a
-  // run, and a shard is its setup (install, the build's download, the browsers) and its tests.
-  macos: {build: 18, full: 16.5, narrowed: 4.6},
+  // Since 2026-12-19 the shards build nothing: one job (`build`) builds for them all, once a run, and a shard is its
+  // setup (install, the build's download, the browsers) and its tests. A run from before (`perShard`, a workflow with
+  // no browser-macos-build) built in each shard: a full job is one of seven shards, the median of 80 three-shard jobs on
+  // 2026-12-13, as their build plus three sevenths of their tests.
+  macos: {build: 18, full: 16.5, narrowed: 4.6, perShard: {full: 30.5, narrowed: 18.6}},
   rest: {
     setup: 12.4,
     suites: {

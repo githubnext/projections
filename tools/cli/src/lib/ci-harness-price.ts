@@ -1,6 +1,8 @@
 // What the renderer harness's jobs cost in runner-minutes, for `tools ci replay` (ci-replay.ts): a Linux shard its build,
 // then its share of its project's tests, so a replay prices each layout of shards by its own shard count; the macOS
 // shards their one build, once a run.
+import {existsSync, readFileSync} from 'node:fs'
+import {join} from 'node:path'
 import type {Execution} from './ci-plan.ts'
 import {ciPrices} from '../constants.ts'
 
@@ -15,7 +17,23 @@ export function harnessShard({project = '', shard = '', grepInvert}: Execution):
   return ciPrices.harness.setup + tests / total
 }
 
-/** The macOS shards' one build (browser-macos-build): one more runner whenever any runs, none otherwise. */
-export function macosBuild(checks: readonly Execution[]): {runners: number; minutes: number} {
-  return checks.some(check => check.job === 'browser-macos') ? {runners: 1, minutes: ciPrices.macos.build} : {runners: 0, minutes: 0}
+/** How a workflow builds for its macOS shards: once a run, in browser-macos-build, or in each shard. */
+export type MacosBuild = 'shared' | 'per shard'
+
+/** A macOS shard (`browser-macos`), by how its workflow builds for it. */
+export function macosShard({grepInvert}: Execution, build: MacosBuild): number {
+  const prices = build === 'shared' ? ciPrices.macos : ciPrices.macos.perShard
+  return grepInvert ? prices.narrowed : prices.full
+}
+
+/** The macOS shards' one build (browser-macos-build), when the workflow shares one: one more runner whenever any runs. */
+export function macosBuild(checks: readonly Execution[], build: MacosBuild): {runners: number; minutes: number} {
+  const shared = build === 'shared' && checks.some(check => check.job === 'browser-macos')
+  return shared ? {runners: 1, minutes: ciPrices.macos.build} : {runners: 0, minutes: 0}
+}
+
+/** How the workflow under `root` (.github/workflows/ci.yml) builds for its macOS shards: shared when it has the job that does. */
+export function workflowMacosBuild(root: string): MacosBuild {
+  const workflow = join(root, '.github/workflows/ci.yml')
+  return existsSync(workflow) && /^ {2}browser-macos-build:/mu.test(readFileSync(workflow, 'utf8')) ? 'shared' : 'per shard'
 }

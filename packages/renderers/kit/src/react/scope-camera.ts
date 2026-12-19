@@ -92,12 +92,12 @@ export interface KeptViewOptions {
  * the rest move around it. As the host's new scope arrives (the kit shell's `ScopeSwitchContext`), or else as the
  * switch begins (`switching`), it notes where every card and the canvas are; once the
  * new scope's layout is drawn (`laidScope` changes), it scrolls so the card both layouts draw that showed most of
- * itself in the view is where the new layout puts it under where it was. The cards start their move where the old layout
+ * itself in the view has its centre where the new layout puts it under where its centre was. The cards start their move where the old layout
  * put them (`morphLayout`), so the drawing is drawn `offset` away from where the stage lays it out, by how far the
  * scroll moved the canvas: draw it at `offset` times `1 - mix` of the cards' own move (`ViewMorphing.mix`), so the kept
  * card stays put on the cards' own clock, and add the offset to how far they travel (`travel`), which times the move.
- * While the drawing is offset (`morphing`, until at most `cameraHoldMs`), later commits whose fit or padding move it in
- * the stage are scrolled back. Under reduced motion it only scrolls. `keep` tells the stage the view was placed.
+ * While the drawing is offset (until the cards' move has run, or `cameraHoldMs` if it hasn't started by then), later
+ * commits whose fit or padding move it in the stage are scrolled back. Under reduced motion it only scrolls. `keep` tells the stage the view was placed.
  */
 export function useKeptView(
   scroller: RefObject<HTMLElement | null>,
@@ -153,7 +153,8 @@ export function useKeptView(
     if (!hold || !element || !drawing) return
     hold.moved ||= morphing
     // Its offset is drawn only while the cards move, so it needn't be cleared here: the next landing replaces it.
-    if ((hold.moved && !morphing) || performance.now() - hold.at > cameraHoldMs) {
+    // Let go once the cards' move has run, however long a busy machine takes to draw it, or if it never starts.
+    if ((hold.moved && !morphing) || (!hold.moved && performance.now() - hold.at > cameraHoldMs)) {
       held.current = undefined
       travelled.current = 0
       // The drawing is drawn without its offset again: the stage notes the view as it is now. Noted while the offset was
@@ -187,7 +188,15 @@ export function useKeptView(
       .filter(([id, box]) => now.has(id) && shownArea(box, viewport) > 0)
       .toSorted(([, a], [, b]) => shownArea(b, viewport) - shownArea(a, viewport))[0]
     const box = kept && now.get(kept[0])
-    if (kept && box) element.scrollBy({left: box.left - kept[1].left, top: box.top - kept[1].top, behavior: 'instant'})
+    // Centre on centre: the cards' move carries each card's centre (`morphLayout`), so a card that grows or shrinks
+    // between the layouts stays put through it.
+    if (kept && box) {
+      element.scrollBy({
+        left: box.left + box.width / 2 - (kept[1].left + kept[1].width / 2),
+        top: box.top + box.height / 2 - (kept[1].top + kept[1].height / 2),
+        behavior: 'instant',
+      })
+    }
     keep()
     if (reducedMotion) return
     const after = drawing.getBoundingClientRect()

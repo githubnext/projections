@@ -188,3 +188,32 @@ test("while a new scope is laid out, the old scope's cards stay drawn", async ({
   expect(before.filter(id => !after.includes(id)).length, 'All draws cards the Changes scope does not').toBeGreaterThan(0)
   for (const shown of busy) expect(shown, 'every card All drew, until the Changes scope is laid out').toEqual(before)
 })
+
+test('a kept card whose face changes between the scopes keeps its centre where it was', async ({page}, info) => {
+  test.skip(info.project.name !== 'chromium-desktop', 'Reads one desktop browser.')
+  // In the Changes scope the test job notes needs it doesn't show; All draws them, so the card is shorter there. It is
+  // the card that shows most of itself, the one the view keeps.
+  const stage = await openStage(page, harnessInspector(), {
+    scenario: 'github-actions/pipeline',
+    width: 1280,
+    height: 800,
+    comparisonMode: 'diff',
+    filter: changes,
+    progress: 1,
+  })
+  await rested(page)
+  const card = page.frameLocator('#stage-frame iframe').locator('[data-gha-node="job:test"]')
+  const centre = () =>
+    card.evaluate(node => {
+      const box = node.getBoundingClientRect()
+      return {x: box.x + box.width / 2, y: box.y + box.height / 2, height: box.height}
+    })
+  const was = await centre()
+  await stage.filter(all)
+  await expect(scroll(page)).not.toHaveAttribute('aria-busy', 'true')
+  await rested(page)
+  const now = await centre()
+  expect(now.height, 'the card is shorter in All').toBeLessThan(was.height)
+  // Down only: All's workflow fits across the view, so the stage places it across and nothing scrolls that way.
+  expect(Math.abs(now.y - was.y), 'its centre is where it was down the view').toBeLessThan(1)
+})

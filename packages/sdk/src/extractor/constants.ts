@@ -25,6 +25,15 @@ export const FULL_PIPE_LONGEST_WAIT_MS = 64
 export const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
 /** What a failure's summary calls a failed child process: Projections names a program only from its own tool runner. */
 export const A_COMMAND = 'A command'
+
+/**
+ * The codes of Node's errors refusing a value it was given, a child process's argument among them, whose message
+ * repeats the value (`Received '--token=…'`): a failure's summary says only the code.
+ */
+export const REFUSED_VALUE_CODES: ReadonlySet<string> = new Set(['ERR_INVALID_ARG_TYPE', 'ERR_INVALID_ARG_VALUE', 'ERR_OUT_OF_RANGE'])
+
+/** What a failure's summary says of Node's error refusing a value it was given, before its code. */
+export const NODE_REFUSED = 'Node refused a value it was given'
 /** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
 export const MAX_SUMMARY_CHARS = 1000
 /**

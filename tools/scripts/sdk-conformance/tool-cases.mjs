@@ -19,7 +19,11 @@ export function keptSecrets(testCase, answer) {
   const unrun = testCase.tools.filter(tool => !existsSync(tool.ran))
   if (unrun.length > 0) return `the case's tools didn't all run: ${unrun.map(tool => tool.command?.[0] ?? tool.shell).join(', ')}`
   const written = JSON.stringify(answer.value)
-  const repeated = testCase.secrets.filter(secret => written.includes(secret))
+  // The first error's message may hold a tool's text: the runner never shows it where others read the failure.
+  const shared = JSON.stringify(answer.value, (key, value) =>
+    key === 'first' && value && typeof value === 'object' ? {...value, message: undefined} : value,
+  )
+  const repeated = testCase.secrets.filter(secret => shared.includes(secret))
   if (repeated.length > 0) return `the report repeats ${repeated.join(', ')}: ${written}`
   const {exit, report} = answer.value ?? {}
   // A report the runner would refuse (no protocol version, an empty summary) keeps nothing out of anything.

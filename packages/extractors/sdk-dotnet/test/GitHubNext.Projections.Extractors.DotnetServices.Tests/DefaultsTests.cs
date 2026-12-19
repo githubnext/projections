@@ -30,7 +30,10 @@ public class DefaultsTests
         var delays = retry.Arguments[1];
         Assert.Equal("System.Private.CoreLib:System.Double[]", delays.Type);
         Assert.Null(delays.Text);
-        Assert.Equal("-Infinity", delays.Value!.AsArray()[^1]!["value"]!.GetValue<string>());
+        Assert.Equal(["System.Private.CoreLib:System.Double"], delays.Items!.Select(item => item.Type).Distinct());
+        Assert.Equal(1.5, delays.Items![0].Value!.GetValue<double>());
+        Assert.Equal("-Infinity", delays.Items[^1].Text);
+        Assert.Null(retry.Named["Ceiling"].Items);
     }
 
     [Fact]

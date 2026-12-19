@@ -24,9 +24,9 @@ already there, because it ran. It gives a `ServicesModel`:
   type's `Label` and `Name`, `Namespace` and `Assembly`, `BaseTypes` and
   `Interfaces` (`Implements(id)`, `ArgumentsOf(id)` for a generic interface),
   the `Attributes` declared on it (`Attribute(id)`, with constructor and named
-  arguments as `TypedConstant`s, read without running them), and, for a closed
-  type a type registration binds, its public `Constructors` and what each
-  `ConstructorParameter` asks for.
+  arguments as `TypedConstant`s, an array's elements in its `Items`, read
+  without running them), and, for a closed type a type registration binds, its
+  public `Constructors` and what each `ConstructorParameter` asks for.
 
 A pre-exported snapshot, or a revision without what the inputs name, is an
 extraction it gives as it is. How the helper hands the collection over is the
@@ -49,13 +49,15 @@ draws as the built-in does, so an extension's items read alike:
 relationship derived by the container's rules), `Entity(id)` for a copy of one,
 `Change(id, label, data)` to change its label or data (never its ID), and
 `Remove(id)` with its relationships. `Dependency(parameter)` and
-`Constructor(type)` resolve as the container does, over the services drawn so
-far: a registration a stage adds before `dotnet-di/dependencies` serves
-constructors as the collection's own do. `DotnetDi.ServiceId`,
-`ImplementationId` and `EdgeId` write the built-in's IDs; items an extension
-adds use an ID prefix of its own, never the built-in's (`service:`,
-`implementation:`, and `edge:` for relationships). A stage reads the
-definition's `Inputs`, so it can take inputs of its own.
+`Constructor(type)` approximate the container's resolution over the services
+drawn so far: a registration a stage adds before `dotnet-di/dependencies` serves
+constructors as the collection's own do. It isn't an exact activation check: the
+container also injects an empty sequence for an `IEnumerable<T>` nothing serves,
+which this counts as unserved. `DotnetDi.ServiceId`, `ImplementationId` and
+`EdgeId` write the built-in's IDs; items an extension adds use an ID prefix of
+its own, never the built-in's (`service:`, `implementation:`, and `edge:` for
+relationships). A stage reads the definition's `Inputs`, so it can take inputs
+of its own.
 
 `DotnetDi.Draw(model, stages, inputs)` runs the stages and returns the
 extraction. `DotnetDi.Main(stages)` is the whole extractor: it reads the

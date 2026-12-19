@@ -278,10 +278,12 @@ public sealed class ServicesContext
     }
 
     /// <summary>
-    /// The constructor the container calls to construct the type <paramref name="implementation"/>, by its own rule: the
-    /// greediest public constructor whose every parameter is either served by a drawn service or has a default. Null
-    /// when none can be called, or the helper didn't read the type's constructors (it reads those of each closed type a
-    /// type registration binds).
+    /// The constructor the container calls to construct the type <paramref name="implementation"/>, by an approximation
+    /// of its rule over the services drawn: the greediest public constructor whose every parameter is either served by a
+    /// drawn service or has a default. Null when none can be called so, or the helper didn't read the type's
+    /// constructors (it reads those of each closed type a type registration binds). It isn't an exact activation check:
+    /// the container also injects an empty sequence for an <c>IEnumerable&lt;T&gt;</c> no registration serves, and
+    /// resolves services the container itself adds, which this counts as unserved.
     /// </summary>
     /// <param name="implementation">The implementation type's ID.</param>
     public IReadOnlyList<ConstructorParameter>? Constructor(string implementation) =>

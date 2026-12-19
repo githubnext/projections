@@ -59,7 +59,17 @@ public sealed class ServicesModel
     private static AttributeUse Attribute(AttributeData attribute) =>
         new(attribute.Type, [.. attribute.Arguments.Select(Constant)], attribute.Named.ToDictionary(named => named.Key, named => Constant(named.Value), StringComparer.Ordinal));
 
-    private static TypedConstant Constant(Dotnet.Constant constant) => new(constant.Type, constant.Value?.DeepClone());
+    private static TypedConstant Constant(Dotnet.Constant constant) => Constant(constant.Type, constant.Value);
+
+    /// <summary>A constant of <paramref name="type"/> and <paramref name="value"/>, an array's items decoded as constants too.</summary>
+    private static TypedConstant Constant(string type, JsonNode? value) => new(type, value?.DeepClone())
+    {
+        Items = value is JsonArray items
+            ? [.. items.Select(item => item is JsonObject { } element && element["type"] is JsonValue itemType
+                ? Constant(itemType.GetValue<string>(), element["value"])
+                : throw new FormatException($"An item of a {type} constant isn't a constant"))]
+            : null,
+    };
 
     private static ConstructorParameter Parameter(Dotnet.Parameter parameter) =>
         new(parameter.Name, checked((int)parameter.Position), parameter.Optional, parameter.Key, parameter.Type, parameter.Definition, parameter.Collection);
@@ -228,11 +238,14 @@ public sealed record AttributeUse(string Type, IReadOnlyList<TypedConstant> Argu
 /// <param name="Type">The constant's type, by its ID (<c>System.Private.CoreLib:System.String</c>), as the argument declares it.</param>
 /// <param name="Value">
 /// Its value: a string, number or boolean as it is; an enum by its member's name (<c>Scoped</c>); a <c>System.Type</c>
-/// by its ID; an array as its items, each a constant (<c>{"type", "value"}</c>); <c>NaN</c> and the infinities of a
+/// by its ID; an array as its items, each a constant (<c>{"type", "value"}</c>, and decoded in <see cref="Items"/>); <c>NaN</c> and the infinities of a
 /// floating-point type as .NET writes them (<c>NaN</c>, <c>Infinity</c>, <c>-Infinity</c>); null for null.
 /// </param>
 public sealed record TypedConstant(string Type, JsonNode? Value)
 {
+    /// <summary>An array's items, each a constant, in order; null when it isn't an array.</summary>
+    public IReadOnlyList<TypedConstant>? Items { get; init; }
+
     /// <summary>Its value as a string, when it is one (a string, an enum's member name, a type's ID), else null.</summary>
     public string? Text => Value is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 }

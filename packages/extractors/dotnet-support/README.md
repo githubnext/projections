@@ -31,16 +31,20 @@ code**. Everything else it uses already belongs to the examined project:
 This crate runs the helper for those three extractors as
 `dotnet Projections.Dotnet.dll` with the repository's own `dotnet`; extraction
 never restores, builds or downloads anything for the helper. The helper consumes
-one complete protocol-v0 `ExtractorRequest` JSON document on stdin and writes
-one `Extraction` on stdout; for `dotnet-di`, it writes the facts of the service
-collection instead, which the public
+one complete protocol-v0 `ExtractorRequest` JSON document on stdin. For
+`dotnet-public-api` it writes one `Extraction` on stdout. For `dotnet-di` and
+`efcore-schema` it writes a facts document instead
+([facts](../../../docs/contracts/facts.md), the .NET extractors' private
+format): the service collection's, which the public
 [`DotnetServices`](../sdk-dotnet/GitHubNext.Projections.Extractors.DotnetServices/README.md)
-library draws the extraction from, so a team composes its own conventions on
-top. The extractor names what the helper reads in
-`PROJECTIONS_DOTNET_EXTRACTOR`, since an extension that composes the library is
-a custom extractor with an ID of its own. Application console output and
-diagnostics go to stderr. Failures exit nonzero; failed builds, failed source
-generators or incomplete Roslyn compilations never produce partial graphs.
+library draws the extraction from, or the EF Core model's, which
+[`EfCore`](../sdk-dotnet/GitHubNext.Projections.Extractors.EfCore/README.md)
+draws, so a team composes its own conventions on top. The extractor names what
+the helper reads in `PROJECTIONS_DOTNET_EXTRACTOR`, since an extension that
+composes the library is a custom extractor with an ID of its own. Application
+console output and diagnostics go to stderr. Failures exit nonzero; failed
+builds, failed source generators or incomplete Roslyn compilations never produce
+partial graphs.
 
 The rest of this documentation is in topic pages:
 

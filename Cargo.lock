@@ -1676,6 +1676,7 @@ dependencies = [
  "projections-extractor-mcp-server",
  "projections-extractor-mix-dependencies",
  "projections-extractor-nestjs-di",
+ "projections-extractor-nestjs-routes",
  "projections-extractor-nuget-dependencies",
  "projections-extractor-openapi-spec",
  "projections-extractor-openrewrite-data-tables",
@@ -2208,6 +2209,27 @@ dependencies = [
  "projections-extractor-sdk",
  "projections-extractor-typescript-support",
  "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-nestjs-routes"
+version = "0.9.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-nestjs-routing",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-nestjs-routing"
+version = "0.9.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

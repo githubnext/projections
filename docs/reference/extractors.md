@@ -64,6 +64,7 @@ timeout that applies.
 | [`phoenix-routes`](#phoenix-routes) | `api/v0` | `api` | No (`none`) |
 | [`laravel-schema`](#laravel-schema) | `database/v0` | `database` | No (`none`) |
 | [`laravel-routes`](#laravel-routes) | `api/v0` | `api` | No (`none`) |
+| [`nestjs-routes`](#nestjs-routes) | `api/v0` | `api` | No (`none`) |
 | [`go-orm-schema`](#go-orm-schema) | `database/v0` | `database` | No (`none`) |
 | [`sql-schema`](#sql-schema) | `database/v0` | `database` | No (`none`) |
 | [`openapi-spec`](#openapi-spec) | `api/v0` | `api` | No (`none`) |
@@ -1496,6 +1497,31 @@ A definition to start from:
   "id": "laravel-routes",
   "renderer": "api",
   "title": "Laravel routes"
+}
+```
+
+## `nestjs-routes`
+
+**NestJS routes.** A NestJS application's controllers: each route's method, path, controller handler, version and guards. See [its page](../builtins/extractors/nestjs-routes.md).
+
+- Schema: `api/v0`
+- Default renderer: `api`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `globalPrefix` | The global prefix every route has, in place of what setGlobalPrefix sets ("" for none); otherwise read from each application's setGlobalPrefix call. |
+| `sources` | TypeScript files, folders or globs to read; otherwise every .ts file outside node_modules, build output and tests. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "nestjs-routes",
+  "id": "nestjs-routes",
+  "renderer": "api",
+  "title": "NestJS routes"
 }
 ```
 

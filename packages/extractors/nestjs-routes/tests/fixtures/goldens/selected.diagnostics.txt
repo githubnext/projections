@@ -1,0 +1,2 @@
+warning: apps/admin/src/tenants.controller.ts:18: SettingsController extends Auditable(CrudController), whose handlers aren't read
+4 routing declarations weren't read; they are listed as unresolved entities

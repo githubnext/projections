@@ -1,0 +1,567 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "apps/admin",
+        "controller": "AuditController",
+        "decorator": "Get",
+        "decorators": [],
+        "filters": [],
+        "guards": [],
+        "handler": "recent",
+        "headers": [],
+        "hosts": [],
+        "inheritedFrom": null,
+        "interceptors": [],
+        "parameters": [],
+        "params": [],
+        "path": "/console/audit/recent",
+        "pipes": [],
+        "redirect": null,
+        "render": null,
+        "returns": "void",
+        "signature": "AuditController.recent",
+        "status": null,
+        "verbs": [
+          "GET"
+        ],
+        "versioning": "URI",
+        "versions": []
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 11
+          },
+          "source": "apps/admin/src/audit.controller.ts"
+        }
+      ],
+      "id": "route:/console/audit/recent GET",
+      "kind": "route",
+      "label": "GET /console/audit/recent"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "apps/admin",
+        "controller": "ConsoleController",
+        "decorator": "Get",
+        "decorators": [],
+        "filters": [],
+        "guards": [],
+        "handler": "status",
+        "headers": [],
+        "hosts": [],
+        "inheritedFrom": null,
+        "interceptors": [],
+        "parameters": [],
+        "params": [],
+        "path": "/console/status",
+        "pipes": [],
+        "redirect": null,
+        "render": null,
+        "returns": "string",
+        "signature": "ConsoleController.status",
+        "status": null,
+        "verbs": [
+          "GET"
+        ],
+        "versioning": "URI",
+        "versions": [
+          "VERSION_NEUTRAL"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 6
+          },
+          "source": "apps/admin/src/console.controller.ts"
+        }
+      ],
+      "id": "route:/console/status GET",
+      "kind": "route",
+      "label": "GET /console/status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "apps/admin",
+        "controller": "UsersController",
+        "decorator": "Get",
+        "decorators": [],
+        "filters": [],
+        "guards": [],
+        "handler": "show",
+        "headers": [],
+        "hosts": [
+          ":tenant.example.com"
+        ],
+        "inheritedFrom": null,
+        "interceptors": [],
+        "parameters": [
+          "@Param('id') id: string"
+        ],
+        "params": [
+          "id"
+        ],
+        "path": "/console/users/accounts/:id",
+        "pipes": [],
+        "redirect": null,
+        "render": "account",
+        "returns": "{ id: string }",
+        "signature": "UsersController.show host [:tenant.example.com] render account",
+        "status": null,
+        "verbs": [
+          "GET"
+        ],
+        "versioning": "URI",
+        "versions": [
+          "VERSION_NEUTRAL"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 7
+          },
+          "source": "apps/admin/src/users.controller.ts"
+        }
+      ],
+      "id": "route:/console/users/accounts/:id GET",
+      "kind": "route",
+      "label": "GET /console/users/accounts/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "",
+        "controller": "PingController",
+        "decorator": "Get",
+        "decorators": [],
+        "filters": [],
+        "guards": [],
+        "handler": "ping",
+        "headers": [],
+        "hosts": [],
+        "inheritedFrom": null,
+        "interceptors": [],
+        "parameters": [],
+        "params": [],
+        "path": "/ping",
+        "pipes": [],
+        "redirect": null,
+        "render": null,
+        "returns": "string",
+        "signature": "PingController.ping",
+        "status": null,
+        "verbs": [
+          "GET"
+        ],
+        "versioning": null,
+        "versions": []
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 6
+          },
+          "source": "libs/shared/src/ping.controller.ts"
+        }
+      ],
+      "id": "route:/ping GET",
+      "kind": "route",
+      "label": "GET /ping"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "apps/admin",
+        "controller": "SettingsController",
+        "decorator": "Get",
+        "decorators": [],
+        "filters": [],
+        "guards": [],
+        "handler": "show",
+        "headers": [],
+        "hosts": [],
+        "inheritedFrom": null,
+        "interceptors": [],
+        "parameters": [],
+        "params": [],
+        "path": "/settings",
+        "pipes": [],
+        "redirect": null,
+        "render": null,
+        "returns": "void",
+        "signature": "SettingsController.show",
+        "status": null,
+        "verbs": [
+          "GET"
+        ],
+        "versioning": "URI",
+        "versions": []
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 20
+          },
+          "source": "apps/admin/src/tenants.controller.ts"
+        }
+      ],
+      "id": "route:/settings GET",
+      "kind": "route",
+      "label": "GET /settings"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "apps/admin",
+        "controller": "TenantsController",
+        "decorator": "Get",
+        "decorators": [],
+        "filters": [],
+        "guards": [],
+        "handler": "list",
+        "headers": [],
+        "hosts": [],
+        "inheritedFrom": "CrudController",
+        "interceptors": [],
+        "parameters": [],
+        "params": [],
+        "path": "/tenants",
+        "pipes": [],
+        "redirect": null,
+        "render": null,
+        "returns": "T[]",
+        "signature": "TenantsController.list",
+        "status": null,
+        "verbs": [
+          "GET"
+        ],
+        "versioning": "URI",
+        "versions": []
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 6
+          },
+          "source": "apps/admin/src/crud.controller.ts"
+        }
+      ],
+      "id": "route:/tenants GET",
+      "kind": "route",
+      "label": "GET /tenants"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "apps/admin",
+        "controller": "TenantsController",
+        "decorator": "Delete",
+        "decorators": [],
+        "filters": [],
+        "guards": [],
+        "handler": "remove",
+        "headers": [],
+        "hosts": [],
+        "inheritedFrom": "CrudController",
+        "interceptors": [],
+        "parameters": [
+          "@Param('id') id: string"
+        ],
+        "params": [
+          "id"
+        ],
+        "path": "/tenants/:id",
+        "pipes": [],
+        "redirect": null,
+        "render": null,
+        "returns": "void",
+        "signature": "TenantsController.remove",
+        "status": null,
+        "verbs": [
+          "DELETE"
+        ],
+        "versioning": "URI",
+        "versions": []
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 16
+          },
+          "source": "apps/admin/src/crud.controller.ts"
+        }
+      ],
+      "id": "route:/tenants/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /tenants/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "apps/admin",
+        "controller": "TenantsController",
+        "decorator": "Get",
+        "decorators": [],
+        "filters": [],
+        "guards": [],
+        "handler": "one",
+        "headers": [],
+        "hosts": [],
+        "inheritedFrom": null,
+        "interceptors": [],
+        "parameters": [
+          "@Param('id') id: string"
+        ],
+        "params": [
+          "id"
+        ],
+        "path": "/tenants/:id",
+        "pipes": [],
+        "redirect": null,
+        "render": null,
+        "returns": "Tenant",
+        "signature": "TenantsController.one",
+        "status": null,
+        "verbs": [
+          "GET"
+        ],
+        "versioning": "URI",
+        "versions": []
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 12
+          },
+          "source": "apps/admin/src/tenants.controller.ts"
+        }
+      ],
+      "id": "route:/tenants/:id GET",
+      "kind": "route",
+      "label": "GET /tenants/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "apps/admin",
+        "controller": "UsersController",
+        "decorator": "Get",
+        "decorators": [],
+        "filters": [],
+        "guards": [],
+        "handler": "show",
+        "headers": [],
+        "hosts": [
+          ":tenant.example.com"
+        ],
+        "inheritedFrom": null,
+        "interceptors": [],
+        "parameters": [
+          "@Param('id') id: string"
+        ],
+        "params": [
+          "id"
+        ],
+        "path": "/v1/console/users/accounts/:id",
+        "pipes": [],
+        "redirect": null,
+        "render": "account",
+        "returns": "{ id: string }",
+        "signature": "UsersController.show host [:tenant.example.com] render account",
+        "status": null,
+        "verbs": [
+          "GET"
+        ],
+        "versioning": "URI",
+        "versions": [
+          "1"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 7
+          },
+          "source": "apps/admin/src/users.controller.ts"
+        }
+      ],
+      "id": "route:/v1/console/users/accounts/:id GET",
+      "kind": "route",
+      "label": "GET /v1/console/users/accounts/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "apps/admin",
+        "controller": null,
+        "handler": null,
+        "reason": "the routes are computed",
+        "signature": "the routes are computed: RouterModule.register(routes)",
+        "text": "RouterModule.register(routes)",
+        "verbs": []
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 16
+          },
+          "source": "apps/admin/src/admin.module.ts"
+        }
+      ],
+      "id": "unresolved:apps/admin/src/admin.module.ts:RouterModule.register(routes)",
+      "kind": "unresolved",
+      "label": "RouterModule.register(routes)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "apps/admin",
+        "controller": "AuditController",
+        "handler": "list",
+        "reason": "the version is computed",
+        "signature": "the version is computed: API_VERSION",
+        "text": "API_VERSION",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 8
+          },
+          "source": "apps/admin/src/audit.controller.ts"
+        }
+      ],
+      "id": "unresolved:apps/admin/src/audit.controller.ts:AuditController.list",
+      "kind": "unresolved",
+      "label": "AuditController.list"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "apps/admin",
+        "controller": null,
+        "handler": null,
+        "reason": "the global prefix is computed",
+        "signature": "the global prefix is computed: app.setGlobalPrefix(process.env.ADMIN_PREFIX ?? 'admin')",
+        "text": "app.setGlobalPrefix(process.env.ADMIN_PREFIX ?? 'admin')",
+        "verbs": []
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 6
+          },
+          "source": "apps/admin/src/main.ts"
+        }
+      ],
+      "id": "unresolved:apps/admin/src/main.ts:app.setGlobalPrefix(process.env.ADMIN_PREFIX ?? 'admin')",
+      "kind": "unresolved",
+      "label": "app.setGlobalPrefix(process.env.ADMIN_PREFIX ?? 'admin')"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "apps/admin",
+        "controller": null,
+        "handler": null,
+        "reason": "a controller of AuditModule, which RouterModule gives a path, isn't a class name",
+        "signature": "a controller of AuditModule, which RouterModule gives a path, isn't a class name: ...extraControllers",
+        "text": "...extraControllers",
+        "verbs": []
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 13
+          },
+          "source": "apps/admin/src/modules.ts"
+        }
+      ],
+      "id": "unresolved:apps/admin/src/modules.ts:...extraControllers",
+      "kind": "unresolved",
+      "label": "...extraControllers"
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "bootstraps": [
+          "apps/admin/src/main.ts"
+        ],
+        "globalPrefix": null,
+        "root": "apps/admin",
+        "versioning": {
+          "carrier": null,
+          "defaultVersion": null,
+          "prefix": "v",
+          "type": "URI"
+        }
+      }
+    ],
+    "authority": "NestJS controllers' decorators, read statically by Projections",
+    "controllers": [
+      {
+        "class": "AuditController",
+        "file": "apps/admin/src/audit.controller.ts"
+      },
+      {
+        "class": "ConsoleController",
+        "file": "apps/admin/src/console.controller.ts"
+      },
+      {
+        "class": "TenantsController",
+        "file": "apps/admin/src/tenants.controller.ts"
+      },
+      {
+        "class": "SettingsController",
+        "file": "apps/admin/src/tenants.controller.ts"
+      },
+      {
+        "class": "UsersController",
+        "file": "apps/admin/src/users.controller.ts"
+      },
+      {
+        "class": "PingController",
+        "file": "libs/shared/src/ping.controller.ts"
+      }
+    ],
+    "framework": "nestjs",
+    "limitations": [
+      "The routes the controllers' decorators declare, read statically: a path, version or global prefix given as a constant, a template string with substitutions, a call or a configuration value isn't evaluated; a handler whose path depends on one, and the call that sets it, are listed as unresolved.",
+      "A controller is a class decorated with @Controller imported from @nestjs/common, with the handlers of the classes it extends, found by name among the files read (a base class elsewhere, or a mixin, is a warning).",
+      "Every controller read is listed, whether or not a module the application boots imports it; RouterModule.register paths apply to the controllers of the modules they name, matched by class name.",
+      "Each application is a file that calls NestFactory.create; the setGlobalPrefix and enableVersioning calls in its directory configure its controllers' routes. A global prefix's exclusions match `:param` segments and a trailing wildcard, as path-to-regexp does, and no other patterns.",
+      "Routes added outside controllers (middleware, the HTTP adapter's own routes, a document @nestjs/swagger serves) and GraphQL resolvers, microservice message patterns and WebSocket gateways aren't listed.",
+      "Routes are listed by path, not in the order NestJS registers them; of several request method decorators on one method, the first (outermost) is read, as NestJS applies it last."
+    ],
+    "unresolved": 4
+  },
+  "missingInputs": [
+    "apps/missing"
+  ],
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

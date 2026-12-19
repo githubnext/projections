@@ -301,6 +301,17 @@ but missing tools or broken native tests fail explicitly when enabled.
   over a literal list, conditions, the middleware groups, aliases and settings
   configured, an unregistered route file, plus unresolved package routes and an
   absent subject.
+- `nestjs-routes`: Static reading of a synthetic NestJS orders service's
+  controllers at two revisions (the second adds a `@Get(':id')` handler) and a
+  two-application monorepo with a shared library, its routes checked against
+  NestJS's own path building: a global prefix with its exclusions, URI and
+  header versioning with `@Version`, `defaultVersion` and `VERSION_NEUTRAL`,
+  `RouterModule.register` paths and children, array paths, hosts, guards,
+  interceptors, `@HttpCode`, `@Redirect`, `@Header`, `@Render`, `@Sse`, `@All`
+  and `@Search`, named and namespace imports, plus unresolved computed paths,
+  versions, prefixes and router modules, and decorators in comments, strings,
+  template literals and regular expressions, another framework's controller and
+  a decorated class that isn't one.
 - `laravel-schema`: Static migration replay of a synthetic Laravel 11 helpdesk
   at two revisions and of an application squashed into a MySQL schema dump:
   Blueprint columns with Laravel's default arguments, modifiers, `change()`,

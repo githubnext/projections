@@ -1,0 +1,252 @@
+//! The core of the `nestjs-routes` built-in, public so a team composes its own conventions on top of it rather than
+//! fork it: the routes a NestJS application's controllers declare, read from their TypeScript source without Node,
+//! the TypeScript compiler, the repository's `node_modules` or running the application, as `api/v0`.
+//!
+//! A controller is a class `@nestjs/common`'s `@Controller` decorates; each method a request method decorator (`@Get`,
+//! `@Post`, `@Put`, `@Patch`, `@Delete`, `@Options`, `@Head`, `@All`, `@Search`, `@Sse` and the WebDAV ones) decorates
+//! is a handler, whose routes are its paths joined as NestJS's router joins them: the global prefix the application's
+//! `setGlobalPrefix` sets (unless an exclusion matches), the URI version `enableVersioning` and `@Version` give, the
+//! path `RouterModule.register` gives the controller's module, the controller's path and the handler's. Arguments that
+//! aren't literals (a constant, a template string with substitutions, a call) are never evaluated: a handler whose path
+//! depends on one is listed as unresolved.
+//!
+//! The built-in is [`defaults`], a composition of named stages over a [`Routing`]: [`STAGE_FILES`] reads each
+//! TypeScript file, [`STAGE_SCAN`] scans it ([`scan()`]), [`STAGE_CONTROLLERS`] reads its controllers and modules,
+//! [`STAGE_APPLICATIONS`] each application's configuration, [`STAGE_ROUTES`] resolves routes and [`STAGE_ENTITIES`]
+//! draws them. A team's convention is a stage of its own; [`main`] runs a composition as an extractor.
+//!
+//! ```no_run
+//! use projections_extractor_nestjs_routing::{Controller, Nest, STAGE_CONTROLLERS, Stage, defaults};
+//!
+//! fn main() -> std::process::ExitCode {
+//!     // `@ApiController('reports')` is the team's controller decorator: NestJS's `@Controller` and its API key guard.
+//!     let api_controllers = Stage::new("api-controllers", |routing| {
+//!         for file in &routing.files {
+//!             let nest = Nest::of(&file.scanned.imports, &routing.packages);
+//!             for class in &file.scanned.classes {
+//!                 if let Some(decorator) = class.decorators.iter().find(|decorator| decorator.name == "ApiController") {
+//!                     let mut controller = Controller::with(&file.path, class, &nest, decorator);
+//!                     controller.enhancers.guards.insert(0, "ApiKeyGuard".to_owned());
+//!                     routing.controllers.push(controller);
+//!                 }
+//!             }
+//!         }
+//!         Ok(())
+//!     });
+//!     projections_extractor_nestjs_routing::main(defaults().after(STAGE_CONTROLLERS, [api_controllers]))
+//! }
+//! ```
+
+pub mod application;
+mod build;
+pub mod constants;
+pub mod controllers;
+mod inheritance;
+pub mod lexer;
+pub mod modules;
+pub mod pipeline;
+pub mod routes;
+pub mod scan;
+pub mod sources;
+mod stages;
+pub mod syntax;
+
+pub use application::{Application, Exclusion, GlobalPrefix, Versioning};
+pub use build::{entities, signature};
+pub use controllers::{Controller, Enhancers, Handler, METHODS, NEST_COMMON, Nest, Paths, Redirect, Status, Version, Versions};
+pub use modules::{Module, ModulePath};
+pub use pipeline::{
+    Pipeline, Routings, STAGE_APPLICATIONS, STAGE_CONTROLLERS, STAGE_ENTITIES, STAGE_FILES, STAGE_ROUTES, STAGE_SCAN, Stage, defaults,
+};
+pub use routes::{Route, Unresolved};
+pub use scan::{Call, Class, Decorator, Import, Method, Parameter, Scanned, scan};
+pub use syntax::Expr;
+
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic};
+use serde_json::{Map, Value, json};
+use std::process::ExitCode;
+
+/// The built-in's name, which [`main`] reports its failures under.
+pub const EXTRACTOR: &str = "nestjs-routes";
+
+/// What the reader always leaves out, listed in `metadata.limitations`.
+pub const LIMITATIONS: [&str; 6] = [
+    "The routes the controllers' decorators declare, read statically: a path, version or global prefix given as a constant, a template string with substitutions, a call or a configuration value isn't evaluated; a handler whose path depends on one, and the call that sets it, are listed as unresolved.",
+    "A controller is a class decorated with @Controller imported from @nestjs/common, with the handlers of the classes it extends, found by name among the files read (a base class elsewhere, or a mixin, is a warning).",
+    "Every controller read is listed, whether or not a module the application boots imports it; RouterModule.register paths apply to the controllers of the modules they name, matched by class name.",
+    "Each application is a file that calls NestFactory.create; the setGlobalPrefix and enableVersioning calls in its directory configure its controllers' routes. A global prefix's exclusions match `:param` segments and a trailing wildcard, as path-to-regexp does, and no other patterns.",
+    "Routes added outside controllers (middleware, the HTTP adapter's own routes, a document @nestjs/swagger serves) and GraphQL resolvers, microservice message patterns and WebSocket gateways aren't listed.",
+    "Routes are listed by path, not in the order NestJS registers them; of several request method decorators on one method, the first (outermost) is read, as NestJS applies it last.",
+];
+
+/// One TypeScript file, as the files stage reads it and the scan stage scans it.
+pub struct SourceFile {
+    pub path: String,
+    pub source: String,
+    /// What it declares, by [`STAGE_SCAN`]: empty until then, and for a file that can't be tokenized.
+    pub scanned: Scanned,
+}
+
+/// What stages share: the revision they read, its files, the controllers, modules and applications they declare, and
+/// the routes, unresolved declarations, entities and metadata drawn from them.
+pub struct Routing<'c> {
+    /// The extractor's context: the revision's files and the definition's inputs.
+    pub cx: &'c Context,
+    /// The packages whose exports are NestJS's decorators: `@nestjs/common`, until a stage adds a package of the team's
+    /// own that re-exports them.
+    pub packages: Vec<String>,
+    /// Each TypeScript file read, by [`STAGE_FILES`], and what it declares, by [`STAGE_SCAN`].
+    pub files: Vec<SourceFile>,
+    /// The controllers the files declare, by [`STAGE_CONTROLLERS`].
+    pub controllers: Vec<Controller>,
+    /// The modules the files declare, by [`STAGE_CONTROLLERS`].
+    pub modules: Vec<Module>,
+    /// Each application and its configuration, by [`STAGE_APPLICATIONS`].
+    pub applications: Vec<Application>,
+    /// The paths `RouterModule.register` gives modules, by [`STAGE_APPLICATIONS`].
+    pub module_paths: Vec<ModulePath>,
+    /// Each controller's routes, by [`STAGE_ROUTES`].
+    pub routes: Vec<Route>,
+    /// What couldn't be read, by [`STAGE_APPLICATIONS`] and [`STAGE_ROUTES`].
+    pub unresolved: Vec<Unresolved>,
+    /// The extraction's entities, by [`STAGE_ENTITIES`].
+    pub entities: Vec<Value>,
+    /// More metadata of the extraction, beside its framework, applications, controllers, unresolved count and
+    /// limitations.
+    pub metadata: Map<String, Value>,
+}
+
+impl<'c> Routing<'c> {
+    /// What stages start from for the revision `cx` examines.
+    pub fn new(cx: &'c Context) -> Self {
+        Routing {
+            cx,
+            packages: vec![NEST_COMMON.to_owned()],
+            files: Vec::new(),
+            controllers: Vec::new(),
+            modules: Vec::new(),
+            applications: Vec::new(),
+            module_paths: Vec::new(),
+            routes: Vec::new(),
+            unresolved: Vec::new(),
+            entities: Vec::new(),
+            metadata: Map::new(),
+        }
+    }
+
+    /// The files stage: each TypeScript file `inputs.sources` selects, or discovery finds, and its source.
+    pub fn read_files(&mut self) -> Result<()> {
+        for path in sources::select(self.cx, &self.cx.definition()["inputs"])? {
+            let source = self.cx.read_source(&path)?;
+            self.files.push(SourceFile {
+                path,
+                source,
+                scanned: Scanned::default(),
+            });
+        }
+        Ok(())
+    }
+
+    /// Whether `source` may declare anything the reader reads: it names NestJS's packages or one of
+    /// [`Routing::packages`].
+    fn mentions_nest(&self, source: &str) -> bool {
+        source.contains("@nestjs/") || self.packages.iter().any(|package| source.contains(package.as_str()))
+    }
+
+    /// The scan stage: what each file that mentions NestJS declares; a file that can't be tokenized is skipped, with a
+    /// warning.
+    pub fn scan(&mut self) -> Result<()> {
+        for index in 0..self.files.len() {
+            if !self.mentions_nest(&self.files[index].source) {
+                continue;
+            }
+            let file = &mut self.files[index];
+            match scan::scan(&file.source) {
+                Ok(scanned) => file.scanned = scanned,
+                Err(error) => self
+                    .cx
+                    .warn(Diagnostic::new(format!("skipped, as it can't be tokenized: {error}")).at(&file.path, None)),
+            }
+        }
+        Ok(())
+    }
+
+    /// The controllers stage: the controllers and modules each file declares with NestJS's decorators, each
+    /// controller with the handlers it inherits.
+    pub fn read_controllers(&mut self) -> Result<()> {
+        for file in &self.files {
+            let nest = Nest::of(&file.scanned.imports, &self.packages);
+            for class in &file.scanned.classes {
+                self.controllers.extend(Controller::read(&file.path, class, &nest));
+            }
+            self.modules.extend(modules::modules(&file.path, &file.scanned, &nest));
+        }
+        self.inherit();
+        Ok(())
+    }
+
+    /// The entities stage: each route and unresolved declaration; IDs name applications when there are several.
+    pub fn draw(&mut self) -> Result<()> {
+        self.entities = build::entities(&self.routes, &self.unresolved, self.applications.len());
+        Ok(())
+    }
+
+    /// The extraction: the entities, and metadata naming the framework, each application and its configuration, each
+    /// controller, how many declarations weren't read (with a diagnostic when any weren't) and the limitations.
+    fn extraction(self) -> Value {
+        let unresolved = self.unresolved.len();
+        if unresolved > 0 {
+            self.cx.diagnose(&format!(
+                "{unresolved} routing declarations weren't read; they are listed as unresolved entities"
+            ));
+        }
+        let controllers: Vec<Value> = self
+            .controllers
+            .iter()
+            .map(|controller| json!({"file": controller.file, "class": controller.class}))
+            .collect();
+        let mut metadata = self.metadata;
+        metadata.insert("framework".into(), json!("nestjs"));
+        metadata.insert(
+            "authority".into(),
+            json!("NestJS controllers' decorators, read statically by Projections"),
+        );
+        metadata.insert(
+            "applications".into(),
+            json!(self.applications.iter().map(stages::describe).collect::<Vec<_>>()),
+        );
+        metadata.insert("controllers".into(), json!(controllers));
+        metadata.insert("unresolved".into(), json!(unresolved));
+        metadata.insert("limitations".into(), json!(LIMITATIONS));
+        json!({
+            "protocolVersion": 0,
+            "schema": "api/v0",
+            "entities": self.entities,
+            "relationships": [],
+            "metadata": metadata,
+        })
+    }
+}
+
+/// The extraction `pipeline` makes of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
+    let mut routing = Routing::new(cx);
+    for stage in &pipeline.0 {
+        stage.run(&mut routing)?;
+    }
+    if cx.definition()["inputs"].get("sources").is_none() {
+        // Discovered, the subject is the files that declare a controller: a revision without one (before the
+        // application had any) is absent.
+        let declaring: Vec<String> = routing.controllers.iter().map(|controller| controller.file.clone()).collect();
+        cx.subject_matches_any(&sources::DISCOVERED, &declaring)?;
+    }
+    Ok(routing.extraction())
+}
+
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// [`projections_extractor_sdk::main`]).
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
+}

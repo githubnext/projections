@@ -1,0 +1,32 @@
+{
+  "entities": [],
+  "metadata": {
+    "applications": [
+      {
+        "bootstraps": [],
+        "globalPrefix": null,
+        "root": "",
+        "versioning": null
+      }
+    ],
+    "authority": "NestJS controllers' decorators, read statically by Projections",
+    "controllers": [],
+    "framework": "nestjs",
+    "limitations": [
+      "The routes the controllers' decorators declare, read statically: a path, version or global prefix given as a constant, a template string with substitutions, a call or a configuration value isn't evaluated; a handler whose path depends on one, and the call that sets it, are listed as unresolved.",
+      "A controller is a class decorated with @Controller imported from @nestjs/common, with the handlers of the classes it extends, found by name among the files read (a base class elsewhere, or a mixin, is a warning).",
+      "Every controller read is listed, whether or not a module the application boots imports it; RouterModule.register paths apply to the controllers of the modules they name, matched by class name.",
+      "Each application is a file that calls NestFactory.create; the setGlobalPrefix and enableVersioning calls in its directory configure its controllers' routes. A global prefix's exclusions match `:param` segments and a trailing wildcard, as path-to-regexp does, and no other patterns.",
+      "Routes added outside controllers (middleware, the HTTP adapter's own routes, a document @nestjs/swagger serves) and GraphQL resolvers, microservice message patterns and WebSocket gateways aren't listed.",
+      "Routes are listed by path, not in the order NestJS registers them; of several request method decorators on one method, the first (outermost) is read, as NestJS applies it last."
+    ],
+    "unresolved": 0
+  },
+  "missingInputs": [
+    "apps/missing"
+  ],
+  "presence": "absent",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

@@ -3,6 +3,7 @@
 // move to the new layout around it (`useKeptView`).
 import {use, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject} from 'react'
 import {ScopeSwitchContext} from './shell/scope-glide.js'
+import {usePainted} from './painted.js'
 import type {ViewMorphing} from './view-morph.js'
 import type {HeldScale} from '../zoom.js'
 import {cameraHoldMs, cameraLeastMovePx} from '../constants.js'
@@ -21,7 +22,9 @@ export function useHeldScale(scope: string, drawnScale: number, fit: number, vie
   const [seen, setSeen] = useState(scope)
   // The scope of the layout the last render drew, for a picture laid out in the background (`laidScope`).
   const [lastLaid, setLastLaid] = useState(view.laidScope)
-  const next = nextScopeHold(held, {switched: seen !== scope, scope, drawnScale, lastLaid}, view)
+  // A scope that arrives before the page is first painted is no switch anyone saw: the view opens on it as ever.
+  const painted = usePainted()
+  const next = nextScopeHold(held, {switched: seen !== scope && painted.current, scope, drawnScale, lastLaid}, view)
   if (seen !== scope) setSeen(scope)
   if (lastLaid !== view.laidScope) setLastLaid(view.laidScope)
   if (next !== held) setHeld(next)
@@ -104,6 +107,7 @@ export function useKeptView(
 ): {offset: CameraOffset | undefined; travel: () => number} {
   const {switching, laidScope, morphing, reducedMotion, cards} = view
   const before = useRef<Seen>(undefined)
+  const painted = usePainted()
   const landed = useRef(laidScope)
   const [offset, setOffset] = useState<CameraOffset>()
   // The scope the offset was set for: in the render a new one lands, the drawing is drawn without one, so what the
@@ -123,12 +127,12 @@ export function useKeptView(
     [subscribeSwitch, canvas, cards],
   )
   useLayoutEffect(() => {
-    if (switching && canvas.current && !before.current) {
+    if (switching && painted.current && canvas.current && !before.current) {
       before.current = {cards: cardBoxes(canvas.current, cards), canvas: canvas.current.getBoundingClientRect()}
     }
     // A switch taken back before it landed (`useLaidOutScope`) lands nowhere: what it noted is the next one's to note.
     if (!switching && landed.current === laidScope) before.current = undefined
-  }, [switching, laidScope, canvas, cards])
+  }, [switching, laidScope, canvas, cards, painted])
   // While the old layout is drawn as the new one is laid out, the person may pan: what is noted follows, so the landing
   // keeps the card where they moved it rather than where it was as the switch began.
   useEffect(() => {

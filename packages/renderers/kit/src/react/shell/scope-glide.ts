@@ -3,6 +3,7 @@
 import {createContext, use, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, type RefObject} from 'react'
 import type {RendererClient} from '@githubnext/projections-renderer-sdk/client'
 import {captureGlide, playGlide, stopGlide, type GlideCapture} from '../scope-glide.js'
+import {usePainted} from '../painted.js'
 
 /**
  * Subscribes to the host's switches between Changes and All as they arrive, before the renderer draws the new scope:
@@ -40,6 +41,8 @@ export function useScopeGlide(
   const captured = useRef<GlideCapture>(undefined)
   const waiting = useRef<GlideCapture>(undefined)
   const pending = useRef(new Set<string>())
+  // A scope that arrives before the page is first painted (replayed after the host's first message) lands at once.
+  const painted = usePainted()
   useLayoutEffect(() => {
     motion.current = !reducedMotion
     if (!reducedMotion) return
@@ -53,11 +56,13 @@ export function useScopeGlide(
     () =>
       client?.subscribe(message => {
         if (message.type !== 'filter' || message.changesOnly === shown.current) return
+        // A scope that arrives before the page is first painted is no switch anyone saw: nothing to keep or move.
+        if (!painted.current) return
         for (const listener of switchListeners.current) listener()
         if (!motion.current || !root.current) return
         captured.current = captureGlide(root.current)
       }),
-    [client, root],
+    [client, root, painted],
   )
   const subscribeSwitch = useCallback<ScopeSwitchSubscriber>(listener => {
     switchListeners.current.add(listener)

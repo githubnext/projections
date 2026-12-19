@@ -17,7 +17,7 @@ interface Drawn {
 }
 
 declare global {
-  var scopeGlide: {render: (drawn: Drawn) => void; send: (message: HostMessage) => void}
+  var scopeGlide: {render: (drawn: Drawn) => void; send: (message: HostMessage) => void; remount: (drawn: Drawn) => void}
 }
 
 const listeners = new Set<(message: HostMessage) => void>()
@@ -94,11 +94,17 @@ function View({scoped, reducedMotion, pending}: Drawn) {
 
 const container = document.getElementById('root')
 if (!container) throw new Error('The page has no #root')
-const root = createRoot(container)
+let root = createRoot(container)
 const start: Drawn = {scoped: false, reducedMotion: false, pending: {a: false, b: false}}
 flushSync(() => root.render(h(View, start)))
 globalThis.scopeGlide = {
   render: drawn => flushSync(() => root.render(h(View, drawn))),
+  // Mounted anew, as a renderer just opened: nothing of it painted yet.
+  remount: drawn => {
+    root.unmount()
+    root = createRoot(container)
+    flushSync(() => root.render(h(View, drawn)))
+  },
   send(message) {
     for (const listener of listeners) listener(message)
   },

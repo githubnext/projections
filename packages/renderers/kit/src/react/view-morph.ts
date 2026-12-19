@@ -4,6 +4,7 @@ import {useLayoutEffect, useRef, useState} from 'react'
 import {flushSync} from 'react-dom'
 import {viewChangeDuration, viewChangeMix} from '../graph-canvas/view-change.js'
 import {viewMorphLeastFrames} from '../constants.js'
+import {usePainted} from './painted.js'
 import type {RendererProps} from './shell/props.js'
 
 /** How a renderer moves its own picture: the frame `mix` (0 to 1) of the way from one view to the next. */
@@ -43,7 +44,8 @@ export interface ViewMorphOptions<F> {
  * opened), a frame `morph` draws between the one drawn last, mid-change included, and `frame`, every frame on the view
  * change clock (`viewChangeMix`), as long as `travel` says the change needs (`viewChangeDuration`). Each step is drawn
  * in its own animation frame, and a slow frame advances the change by at most its `viewMorphLeastFrames`th, so it
- * still moves over several painted frames. A new `document`, and every change under reduced motion, draws `frame` at
+ * still moves over several painted frames. A new `document`, a change before the page is first painted (a host's scope
+ * replayed just after its first message), and every change under reduced motion, draws `frame` at
  * once; so does a change of `frame` alone (scrubbing, a resize), which moves on to it while a change is under way.
  * `moving` is true while a change is under way, and `mix` says how far it is. Mark the picture's root with the SDK's `ownViewChange`, so the page's
  * own glide leaves what is inside it alone.
@@ -54,13 +56,15 @@ export function useViewMorph<F>(frame: F, view: unknown, morph: ViewMorph<F>, op
   const seen = useRef({view, document})
   const latest = useRef({frame, travel})
   const [move, setMove] = useState<{from: F; mix: number; view: unknown}>()
+  // A view change before the page is first painted (a host's scope replayed after its first message) was never seen.
+  const painted = usePainted()
   useLayoutEffect(() => {
     latest.current = {frame, travel}
   })
   useLayoutEffect(() => {
     const changed = seen.current.view !== view && seen.current.document === document
     seen.current = {view, document}
-    if (!changed || reducedMotion) {
+    if (!changed || reducedMotion || !painted.current) {
       setMove(undefined)
       return undefined
     }
@@ -90,7 +94,7 @@ export function useViewMorph<F>(frame: F, view: unknown, morph: ViewMorph<F>, op
       stopped = true
       cancelAnimationFrame(handle)
     }
-  }, [view, document, reducedMotion])
+  }, [view, document, reducedMotion, painted])
   // Only a move to the view asked for: in the render the view changes, the new frame at rest, so what is measured then
   // (`useKeptView`) is where it goes, not the last change's move. The move to it starts in this commit's effect.
   const current = move?.view === view ? move : undefined

@@ -1,5 +1,5 @@
 ---
-id: '0033'
+id: '0035'
 title: A built-in's missing SDK function is added publicly, without sign-off
 status: accepted
 date: 2026-12-19

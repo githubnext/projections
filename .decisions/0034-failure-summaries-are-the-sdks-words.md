@@ -1,5 +1,5 @@
 ---
-id: '0032'
+id: '0034'
 title: "A failure summary behind a failed tool is the SDK's own words, and says where the whole error is"
 status: accepted
 date: 2026-12-19
@@ -28,7 +28,7 @@ paths:
   - "packages/cli/src/runtime/**"
 links:
   - "docs/contracts/extractors.md#failures-and-warnings"
-  - ".decisions/0031-no-shell-string-parsing.md"
+  - ".decisions/0033-no-shell-string-parsing.md"
 ---
 
 # A failure summary behind a failed tool is the SDK's own words, and says where the whole error is

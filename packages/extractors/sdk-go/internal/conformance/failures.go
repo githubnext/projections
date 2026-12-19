@@ -9,6 +9,7 @@ import (
 	"os/exec"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
+	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor/pipeline"
 )
 
 // failureCase is the environment variable that hands a failures case to the extractor this driver runs as.
@@ -19,7 +20,69 @@ type failureOf struct {
 	Warnings []string          `json:"warnings"`
 	Raise    []string          `json:"raise"`
 	Fail     []json.RawMessage `json:"fail"`
+	Tools    []tool            `json:"tools"`
+	Wrap     []wrap            `json:"wrap"`
 	Stdin    json.RawMessage   `json:"stdin"`
+}
+
+// tool is a program a failures case runs, which fails: an argument list, or a command line sh runs.
+type tool struct {
+	Command []string `json:"command"`
+	Shell   string   `json:"shell"`
+}
+
+// wrap is one way a failures case wraps its tools' error, as its one set field says.
+type wrap struct {
+	Cause     *string `json:"cause"`
+	Repeat    *string `json:"repeat"`
+	Embed     *string `json:"embed"`
+	Stage     *string `json:"stage"`
+	Aggregate *struct {
+		Padding int `json:"padding"`
+	} `json:"aggregate"`
+}
+
+// toolError is the error a tool ends with, as Go runs a program: exec's, which says how it exited.
+func toolError(t tool) error {
+	command := t.Command
+	if command == nil {
+		// Go runs no command line itself, nor an argument list through a shell: sh -c runs one.
+		command = []string{"sh", "-c", t.Shell}
+	}
+	if _, err := exec.Command(command[0], command[1:]...).Output(); err != nil {
+		return err
+	}
+	return fmt.Errorf("the tool %q succeeded", command)
+}
+
+// wrapped is a failures case's tools' error, through each of its wraps in turn.
+func wrapped(c failureOf) error {
+	var errs []error
+	for _, t := range c.Tools {
+		errs = append(errs, toolError(t))
+	}
+	err := errs[0]
+	for _, w := range c.Wrap {
+		switch {
+		case w.Aggregate != nil:
+			held := make([]error, 0, w.Aggregate.Padding+len(errs))
+			for range w.Aggregate.Padding {
+				held = append(held, errors.New(""))
+			}
+			err = errors.Join(append(held, errs...)...)
+		case w.Cause != nil:
+			err = fmt.Errorf("%s: %w", *w.Cause, err)
+		case w.Repeat != nil:
+			err = fmt.Errorf("%s: %w", *w.Repeat, err)
+		case w.Embed != nil:
+			err = fmt.Errorf("%s (%w)", *w.Embed, err)
+		case w.Stage != nil:
+			raised := err
+			var state ran
+			err = pipeline.Pipeline[ran]{{Name: *w.Stage, Run: func(*ran) error { return raised }}}.Run(&state)
+		}
+	}
+	return err
 }
 
 // failures runs the case's extractor as a process of its own, through extractor.Main, as the runner runs one: its
@@ -74,6 +137,9 @@ func extract(request *extractor.Request) (extractor.Extraction, error) {
 			}
 		}
 		return extractor.Extraction{}, extractor.Fail(summary, first)
+	}
+	if len(c.Tools) > 0 {
+		return extractor.Extraction{}, wrapped(c)
 	}
 	err := errors.New(c.Raise[len(c.Raise)-1])
 	for i := len(c.Raise) - 2; i >= 0; i-- {

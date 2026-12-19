@@ -2037,7 +2037,7 @@ it knows where. Return it with `fail`; `crate::serve` writes it as the failure r
 | `first` | `pub first: Option<Diagnostic>` |  |
 | `from_json` | `pub fn from_json(value: &Value) -> Option<Self>` | One read from a failure report's `failure`: `None` unless it has a nonempty `summary`. |
 | `json` | `pub fn json(&self) -> Value` | Its JSON, the failure report's `failure`. |
-| `of` | `pub fn of(error: &Error) -> Self` | The failure `error` reports: the `Failed` in its chain, else one whose summary is the chain's own messages, where a tool that failed (`crate::Failure`) says only that it failed, not what it wrote, which stays on stderr. |
+| `of` | `pub fn of(error: &Error) -> Self` | The failure `error` reports: the `Failed` in its chain, else one whose summary is the chain's own messages, where a tool that failed (`crate::Failure`) says only that it failed, not what it wrote, which stays on stderr. So no message that could repeat what it wrote is kept: one that repeats the next's after `: ` says only its own words, and one holding a line of a failed tool's message or output is left out. |
 | `summary` | `pub summary: String` |  |
 
 ### `Failure`

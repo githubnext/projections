@@ -11,8 +11,12 @@ type Stage = pipeline::Stage<Plain<Vec<String>>>;
 type Pipeline = pipeline::Pipeline<Plain<Vec<String>>>;
 use projections_extractor_sdk::{Context, Diagnostic, contract, fail, schema, serve, testing};
 use serde_json::{Map, Value, json};
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::io::{Read, Write};
+use std::path::Path;
 use std::process::{Command, ExitCode, Stdio};
+use std::rc::Rc;
 
 const CASE: &str = "PROJECTIONS_CONFORMANCE_CASE";
 
@@ -205,6 +209,14 @@ fn round_trip(case: &Value) -> Result<Value> {
 
 /// A failures case, run as an extractor runs, through [`serve`]: its failure report and exit status.
 fn failures(case: &Value) -> Result<Value> {
+    ensure!(
+        !case["wrap"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|wrap| wrap.get("aggregate").is_some()),
+        "Rust has no error that holds several"
+    );
     let mut child = Command::new(std::env::current_exe()?)
         .arg("--failure")
         .env(CASE, case.to_string())
@@ -231,12 +243,63 @@ fn failing(cx: &Context, case: &Value) -> Result<Value> {
         let first = given.get(1).map(diagnostic).transpose()?;
         return Err(fail(given[0].as_str().unwrap_or_default(), first));
     }
+    if case["tools"].is_array() {
+        return Err(wrapped(cx, case)?);
+    }
     let messages: Vec<&str> = case["raise"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
     let (innermost, outer) = messages.split_last().context("a failures case raises at least one message")?;
     Err(outer
         .iter()
         .rev()
         .fold(anyhow::anyhow!("{innermost}"), |error, message| error.context(message.to_string())))
+}
+
+/// The error a failures case's tool ends with, run as an extractor runs one ([`Context::run`]).
+fn tool_error(cx: &Context, tool: &Value) -> Result<anyhow::Error> {
+    let argv: Vec<String> = match tool.get("command") {
+        Some(command) => serde_json::from_value(command.clone())?,
+        // Rust runs no command line itself, nor an argument list through a shell: `sh -c` runs one.
+        None => vec![
+            "sh".into(),
+            "-c".into(),
+            tool["shell"].as_str().context("a tool has a command or a shell")?.into(),
+        ],
+    };
+    match cx.run(Path::new("."), &argv, None, &BTreeMap::new()) {
+        Ok(_) => bail!("the tool {tool} succeeded"),
+        Err(error) => Ok(error),
+    }
+}
+
+/// A failures case's tool's error, through each of its `wrap` in turn: a message that repeats or embeds it writes it
+/// whole (`{:#}`), its chain included.
+fn wrapped(cx: &Context, case: &Value) -> Result<anyhow::Error> {
+    let tools = case["tools"].as_array().context("a case with tools")?;
+    let mut error = tool_error(cx, tools.first().context("a case with a tool")?)?;
+    for wrap in case["wrap"].as_array().into_iter().flatten() {
+        error = if let Some(words) = wrap["cause"].as_str() {
+            error.context(words.to_owned())
+        } else if let Some(words) = wrap["repeat"].as_str() {
+            let said = format!("{error:#}");
+            error.context(format!("{words}: {said}"))
+        } else if let Some(words) = wrap["embed"].as_str() {
+            let said = format!("{error:#}");
+            error.context(format!("{words} ({said})"))
+        } else if let Some(name) = wrap["stage"].as_str() {
+            let held = Rc::new(RefCell::new(Some(error)));
+            let raising = Rc::clone(&held);
+            let pipeline = Pipeline::from(vec![Stage::new(name, move |_: &mut Vec<String>| {
+                Err(raising.borrow_mut().take().context("the stage ran twice")?)
+            })]);
+            match pipeline.run(&mut Vec::new()) {
+                Ok(()) => bail!("the stage {name} didn't fail"),
+                Err(failed) => failed,
+            }
+        } else {
+            bail!("no wrap {wrap}");
+        };
+    }
+    Ok(error)
 }
 
 /// A composition case: its stages composed as the case says, then checked, or run (each stage records its name, and

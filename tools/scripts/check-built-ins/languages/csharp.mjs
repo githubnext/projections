@@ -10,6 +10,7 @@ import {
   csharpNamespace,
   csharpShadows,
   csharpUsings,
+  declaresType,
   isTest,
   qualifiedUse,
   projectIn,
@@ -91,6 +92,11 @@ export const csharp = {
     for (const reference of projectItems(project.text, 'PackageReference')) {
       problems.push(`${project.path} references the package ${reference}: an entry composes its library, and the library holds the rest`)
     }
+    for (const reference of projectItems(project.text, 'Reference')) {
+      problems.push(
+        `${project.path} references the assembly ${reference} directly: an entry composes its library, and the library holds the rest`,
+      )
+    }
     const {own, included, unread} = compiledSources(repo, project)
     problems.push(...unread.map(path => `${project.path} compiles ${path}, a pattern the check can't follow`))
     for (const path of [...own, ...included]) {
@@ -126,7 +132,12 @@ export const csharp = {
           return target === `${space}.${type}` ? [alias] : []
         }),
       ]
-      return live.some(({body}) => names.some(name => qualifiedUse(name, member).test(body)))
+      // A name whose first part a local, a parameter or a type of the test's own declares is that, not the library's.
+      const shadowed = (text, name) => {
+        const root = name.split('.')[0]
+        return csharpShadows(text, root) || declaresType(code, root)
+      }
+      return live.some(({body, text}) => names.some(name => !shadowed(text, name) && qualifiedUse(name, member).test(body)))
     })
     return {test: tests.length > 0, uses}
   },

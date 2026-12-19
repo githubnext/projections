@@ -12,6 +12,7 @@ import {
   motionFrame,
   motionJumpMs,
   motionLeastMovePx,
+  motionRestTimeoutMs,
   motionWatchMs,
   namedItems,
   scopeLandingTimeoutMs,
@@ -98,6 +99,8 @@ async function recordSwitch(
 ): Promise<Recording | undefined> {
   await driver.measure('motionStart')
   await driver.filter(filter)
+  // Read once the renderer has drawn the switch: a read before then would find the old scope idle.
+  await driver.measure('motionFrames')
   // A scope laid out in the background is drawn busy until it arrives; the change starts then.
   const landed = await until(async () => !(await driver.measure<{waiting: boolean}>('frameState')).waiting, driver, scopeLandingTimeoutMs)
   if (!landed) {
@@ -105,6 +108,8 @@ async function recordSwitch(
     return undefined
   }
   await driver.sleep(motionWatchMs)
+  // Then until it rests: on a machine that draws few frames a view change steps on for longer than it would take.
+  await until(() => driver.measure<boolean>('motionStill'), driver, motionRestTimeoutMs)
   return driver.measure<Recording>('motionRead')
 }
 

@@ -551,8 +551,8 @@ export const motionBetween = {from: 0.05, to: 0.95} as const
  */
 export const motionJumpMs = 200
 /**
- * How long a scope switch is watched once the new scope is drawn, ms: the longest the kit's view change takes (its
- * `viewChangeLongestMs`, a second) and time for a renderer to start it.
+ * How long a scope switch is watched at least once the new scope is drawn, ms: the longest the kit's view change takes
+ * (its `viewChangeLongestMs`, a second) and time for a renderer to start it; then until it rests (`motionStill`).
  */
 export const motionWatchMs = 1600
 /**
@@ -560,6 +560,13 @@ export const motionWatchMs = 1600
  * switch that never lands, ms: a large graph takes seconds to lay out on a slow machine.
  */
 export const scopeLandingTimeoutMs = 30_000
+/** How many frames running a scope switch's recording draws every item in the same place for the view to be at rest. */
+export const motionStillFrames = 3
+/**
+ * How long past `motionWatchMs` a scope switch is watched for its view to come to rest, ms: a machine that draws few
+ * frames steps a view change on for more of them (`viewMorphLeastFrames`), so it ends later than its duration.
+ */
+export const motionRestTimeoutMs = 10_000
 /**
  * The frame a scope switch is watched in, CSS px: a desktop window's, fixed, as a host that sizes its frames gives it.
  * A frame that followed the renderer's height would grow and shrink with the scope, and refit what it draws.

@@ -13,11 +13,6 @@
         "viewports": ["desktop"]
       }
     },
-    "graph/architecture-icons": {
-      "depends-on:site:engine": {
-        "reason": "Its two routes go round the cards in ways no morph joins without turning back on itself mid-move, so the route fades out on one course and in on the other."
-      }
-    },
     "graph/aspire-ordering": {
       "references:src%2FShop.AppHost%3Acatalog-api:src%2FShop.AppHost%3Acatalogdb": {
         "reason": "Its two routes go round the cards in ways no morph joins without turning back on itself mid-move, so the route fades out on one course and in on the other."
@@ -95,9 +90,6 @@
       "AppAccounts->KitFiles": {
         "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
       },
-      "AppContacts->FeatureSearch": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
       "AppNotes->BaseFavorites": {
         "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
       },
@@ -143,9 +135,6 @@
       "FeatureStorage->KitAnalytics": {
         "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
       },
-      "FeatureWindows->KitLicensing": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
       "FeatureWindows->KitThemes": {
         "reason": "Its two routes go round the cards in ways no morph joins without turning back on itself mid-move, so the route fades out on one course and in on the other."
       },
@@ -163,9 +152,6 @@
       },
       "KitLicensing->CoreContacts": {
         "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "KitRanking->CoreAccounts": {
-        "reason": "Its two routes go round the cards in ways no morph joins without turning back on itself mid-move, so the route fades out on one course and in on the other."
       },
       "KitSync->BaseBilling": {
         "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
@@ -212,12 +198,6 @@
         "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
       },
       "FeatureFavorites31->CoreContacts": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeatureFavorites31->KitLicensing": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "FeatureFiles->KitLicensing": {
         "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
       },
       "FeatureIndexing->CoreNotes": {

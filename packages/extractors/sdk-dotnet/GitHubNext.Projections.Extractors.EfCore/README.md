@@ -56,6 +56,20 @@ var keyed = new Stage<SchemaContext>("tables-have-primary-keys", context =>
 return EfCoreSchema.Main(EfCoreSchema.Defaults.After(EfCoreSchema.StageKeys, keyed));
 ```
 
+Reading isn't a stage: `ReadModel` runs before the pipeline, because a snapshot,
+a revision without the project or a Windows-only project this machine can't
+build has no model, and then the extraction is returned as it is, with no stage
+run. `Main` is only that composition, so a program that reads differently writes
+its own with the same parts:
+
+```csharp
+return Extractor.Main(request =>
+{
+    var read = EfCoreSchema.ReadModel(request);
+    return read.Given ?? EfCoreSchema.Draw(read.Model!, stages);
+}, keepReceivedJson: true);
+```
+
 Built ahead of extraction by a prepare step, the program runs as a custom
 extractor with the repository's .NET 10
 (`"command": ["dotnet", "tools/Shop.Projections/bin/Release/net10.0/Shop.Projections.dll"]`),

@@ -36,7 +36,7 @@ async function switchToChanges(page: Page) {
   await page.evaluate(() => globalThis.scopeGlide.send({type: 'filter', query: '', changesOnly: true, ids: null, scope: null}))
 }
 
-/** How many animations play on the element `id`, once a microtask has run. */
+/** How many animations play on the element `id`, once a microtask has run: running, or stepped a frame at a time (paused). */
 async function playing(page: Page, id: string): Promise<number> {
   return page.evaluate(async element => {
     await Promise.resolve()
@@ -44,7 +44,7 @@ async function playing(page: Page, id: string): Promise<number> {
       document
         .getElementById(element)
         ?.getAnimations()
-        .filter(animation => animation.playState === 'running').length ?? 0
+        .filter(animation => animation.playState === 'running' || animation.playState === 'paused').length ?? 0
     )
   }, id)
 }
@@ -113,4 +113,31 @@ test('a block drawn at its own scale starts its glide where it was, not part of 
   await switchToChanges(page)
   await page.evaluate(() => globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}}))
   expect(Math.abs((await top()) - was), 'drawn where it was as the glide starts').toBeLessThan(2)
+})
+
+test('a glide starts where the block was and moves on a step a frame, however long a frame takes', async ({page}) => {
+  const top = () => page.evaluate(() => document.getElementById('block')?.getBoundingClientRect().top ?? Number.NaN)
+  const frame = () =>
+    page.evaluate(
+      () =>
+        new Promise<void>(resolve => {
+          requestAnimationFrame(() => {
+            resolve()
+          })
+        }),
+    )
+  const was = await top()
+  await switchToChanges(page)
+  await page.evaluate(() => globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}}))
+  await frame()
+  expect(Math.abs((await top()) - was), 'drawn where it was in its first frame').toBeLessThan(2)
+  // A frame 400 ms late, as on a busy machine, whose frame clock then leaps: on that clock the glide would be all but
+  // over in the next frame; it goes on a step.
+  await page.evaluate(() => {
+    const until = performance.now() + 400
+    while (performance.now() < until);
+  })
+  await frame()
+  // The block goes 200 px up.
+  expect(was - (await top()), 'part of the way in the next frame').toBeLessThan(100)
 })

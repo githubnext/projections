@@ -59,7 +59,7 @@ export {SvgHttpMethod, SvgHttpMethodChange} from './react/graph-canvas/svg-http-
 export {Fold, useFolds, type FoldWords} from './react/fold.js'
 export {useScopeKept} from './react/shell/scope.js'
 export {useScopeLanding} from './react/shell/scope-glide.js'
-export {captureGlide, playGlide, startNow, stopGlide, type GlideCapture} from './react/scope-glide.js'
+export {captureGlide, playGlide, stopGlide, type GlideCapture} from './react/scope-glide.js'
 export {useScopeMorph, useViewMorph, type ViewMorph, type ViewMorphing, type ViewMorphOptions} from './react/view-morph.js'
 export {useLaidOutScope, type LaidOutScope} from './react/scope-layout.js'
 export {keptViewStyle, useHeldScale, useKeptView, type CameraOffset, type KeptViewOptions} from './react/scope-camera.js'

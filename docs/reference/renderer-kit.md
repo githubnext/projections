@@ -8263,8 +8263,8 @@ playGlide(root: Element, captured: GlideCapture): void
 
 Moves the page under `root` from the view `captured` measured to the one drawn now: each block both draw from its old
 box to its new one, and each block only the new view draws fading in where it goes, or out of the fold that presented
-it (`planGlide`), all on the view change clock. A block keeps its own transform and opacity: the glide adds its offset
-to the one and ends on the other. The animations carry `viewChangeAnimationId`, so a check can wait for them.
+it (`planGlide`), all on the view change clock. A block keeps its own translate, transform and opacity: the glide adds
+its offset to its translate (before its transform, so the block's own scale doesn't scale it) and ends on its opacity. The animations carry `viewChangeAnimationId`, so a check can wait for them.
 
 ### `Prose`
 
@@ -8500,15 +8500,6 @@ Stack({ children, gap, align, as: As }: { align?: "baseline" | "center" | "end" 
 ```
 
 Children in a column, `gap` steps of the space scale apart.
-
-### `startNow`
-
-```ts
-startNow(animation: Animation): Animation
-```
-
-Draws a just-made animation at its start in this frame: an engine may otherwise wait for its next rendering update to
-resolve its time, and paint the page at rest, where the glide is going, for a frame before drawing it back where it was.
 
 ### `StatusNotice`
 

@@ -32,7 +32,8 @@ test('a go.mod gives its required modules after its replace directives, without 
     'go 1.24.0',
     '',
     'require golang.org/x/net v0.30.0 // indirect',
-    'require (',
+    'require\tgolang.org/x/text v0.20.0',
+    'require  (',
     '\tgithub.com/go-chi/chi/v5 v5.1.0',
     '\texample.com/forked v1.0.0',
     '\texample.com/local v0.0.0',
@@ -46,24 +47,30 @@ test('a go.mod gives its required modules after its replace directives, without 
   ].join('\n')
   assert.deepEqual(names(goPackages(mod)), [
     'golang.org/x/net@v0.30.0',
+    'golang.org/x/text@v0.20.0',
     'github.com/go-chi/chi/v5@v5.1.0',
     'example.com/fork@v1.0.1',
     'example.com/pinned@v1.2.0',
   ])
 })
 
-test('a requirements file gives its exact pins and skips ranges, options and comments', () => {
+test('a requirements file gives its exact pins, hashed or continued, and skips ranges, options and comments', () => {
   const text = [
     '# tools',
     '--index-url https://example.com/simple/',
     'tiktoken==0.14.0',
     'uvicorn[standard] == 0.30.1 ; python_version >= "3.10"',
     'legacy===1.0  # an arbitrary-equality pin',
+    'Django==4.2.0 --hash=sha256:aaaa --hash=sha256:bbbb',
+    'idna==3.10 \\',
+    '    --hash=sha256:cccc \\',
+    '    --hash=sha256:dddd',
+    '    # via requests',
     'numpy>=1.26,<3',
     'Django>=4.2,<6',
     '-e .',
   ].join('\n')
-  assert.deepEqual(names(requirementsPackages(text)), ['tiktoken@0.14.0', 'uvicorn@0.30.1', 'legacy@1.0'])
+  assert.deepEqual(names(requirementsPackages(text)), ['tiktoken@0.14.0', 'uvicorn@0.30.1', 'legacy@1.0', 'Django@4.2.0', 'idna@3.10'])
 })
 
 test("uv and Poetry lockfiles give PyPI's packages, not workspace members", async () => {

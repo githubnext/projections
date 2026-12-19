@@ -52,19 +52,17 @@ function goDirective(text, verb) {
   const lines = []
   let block = false
   for (const raw of text.split('\n')) {
-    const line = raw.replace(/\/\/.*$/u, '').trim()
+    const words = raw
+      .replace(/\/\/.*$/u, '')
+      .trim()
+      .split(/\s+/u)
+      .filter(Boolean)
     if (block) {
-      if (line === ')') block = false
-      else if (line) lines.push(line.split(/\s+/u))
-    } else if (line === `${verb} (`) {
-      block = true
-    } else if (line.startsWith(`${verb} `)) {
-      lines.push(
-        line
-          .slice(verb.length + 1)
-          .trim()
-          .split(/\s+/u),
-      )
+      if (words.length === 1 && words[0] === ')') block = false
+      else if (words.length) lines.push(words)
+    } else if (words[0] === verb) {
+      if (words.length === 2 && words[1] === '(') block = true
+      else lines.push(words.slice(1))
     }
   }
   return lines
@@ -95,8 +93,12 @@ export function goPackages(text) {
 /** PyPI packages a requirements file pins exactly (`name==version`); a range names no one version to check. */
 export function requirementsPackages(text) {
   const found = []
-  for (const raw of text.split('\n')) {
-    const line = raw.replace(/(^|\s)#.*$/u, '').trim()
+  // A backslash continues a line, as pip-compile writes each pin's --hash options.
+  for (const raw of text.replaceAll(/\\\r?\n/gu, ' ').split('\n')) {
+    const line = raw
+      .replace(/(^|\s)#.*$/u, '')
+      .replaceAll(/\s--hash[=\s]\S+/gu, '')
+      .trim()
     const pin = /^([A-Za-z0-9][\w.-]*)(?:\[[^\]]*\])?\s*===?\s*([^\s,;]+)\s*(?:;.*)?$/u.exec(line)
     if (pin) found.push({ecosystem: 'PyPI', name: pin[1], version: pin[2]})
   }

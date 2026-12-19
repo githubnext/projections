@@ -167,7 +167,7 @@ export class Request {
    */
   subjectExists(path: string): boolean {
     const name = anchorName(path)
-    requireInScope(name, this.project, this.repository.scope)
+    requireInScope(name, this.project, this.repository)
     const files = this.#listing()
     const exists = !name || files.some(file => file === name || file.startsWith(`${name}/`))
     recordAnchor(name, exists)
@@ -182,7 +182,7 @@ export class Request {
    */
   subjectMatches(pattern: string): boolean {
     const name = anchorName(pattern, {glob: true})
-    requireInScope(name, this.project, this.repository.scope, {glob: true})
+    requireInScope(name, this.project, this.repository, {glob: true})
     const files = this.#listing()
     const expression = globExpression(name)
     const matches = files.some(file => expression.test(file))

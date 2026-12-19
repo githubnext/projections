@@ -2,7 +2,7 @@ import type {Static} from 'typebox'
 import type {DomainSchema, Json, Vocabulary} from './constants.js'
 import type {DataOf, TypedKind} from './domains.js'
 import type {PresenceChange, PresenceSide} from './presence.js'
-import type {ChangeSchema, ComparisonSchema, ContextSchema, StepSchema, VariedSchema} from './typebox/comparison.js'
+import type {ChangeSchema, ComparisonSchema, ContextSchema, GroupSchema, StepSchema, VariedSchema} from './typebox/comparison.js'
 import type {
   BuiltinComparatorSchema,
   DefaultComparatorSchema,
@@ -268,11 +268,18 @@ export interface Varied extends Static<typeof VariedSchema> {}
  * step; expected variation appears in none.
  */
 export interface Step extends Static<typeof StepSchema> {}
+/**
+ * Changes a person reads as one (`Comparison.groups`): the IDs of two or more changes of one collection and one status,
+ * in UTF-16 order, with an optional `summary` of what they share. A count, never an omission: each member is still a
+ * change of its own, in its step.
+ */
+export interface ComparisonGroup extends Static<typeof GroupSchema> {}
 /** How one extraction became another. Never contains positions, colors or timing. */
-export interface Comparison extends Omit<Static<typeof ComparisonSchema>, 'changes' | 'steps' | 'reverseSteps'> {
+export interface Comparison extends Omit<Static<typeof ComparisonSchema>, 'changes' | 'steps' | 'reverseSteps' | 'groups'> {
   changes: Change[]
   steps: Step[]
   reverseSteps?: Step[]
+  groups?: ComparisonGroup[]
 }
 
 /**

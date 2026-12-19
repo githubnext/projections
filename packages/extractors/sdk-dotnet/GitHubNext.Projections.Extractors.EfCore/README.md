@@ -10,11 +10,10 @@ application's own EF Core. It gives a `SchemaModel`: the relational model's
 `Tables`, `Columns`, `Keys`, `Indexes`, `CheckConstraints` and `ForeignKeys`,
 and the entity model behind it, `EntityTypes` and their `Properties`, linked to
 the tables and columns they map to by ID, so a convention can start from a CLR
-type. A pre-exported snapshot, a revision without what the inputs name, or a
-Windows-only project this machine can't build is an extraction it gives as it
-is. How the helper hands the model over is the extractor's own
-([facts](../../../../docs/contracts/facts.md)); the model's types are its public
-API.
+type. A pre-exported snapshot, or a revision without what the inputs name, is an
+extraction it gives as it is. How the helper hands the model over is the
+extractor's own ([facts](../../../../docs/contracts/facts.md)); the model's
+types are its public API.
 
 `EfCoreSchema.Defaults` are the extractor's stages, in order: `tables`,
 `columns`, `keys`, `indexes`, `check-constraints`, `foreign-keys` and
@@ -56,11 +55,10 @@ var keyed = new Stage<SchemaContext>("tables-have-primary-keys", context =>
 return EfCoreSchema.Main(EfCoreSchema.Defaults.After(EfCoreSchema.StageKeys, keyed));
 ```
 
-Reading isn't a stage: `ReadModel` runs before the pipeline, because a snapshot,
-a revision without the project or a Windows-only project this machine can't
-build has no model, and then the extraction is returned as it is, with no stage
-run. `Main` is only that composition, so a program that reads differently writes
-its own with the same parts:
+Reading isn't a stage: `ReadModel` runs before the pipeline, because a snapshot
+or a revision without the project has no model, and then the extraction is
+returned as it is, with no stage run. `Main` is only that composition, so a
+program that reads differently writes its own with the same parts:
 
 ```csharp
 return Extractor.Main(request =>
@@ -71,7 +69,15 @@ return Extractor.Main(request =>
 ```
 
 The library carries the prebuilt .NET helper, which the build copies beside the
-program (`projections-dotnet-helper/`), where `ReadModel` runs it from.
+program (`projections-dotnet-helper/`), where `ReadModel` runs it from. Until
+the .NET packages publish to NuGet
+([0036](../../../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)),
+reference the library from a Projections checkout at the release you run
+(`<ProjectReference Include="…/packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.EfCore/GitHubNext.Projections.Extractors.EfCore.csproj" />`),
+and publish the helper there once first, with
+`node packages/extractors/dotnet-support/scripts/publish.mjs` (the .NET 10 SDK
+and NuGet access): the build copies what that publishes, and doesn't publish it
+itself.
 
 Built ahead of extraction by a prepare step, the program runs as a custom
 extractor with the repository's .NET 10

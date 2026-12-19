@@ -15,6 +15,7 @@
           "project": "services/api",
           "checkout": "/repo",
           "scope": ["services/api", "shared"],
+          "declaredScope": ["services/api", "shared/*/schema.json"],
           "buildOutputs": ["services/api/dist/app.js"],
           "files": {"file": "/tmp/projections/files.json"}
         },

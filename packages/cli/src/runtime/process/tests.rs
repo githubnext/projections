@@ -51,6 +51,7 @@ fn run(ceiling: u64, environment: &[(&str, &str)]) -> anyhow::Result<()> {
         drain: MIB as usize,
         log: None,
         memory: Some((ceiling, "as the test sets")),
+        running: None,
     };
     runner
         .run_within(&argv, directory.path(), None, 120_000, &environment, &bounds)

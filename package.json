@@ -30,6 +30,7 @@
   },
   "scripts": {
     "build": "node tools/scripts/workspaces.mjs build",
+    "build:rust-suites": "node tools/scripts/workspaces.mjs build --except packages/cli,packages/integrations/vscode,tools/storybook",
     "test": "node tools/scripts/workspaces.mjs test",
     "test:browser": "node tools/scripts/workspaces.mjs test:browser",
     "test:installed": "npm run test:installed --workspace @githubnext/projections-cli",

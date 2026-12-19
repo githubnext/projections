@@ -63,9 +63,10 @@ const ignoreSelect = () => undefined
 export function KitRenderer({component: Renderer, options}: {component: ComponentType<RendererProps>; options: MountOptions}) {
   const interactive = options.interactions !== false
   const listeners = useRef(new Set<(id: string) => void>())
-  // The kit reads a change's context (`changesScope`), so its renderers are sent it.
+  // The kit reads a change's context (`changesScope`) and the comparison's groups, so its renderers are sent them.
   const capabilities = {
     context: true,
+    groups: true,
     ...(interactive ? interactionCapabilities : {}),
     // A renderer that says how the Changes scope reaches it honors the scope the filter carries.
     ...(interactive && options.scope ? {changesScope: true} : {}),

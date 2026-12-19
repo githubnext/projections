@@ -18,6 +18,7 @@ definitions into [`packages/schemas/schemas/comparison/v0.json`](../../../packag
 | `variation` | object |  | Present exactly when a change has `varied`. |
 | `variation.within` | integer | Yes | Unchanged changes with `varied`: variation within tolerance only. At least 0. |
 | `variation.beyond` | integer | Yes | Modified changes with at least one `varied` value beyond tolerance. At least 0. |
+| `groups` | array of [`group`](#group) |  | Groups of identical changes, which renderers may draw as one. Comparators write it, an empty list when no changes group; a comparison without it predates groups, and a renderer may group by its own rule. Renderers receive it only when they declare the `groups` capability. At most 60000 items. |
 | `metadata` | [`data`](extraction.md#data) |  |  |
 
 No other properties are allowed.
@@ -95,6 +96,18 @@ No other properties are allowed.
 ### `steps`
 
 Type: array of [`step`](#step). At most 120000 items.
+
+### `group`
+
+Changes a person reads as one: the same change to items of the same kind, such as one middleware call added to 40 routes. A count, never an omission: each member is still a change of its own, in its step.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `id` | [`text`](#text) | Yes | Unique among the comparison's groups: by convention its first member's ID. |
+| `changes` | array of [`text`](#text) | Yes | Its members, by change ID in UTF-16 order: changes of one collection and one status, never `unchanged`, each in no other group. At least 2 items. At most 120000 items. Items are unique. |
+| `summary` | [`text`](#text) |  | What the members share, in words, when the comparator says. |
+
+No other properties are allowed.
 
 ## Examples
 

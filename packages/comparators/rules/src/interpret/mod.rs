@@ -1,11 +1,12 @@
 //! Interpreting a rules file over two extractions: the baseline, the inputs
 //! the rules read, the library, the checks and the matching (here); then
-//! classification ([`classify`]), context ([`context`]) and the steps and
-//! metadata ([`finish`]).
+//! classification ([`classify`]), context ([`context`]), the steps and
+//! metadata ([`finish`]) and the groups ([`groups`]).
 
 mod classify;
 mod context;
 mod finish;
+mod groups;
 
 use crate::core::{Change, RulesPass, lookup, pairs_value};
 use crate::eval::{Vars, bind, define, operator, run};

@@ -2532,6 +2532,7 @@ name = "projections-extractor-sdk"
 version = "0.10.0"
 dependencies = [
  "anyhow",
+ "globset",
  "libc",
  "projections-comparator-rules",
  "projections-engine",

@@ -404,6 +404,7 @@
       "summary": "Additive: Input `q` now also accepts `any`."
     }
   ],
+  "groups": [],
   "metadata": {
     "compatibility": {
       "changes": {

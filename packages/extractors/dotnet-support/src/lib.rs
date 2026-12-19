@@ -138,6 +138,17 @@ pub fn read(cx: &Context, contract: &Contract) -> Result<Read> {
     run(cx, contract, true)
 }
 
+/// Whether the revision lacks what the inputs name for `contract`: its project, or, for a composition read from an
+/// assembly alone, that assembly. Such a revision (one before it was added) describes nothing, and nothing is built or
+/// run for it.
+fn absent_subject(cx: &Context, contract: &Contract) -> Result<bool> {
+    let d = cx.definition();
+    if d["inputs"].get("project").is_some() {
+        return Ok(!cx.subject_exists(input(d, "project", None)?)?);
+    }
+    Ok(contract.composition && d["inputs"].get("assembly").is_some() && !cx.subject_exists(input(d, "assembly", None)?)?)
+}
+
 fn run(cx: &Context, contract: &Contract, facts: bool) -> Result<Read> {
     let (root, d) = (cx.root(), cx.definition());
     let parse = |value| -> Result<Read> {
@@ -159,7 +170,7 @@ fn run(cx: &Context, contract: &Contract, facts: bool) -> Result<Read> {
     // Validates inputs.dotnet before anything else runs.
     Dotnet::executable(cx)?;
     let configuration = input(d, "configuration", Some("Release"))?;
-    if d["inputs"].get("project").is_some() && !cx.subject_exists(input(d, "project", None)?)? {
+    if absent_subject(cx, contract)? {
         return absent();
     }
     let project = d["inputs"]
@@ -174,9 +185,6 @@ fn run(cx: &Context, contract: &Contract, facts: bool) -> Result<Read> {
             if project.is_some() {
                 relative_path(assembly)?;
             } else {
-                if !cx.subject_exists(assembly)? {
-                    return absent();
-                }
                 path(root, assembly, false, false)?;
             }
         }
@@ -321,6 +329,11 @@ pub fn program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Valu
     }
     cx.require_trust()?;
     let executable = Dotnet::executable(cx)?;
+    // A revision without the project or assembly the inputs name describes nothing, on any machine: the program, and
+    // the .NET it runs on, aren't needed for it.
+    if absent_subject(cx, contract)? {
+        return exported(extraction(contract.schema, vec![], vec![], None), contract.schema);
+    }
     let helper = helper(cx)?;
     let program = program_path(cx, contract.id, assembly)?;
     let mut environment = cx.environment(&cx.granted()?);

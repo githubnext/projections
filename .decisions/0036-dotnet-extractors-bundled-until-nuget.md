@@ -40,13 +40,13 @@ links:
 ## Decision
 
 Until the .NET extractors' packages publish to NuGet, the CLI keeps shipping
-`efcore-schema`, `dotnet-di` and `dotnet-public-api`, now written in C#: each
-one's existing Rust crate runs its prebuilt C# program, which the CLI embeds
-beside the .NET helper. This is a temporary exception to
-[0030](0030-bundled-extractors.md), which bundles only language-neutral formats.
-It ends when the packages publish to NuGet: then the extractors move out as
-packages a team references ([0018](0018-integrations-as-extractors.md)), and the
-bridge is deleted.
+`efcore-schema`, `dotnet-di` and `dotnet-public-api` as each moves to C#, one at
+a time (`efcore-schema` first): each one's existing Rust crate then runs its
+prebuilt C# program, which the CLI embeds beside the .NET helper. This is a
+temporary exception to [0030](0030-bundled-extractors.md), which bundles only
+language-neutral formats. It ends when the packages publish to NuGet: then the
+extractors move out as packages a team references
+([0018](0018-integrations-as-extractors.md)), and the bridge is deleted.
 
 ## Why
 

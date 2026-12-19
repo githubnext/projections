@@ -1,12 +1,12 @@
 // The theme handshake: an embedding page's light or dark mode and, optionally, its colors by design token names such as
 // `fgColor-default`, mapped onto a theme seed (theme-seed.ts), from which the app theme derives every renderer token.
 // Only colors are taken, each a single CSS color (`singleColorText`) resolved to sRGB numbers (`themeColor`), and never
-// as CSS text: the seed holds the numbers, written as hex, and the app theme writes colors of its own from them.
+// as CSS text: the seed holds the numbers, written as `rgb()`, and the app theme writes colors of its own from them.
 import type {ColorMode} from '@githubnext/projections-renderer-sdk/protocol'
-import {formatColor, parseColor, type Rgba} from '../color.js'
+import {parseColor, type Rgba} from '../color.js'
 import {srgb} from '../app-theme.js'
 import {parseThemeSeed, type ThemeSeedColors} from '../theme-seed.js'
-import {themeColorFunctions, themeColorRefusals} from './constants.js'
+import {cssWideKeywords, themeColorFunctions, themeColorRefusals} from './constants.js'
 
 /**
  * The token names the theme reads, by the theme seed color each sets (with or without a leading `--`, as CSS variables
@@ -31,17 +31,22 @@ export interface EmbeddingTheme {
 
 const isThemeToken = (name: string): name is ThemeTokenName => Object.hasOwn(embeddingThemeTokens, name)
 
+/** `color` written from its numbers at their full precision, so the seed derives from exactly the color resolved. */
+const colorText = ({r, g, b, a}: Rgba) => (a === 1 ? `rgb(${r} ${g} ${b})` : `rgb(${r} ${g} ${b} / ${a})`)
+
 /** One of `themeColorFunctions` around numbers, percentages, keywords and separators: no nested function. */
 const colorFunction = new RegExp(`^(?:${themeColorFunctions.join('|')})\\([a-z0-9.%+\\-\\s,/]*\\)$`, 'u')
 
 /**
  * Whether `value` is written as one CSS color: `#` hex, a named color, or one of `themeColorFunctions` with nothing
- * nested in it, and none of `themeColorRefusals` (`var()`, `url()`, `attr()`, `env()`, `calc()`, `currentcolor`). Whether
+ * nested in it, and none of `themeColorRefusals` (`var()`, `url()`, `attr()`, `env()`, `calc()`, `currentcolor`) nor a
+ * CSS-wide keyword (`inherit`, `initial`, `unset`, `revert`). Whether
  * it is a color the browser knows is the browser's call (`themeColor`).
  */
 export function singleColorText(value: string): boolean {
   const text = value.trim().toLowerCase()
   if (themeColorRefusals.some(refused => text.includes(refused))) return false
+  if (cssWideKeywords.some(keyword => text === keyword)) return false
   return /^#[0-9a-f]{3,8}$/u.test(text) || /^[a-z]+$/u.test(text) || colorFunction.test(text)
 }
 
@@ -64,8 +69,8 @@ export function themeColor(
 
 /**
  * The theme a `theme` message asks for, or `undefined` when a token the theme reads isn't a color (the whole message is
- * refused, never half applied). Each color is resolved to numbers (`resolve`, `themeColor` by default) and kept as the
- * hex they make, never as the text sent. Without `bgColor-default` there is no seed, so only the color mode changes.
+ * refused, never half applied). Each color is resolved to numbers (`resolve`, `themeColor` by default) and kept as
+ * `rgb()` written from them at full precision, never as the text sent. Without `bgColor-default` there is no seed, so only the color mode changes.
  */
 export function embeddingTheme(
   colorMode: ColorMode,
@@ -78,7 +83,7 @@ export function embeddingTheme(
     if (!isThemeToken(name)) continue
     const color = resolve(value)
     if (!color) return undefined
-    colors[embeddingThemeTokens[name]] = formatColor(color)
+    colors[embeddingThemeTokens[name]] = colorText(color)
   }
   if (colors.background === undefined) return {colorMode}
   const checked = parseThemeSeed({[colorMode]: colors})

@@ -40,6 +40,11 @@ export const themeTokenValueMaxLength = 64
 export const themeColorFunctions = ['rgb', 'rgba', 'hsl', 'hsla', 'hwb', 'lab', 'lch', 'oklab', 'oklch', 'color'] as const
 /** What a `theme` token's value may never contain: a reference to another value, a computation, or the text color. */
 export const themeColorRefusals = ['var(', 'url(', 'attr(', 'env(', 'calc(', 'currentcolor'] as const
+/**
+ * The CSS-wide keywords, which `CSS.supports('color', …)` accepts but which name no color of their own (a canvas ignores
+ * them): a `theme` token's value may not be one.
+ */
+export const cssWideKeywords = ['inherit', 'initial', 'unset', 'revert', 'revert-layer'] as const
 
 /** The longest selection label sent to the embedder, in characters; a longer one is cut and ends with an ellipsis. */
 export const selectionLabelMaxLength = 200

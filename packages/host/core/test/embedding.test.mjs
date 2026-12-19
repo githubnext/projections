@@ -8,6 +8,7 @@ import {
   embeddingLimits,
   embeddingTheme,
   encodeAnchor,
+  parseColor,
   parseEmbedderMessage,
   placedAnnotations,
   selectionMessage,
@@ -115,7 +116,7 @@ test("a theme takes only colors, by design token names, as the numbers they reso
       'fgColor-accent': '#4493f8',
       'shadow-x': 'x',
     }),
-    {colorMode: 'dark', colors: {background: '#0d1117', text: '#f0f6fc', accent: '#4493f8'}},
+    {colorMode: 'dark', colors: {background: 'rgb(13 17 23)', text: 'rgb(240 246 252)', accent: 'rgb(68 147 248)'}},
   )
   // Without its background there is nothing to derive a palette from: only the mode changes.
   assert.deepEqual(embeddingTheme('light', {'fgColor-default': '#000'}), {colorMode: 'light'})
@@ -160,6 +161,11 @@ test('a theme token is one CSS color in any CSS Color 4 form, never a reference,
     'oklch(calc(0.5) 0 0)',
     'currentcolor',
     'currentColor',
+    'inherit',
+    'initial',
+    'unset',
+    'revert',
+    'revert-layer',
     'red blue',
     'red, blue',
     'red; background: url(x)',
@@ -183,7 +189,7 @@ test('a color the browser resolves reaches the theme only as the numbers it reso
   }
   assert.deepEqual(embeddingTheme('dark', {'--orca-x': 'var(--y)', 'bgColor-default': 'oklch(0.145 0 0)'}, resolve), {
     colorMode: 'dark',
-    colors: {background: '#0a0a0a'},
+    colors: {background: 'rgb(10 10 10)'},
   })
   assert.deepEqual(asked, ['oklch(0.145 0 0)'], 'only the tokens the theme reads are resolved')
   // Without a document, themeColor parses the forms it can and refuses the rest before asking anything.
@@ -435,9 +441,9 @@ test('annotations and a theme are taken after a hello; an invalid theme is dropp
   assert.deepEqual(bridge.annotations.get(), [{target, count: 2, tone: 'attention'}])
   assert.equal(bridge.annotations.get(), bridge.annotations.get())
   dispatch(envelope('theme', {colorMode: 'dark', tokens: {'bgColor-default': '#0d1117'}}))
-  assert.deepEqual(bridge.theme.get(), {colorMode: 'dark', colors: {background: '#0d1117'}})
+  assert.deepEqual(bridge.theme.get(), {colorMode: 'dark', colors: {background: 'rgb(13 17 23)'}})
   dispatch(envelope('theme', {colorMode: 'light', tokens: {'bgColor-default': 'url(x)'}}))
-  assert.deepEqual(bridge.theme.get(), {colorMode: 'dark', colors: {background: '#0d1117'}})
+  assert.deepEqual(bridge.theme.get(), {colorMode: 'dark', colors: {background: 'rgb(13 17 23)'}})
 })
 
 test('an activated marker is reported by the anchors it carries', () => {
@@ -473,4 +479,14 @@ test('messages past the rate cap are dropped, and a page nobody frames never lis
   top.win.parent = top.win
   createEmbeddingBridge({window: top.win, view})
   assert.equal(top.listeners.get('message'), undefined)
+})
+
+test('a translucent color reaches the seed at the precision it was sent, as the text itself would', () => {
+  // rgba(0, 0, 0, 0.5) on white is #808080; rounded to a hex alpha (128/255) it would be #7f7f7f.
+  const theme = embeddingTheme('light', {'bgColor-default': 'rgba(0, 0, 0, 0.5)', 'fgColor-default': 'rgb(0.4 10.6 20)'})
+  assert.deepEqual(theme?.colors, {background: 'rgb(0 0 0 / 0.5)', text: 'rgb(0.4 10.6 20)'})
+  assert.deepEqual(
+    [theme?.colors?.background, theme?.colors?.text].map(color => parseColor(color)),
+    [parseColor('rgba(0, 0, 0, 0.5)'), parseColor('rgb(0.4 10.6 20)')],
+  )
 })

@@ -162,7 +162,8 @@ export const apiContract = {
             items: {
               type: 'record',
               name: 'parameter',
-              about: 'A parameter, in position order.',
+              about:
+                'A parameter, in position order; where arguments are named and their order carries no meaning (GraphQL), sorted by name.',
               fields: {
                 name: {type: 'string', required: true, description: "The parameter's name."},
                 type: {...apiType, required: true, description: "The parameter's type."},

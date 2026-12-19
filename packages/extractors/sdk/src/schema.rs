@@ -539,7 +539,8 @@ pub mod api {
         pub type_parameters: Option<Vec<TypeParameter>>,
     }
 
-    /// A parameter, in position order.
+    /// A parameter, in position order; where arguments are named and their order carries no meaning (GraphQL), sorted
+    /// by name.
     #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
     pub struct Parameter {
         /// The parameter's name.

@@ -52,7 +52,7 @@
       }
     },
     "parameter": {
-      "description": "A parameter, in position order.",
+      "description": "A parameter, in position order; where arguments are named and their order carries no meaning (GraphQL), sorted by name.",
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "type", "optional", "variadic", "passing"],

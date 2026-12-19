@@ -57,7 +57,7 @@ No other properties are allowed.
 
 ### `parameter`
 
-A parameter, in position order.
+A parameter, in position order; where arguments are named and their order carries no meaning (GraphQL), sorted by name.
 
 | Property | Type | Required | Description |
 |---|---|---|---|

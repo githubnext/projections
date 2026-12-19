@@ -478,7 +478,8 @@ ApiSignature = TypedDict(
     total=False,
 )
 
-# A parameter, in position order.
+# A parameter, in position order; where arguments are named and their order carries no meaning (GraphQL), sorted by
+# name.
 # Required: name, type, optional, variadic, passing.
 ApiParameter = TypedDict(
     "ApiParameter",

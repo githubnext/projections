@@ -1,0 +1,146 @@
+// Two overloads' parameter lists merged parameter by parameter, from their structured parameters (api/v0), rather than
+// token by token: a parameter is added, removed or moved whole, and a changed one marks only what changed in it.
+
+import {alignSequences} from '@githubnext/projections-renderer-sdk/presentation'
+import type {Signature} from './contract-shapes.js'
+import {writtenParameters, type WrittenParameter, type WrittenParameters} from './parameters.js'
+import type {Side} from './signature.js'
+import {pushMovedSeparator, pushSeparator, tokenSegments, type Push} from './token-segments.js'
+import {unlimited} from './tokens.js'
+
+/** One revision's overload: its text and where its parameters are written in it. */
+interface Written {
+  text: string
+  list: WrittenParameters
+}
+
+/**
+ * Each revision's parameters keyed so the same parameter has the same key in both: by name, or, for one renamed in place
+ * (the same position and type, a name neither revision shares), by that position. The rest have keys of their own.
+ * Nothing when a revision names two parameters alike.
+ */
+function parameterKeys(before: readonly WrittenParameter[], after: readonly WrittenParameter[]): [string[], string[]] | undefined {
+  const was = before.map(written => written.parameter.name),
+    now = after.map(written => written.parameter.name)
+  if (new Set(was).size !== was.length || new Set(now).size !== now.length) return undefined
+  const beforeKeys = was.map((name, index) => (now.includes(name) ? `=${name}` : `-${index}`)),
+    afterKeys = now.map((name, index) => (was.includes(name) ? `=${name}` : `+${index}`))
+  for (const [index, written] of before.entries()) {
+    const renamed = after[index]
+    const unshared = beforeKeys[index]?.startsWith('-') === true && afterKeys[index]?.startsWith('+') === true
+    if (unshared && renamed?.parameter.type.text === written.parameter.type.text) {
+      beforeKeys[index] = `~${index}`
+      afterKeys[index] = `~${index}`
+    }
+  }
+  return [beforeKeys, afterKeys]
+}
+
+/** A gap's items on one side: each parameter only that side has, and whether it moved (its key is on the other side too). */
+interface GapItem {
+  written: WrittenParameter
+  moved: boolean
+}
+
+/**
+ * One side's text in a gap between two parameters both revisions keep in order (or the list's ends): the joint, where
+ * the gap's parameters join the one kept beside them, and each parameter with the separator it brings. A parameter
+ * brings the separator after it, or, in a gap at the end of the list, the one before it, so `(a, b)` becoming `(a)`
+ * removes `, b` and `(b)` removes `a, `.
+ */
+function gapParts(text: string, from: number, to: number, items: readonly GapItem[], leading: boolean) {
+  const parts = items.map((item, index) => {
+    const separatorFrom = leading ? (items[index - 1]?.written.end ?? from) : item.written.end
+    const separatorTo = leading ? item.written.start : (items[index + 1]?.written.start ?? to)
+    return {item, text: text.slice(item.written.start, item.written.end), separator: text.slice(separatorFrom, separatorTo)}
+  })
+  const joint = leading ? text.slice(items.at(-1)?.written.end ?? from, to) : text.slice(from, items[0]?.written.start ?? to)
+  return {parts, joint}
+}
+
+/** A gap's parameters on one side, each with the separator it brings: removed or added, or moved. */
+function pushItems(parts: ReturnType<typeof gapParts>['parts'], side: Side, leading: boolean, push: Push): void {
+  const own = side === 'before' ? 'removed' : 'added'
+  for (const {item, text, separator} of parts) {
+    // A moved parameter's Before place is left out of the merged line with its separator; its After place's separator is
+    // After's text alone, drawn plain like an added one's.
+    const pushOwn = () =>
+      item.moved && side === 'before' ? pushMovedSeparator(separator, leading, push) : pushSeparator(separator, own, push)
+    if (leading) pushOwn()
+    push(text, item.moved ? 'moved' : own, item.moved ? {side} : {})
+    if (!leading) pushOwn()
+  }
+}
+
+/**
+ * Two overloads merged parameter by parameter: the text before and after the parameter list token by token, and in it
+ * the parameters both revisions keep in order (by `parameterKeys`, their longest common subsequence) as the same, or,
+ * changed, token by token within the parameter (`f(x: string)` to `f(x: number)` marks the type). A parameter only one
+ * revision has is removed or added whole, and one kept but out of order moved, at its place in each revision. A
+ * separator is only ever quiet. False, having pushed nothing, when either revision's parameters can't be found in its
+ * text (`writtenParameters`) or two share a name.
+ */
+export function parameterSegments(
+  before: string,
+  beforeSignature: Signature,
+  after: string,
+  afterSignature: Signature,
+  push: Push,
+): boolean {
+  const was = writtenParameters(before, beforeSignature),
+    now = writtenParameters(after, afterSignature)
+  if (!was || !now) return false
+  const keys = parameterKeys(was.parameters, now.parameters)
+  if (!keys) return false
+  const [beforeKeys, afterKeys] = keys
+  const steps = alignSequences(beforeKeys, afterKeys, String, unlimited).steps
+  // A key both revisions have, its text the same: a parameter that, outside their common order, moved. One that also
+  // changed is removed from its old place and added at its new one, so neither version is hidden.
+  const texts = (text: string, list: WrittenParameters, keyed: readonly string[]) =>
+    new Map(list.parameters.map((written, index) => [keyed[index], text.slice(written.start, written.end)]))
+  const wasText = texts(before, was, beforeKeys),
+    nowText = texts(after, now, afterKeys)
+  const shared = new Set(beforeKeys.filter(key => wasText.get(key) !== undefined && wasText.get(key) === nowText.get(key)))
+  const a: Written = {text: before, list: was},
+    b: Written = {text: after, list: now}
+
+  tokenSegments(before.slice(0, was.open), after.slice(0, now.open), push)
+  let gapBefore: GapItem[] = [],
+    gapAfter: GapItem[] = []
+  let previous: {before: WrittenParameter; after: WrittenParameter} | undefined
+  const gap = (next: {before: WrittenParameter; after: WrittenParameter} | undefined) => {
+    // A gap's parameters bring the separator before them only at the list's end, after the last kept one.
+    const leading = !next && previous !== undefined
+    const side = (written: Written, items: readonly GapItem[], at: 'before' | 'after') =>
+      gapParts(written.text, previous?.[at].end ?? written.list.open, next?.[at].start ?? written.list.close, items, leading)
+    const one = side(a, gapBefore, 'before'),
+      other = side(b, gapAfter, 'after')
+    // Beside a parameter added or removed, the joint changes only because it was (`self` gaining `, timeout`).
+    const joint = () => tokenSegments(one.joint, other.joint, push, gapBefore.length + gapAfter.length > 0)
+    if (!leading) joint()
+    pushItems(one.parts, 'before', leading, push)
+    pushItems(other.parts, 'after', leading, push)
+    if (leading) joint()
+    gapBefore = []
+    gapAfter = []
+  }
+  for (const step of steps) {
+    if (step.op === 'same') {
+      const pair = {before: was.parameters[step.before], after: now.parameters[step.after]}
+      if (!pair.before || !pair.after) continue
+      const kept = {before: pair.before, after: pair.after}
+      gap(kept)
+      tokenSegments(before.slice(kept.before.start, kept.before.end), after.slice(kept.after.start, kept.after.end), push)
+      previous = kept
+    } else if (step.op === 'removed') {
+      const written = was.parameters[step.before]
+      if (written) gapBefore.push({written, moved: shared.has(beforeKeys[step.before] ?? '')})
+    } else {
+      const written = now.parameters[step.after]
+      if (written) gapAfter.push({written, moved: shared.has(afterKeys[step.after] ?? '')})
+    }
+  }
+  gap(undefined)
+  tokenSegments(before.slice(was.close), after.slice(now.close), push)
+  return true
+}

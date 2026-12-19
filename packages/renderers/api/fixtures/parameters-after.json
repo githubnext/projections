@@ -1,0 +1,293 @@
+{
+  "protocolVersion": 0,
+  "schema": "api/v0",
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "id": "ts:charge",
+      "kind": "function",
+      "label": "charge",
+      "data": {
+        "signature": "charge(cardToken: string, amountCents: number, signal?: AbortSignal): Promise<string>",
+        "contract": {
+          "declaration": "function",
+          "term": "function",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "cardToken",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string"
+                  },
+                  "variadic": false
+                },
+                {
+                  "name": "amountCents",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "number"
+                  },
+                  "variadic": false
+                },
+                {
+                  "name": "signal",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "AbortSignal"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Promise<string>"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "confidence": "authoritative",
+      "id": "ts:refund",
+      "kind": "function",
+      "label": "refund",
+      "data": {
+        "signature": "refund(chargeId: string, reason: string): Promise<void>",
+        "contract": {
+          "declaration": "function",
+          "term": "function",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "chargeId",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string"
+                  },
+                  "variadic": false
+                },
+                {
+                  "name": "reason",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "string"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Promise<void>"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "confidence": "authoritative",
+      "id": "ts:transfer",
+      "kind": "function",
+      "label": "transfer",
+      "data": {
+        "signature": "transfer(amountCents: number, from: Account, to: Account): Promise<Receipt>",
+        "contract": {
+          "declaration": "function",
+          "term": "function",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "amountCents",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "number"
+                  },
+                  "variadic": false
+                },
+                {
+                  "name": "from",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "Account"
+                  },
+                  "variadic": false
+                },
+                {
+                  "name": "to",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "Account"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Promise<Receipt>"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "confidence": "authoritative",
+      "id": "rs:Limiter::retry",
+      "kind": "method",
+      "label": "retry",
+      "data": {
+        "signature": "pub fn retry(&self, attempts: u8, backoff: Duration) -> Result<(), Error>",
+        "contract": {
+          "declaration": "method",
+          "term": "method",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "self",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "&Self"
+                  },
+                  "variadic": false
+                },
+                {
+                  "name": "attempts",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "u8"
+                  },
+                  "variadic": false
+                },
+                {
+                  "name": "backoff",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "Duration"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Result<(), Error>"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "confidence": "authoritative",
+      "id": "py:export_rows",
+      "kind": "function",
+      "label": "export_rows",
+      "data": {
+        "signature": "def export_rows(rows: list[Row], *, delimiter: str = ', ', columns: tuple[str, ...] = ('id', 'amount', 'memo')) -> str",
+        "contract": {
+          "declaration": "function",
+          "term": "function",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "rows",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "list[Row]"
+                  },
+                  "variadic": false
+                },
+                {
+                  "name": "delimiter",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "str"
+                  },
+                  "variadic": false,
+                  "default": "', '"
+                },
+                {
+                  "name": "columns",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "tuple[str, ...]"
+                  },
+                  "variadic": false,
+                  "default": "('id', 'amount', 'memo')"
+                }
+              ],
+              "returns": {
+                "text": "str"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "confidence": "authoritative",
+      "id": "php:CsvWriter::__construct",
+      "kind": "method",
+      "label": "__construct",
+      "data": {
+        "signature": "public function __construct(private string $separator = ',', private bool $header = true)",
+        "contract": {
+          "declaration": "method",
+          "term": "method",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "separator",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "string"
+                  },
+                  "variadic": false,
+                  "default": "','"
+                },
+                {
+                  "name": "header",
+                  "optional": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "bool"
+                  },
+                  "variadic": false,
+                  "default": "true"
+                }
+              ],
+              "returns": {
+                "text": "void"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "relationships": []
+}

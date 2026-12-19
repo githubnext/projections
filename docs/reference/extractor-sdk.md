@@ -1652,7 +1652,7 @@ pub mod api
 | `interface` | `pub fn interface(id: &str, label: &str, data: &ExportData) -> Entity` | A `interface` entity, its `data` the record given. |
 | `member` | `pub fn member(id: &str, label: &str, data: &ExportData) -> Entity` | A `member` entity, its `data` the record given. |
 | `method` | `pub fn method(id: &str, label: &str, data: &ExportData) -> Entity` | A `method` entity, its `data` the record given. |
-| `Parameter` | `pub struct Parameter { .. }` | A parameter, in position order. |
+| `Parameter` | `pub struct Parameter { .. }` | A parameter, in position order; where arguments are named and their order carries no meaning (GraphQL), sorted by name. |
 | `property` | `pub fn property(id: &str, label: &str, data: &ExportData) -> Entity` | A `property` entity, its `data` the record given. |
 | `Signature` | `pub struct Signature { .. }` | One way to call or construct a declaration. |
 | `Supertype` | `pub struct Supertype { .. }` | A type a declaration derives from or implements. |
@@ -2265,7 +2265,8 @@ What an entity's `data` holds when its kind is `export`, `type`, `member`, `func
 pub struct Parameter { .. }
 ```
 
-A parameter, in position order.
+A parameter, in position order; where arguments are named and their order carries no meaning (GraphQL), sorted
+by name.
 
 | Member | Signature | Description |
 |---|---|---|

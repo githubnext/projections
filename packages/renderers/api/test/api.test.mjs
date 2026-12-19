@@ -136,7 +136,10 @@ test('a value added to or removed from a long union marks that value, not the wh
   const added = signatureSegments(`status: ${union(values)}`, `status: ${union([...values.slice(0, 300), 'NEW', ...values.slice(300)])}`)
   assert.deepEqual(
     added.filter(segment => segment.kind !== 'same'),
-    [{text: '| "NEW" ', kind: 'added'}],
+    [
+      {text: '| ', kind: 'added', quiet: true},
+      {text: '"NEW" ', kind: 'added'},
+    ],
   )
   // Changes far apart in a long union: compared value by value.
   const scattered = signatureSegments(
@@ -146,8 +149,10 @@ test('a value added to or removed from a long union marks that value, not the wh
   assert.deepEqual(
     scattered.filter(segment => segment.kind !== 'same'),
     [
-      {text: '| "NEW" ', kind: 'added'},
-      {text: '| "VALUE_500" ', kind: 'removed'},
+      {text: '| ', kind: 'added', quiet: true},
+      {text: '"NEW" ', kind: 'added'},
+      {text: '| ', kind: 'removed', quiet: true},
+      {text: '"VALUE_500" ', kind: 'removed'},
     ],
   )
   assert.equal(signatureLayout(scattered), 'inline')
@@ -162,7 +167,10 @@ test('a signature of many overloads marks only the overload that changed, matche
   const segments = signatureSegments(many, changedMany)
   assert.deepEqual(
     segments.filter(segment => segment.kind !== 'same'),
-    [{text: ', options?: Options', kind: 'added'}],
+    [
+      {text: ', ', kind: 'added', quiet: true},
+      {text: 'options?: Options', kind: 'added'},
+    ],
   )
   assert.equal(signatureLayout(segments), 'inline')
   for (const [side, text] of [
@@ -180,12 +188,18 @@ test('a signature of many overloads marks only the overload that changed, matche
   const inserted = signatureSegments(many, overloads.toSpliced(5, 0, 'on(event: "extra", listener: () => void): this').join('; '))
   assert.deepEqual(
     inserted.filter(segment => segment.kind !== 'same'),
-    [{text: '; on(event: "extra", listener: () => void): this', kind: 'added'}],
+    [
+      {text: '; ', kind: 'added', quiet: true},
+      {text: 'on(event: "extra", listener: () => void): this', kind: 'added'},
+    ],
   )
   const removed = signatureSegments(many, overloads.toSpliced(29, 1).join('; '))
   assert.deepEqual(
     removed.filter(segment => segment.kind !== 'same'),
-    [{text: `; ${overloads[29]}`, kind: 'removed'}],
+    [
+      {text: '; ', kind: 'removed', quiet: true},
+      {text: overloads[29], kind: 'removed'},
+    ],
   )
   // A comparison operator's overloads, one per line, are overloads too: its `<` opens no generic.
   const operators = ['<', '<=', '>', '>='].map(name => `static func ${name} (lhs: Version, rhs: Version) -> Bool`)
@@ -227,7 +241,10 @@ test('a long type compared past the token budget marks only the member that chan
   const segments = signatureSegments(was, now)
   assert.deepEqual(
     segments.filter(segment => segment.kind !== 'same'),
-    [{text: ' | "auto"', kind: 'added'}],
+    [
+      {text: ' | ', kind: 'added', quiet: true},
+      {text: '"auto"', kind: 'added'},
+    ],
   )
   assert.equal(signatureLayout(segments), 'inline')
   // Changes far apart, in members at different depths: each is marked in place, the rest stays the same.
@@ -237,7 +254,8 @@ test('a long type compared past the token budget marks only the member that chan
     [
       {text: 'name', kind: 'removed'},
       {text: 'id', kind: 'added'},
-      {text: ' | "auto"', kind: 'added'},
+      {text: ' | ', kind: 'added', quiet: true},
+      {text: '"auto"', kind: 'added'},
       {text: '?', kind: 'added'},
     ],
   )
@@ -253,7 +271,10 @@ test('a long type compared past the token budget marks only the member that chan
     signatureSegments(`type Event = ${union.join(' | ')}`, `type Event = ${union.toSpliced(200, 1).join(' | ')}`).filter(
       segment => segment.kind !== 'same',
     ),
-    [{text: '| "event-200" ', kind: 'removed'}],
+    [
+      {text: '| ', kind: 'removed', quiet: true},
+      {text: '"event-200" ', kind: 'removed'},
+    ],
   )
 })
 
@@ -281,23 +302,27 @@ test("a union's inline diff marks whole members: an inserted one whole, the unch
   assert.deepEqual(
     segments.filter(segment => segment.kind !== 'same'),
     [
-      {text: '"trunk-3c8p" | "trunk-3c12p" | ', kind: 'added'},
-      {text: '"trunk-4c12p" | ', kind: 'added'},
+      {text: '"trunk-3c8p"', kind: 'added'},
+      {text: ' | ', kind: 'added', quiet: true},
+      {text: '"trunk-3c12p"', kind: 'added'},
+      {text: ' | ', kind: 'added', quiet: true},
+      {text: '"trunk-4c12p"', kind: 'added'},
+      {text: ' | ', kind: 'added', quiet: true},
     ],
   )
   assert.equal(signatureLayout(segments), 'inline')
-  // Drawn, each part an added run marks is a whole member or its separator, never part of one.
+  // Drawn, each added run marks a whole member, never part of one, and never the `|` beside it.
   const marked = [...renderToStaticMarkup(createElement(Segments, {segments})).matchAll(/<ins[^>]*>(.*?)<\/ins>/gu)].map(([, run]) =>
     quoted(run).trim(),
   )
-  assert.deepEqual(marked, ['"trunk-3c8p"', '|', '"trunk-3c12p"', '|', '"trunk-4c12p"', '|'])
+  assert.deepEqual(marked, ['"trunk-3c8p"', '"trunk-3c12p"', '"trunk-4c12p"'])
   // In an object type, where the union is one part, its spaces are drawn outside the marks, which end on the members.
   const nested = signatureSegments(`profile?: { value?: ${literalUnion(was)} }`, `profile?: { value?: ${literalUnion(now)} }`)
   assert.deepEqual(
     [...renderToStaticMarkup(createElement(Segments, {segments: nested})).matchAll(/<ins[^>]*>(.*?)<\/ins>/gu)].map(([, run]) =>
       quoted(run),
     ),
-    ['"trunk-3c8p" | "trunk-3c12p" |', '"trunk-4c12p" |'],
+    ['"trunk-3c8p"', '"trunk-3c12p"', '"trunk-4c12p"'],
   )
   // A literal changed in place is one member removed and another added, whole; an escaped quote stays in its literal.
   assert.deepEqual(
@@ -441,7 +466,7 @@ test('a renamed declaration shows its previous label and its renamed signature',
   )
   assert.match(
     rows.getJson,
-    /<del data-change-hue="removed"><span class="pk-breakable">fetch<span class="pk-wbr"><\/span>Json<\/span><\/del><ins data-change-hue="added"><span class="pk-breakable">get<span class="pk-wbr"><\/span>Json<span class="pk-wbr"><\/span><\/span><\/ins>/u,
+    /<del data-change-hue="removed"><span class="api-token"><span class="pk-breakable">fetch<span class="pk-wbr"><\/span>Json<\/span><\/span><\/del><ins data-change-hue="added"><span class="api-token"><span class="pk-breakable">get<span class="pk-wbr"><\/span>Json<span class="pk-wbr"><\/span><\/span><\/span><\/ins>/u,
   )
   // Side-by-side, the before pane names it as the before revision did, under its row ID.
   assert.match(rowsOf(render(props(model, {progress: 0, highlighting: 0}))).getJson, />fetchJson<\/button>/u)
@@ -1140,7 +1165,8 @@ test("a section's header counts the declarations it lists: both revisions' in th
   const count = markup => /<span class="pk-group-meta pk-label"[^>]*>([^<]+)<\/span>/u.exec(markup)?.[1]
   const rows = markup => Object.keys(rowsOf(markup)).length
   const diff = render(props(model, {diff: true}))
-  assert.equal(count(diff), '5')
+  // It says it counts the removed one, which the summary bar's figure for After leaves out.
+  assert.equal(count(diff), '5 including removed')
   assert.equal(rows(diff), 5)
   for (const progress of [0, 1]) {
     const pane = render(props(model, {progress}))
@@ -1517,7 +1543,7 @@ test('attributes follow the signature; a changed one marks its change in place, 
   assert.doesNotMatch(signature, /<(ins|del|mark)/u)
   assert.match(
     row,
-    /<span class="api-attribute-name">security<\/span> <code class="api-attribute-value">.*<ins data-change-hue="added"><span class="pk-breakable">, <span class="pk-wbr"><\/span><span class="pk-token">items:<span class="pk-wbr"><\/span>write<\/span><\/span><\/ins>/u,
+    /<span class="api-attribute-name">security<\/span> <code class="api-attribute-value">.*<span class="pk-breakable">, <span class="pk-wbr"><\/span><\/span><\/span><ins data-change-hue="added"><span class="api-token"><span class="pk-breakable">items:<span class="pk-wbr"><\/span>write<\/span><\/span><\/ins>/u,
   )
   assert.match(row, /<ins class="api-attribute-change" data-change-hue="added">.*x-lifecycle/u)
   assert.match(row, /<del class="api-attribute-change" data-change-hue="removed">.*x-acme-permission/u)
@@ -1587,16 +1613,22 @@ test("a changed signature's runs are in source order, each insert in place, and 
   // `s`, `r` and `t` are aliases, not endings.
   /* eslint-disable words/no-derived-plurals -- the cases append alias letters, not a plural */
   for (const [where, was, now, inserted] of [
-    ['end', `${head}s`, `${head}s, r`, [', r']],
-    ['start', `${head}s`, `${head}r, s`, ['r, ']],
-    ['middle', `${head}s, t`, `${head}s, r, t`, ['r, ']],
+    ['end', `${head}s`, `${head}s, r`, ['r']],
+    ['start', `${head}s`, `${head}r, s`, ['r']],
+    ['middle', `${head}s, t`, `${head}s, r, t`, ['r']],
     /* eslint-enable words/no-derived-plurals */
   ]) {
     const segments = signatureSegments(was, now)
     assert.equal(signatureLayout(segments), 'inline', where)
     assert.deepEqual(
-      segments.filter(segment => segment.kind === 'added').map(segment => segment.text),
+      segments.filter(segment => segment.kind === 'added' && !segment.quiet).map(segment => segment.text),
       inserted,
+      where,
+    )
+    // The separator the alias brings is quiet: added, but drawn plain.
+    assert.deepEqual(
+      segments.filter(segment => segment.quiet).map(segment => segment.text),
+      [', '],
       where,
     )
     assert.ok(!segments.some(segment => segment.kind === 'removed'), where)

@@ -308,7 +308,8 @@ public static class Api
     }
 
     /// <summary>
-    /// A parameter, in position order.
+    /// A parameter, in position order; where arguments are named and their order carries no meaning (GraphQL), sorted
+    /// by name.
     /// </summary>
     public sealed partial class Parameter
     {

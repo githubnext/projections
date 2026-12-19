@@ -107,29 +107,54 @@ impl Lexer {
     }
 
     /// Reads the regular expression literal at the `/`, with its flags; false, reading nothing, when no `/` closes it
-    /// on its line, so the `/` is a division after all, as is every other `/` on the rest of that line.
+    /// on its line, so the `/` is a division after all.
     pub(super) fn regex(&mut self) -> bool {
-        let mut at = self.at + 1;
-        let mut class = false;
-        loop {
-            match self.chars.get(at) {
-                None | Some('\n') => {
-                    self.no_regex_until = at;
-                    return false;
-                }
-                Some('\\') => at += 1,
-                Some('[') => class = true,
-                Some(']') => class = false,
-                Some('/') if !class => break,
-                _ => {}
-            }
-            at += 1;
-        }
-        at += 1;
+        let Some(close) = self.regex_close(self.at + 1) else {
+            return false;
+        };
+        let mut at = close + 1;
         while self.chars.get(at).is_some_and(|c| c.is_ascii_alphabetic()) {
             at += 1;
         }
         self.at = at;
         true
     }
+
+    /// Where the `/` that closes a regular expression's body starting at `from` is, outside `[…]` classes and escapes,
+    /// on the same line. Each position's answer, in or out of a class, is kept once found (it depends only on the
+    /// text after it), so a failed read from one `/` never stops a later `/` on the line from starting one, and each
+    /// position is walked at most twice in all.
+    fn regex_close(&mut self, from: usize) -> Option<usize> {
+        if self.closes.is_empty() {
+            self.closes = vec![UNKNOWN; 2 * (self.chars.len() + 1)];
+        }
+        let mut walked = Vec::new();
+        let (mut at, mut class) = (from, false);
+        let found = loop {
+            let slot = 2 * at.min(self.chars.len()) + usize::from(class);
+            if self.closes[slot] != UNKNOWN {
+                break self.closes[slot];
+            }
+            walked.push(slot);
+            match self.chars.get(at) {
+                None | Some('\n') => break UNCLOSED,
+                Some('\\') if matches!(self.chars.get(at + 1), None | Some('\n')) => break UNCLOSED,
+                Some('\\') => at += 1,
+                Some('[') => class = true,
+                Some(']') => class = false,
+                Some('/') if !class => break u32::try_from(at).unwrap_or(UNCLOSED),
+                _ => {}
+            }
+            at += 1;
+        };
+        for slot in walked {
+            self.closes[slot] = found;
+        }
+        (found != UNCLOSED).then_some(found as usize)
+    }
 }
+
+/// A position whose regular expression body's close isn't known yet.
+const UNKNOWN: u32 = u32::MAX;
+/// A position whose regular expression body doesn't close on its line.
+const UNCLOSED: u32 = u32::MAX - 1;

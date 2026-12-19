@@ -121,7 +121,13 @@ fn a_keyword_after_a_member_access_is_no_control_head() {
 #[test]
 fn slashes_that_open_no_regular_expression_on_a_long_line_tokenize_in_linear_time() {
     // Each `/` may start a regular expression, and none closes on the line.
-    for unit in ["obj.if(4) / '['.length + ", "x = ( / 1 + "] {
+    // `x = ( / '[' + …` tries a regular expression at each `/`, and each try runs into the `[`'s class to the line's end.
+    for unit in [
+        "obj.if(4) / '['.length + ",
+        "x = ( / 1 + ",
+        "x = ( / '[' + ",
+        "obj.return / '['.length + ",
+    ] {
         let source = unit.repeat(100_000);
         let (sender, receiver) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
@@ -133,4 +139,23 @@ fn slashes_that_open_no_regular_expression_on_a_long_line_tokenize_in_linear_tim
             "{unit}: took over 20 s"
         );
     }
+}
+
+#[test]
+fn a_keyword_as_a_property_s_name_is_no_keyword_and_a_failed_regex_doesn_t_hide_a_later_one() {
+    let regexes = |source: &str| -> Vec<String> {
+        tokenize(source)
+            .unwrap()
+            .into_iter()
+            .filter(|token| token.kind == Kind::Regex)
+            .map(|token| token.text)
+            .collect()
+    };
+    for access in [".", "?."] {
+        let source = format!("const n = obj{access}return / '['.length; const r = /}}/; const q = /\"/;");
+        assert_eq!(regexes(&source), ["/}/", "/\"/"], "{source}");
+    }
+    // A `/` that can't close its regular expression is a division, and the next one on the line still starts one.
+    assert_eq!(regexes("x = ( / '[' + 1; const r = /}/;"), ["/}/"]);
+    assert_eq!(regexes("return /a/; obj.typeof / 2; void /b/"), ["/a/", "/b/"]);
 }

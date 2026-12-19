@@ -375,3 +375,14 @@ fn inheriting_many_handlers_takes_linear_time() {
     let controllers = receiver.recv_timeout(std::time::Duration::from_secs(15)).expect("took over 15 s");
     assert_eq!(controllers, 1);
 }
+
+#[test]
+fn a_division_after_a_property_named_return_keeps_the_later_handlers() {
+    for (access, pattern) in [(".", "/}/"), ("?.", "/}/"), (".", "/\"/")] {
+        let source = format!(
+            "import {{ Controller, Get }} from '@nestjs/common';\n@Controller('c') export class C {{\n  @Get('first') first() {{ const obj = {{ return: 8 }}; const n = obj{access}return / '['.length; const r = {pattern}; }}\n  @Get('later') later() {{}}\n}}\n"
+        );
+        let extraction = extract_files(&[("src/c.controller.ts", source.as_str())], json!({}));
+        assert_eq!(table(&extraction), ["GET /c/first C.first", "GET /c/later C.later"], "{source}");
+    }
+}

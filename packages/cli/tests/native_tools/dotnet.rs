@@ -36,6 +36,10 @@ fn publish_dotnet_helper(dotnet: &str) {
     });
 }
 
+/// Projects whose build restores more than their own restore does: the Azure Functions worker SDK restores and builds
+/// the `WorkerExtensions` project it generates, so they are primed with a build.
+const PRIMED_BY_BUILD: [&str; 1] = ["FunctionsHost/FunctionsHost.csproj"];
+
 /// Restores `projects` from the package feed proxy into a fresh package folder, the way CI restores
 /// its own projects, then removes every package source from `root`, so extraction
 /// can only use packages that are already cached.
@@ -44,10 +48,11 @@ fn prime_nuget_packages(dotnet: &str, scratch: &Path, root: &Path, projects: &[&
     let prime = scratch.join("prime");
     copy(root, &prime, &[]);
     for project in projects {
+        let verb = if PRIMED_BY_BUILD.contains(project) { "build" } else { "restore" };
         let mut restore = tool_command(dotnet, &prime, &["HOME", "TMPDIR", "DOTNET_ROOT"]);
         restore
             .args([
-                "restore",
+                verb,
                 project,
                 "--source",
                 "https://packagefeedproxy.microsoft.io/nuget/v3/index.json",
@@ -87,6 +92,7 @@ fn native_dotnet_host_and_design_time_conventions() {
         "MinimalHost/MinimalHost.csproj",
         "TelemetryHost/TelemetryHost.csproj",
         "RoslynHost/RoslynHost.csproj",
+        "FunctionsHost/FunctionsHost.csproj",
         "ConfiguredHost/ConfiguredHost.csproj",
         "EfCore6Host/EfCore6Host.csproj",
         "EfCore5Host/EfCore5Host.csproj",
@@ -306,6 +312,25 @@ fn native_dotnet_host_and_design_time_conventions() {
         ["snippets"]
     );
     never_started("RoslynHost");
+
+    // An isolated-worker Azure Functions app without Roslyn: the worker reads every type of the entry assembly, which is
+    // the application's, so it registers the function metadata provider its source generator added there rather than
+    // reading the helper's types, which reference Roslyn.
+    let functions_state = collect("dotnet-di", "FunctionsHost/FunctionsHost.csproj", json!({})).unwrap();
+    let functions = services(&functions_state);
+    for service in [
+        "FunctionsHost.IGreeter",
+        "Microsoft.Azure.Functions.Worker.Core.FunctionMetadata.IFunctionMetadataProvider",
+    ] {
+        assert!(functions.contains(service), "{service} in {functions:?}");
+    }
+    assert!(
+        items(&functions_state, "entities")
+            .iter()
+            .any(|node| node["kind"] == "implementation" && node["label"] == "FunctionsHost.GeneratedFunctionMetadataProvider"),
+        "the application's generated function metadata provider is registered"
+    );
+    never_started("FunctionsHost");
 
     // EF Core 6, the oldest supported version, has no ITableIndex.IsDescending (EF Core 7): its indexes, always
     // ascending, read with the null descending EF Core 7 reports for all-ascending indexes.

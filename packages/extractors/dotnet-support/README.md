@@ -45,6 +45,9 @@ helper's own context too: an application whose startup reads the types of every
 loaded assembly, as assembly-scanning registration does, reaches the helper's,
 whose types reference Roslyn, and the application's own Roslyn satisfies them.
 
+Its startup sees the application as the entry assembly (on .NET 8.0.8 or later),
+as the Azure Functions worker, which reads that assembly's types, expects.
+
 When the helper fails, the error leads with its summary: the type and message of
 each exception in the failure's chain and, for an assembly that couldn't be
 loaded, the assembly and version requested and the copies the runtime, the

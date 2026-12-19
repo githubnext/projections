@@ -94,7 +94,23 @@ internal static class Toolchain
         // Assemblies loaded by name at run time (Assembly.Load, Type.GetType), even from the runtime's own
         // assemblies, come from the application's context, as they do when the application runs.
         _ = context.EnterContextualReflection();
-        return context.LoadFromAssemblyPath(assemblyPath);
+        var application = context.LoadFromAssemblyPath(assemblyPath);
+        UseAsEntryAssembly(application);
+        return application;
+    }
+
+    /// <summary>
+    /// Makes the application the process's entry assembly, as it is when it runs. Startup code that reads
+    /// `Assembly.GetEntryAssembly()` would otherwise read the helper: the Azure Functions worker registers the
+    /// `IAutoConfigureStartup` types its source generators add to the entry assembly, by reading all its types, which
+    /// for the helper's reference Roslyn and miss the application's own.
+    /// </summary>
+    private static void UseAsEntryAssembly(Assembly application)
+    {
+        // Public in .NET 9 and in .NET 8 runtimes since 8.0.8, but absent from .NET 8's reference assemblies, which the
+        // helper compiles against. An older runtime keeps the helper as the entry assembly.
+        var set = typeof(Assembly).GetMethod(Constants.SetEntryAssembly, BindingFlags.Public | BindingFlags.Static, [typeof(Assembly)]);
+        set?.Invoke(null, [application]);
     }
 
     /// <summary>

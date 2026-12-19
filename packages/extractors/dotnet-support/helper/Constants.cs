@@ -12,6 +12,9 @@ internal static class Constants
     /// <summary>The runtime property listing the assemblies of the default load context (its trusted platform assemblies).</summary>
     public const string TrustedPlatformAssemblies = "TRUSTED_PLATFORM_ASSEMBLIES";
 
+    /// <summary>`Assembly.SetEntryAssembly`, which .NET 8 runtimes since 8.0.8 have but its reference assemblies lack.</summary>
+    public const string SetEntryAssembly = "SetEntryAssembly";
+
     /// <summary>The runtime property naming the `.deps.json` files of the process's dependency context.</summary>
     public const string DependencyContextFiles = "APP_CONTEXT_DEPS_FILES";
 

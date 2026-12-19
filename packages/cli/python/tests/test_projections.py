@@ -251,6 +251,48 @@ class FailureTest(unittest.TestCase):
         self.assertEqual(summary(Unsayable()), "The extractor failed")
         self.assertEqual(summary(Unchained("Cannot read the schema")), "The extractor failed")
 
+    def test_fail_ends_the_extractor_with_status_1_even_when_logging_exits(self):
+        script = (
+            "import sys, threading; sys.path.insert(0, sys.argv[1]); import projections\n"
+            "class Exiting:\n"
+            "    def write(self, text): raise SystemExit(0)\n"
+            "    def flush(self): pass\n"
+            "projections.read_request()\n"
+            "sys.stderr = Exiting()\n"
+            "worker = threading.Thread(target=lambda: projections.fail('The worker failed')); worker.start(); worker.join()\n"
+            "projections.result()\n"
+        )
+        module = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        run = subprocess.run(
+            [sys.executable, "-c", script, module], input=json.dumps(REQUEST).encode(), capture_output=True, check=False
+        )
+        self.assertEqual(run.returncode, 1, run.stderr.decode())
+        self.assertEqual(json.loads(run.stdout)["failure"]["summary"], "The worker failed")
+
+    def test_a_worker_exiting_with_a_system_exit_subclass_exits_with_its_status(self):
+        script = (
+            "import sys, threading; sys.path.insert(0, sys.argv[1]); import projections\n"
+            "class Stopped(SystemExit): pass\n"
+            "def stop(): raise Stopped(2)\n"
+            "projections.read_request()\n"
+            "worker = threading.Thread(target=stop); worker.start(); worker.join()\n"
+            "projections.result()\n"
+        )
+        module = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        run = subprocess.run(
+            [sys.executable, "-c", script, module], input=json.dumps(REQUEST).encode(), capture_output=True, check=False
+        )
+        self.assertEqual(run.returncode, 2, run.stderr.decode())
+        self.assertEqual(run.stdout, b"")
+
+    def test_an_exception_that_is_its_own_cause_keeps_its_message(self):
+        looped = RuntimeError("The schema has no tables")
+        looped.__cause__ = looped
+        self.assertEqual(projections._report._failure_summary(looped), "The schema has no tables")
+        first, second = RuntimeError("Cannot read the schema"), RuntimeError("Cannot read the schema")
+        first.__cause__, second.__cause__ = second, first
+        self.assertEqual(projections._report._failure_summary(first), "Cannot read the schema")
+
     def test_fail_in_a_worker_thread_ends_the_extractor_with_status_1(self):
         script = (
             "import sys, threading; sys.path.insert(0, sys.argv[1]); import projections\n"

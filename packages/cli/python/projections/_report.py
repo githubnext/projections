@@ -92,8 +92,11 @@ def fail(summary, first=None):
             _extracted.append(True)
     stop = "" if summary.endswith((".", "!", "?", ":")) else "."
     said = f"{summary}{stop} First: {_diagnostic_text(located)}" if located is not None else summary
-    sys.stderr.write(f"error: {said}\n")
-    sys.stderr.flush()
+    try:
+        sys.stderr.write(f"error: {said}\n")
+        sys.stderr.flush()
+    except BaseException:  # noqa: BLE001, S110 - whatever logging raised, even a SystemExit(0), the extractor fails
+        pass
     raise SystemExit(1)
 
 
@@ -134,13 +137,18 @@ def _failure_summary(error):
         said = None if tool is None else _tool_failure(tool)
         return _bounded(said) if said else _say("extractor_failed")
     parts = []
+    visited = set()
     at = error
-    for _ in range(_MAX_CAUSES):
+    for depth in range(_MAX_CAUSES):
         if at is None:
             break
+        visited.add(id(at))
         try:
             cause = at.__cause__
         except BaseException:  # noqa: BLE001 - a chain that can't be read ends here
+            cause = None
+        # A cause the chain won't reach (one it has been through, or past its depth) can't say what it repeats.
+        if cause is not None and (id(cause) in visited or depth + 1 >= _MAX_CAUSES):
             cause = None
         message = _own_words(_message_of(at), cause)
         if message and message not in parts:
@@ -224,7 +232,7 @@ def _report_failures():
         os._exit(status)
 
     def thread_hook(uncaught):
-        if uncaught.exc_type is SystemExit:
+        if issubclass(uncaught.exc_type, SystemExit):
             # fail() in a worker ends the extractor with its status, as it would on the main thread.
             code = uncaught.exc_value.code
             if code not in (None, 0):

@@ -5,6 +5,7 @@ import {toolFailure} from './child-process.ts'
 import {MAX_FAILURE_CAUSES, MAX_SUMMARY_CHARS, WHITE_SPACE} from './constants.ts'
 import {errorMessage, isError} from './errors.ts'
 import {say} from './messages.ts'
+import {shared, type Summaries} from './shared.ts'
 import {stageWords} from './stage-failure.ts'
 
 /**
@@ -60,16 +61,15 @@ function typeOf(thrown: unknown): string | undefined {
  * comment, a CI artifact): you are responsible for none of them holding a tool's output or a secret. Either way the
  * whole error goes to stderr.
  */
-export type Summaries = 'sdk' | 'messages'
-
-let summaries: Summaries = 'sdk'
+export type {Summaries} from './shared.ts'
 
 /** Makes a failure report's summary share what `chosen` says ({@link Summaries}): call it before reading the request. */
 export function setSummaries(chosen: Summaries): void {
   // A caller without types can pass anything.
   const known: readonly string[] = ['sdk', 'messages']
   if (!known.includes(chosen)) throw new TypeError(`Summaries are 'sdk' or 'messages', not ${JSON.stringify(chosen)}`)
-  summaries = chosen
+  // Every copy of the SDK in the process reports with it, whichever reads the request.
+  shared.summaries = chosen
 }
 
 /**
@@ -104,7 +104,7 @@ function ownWords(message: string, cause: unknown): string {
  * wrote, or a secret, and the summary is shared beyond the run's log, which keeps the whole error and which the runner's
  * summary points to. Report a reason you want shared with `fail`.
  */
-export function failureSummary(error: unknown, chosen: Summaries = summaries): string {
+export function failureSummary(error: unknown, chosen: Summaries = shared.summaries): string {
   const stages: string[] = []
   const said: string[] = []
   let type: string | undefined

@@ -2,10 +2,11 @@
 // reports something about the examined revision without failing, written beside the extraction as one of its
 // `warnings`; `fail()` ends the extractor with why it failed, as a failure report on stdout, so the runner names that
 // rather than guessing from stderr. The Python module, Rust SDK and Go SDK report the same shapes.
-import {inspect} from 'node:util'
 import {LONE_SURROGATE, MAX_WARNINGS} from './constants.ts'
+import {shown} from './log.ts'
 import {PROTOCOL_VERSION} from './constants/contract.generated.ts'
 import {failureSummary} from './failure.ts'
+import {shared} from './shared.ts'
 import {writeAll} from './stdout.ts'
 import {described, isObject, quoted, say} from './messages.ts'
 
@@ -88,29 +89,6 @@ export function warn(warning: Diagnostic | string): void {
 /** The warnings reported so far, for `result()`. */
 export const warnings = (): readonly Diagnostic[] => reported
 
-/** Where every copy of this module in the process finds whether stdout holds its one document. */
-const STDOUT = Symbol.for('githubnext.projections.extractor.stdout')
-
-/** Whether stdout holds its one document, the extraction or a failure report, shared by every copy of this module. */
-interface Stdout {
-  taken: boolean
-}
-
-/** Whether `value` is the process's stdout state, as another copy of this module made it. */
-const isStdout = (value: unknown): value is Stdout =>
-  typeof value === 'object' && value !== null && 'taken' in value && typeof value.taken === 'boolean'
-
-/** The process's stdout state: another copy of this module's (the CLI's embedded one, an installed library's), or a new one. */
-function stdoutState(): Stdout {
-  const found: unknown = Reflect.get(globalThis, STDOUT)
-  if (isStdout(found)) return found
-  const made: Stdout = {taken: false}
-  Object.defineProperty(globalThis, STDOUT, {value: made, enumerable: false, writable: false, configurable: false})
-  return made
-}
-
-const stdout = stdoutState()
-
 /**
  * Ends the extractor because it failed for `summary`, the first error it found being `first` (a string is one without
  * a location): writes the failure report to stdout, with the warnings reported so far, and the failure to stderr, and
@@ -127,9 +105,9 @@ export function fail(summary: string, first?: Diagnostic | string): never {
     ...(reported.length ? {warnings: reported} : {}),
   }
   // Written at once, unless stdout already holds its one document: the process exits next.
-  if (!stdout.taken) {
+  if (shared.stdout === undefined) {
     writeAll(1, reportJson(report))
-    stdout.taken = true
+    shared.stdout = 'failure'
   }
   const stop = /[.!?:]$/u.test(summary) ? '' : '.'
   writeAll(2, `error: ${located ? `${summary}${stop} First: ${diagnosticText(located)}` : summary}\n`)
@@ -147,26 +125,17 @@ function reportJson(report: object): string {
 }
 
 /** Whether stdout holds its one document: the extraction, or a failure report. */
-export const stdoutTaken = (): boolean => stdout.taken
+export const stdoutTaken = (): boolean => shared.stdout !== undefined
+
+/** Whether stdout holds the extraction, which any copy of the SDK wrote. */
+export const extractionWritten = (): boolean => shared.stdout === 'extraction'
 
 /** Records that `result()` wrote the extraction. */
 export function wroteExtraction(): void {
-  stdout.taken = true
+  shared.stdout = 'extraction'
 }
 
 let reporting = false
-
-/**
- * A thrown value as the log shows it, or nothing when showing it throws: whole, every cause however deep and every
- * string however long, so a URL isn't cut before the `@host` the runner's redaction needs to find its password.
- */
-function shown(thrown: unknown): string {
-  try {
-    return inspect(thrown, {depth: Infinity, maxArrayLength: Infinity, maxStringLength: Infinity})
-  } catch {
-    return ''
-  }
-}
 
 /** Whether an uncaught error is ending the run: the first one's report stands. */
 let ending = false
@@ -181,15 +150,19 @@ export function reportFailures(): void {
   if (reporting) return
   reporting = true
   const end = (error: unknown): void => {
-    if (ending) return
+    // A listener that throws while the process exits mustn't keep it alive: the report is out, so it exits without them.
+    if (ending) {
+      process.removeAllListeners('exit')
+      process.exit(1)
+    }
     ending = true
     // Failed, whatever happens while it reports.
     process.exitCode = 1
     const summary = failureSummary(error)
-    if (!stdout.taken) {
+    if (shared.stdout === undefined) {
       const report = {protocolVersion: PROTOCOL_VERSION, failure: {summary}, ...(reported.length ? {warnings: reported} : {})}
       writeAll(1, reportJson(report))
-      stdout.taken = true
+      shared.stdout = 'failure'
     }
     // The whole thrown value, an error's causes included, for the log: the summary keeps only so much of it.
     writeAll(2, `error: ${summary}\n${shown(error)}\n`)

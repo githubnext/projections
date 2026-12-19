@@ -23,22 +23,8 @@ export const FULL_PIPE_LONGEST_WAIT_MS = 64
  * one as an escape the runner's reader refuses.
  */
 export const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
-/** How Node's `child_process` starts a failed command's error message, before the command line. */
-export const COMMAND_FAILED = 'Command failed: '
-/** What separates a shell command line's words: only these blanks, not JavaScript's `\s`, which takes U+00A0 too. */
-export const SHELL_BLANKS = /[ \t\n]+/u
-/** A shell command line's leading `NAME=value`, which sets the program's environment, perhaps with a token. */
-export const ENV_ASSIGNMENT = /^[A-Za-z_]\w*=/u
-/**
- * A `NAME=value` that is one shell word as written: its value has no quotes, escapes, expansions or operators, which
- * could make it run on past the next white space.
- */
-export const PLAIN_ASSIGNMENT = /^[A-Za-z_]\w*=[^\s'"\\\x60$(){};&|<>]*$/u
-/**
- * A command line's word that can only be a program's name or path. Any other (`(TOKEN=…`, `{`, `$(…)`) is shell syntax
- * whose words can hold a token, so the command isn't named.
- */
-export const PLAIN_PROGRAM = /^[\w./\\:+-]+$/u
+/** What a failure's summary calls a failed child process: Projections names a program only from its own tool runner. */
+export const A_COMMAND = 'A command'
 /** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
 export const MAX_SUMMARY_CHARS = 1000
 /**

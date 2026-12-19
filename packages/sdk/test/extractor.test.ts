@@ -364,7 +364,7 @@ test('a write to a full pipe waits for its reader rather than spinning', () => {
   }
 })
 
-test("a child process's failure says its program and how it ended, not what it wrote", () => {
+test("a child process's failure says how it ended, not what it was given or wrote", () => {
   // Its command line and output can hold a token; the summary is shared beyond the run's log.
   let thrown: unknown
   try {
@@ -372,9 +372,9 @@ test("a child process's failure says its program and how it ended, not what it w
   } catch (error) {
     thrown = error
   }
-  assert.equal(failureSummary(thrown), `${process.execPath} exited with exit code 3`)
+  assert.equal(failureSummary(thrown), 'A command exited with exit code 3')
   // Any other message could repeat what it was given or wrote: an error holding it says only the SDK's words.
-  assert.equal(failureSummary(new Error('Cannot read the schema', {cause: thrown})), `${process.execPath} exited with exit code 3`)
+  assert.equal(failureSummary(new Error('Cannot read the schema', {cause: thrown})), 'A command exited with exit code 3')
 })
 
 test('an error that is its own cause keeps its message', () => {
@@ -415,7 +415,7 @@ test("a stage's failure says only which stage failed, whatever its message says 
     )
   assert.ok(failed instanceof Error)
   failed.message += `: ${stderrOf(thrown)}`
-  assert.equal(failureSummary(failed), `Stage "example/fetch" failed: ${process.execPath} exited with exit code 3`)
+  assert.equal(failureSummary(failed), 'Stage "example/fetch" failed: A command exited with exit code 3')
   // Another copy of the SDK (an installed library's, beside the CLI's embedded one) knows its words too.
   const copy: unknown = await import(`${new URL('../src/extractor/stage-failure.ts', import.meta.url).href}?copy`)
   const make: unknown = typeof copy === 'object' && copy !== null ? Reflect.get(copy, 'stageFailure') : undefined
@@ -423,7 +423,7 @@ test("a stage's failure says only which stage failed, whatever its message says 
   const elsewhere: unknown = Reflect.apply(make, undefined, ['example/fetch', thrown])
   assert.ok(elsewhere instanceof Error)
   elsewhere.message += `: ${stderrOf(thrown)}`
-  assert.equal(failureSummary(elsewhere), `Stage "example/fetch" failed: ${process.execPath} exited with exit code 3`)
+  assert.equal(failureSummary(elsewhere), 'Stage "example/fetch" failed: A command exited with exit code 3')
 })
 
 test('a failed child process whose details or holder cannot be read still keeps what it wrote out', () => {
@@ -440,7 +440,7 @@ test('a failed child process whose details or holder cannot be read still keeps 
       throw new Error('unreadable')
     },
   })
-  assert.equal(failureSummary(new Error(`Cannot fetch: ${said}`, {cause: thrown})), `${process.execPath} exited with exit code 3`)
+  assert.equal(failureSummary(new Error(`Cannot fetch: ${said}`, {cause: thrown})), 'A command exited with exit code 3')
   const hiding = new AggregateError([], `Cannot fetch: ${said}`, {cause: thrown})
   Object.defineProperty(hiding, 'errors', {
     get() {
@@ -448,7 +448,7 @@ test('a failed child process whose details or holder cannot be read still keeps 
     },
   })
   // Its own words are left out, whatever its errors hold; its readable cause names the process.
-  assert.equal(failureSummary(hiding), `${process.execPath} exited with exit code 3`)
+  assert.equal(failureSummary(hiding), 'A command exited with exit code 3')
   // A spawn's error holds its arguments in spawnargs, never named as the program.
   const spawned = Object.assign(new Error('spawn ENOENT'), {code: 'ENOENT', spawnargs: ['--token=s3cr3t']})
   assert.equal(failureSummary(spawned), 'A command failed')
@@ -456,9 +456,9 @@ test('a failed child process whose details or holder cannot be read still keeps 
   const revoked = Proxy.revocable([], {})
   revoked.revoke()
   const unasked = Object.assign(new Error(`Command failed: git --token=s3cr3t\n${said}`), {output: revoked.proxy, pid: 1, status: 2})
-  assert.equal(failureSummary(unasked), 'git exited with exit code 2')
+  assert.equal(failureSummary(unasked), 'A command exited with exit code 2')
   // A cause can be an array of errors.
-  assert.equal(failureSummary(new Error(`Cannot fetch: ${said}`, {cause: [thrown]})), `${process.execPath} exited with exit code 3`)
+  assert.equal(failureSummary(new Error(`Cannot fetch: ${said}`, {cause: [thrown]})), 'A command exited with exit code 3')
   // Errors that can't be read could hold one: its own words are left out.
   const unread = new AggregateError([], `Cannot fetch: ${said}`)
   Object.defineProperty(unread, 'errors', {
@@ -482,25 +482,14 @@ test('a failed child process whose details or holder cannot be read still keeps 
   assert.equal(failureSummary(many), 'The extractor failed')
 })
 
-test('a failed shell command is named by its program, never by the variables it sets or the syntax around it', () => {
-  // `exec`'s error: its command line as `cmd`.
+test('a command line is never parsed for its program', () => {
+  // Node's error can't say whether a shell ran the command, so no part of it is named (.decisions/0031).
   const executed = (cmd: string) => Object.assign(new Error(`Command failed: ${cmd}`), {cmd, code: 1, killed: false, signal: null})
-  assert.equal(failureSummary(executed('AUTH_TOKEN=s3cr3t GIT_ASKPASS=x git fetch')), 'git exited with exit code 1')
-  for (const unsafe of [
-    '(AUTH_TOKEN=s3cr3t false)',
-    '{ AUTH_TOKEN=s3cr3t; false; }',
-    '$(echo s3cr3t)',
-    'AUTH_TOKEN=s3cr3t',
-    "PASSWORD='first s3cr3t last' false",
-    'PASSWORD="first s3cr3t" false',
-    'PASSWORD=first\\ s3cr3t false',
-    'PASSWORD=$(cat key) s3cr3t',
-    'PASSWORD=first\u00a0s3cr3t\u00a0last false',
-  ]) {
-    assert.equal(failureSummary(executed(unsafe)), 'A command exited with exit code 1')
+  for (const commandLine of ['git fetch', 'AUTH_TOKEN=s3cr3t git fetch', "PASSWORD='first s3cr3t last' false"]) {
+    assert.equal(failureSummary(executed(commandLine)), 'A command exited with exit code 1')
   }
   // `execSync`'s error: its command line only in its message.
-  const ran = Object.assign(new Error('Command failed: (AUTH_TOKEN=s3cr3t false)\nsome output'), {
+  const ran = Object.assign(new Error('Command failed: git fetch --token=s3cr3t\nsome output'), {
     output: [null, '', ''],
     pid: 1,
     status: 2,

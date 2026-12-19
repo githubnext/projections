@@ -341,12 +341,13 @@ one names a file. The Rust SDK's `main` writes a failure report for every error,
 not only `fail`'s: one that isn't is reported by its own messages, where a tool
 that failed says only that it failed.
 
-**What every SDK guarantees.** An SDK's failure report for an error you didn't
-report never holds a tool's arguments, a command line or its output: once an
-error holds a failed tool, its summary says only the program and how it ended
-(`psql exited with exit code 2`, or `A command …`) and which stage failed, where
-the pipeline names it, never other messages, which could repeat the tool's text.
-The log keeps the whole error; use `fail` for your own words.
+**What every SDK guarantees**
+([0031](../../.decisions/0031-no-shell-string-parsing.md),
+[0032](../../.decisions/0032-failure-summaries-are-the-sdks-words.md)): once a
+failed tool is behind an error you didn't report, the summary is the SDK's own
+words, never what the tool was given or wrote: the program (only from the SDK's
+own tool runner, else `A command`), how it ended and which stage failed,
+followed where others read it by where the whole error is. Use `fail` for yours.
 
 A warning is something about the revision that doesn't fail the extraction, such
 as errors in files outside what it reads. It is a diagnostic like `first`,

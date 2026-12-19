@@ -28,24 +28,18 @@ code**. Everything else it uses already belongs to the examined project:
   `Microsoft.AspNetCore.App`). The helper reads them by reflection, so it pins
   no version and works with the application's own.
 
-The application loads into its own `AssemblyLoadContext`, which chooses between
-the copies of an assembly that the application (its `.deps.json` and output
-directory), its shared frameworks and the runtime the helper runs on offer by
-one rule, **higher version wins**, as the .NET host does when the application
-runs: the copy with the highest assembly version loads, and equal versions keep
-the runtime's copy, then the application's. An application whose packages are
-newer than the runtime's own assemblies, such as OpenTelemetry 1.21 bringing
-System.Diagnostics.DiagnosticSource 11 to an application on .NET 8 to 10, so
-runs with its own copies. A runtime copy that wins is shared with the helper,
-unless it depends, directly or through other runtime assemblies, on an assembly
-the application overrides (**shared unless overridden**): the runtime's
-System.Net.Http.Json then loads into the application's context too, so it binds
-the application's System.Text.Json 11 rather than the runtime's. And **an
+The application loads into its own `AssemblyLoadContext`. Of the copies of an
+assembly that the application, its shared frameworks and the helper's runtime
+offer, **higher version wins**, as when the application runs (equal versions
+keep the runtime's, then the application's), so OpenTelemetry 1.21's
+System.Diagnostics.DiagnosticSource 11 loads on .NET 8 to 10. A winning runtime
+copy is shared with the helper, unless it depends, directly or transitively, on
+one the application overrides (**shared unless overridden**): the runtime's
+System.Net.Http.Json then binds the application's System.Text.Json 11. **An
 assembly only the application provides loads from the application**, for the
-helper's own context too. Startup that reads every loaded assembly's types (as
-assembly-scanning registration does) finds the helper's referencing only the
-runtime, and sees the application as the entry assembly (.NET 8.0.8 or later),
-as the Azure Functions worker, which reads that assembly's types, expects.
+helper's context too. Startup that reads every loaded assembly's types finds the
+helper's referencing only the runtime, and sees the application as the entry
+assembly (.NET 8.0.8 or later), as the Azure Functions worker expects.
 
 When the helper fails, the error leads with its summary: the type and message of
 each exception in the failure's chain and, for an assembly that couldn't be
@@ -390,24 +384,29 @@ assemblies, including its dependency injection, from the installed framework.
 - **`api/v0`:** assembly, exported type and public/protected member entities all
   have `data.signature` strings. Roslyn supplies overload-aware documentation
   IDs, parameter/default values, generic constraints, nullability, constants,
-  visible property accessors and source attributes. The compilation replays the
-  build's compiler arguments: sources, references, defines, language version,
-  nullable context, warning options, `.editorconfig`/`.globalconfig` severities
-  and the project's source generators, so generated members are part of the API.
-  As in the compiler, a generator resolves dependencies from its own directory
-  or the build's other analyzer references (such as `Vogen.SharedTypes.dll` for
-  Vogen). Namespace/type/member identity includes the assembly's simple name,
-  not its version or file path. Nested private/internal types and
-  private/internal members are excluded. Method bodies and private setters do
-  not become signatures. Source paths and locations occur only in
-  evidence/metadata and are ignored by semantic comparison; generated sources
-  keep their generator-relative paths. Assembly renames change identity;
-  type/member renames are additions/removals, not guessed correspondence. Only
-  the selected project's assembly is exported, not every referenced assembly.
-  Analyzers and diagnostic suppressors do not run, as before. MSBuild reports
-  about 1 KB per compiler argument; through a results file that allows very
-  large projects, while SDKs before 8.0.300 report on stdout, bounded to 8 MiB
-  (roughly 5,000 source files and references), and fail explicitly beyond it.
+  visible property accessors and source attributes. Identity version 2 appends
+  the zero-based position and escaped contract type of each direct function
+  pointer parameter on a method, including its calling convention. Roslyn leaves
+  that type out of its documentation ID. The suffix applies even to single
+  overloads and excludes parameter names. It does not cover function pointers
+  nested inside other types. The compilation replays the build's compiler
+  arguments: sources, references, defines, language version, nullable context,
+  warning options, `.editorconfig`/`.globalconfig` severities and the project's
+  source generators, so generated members are part of the API. As in the
+  compiler, a generator resolves dependencies from its own directory or the
+  build's other analyzer references (such as `Vogen.SharedTypes.dll` for Vogen).
+  Namespace/type/member identity includes the assembly's simple name, not its
+  version or file path. Nested private/internal types and private/internal
+  members are excluded. Method bodies and private setters do not become
+  signatures. Source paths and locations occur only in evidence/metadata and are
+  ignored by semantic comparison; generated sources keep their
+  generator-relative paths. Assembly renames change identity; type/member
+  renames are additions/removals, not guessed correspondence. Only the selected
+  project's assembly is exported, not every referenced assembly. Analyzers and
+  diagnostic suppressors do not run, as before. MSBuild reports about 1 KB per
+  compiler argument; through a results file that allows very large projects,
+  while SDKs before 8.0.300 report on stdout, bounded to 8 MiB (roughly 5,000
+  source files and references), and fail explicitly beyond it.
 - **`architecture/v0`:** actual `ServiceDescriptor` values produce service,
   registration and implementation entities. Each descriptor retains its
   lifetime, keyed/unkeyed status and registration kind, and its order **within

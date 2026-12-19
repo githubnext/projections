@@ -36,8 +36,8 @@ pub fn main(extractor: &str, collect: impl FnOnce(&Context) -> Result<Value>) ->
     main_with(Summaries::Sdk, extractor, collect)
 }
 
-/// [`main`], its failure's summary as `summaries` says: [`Summaries::Messages`] shares the error's messages, which you
-/// then keep free of tool output and secrets.
+/// [`main`], its failure's summary as `summaries` says: [`Summaries::Messages`] designates the error's messages for
+/// output, and you then keep them free of tool output and secrets.
 pub fn main_with(summaries: Summaries, extractor: &str, collect: impl FnOnce(&Context) -> Result<Value>) -> ExitCode {
     serve_with(summaries, Context::read(extractor), collect)
 }

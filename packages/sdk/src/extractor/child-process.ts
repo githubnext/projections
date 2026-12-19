@@ -9,7 +9,7 @@ import {errorMessage, isError} from './errors.ts'
  * be told safely.
  */
 function programOf(commandLine: string): string | undefined {
-  for (const word of commandLine.split(SHELL_BLANKS).filter(word => word.length > 0)) {
+  for (const word of commandLine.split(SHELL_BLANKS).filter(each => each.length > 0)) {
     if (!ENV_ASSIGNMENT.test(word)) return PLAIN_PROGRAM.test(word) ? word : undefined
     // A quoted or escaped value can run on past this word, so the words after it can't be told from it.
     if (!PLAIN_ASSIGNMENT.test(word)) return undefined
@@ -23,7 +23,7 @@ const UNREADABLE = Symbol('unreadable')
 /** `value`'s property `key`, or `UNREADABLE` when reading it throws. */
 function property(value: object, key: string): unknown {
   try {
-    return (value as Record<string, unknown>)[key]
+    return Reflect.get(value, key)
   } catch {
     return UNREADABLE
   }
@@ -54,8 +54,8 @@ function errorLike(value: unknown): boolean | typeof UNREADABLE {
  * taken for one, and says what can be read of it. Undefined for any other value.
  */
 export function toolFailure(thrown: unknown): string | undefined {
-  if (errorLike(thrown) !== true) return undefined
-  const failed = thrown as Error
+  if (errorLike(thrown) !== true || !isError(thrown)) return undefined
+  const failed = thrown
   const [output, pid, status, cmd, spawnargs, path, code, signal] = [
     'output',
     'pid',
@@ -120,14 +120,14 @@ export function heldTool(error: unknown): {tool: unknown; complete: boolean} {
     const cause = property(at, 'cause')
     if (errors === UNREADABLE || cause === UNREADABLE) return unfinished
     try {
-      // A cause can be an array of errors too. A value that can't be asked whether it's one, a revoked proxy, holds
-      // nothing anyone can reach.
-      // Each read as far as the bound, never whole first: an iterator can be endless.
-      const [many, causes] = [list(errors), list(cause)]
-      if (many === UNREADABLE || causes === UNREADABLE) return unfinished
-      for (const held of many ? (errors as unknown[]) : []) if (!queue(held)) return unfinished
-      for (const held of causes ? (cause as unknown[]) : [cause]) {
-        if (held !== undefined && !queue(held)) return unfinished
+      // A cause can be an array of errors too. Each is read as far as the bound, never whole first: an iterator can be
+      // endless.
+      if (list(errors) === UNREADABLE || list(cause) === UNREADABLE) return unfinished
+      const held: unknown[] = Array.isArray(errors) ? errors : []
+      const causes: unknown[] = Array.isArray(cause) ? cause : [cause]
+      for (const each of held) if (!queue(each)) return unfinished
+      for (const each of causes) {
+        if (each !== undefined && !queue(each)) return unfinished
       }
     } catch {
       return unfinished

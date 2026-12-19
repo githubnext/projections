@@ -179,10 +179,10 @@ pub fn workspace(directory: &Path, command: Workspace) -> Result<()> {
             Ok(())
         }
         Workspace::Clean { json } => {
-            let removed = crate::workspaces::clean(&runner)?;
+            let crate::workspaces::Cleaned { removed, kept } = crate::workspaces::clean(&runner)?;
             if json {
                 return output(
-                    &json!({"format": "projections.workspace-clean", "version": 0, "removed": removed}),
+                    &json!({"format": "projections.workspace-clean", "version": 0, "removed": removed, "kept": kept}),
                     None,
                     1024 * 1024,
                 );
@@ -197,6 +197,9 @@ pub fn workspace(directory: &Path, command: Workspace) -> Result<()> {
                     format!(": {}", removed.join(", "))
                 }
             );
+            for kept in &kept {
+                println!("Kept {}: {}", kept.name, kept.reason);
+            }
             Ok(())
         }
     }

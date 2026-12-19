@@ -2,7 +2,7 @@
 
 # CLI workspace clean
 
-The workspaces `projections workspace clean --json` removed. The schema is published at its ID, `https://schemas.projections.githubnext.com/cli/workspace-clean/v0.json`; it is generated from TypeBox
+The workspaces `projections workspace clean --json` removed, and those it kept. The schema is published at its ID, `https://schemas.projections.githubnext.com/cli/workspace-clean/v0.json`; it is generated from TypeBox
 definitions into [`packages/schemas/schemas/cli/workspace-clean/v0.json`](../../../packages/schemas/schemas/cli/workspace-clean/v0.json).
 
 ## Document
@@ -12,5 +12,6 @@ definitions into [`packages/schemas/schemas/cli/workspace-clean/v0.json`](../../
 | `format` | `"projections.workspace-clean"` | Yes |  |
 | `version` | `0` | Yes |  |
 | `removed` | array of string | Yes | The workspaces removed; busy ones are kept. |
+| `kept` | array of object |  | The workspaces kept, each with why. |
 
 No other properties are allowed.

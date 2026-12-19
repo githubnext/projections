@@ -5,11 +5,13 @@
 //! its processes when the job is terminated or its last handle closes (so even an
 //! abnormally exiting CLI leaves nothing behind), and only then resumed, so no
 //! descendant can start outside the job. Descendants can't break away from it.
-//! While a run holds a leased workspace, each group it starts is recorded in the workspace's slot ([`Recording`]).
+//! On Unix a group the caller opts in ([`Group::record_in`]) is recorded in a leased workspace's slot while it runs, so
+//! the next lease stops it if a killed CLI left it running ([`reclaim`]).
 
+mod processes;
 mod running;
 
-pub(crate) use running::{Recording, reclaim};
+pub(crate) use running::reclaim;
 #[cfg(unix)]
 use running::{STARTING, record};
 
@@ -21,7 +23,11 @@ use anyhow::bail;
 use std::process::{Child, Command};
 use std::time::Duration;
 #[cfg(unix)]
-use std::{fs, path::PathBuf, time::Instant};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    time::Instant,
+};
 
 /// How long [`Group::drain`] keeps stopping descendants before reporting a failure.
 #[cfg_attr(not(any(unix, windows)), allow(dead_code))]
@@ -30,8 +36,7 @@ const DRAIN_BOUND: Duration = Duration::from_secs(2);
 #[cfg(unix)]
 pub(crate) struct Group {
     pid: Option<u32>,
-    /// Where the group is recorded while it runs: the slot of the workspace this thread leases, marked [`STARTING`]
-    /// until the group's record is.
+    /// Where the group is recorded while it runs, in a leased workspace's slot, marked [`STARTING`] until its record is.
     recording: Option<PathBuf>,
     /// The group's record there.
     record: Option<PathBuf>,
@@ -40,16 +45,20 @@ pub(crate) struct Group {
 #[cfg(unix)]
 impl Group {
     pub(crate) fn new() -> Result<Self> {
-        let recording = running::current();
-        if let Some(directory) = &recording {
-            crate::cache::private_directory(directory)?;
-            fs::write(directory.join(STARTING), "")?;
-        }
         Ok(Self {
             pid: None,
-            recording,
+            recording: None,
             record: None,
         })
+    }
+
+    /// Records the group, once started, in `directory`, a leased workspace's slot, until it has been reaped: marks the
+    /// slot now, before it starts.
+    pub(crate) fn record_in(&mut self, directory: &Path) -> Result<()> {
+        running::prepare(directory)?;
+        running::starting(directory)?;
+        self.recording = Some(directory.to_path_buf());
+        Ok(())
     }
 
     pub(crate) fn prepare(&self, command: &mut Command) {

@@ -279,7 +279,7 @@ impl Runner {
     /// Built-in and custom extractors share this path.
     pub fn run_extractor(&self, definition: &Value, argv: &[String], root: &Path, program: &Path) -> Result<Value> {
         let request = self.extractor_request(definition, root);
-        Ok(self.run_request_in(definition, argv, request, root, program)?.0)
+        Ok(self.run_request_in(definition, argv, request, root, program, None)?.0)
     }
 
     /// Runs an extractor placed by [`Runner::place`] with its request.
@@ -296,7 +296,9 @@ impl Runner {
         placement: &Placement,
     ) -> Result<(Value, Vec<projections_extractor_sdk::Diagnostic>)> {
         let root = placement.root.clone().unwrap_or_else(|| placement.cwd.clone());
-        self.run_request_in(definition, argv, request, &root, &placement.cwd)
+        // A leased workspace records the extractor's group, so a killed run's is stopped before the slot is reused.
+        let running = placement._lease.as_ref().map(|lease| lease.running.as_path());
+        self.run_request_in(definition, argv, request, &root, &placement.cwd, running)
     }
 
     pub(super) fn run_attempt(
@@ -304,10 +306,10 @@ impl Runner {
         definition: &Value,
         argv: &[String],
         mut request: Value,
-        root: &Path,
-        program: &Path,
+        site: Site<'_>,
         overrides: std::collections::BTreeMap<String, String>,
     ) -> Result<(Value, Vec<projections_extractor_sdk::Diagnostic>)> {
+        let Site { root, program, running } = site;
         let names: Vec<String> = definition["execution"]["environment"]
             .as_array()
             .map(|items| {
@@ -348,6 +350,7 @@ impl Runner {
             drain: usize::try_from(super::limits::MAX_OUTPUT_BYTES).unwrap_or(usize::MAX),
             log: log.as_deref(),
             memory: memory.as_ref().map(|(ceiling, source)| (*ceiling, source.as_str())),
+            running,
         };
         let output = if let Some((engine, image)) = &self.isolation {
             self.run_container(
@@ -586,6 +589,15 @@ fn record_generations(store: &crate::generation_store::GenerationStore, placemen
         document = artifact::validate_extraction(&document)?;
     }
     Ok(document)
+}
+
+/// Where an extractor runs: on the examined revision `root`, in its definition's project `program`, its process group
+/// recorded in `running` while it runs when a leased workspace holds the revision.
+#[derive(Clone, Copy)]
+pub(super) struct Site<'a> {
+    pub(super) root: &'a Path,
+    pub(super) program: &'a Path,
+    pub(super) running: Option<&'a Path>,
 }
 
 #[cfg(test)]

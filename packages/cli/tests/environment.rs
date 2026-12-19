@@ -821,7 +821,7 @@ fn a_toolchain_on_another_commit_runs_in_a_prepared_reused_worktree() {
     assert_eq!(listed[0]["strategy"], "worktree");
     assert_eq!(listed[0]["prepared"][0]["status"], "succeeded");
     // Cleaning removes it and its Git worktree registration.
-    assert_eq!(projections_cli::workspaces::clean(&runner).unwrap(), ["worktree-0"]);
+    assert_eq!(projections_cli::workspaces::clean(&runner).unwrap().removed, ["worktree-0"]);
     assert!(!root.exists());
     assert!(!git(repository.path(), &["worktree", "list"]).contains("worktree-0"));
 }
@@ -958,8 +958,37 @@ fn concurrent_runs_never_share_a_workspace() {
     assert!(third.root.to_string_lossy().contains("worktree-0"));
     let listed = projections_cli::workspaces::list(&runner).unwrap();
     assert!(listed.iter().all(|workspace| workspace["busy"] == true));
-    // A busy workspace is never removed.
-    assert!(projections_cli::workspaces::clean(&runner).unwrap().is_empty());
+    // A busy workspace is never removed, and clean says why.
+    let cleaned = projections_cli::workspaces::clean(&runner).unwrap();
+    assert!(cleaned.removed.is_empty());
+    assert_eq!(cleaned.kept.len(), 2, "{cleaned:?}");
+    assert!(cleaned.kept.iter().all(|kept| kept.reason.contains("using")), "{cleaned:?}");
+}
+
+#[test]
+fn clean_keeps_a_workspace_whose_recorded_extractor_it_cant_confirm_and_says_why() {
+    use std::os::unix::{fs::PermissionsExt, process::CommandExt};
+    let repository = Repository::new(INSTALL, true);
+    let head = git(repository.path(), &["rev-parse", "HEAD"]);
+    let runner = repository.runner(true);
+    let lease = projections_cli::workspaces::lease(&runner, &head, Strategy::Worktree, None).unwrap();
+    let running = lease.running.clone();
+    drop(lease);
+    // A live group recorded without its leader's start: it can't be confirmed as a killed run's extractor.
+    let mut other = Command::new("sleep").arg("30").process_group(0).spawn().unwrap();
+    fs::create_dir(&running).unwrap();
+    fs::set_permissions(&running, fs::Permissions::from_mode(0o700)).unwrap();
+    fs::write(running.join(other.id().to_string()), "").unwrap();
+    let cleaned = projections_cli::workspaces::clean(&runner).unwrap();
+    let untouched = other.try_wait().unwrap().is_none();
+    other.kill().unwrap();
+    other.wait().unwrap();
+    assert!(untouched);
+    assert!(cleaned.removed.is_empty(), "{cleaned:?}");
+    assert_eq!(cleaned.kept.len(), 1, "{cleaned:?}");
+    assert_eq!(cleaned.kept[0].name, "worktree-0");
+    assert!(cleaned.kept[0].reason.contains("can't confirm"), "{cleaned:?}");
+    assert!(running.exists());
 }
 
 /// A CLI killed with SIGKILL releases its workspace, but its extractor's process group keeps running: the next run

@@ -1047,7 +1047,16 @@ fn a_built_ins_program_runs_on_the_repositorys_dotnet_with_the_helper_this_proje
         .join("helpers/dotnet-programs")
         .join("Projections.Program.dll");
     // The program builds and runs the helper itself: here it is the only command.
-    assert_eq!(runs, [[FAKE_DOTNET.to_owned(), program.to_string_lossy().into_owned()]]);
+    assert_eq!(
+        runs,
+        [[
+            FAKE_DOTNET.to_owned(),
+            "exec".to_owned(),
+            "--roll-forward".to_owned(),
+            "Major".to_owned(),
+            program.to_string_lossy().into_owned()
+        ]]
+    );
     let helper = fixture.0.join("collectors").join("helpers/dotnet").join(HELPER);
     assert_eq!(fake.environments()[0][HELPER_VARIABLE], helper.to_string_lossy());
 }
@@ -1125,6 +1134,16 @@ fn a_revision_without_the_project_needs_no_program() {
     .unwrap();
     assert_eq!(extraction["entities"], json!([]));
     assert!(fake.runs().is_empty());
+    // Its inputs are checked all the same.
+    let definition =
+        json!({"id":"api","extractor":"dotnet-public-api", "inputs":{"project":"Missing.csproj","configuration":42,"dotnet":FAKE_DOTNET}});
+    let error = program(
+        &fake.context(&fixture.0.join("repository"), definition),
+        &CONTRACT,
+        "Projections.Program.dll",
+    )
+    .unwrap_err();
+    assert!(format!("{error:#}").contains("configuration"), "{error:#}");
 }
 
 #[test]

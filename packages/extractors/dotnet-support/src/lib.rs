@@ -313,6 +313,10 @@ pub const PROGRAM_RUNTIME: u32 = 10;
 /// `GitHubNext.Projections.Extractors.Dotnet`): the one this Projections ships.
 const HELPER_VARIABLE: &str = "PROJECTIONS_DOTNET_HELPER";
 
+/// How the programs roll forward, whatever `DOTNET_ROLL_FORWARD` says: to the newest installed major, from
+/// [`PROGRAM_RUNTIME`], as their `RollForward` property says too.
+const PROGRAM_ROLL_FORWARD: &str = "Major";
+
 /// What starts the line an extractor process writes its error on, when it reports no failure: the last line of stderr.
 const PROGRAM_ERROR: &str = "error: ";
 
@@ -329,6 +333,7 @@ pub fn program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Valu
     }
     cx.require_trust()?;
     let executable = Dotnet::executable(cx)?;
+    input(cx.definition(), "configuration", Some("Release"))?;
     // A revision without the project or assembly the inputs name describes nothing, on any machine: the program, and
     // the .NET it runs on, aren't needed for it.
     if absent_subject(cx, contract)? {
@@ -348,7 +353,15 @@ pub fn program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Valu
         environment.insert("DOTNET_ROOT".into(), root.to_string_lossy().into_owned());
     }
     let request = serde_json::to_string(cx.request())?;
-    let argv = [executable.clone(), program.to_string_lossy().into_owned()];
+    // The program's own host policy: the granted DOTNET_ROLL_FORWARD is for the helper and the application, which run
+    // on the .NET the repository selects, while the program runs on .NET [`PROGRAM_RUNTIME`] or any later major.
+    let argv = [
+        executable.clone(),
+        "exec".to_owned(),
+        "--roll-forward".to_owned(),
+        PROGRAM_ROLL_FORWARD.to_owned(),
+        program.to_string_lossy().into_owned(),
+    ];
     let output = cx
         .run(cx.root(), &argv, Some(&request), &environment)
         .map_err(|error| program_failure(cx, contract.id, &executable, error))?;

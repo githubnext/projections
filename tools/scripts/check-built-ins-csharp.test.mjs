@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {check} from './check-built-ins.mjs'
 import {csharpCode, csharpMethods, csharpUsings} from './check-built-ins/csharp.mjs'
+import {referenceProblems} from './check-built-ins/dotnet-references.mjs'
 
 /** An in-memory repository of `files` (path to text). */
 function repository(files) {
@@ -253,4 +254,71 @@ test('an alias of the library or of its composition type names the composition',
       problem.includes('has no test case that uses'),
     ),
   )
+})
+
+test("an interpolation hole's code is evidence, and a string inside one isn't", () => {
+  const extend = use =>
+    `using GitHubNext.Projections.Extractors.Shop;\n\nnamespace Shop.Tests;\n\npublic class T\n{\n    [Fact]\n    public void A() => Assert.Equal("0", ${use});\n}\n`
+  assert.deepEqual(run({[`${tests}/ExtendTests.cs`]: extend('$"{Shop.Defaults}"')}), [])
+  assert.deepEqual(run({[`${tests}/ExtendTests.cs`]: extend('$$"""{{Shop.Defaults}}"""')}), [])
+  for (const text of ['$"{ "Shop.Defaults" }"', '$"{{Shop.Defaults}}"', '@$"a""{ @"Shop.Defaults" }"']) {
+    assert.ok(
+      run({[`${tests}/ExtendTests.cs`]: extend(text)}).some(problem => problem.includes('has no test case that uses')),
+      text,
+    )
+  }
+})
+
+test('a local, a parameter or a type of the test that shadows the composition is no evidence', () => {
+  const extend = (body, more = '') =>
+    `using GitHubNext.Projections.Extractors.Shop;\n\nnamespace Shop.Tests;\n\npublic class T\n{\n    [Fact]\n    public void A()\n    {\n${body}\n    }\n${more}}\n`
+  const shadowed = [
+    extend('        var Shop = new FakeShop();\n        Assert.Equal(0, Shop.Defaults);'),
+    extend('        Assert.Equal(0, Read(new FakeShop()));', '\n    private static int Read(FakeShop Shop) => Shop.Defaults;\n'),
+    extend('        Assert.Equal(0, Shop.Defaults);', '\n    private static class Shop { public static int Defaults => 0; }\n'),
+  ]
+  for (const source of shadowed) {
+    assert.ok(
+      run({[`${tests}/ExtendTests.cs`]: source}).some(problem => problem.includes('has no test case that uses')),
+      source,
+    )
+  }
+  // Qualified, the library's own type is evidence whatever the test declares.
+  assert.deepEqual(
+    run({
+      [`${tests}/ExtendTests.cs`]: extend(
+        '        var Shop = 1;\n        Assert.Equal(0, GitHubNext.Projections.Extractors.Shop.Shop.Defaults);',
+      ),
+    }),
+    [],
+  )
+})
+
+test("an entry's project references read MSBuild's backslashes, and an assembly reference is refused", () => {
+  const program = reference =>
+    `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n  </PropertyGroup>\n  <ItemGroup>\n    ${reference}\n  </ItemGroup>\n</Project>\n`
+  const shop =
+    '<ProjectReference Include="..\\..\\GitHubNext.Projections.Extractors.Shop\\GitHubNext.Projections.Extractors.Shop.csproj" />'
+  assert.deepEqual(run({[`${sdk}/cmd/shop/Shop.Program.csproj`]: program(shop)}), [])
+  const unclosed = `${shop}\n    <Reference Include="Private"><HintPath>../private/Private.dll</HintPath></Reference>\n    <!-- unclosed`
+  assert.ok(
+    run({[`${sdk}/cmd/shop/Shop.Program.csproj`]: program(unclosed)}).some(problem =>
+      problem.includes('references the assembly Private directly'),
+    ),
+  )
+})
+
+test('the evaluated check refuses assembly references and sources other than the entry', () => {
+  const root = '/repo'
+  const evaluate = () => ({
+    Reference: [{Identity: 'Private'}, {Identity: 'System', IsImplicitlyDefined: 'true'}],
+    Compile: [{FullPath: `/repo/${sdk}/cmd/shop/Program.cs`}, {FullPath: '/repo/shared/Helpers.cs'}],
+  })
+  const problems = referenceProblems(root, `${sdk}/cmd/shop/Shop.Program.csproj`, new Set([library]), evaluate, [
+    `${sdk}/cmd/shop/Program.cs`,
+  ])
+  assert.deepEqual(problems, [
+    `${sdk}/cmd/shop/Shop.Program.csproj references the assembly Private directly once MSBuild evaluates it: an entry composes its library alone`,
+    `${sdk}/cmd/shop/Shop.Program.csproj compiles shared/Helpers.cs once MSBuild evaluates it, which isn't its entry: private code of the entry`,
+  ])
 })

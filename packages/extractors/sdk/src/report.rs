@@ -166,6 +166,8 @@ impl Failed {
 
     /// The failure `error` reports: the [`Failed`] in its chain, else one whose summary is the chain's own messages,
     /// where a tool that failed ([`crate::Failure`]) says only that it failed, not what it wrote, which stays on stderr.
+    /// So no message that could repeat what it wrote is kept: one that repeats the next's after `: ` says only its own
+    /// words, and one holding a line of a failed tool's message or output is left out.
     pub fn of(error: &anyhow::Error) -> Self {
         // A failure added as context is found by the error, not by its chain.
         if let Some(failed) = error
@@ -174,13 +176,16 @@ impl Failed {
         {
             return failed.clone();
         }
+        let written = tool_lines(error);
+        let causes: Vec<_> = error.chain().collect();
         let mut parts: Vec<String> = vec![];
-        for cause in error.chain() {
+        for (index, cause) in causes.iter().enumerate() {
             let part = match cause.downcast_ref::<crate::Failure>() {
                 Some(failure) => failure.message.clone(),
-                None => cause.to_string(),
+                None => own_words(cause.to_string(), causes.get(index + 1).map(ToString::to_string)),
             };
-            if !part.is_empty() && !parts.contains(&part) {
+            let repeats = !cause.is::<crate::Failure>() && written.iter().any(|line| part.contains(line.as_str()));
+            if !part.is_empty() && !repeats && !parts.contains(&part) {
                 parts.push(part);
             }
             if cause.is::<crate::Failure>() {
@@ -196,6 +201,43 @@ impl Failed {
             }),
             first: None,
         }
+    }
+}
+
+/// Each line, trimmed and not empty, of every failed tool's message (with what it said) and output in `error`'s chain.
+fn tool_lines(error: &anyhow::Error) -> Vec<String> {
+    error
+        .chain()
+        .filter_map(|cause| cause.downcast_ref::<crate::Failure>())
+        .flat_map(|failure| {
+            [
+                failure.to_string(),
+                String::from_utf8_lossy(&failure.stderr).into_owned(),
+                String::from_utf8_lossy(&failure.stdout).into_owned(),
+            ]
+        })
+        .flat_map(|text| {
+            text.lines()
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// `message` without the next message in the chain, `next`, when it repeats it, alone or after `: `: the chain says it
+/// next.
+fn own_words(message: String, next: Option<String>) -> String {
+    let Some(said) = next.map(|said| said.trim().to_owned()).filter(|said| !said.is_empty()) else {
+        return message;
+    };
+    if message.trim() == said {
+        return String::new();
+    }
+    match message.trim_end().strip_suffix(&format!(": {said}")) {
+        Some(own) => own.trim_end().to_owned(),
+        None => message,
     }
 }
 

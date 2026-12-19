@@ -236,22 +236,9 @@ const MAX_SUMMARY_CHARS = 1e3
  * password.
  */
 const WHITE_SPACE = /\p{White_Space}/u
-// src/extractor/failure.ts
+// src/extractor/errors.ts
 /** Whether `thrown` is an error, made in this realm or another, such as a `node:vm` context's. */
 const isError = thrown => isNativeError(thrown) || thrown instanceof Error
-/**
- * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
- * the Rust SDK cuts a summary, so a failure report stays well inside the runner's bound. A cut inside a word keeps none
- * of that word: a URL cut before its `@host` would keep credentials no redaction can recognise. A word ends where the
- * runner's redaction ends a URL ({@link WHITE_SPACE}).
- */
-function bounded(text) {
-  const characters = Array.from(text)
-  if (characters.length <= 1e3) return text
-  let end = MAX_SUMMARY_CHARS
-  while (end > 0 && !WHITE_SPACE.test(characters[end] ?? ' ')) end--
-  return `${characters.slice(0, end).join('').trimEnd()}…`
-}
 /** An error's message, when it's a string: one built by hand can hold anything, or a getter that throws. */
 function errorMessage(error) {
   try {
@@ -261,30 +248,7 @@ function errorMessage(error) {
     return ''
   }
 }
-/** An error's cause, or none when it can't be read: the chain ends there. */
-function causeOf(thrown) {
-  try {
-    return isError(thrown) ? thrown.cause : void 0
-  } catch {
-    return
-  }
-}
-/**
- * What a thrown value says: an error's message, a string itself, a number or the like as written, anything else as JSON;
- * nothing for a value that can't be read, such as a revoked proxy or a function whose `toString()` throws, so the
- * messages before it still make the summary.
- */
-function messageOf(thrown) {
-  try {
-    if (isError(thrown)) return errorMessage(thrown)
-    if (typeof thrown === 'string') return thrown
-    if (typeof thrown === 'number' || typeof thrown === 'boolean' || typeof thrown === 'bigint') return `${thrown}`
-    if (typeof thrown === 'symbol' || typeof thrown === 'function') return String(thrown)
-    return JSON.stringify(thrown) ?? ''
-  } catch {
-    return ''
-  }
-}
+// src/extractor/child-process.ts
 /**
  * The program a command line runs: its first word past any plain `NAME=value` it sets first (`PLAIN_ASSIGNMENT`), and
  * only a plain name or path (`PLAIN_PROGRAM`), since shell syntax around it can hold a token. Undefined when that can't
@@ -329,11 +293,120 @@ function toolFailure(thrown) {
   }
 }
 /**
+ * The errors an error holds: an `AggregateError`'s `errors`, then its `cause`; none when they can't be read, which
+ * nothing can find behind.
+ */
+function heldBy(thrown) {
+  try {
+    if (!isError(thrown)) return []
+    const errors = thrown.errors
+    return [...(Array.isArray(errors) ? errors : []), ...(thrown.cause === void 0 ? [] : [thrown.cause])]
+  } catch {
+    return []
+  }
+}
+/** `value`, a child process's output or command line, as text: a string, bytes decoded, or a list's items each. */
+function textOf(value) {
+  if (typeof value === 'string') return [value]
+  if (ArrayBuffer.isView(value)) return [new TextDecoder().decode(value)]
+  if (Array.isArray(value)) return value.flatMap(textOf)
+  return []
+}
+/**
+ * Each line, trimmed and not empty, of what a failed child process `error` holds was given or wrote (its message, its
+ * command line and its output), through causes and an `AggregateError`'s errors; and whether every one found was read
+ * whole, within `MAX_FAILURE_ERRORS` errors.
+ */
+function toolLines(error) {
+  const lines = /* @__PURE__ */ new Set()
+  const seen = /* @__PURE__ */ new Set()
+  const pending = [error]
+  while (pending.length > 0) {
+    const at = pending.shift()
+    if (at === void 0 || at === null || seen.has(at)) continue
+    seen.add(at)
+    if (seen.size > 256)
+      return {
+        lines,
+        complete: false,
+      }
+    try {
+      if (toolFailure(at) !== void 0) {
+        const failed = at
+        const texts = [
+          errorMessage(failed),
+          ...['cmd', 'spawnargs', 'path', 'stdout', 'stderr', 'output'].flatMap(key => textOf(failed[key])),
+        ]
+        for (const line of texts.flatMap(text => text.split('\n'))) if (line.trim()) lines.add(line.trim())
+      }
+    } catch {
+      return {
+        lines,
+        complete: false,
+      }
+    }
+    pending.push(...heldBy(at))
+  }
+  return {
+    lines,
+    complete: true,
+  }
+}
+// src/extractor/failure.ts
+/**
+ * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
+ * the Rust SDK cuts a summary, so a failure report stays well inside the runner's bound. A cut inside a word keeps none
+ * of that word: a URL cut before its `@host` would keep credentials no redaction can recognise. A word ends where the
+ * runner's redaction ends a URL ({@link WHITE_SPACE}).
+ */
+function bounded(text) {
+  const characters = Array.from(text)
+  if (characters.length <= 1e3) return text
+  let end = MAX_SUMMARY_CHARS
+  while (end > 0 && !WHITE_SPACE.test(characters[end] ?? ' ')) end--
+  return `${characters.slice(0, end).join('').trimEnd()}…`
+}
+/** An error's cause, or none when it can't be read: the chain ends there. */
+function causeOf(thrown) {
+  try {
+    return isError(thrown) ? thrown.cause : void 0
+  } catch {
+    return
+  }
+}
+/**
+ * What a thrown value says: an error's message, a string itself, a number or the like as written, anything else as JSON;
+ * nothing for a value that can't be read, such as a revoked proxy or a function whose `toString()` throws, so the
+ * messages before it still make the summary.
+ */
+function messageOf(thrown) {
+  try {
+    if (isError(thrown)) return errorMessage(thrown)
+    if (typeof thrown === 'string') return thrown
+    if (typeof thrown === 'number' || typeof thrown === 'boolean' || typeof thrown === 'bigint') return `${thrown}`
+    if (typeof thrown === 'symbol' || typeof thrown === 'function') return String(thrown)
+    return JSON.stringify(thrown) ?? ''
+  } catch {
+    return ''
+  }
+}
+/** `message` without its cause's message when it repeats it, alone or after `: `: the chain says it next. */
+function ownWords(message, cause) {
+  const said = cause === void 0 || cause === null ? '' : messageOf(cause).trim()
+  if (!said) return message
+  if (message === said) return ''
+  return message.endsWith(`: ${said}`) ? message.slice(0, -`: ${said}`.length).trimEnd() : message
+}
+/**
  * A failure's summary: the error's message, then each of its causes' (`cause`), outermost first and joined with `: `,
  * as the Rust SDK joins an error's chain, cut as `bounded` cuts it; the shared words when they say nothing. A child
- * process's failure says only its program and how it ended (`toolFailure`), and ends the chain there.
+ * process's failure says only its program and how it ended (`toolFailure`), and ends the chain there. So no message
+ * that could repeat what it was given or wrote is kept: an error that repeats its cause's message after `: ` says only
+ * its own words, and one that holds a line of what a failed child process it holds was given or wrote is left out, as
+ * is every message when the failed child processes can't all be found.
  */
 function failureSummary(error) {
+  const {lines, complete} = toolLines(error)
   const parts = []
   let at = error
   for (let depth = 0; at !== void 0 && at !== null && depth < 16; depth++) {
@@ -342,9 +415,10 @@ function failureSummary(error) {
       if (!parts.includes(tool)) parts.push(tool)
       break
     }
-    const message = messageOf(at).trim()
-    if (message && !parts.includes(message)) parts.push(message)
-    at = causeOf(at)
+    const cause = causeOf(at)
+    const message = ownWords(messageOf(at).trim(), cause)
+    if (complete && ![...lines].some(line => message.includes(line)) && message && !parts.includes(message)) parts.push(message)
+    at = cause
   }
   return parts.length ? bounded(parts.join(': ')) : say('extractorFailed')
 }

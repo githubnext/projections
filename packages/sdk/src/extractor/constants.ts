@@ -9,6 +9,11 @@ export const HEX_RADIX = 16
 export const FIRST_NON_ASCII = 0x80
 /** How many errors deep a failure's summary follows an error's `cause`: a cycle ends there. */
 export const MAX_FAILURE_CAUSES = 16
+/**
+ * How many errors, through causes and an `AggregateError`'s, a failure's summary searches for failed child processes
+ * whose text it must not repeat.
+ */
+export const MAX_FAILURE_ERRORS = 256
 /** How long a write to a full pipe first waits before it tries again, in milliseconds; it doubles each time. */
 export const FULL_PIPE_FIRST_WAIT_MS = 1
 /** The longest a write to a full pipe waits before it tries again, in milliseconds. */

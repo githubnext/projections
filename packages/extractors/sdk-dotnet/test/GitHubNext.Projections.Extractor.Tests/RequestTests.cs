@@ -202,6 +202,16 @@ public class RequestTests
     }
 
     [Fact]
+    public void AnAggregateHoldingAStagesFailedToolSaysWhichStageFailed()
+    {
+        var failed = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("Authorization: Bearer s3cr3t\n"));
+
+        Assert.Equal(
+            "The stage `restore` failed: dotnet exited with exit code 1",
+            Extractor.Summary(new AggregateException(new StageFailedException("restore", failed))));
+    }
+
+    [Fact]
     public void AWrapperThatRepeatsItsInnerMessageSaysItOnce()
     {
         Assert.Equal("The stage `read` failed: boom", Extractor.Summary(new StageFailedException("read", new InvalidOperationException("boom"))));

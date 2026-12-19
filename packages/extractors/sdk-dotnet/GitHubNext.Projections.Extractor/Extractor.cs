@@ -119,7 +119,8 @@ public static class Extractor
                 break;
             }
 
-            if (at is AggregateException)
+            // Said, its message holds each of its exceptions'; held back, the chain goes on to a stage within it.
+            if (at is AggregateException && !guarded)
             {
                 break;
             }

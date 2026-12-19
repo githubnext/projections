@@ -159,6 +159,13 @@ export function useKeptView(
     // A switch taken back before it landed (`useLaidOutScope`) lands nowhere: what it noted is the next one's to note.
     if (!switching && landed.current === laidScope) before.current = undefined
   }, [switching, laidScope, canvas, cards, painted])
+  // While the new scope is laid out, what is drawn may still be moving (the last switch's move steps on, switched back
+  // mid-move): what is noted follows each frame drawn, so the landing starts from the frame the return move starts from.
+  useLayoutEffect(() => {
+    if (switching && before.current && canvas.current) {
+      before.current = {cards: cardBoxes(canvas.current, cards), canvas: canvas.current.getBoundingClientRect()}
+    }
+  })
   // While the old layout is drawn as the new one is laid out, the person may pan: what is noted follows, so the landing
   // keeps the card where they moved it rather than where it was as the switch began.
   useEffect(() => {

@@ -19,6 +19,8 @@ const pan = 60
  * Further, it was drawn somewhere else in between, as at rest before moving back.
  */
 const backtrack = 2
+/** How far some card or arrow is drawn from where it rests, CSS px, for a recording to hold a move rather than a still. */
+const movedPx = 20
 /**
  * How many times slower the CPU runs while the person switches back: slow enough that the switch back lands inside a
  * step of the move under way, as on a busy machine, where a move that kept stepping drew the new view at rest between
@@ -115,8 +117,11 @@ test('switching back before a scope switch lands moves the workflow back, nothin
   const stage = await open(page)
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Emulation.setCPUThrottlingRate', {rate: slowCpu})
+  const resting = await cards(page)
   await stage.measure('motionStart')
   await stage.filter(all)
+  // Under way: All laid out and its move drawing the cards somewhere new, so the switch back interrupts a move.
+  await expect.poll(() => cards(page), {intervals: [16]}).not.toBe(resting)
   await expect(scroll(page)).not.toHaveAttribute('aria-busy', 'true')
   await stage.filter(changes)
   await expect(scroll(page)).not.toHaveAttribute('aria-busy', 'true')
@@ -135,6 +140,15 @@ test('switching back before a scope switch lands moves the workflow back, nothin
     if (back) turned.push(`${item} at ${Math.round(back.ms)} ms`)
   }
   expect(turned, 'moved away from where it rests after heading there').toEqual([])
+  const farthest = Math.max(
+    ...Object.entries(frames.at(-1)?.items ?? {}).flatMap(([item, [restX, restY]]) =>
+      frames.flatMap(frame => {
+        const at = frame.items[item]
+        return at ? [Math.hypot(at[0] - restX, at[1] - restY)] : []
+      }),
+    ),
+  )
+  expect(farthest, 'the recording holds a move, out and back').toBeGreaterThan(movedPx)
 })
 
 test("while a new scope is laid out, the old scope's cards stay drawn", async ({page}, info) => {

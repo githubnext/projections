@@ -17,5 +17,12 @@ const commandStopped = "A command was stopped by a signal"
 // commandFailed is the summary of an error holding a program that never started.
 const commandFailed = "A command failed"
 
-// startOp is the operation of the [io/fs.PathError] os/exec gives for a program it couldn't start.
-const startOp = "fork/exec"
+// fileOrCommandFailed is the summary of an error naming a path, which may be a command, before the operating system's
+// words for what went wrong.
+const fileOrCommandFailed = "A file or command failed"
+
+// operationCancelled is the summary of an error holding a cancelled context, a command's among them.
+const operationCancelled = "A command or operation was cancelled"
+
+// operationTimedOut is the summary of an error holding a context past its deadline, a command's among them.
+const operationTimedOut = "A command or operation timed out"

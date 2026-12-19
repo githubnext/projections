@@ -1,12 +1,15 @@
 package extractor
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"os/exec"
 	"strings"
+	"syscall"
 	"unicode"
 )
 
@@ -93,18 +96,31 @@ func isFailed(err error) bool {
 	return ok && failed != nil
 }
 
-// isProgram is whether err is a program's failure, as os/exec reports it: one that exited ([exec.ExitError]), or one
-// that never started ([exec.Error], or the [fs.PathError] starting it gave), whose message repeats its command.
-func isProgram(err error) bool {
-	switch program := err.(type) {
+// mayRepeat is whether err is an error that names, or ends, a program in a way whose message, or a wrapper's, may
+// repeat what the program was given or wrote: one that exited ([exec.ExitError]), never started ([exec.Error]), was
+// stopped waiting for its output ([exec.ErrWaitDelay]) or cancelled or out of time ([context.Canceled],
+// [context.DeadlineExceeded]), or an error naming a path ([fs.PathError]), which may be a command: os/exec gives one for
+// a program it couldn't start, or the working directory it couldn't start it in.
+func mayRepeat(err error) bool {
+	switch named := err.(type) {
 	case *exec.ExitError:
-		return program != nil
+		return named != nil
 	case *exec.Error:
-		return program != nil
+		return named != nil
 	case *fs.PathError:
-		return program != nil && program.Op == startOp
+		return named != nil
 	}
-	return false
+	return err == exec.ErrWaitDelay || err == context.Canceled || err == context.DeadlineExceeded
+}
+
+// pathFailed is the summary of an error naming a path: the operating system's words for what went wrong, never the
+// path, which may be a command.
+func pathFailed(named *fs.PathError) string {
+	var errno syscall.Errno
+	if errors.As(named.Err, &errno) {
+		return fileOrCommandFailed + ": " + errno.Error()
+	}
+	return fileOrCommandFailed
 }
 
 // failedOf is the failure err reports: the [Failed] it wraps; else, for an error holding a program that failed
@@ -121,14 +137,23 @@ func failedOf(err error) (failed *Failed) {
 	if found != nil {
 		return found.(*Failed)
 	}
-	program, searched := held(err, isProgram)
-	if exited, ok := program.(*exec.ExitError); ok {
-		if code := exited.ExitCode(); code >= 0 {
+	program, searched := held(err, mayRepeat)
+	switch ended := program.(type) {
+	case *exec.ExitError:
+		if code := ended.ExitCode(); code >= 0 {
 			return &Failed{Summary: fmt.Sprintf(commandExited, code)}
 		}
 		return &Failed{Summary: commandStopped}
+	case *fs.PathError:
+		return &Failed{Summary: pathFailed(ended)}
 	}
-	if program != nil {
+	switch program {
+	case nil:
+	case context.Canceled:
+		return &Failed{Summary: operationCancelled}
+	case context.DeadlineExceeded:
+		return &Failed{Summary: operationTimedOut}
+	default:
 		return &Failed{Summary: commandFailed}
 	}
 	// A failed program may be held past what was searched: any message could repeat what it was given or wrote.

@@ -2,6 +2,7 @@ package extractor
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -390,7 +391,7 @@ func TestAnErrorHoldingAFailedProgramSaysOnlyHowItExited(t *testing.T) {
 	}
 }
 
-// A program that never started says only that a command failed: exec's error repeats the command it was given.
+// A program that never started says only that a command, or a file, failed: exec's error repeats the command it was given.
 func TestAProgramThatNeverStartedSaysOnlyThatACommandFailed(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "TOKEN=s3cr3t-missing tool")
 	for _, command := range []*exec.Cmd{exec.Command("TOKEN=s3cr3t-missing missing-tool"), exec.Command(missing)} {
@@ -398,7 +399,37 @@ func TestAProgramThatNeverStartedSaysOnlyThatACommandFailed(t *testing.T) {
 		if err == nil {
 			t.Fatalf("%v started", command.Args)
 		}
-		if failed := failedOf(fmt.Errorf("Cannot fetch: %w", err)); failed.Summary != "A command failed" {
+		failed := failedOf(fmt.Errorf("Cannot fetch: %w", err))
+		if strings.Contains(failed.Summary, "s3cr3t") || (failed.Summary != commandFailed && !strings.HasPrefix(failed.Summary, fileOrCommandFailed)) {
+			t.Errorf("reported %q for %v", failed.Summary, err)
+		}
+	}
+}
+
+// A program that waited too long for its output, or a command or operation cancelled or out of time, says only that:
+// a wrapper could quote what it wrote.
+func TestAProgramThatEndedWithoutAnExitStatusSaysOnlyHowItEnded(t *testing.T) {
+	for err, want := range map[error]string{
+		exec.ErrWaitDelay:        commandFailed,
+		context.Canceled:         operationCancelled,
+		context.DeadlineExceeded: operationTimedOut,
+	} {
+		if failed := failedOf(fmt.Errorf("Cannot fetch: Authorization: Bearer s3cr3t-ended: %w", err)); failed.Summary != want {
+			t.Errorf("reported %q for %v", failed.Summary, err)
+		}
+	}
+}
+
+// A path an error names may be a command, the working directory a program couldn't start in among them: it says only
+// the operating system's words for what went wrong.
+func TestAnErrorNamingAPathSaysOnlyWhatWentWrong(t *testing.T) {
+	command := exec.Command("sh", "-c", "exit 0")
+	command.Dir = filepath.Join(t.TempDir(), "TOKEN=s3cr3t-directory")
+	started := command.Run()
+	_, opened := os.Open(filepath.Join(t.TempDir(), "s3cr3t-file"))
+	for _, err := range []error{started, opened} {
+		failed := failedOf(fmt.Errorf("Cannot fetch: %w", err))
+		if !strings.HasPrefix(failed.Summary, fileOrCommandFailed+": ") || strings.Contains(failed.Summary, "s3cr3t") {
 			t.Errorf("reported %q for %v", failed.Summary, err)
 		}
 	}

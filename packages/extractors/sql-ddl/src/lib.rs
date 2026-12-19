@@ -249,12 +249,15 @@ impl<'c> Database<'c> {
         if unknown.is_empty() {
             return Ok(());
         }
+        // Each type once, in the order its first column comes, with its columns.
+        let mut at: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
         let mut by_type: Vec<(&str, Vec<&types::Unknown>)> = Vec::new();
         for column in &unknown {
-            match by_type.iter_mut().find(|(name, _)| *name == column.type_name) {
-                Some((_, columns)) => columns.push(column),
-                None => by_type.push((&column.type_name, vec![column])),
-            }
+            let slot = *at.entry(&column.type_name).or_insert_with(|| {
+                by_type.push((&column.type_name, Vec::new()));
+                by_type.len() - 1
+            });
+            by_type[slot].1.push(column);
         }
         for (name, columns) in by_type.iter().take(MAX_DIAGNOSTICS) {
             let first = columns[0];

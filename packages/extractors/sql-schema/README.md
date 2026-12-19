@@ -154,10 +154,11 @@ schemas:
 - Only a type the parser keeps by name is checked; a schema-qualified or quoted
   name is taken as declared elsewhere.
 - Declared types are those any file's text creates (`CREATE TYPE`,
-  `CREATE DOMAIN`, in a `DO` block too), enums, tables and views, the column
-  types of widely used PostgreSQL extensions (`citext`, `hstore`, `ltree`,
-  PostGIS, pgvector and others) whether or not the files create them, and
-  `inputs.types`.
+  `CREATE DOMAIN`, in a `DO` block or a string of dynamic SQL too) or renames to
+  (`ALTER TYPE ... RENAME TO`), a range type's multirange type, enums, tables
+  and views, the column types of widely used PostgreSQL extensions (`citext`,
+  `hstore`, `ltree`, PostGIS, pgvector and others) whether or not the files
+  create them, and `inputs.types`.
 - A file that creates a PostgreSQL extension whose types it doesn't know turns
   the check off.
 

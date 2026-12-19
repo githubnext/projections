@@ -46,8 +46,10 @@ pub struct Unknown {
 /// What the files' text declares, wherever it is (a `DO` block's or a function's body included), lower-cased and
 /// without their schema, with or without `OR REPLACE` and `IF NOT EXISTS`: the types `CREATE TYPE` and `CREATE DOMAIN`
 /// name, the tables and views `CREATE TABLE` and `CREATE VIEW` name (PostgreSQL's row types, also of tables the
-/// extraction leaves out), and the extensions `CREATE EXTENSION` names. Comments are passed over. A string literal's
-/// text is read for types, as dynamic SQL (`EXECUTE 'CREATE TYPE ...'`) may create one, but not for extensions.
+/// extraction leaves out), each with the names `ALTER ... RENAME TO` gives it, and the extensions `CREATE EXTENSION`
+/// names. Comments are passed over. A string literal's and a dollar-quoted body's text is read for types too, as
+/// dynamic SQL (`EXECUTE 'CREATE TYPE ...'`) may create one: such text can only keep a type from being reported, never
+/// report one, which is the side this check errs on. It isn't read for extensions.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Declarations {
     pub types: BTreeSet<String>,
@@ -79,6 +81,36 @@ pub fn declarations<'a>(sources: impl IntoIterator<Item = &'a str>) -> Declarati
             if keyword(at, "multirange_type_name") && matches!(tokens.get(at + 1), Some(Token::Other)) {
                 if let Some(name) = qualified_last(&tokens, at + 2) {
                     found.types.insert(name.to_ascii_lowercase());
+                }
+                continue;
+            }
+            // `ALTER TYPE|DOMAIN|TABLE|VIEW name RENAME TO new`: the new name is declared too.
+            if keyword(at, "alter") {
+                let mut next = at + 1;
+                while RELATION_MODIFIERS.iter().any(|modifier| keyword(next, modifier)) {
+                    next += 1;
+                }
+                let into = if keyword(next, "type") || keyword(next, "domain") {
+                    &mut found.types
+                } else if keyword(next, "table") || keyword(next, "view") {
+                    &mut found.relations
+                } else {
+                    continue;
+                };
+                let mut name = next + 1;
+                if keyword(name, "if") && keyword(name + 1, "exists") {
+                    name += 2;
+                }
+                while matches!(
+                    (tokens.get(name + 1), tokens.get(name + 2)),
+                    (Some(Token::Dot), Some(Token::Word(..)))
+                ) {
+                    name += 2;
+                }
+                if keyword(name + 1, "rename") && keyword(name + 2, "to") {
+                    if let Some(renamed) = qualified_last(&tokens, name + 3) {
+                        into.insert(renamed.to_ascii_lowercase());
+                    }
                 }
                 continue;
             }
@@ -529,5 +561,14 @@ mod tests {
         assert!(declarations([deep.as_str()]).types.len() <= 1);
         let dollars = "$".repeat(200_000);
         assert_eq!(declarations([dollars.as_str()]), Declarations::default());
+    }
+
+    #[test]
+    fn a_renamed_type_domain_or_table_is_declared_by_its_new_name() {
+        let sql = "CREATE TYPE addr AS (street text); ALTER TYPE addr RENAME TO address;\n\
+                   CREATE DOMAIN e AS text; ALTER DOMAIN public.e RENAME TO email;\n\
+                   CREATE TABLE old_rows (id int); ALTER TABLE IF EXISTS old_rows RENAME TO new_rows;\n\
+                   CREATE TABLE t (a address, b email, c new_rows, d adress);";
+        assert_eq!(unknown_in(sql, Dialect::Postgres), [("t.d".to_owned(), "adress".to_owned())]);
     }
 }

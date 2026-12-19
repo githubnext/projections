@@ -102,10 +102,13 @@ runs:
         GREP_INVERT: ${{ inputs.grep-invert }}
         SHARDED: ${{ inputs.sharded }}
         PREBUILT: ${{ inputs.prebuilt }}
+        # The renderer harness writes each test's duration here (its playwright/timings.ts), for dealing shards by time.
+        BROWSER_TIMINGS: ${{ inputs.suite == 'packages/renderers/harness' && format('{0}/browser-timings.json', runner.temp) || '' }}
       run: |
-        # Names this job's failure artifact.
+        # Names this job's failure and timings artifacts.
         name="$SUITE${PROJECT:+-$PROJECT}${SHARD:+-$SHARD}"
         echo "artifact=public-browser-failure-$RUNNER_OS-${name//\//-}" >> "$GITHUB_OUTPUT"
+        echo "timings=browser-timings-$RUNNER_OS-${name//\//-}" >> "$GITHUB_OUTPUT"
         # Installs the toolchain rust-toolchain.toml pins; the build includes the native engine and CLI. A prebuilt job has
         # the build already, and its dependencies alone to install: npm ci keeps the unpacked outputs.
         if [ -z "$PREBUILT" ]; then
@@ -130,6 +133,14 @@ runs:
       shell: bash
       working-directory: ${{ inputs.workspace }}
       run: node tools/scripts/browser-diagnostics.mjs report "$RUNNER_TEMP/browser-diagnostics"
+    # Every run's durations, passing or not, so main's runs build up what to deal the harness's shards by.
+    - if: ${{ !cancelled() && inputs.suite == 'packages/renderers/harness' && steps.run.outputs.timings != '' }}
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        name: ${{ steps.run.outputs.timings }}
+        path: ${{ runner.temp }}/browser-timings.json
+        if-no-files-found: ignore
+        retention-days: 30
     - if: failure()
       uses: actions/upload-artifact@v7.0.2
       with:

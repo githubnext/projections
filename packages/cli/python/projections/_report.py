@@ -11,7 +11,7 @@ import threading
 from collections.abc import Mapping
 
 from ._contract import MAX_WARNINGS, PROTOCOL_VERSION
-from ._failed_tools import _tool_failure
+from ._failed_tools import _next, _stored, _tool_failure
 from ._messages import _described, _quoted, _say
 
 _warnings = []
@@ -179,7 +179,7 @@ def _failure_summary(error):
         if message and message not in messages:
             messages.append(message)
         try:
-            at = at.__cause__ if at.__cause__ is not None or at.__suppress_context__ else at.__context__
+            at = _next(at)
         except BaseException:  # noqa: BLE001 - a chain that can't be read ends here
             break
     if _SUMMARIES[0] == "messages":
@@ -254,7 +254,8 @@ def _report_uncaught(error):
 
 
 def _log_subprocess_output(error):
-    """Writes to stderr, the run's log, what each failed subprocess `error` holds captured (`capture_output=True`),
+    """Writes to stderr, the run's log, what each failed or timed-out subprocess `error` holds captured
+    (`capture_output=True`),
     which Python's traceback leaves out: the log is where the summary points for the whole error."""
     visited = set()
     at = error
@@ -263,14 +264,15 @@ def _log_subprocess_output(error):
             break
         visited.add(id(at))
         try:
-            if issubclass(type(at), subprocess.CalledProcessError):
+            if issubclass(type(at), (subprocess.CalledProcessError, subprocess.TimeoutExpired)):
                 for name in ("stdout", "stderr"):
-                    said = getattr(at, name, None)
+                    # Both keep stdout as `output`.
+                    said = _stored(at, "output" if name == "stdout" else name)
                     if isinstance(said, bytes):
                         said = said.decode("utf-8", "replace")
                     if isinstance(said, str) and said.strip():
                         sys.stderr.write(f"The failed command's {name}:\n{said.rstrip()}\n")
-            at = at.__cause__ if at.__cause__ is not None or at.__suppress_context__ else at.__context__
+            at = _next(at)
         except BaseException:  # noqa: BLE001 - the log keeps what it could write
             break
 

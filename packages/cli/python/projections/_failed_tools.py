@@ -21,7 +21,7 @@ def _tool_failure(error):
     if issubclass(kind, subprocess.TimeoutExpired):
         return f"{_A_COMMAND} timed out"
     try:
-        code = getattr(error, "returncode", None)
+        code = _stored(error, "returncode")
         # Only a plain int is said: a subclass's own comparison and text could say anything.
         if type(code) is int and code < 0:
             return f"{_A_COMMAND} was stopped by signal {-code}"
@@ -30,3 +30,18 @@ def _tool_failure(error):
     except BaseException:  # noqa: BLE001 - how it ended can't be read or said: it failed
         pass
     return f"{_A_COMMAND} failed"
+
+
+def _stored(error, name):
+    """`error`'s attribute `name` as its instance holds it, read through `BaseException`'s own `__dict__`, never a
+    property or `__getattr__` of its class, which could run anything; `None` when it holds none."""
+    return BaseException.__dict__["__dict__"].__get__(error).get(name)
+
+
+def _next(error):
+    """The exception `error` was raised from (`raise … from …`), else the one it was raised while handling unless that's
+    suppressed, read through `BaseException`'s own descriptors, never a property of `error`'s class."""
+    cause = BaseException.__dict__["__cause__"].__get__(error)
+    if cause is not None or BaseException.__dict__["__suppress_context__"].__get__(error):
+        return cause
+    return BaseException.__dict__["__context__"].__get__(error)

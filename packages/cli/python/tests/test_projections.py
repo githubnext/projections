@@ -402,6 +402,51 @@ class FailureTest(unittest.TestCase):
         self.assertEqual(report["failure"]["summary"], "The extractor failed with RuntimeError")
         self.assertEqual(report["warnings"][0]["message"], "slow on \\udcff")
 
+    def test_a_result_that_cannot_be_encoded_still_leaves_a_failure_report(self):
+        script = (
+            "import sys; sys.path.insert(0, sys.argv[1]); import projections\n"
+            "projections.read_request()\n"
+            "projections.warn('slow on \\udcff')\n"
+            "projections.result()\n"
+        )
+        module = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        run = subprocess.run(
+            [sys.executable, "-c", script, module], input=json.dumps(REQUEST).encode(), capture_output=True, check=False
+        )
+        self.assertEqual(run.returncode, 1, run.stderr.decode())
+        self.assertIn("failure", json.loads(run.stdout))
+
+    def test_no_property_of_an_exceptions_class_runs_for_its_summary(self):
+        asked = []
+
+        class Chained(RuntimeError):
+            @property
+            def __cause__(self):
+                asked.append("__cause__")
+                return None
+
+        class Coded(subprocess.CalledProcessError):
+            @property
+            def returncode(self):
+                asked.append("returncode")
+                return 3
+
+            @returncode.setter
+            def returncode(self, value):
+                self.code = value
+
+        for error in (Chained("x"), Coded(3, ["curl"])):
+            projections._report._failure_summary(error)
+            projections._report._log_subprocess_output(error)
+        self.assertEqual(asked, [])
+
+    def test_the_log_has_what_a_timed_out_subprocess_captured(self):
+        timed_out = subprocess.TimeoutExpired(["curl"], 5, output=b"partial", stderr=b"still waiting on the host")
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            projections._report._log_subprocess_output(timed_out)
+        self.assertIn("still waiting on the host", stderr.getvalue())
+
     def test_a_failed_subprocess_says_how_it_ended_not_what_it_was_given_or_wrote(self):
         # Its command line and output can hold a token; the summary is shared beyond the run's log.
         try:

@@ -144,6 +144,12 @@ runs:
           # The static checks, the build, types and lint. The build includes the Storybook's (tools/storybook/),
           # which fails on any story or config error.
           npm run check:no-test
+        elif [ "$PART" = rust ] && [ "$PROJECTIONS_CHECK_NATIVE" != true ]; then
+          # The Rust suites run the CLI's test build (CARGO_BIN_EXE_projections), which embeds the workspace's outputs,
+          # never its release build or what builds on that alone (the VS Code extension, the Storybook), which the
+          # build:rust-suites script leaves out. A native job builds in full: its container suite runs the release
+          # CLI, and its native .NET suites share the helper the release build publishes before they start.
+          npm run build:rust-suites
         else
           npm run build
         fi

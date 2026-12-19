@@ -6,6 +6,11 @@ inputs:
       The Rust build cache's shared key: jobs that compile the same profiles share one (the release build alone, or the
       build and the test suites)
     required: true
+  build:
+    description: >-
+      The npm script that builds the workspace: build, or build:rust-suites for the Rust suites, which run the CLI's
+      test build and leave out its release build and what builds on that alone
+    default: build
 runs:
   using: composite
   steps:
@@ -36,8 +41,11 @@ runs:
       with:
         shared-key: ${{ inputs.cache-key }}
         save-if: ${{ github.ref == 'refs/heads/main' }}
-    # The suites read the built comparators, Engine and browser client, and the smoke tests run the built CLI.
+    # The suites read the built comparators, Engine and browser client, and the smoke tests run the built CLI, which the
+    # Rust suites don't (`build`).
     - shell: bash
+      env:
+        BUILD: ${{ inputs.build }}
       run: |
         npm ci --no-audit --no-fund
-        npm run build
+        npm run "$BUILD"

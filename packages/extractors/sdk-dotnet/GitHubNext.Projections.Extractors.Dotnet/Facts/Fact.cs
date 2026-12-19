@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
-namespace GitHubNext.Projections.Extractor;
+namespace GitHubNext.Projections.Extractors.Dotnet;
 
 /// <summary>
 /// A fact a gatherer collected (docs/contracts/facts.md): its kind, its ID when other facts refer to it, and the
@@ -12,7 +12,7 @@ namespace GitHubNext.Projections.Extractor;
 /// <see cref="UnknownFact"/>. Fields a kind's class doesn't know are kept in <see cref="Unknown"/>, so facts read and
 /// written back are unchanged.
 /// </summary>
-public abstract class Fact
+internal abstract class Fact
 {
     /// <summary>A fact of <paramref name="kind"/>.</summary>
     protected Fact(string kind) => Kind = kind;
@@ -89,7 +89,7 @@ public abstract class Fact
 }
 
 /// <summary>A fact of a kind the reader doesn't type: its kind and ID, and the whole object as it was read.</summary>
-public sealed class UnknownFact : Fact
+internal sealed class UnknownFact : Fact
 {
     /// <summary>A fact of <paramref name="kind"/>, read as <paramref name="raw"/>.</summary>
     public UnknownFact(string kind, JsonObject raw)

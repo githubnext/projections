@@ -5,6 +5,8 @@ export {MAX_WARNINGS} from './constants/contract.generated.ts'
 export const MILLI_PER_TOKEN = 1000
 /** The radix of the code points in a token weight table's `classes` ranges. */
 export const HEX_RADIX = 16
+/** The values a byte takes, which a scope glob's class picks among. */
+export const BYTE_VALUES = 256
 /** The first code point past ASCII. */
 export const FIRST_NON_ASCII = 0x80
 /** How many errors deep a failure's summary follows an error's `cause`: a cycle ends there. */

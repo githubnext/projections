@@ -114,6 +114,9 @@ pub fn with_outputs(scope: &[String], outputs: &[serde_json::Value]) -> Vec<Stri
 }
 
 #[cfg(test)]
+mod corpus;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

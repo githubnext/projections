@@ -436,7 +436,7 @@ jobs:
         shell: bash
         run: |
           tools/scripts/install-browsers.sh chromium
-          npm run test:browser --workspace @githubnext/projections-cli
+          npm run test:browser --workspace @githubnext/projections-cli -- --project=chromium
           npm run test:browser --workspace @githubnext/projections-renderer-harness -- --project=chromium-desktop code-statistics/
       - name: VS Code extension smoke test
         if: matrix.part == 'vscode'

@@ -281,8 +281,9 @@ artifact. A per-document failure (a bad file SHA-256, loader error, or
 mismatched commit) only marks that single projection as unverified, listing it
 without its document while still displaying the rest. Projections recorded as
 `not-produced` or `error` are listed with their status and diagnostics. Hosted
-views never run extractors or load artifact-supplied code, and they authorize
-the signed-in user on every read.
+views never run extractors or code from a pull request; they draw a custom
+renderer only from the base branch's push run, when it granted trust. They
+authorize the signed-in user on every read.
 
 When the Action's `snapshots` input is enabled, PNG snapshots are uploaded to a
 separate artifact named `projections-snapshots` (`<artifact-name>-snapshots`),

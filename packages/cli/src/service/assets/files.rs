@@ -39,6 +39,8 @@ pub(in crate::service) fn static_response(bytes: Vec<u8>, filename: &str, csp: &
         ("content-type", content_type(filename)),
         ("cache-control", "no-store"),
         ("x-content-type-options", "nosniff"),
+        // Browsers that honour it don't resolve names a renderer's links or `dns-prefetch` hints point at.
+        ("x-dns-prefetch-control", "off"),
         ("content-security-policy", csp),
         ("referrer-policy", "no-referrer"),
     ] {

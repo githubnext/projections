@@ -82,10 +82,15 @@ object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; sandbo
 ```
 
 This policy denies all network and origin sources, including `'self'`, so a
-renderer cannot fetch, load, or prefetch anything—not even other files in its
-own bundle. Avoid sending `X-Frame-Options: DENY` or `frame-ancestors 'none'` on
-renderer documents, and give the host page itself `frame-src 'self'` (or the
-origin serving the renderers).
+renderer cannot fetch or load anything—not even other files in its own bundle.
+`rendererResponseHeaders` also sends `X-DNS-Prefetch-Control: off`, which covers
+only documents served with it. Avoid sending `X-Frame-Options: DENY` or
+`frame-ancestors 'none'` on renderer documents, and give the host page itself
+`frame-src 'self'` (or the origin serving the renderers) and no remote origin: a
+frame's navigation of itself is checked against it, so that stops a renderer
+from loading another site. WebRTC and, in WebKit, `preconnect` links still reach
+the network
+([security, Layer 4](security.md#layer-4-renderers-run-in-sandboxed-frames)).
 
 To package bundles at build time, call
 `collectRenderers({packages, outDir, from})` from

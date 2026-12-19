@@ -177,8 +177,9 @@ runs:
           fi
         fi
         if part browser; then
-          tools/scripts/install-browsers.sh chromium
-          npm run test:browser --workspace @githubnext/projections-cli -- --project=chromium
+          # WebKit for the renderer sandbox's gaps, which differ by engine (browser/sandbox-gaps.spec.ts).
+          tools/scripts/install-browsers.sh chromium webkit
+          npm run test:browser --workspace @githubnext/projections-cli
         fi
         if part node; then
           npm run test:gh

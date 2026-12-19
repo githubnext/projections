@@ -74,10 +74,10 @@ export function property(field, enums) {
 const describe = (type, fallback) => type.description ?? fallback
 
 /** A named record: a class whose properties keep their JSON names, and whose unknown fields an open record keeps. */
-function record(type, indent, enums) {
+function record(type, indent, enums, access) {
   const lines = [
     ...summary(describe(type, `The ${type.name} record.`), indent),
-    `${indent}public sealed partial class ${type.name}`,
+    `${indent}${access} sealed partial class ${type.name}`,
     `${indent}{`,
   ]
   for (const field of type.fields) {
@@ -106,10 +106,10 @@ function record(type, indent, enums) {
 }
 
 /** A named enum: the values a string field takes, as constants. */
-function enumeration(type, indent) {
+function enumeration(type, indent, access) {
   const lines = [
     ...summary(describe(type, `The values of ${type.name}.`), indent),
-    `${indent}public static class ${type.name}`,
+    `${indent}${access} static class ${type.name}`,
     `${indent}{`,
   ]
   for (const value of type.values) {
@@ -124,12 +124,12 @@ function enumeration(type, indent) {
   return lines
 }
 
-/** Every named type of a model, records and enums, a blank line between each. */
-export function declarations(model, indent) {
+/** Every named type of a model, records and enums, a blank line between each, each `access` (`public`, `internal`). */
+export function declarations(model, indent, access = 'public') {
   const enums = new Set([...model.types.values()].filter(type => type.kind === 'enum').map(type => type.name))
   return [...model.types.values()].flatMap((type, index) => [
     ...(index ? [''] : []),
-    ...(type.kind === 'enum' ? enumeration(type, indent) : record(type, indent, enums)),
+    ...(type.kind === 'enum' ? enumeration(type, indent, access) : record(type, indent, enums, access)),
   ])
 }
 
@@ -197,10 +197,10 @@ function domainFile({document, model, kinds}) {
   ])
 }
 
-/** A generated file: the header, the usings its body needs, its namespace and its body. */
-export function generatedFile(space, body) {
+/** A generated file: the header (naming what it's generated from), the usings its body needs, its namespace and its body. */
+export function generatedFile(space, body, from = 'packages/schemas/fixtures/sdk/contract.json and the published schemas') {
   return [
-    `// ${header.replace('contract.json', 'contract.json and the published schemas')}`,
+    `// ${header.replace('packages/schemas/fixtures/sdk/contract.json', from)}`,
     ...usingsFor(body),
     '',
     `namespace ${space};`,

@@ -7,6 +7,7 @@ import {readdirSync, readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {pascal as pascalWords} from './contract.mjs'
 import {constrainsOnly, definedRecord, enumeration, merged, union} from './shapes.mjs'
+import {dotnetFactsSchemas} from './selection.mjs'
 
 export const schemaBase = 'https://schemas.projections.githubnext.com/'
 
@@ -61,9 +62,10 @@ const structural = new Set([
   'type',
 ])
 
-/** `at` (`extraction/v0.json#/$defs/entity`) as an absolute location. */
+/** `at` (`extraction/v0.json#/$defs/entity`, or one already absolute) as an absolute location. */
 function absolute(at) {
   const [document, pointer = ''] = at.split('#')
+  if (/^[a-z][a-z0-9+.-]*:/u.test(document)) return at
   return `${schemaBase}${document}#${pointer}`
 }
 
@@ -73,14 +75,15 @@ function resolve(ref, location) {
   return ref.includes('#') ? ref : `${ref}#`
 }
 
-/** Every published schema document, by its `$id`. */
+/** Every published schema document, and the .NET extractors' private facts schemas, by its `$id`. */
 export function loadSchemas(repository) {
-  const root = join(repository, 'packages/schemas/schemas')
   const documents = new Map()
-  for (const entry of readdirSync(root, {recursive: true, withFileTypes: true})) {
-    if (!entry.isFile() || !entry.name.endsWith('.json')) continue
-    const document = JSON.parse(readFileSync(join(entry.parentPath, entry.name), 'utf8'))
-    documents.set(document.$id, document)
+  for (const root of ['packages/schemas/schemas', dotnetFactsSchemas].map(directory => join(repository, directory))) {
+    for (const entry of readdirSync(root, {recursive: true, withFileTypes: true})) {
+      if (!entry.isFile() || !entry.name.endsWith('.json')) continue
+      const document = JSON.parse(readFileSync(join(entry.parentPath, entry.name), 'utf8'))
+      documents.set(document.$id, document)
+    }
   }
   return documents
 }

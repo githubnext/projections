@@ -103,8 +103,11 @@ public class RequestTests
             "Cannot extract: The stage `restore` failed: dotnet exited with exit code 1",
             Extractor.Summary(new InvalidOperationException("Cannot extract: " + stage.Message, stage)));
         Assert.Equal(
-            "Cannot extract (dotnet exited with exit code 1): The stage `restore` failed: dotnet exited with exit code 1",
+            "The stage `restore` failed: dotnet exited with exit code 1",
             Extractor.Summary(new InvalidOperationException($"Cannot extract ({failed.Message})", stage)));
+        Assert.Equal(
+            "The stage `restore` failed: dotnet exited with exit code 1",
+            Extractor.Summary(new InvalidOperationException($"Cannot extract: {failed.Said.Trim()} (and more)", stage)));
     }
 
     [Fact]
@@ -113,10 +116,35 @@ public class RequestTests
         var dotnet = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("Authorization: Bearer first-s3cr3t\n"));
         var git = new ToolFailedException("git", 2, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("Authorization: Bearer second-s3cr3t\n"));
 
-        var summary = Extractor.Summary(new AggregateException(dotnet, new StageFailedException("fetch", git)));
+        Assert.Equal("dotnet exited with exit code 1", Extractor.Summary(new AggregateException(dotnet, new StageFailedException("fetch", git))));
+        Assert.Equal(
+            "Cannot fetch: dotnet exited with exit code 1",
+            Extractor.Summary(new InvalidOperationException("Cannot fetch: " + new AggregateException(dotnet, git).Message, new AggregateException(dotnet, git))));
+    }
+
+    [Fact]
+    public void FailedToolsWhoseMessagesOverlapCarryNoneOfWhatTheyWrote()
+    {
+        var shorter = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("error\n"));
+        var longer = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("error: Authorization: Bearer s3cr3t\n"));
+        var both = new AggregateException(shorter, longer);
+
+        var summary = Extractor.Summary(new InvalidOperationException("Cannot restore: " + both.Message, both));
 
         Assert.DoesNotContain("s3cr3t", summary, StringComparison.Ordinal);
-        Assert.Contains("git exited with exit code 2", summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AMessageIsLeftOutWhenNotEveryFailedToolCanBeFound()
+    {
+        // Past the search's bound, a failed tool can't be seen, so no message that could repeat it is kept.
+        var failed = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("Authorization: Bearer s3cr3t\n"));
+        var many = new AggregateException([.. Enumerable.Range(0, 300).Select(_ => new InvalidOperationException("")), failed]);
+
+        var summary = Extractor.Summary(new InvalidOperationException("Cannot restore: " + many.Message, many));
+
+        Assert.DoesNotContain("s3cr3t", summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("Cannot restore", summary, StringComparison.Ordinal);
     }
 
     [Fact]

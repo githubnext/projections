@@ -61,44 +61,39 @@ public static class Extractor
     /// once, joined with <c>: </c> as the other SDKs join an error's chain, and cut as <see cref="Bounded"/> cuts it; the
     /// shared words when they say nothing. A failed tool says only which tool it was and its exit code, as the Rust SDK's
     /// <c>Failure</c> does, and ends the chain there: what it wrote can hold a token, and the summary is shared beyond the
-    /// run's log, which keeps it. A wrapper that repeats its inner exception's message after <c>: </c>, as
-    /// <see cref="StageFailedException"/> does, says only its own words, and any message that holds a failed tool's
-    /// message, as an <see cref="AggregateException"/>'s holds each of its exceptions', holds the tool's words instead.
+    /// run's log, which keeps it. So no message that could repeat it is kept:
+    /// <list type="bullet">
+    /// <item>a stage's failure says only which stage failed, and an <see cref="AggregateException"/>, whose message
+    /// repeats each of its exceptions', nothing of its own;</item>
+    /// <item>a wrapper that repeats its inner exception's message after <c>: </c> says only its own words;</item>
+    /// <item>a message holding a line of what a failed tool it holds wrote, or of that tool's message, is left out, as is
+    /// every message when the failed tools can't all be found.</item>
+    /// </list>
     /// </summary>
     internal static string Summary(Exception error)
     {
-        var failedTools = FailedToolsIn(error);
+        var (written, complete) = ToolLinesIn(error);
         var parts = new List<string>();
         var at = error;
         for (var depth = 0; at is not null && depth < Limits.MaxFailureCauses; depth++, at = at.InnerException)
         {
-            if (at is ToolFailedException failed)
+            var message = at switch
             {
-                var tool = ToolSummary(failed);
-                if (!parts.Contains(tool, StringComparer.Ordinal))
-                {
-                    parts.Add(tool);
-                }
-
-                break;
-            }
-
-            var message = OwnWords(MessageOf(at).Trim(), at.InnerException);
-            foreach (var tool in failedTools)
-            {
-                var toolMessage = MessageOf(tool);
-                if (toolMessage.Trim().Length > 0)
-                {
-                    // As written, then without the white space around it, which a wrapper can trim.
-                    message = message
-                        .Replace(toolMessage, ToolSummary(tool), StringComparison.Ordinal)
-                        .Replace(toolMessage.Trim(), ToolSummary(tool), StringComparison.Ordinal);
-                }
-            }
-
-            if (message.Length > 0 && !parts.Contains(message, StringComparer.Ordinal))
+                ToolFailedException failed => ToolSummary(failed),
+                StageFailedException stage => string.Create(CultureInfo.InvariantCulture, $"The stage `{stage.StageName}` failed"),
+                AggregateException => "",
+                _ => OwnWords(MessageOf(at).Trim(), at.InnerException),
+            };
+            var safe = at is ToolFailedException or StageFailedException
+                || (complete && !written.Any(line => message.Contains(line, StringComparison.Ordinal)));
+            if (safe && message.Length > 0 && !parts.Contains(message, StringComparer.Ordinal))
             {
                 parts.Add(message);
+            }
+
+            if (at is ToolFailedException)
+            {
+                break;
             }
         }
 
@@ -106,53 +101,75 @@ public static class Extractor
     }
 
     /// <summary>
-    /// The failed tools <paramref name="error"/> holds, through its inner exceptions and an
-    /// <see cref="AggregateException"/>'s, searching at most <see cref="Limits.MaxFailureExceptions"/> exceptions.
+    /// Each line, trimmed and not empty, of every failed tool's message and of what it wrote, for each failed tool
+    /// <paramref name="error"/> holds through its inner exceptions and an <see cref="AggregateException"/>'s; and
+    /// whether they were all found within <see cref="Limits.MaxFailureExceptions"/> exceptions.
     /// </summary>
-    private static List<ToolFailedException> FailedToolsIn(Exception error)
+    private static (HashSet<string> Written, bool Complete) ToolLinesIn(Exception error)
     {
-        var tools = new List<ToolFailedException>();
+        var written = new HashSet<string>(StringComparer.Ordinal);
         var seen = new HashSet<Exception>(ReferenceEqualityComparer.Instance);
         var pending = new Queue<Exception>([error]);
-        while (pending.TryDequeue(out var at) && seen.Count < Limits.MaxFailureExceptions)
+        while (pending.TryDequeue(out var at))
         {
             if (!seen.Add(at))
             {
                 continue;
             }
 
-            if (at is ToolFailedException failed)
+            if (seen.Count > Limits.MaxFailureExceptions)
             {
-                tools.Add(failed);
+                return (written, false);
             }
 
-            foreach (var inner in InnerOf(at))
+            if (at is ToolFailedException failed)
             {
-                pending.Enqueue(inner);
+                foreach (var text in new[] { MessageOf(failed), Encoding.UTF8.GetString(failed.Stderr.Span), Encoding.UTF8.GetString(failed.Stdout.Span) })
+                {
+                    foreach (var line in text.Split('\n'))
+                    {
+                        if (line.Trim() is { Length: > 0 } kept)
+                        {
+                            written.Add(kept);
+                        }
+                    }
+                }
+            }
+
+            if (!InnerOf(at, pending))
+            {
+                return (written, false);
             }
         }
 
-        return tools;
+        return (written, true);
     }
 
     /// <summary>
-    /// <paramref name="error"/>'s inner exceptions: an <see cref="AggregateException"/>'s each, else its one; none when
-    /// reading them throws.
+    /// Queues <paramref name="error"/>'s inner exceptions, an <see cref="AggregateException"/>'s each, else its one;
+    /// false when reading them throws, so what they hold can't be known.
     /// </summary>
-    private static IEnumerable<Exception> InnerOf(Exception error)
+    private static bool InnerOf(Exception error, Queue<Exception> pending)
     {
         try
         {
             if (error is AggregateException aggregate)
             {
-                return [.. aggregate.InnerExceptions];
+                foreach (var inner in aggregate.InnerExceptions)
+                {
+                    pending.Enqueue(inner);
+                }
+            }
+            else if (error.InnerException is { } inner)
+            {
+                pending.Enqueue(inner);
             }
 
-            return error.InnerException is { } inner ? [inner] : [];
+            return true;
         }
         catch (Exception unreadable) when (unreadable is not OutOfMemoryException)
         {
-            return [];
+            return false;
         }
     }
 

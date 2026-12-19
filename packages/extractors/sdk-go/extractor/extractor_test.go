@@ -3,6 +3,7 @@ package extractor
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -324,5 +325,83 @@ func TestNumbersKeepTheirPrecision(t *testing.T) {
 		`"relationships":[],"metadata":{"n":9007199254740993}}`
 	if out.String() != want {
 		t.Fatalf("got %s, want %s", out.String(), want)
+	}
+}
+
+func TestAnErrorsSummaryKeepsWholeWordsWithinAThousandCharacters(t *testing.T) {
+	words := strings.Repeat("ééé ", 300000)
+	if summary := failedOf(fmt.Errorf("%s", words)).Summary; summary != strings.Repeat("ééé ", 250)[:len(strings.Repeat("ééé ", 250))-1]+"…" {
+		t.Errorf("the summary has %d characters", len([]rune(summary)))
+	}
+	// A URL the cut lands in keeps none of itself, its credentials included.
+	cut := strings.Repeat("a", maxSummaryChars-20) + " https://user:" + strings.Repeat("t", 100) + "@example.test"
+	if summary := failedOf(fmt.Errorf("%s", cut)).Summary; strings.Contains(summary, "https") || strings.Contains(summary, "user") {
+		t.Errorf("the summary keeps part of the URL: …%s", summary[len(summary)-30:])
+	}
+}
+
+func TestAFailureAfterResultLeavesStdoutAlone(t *testing.T) {
+	resultOnce.Lock()
+	resultWritten = true
+	resultOnce.Unlock()
+	defer func() { resultWritten = false }()
+	var stdout bytes.Buffer
+	reportFailure(&stdout, errors.New("after the extraction"), nil)
+	if stdout.Len() != 0 {
+		t.Fatalf("stdout gained %s", stdout.String())
+	}
+}
+
+// panicking is an error whose Error method panics.
+type panicking struct{}
+
+func (panicking) Error() string { panic("no message") }
+
+func TestAnErrorThatCannotSayWhatItIsHasTheSharedSummary(t *testing.T) {
+	if got := failedOf(panicking{}).Summary; got != messageExtractorFailed {
+		t.Fatalf("summary %q, want %q", got, messageExtractorFailed)
+	}
+}
+
+// exitsThree is set in the environment of this test binary when a test runs it as a program that fails.
+const exitsThree = "PROJECTIONS_TEST_EXITS_THREE"
+
+// TestAProgramThatFails is that program when exitsThree is set: it writes a token to stderr and exits with status 3.
+func TestAProgramThatFails(t *testing.T) {
+	if os.Getenv(exitsThree) != "1" {
+		t.Skip("run as a program by TestAnErrorHoldingAFailedProgramSaysOnlyHowItExited")
+	}
+	fmt.Fprintln(os.Stderr, "Authorization: Bearer s3cr3t")
+	os.Exit(3)
+}
+
+// Any other message in an error holding a failed program could repeat what it was given or wrote.
+func TestAnErrorHoldingAFailedProgramSaysOnlyHowItExited(t *testing.T) {
+	command := exec.Command(os.Args[0], "-test.run=^TestAProgramThatFails$")
+	command.Env = append(os.Environ(), exitsThree+"=1")
+	_, err := command.Output()
+	var exited *exec.ExitError
+	if !errors.As(err, &exited) {
+		t.Fatalf("the program didn't fail: %v", err)
+	}
+	wrapped := fmt.Errorf("Cannot fetch: %s: %w", exited.Stderr, err)
+	if failed := failedOf(wrapped); failed.Summary != "A command exited with exit code 3" {
+		t.Errorf("reported %q", failed.Summary)
+	}
+}
+
+// A typed nil *Failed is no failure: the report still has a summary, the shared words.
+func TestAnErrorHoldingANilFailureHasTheSharedSummary(t *testing.T) {
+	var none *Failed
+	// One after it in errors.Join is still found.
+	joined := errors.Join(error(none), Fail("Cannot load the schema", nil))
+	if failed := failedOf(joined); failed.Summary != "Cannot load the schema" {
+		t.Errorf("reported %+v for the joined failure", failed)
+	}
+	for _, err := range []error{none, fmt.Errorf("Cannot fetch: %w", error(none))} {
+		failed := failedOf(err)
+		if failed == nil || failed.Summary == "" {
+			t.Errorf("reported %+v for %#v", failed, err)
+		}
 	}
 }

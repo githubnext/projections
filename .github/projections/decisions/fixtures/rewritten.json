@@ -12,7 +12,7 @@
         "frontMatter": true,
         "id": "0001",
         "title": "One engine serves every host",
-        "status": "accepted",
+        "status": "proposed",
         "kind": "invariant",
         "date": "2026-12-01",
         "supersedes": [],

@@ -16,6 +16,9 @@ export const RECORD_KINDS = ['decision', 'invariant', 'principle']
 /** The entity kind of a record whose `kind` is missing or not one of `RECORD_KINDS`, so the rules can still see it. */
 export const UNKNOWN_RECORD_KIND = 'record'
 
+/** The prefix of the ID of a record that can have neither the ID it declares nor its file's name: then its path. */
+export const FILE_ID_PREFIX = 'file:'
+
 /** The entity kind of a path a record governs, and the prefix of its ID. */
 export const PATH_KIND = 'path'
 export const PATH_ID_PREFIX = 'path:'

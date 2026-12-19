@@ -21,6 +21,7 @@ import {
   CONTENTS_DIGITS,
   GOVERNS,
   LINKS_TO,
+  FILE_ID_PREFIX,
   NOT_RECORDS,
   PATH_ID_PREFIX,
   PATH_KIND,
@@ -59,14 +60,28 @@ export function globPattern(glob) {
 
 const sha256 = content => createHash('sha256').update(content).digest('hex')
 
-/** Each record's entity ID: the ID it declares, unless an earlier record (by file name) took it; else its file's name. */
+/**
+ * Each record's entity ID, by its file: the ID it declares, unless an earlier record (by file name) took it; else its
+ * file's name (`0027-no-merge-queue`), unless a record declares that or another record has it; else `file:` and its
+ * path, which no record can declare. So every record reaches the rules, a malformed one beside the one it collides
+ * with.
+ */
 function entityIds(records) {
-  const taken = new Set()
+  const claimable = id => id !== undefined && !id.startsWith(PATH_ID_PREFIX) && !id.startsWith(FILE_ID_PREFIX)
+  const declared = new Set()
+  const claimed = new Set()
+  for (const record of records) {
+    if (!claimable(record.id) || declared.has(record.id)) continue
+    declared.add(record.id)
+    claimed.add(record)
+  }
+  const taken = new Set(declared)
   return new Map(
     records.map(record => {
-      const claims = record.id !== undefined && !record.id.startsWith(PATH_ID_PREFIX) && !taken.has(record.id)
-      if (claims) taken.add(record.id)
-      return [record.file, claims ? record.id : record.name.replace(/\.md$/u, '')]
+      const stem = record.name.replace(/\.md$/u, '')
+      const id = claimed.has(record) ? record.id : [stem, `${FILE_ID_PREFIX}${record.file}`].find(name => !taken.has(name))
+      taken.add(id)
+      return [record.file, id]
     }),
   )
 }
@@ -81,6 +96,15 @@ const relationship = (kind, from, to, evidence) => ({
   evidence: [at(evidence)],
 })
 
+/**
+ * A repository-relative link target as the revision's files list it: without its fragment, `./` or `..` steps and a
+ * trailing slash. One that leaves the repository is none of its files.
+ */
+function repositoryPath(link) {
+  const target = path.posix.normalize(link.replace(/#.*$/u, '')).replace(/\/$/u, '')
+  return target === '..' || target.startsWith('../') ? '' : target
+}
+
 /** Whether a `links` entry names a path in the repository: not a URL (`https:`, `mailto:`) and not an anchor alone. */
 const localLink = link => !/^[a-z][a-z0-9+.-]*:|^#/iu.test(link)
 
@@ -91,7 +115,7 @@ const localLink = link => !/^[a-z][a-z0-9+.-]*:|^#/iu.test(link)
  */
 function recordEntity(record, id, exists) {
   const {name: _name, ...facts} = record
-  const localLinks = record.links.filter(localLink).map(link => ({link, exists: exists(link.replace(/#.*$/u, ''))}))
+  const localLinks = record.links.filter(localLink).map(link => ({link, exists: exists(repositoryPath(link))}))
   return {
     id,
     kind: RECORD_KINDS.includes(record.kind) ? record.kind : UNKNOWN_RECORD_KIND,
@@ -116,9 +140,11 @@ function pathEntities(records, files, contentOf, exists) {
   const globs = [...new Set(records.flatMap(record => record.paths))].toSorted()
   return globs.map(glob => {
     const pattern = globPattern(glob)
-    const matched = files.filter(file => pattern.test(file))
-    const listing = matched.map(file => `${file}\0${fileDigest(file)}\n`).join('')
     const literal = !/[*?]/u.test(glob)
+    const folder = `${glob.replace(/\/$/u, '')}/`
+    // A literal path names a file or a folder, and a folder governs everything in it.
+    const matched = files.filter(file => pattern.test(file) || (literal && file.startsWith(folder)))
+    const listing = matched.map(file => `${file}\0${fileDigest(file)}\n`).join('')
     return {
       id: `${PATH_ID_PREFIX}${glob}`,
       kind: PATH_KIND,
@@ -192,7 +218,7 @@ export const decisionsPipeline = new Pipeline([recordsStage, pathsStage, superse
 export function decisionsContext({records, files, contentOf}) {
   const ids = entityIds(records)
   const listed = new Set(files)
-  const exists = target => listed.has(target) || files.some(file => file.startsWith(`${target.replace(/\/$/u, '')}/`))
+  const exists = target => Boolean(target) && (listed.has(target) || files.some(file => file.startsWith(`${target}/`)))
   return new Context({records, files, contentOf, ids, recordIds: new Set(ids.values()), exists}, [])
 }
 

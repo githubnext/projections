@@ -30,13 +30,15 @@ function frontMatter(yaml, parseYaml) {
   }
 }
 
-/** A Markdown text as plain text on one line: links, code spans, emphasis and tags reduced to their words. */
+/**
+ * A Markdown text as plain text on one line: links, code spans and emphasis reduced to their words. Anything else,
+ * HTML included, stays as written, so a change inside it still changes the text.
+ */
 export function plain(markdown) {
   return markdown
     .replaceAll(/!\[([^\]]*)\]\([^)]*\)/gu, '$1')
     .replaceAll(/\[([^\]]+)\]\([^)]*\)/gu, '$1')
     .replaceAll(/\[([^\]]+)\]\[[^\]]*\]/gu, '$1')
-    .replaceAll(/<[^>]+>/gu, '')
     .replaceAll(/\x60([^\x60]*)\x60/gu, '$1')
     .replaceAll(/(\*\*|__)(.*?)\1/gu, '$2')
     .replaceAll(/\s+/gu, ' ')
@@ -142,11 +144,35 @@ const optional = (key, value) => (value === undefined ? {} : {[key]: value})
 /** Whether a link target is a path in this repository: not a URL, an anchor or an absolute path. */
 const relativeTarget = target => !/^[a-z][a-z0-9+.-]*:|^#|^\//iu.test(target)
 
-/** The records a record links to: its `links` (repository-relative) and the Markdown links in its body (file-relative). */
+/** A body without its code: fenced blocks and code spans, whose text only shows links rather than making them. */
+function withoutCode(body) {
+  let fenced = false
+  const lines = body.split('\n').map(line => {
+    if (fence.test(line)) {
+      fenced = !fenced
+      return ''
+    }
+    return fenced ? '' : line
+  })
+  return lines.join('\n').replaceAll(/\x60+[^\x60]*\x60+/gu, '')
+}
+
+/** An inline link's or image's target, without its optional `<…>` or title: `[text](target "title")`. */
+const inlineLink = /\]\(<?([^)\s>]+)>?(?:\s[^)]*)?\)/gu
+
+/** A link reference definition's target: `[name]: target "title"`, at the start of a line. */
+const referenceDefinition = /^ {0,3}\[[^\]]+\]:[ \t]*<?([^\s>]+)>?/gmu
+
+/** The targets of the links a body makes, outside code: inline links and link reference definitions. */
+function bodyLinks(body) {
+  const text = withoutCode(body)
+  return [...text.matchAll(inlineLink), ...text.matchAll(referenceDefinition)].map(match => match[1] ?? '')
+}
+
+/** The records a record links to: its `links` (repository-relative) and the links its body makes (file-relative). */
 function references(file, links, body) {
   const fromLinks = links.filter(relativeTarget).map(recordTarget)
-  const fromBody = [...body.matchAll(/\]\(([^)\s]+)\)/gu)]
-    .map(match => match[1] ?? '')
+  const fromBody = bodyLinks(body)
     .filter(relativeTarget)
     .map(target => recordTarget(path.posix.join(path.posix.dirname(file), target)))
   const found = new Map()

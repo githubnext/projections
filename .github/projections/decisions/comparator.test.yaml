@@ -3,8 +3,8 @@
 # What comparator.yaml says about a change, as cases: `projections check -p decisions` runs them. The fixtures are the
 # extractions of three revisions of a small synthetic repository (fixtures/before, after and rewritten), which
 # extract.test.mjs keeps current: three records; a pull request that adds a record superseding another and reformats
-# files both govern; and a revision that rewrites an accepted record's Decision, deletes a record and moves another
-# back to proposed.
+# files both govern; and a revision that rewrites an accepted record's Decision while moving it back to proposed,
+# deletes a record and moves another back to proposed.
 format: projections.comparator-tests
 version: 0
 
@@ -19,7 +19,7 @@ cases:
         - {item: 'path:src/**', status: modified, summary: 'Files under `src/**` changed; `0002`, `0004` govern them.'}
         - {item: 'path:indent.txt', status: modified, summary: 'Files under `indent.txt` changed; `0002`, `0004` govern them.'}
 
-  - name: an accepted record's Decision rewritten and a record deleted
+  - name: an accepted record's Decision rewritten while it goes back to proposed, and a record deleted
     before: fixtures/before.json
     after: fixtures/rewritten.json
     expect:
@@ -27,7 +27,7 @@ cases:
         - {
             item: '0001',
             status: modified,
-            summary: '`0001` is accepted and its Decision changed: unless only its wording changed, supersede it with a new record instead.',
+            summary: '`0001` is proposed again. `0001` was accepted and its Decision changed: unless only its wording changed, supersede it with a new record instead.',
           }
         - {item: '0002', status: removed, summary: '`0002` was deleted; a record is superseded, never deleted, and its ID never reused.'}
         - {item: 'path:src/**', status: removed, summary: 'No record governs `src/**` any more.'}
@@ -38,5 +38,6 @@ cases:
     expect:
       changes:
         - {item: '0003', status: modified, summary: '`0003` is now accepted.'}
+        - {item: '0001', status: modified, summary: '`0001` is now accepted.'}
         - {item: '0002', status: added, summary: '`0002` is a new decision.'}
         - {item: 'path:src/**', status: added, summary: '`src/**` is newly governed, by `0002`.'}

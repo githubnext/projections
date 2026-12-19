@@ -189,6 +189,12 @@ Entity = TypedDict(
         "kind": str,
         # The entity's name as people read it.
         "label": str,
+        # What the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the
+        # extraction declares, else `code`.
+        "labelFormat": "LabelFormat",
+        # The label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text,
+        # then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`.
+        "labelParts": list["LabelPart"],
         # What the renderer shows, as JSON.
         "data": Mapping[str, Any],
         # IDs the item had at earlier revisions, so a rename is not a removal and an addition.
@@ -197,6 +203,23 @@ Entity = TypedDict(
         "evidence": list["Evidence"],
         # How the item is known.
         "confidence": "Confidence",
+    },
+    total=False,
+)
+
+# `code`: an identifier, a path, a route, a package ID, set in the code font. `text`: words people wrote (a display
+# name, a task name, a schedule), set in the UI font.
+LabelFormat = Literal["code", "text"]
+
+# One run of a label, in one format.
+# Required: text, format.
+LabelPart = TypedDict(
+    "LabelPart",
+    {
+        # The run's text; never empty.
+        "text": str,
+        # What the run is.
+        "format": "LabelFormat",
     },
     total=False,
 )
@@ -248,6 +271,12 @@ Relationship = TypedDict(
         "to": str,
         # The link's name as people read it, if it has one.
         "label": str,
+        # What the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the
+        # extraction declares, else `code`.
+        "labelFormat": "LabelFormat",
+        # The label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text,
+        # then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`.
+        "labelParts": list["LabelPart"],
         # What the renderer shows, as JSON.
         "data": Mapping[str, Any],
         # IDs the item had at earlier revisions, so a rename is not a removal and an addition.

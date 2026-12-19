@@ -173,6 +173,8 @@ function constructor({collection, kind, data}, indent) {
     `${indent}        id: id.to_owned(),`,
     `${indent}        kind: ${JSON.stringify(kind)}.to_owned(),`,
     ...ends.map(line => `${indent}        ${line}`),
+    `${indent}        label_format: None,`,
+    `${indent}        label_parts: None,`,
     `${indent}        data: Some(data_of(data)),`,
     `${indent}        previous_ids: None,`,
     `${indent}        evidence: None,`,

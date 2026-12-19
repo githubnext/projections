@@ -26,6 +26,15 @@ const Authoritative Confidence = "authoritative"
 
 Authoritative is read from the source of truth, such as a compiler or a lockfile.
 
+### `Code`
+
+```go
+const Code LabelFormat = "code"
+```
+
+Code is an identifier, a path, a route or a package ID, set in the code font. A label that declares no format
+is code.
+
 ### `DefaultSchema`
 
 ```go
@@ -137,6 +146,14 @@ const ProtocolVersion = 0
 ```
 
 ProtocolVersion is the extractor protocol's version, of requests and extractions.
+
+### `Text`
+
+```go
+const Text LabelFormat = "text"
+```
+
+Text is words people wrote, such as a display name, a task name or a schedule, set in the UI font.
 
 ## Functions
 
@@ -252,6 +269,15 @@ Normalize is the extraction Result writes, without writing it: Schema filled in 
 Engine's order (UTF-16 code units). It checks each item's basic shape (an ID, unique across entities and
 relationships; an entity's kind; a relationship's kind, from and to) and that Schema names a domain schema; the
 runner checks the rest. It doesn't change e.
+
+### `Parts`
+
+```go
+func Parts(runs ...LabelPart) (label string, format LabelFormat, parts []LabelPart)
+```
+
+Parts joins runs of code and text into a label and its parts: empty runs are dropped and neighbours in one format
+joined. A label of one format comes back as that format with no parts, and an empty one as neither.
 
 ### `ReadRequest`
 
@@ -380,6 +406,8 @@ Entity is one thing an extraction describes.
 | `ID` | `ID string` | ID identifies the item across revisions; entities and relationships share one set of IDs. |
 | `Kind` | `Kind string` | Kind is what the entity is, such as `package`, `service` or `flag`; renderers and comparators key on it. |
 | `Label` | `Label string` | Label is the entity's name as people read it. |
+| `LabelFormat` | `LabelFormat LabelFormat` | LabelFormat is what the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the extraction declares, else `code`. |
+| `LabelParts` | `LabelParts []LabelPart` | LabelParts is the label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`. |
 | `PreviousIDs` | `PreviousIDs []string` | PreviousIDs is iDs the item had at earlier revisions, so a rename is not a removal and an addition. |
 
 ### `Evidence`
@@ -504,6 +532,27 @@ GitObjects is in `git-objects` mode: the Git directory and the examined tree.
 | `Directory` | `Directory string` | Directory is the Git directory. |
 | `Tree` | `Tree string` | Tree is the examined tree's object ID. |
 
+### `LabelFormat`
+
+```go
+type LabelFormat string
+```
+
+LabelFormat is what a label, or a run of one, is.
+
+### `LabelPart`
+
+```go
+type LabelPart struct
+```
+
+LabelPart is one run of a label, in one format.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Format` | `Format LabelFormat` | Format is what the run is. |
+| `Text` | `Text string` | Text is the run's text; never empty. |
+
 ### `Location`
 
 ```go
@@ -556,6 +605,8 @@ Relationship is a directed link between two entities, by their IDs.
 | `ID` | `ID string` | ID identifies the item across revisions; entities and relationships share one set of IDs. |
 | `Kind` | `Kind string` | Kind is what the link is, such as `depends-on` or `contains`. |
 | `Label` | `Label string` | Label is the link's name as people read it, if it has one. |
+| `LabelFormat` | `LabelFormat LabelFormat` | LabelFormat is what the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the extraction declares, else `code`. |
+| `LabelParts` | `LabelParts []LabelPart` | LabelParts is the label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`. |
 | `PreviousIDs` | `PreviousIDs []string` | PreviousIDs is iDs the item had at earlier revisions, so a rename is not a removal and an addition. |
 | `To` | `To string` | To is the ID of the entity the link ends at. |
 

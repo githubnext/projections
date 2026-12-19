@@ -2319,12 +2319,13 @@ The emphasis a change needs to be drawn (`isDrawn`, above `drawn`) and to be sai
 ### `Entity`
 
 ```ts
-interface Entity extends { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; previousIds?: string[]; }
+interface Entity extends { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }
 ```
 
 A thing an extraction describes: a unique nonblank `id`, its `kind`, a `label` (required, may be empty) and optional
-`data`, `previousIds` (identity continuity, never fuzzy matching), `evidence` and `confidence`. IDs are unique
-across entities and relationships.
+`labelFormat` or `labelParts` (whether the label is code or text, which renderers set it by), `data`, `previousIds`
+(identity continuity, never fuzzy matching), `evidence` and `confidence`. IDs are unique across entities and
+relationships.
 
 | Member | Signature | Description |
 |---|---|---|
@@ -2334,6 +2335,8 @@ across entities and relationships.
 | `id` | `id: string` |  |
 | `kind` | `kind: string` |  |
 | `label` | `label: string` |  |
+| `labelFormat` | `labelFormat?: "code" \| "text"` |  |
+| `labelParts` | `labelParts?: Array<{ format: "code" \| "text"; text: string; }>` |  |
 | `previousIds` | `previousIds?: Array<string>` |  |
 
 ### `entityKindLine`
@@ -2376,7 +2379,7 @@ that starts where the two differ), which `wrap-before-cut` passes by.
 ### `Extraction`
 
 ```ts
-interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
+interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
 ```
 
 One aspect of the code at one revision, as an extractor writes it to stdout.
@@ -4857,7 +4860,7 @@ refinedNouns(base: SummaryNouns | undefined, refined: SummaryNouns | undefined):
 ### `Relationship`
 
 ```ts
-interface Relationship extends { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; previousIds?: string[]; to: string; }
+interface Relationship extends { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }
 ```
 
 A directed connection `from` one entity `to` another, both of which must exist in the extraction, with a unique
@@ -4873,6 +4876,8 @@ entity.
 | `id` | `id: string` |  |
 | `kind` | `kind: string` |  |
 | `label` | `label?: string` |  |
+| `labelFormat` | `labelFormat?: "code" \| "text"` |  |
+| `labelParts` | `labelParts?: Array<{ format: "code" \| "text"; text: string; }>` |  |
 | `previousIds` | `previousIds?: Array<string>` |  |
 | `to` | `to: string` |  |
 

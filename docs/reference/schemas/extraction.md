@@ -73,6 +73,23 @@ Where an item was found: a file and, optionally, a place in it.
 
 No other properties are allowed.
 
+### `labelFormat`
+
+`code`: an identifier, a path, a route, a package ID, set in the code font. `text`: words people wrote (a display name, a task name, a schedule), set in the UI font.
+
+Type: `"code"` or `"text"`.
+
+### `labelPart`
+
+One run of a label, in one format.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `text` | string | Yes | The run's text; never empty. At least 1 character. |
+| `format` | [`labelFormat`](#labelformat) | Yes | What the run is. |
+
+No other properties are allowed.
+
 ### `entity`
 
 One thing an extraction describes.
@@ -82,6 +99,8 @@ One thing an extraction describes.
 | `id` | [`text`](#text) | Yes | Identifies the item across revisions; entities and relationships share one set of IDs. |
 | `kind` | [`text`](#text) | Yes | What the entity is, such as `package`, `service` or `flag`; renderers and comparators key on it. |
 | `label` | string | Yes | The entity's name as people read it. |
+| `labelFormat` | [`labelFormat`](#labelformat) |  | What the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the extraction declares, else `code`. |
+| `labelParts` | array of [`labelPart`](#labelpart) |  | The label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`. At least 1 item. |
 | `data` | [`data`](#data) |  | What the renderer shows, as JSON. |
 | `previousIds` | [`previousIds`](#previousids) |  | IDs the item had at earlier revisions, so a rename is not a removal and an addition. |
 | `evidence` | array of [`evidence`](#evidence) |  | Where the item was found. |
@@ -100,12 +119,16 @@ A directed link between two entities, by their IDs.
 | `from` | [`text`](#text) | Yes | The ID of the entity the link starts at. |
 | `to` | [`text`](#text) | Yes | The ID of the entity the link ends at. |
 | `label` | string |  | The link's name as people read it, if it has one. |
+| `labelFormat` | [`labelFormat`](#labelformat) |  | What the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the extraction declares, else `code`. |
+| `labelParts` | array of [`labelPart`](#labelpart) |  | The label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`. At least 1 item. |
 | `data` | [`data`](#data) |  | What the renderer shows, as JSON. |
 | `previousIds` | [`previousIds`](#previousids) |  | IDs the item had at earlier revisions, so a rename is not a removal and an addition. |
 | `evidence` | array of [`evidence`](#evidence) |  | Where the item was found. |
 | `confidence` | [`confidence`](#confidence) |  | How the item is known. |
 
 No other properties are allowed.
+
+Further rules depend on these values; see the JSON Schema for them.
 
 ### `tolerance`
 

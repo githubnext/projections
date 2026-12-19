@@ -1,6 +1,7 @@
 package extractor
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -149,6 +150,11 @@ func failedWith(err error, summaries Summaries) (failed *Failed) {
 			failed = &Failed{Summary: messageExtractorFailed}
 		}
 	}()
+	// As errors.As finds it, depth first and through As methods; else past a typed nil, which stops errors.As.
+	var reported *Failed
+	if errors.As(err, &reported) && reported != nil {
+		return reported
+	}
 	if found, _ := held(err, isFailed); found != nil {
 		return found.(*Failed)
 	}

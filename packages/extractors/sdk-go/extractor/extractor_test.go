@@ -420,6 +420,30 @@ func TestAProgramThatNeverStartedSaysOnlyThatACommandFailed(t *testing.T) {
 	}
 }
 
+// failing is an error that supplies a *Failed through its As method, as errors.As finds one.
+type failing struct{ failed *Failed }
+
+func (failing) Error() string { return "it failed" }
+
+func (f failing) As(target any) bool {
+	if failed, ok := target.(**Failed); ok {
+		*failed = f.failed
+		return true
+	}
+	return false
+}
+
+// A failure is found as errors.As finds it: through As methods, and depth first.
+func TestAFailureIsFoundAsErrorsAsFindsIt(t *testing.T) {
+	if got := failedOf(failing{Fail("Cannot load the schema", nil).(*Failed)}).Summary; got != "Cannot load the schema" {
+		t.Errorf("reported %q through As", got)
+	}
+	joined := errors.Join(fmt.Errorf("wrapped: %w", Fail("first", nil)), Fail("second", nil))
+	if got := failedOf(joined).Summary; got != "first" {
+		t.Errorf("reported %q, not the first branch's", got)
+	}
+}
+
 // A typed nil *Failed is no failure: the report still has a summary, the shared words.
 func TestAnErrorHoldingANilFailureHasTheSharedSummary(t *testing.T) {
 	var none *Failed

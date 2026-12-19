@@ -217,7 +217,8 @@ pub(crate) fn kind(line: &str) -> Kind {
 }
 
 /// Where `word` marks a diagnostic in `line`: at its start or after a `:`, then
-/// an optional code (`CS0103`, `NU1301`, `MSB4018`) and a `:`.
+/// an optional code (`CS0103`, `NU1301`, `MSB4018`, or an application's own, such as `MissingVersion` or `ERR_CONFIG`:
+/// a capital, then letters, digits and underscores) and a `:`.
 pub(crate) fn marker(line: &str, word: &str) -> Option<usize> {
     let mut from = 0;
     while let Some(found) = line[from..].find(word) {
@@ -229,12 +230,10 @@ pub(crate) fn marker(line: &str, word: &str) -> Option<usize> {
         }
         let rest = line[from..].trim_start();
         let length = rest
-            .find(|character: char| !character.is_ascii_alphanumeric())
+            .find(|character: char| !(character.is_ascii_alphanumeric() || character == '_'))
             .unwrap_or(rest.len());
         let code = &rest[..length];
-        let coded = code.is_empty()
-            || (code.starts_with(|character: char| character.is_ascii_uppercase())
-                && code.ends_with(|character: char| character.is_ascii_digit()));
+        let coded = code.is_empty() || code.starts_with(|character: char| character.is_ascii_uppercase());
         if coded && rest[length..].trim_start().starts_with(':') {
             return Some(at);
         }

@@ -466,6 +466,25 @@ fn a_failure_is_told_by_its_first_error_even_past_the_end_its_message_keeps() {
 }
 
 #[test]
+fn an_error_with_an_applications_own_code_is_an_error() {
+    let error: anyhow::Error = Failure {
+        message: "dotnet exited with exit status: 1".into(),
+        stdout: b"/r/App.csproj : error MissingVersion: Example has no version. [/r/App.csproj]\n\
+                  /r/App.csproj : error ERR_CONFIG: The configuration is broken. [/r/App.csproj]\n"
+            .to_vec(),
+        stderr: Vec::new(),
+    }
+    .into();
+    assert_eq!(
+        reported_errors(&error),
+        [
+            "MissingVersion: Example has no version.",
+            "ERR_CONFIG: The configuration is broken."
+        ]
+    );
+}
+
+#[test]
 fn a_warning_that_says_error_is_no_error() {
     let failed = |stdout: &str| -> anyhow::Error {
         Failure {

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Records what ends browser processes during a Linux CI browser job, and says so when the job fails
-// (tools/cli/src/lib/ci-browser-deaths.ts says why). The browser action runs it around the suites:
+// (tools/cli/src/lib/ci-browser-deaths.ts says why). On macOS it samples memory alone: the report says how low it ran,
+// though it reads neither the kernel's log nor WebKit's there. The browser action runs it around the suites:
 //
 //   node tools/scripts/browser-diagnostics.mjs start <directory>    before: notes the time and samples memory
 //   node tools/scripts/browser-diagnostics.mjs report <directory>   after a failure: the kernel's and WebKit's logs
@@ -11,7 +12,7 @@ import {execFileSync, spawn} from 'node:child_process'
 import {appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {browserDiagnosis, fromWebKit} from '../cli/src/lib/ci-browser-deaths.ts'
+import {browserDiagnosis, fromWebKit, largestProcesses, macMemory} from '../cli/src/lib/ci-browser-deaths.ts'
 import {bytesPerKibibyte, memorySampleIntervalMs, memorySampleProcesses, millisecondsPerSecond} from '../cli/src/constants.ts'
 
 const [mode, directory] = process.argv.slice(2)
@@ -32,8 +33,18 @@ function fields(text) {
 }
 const megabytes = kibibytes => Math.round(Number.parseInt(kibibytes, 10) / bytesPerKibibyte)
 
-/** The runner's memory now and its largest processes, by resident memory. */
+const macos = process.platform === 'darwin'
+
+/** The runner's memory now and its largest processes, by resident memory: on macOS from vm_stat, sysctl and ps. */
 function sample() {
+  if (macos) {
+    const total = Number(execFileSync('sysctl', ['-n', 'hw.memsize'], {encoding: 'utf8'}).trim())
+    return {
+      at: new Date().toISOString(),
+      ...macMemory(execFileSync('vm_stat', {encoding: 'utf8'}), total),
+      largest: largestProcesses(execFileSync('ps', ['-axo', 'pid=,rss=,comm='], {encoding: 'utf8'}), memorySampleProcesses),
+    }
+  }
   const memory = fields(readFileSync('/proc/meminfo', 'utf8'))
   const processes = []
   for (const entry of readdirSync('/proc')) {
@@ -92,14 +103,21 @@ if (mode === 'start') {
       // It has stopped already.
     }
   }
-  // Both logs from when the job's diagnostics started, so nothing from before the job reads as its own.
+  // Both logs from when the job's diagnostics started, so nothing from before the job reads as its own. journald is
+  // Linux's; on macOS the report has the memory alone.
   const since = `--since=@${readFileSync(path('started'), 'utf8').trim()}`
-  const kernel = output('sudo', ['-n', 'journalctl', '--no-pager', '-o', 'short-precise', '-k', since], "the kernel's log")
-  const journal = output('sudo', ['-n', 'journalctl', '--no-pager', '-o', 'short-precise', since], "WebKit's log")
+  const unreadOnMacos = {text: '', unread: "The kernel's and WebKit's logs aren't read on macOS: only the memory is."}
+  const kernel = macos
+    ? unreadOnMacos
+    : output('sudo', ['-n', 'journalctl', '--no-pager', '-o', 'short-precise', '-k', since], "the kernel's log")
+  const journal = macos ? {text: ''} : output('sudo', ['-n', 'journalctl', '--no-pager', '-o', 'short-precise', since], "WebKit's log")
   const webkit = journal.text.split('\n').filter(fromWebKit).join('\n')
   const memory = existsSync(path('memory.jsonl')) ? readFileSync(path('memory.jsonl'), 'utf8') : ''
   const unread = [kernel.unread, journal.unread].filter(Boolean)
-  const {died, lines} = browserDiagnosis({kernel: kernel.text, journal: webkit, memory, unread})
+  const diagnosis = browserDiagnosis({kernel: kernel.text, journal: webkit, memory, unread})
+  const died = diagnosis.died
+  // On macOS neither log was read, so that neither reports a death says nothing.
+  const lines = macos ? diagnosis.lines.filter(line => !line.startsWith('Neither the kernel nor WebKit')) : diagnosis.lines
   console.log('::group::What ended browser processes during this job (tools/scripts/browser-diagnostics.mjs)')
   for (const line of lines) console.log(line)
   console.log('::endgroup::')

@@ -21,10 +21,10 @@ export {MAX_WARNINGS, fail, warn} from './extractor/report.ts'
 export type {Diagnostic} from './extractor/report.ts'
 export {TOKEN_ESTIMATORS, estimateTokens} from './extractor/tokens.ts'
 export type {TokenEstimate, TokenSettings} from './extractor/tokens.ts'
-export type {ExtractorRequest} from '@githubnext/projections-schemas'
+export type {Extraction, ExtractorRequest} from '@githubnext/projections-schemas'
 export type {Data} from './extractor/json.ts'
-export {Context, Graph, Namespace, Pipeline, relationshipId} from './extractor/pipeline.ts'
-export type {Edge, Entry, Node, Relationship, Stage} from './extractor/pipeline.ts'
+export {Context, Graph, Namespace, Pipeline, relationshipId, stageNames} from './extractor/pipeline.ts'
+export type {Edge, Entry, Node, Relationship, Stage, StageName, StageNames} from './extractor/pipeline.ts'
 
 /** A generated value's basis: named parts, each a nonempty string of at most 256 UTF-8 bytes. */
 export type Basis = Readonly<Record<string, string>>

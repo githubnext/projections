@@ -5,7 +5,8 @@ Verifies projections end to end, running each one the way viewers will, and repo
   comparison   HEAD compares with the working tree (the working tree's definition applied to both)
   comparator tests  custom comparators pass the cases in the comparator.test.yaml (or X.comparator.test.yaml) beside them
                     (--update writes their snapshots)
-  renderer     a custom renderer's bundle is built and newer than its sources
+  renderer     a custom renderer's bundle or committed output is there and newer than its sources; a package
+               that builds it (renderer.json's build) is built first, with --trust
   renderer checks  in a headless browser, the renderer passes the checks every renderer is held to
                    (neutral endpoints, still step holds, status in words, selection, phone width, ...)
 ```

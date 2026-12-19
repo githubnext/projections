@@ -1,11 +1,80 @@
+// Test helpers for extractors: a request for a fixture directory (`fixtureRequest`), a run with its own record of the
+// subject (`isolated`), golden files (`matchGolden`), and the conformance check for a pipeline composed on top of a
+// built-in's (`compose`). Node, test time.
+import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {dirname, resolve} from 'node:path'
 import {ExtractionSchema, JsonValue, SafeNumber} from '@githubnext/projections-schemas/typebox'
-import type {Entity, Extraction, Relationship} from '@githubnext/projections-schemas'
+import type {Definition, Entity, Extraction, ExtractorRequest, Relationship} from '@githubnext/projections-schemas'
 import {Value} from 'typebox/value'
 import {MAX_EXTRACTION_DEPTH} from './constants.ts'
 import {checkedJson} from './json.ts'
 import {say} from './messages.ts'
+import {Request} from './request.ts'
 import {sortedItems} from './result.ts'
 import {withFreshSubject} from './subject.ts'
+
+/** The environment variable that makes {@link matchGolden} write golden files rather than compare with them. */
+export const UPDATE_GOLDEN = 'PROJECTIONS_UPDATE_GOLDEN'
+
+/** What a fixture's request says besides where the fixture is. */
+export interface FixtureOptions {
+  /** The definition's `inputs`. */
+  readonly inputs?: Definition['inputs']
+  /** Whether the run is trusted (`--trust`); `false` unless given. */
+  readonly trusted?: boolean
+  /** The projection's ID; `fixture` unless given. */
+  readonly id?: string
+}
+
+/**
+ * A request for the revision in `root`, a fixture directory: what the runner would send an extractor for a copy of
+ * that revision, its files those under `root` (walked, so a fixture needs no Git repository). Pass it to the function
+ * your extractor's process runs, instead of reading stdin.
+ */
+export function fixtureRequest(root: string, options: FixtureOptions = {}): Request {
+  const id = options.id ?? 'fixture'
+  const absolute = resolve(root)
+  const value = {
+    protocolVersion: 0,
+    projection: {id, definition: {id, extractor: {command: ['node']}, renderer: 'graph', inputs: options.inputs ?? {}}},
+    repository: {root: absolute, checkout: absolute, mode: 'materialized'},
+    capabilities: {trusted: options.trusted ?? false, network: false},
+  }
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- A request built by hand may leave out fields a fixture has no use for (its revision); the accessors answer for them.
+  return new Request(value as unknown as ExtractorRequest)
+}
+
+/**
+ * Runs `extract` with its own record of which anchors of the subject (`request.subjectExists()`,
+ * `request.subjectMatches()`) it found, as a fresh extractor process has: without it, a second extraction in one test
+ * process would count the first one's.
+ */
+export function isolated<T>(extract: () => T): T {
+  return withFreshSubject(extract)
+}
+
+/**
+ * Checks `value` against the golden file `file` (JSON, two-space indented, ending in a newline), and throws, naming
+ * the file, when they differ or the file is missing. With `PROJECTIONS_UPDATE_GOLDEN=1` in the environment, it writes
+ * the file instead: review each difference before committing it.
+ */
+export function matchGolden(file: string, value: unknown): void {
+  const text = `${JSON.stringify(value, null, 2)}\n`
+  if (process.env[UPDATE_GOLDEN] === '1') {
+    mkdirSync(dirname(file), {recursive: true})
+    writeFileSync(file, text)
+    return
+  }
+  let golden: string
+  try {
+    golden = readFileSync(file, 'utf8')
+  } catch {
+    throw new Error(`No golden file ${file}: run with ${UPDATE_GOLDEN}=1 to write it, then review it`)
+  }
+  if (golden !== text) {
+    throw new Error(`${file} differs from the value: if the change is intended, run with ${UPDATE_GOLDEN}=1 and review the difference`)
+  }
+}
 
 /** What a conformance run returns for the extension's own assertions. */
 export interface Composition {

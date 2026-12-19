@@ -34,7 +34,7 @@ internal static class ToolRunner
 
     /// <summary>
     /// Runs <paramref name="tool" /> with <paramref name="arguments" /> in <paramref name="workingDirectory" /> with
-    /// exactly <paramref name="environment" />, writing <paramref name="stdin" /> to it. Stdout is bounded to
+    /// exactly <paramref name="environment" />, writing <paramref name="stdin" /> (UTF-8) to it. Stdout is bounded to
     /// <paramref name="limit" /> bytes (at most <see cref="Contract.MaxStdout" />): a tool that writes more fails, saying
     /// how much it wrote, counted up to <see cref="Contract.MaxStdout" />. Only the last <see cref="Contract.MaxStderr" />
     /// bytes of stderr are kept.
@@ -43,7 +43,7 @@ internal static class ToolRunner
         string tool,
         IReadOnlyList<string> arguments,
         string workingDirectory,
-        string? stdin,
+        ReadOnlyMemory<byte> stdin,
         IReadOnlyDictionary<string, string> environment,
         int limit)
     {
@@ -73,8 +73,7 @@ internal static class ToolRunner
         }
 
         using var process = Started(start, tool);
-        var input = Encoding.UTF8.GetBytes(stdin ?? "");
-        var writer = Task.Run(() => Write(process.StandardInput.BaseStream, input));
+        var writer = Task.Run(() => Write(process.StandardInput.BaseStream, stdin));
         var stdout = Task.Run(() => Bounded(process.StandardOutput.BaseStream, limit));
         var stderr = Task.Run(() => Tail(process.StandardError.BaseStream, Contract.MaxStderr));
         var (output, written) = stdout.GetAwaiter().GetResult();
@@ -174,13 +173,13 @@ internal static class ToolRunner
     }
 
     /// <summary>Writes <paramref name="input" /> to the tool and closes its stdin; a tool that stopped reading is fine.</summary>
-    private static void Write(Stream pipe, byte[] input)
+    private static void Write(Stream pipe, ReadOnlyMemory<byte> input)
     {
         try
         {
             using (pipe)
             {
-                pipe.Write(input);
+                pipe.Write(input.Span);
             }
         }
         catch (IOException)
@@ -220,14 +219,16 @@ internal static class ToolRunner
     }
 
     /// <summary>
-    /// Everything <paramref name="pipe" /> writes until it closes, keeping only the last <paramref name="maximum" />
-    /// bytes, after <see cref="Omitted" /> when it wrote more.
+    /// Everything <paramref name="pipe" /> writes until it closes, keeping only its last <paramref name="maximum" />
+    /// bytes, after <see cref="Omitted" /> when it wrote more, from the start of a line: a line the cut falls inside is
+    /// left out whole, since its end alone can hold what its start would have marked, such as a URL's password without
+    /// its <c>://</c>. A line that starts right at the cut is kept.
     /// </summary>
-    private static byte[] Tail(Stream pipe, int maximum)
+    internal static byte[] Tail(Stream pipe, int maximum)
     {
-        var kept = new byte[maximum + ChunkBytes];
+        // One byte more than it keeps, to tell whether the cut falls between lines.
+        var kept = new byte[maximum + 1 + ChunkBytes];
         var length = 0;
-        var cut = false;
         var buffer = new byte[ChunkBytes];
         while (true)
         {
@@ -239,9 +240,8 @@ internal static class ToolRunner
 
             if (length + count > kept.Length)
             {
-                var keep = Math.Min(length, maximum);
+                var keep = Math.Min(length, maximum + 1);
                 Array.Copy(kept, length - keep, kept, 0, keep);
-                cut |= keep < length;
                 length = keep;
             }
 
@@ -249,14 +249,19 @@ internal static class ToolRunner
             length += count;
         }
 
-        if (length > maximum)
+        if (length <= maximum)
         {
-            Array.Copy(kept, length - maximum, kept, 0, maximum);
-            length = maximum;
-            cut = true;
+            return kept[..length];
         }
 
-        return cut ? [.. Encoding.UTF8.GetBytes(Omitted), .. kept.AsSpan(0, length)] : kept[..length];
+        var end = kept.AsSpan(length - maximum, maximum);
+        if (kept[length - maximum - 1] != (byte)'\n')
+        {
+            var newline = end.IndexOf((byte)'\n');
+            end = newline < 0 ? [] : end[(newline + 1)..];
+        }
+
+        return [.. Encoding.UTF8.GetBytes(Omitted), .. end];
     }
 
     /// <summary>One read of <paramref name="pipe" />; 0 when it closed or broke.</summary>

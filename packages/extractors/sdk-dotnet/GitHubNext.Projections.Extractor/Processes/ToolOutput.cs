@@ -20,7 +20,8 @@ public sealed class ToolOutput
 
     /// <summary>
     /// The end of what the tool wrote to stderr: its last <see cref="Contract.MaxStderr" /> bytes, after
-    /// <c>[earlier output omitted]</c> when it wrote more, decoded as UTF-8 with invalid bytes replaced.
+    /// <c>[earlier output omitted]</c> when it wrote more and from the start of a line, so never a line's end without its
+    /// start, decoded as UTF-8 with invalid bytes replaced.
     /// </summary>
     public string Stderr { get; }
 }

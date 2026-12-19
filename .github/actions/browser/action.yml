@@ -47,12 +47,14 @@ runs:
     # kernel and WebKit's own log say and the memory at its lowest (tools/cli/src/lib/ci-browser-deaths.ts). WebKit
     # writes its release log to journald only for the channels WEBKIT_DEBUG names: Process says when and why one of its
     # processes ended.
-    - if: runner.os == 'Linux'
+    # On macOS, only the memory is sampled: a WebKit shard there once ran 1.5 times its usual time before its runner
+    # stopped answering (run 50365642082), which reads as memory running out, and nothing recorded it.
+    - if: runner.os == 'Linux' || runner.os == 'macOS'
       name: Start browser diagnostics
       shell: bash
       working-directory: ${{ inputs.workspace }}
       run: |
-        echo WEBKIT_DEBUG=Process >> "$GITHUB_ENV"
+        if [ "$RUNNER_OS" = Linux ]; then echo WEBKIT_DEBUG=Process >> "$GITHUB_ENV"; fi
         node tools/scripts/browser-diagnostics.mjs start "$RUNNER_TEMP/browser-diagnostics"
     - id: run
       shell: bash
@@ -81,7 +83,7 @@ runs:
         else
           npm run test:browser --workspace "$SUITE" -- ${PROJECT:+"--project=$PROJECT"} ${SHARD:+"--shard=$SHARD"} ${GREP_INVERT:+"--grep-invert=$GREP_INVERT" --pass-with-no-tests}
         fi
-    - if: failure() && runner.os == 'Linux'
+    - if: failure() && (runner.os == 'Linux' || runner.os == 'macOS')
       name: What ended browser processes
       shell: bash
       working-directory: ${{ inputs.workspace }}

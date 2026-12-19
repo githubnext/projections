@@ -60,6 +60,10 @@
       "types": "./dist/extractor.d.ts",
       "import": "./dist/extractor.js"
     },
+    "./extractor/options": {
+      "types": "./dist/extractor-options.d.ts",
+      "import": "./dist/extractor-options.js"
+    },
     "./extractor/testing": {
       "types": "./dist/extractor-testing.d.ts",
       "import": "./dist/extractor-testing.js"

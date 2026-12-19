@@ -3,10 +3,10 @@
 // queue and the service that consumes it beside the built-in's modules, services and registrations. Run it as a custom
 // extractor with `main(withQueues)`.
 import {
+  type Analysis,
   defaults,
   getMetadata,
-  STAGE_REGISTRATIONS,
-  type Analysis,
+  NESTJS_DI,
   type NestStage,
   type Options,
   type Pipeline,
@@ -22,7 +22,7 @@ export interface QueueData {
 
 /** Draws each queue a kept registration's class consumes, with a `consumes` relationship from its service. */
 export const queues: NestStage = {
-  name: 'queues',
+  name: 'shop/queues',
   run(context) {
     for (const registration of context.analysis.kept.registrations) {
       // A value provider (`useValue`) has no class to read.
@@ -38,4 +38,4 @@ export const queues: NestStage = {
 }
 
 /** The built-in's composition with the shop's convention after its registrations. */
-export const withQueues = (options: Options): Pipeline<Analysis> => defaults(options).after(STAGE_REGISTRATIONS, queues)
+export const withQueues = (options: Options): Pipeline<Analysis> => defaults(options).after(NESTJS_DI.REGISTRATIONS, queues)

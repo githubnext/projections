@@ -2,10 +2,10 @@
 // owns in a static `store` on its tag class, and the extraction draws each store and the service that owns it beside
 // the built-in's services and registrations. Run it as a custom extractor with `main(withStores)`.
 import {
+  type Analysis,
   declare,
   defaults,
-  STAGE_SERVICES,
-  type Analysis,
+  EFFECT_DI,
   type EffectStage,
   type Options,
   type Pipeline,
@@ -30,7 +30,7 @@ function storeOf({compiler: ts}: Analysis, tag: Tag): string | undefined {
 
 /** Draws each store a declared service owns, with an `ownsStore` relationship from the service. */
 export const stores: EffectStage = {
-  name: 'stores',
+  name: 'shop/stores',
   run(context) {
     for (const tag of context.analysis.tags) {
       const name = storeOf(context.analysis, tag)
@@ -43,4 +43,4 @@ export const stores: EffectStage = {
 }
 
 /** The built-in's composition with the shop's convention after its services. */
-export const withStores = (options: Options): Pipeline<Analysis> => defaults(options).after(STAGE_SERVICES, stores)
+export const withStores = (options: Options): Pipeline<Analysis> => defaults(options).after(EFFECT_DI.SERVICES, stores)

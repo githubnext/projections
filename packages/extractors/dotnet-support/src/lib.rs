@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 mod failure;
 mod output;
 mod toolchain;
+pub use failure::reported_errors;
 pub use output::{abridged, said_in_full, without_credentials};
 pub use toolchain::{Dotnet, FIRST_RUN};
 
@@ -57,9 +58,9 @@ const WINDOWS_ONLY: &str = "NETSDK1100";
 /// Whether the failed `dotnet` command in `error`'s chain refused a Windows-only
 /// project ([`WINDOWS_ONLY`]).
 fn windows_only(error: &anyhow::Error) -> bool {
-    said_in_full(error)
-        .lines()
-        .any(|line| line.contains("error") && line.contains(&format!("{WINDOWS_ONLY}: ")))
+    reported_errors(error)
+        .iter()
+        .any(|said| said.starts_with(&format!("{WINDOWS_ONLY}: ")))
 }
 
 /// The limitation that skips the Windows-only `project` whose build or restore
@@ -67,18 +68,7 @@ fn windows_only(error: &anyhow::Error) -> bool {
 /// [`WINDOWS_ONLY`] when the project overrides the property, or what else it
 /// failed with, such as a Windows targeting pack its feeds don't have.
 fn windows_skip(project: &str, error: &anyhow::Error) -> String {
-    let said = said_in_full(error);
-    let first = said.lines().find_map(|line| {
-        let (_, said) = line.split_once(" error ").or_else(|| line.split_once("error "))?;
-        let said = said.trim_start_matches([':', ' ']).trim();
-        // Without MSBuild's trailing `[project]` or a feed URL's credentials.
-        let said = match said.rfind(" [") {
-            Some(at) if said.ends_with(']') => &said[..at],
-            _ => said,
-        };
-        let said = without_credentials(said.trim_end());
-        (!said.is_empty()).then_some(said)
-    });
+    let first = reported_errors(error).into_iter().next();
     match first {
         // Its message says to set EnableWindowsTargeting, which was already done.
         Some(said) if said.starts_with(WINDOWS_ONLY) => format!(

@@ -5,16 +5,15 @@
 //   so in its data.
 // Run it as a custom extractor with `main(withConventions)`.
 import {
-  defaults,
-  generatedSource,
-  hasTag,
-  STAGE_EXPORTS,
-  STAGE_MEMBERS,
   type Api,
   type ApiStage,
+  defaults,
   type Export,
+  generatedSource,
+  hasTag,
   type Options,
   type Pipeline,
+  TYPESCRIPT_PUBLIC_API,
 } from '@githubnext/projections-sdk/extractors/typescript-public-api'
 
 /** The release tag a team's prerelease exports carry. */
@@ -22,7 +21,7 @@ export const BETA = 'beta'
 
 /** Leaves out the exports declared in generated files, before their declarations are read. */
 export const generated: ApiStage = {
-  name: 'generated',
+  name: 'shop/generated',
   run(context) {
     context.analysis.exports = context.analysis.exports.filter(
       item => !item.declaration || !generatedSource(item.declaration.getSourceFile()),
@@ -32,7 +31,7 @@ export const generated: ApiStage = {
 
 /** Leaves out a subpath's export of a declaration its package's barrel (`.`) exports too. */
 export const barrel: ApiStage = {
-  name: 'barrel',
+  name: 'shop/barrel',
   run(context) {
     const key = (item: Export) => `${item.entry.pkg.name}\0${item.declaration?.getSourceFile().fileName}\0${item.declaration?.pos}`
     const fromBarrel = new Set(
@@ -44,7 +43,7 @@ export const barrel: ApiStage = {
 
 /** Leaves out the `@internal` exports, before their declarations are read. */
 export const internalExports: ApiStage = {
-  name: 'internal-exports',
+  name: 'shop/internal-exports',
   run(context) {
     context.analysis.exports = context.analysis.exports.filter(item => !hasTag(item.symbol, 'internal'))
   },
@@ -52,7 +51,7 @@ export const internalExports: ApiStage = {
 
 /** Leaves out the `@internal` members, and marks each `@beta` export's data with its release. */
 export const releaseTags: ApiStage = {
-  name: 'release-tags',
+  name: 'shop/release-tags',
   run(context) {
     const api: Api = context.analysis
     for (const member of api.members()) if (hasTag(member.symbol, 'internal')) api.remove(member.entity.id)
@@ -64,4 +63,6 @@ export const releaseTags: ApiStage = {
 
 /** The built-in's composition with the team's conventions. */
 export const withConventions = (options: Options): Pipeline<Api> =>
-  defaults(options).after(STAGE_EXPORTS, generated, barrel, internalExports).after(STAGE_MEMBERS, releaseTags)
+  defaults(options)
+    .after(TYPESCRIPT_PUBLIC_API.EXPORTS, generated, barrel, internalExports)
+    .after(TYPESCRIPT_PUBLIC_API.MEMBERS, releaseTags)

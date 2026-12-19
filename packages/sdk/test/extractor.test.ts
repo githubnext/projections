@@ -8,6 +8,7 @@ import {join} from 'node:path'
 import {mock, test} from 'node:test'
 import {runInNewContext} from 'node:vm'
 import {basis, basisDigest, canonicalJson, extraction, generations} from '../src/extractor.ts'
+import {Context, Pipeline} from '../src/extractor/pipeline.ts'
 import {failureSummary} from '../src/extractor/report.ts'
 import {writeAll} from '../src/extractor/stdout.ts'
 
@@ -109,6 +110,8 @@ test('an extraction fills in the protocol and sorts its items by ID, as the Engi
     sorted.entities.map(entity => entity.id),
     ['a', '\u{1F600}', '\uFF5E'],
   )
+  // An extraction it built is fields it takes as they are, so an extractor can return one for result() to write.
+  assert.deepEqual(extraction(document), document)
 })
 
 test('an extraction explains what is wrong with its items', () => {
@@ -123,6 +126,7 @@ test('an extraction explains what is wrong with its items', () => {
     [() => extraction({entities: [entity], relationships: [{...entity, from: 'a', to: 'a'}]}), /Two items/u],
     [() => extraction({schema: 'graph' as never}), /domain schema/u],
     [() => extraction({colour: 'red'} as never), /no field "colour"/u],
+    [() => void Reflect.apply(extraction, undefined, [{protocolVersion: 1}]), /no field "protocolVersion"/u],
   ]
   for (const [call, message] of cases) assert.throws(call, message)
 })
@@ -370,6 +374,31 @@ test("a child process's failure says its program and how it ended, not what it w
   assert.equal(failureSummary(thrown), `${process.execPath} exited with exit code 3`)
   // Any other message could repeat what it was given or wrote: an error holding it says only the SDK's words.
   assert.equal(failureSummary(new Error('Cannot read the schema', {cause: thrown})), `${process.execPath} exited with exit code 3`)
+})
+
+test("a stage's failure says only which stage failed, whatever its message says since", async () => {
+  let thrown: unknown
+  try {
+    execFileSync(process.execPath, ['-e', 'console.error("Authorization: Bearer s3cr3t"); process.exit(3)'], {stdio: 'pipe'})
+  } catch (error) {
+    thrown = error
+  }
+  const failed = await new Pipeline([
+    {
+      name: 'example/fetch',
+      run: () => {
+        throw thrown
+      },
+    },
+  ])
+    .run(new Context([], []))
+    .then(
+      () => undefined,
+      (error: Error) => error,
+    )
+  assert.ok(failed)
+  failed.message += `: ${String((thrown as {stderr: unknown}).stderr).trim()}`
+  assert.equal(failureSummary(failed), `Stage "example/fetch" failed: ${process.execPath} exited with exit code 3`)
 })
 
 test('a failed shell command is named by its program, never by the variables it sets or the syntax around it', () => {

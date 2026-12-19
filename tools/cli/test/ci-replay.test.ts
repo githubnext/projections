@@ -70,6 +70,17 @@ test('browser (rest) is priced by the suites it runs; sharded workflow jobs by t
   assert.equal(mutants.runners, 6)
   assert.equal(Math.round(mutants.minutes * 10), 126)
   assert.deepEqual(price([{check: 'nothing known', job: 'x'}]).unpriced, ['nothing known'])
+  // A harness shard is its build and its share of the project's tests: more shards cost only their builds.
+  const harness = (shards: number) =>
+    price(
+      Array.from({length: shards}, (_, index) => ({
+        check: `browser (packages/renderers/harness, chromium-desktop, ${index + 1}/${shards})`,
+        job: 'browser',
+        project: 'chromium-desktop',
+        shard: `${index + 1}/${shards}`,
+      })),
+    ).minutes
+  assert.equal(Math.round(harness(7) - harness(4)), 3 * 14)
   // A suite with no measured time in rest is named, not silently free.
   assert.deepEqual(price([{check: 'browser (rest)', job: 'browser', suites: ['packages/host/core']}]).unpriced, [
     'browser (rest): packages/host/core',

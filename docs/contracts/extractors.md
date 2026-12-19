@@ -89,11 +89,9 @@ project too. Built-in extractors using the SDK see the project directly as their
 root: `Context::root` returns the project directory, `Context::files` lists
 files relative to it, and reads accept project-relative paths (with `../`
 reaching outside the project where scope permits). `repository.scope` remains
-repository-relative. It names the paths the scope's globs match in the examined
-revision; when the scope has globs, `repository.declaredScope` holds it as
-declared, globs and all, so a subject anchor a glob holds is checked as in scope
-even at a revision where the glob matches nothing. The runner always includes
-`project`; if absent, treat it as the repository root.
+repository-relative, with its globs resolved to what they match here;
+`repository.declaredScope` holds a scope with globs as declared. The runner
+always includes `project`; if absent, treat it as the repository root.
 
 Submodules and other special Git entries are omitted from examined revisions,
 matching `git archive`, and the runner logs any skipped paths in the saved
@@ -394,15 +392,13 @@ no anchor checked exists and `present` otherwise. An extractor that finds none
 of its subject but still returns items fails with a message naming the anchors.
 A path, or a glob without a wildcard, outside the definition's declared scope is
 an error, not a missing anchor, since the revision's files there aren't listed.
-The SDKs check it against the scope as declared (`repository.declaredScope`),
-with its globs matched as the runner matches them, so an anchor a scope glob
-holds is absent at a revision without it. A glob with a wildcard is matched
-within the scope: the runner expands the scope's own globs against each
-revision, so a glob whose files a revision lacks no longer appears in its scope,
-and the subject is absent there. Check auxiliary inputs, whose absence leaves
-the subject in place, with Rust's `input_exists` instead; they never affect
-`presence`. An extractor that checks no anchor reports no `presence` unless it
-sets it itself, and hosts read an unreported presence as unknown.
+An anchor a scope glob holds (`repository.declaredScope`) is absent at a
+revision without it. A glob with a wildcard is matched within the scope, as the
+scope's own globs name only what they match in each revision. Check auxiliary
+inputs, whose absence leaves the subject in place, with Rust's `input_exists`
+instead; they never affect `presence`. An extractor that checks no anchor
+reports no `presence` unless it sets it itself, and hosts read an unreported
+presence as unknown.
 
 ## SDK consistency
 
@@ -515,10 +511,8 @@ lists both):
   then answers accessors, checks the subject's anchors, reports warnings and
   fails or writes an extraction, and expects the values, the failure report or
   the shared message.
-- **`scope-globs`**: protocol cases whose request declares its scope with globs
-  (`repository.declaredScope`), checking subject anchors against them.
-  `packages/cli/src/runtime/scope/corpus.rs` generates them from the runner's
-  own glob matcher, so each SDK's port of it gives the runner's answers.
+- **`scope-globs`**: subject anchors checked against `repository.declaredScope`,
+  generated from the runner's own glob matcher (`runtime/scope/corpus.rs`).
 - **`round-trip`**: a request or an extraction that uses every property. The SDK
   decodes it into its types and encodes it, unchanged.
 - **`contract`**: each of the contract's constants, by name. The SDK answers the

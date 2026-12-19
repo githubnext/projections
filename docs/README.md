@@ -54,7 +54,10 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
 
 - **Extractors** read a repository and emit an extraction. Begin with
   [write your first extractor](guides/first-extractor.md) (and
-  [estimate tokens](guides/token-estimates.md) in it), then keep the
+  [estimate tokens](guides/token-estimates.md) in it), then
+  [write an extractor in TypeScript](guides/write-an-extractor.md) as a pipeline
+  of named stages that teams can add to. Keep the
+  [TypeScript extractor SDK API](reference/typescript-extractor-sdk.md), the
   [extractor SDK API](reference/extractor-sdk.md) (Rust), the
   [Go extractor SDK API](reference/go-extractor-sdk.md) and the
   [extraction schemas](reference/schemas/README.md) nearby as references.

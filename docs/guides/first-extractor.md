@@ -105,7 +105,10 @@ result({
 ```
 
 You only need to install `@githubnext/projections-sdk` as a development
-dependency if you want its TypeScript types. To run the extractor by hand while
+dependency if you want its TypeScript types. For an extractor that others
+extend with their own conventions, or that grows past one script, build it as a
+pipeline of named stages: see
+[write an extractor in TypeScript](write-an-extractor.md). To run the extractor by hand while
 debugging, preload the module the same way Projections does:
 `node --require "$(projections __node-require)" tools/extract-flags.mjs < request.json`.
 

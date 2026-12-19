@@ -29,6 +29,15 @@ function property(value: object, key: string): unknown {
   }
 }
 
+/** Whether `value` is an array, or `UNREADABLE` when that can't be asked, as of a revoked proxy. */
+function list(value: unknown): boolean | typeof UNREADABLE {
+  try {
+    return Array.isArray(value)
+  } catch {
+    return UNREADABLE
+  }
+}
+
 /** Whether `value` is an error; not, for one that can't be asked, such as a revoked proxy. */
 function errorLike(value: unknown): value is Error {
   try {
@@ -56,10 +65,11 @@ export function toolFailure(thrown: unknown): string | undefined {
     'code',
     'signal',
   ].map(key => property(thrown, key))
-  const unreadable = [output, pid, status, cmd, spawnargs].includes(UNREADABLE)
+  const [outputs, argv] = [output, spawnargs].map(list)
+  const unreadable = [output, pid, status, cmd, spawnargs, outputs, argv].includes(UNREADABLE)
   // A synchronous call's error has the process's output and ID; an asynchronous one's has its command line.
-  const synchronous = Array.isArray(output) && pid !== undefined && status !== undefined
-  if (!unreadable && !synchronous && typeof cmd !== 'string' && !Array.isArray(spawnargs)) return undefined
+  const synchronous = outputs === true && pid !== undefined && status !== undefined
+  if (!unreadable && !synchronous && typeof cmd !== 'string' && argv !== true) return undefined
   const named = programNamed(thrown, path, spawnargs, cmd) ?? 'A command'
   const ended = typeof status === 'number' ? status : code
   if (typeof ended === 'number') return `${named} exited with exit code ${ended}`

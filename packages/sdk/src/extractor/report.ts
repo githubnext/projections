@@ -141,7 +141,7 @@ let reporting = false
  */
 function shown(thrown: unknown): string {
   try {
-    return inspect(thrown, {depth: Infinity, maxStringLength: Infinity})
+    return inspect(thrown, {depth: Infinity, maxArrayLength: Infinity, maxStringLength: Infinity})
   } catch {
     return ''
   }

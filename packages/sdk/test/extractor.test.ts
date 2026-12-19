@@ -234,7 +234,7 @@ test('an uncaught error shows its causes in the log', () => {
   )
 })
 
-test('an uncaught error is logged whole, however deep its causes and long its strings', () => {
+test('an uncaught error is logged whole, however deep its causes and long its strings and arrays', () => {
   const report = new URL('../src/extractor/report.ts', import.meta.url).href
   const script = [
     `import {reportFailures} from ${JSON.stringify(report)}`,
@@ -243,11 +243,16 @@ test('an uncaught error is logged whole, however deep its causes and long its st
     `for (let depth = 0; depth < 6; depth++) cause = new Error('context ' + depth, {cause})`,
     // A URL across inspect()'s default 10,000-character cut, in a thrown string.
     `const url = 'x'.repeat(9990) + ' https://user:secret@example.test'`,
-    `setTimeout(() => { throw new Error('outer', {cause: [cause, url]}) })`,
+    // A diagnosis past inspect()'s default 100 array items.
+    `const items = Array.from({length: 150}, (_, index) => (index === 140 ? 'the item diagnosis' : 'item'))`,
+    `setTimeout(() => { throw new Error('outer', {cause: [cause, url, items]}) })`,
   ].join('\n')
   assert.throws(
     () => execFileSync(process.execPath, ['--input-type=module', '-e', script], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}),
-    (error: {stderr: string}) => error.stderr.includes('the root diagnosis') && error.stderr.includes('secret@example.test'),
+    (error: {stderr: string}) =>
+      error.stderr.includes('the root diagnosis') &&
+      error.stderr.includes('secret@example.test') &&
+      error.stderr.includes('the item diagnosis'),
   )
 })
 
@@ -363,10 +368,8 @@ test("a child process's failure says its program and how it ended, not what it w
     thrown = error
   }
   assert.equal(failureSummary(thrown), `${process.execPath} exited with exit code 3`)
-  assert.equal(
-    failureSummary(new Error('Cannot read the schema', {cause: thrown})),
-    `Cannot read the schema: ${process.execPath} exited with exit code 3`,
-  )
+  // Any other message could repeat what it was given or wrote: an error holding it says only the SDK's words.
+  assert.equal(failureSummary(new Error('Cannot read the schema', {cause: thrown})), `${process.execPath} exited with exit code 3`)
 })
 
 test('a failed shell command is named by its program, never by the variables it sets or the syntax around it', () => {

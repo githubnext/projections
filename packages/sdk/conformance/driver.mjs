@@ -13,6 +13,9 @@ import {compose} from '../src/extractor/testing.ts'
 import {estimateTokens, tokenPieces} from '../src/extractor/tokens.ts'
 import {fail, readRequest, request, result, warn} from '../src/extractor.ts'
 
+/** How many characters of what a failed tool wrote a failures case's `quote` keeps. */
+const QUOTED_CHARS = 60
+
 /** A contract constant's name as this SDK spells it: `maxWarnings` is `MAX_WARNINGS`. */
 const screaming = name => name.replaceAll(/[A-Z]/gu, letter => `_${letter}`).toUpperCase()
 
@@ -119,13 +122,16 @@ async function wrapped(testCase) {
       // The case's padding is errors that say nothing.
       // eslint-disable-next-line unicorn/error-message
       const padding = Array.from({length: wrap.aggregate.padding}, () => new Error(''))
-      error = new AggregateError([...padding, ...errors], 'Several tools failed')
+      const held = [...padding, ...errors]
+      error = new AggregateError(held, held.map(each => each.message).join('\n'))
     } else if (wrap.cause !== undefined) {
       error = new Error(wrap.cause, {cause: error})
     } else if (wrap.repeat !== undefined) {
       error = new Error(`${wrap.repeat}: ${error.message}`, {cause: error})
     } else if (wrap.embed !== undefined) {
       error = new Error(`${wrap.embed} (${error.message})`, {cause: error})
+    } else if (wrap.quote !== undefined) {
+      error = new Error(`${wrap.quote}: ${`${error.stderr}`.slice(0, QUOTED_CHARS)}`, {cause: error})
     } else {
       const raised = error
       try {

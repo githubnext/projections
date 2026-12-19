@@ -1,9 +1,10 @@
 // A failure's summary (docs/contracts/extractors.md#failures-and-warnings): what an error the extractor didn't catch
 // says, its causes' messages joined as the other SDKs join them, which report.ts writes as the failure report.
-import {toolFailure, toolLines} from './child-process.ts'
+import {heldTool, toolFailure} from './child-process.ts'
 import {MAX_FAILURE_CAUSES, MAX_SUMMARY_CHARS, WHITE_SPACE} from './constants.ts'
 import {errorMessage, isError} from './errors.ts'
 import {say} from './messages.ts'
+import {isStageFailure} from './stage-failure.ts'
 
 /**
  * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
@@ -59,27 +60,32 @@ function ownWords(message: string, cause: unknown): string {
 
 /**
  * A failure's summary: the error's message, then each of its causes' (`cause`), outermost first and joined with `: `,
- * as the Rust SDK joins an error's chain, cut as `bounded` cuts it; the shared words when they say nothing. A child
- * process's failure says only its program and how it ended (`toolFailure`), and ends the chain there. So no message
- * that could repeat what it was given or wrote is kept: an error that repeats its cause's message after `: ` says only
- * its own words, and one that holds a line of what a failed child process it holds was given or wrote is left out, as
- * is every message when the failed child processes can't all be found.
+ * as the Rust SDK joins an error's chain, cut as `bounded` cuts it; the shared words when they say nothing. A message
+ * that repeats its cause's after `: ` says only its own words. An error that holds a failed child process, or may
+ * (`heldTool`), says only the SDK's own words, since any other message could repeat what the process was given or
+ * wrote: which stage failed (`isStageFailure`), then the process's program and how it ended (`toolFailure`).
  */
 export function failureSummary(error: unknown): string {
-  const {lines, complete} = toolLines(error)
+  const held = heldTool(error)
+  const guarded = held.tool !== undefined || !held.complete
   const parts: string[] = []
+  const add = (part: string) => {
+    if (part && !parts.includes(part)) parts.push(part)
+  }
   let at: unknown = error
+  let named = false
   for (let depth = 0; at !== undefined && at !== null && depth < MAX_FAILURE_CAUSES; depth++) {
     const tool = toolFailure(at)
     if (tool !== undefined) {
-      if (!parts.includes(tool)) parts.push(tool)
+      add(tool)
+      named = true
       break
     }
     const cause = causeOf(at)
-    const message = ownWords(messageOf(at).trim(), cause)
-    const safe = complete && ![...lines].some(line => message.includes(line))
-    if (safe && message && !parts.includes(message)) parts.push(message)
+    if (!guarded) add(ownWords(messageOf(at).trim(), cause))
+    else if (isStageFailure(at)) add(messageOf(at).trim())
     at = cause
   }
+  if (!named && held.tool !== undefined) add(toolFailure(held.tool) ?? '')
   return parts.length ? bounded(parts.join(': ')) : say('extractorFailed')
 }

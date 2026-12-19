@@ -91,6 +91,28 @@ public class RequestTests
         Assert.Equal("Cannot restore: dotnet exited with exit code 1", Extractor.Summary(new InvalidOperationException("Cannot restore", failed)));
     }
 
+    [Fact]
+    public void AWrapperThatRepeatsAFailedToolsMessageDoesNotCarryWhatItWrote()
+    {
+        // A stage's failure repeats its inner exception's message; a failed tool's message holds its stderr's tail.
+        var failed = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("Authorization: Bearer s3cr3t\n"));
+        var stage = new StageFailedException("restore", failed);
+
+        Assert.Equal("The stage `restore` failed: dotnet exited with exit code 1", Extractor.Summary(stage));
+        Assert.Equal(
+            "Cannot extract: The stage `restore` failed: dotnet exited with exit code 1",
+            Extractor.Summary(new InvalidOperationException("Cannot extract: " + stage.Message, stage)));
+        Assert.Equal(
+            "Cannot extract (dotnet exited with exit code 1): The stage `restore` failed: dotnet exited with exit code 1",
+            Extractor.Summary(new InvalidOperationException($"Cannot extract ({failed.Message})", stage)));
+    }
+
+    [Fact]
+    public void AWrapperThatRepeatsItsInnerMessageSaysItOnce()
+    {
+        Assert.Equal("The stage `read` failed: boom", Extractor.Summary(new StageFailedException("read", new InvalidOperationException("boom"))));
+    }
+
     /// <summary>An exception whose message throws when read.</summary>
     private sealed class Unreadable(Exception inner) : Exception("", inner)
     {

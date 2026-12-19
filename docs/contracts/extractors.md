@@ -531,8 +531,8 @@ each case expects. Before it runs a `protocol` case, it writes the case's files
 to a fresh directory, which then replaces the root the request names.
 
 An explicit `--filter` selects cases by a substring of their ID. At least one
-case must match across the selected SDKs after accounting for tiers and gaps. An
-individual SDK may run zero cases if another SDK matches.
+must match across the selected SDKs, minus their gaps, or it fails before any
+driver builds; one SDK may match none. A filter matching only gaps names them.
 
 A case an SDK doesn't run is a gap, declared with its reason in
 [`gaps.json`](../../packages/schemas/fixtures/sdk/gaps.json): a value its types

@@ -74,7 +74,9 @@ export function failureSummary(error: unknown): string {
   }
   let at: unknown = error
   let named = false
+  const visited = new Set<unknown>()
   for (let depth = 0; at !== undefined && at !== null && depth < MAX_FAILURE_CAUSES; depth++) {
+    visited.add(at)
     const tool = toolFailure(at)
     if (tool !== undefined) {
       add(tool)
@@ -82,9 +84,11 @@ export function failureSummary(error: unknown): string {
       break
     }
     const cause = causeOf(at)
-    if (!guarded) add(ownWords(messageOf(at).trim(), cause))
+    // A cause the chain won't reach (one it has been through, or past its depth) can't say what it repeats.
+    const next = visited.has(cause) || depth + 1 >= MAX_FAILURE_CAUSES ? undefined : cause
+    if (!guarded) add(ownWords(messageOf(at).trim(), next))
     else add(stageWords(at) ?? '')
-    at = cause
+    at = next
   }
   if (!named && held.tool !== undefined) add(toolFailure(held.tool) ?? '')
   return parts.length ? bounded(parts.join(': ')) : say('extractorFailed')

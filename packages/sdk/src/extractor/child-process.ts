@@ -95,7 +95,7 @@ function programNamed(failed: Error, path: unknown, spawnargs: unknown, cmd: unk
 }
 
 /**
- * The first failed child process `error` holds, through causes and an `AggregateError`'s errors, and whether the search
+ * The first failed child process `error` holds, through causes (an array of them too) and an `AggregateError`'s errors, and whether the search
  * finished: one may be held unseen past `MAX_FAILURE_ERRORS` errors, or behind an `errors` or `cause` that can't be read.
  */
 export function heldTool(error: unknown): {tool: unknown; complete: boolean} {
@@ -117,11 +117,15 @@ export function heldTool(error: unknown): {tool: unknown; complete: boolean} {
     const cause = property(at, 'cause')
     if (errors === UNREADABLE || cause === UNREADABLE) return unfinished
     try {
-      for (const held of Array.isArray(errors) ? errors : []) if (!queue(held)) return unfinished
+      // A cause can be an array of errors too. A value that can't be asked whether it's one, a revoked proxy, holds
+      // nothing anyone can reach.
+      const causes = list(cause) === true ? (cause as unknown[]) : [cause]
+      for (const held of [...(list(errors) === true ? (errors as unknown[]) : []), ...causes]) {
+        if (held !== undefined && !queue(held)) return unfinished
+      }
     } catch {
       return unfinished
     }
-    if (cause !== undefined && !queue(cause)) return unfinished
   }
   return {tool: undefined, complete: true}
 }

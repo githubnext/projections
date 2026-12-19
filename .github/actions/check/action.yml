@@ -144,6 +144,11 @@ runs:
           # The static checks, the build, types and lint. The build includes the Storybook's (tools/storybook/),
           # which fails on any story or config error.
           npm run check:no-test
+        elif [ "$PART" = rust ]; then
+          # The Rust suites run the CLI's test build (CARGO_BIN_EXE_projections), which embeds the workspace's outputs,
+          # never its release build or what builds on that alone (the VS Code extension, the Storybook), which the
+          # build:rust-suites script leaves out. The .NET suites publish the helper the release build would.
+          npm run build:rust-suites
         else
           npm run build
         fi

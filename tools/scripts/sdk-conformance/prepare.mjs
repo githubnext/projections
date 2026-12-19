@@ -54,18 +54,23 @@ const quoted = text => `'${text.replaceAll("'", "'\\''")}'`
 
 /**
  * Each of a failures case's `tools` with `{tool}` in its command filled in: a program written under `directory` that
- * leaves a file beside it (`ran`) to show it ran, writes what the tool `writes` to stderr and exits as it says.
+ * leaves a file beside it (`ran`) to show it ran, writes what the tool `prints` to stdout and what it `writes` to
+ * stderr, and exits as it says.
  */
 function writtenTools(tools, directory) {
   return tools.map((tool, index) => {
     const program = join(directory, `tool-${index}`)
     const ran = `${program}${RAN_SUFFIX}`
-    writeFileSync(program, `#!/bin/sh\n: > ${quoted(ran)}\nprintf '%s\\n' ${quoted(tool.writes)} >&2\nexit ${tool.exit}\n`)
+    const prints = tool.prints === undefined ? '' : `printf '%s' ${quoted(tool.prints)}\n`
+    writeFileSync(program, `#!/bin/sh\n: > ${quoted(ran)}\n${prints}printf '%s\\n' ${quoted(tool.writes)} >&2\nexit ${tool.exit}\n`)
     chmodSync(program, 0o755)
     const fill = text => text.replaceAll('{tool}', program)
     return {...tool, ran, ...(tool.command ? {command: tool.command.map(fill)} : {}), ...(tool.shell ? {shell: fill(tool.shell)} : {})}
   })
 }
+
+/** A failures case's definition's `execution`, when it bounds a tool's stdout (`maxOutputBytes`). */
+const execution = testCase => (testCase.maxOutputBytes === undefined ? {} : {execution: {maxOutputBytes: testCase.maxOutputBytes}})
 
 /**
  * A failures case ready for a driver: a request for a fresh, empty revision, for its extractor to read on stdin, and
@@ -75,7 +80,7 @@ function preparedFailures(testCase) {
   const {directory, cleanup} = temporary()
   const stdin = {
     protocolVersion: 0,
-    projection: {id: 'conformance', definition: {id: 'conformance'}},
+    projection: {id: 'conformance', definition: {id: 'conformance', ...execution(testCase)}},
     repository: {
       mode: 'materialized',
       root: directory,

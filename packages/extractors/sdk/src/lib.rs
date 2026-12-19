@@ -35,7 +35,7 @@ pub use context::{
 };
 pub use contract::{DEFAULT_SCHEMA, PROTOCOL_VERSION};
 pub use descriptor::{Access, Descriptor, Determinism, Program, Trust};
-pub use entry::{main, serve};
+pub use entry::{main, main_with, serve, serve_with};
 pub use generation::{Basis, Generations, MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS, basis_digest, canonical_json, sha256};
 pub use lines::{KeyLines, json_pointer};
 pub use paths::{
@@ -48,7 +48,7 @@ pub use process::{DEFAULT_STDOUT, Failure, MAX_STDERR, MAX_STDOUT, Output, TooMu
 pub use projections_tokens::{
     Estimate as TokenEstimate, TokensError, estimate as estimate_tokens, latest as latest_token_estimator, versions as token_estimators,
 };
-pub use report::{Diagnostic, Failed, MAX_WARNINGS, fail, failure_report, read_failure_report, take_warnings};
+pub use report::{Diagnostic, Failed, MAX_WARNINGS, Summaries, fail, failure_report, read_failure_report, take_warnings};
 pub use source::{FileEntry, within};
 pub use values::{
     array, database_extraction, exported, extraction, input, key, normalize_extraction, object, parse_json, percent, pre_exported_schema,

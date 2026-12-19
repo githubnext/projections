@@ -1,5 +1,5 @@
 use crate::contract::MAX_ERROR_BYTES;
-use crate::{Context, Diagnostic, Failed, failure_report, take_warnings};
+use crate::{Context, Diagnostic, Failed, Summaries, failure_report, take_warnings};
 use anyhow::Result;
 use serde_json::Value;
 use std::io::Write;
@@ -29,13 +29,27 @@ use std::process::ExitCode;
 ///     })
 /// }
 /// ```
+///
+/// A failure's summary is only the SDK's words unless you report it with [`crate::fail`]
+/// ([`Summaries::Sdk`]); [`main_with`] can share the error's messages instead.
 pub fn main(extractor: &str, collect: impl FnOnce(&Context) -> Result<Value>) -> ExitCode {
-    serve(Context::read(extractor), collect)
+    main_with(Summaries::Sdk, extractor, collect)
+}
+
+/// [`main`], its failure's summary as `summaries` says: [`Summaries::Messages`] shares the error's messages, which you
+/// then keep free of tool output and secrets.
+pub fn main_with(summaries: Summaries, extractor: &str, collect: impl FnOnce(&Context) -> Result<Value>) -> ExitCode {
+    serve_with(summaries, Context::read(extractor), collect)
 }
 
 /// [`main`] for a context the caller prepared, for example with its helper
 /// directory.
 pub fn serve(context: Result<Context>, collect: impl FnOnce(&Context) -> Result<Value>) -> ExitCode {
+    serve_with(Summaries::Sdk, context, collect)
+}
+
+/// [`serve`], its failure's summary as `summaries` says ([`main_with`]).
+pub fn serve_with(summaries: Summaries, context: Result<Context>, collect: impl FnOnce(&Context) -> Result<Value>) -> ExitCode {
     let (result, diagnostics, warnings) = match context {
         Ok(cx) => {
             let result = collect(&cx).and_then(|value| with_warnings(&cx, cx.finish(value)?));
@@ -53,11 +67,14 @@ pub fn serve(context: Result<Context>, collect: impl FnOnce(&Context) -> Result<
         Err(error) => {
             // Every failure is reported on stdout, where the runner reads it: the one the extractor said ([`crate::fail`]),
             // else its own error without what a tool wrote, so the runner never has to pick a line of stderr.
-            let failed = Failed::of(&error);
+            let failed = Failed::summarized(&error, summaries);
             let _ = writeln!(stdout, "{}", failure_report(&failed, &warnings)).and_then(|()| stdout.flush());
             // All of it, a tool's output included, goes to stderr, the run's log; the failure comes first, since runners
             // show the beginning of stderr.
-            let _ = writeln!(stderr, "{}", bounded(&format!("{error:#}"), MAX_ERROR_BYTES));
+            // An error that says nothing leaves its summary there, so the log the summary points to is never empty.
+            let said = format!("{error:#}");
+            let said = if said.trim().is_empty() { failed.summary.clone() } else { said };
+            let _ = writeln!(stderr, "{}", bounded(&said, MAX_ERROR_BYTES));
             ExitCode::FAILURE
         }
     };

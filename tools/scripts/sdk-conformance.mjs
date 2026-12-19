@@ -14,7 +14,7 @@ import {parse} from 'yaml'
 import {cargoTargetDirectory} from './cargo-target-directory.mjs'
 import {prepared} from './sdk-conformance/prepare.mjs'
 import {ratchet} from './sdk-conformance/ratchet.mjs'
-import {keptSecrets, unrunNote, unrunnable} from './sdk-conformance/tool-cases.mjs'
+import {failuresVerdict, unrunNote, unrunnable} from './sdk-conformance/tool-cases.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const readJson = path => JSON.parse(readFileSync(path, 'utf8'))
@@ -98,7 +98,12 @@ export function verdict(family, testCase, answer) {
       : `expected an error starting ${JSON.stringify(testCase.errorStartsWith)}, got ${JSON.stringify(answer)}`
   }
   if (answer.error !== undefined) return `failed: ${answer.error}`
-  if (testCase.secrets) return keptSecrets(testCase, answer)
+  if (family === 'failures') return failuresVerdict(testCase, answer, logged => matched(family, testCase, logged))
+  return matched(family, testCase, answer)
+}
+
+/** Whether a successful `answer` is what `testCase` expects. */
+function matched(family, testCase, answer) {
   const expected = portable(family, expectation(family, testCase))
   const value = family === 'tokens' && !testCase.pieces ? {expected: answer.value?.expected} : portable(family, answer.value)
   const wanted = family === 'tokens' && answer.value?.pieces === undefined ? {expected: expected.expected} : expected

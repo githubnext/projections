@@ -81,14 +81,12 @@ fn protocol(case: &Value) -> Result<Value> {
         return Ok(serde_json::from_str(&stdout)?);
     }
     let stderr = String::from_utf8_lossy(&output.stderr);
-    // An error the SDK met is a failure report with status 1: its summary is the error's message.
-    if output.status.code() == Some(1) {
-        if let Some(summary) = serde_json::from_str::<Value>(&stdout)
-            .ok()
-            .and_then(|report| report["failure"]["summary"].as_str().map(str::to_owned))
-        {
-            bail!("{summary}");
-        }
+    // An error the SDK met is a failure report with status 1, its summary only the SDK's words: its message is the
+    // first line of stderr, the run's log.
+    if output.status.code() == Some(1)
+        && serde_json::from_str::<Value>(&stdout).is_ok_and(|report| report["failure"]["summary"].is_string())
+    {
+        bail!("{}", stderr.lines().next().unwrap_or_default());
     }
     // Otherwise an error is its message only from an extractor that failed and wrote nothing: one that also wrote, or
     // exited 0, broke the protocol, and the case says so.
@@ -233,7 +231,7 @@ fn failures(case: &Value) -> Result<Value> {
         .write_all(case["stdin"].to_string().as_bytes())?;
     let output = child.wait_with_output()?;
     let report: Value = serde_json::from_slice(&output.stdout).context("the extractor wrote no failure report")?;
-    Ok(json!({"exit": output.status.code(), "report": report}))
+    Ok(json!({"exit": output.status.code(), "report": report, "stderr": String::from_utf8_lossy(&output.stderr)}))
 }
 
 /// A failures case's extractor: it warns, then fails as it says, or with its error, each message the context of the next.

@@ -123,7 +123,7 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
   }
   const signatureFact = (value: ts.Signature): Json => {
     const declaration = signatureDeclaration(value)
-    return text.within(declaration, () => declaredSignatureFact(value, declaration))
+    return text.within(declaration, () => text.withTypeParameters(declaration, () => declaredSignatureFact(value, declaration)))
   }
   return {fact, textFact, signatureFact}
 }

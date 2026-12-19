@@ -2548,3 +2548,34 @@ test('contract facts record checker-resolved types for API compatibility', async
   assert.equal(contract('Queue').declaration, 'class')
   assert.equal(contract('VERSION').declaration, 'variable')
 })
+test('shadowed generic type parameters preserve outer versus inner binding identity in inferred return types', async t => {
+  const source = (shadowBody: string) =>
+    [
+      'export class Outer<T> {',
+      '  outerVal!: T;',
+      `  shadow<T>(inner: T) { return ${shadowBody}; }`,
+      '  unshadowed<U>(inner: U) { return { outer: this.outerVal, inner }; }',
+      '  nested<T>(inner: T) { return <T>(deep: T) => ({ outer: this.outerVal, inner, deep }); }',
+      '}',
+    ].join('\n')
+  const before = await collectTypeScript(await fixture(t, {'index.ts': source('{ outer: this.outerVal, inner }')}, 'typescript-public-api'))
+  const repeated = await collectTypeScript(
+    await fixture(t, {'index.ts': source('{ outer: this.outerVal, inner }')}, 'typescript-public-api'),
+  )
+  const after = await collectTypeScript(await fixture(t, {'index.ts': source('{ outer: inner, inner }')}, 'typescript-public-api'))
+  const member = (state: Extraction, name: string) => state.entities.find(node => node.id.endsWith(`:Outer:instance:${name}`))
+  assert.equal(stringData(member(before, 'shadow'), 'signature'), 'shadow<T>(inner: T): { inner: T; outer: T#1 }')
+  assert.equal(stringData(member(after, 'shadow'), 'signature'), 'shadow<T>(inner: T): { inner: T; outer: T }')
+  // Unaffected unshadowed generic methods keep plain type parameter names.
+  assert.equal(stringData(member(before, 'unshadowed'), 'signature'), 'unshadowed<U>(inner: U): { inner: U; outer: T }')
+  assert.equal(
+    stringData(member(before, 'nested'), 'signature'),
+    'nested<T>(inner: T): <T>(deep: T) => { deep: T; inner: T#1; outer: T#2 }',
+  )
+  // Determinism control: repeated extraction produces zero diff.
+  assert.equal((await compareExtractions(before, repeated)).changed, false)
+  // Changing the inferred return field from outer T to inner T changes the contract.
+  const comparison = await compareExtractions(before, after)
+  assert.equal(comparison.changed, true)
+  assert.deepEqual([...modifiedLabels(comparison, after)], ['shadow'])
+})

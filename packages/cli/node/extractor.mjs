@@ -248,6 +248,15 @@ const WHITE_SPACE = /\p{White_Space}/u
 // src/extractor/errors.ts
 /** Whether `thrown` is an error, made in this realm or another, such as a `node:vm` context's. */
 const isError = thrown => isNativeError(thrown) || thrown instanceof Error
+/** An error's message, when it's a string: one built by hand can hold anything, or a getter that throws. */
+function errorMessage(error) {
+  try {
+    const message = error.message
+    return typeof message === 'string' ? message : ''
+  } catch {
+    return ''
+  }
+}
 // src/extractor/child-process.ts
 /** What reading a property gives when its getter throws. */
 const UNREADABLE = Symbol('unreadable')
@@ -371,14 +380,44 @@ function typeOf(thrown) {
     return
   }
 }
+let summaries = 'sdk'
+/** Makes a failure report's summary share what `chosen` says ({@link Summaries}): call it before reading the request. */
+function setSummaries(chosen) {
+  if (!['sdk', 'messages'].includes(chosen)) throw new TypeError(`Summaries are 'sdk' or 'messages', not ${JSON.stringify(chosen)}`)
+  summaries = chosen
+}
+/**
+ * What a thrown value says, for `'messages'` summaries: an error's message, a string itself, a number or the like as
+ * written, anything else as JSON; nothing for a value that can't be read.
+ */
+function messageOf(thrown) {
+  try {
+    if (isError(thrown)) return errorMessage(thrown)
+    if (typeof thrown === 'string') return thrown
+    if (typeof thrown === 'number' || typeof thrown === 'boolean' || typeof thrown === 'bigint') return `${thrown}`
+    if (typeof thrown === 'symbol' || typeof thrown === 'function') return String(thrown)
+    const text = JSON.stringify(thrown)
+    return typeof text === 'string' ? text : ''
+  } catch {
+    return ''
+  }
+}
+/** `message` without its cause's message when it repeats it, alone or after `: `: the chain says it next. */
+function ownWords(message, cause) {
+  const said = cause === void 0 || cause === null ? '' : messageOf(cause).trim()
+  if (!said) return message
+  if (message === said) return ''
+  return message.endsWith(`: ${said}`) ? message.slice(0, -`: ${said}`.length).trimEnd() : message
+}
 /**
  * A failure's summary, in the SDK's words alone: which stages failed (`stageWords`), outermost first, then how a failed
  * child process ended (`toolFailure`), else the error's type. Never a message: one could repeat what a tool was given or
  * wrote, or a secret, and the summary is shared beyond the run's log, which keeps the whole error and which the runner's
  * summary points to. Report a reason you want shared with `fail`.
  */
-function failureSummary(error) {
+function failureSummary(error, chosen = summaries) {
   const stages = []
+  const said = []
   let type
   let at = error
   const visited = /* @__PURE__ */ new Set()
@@ -387,10 +426,14 @@ function failureSummary(error) {
     const tool = toolFailure(at)
     if (tool !== void 0) return bounded([...stages, tool].join(': '))
     const stage = stageWords(at)
+    const cause = causeOf(at)
     if (stage === void 0) type ??= typeOf(at)
     else if (!stages.includes(stage)) stages.push(stage)
-    at = causeOf(at)
+    const words = stage ?? ownWords(messageOf(at).trim(), visited.has(cause) ? void 0 : cause)
+    if (words && !said.includes(words)) said.push(words)
+    at = cause
   }
+  if (chosen === 'messages') return said.length ? bounded(said.join(': ')) : say('extractorFailed')
   const failed = stages.pop() ?? say('extractorFailed')
   return bounded([...stages, type === void 0 ? failed : `${failed} with ${type}`].join(': '))
 }
@@ -2701,6 +2744,7 @@ export {
   relationshipId,
   request,
   result,
+  setSummaries,
   sha256,
   stageNames,
   warn,

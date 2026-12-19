@@ -111,12 +111,14 @@ impl Dotnet {
         let (locks, http_cache) = (packages.join(SCRATCH), packages.join(HTTP_CACHE));
         // NuGet's locks for a packages folder are in the scratch folder inside it, whoever restores into it, the .NET
         // SDK's extractors too. A private folder has nothing to share; a granted NUGET_SCRATCH applies as it is.
-        if !granted(cx, "NUGET_SCRATCH") && !private && usable(&locks) {
+        let shared_locks = granted(cx, "NUGET_SCRATCH") || private || usable(&locks);
+        if !granted(cx, "NUGET_SCRATCH") && !private && shared_locks {
             self.env.insert("NUGET_SCRATCH".into(), locks.to_string_lossy().into_owned());
         }
         // NuGet's HTTP cache, which those locks cover too, goes with the packages folder: by default it is the user's
-        // own on Windows, which extractions restoring into other folders, under other locks, would share.
-        if !granted(cx, "NUGET_HTTP_CACHE_PATH") && usable(&http_cache) {
+        // own on Windows, which extractions restoring into other folders, under other locks, would share. Without shared
+        // locks it stays NuGet's own, since restores sharing it then would write it under locks of their own.
+        if !granted(cx, "NUGET_HTTP_CACHE_PATH") && shared_locks && usable(&http_cache) {
             self.env
                 .insert("NUGET_HTTP_CACHE_PATH".into(), http_cache.to_string_lossy().into_owned());
         }

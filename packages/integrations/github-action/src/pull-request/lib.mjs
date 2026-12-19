@@ -279,6 +279,9 @@ export const redefined = message => /different projection definitions/u.test(mes
 /** An extraction was unavailable for comparison. @param {{status: string}} projection */
 export const incompleteProjection = ({status}) => status === 'not-produced' || status === 'unavailable' || status === 'withheld'
 
+/** Note to display alongside confirmed changes when some results are incomplete. @param {boolean} incomplete */
+export const comparisonCaveat = incomplete => (incomplete ? ['', 'Some projections could not be compared. See their results below.'] : [])
+
 /** Whether the comparison has anything to show: else the sticky comment is deleted. */
 export function notable(index) {
   return Boolean(index.base?.missing) || index.projections.some(projection => projection.notable || incompleteProjection(projection))

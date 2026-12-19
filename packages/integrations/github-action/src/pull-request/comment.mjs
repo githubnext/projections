@@ -6,6 +6,7 @@ import {invalidPrArtifact} from './artifacts.mjs'
 import {picture} from './picture.mjs'
 import {
   animationName,
+  comparisonCaveat,
   htmlName,
   imageName,
   incompleteProjection,
@@ -177,8 +178,8 @@ export function comparisonComment(
   } else if (shown.length) {
     head.push(
       `This pull request affects ${plural(shown.length, 'projection', 'projections')}: ${shown.map(projection => markdownCode(projection.id)).join(', ')}.`,
+      ...comparisonCaveat(incomplete),
     )
-    if (incomplete) head.push('', 'Some projections could not be compared. See their results below.')
   } else if (incomplete) {
     head.push('This pull request changes none of the projections it could be compared in.')
   } else head.push('This pull request changes no projection.')

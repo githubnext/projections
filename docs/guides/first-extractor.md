@@ -105,11 +105,11 @@ result({
 ```
 
 You only need to install `@githubnext/projections-sdk` as a development
-dependency if you want its TypeScript types. For an extractor that others
-extend with their own conventions, or that grows past one script, build it as a
+dependency if you want its TypeScript types. For an extractor that others extend
+with their own conventions, or that grows past one script, build it as a
 pipeline of named stages: see
-[write an extractor in TypeScript](write-an-extractor.md). To run the extractor by hand while
-debugging, preload the module the same way Projections does:
+[write an extractor in TypeScript](write-an-extractor.md). To run the extractor
+by hand while debugging, preload the module the same way Projections does:
 `node --require "$(projections __node-require)" tools/extract-flags.mjs < request.json`.
 
 Under the hood, the request and extraction are plain JSON over stdin and stdout
@@ -161,15 +161,18 @@ projections show -p feature-flags --trust
 ```
 
 Projections runs the extractor against your working tree, validates its output
-against the [extraction schema](schemas.md#extraction-schema), and renders the
-result. Pass `--json` if you want to inspect the raw extraction instead.
+against the [extraction schema](schemas.md#extraction-schema), and prints it as
+text. Pass `--json` to see the raw extraction, or `--html FILE` to write a page
+that draws it with its renderer.
 
 If anything in the extraction is invalid—like a relationship pointing to a
 missing entity, or two entities sharing an ID—Projections tells you exactly what
 went wrong and where.
 
-For more involved extractors that analyze source code with your project's
-compiler, browse the TypeScript samples in
+For a TypeScript extractor that grows past one script, or that others extend,
+follow [write an extractor in TypeScript](write-an-extractor.md). For more
+involved extractors that analyze source code with your project's compiler,
+browse the TypeScript samples in
 [`examples/extractors`](../../examples/extractors/README.md). They cover feature
 flags, HTTP routes, message handlers, and Redux slices, each targeting a
 built-in renderer.

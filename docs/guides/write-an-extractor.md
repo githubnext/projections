@@ -43,7 +43,7 @@ tools/turbo-extractor/
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test",
+    "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit"
   }
 }
@@ -201,6 +201,36 @@ What the request gives you:
 [the extractor contract](../contracts/extractors.md) say more about reading a
 revision.
 
+### Reading the project's own code
+
+Some configuration is code: an ORM's schema module, a router's route table. Your
+read step can load it from the examined revision and ask the library about it,
+as its own tools do, rather than parse the source:
+
+```ts
+import {pathToFileURL} from 'node:url'
+
+const schema: Record<string, unknown> = await import(pathToFileURL(join(request.root, options.schema)).href)
+```
+
+- Loading the project's module runs the project's code, which is one more reason
+  a custom extractor runs only with `--trust`.
+- The module's own imports resolve from where it is, in the examined revision:
+  in your working tree, from the packages you installed. For another commit,
+  Projections runs the extractor in a workspace, and, with `--trust`, installs
+  that commit's packages there first when its lockfile differs from your working
+  tree's
+  ([Node packages a commit installs itself](../runner/environments.md#node-packages-a-commit-installs-itself)).
+  You don't declare an install yourself unless the project needs a build or
+  install scripts first ([environments](../runner/environments.md)).
+- Node runs a `.ts` module only if it uses syntax Node can remove and imports
+  its own files with their extensions. If the project's TypeScript doesn't
+  (relative imports without `.ts`, `enum`s), run your extractor with the
+  project's TypeScript runner instead, such as `["npx", "tsx", "tools/..."]`.
+- Read the library's own description of what it loaded (an ORM's table metadata,
+  say) rather than the module's source text, so what you draw is what the
+  library means.
+
 ## 4. Stages
 
 A stage is a named function over the shared **context**: the model your read
@@ -331,9 +361,13 @@ throws, `run` throws `Stage "turbo/tasks" failed`, with the stage's error as its
 
 `extraction()` fills in the protocol's fields (the schema defaults to the
 general `graph/v0`; pass `schema` for a [domain schema](schemas.md)) and the
-extraction's `presence` from the subject checks. Last, `main` runs `extract` as
-the process Projections starts: the request on stdin, the extraction on stdout,
-or a failure report that Projections shows as the reason.
+extraction's `presence` from the subject checks. A domain schema has a renderer
+made for it, and that renderer's page says the shape it reads: for a database
+schema, `database/v0` drawn by the
+[`database` renderer](../builtins/renderers/database.md#the-extraction-it-reads),
+with tables, their columns, keys, foreign keys and enums. Last, `main` runs
+`extract` as the process Projections starts: the request on stdin, the
+extraction on stdout, or a failure report that Projections shows as the reason.
 
 ```ts
 import {fail, request as stdinRequest, result} from '@githubnext/projections-sdk/extractor'
@@ -402,10 +436,13 @@ projections compare main..HEAD -p turbo-tasks --trust
 
 `projections check` reruns the extractor to see that it's deterministic, checks
 that it reads only what its scope and sources declare, and warns about `data`
-fields that would make every comparison noisy. `projections compare` extracts
-both revisions, each with the extractor as the definition's revision has it, and
-shows what changed. A revision without `turbo.json` shows its tasks as all added
-or all removed, because the extraction is `absent` there.
+fields that would make every comparison noisy. It also compares `HEAD` with your
+working tree, which shows no changes when you have none: to see a comparison of
+your own, change the configuration and commit it, then
+`projections compare HEAD~1..HEAD -p turbo-tasks --trust`. `projections compare`
+extracts both revisions, each with the extractor as the definition's revision
+has it, and shows what changed. A revision without `turbo.json` shows its tasks
+as all added or all removed, because the extraction is `absent` there.
 
 To run the process by hand while you debug, give it a request on stdin with the
 module Projections preloads:
@@ -531,7 +568,8 @@ test('a team stage adds to what the extractor finds and changes none of it', asy
 
 Put a small, made-up project in each fixture directory
 (`test/fixtures/shop/turbo.json`), never a copy of a real one, and keep an empty
-one for the absent case. Then:
+one for the absent case. The `test` script runs only `test/**/*.test.ts`, so a
+fixture's own `.ts` files aren't taken for tests. Then:
 
 ```sh
 PROJECTIONS_UPDATE_GOLDEN=1 npm test   # write the golden files, then review them

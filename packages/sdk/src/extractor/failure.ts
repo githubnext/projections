@@ -1,8 +1,9 @@
-// A failure's summary (docs/contracts/extractors.md#failures-and-warnings): what an error the extractor didn't catch
-// says, its causes' messages joined as the other SDKs join them, which report.ts writes as the failure report.
-import {heldTool, toolFailure} from './child-process.ts'
-import {MAX_FAILURE_CAUSES, MAX_SUMMARY_CHARS, WHITE_SPACE} from './constants.ts'
-import {errorMessage, isError} from './errors.ts'
+// A failure's summary (docs/contracts/extractors.md#failures-and-warnings): what an error the extractor didn't report
+// with `fail` says where others read it, only in the SDK's words (.decisions/0034-failure-summaries-are-the-sdks-words.md),
+// which report.ts writes as the failure report.
+import {toolFailure} from './child-process.ts'
+import {MAX_FAILURE_CAUSES, MAX_SUMMARY_CHARS, TYPE_NAME, WHITE_SPACE} from './constants.ts'
+import {isError} from './errors.ts'
 import {say} from './messages.ts'
 import {stageWords} from './stage-failure.ts'
 
@@ -29,67 +30,37 @@ function causeOf(thrown: unknown): unknown {
   }
 }
 
-/**
- * What a thrown value says: an error's message, a string itself, a number or the like as written, anything else as JSON;
- * nothing for a value that can't be read, such as a revoked proxy or a function whose `toString()` throws, so the
- * messages before it still make the summary.
- */
-function messageOf(thrown: unknown): string {
+/** The type an error says it is (`TypeError`), when its name is one, else `Error`; nothing for anything else thrown. */
+function typeOf(thrown: unknown): string | undefined {
   try {
-    if (isError(thrown)) return errorMessage(thrown)
-    if (typeof thrown === 'string') return thrown
-    if (typeof thrown === 'number' || typeof thrown === 'boolean' || typeof thrown === 'bigint') return `${thrown}`
-    // String() rather than toString(): one a function overrides can return anything.
-    if (typeof thrown === 'symbol' || typeof thrown === 'function') return String(thrown)
-    // Undefined for a value JSON has no text for, such as an object whose `toJSON()` returns nothing; a cyclic object
-    // throws.
-    const text = JSON.stringify(thrown) as string | undefined
-    return text ?? ''
+    if (!isError(thrown)) return undefined
+    const name: unknown = Reflect.get(thrown, 'name')
+    return typeof name === 'string' && TYPE_NAME.test(name) ? name : 'Error'
   } catch {
-    return ''
+    return undefined
   }
 }
 
-/** `message` without its cause's message when it repeats it, alone or after `: `: the chain says it next. */
-function ownWords(message: string, cause: unknown): string {
-  const said = cause === undefined || cause === null ? '' : messageOf(cause).trim()
-  if (!said) return message
-  if (message === said) return ''
-  return message.endsWith(`: ${said}`) ? message.slice(0, -`: ${said}`.length).trimEnd() : message
-}
-
 /**
- * A failure's summary: the error's message, then each of its causes' (`cause`), outermost first and joined with `: `,
- * as the Rust SDK joins an error's chain, cut as `bounded` cuts it; the shared words when they say nothing. A message
- * that repeats its cause's after `: ` says only its own words. An error that holds a failed child process, or may
- * (`heldTool`), says only the SDK's own words, since any other message could repeat what the process was given or
- * wrote: which stage failed (`stageWords`), then the process's program and how it ended (`toolFailure`).
+ * A failure's summary, in the SDK's words alone: which stages failed (`stageWords`), outermost first, then how a failed
+ * child process ended (`toolFailure`), else the error's type. Never a message: one could repeat what a tool was given or
+ * wrote, or a secret, and the summary is shared beyond the run's log, which keeps the whole error and which the runner's
+ * summary points to. Report a reason you want shared with `fail`.
  */
 export function failureSummary(error: unknown): string {
-  const held = heldTool(error)
-  const guarded = held.tool !== undefined || !held.complete
-  const parts: string[] = []
-  const add = (part: string) => {
-    if (part && !parts.includes(part)) parts.push(part)
-  }
+  const stages: string[] = []
+  let type: string | undefined
   let at: unknown = error
-  let named = false
   const visited = new Set<unknown>()
-  for (let depth = 0; at !== undefined && at !== null && depth < MAX_FAILURE_CAUSES; depth++) {
+  for (let depth = 0; at !== undefined && at !== null && depth < MAX_FAILURE_CAUSES && !visited.has(at); depth++) {
     visited.add(at)
     const tool = toolFailure(at)
-    if (tool !== undefined) {
-      add(tool)
-      named = true
-      break
-    }
-    const cause = causeOf(at)
-    // A cause the chain won't reach (one it has been through, or past its depth) can't say what it repeats.
-    const next = visited.has(cause) || depth + 1 >= MAX_FAILURE_CAUSES ? undefined : cause
-    if (!guarded) add(ownWords(messageOf(at).trim(), next))
-    else add(stageWords(at) ?? '')
-    at = next
+    if (tool !== undefined) return bounded([...stages, tool].join(': '))
+    const stage = stageWords(at)
+    if (stage === undefined) type ??= typeOf(at)
+    else if (!stages.includes(stage)) stages.push(stage)
+    at = causeOf(at)
   }
-  if (!named && held.tool !== undefined) add(toolFailure(held.tool) ?? '')
-  return parts.length ? bounded(parts.join(': ')) : say('extractorFailed')
+  const failed = stages.pop() ?? say('extractorFailed')
+  return bounded([...stages, type === undefined ? failed : `${failed} with ${type}`].join(': '))
 }

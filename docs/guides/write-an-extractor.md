@@ -399,21 +399,11 @@ with tables, their columns, keys, foreign keys and enums. Last, `main` runs
 extraction on stdout, or a failure report that Projections shows as the reason.
 
 ```ts
-import {fail, request as stdinRequest, result} from '@githubnext/projections-sdk/extractor'
-
-/** An error and what caused it: `Stage "turbo/tasks" failed: …`. */
-function describe(error: unknown): string {
-  if (!(error instanceof Error)) return String(error)
-  return error.cause === undefined ? error.message : `${error.message}: ${describe(error.cause)}`
-}
+import {request as stdinRequest, result} from '@githubnext/projections-sdk/extractor'
 
 /** Runs as an extractor process: the request on stdin, the extraction (or a failure report) on stdout. */
 export async function main(compose: Compose = defaults, request: Request = stdinRequest): Promise<void> {
-  try {
-    result(await extract(request, compose))
-  } catch (error) {
-    fail(describe(error))
-  }
+  result(await extract(request, compose))
 }
 ```
 
@@ -423,6 +413,15 @@ import {main} from './turbo.ts'
 
 await main()
 ```
+
+### Say why it failed
+
+An error you don't catch is still reported, but a pull request or CI artifact
+shows only the SDK's words (`Stage "turbo/tasks" failed with TypeError`) and
+where the whole error is, never its message, which can hold a tool's output or a
+secret. **To share why, call `fail` with a reason in your own words**, keeping
+tool output and secrets out of it:
+`fail('No turbo.json at the project root: add one or set inputs.config')`.
 
 ## 6. Run it as a custom extractor
 

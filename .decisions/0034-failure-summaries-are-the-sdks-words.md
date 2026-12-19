@@ -1,6 +1,6 @@
 ---
 id: '0034'
-title: "A failure summary behind a failed tool is the SDK's own words, and says where the whole error is"
+title: "A failure summary is the SDK's own words, and says where the whole error is"
 status: accepted
 date: 2026-12-19
 kind: decision
@@ -31,38 +31,52 @@ links:
   - ".decisions/0033-no-shell-string-parsing.md"
 ---
 
-# A failure summary behind a failed tool is the SDK's own words, and says where the whole error is
+# A failure summary is the SDK's own words, and says where the whole error is
 
 ## Decision
 
-When an extractor fails with an error it didn't report itself, and a failed tool
-is behind that error, the SDK's failure summary is only the SDK's own words: the
-program (named only by the SDK's own tool runner, else `A command`), how it
-ended, and which of the SDK's pipeline stages failed. Every summary that leaves
-the tool's output out is followed by where the whole error is: in a pull request
+When an extractor fails with an error it didn't report itself, the SDK's failure
+summary is only words the SDK chose: for a failed tool, the program (named only
+by the SDK's own tool runner, else `A command`) and how it ended; which of the
+SDK's pipeline stages failed; otherwise that the extractor failed, with the
+error's type where the language has one. Never an error's message. An extractor
+that wants its own words in the summary reports its failure with `fail`, and a
+Rust extractor can opt into sharing its errors' messages
+(`Summaries::Messages`), taking on keeping tool output and secrets out of them.
+Every summary is followed by where the whole error is: in a pull request
 comment, a job summary or annotations, the run's log, linked; locally, the file
-the CLI wrote it to. An extractor that wants its own words in the summary
-reports its failure with `fail`.
+the CLI wrote it to.
 
 ## Why
 
 What a tool was given or wrote, and any message built from it, can hold a
-credential, and a summary is shared beyond the run's log. Filtering other
-messages for the tool's text was bypassed again and again: a quote of part of a
-line, the text in another encoding. A summary that says only
-`A command exited with exit code 1` would leave people stuck, though, unless it
-says where to look next.
+credential, and a summary is shared beyond the run's log. Filtering messages for
+the tool's text was bypassed again and again: a quote of part of a line, the
+text in another encoding, an error type that keeps a tool's output (decoded
+bytes, a remote traceback, an argument a library refused). Each language has
+more such types than any list can hold; a summary built only from the SDK's own
+words keeps them out by construction. It is still actionable: it says where the
+whole error is, and `fail` shares a reason.
 
 ## Implications
 
 - Every SDK writes the whole error to stderr, the run's log, and the shared
-  `failures` conformance cases hold every SDK to the rule.
+  `failures` conformance cases hold every SDK to the rule: a raised error's
+  summary starts with the shared words and repeats none of its messages, and
+  every failure comes with stderr for the summary to point to.
 - The runner's shared envelope already ends with
   `What the tool said is in the run's log (…).` when the extractor wrote to
   stderr. Locally, the CLI keeps the whole stderr reachable and names where.
+- Each SDK's guide shows `fail` as the way to share why an extractor failed.
+- The built-ins opt into sharing their messages, which are Projections' own;
+  turning their user-facing errors into `fail` summaries is gradual work per
+  built-in.
 
 ## Rejected alternatives
 
+- Keeping every message unless its error is a known shape that can hold a tool's
+  output or argument: each language has more such shapes than a list can hold,
+  and every review found another.
 - Keeping every message that doesn't repeat the tool's output: a partial quote
   or another encoding of it gets through.
 - Keeping a wrapper's words up to its first colon: the words themselves can hold

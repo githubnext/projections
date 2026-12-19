@@ -706,6 +706,18 @@ fn main() -> std::process::ExitCode {
 }
 ```
 
+A failure's summary is only the SDK's words unless you report it with `crate::fail`
+(`Summaries::Sdk`); `main_with` can share the error's messages instead.
+
+### `main_with`
+
+```rust
+pub fn main_with(summaries: Summaries, extractor: &str, collect: impl FnOnce(&Context) -> Result<Value>) -> ExitCode
+```
+
+`main`, its failure's summary as `summaries` says: `Summaries::Messages` shares the error's messages, which you
+then keep free of tool output and secrets.
+
 ### `normalize_extraction`
 
 ```rust
@@ -1137,6 +1149,14 @@ pub fn serve(context: Result<Context>, collect: impl FnOnce(&Context) -> Result<
 
 `main` for a context the caller prepared, for example with its helper
 directory.
+
+### `serve_with`
+
+```rust
+pub fn serve_with(summaries: Summaries, context: Result<Context>, collect: impl FnOnce(&Context) -> Result<Value>) -> ExitCode
+```
+
+`serve`, its failure's summary as `summaries` says (`main_with`).
 
 ### `sha256`
 
@@ -2037,7 +2057,8 @@ it knows where. Return it with `fail`; `crate::serve` writes it as the failure r
 | `first` | `pub first: Option<Diagnostic>` |  |
 | `from_json` | `pub fn from_json(value: &Value) -> Option<Self>` | One read from a failure report's `failure`: `None` unless it has a nonempty `summary`. |
 | `json` | `pub fn json(&self) -> Value` | Its JSON, the failure report's `failure`. |
-| `of` | `pub fn of(error: &Error) -> Self` | The failure `error` reports: the `Failed` in its chain, else one whose summary is the chain's own messages, where a tool that failed (`crate::Failure`) says only that it failed, not what it wrote, which stays on stderr. Any other message in an error that holds one could repeat what the tool was given or wrote, so that error says only the tool's program and how it ended. A message that repeats the next's after `: ` says only its own words. |
+| `of` | `pub fn of(error: &Error) -> Self` | The failure `error` reports, sharing its messages (`Summaries::Messages`): the `Failed` in its chain, else one whose summary is the chain's own messages, where a tool that failed (`crate::Failure`) says only that it failed, not what it wrote, which stays on stderr. Any other message in an error that holds one could repeat what the tool was given or wrote, so that error says only the tool's program and how it ended. A message that repeats the next's after `: ` says only its own words. |
+| `summarized` | `pub fn summarized(error: &Error, summaries: Summaries) -> Self` | The failure `error` reports, its summary as `summaries` says: the `Failed` in its chain whichever it is. |
 | `summary` | `pub summary: String` |  |
 
 ### `Failure`
@@ -2705,6 +2726,21 @@ A private build directory, removed on drop.
 | `0` | `0: PathBuf` |  |
 | `new` | `pub fn new(base: &Path, kind: &str) -> Result<Self>` | A new directory in `base`. On Unix only its owner can enter it. |
 | `temporary` | `pub fn temporary(kind: &str) -> Result<Self>` | A new directory in the system's temporary directory, outside the examined revision: build output there never shows in the user's checkout, even when a stopped extraction can't remove it. |
+
+### `Summaries`
+
+```rust
+pub enum Summaries
+```
+
+What a failure report's summary shares of an error the extractor didn't report with `fail`
+(.decisions/0034-failure-summaries-are-the-sdks-words.md). Either way the whole error goes to stderr, the run's log,
+which the runner's summary points to.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Messages` | `Messages` | The error chain's messages, outermost first (`Failed::of`), with a tool's output from the SDK's runner still left out. The messages are shared beyond the run's log (a pull request comment, a CI artifact): you are responsible for none of them holding a tool's output or a secret. |
+| `Sdk` | `Sdk` | Only the SDK's own words: which tool its runner ran failed and how, else that the extractor failed. Report a reason you want shared with `fail`. |
 
 ### `TooMuchOutput`
 

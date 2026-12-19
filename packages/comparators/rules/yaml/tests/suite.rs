@@ -337,3 +337,44 @@ fn diffs_show_context_around_each_change() {
         "--- expected\n+++ actual\n 1\n 2\n-3\n+three\n 4\n 5\n 6\n…\n 14\n 15\n 16\n-17\n 18\n 19\n 20"
     );
 }
+
+#[test]
+fn groups_are_expected_in_order_by_their_changes_and_summary() {
+    let file = r#"format: projections.comparator-tests
+version: 0
+cases:
+  - name: grouped
+    before: fixtures/before.json
+    after: fixtures/after.json
+    expect:
+      groups:
+        - {changes: [entity:a, entity:b], summary: Both added}
+      count: {groups: 1}
+"#;
+    let suite = suite::parse(file).unwrap();
+    let mut comparison = comparison();
+    comparison["groups"] = json!([{"id": "entity:a", "changes": ["entity:a", "entity:b"], "summary": "Both added"}]);
+    assert!(suite.evaluate(&suite.cases[0], Outcome::Comparison(&comparison)).is_empty());
+    comparison["groups"] = json!([{"id": "entity:a", "changes": ["entity:a", "rel:b"]}]);
+    assert_eq!(
+        messages(&suite.evaluate(&suite.cases[0], Outcome::Comparison(&comparison))),
+        [
+            "/cases/0/expect/groups/0/summary Group 1's summary is absent; expected \"Both added\"",
+            "/cases/0/expect/groups/0/changes Group 1 lacks `entity:b` and also has `rel:b`",
+        ]
+    );
+    // A comparison written before groups has none.
+    comparison.as_object_mut().unwrap().remove("groups");
+    assert_eq!(
+        messages(&suite.evaluate(&suite.cases[0], Outcome::Comparison(&comparison))),
+        [
+            "/cases/0/expect/count/groups The comparison has 0 groups; expected 1",
+            "/cases/0/expect/groups The comparison has 0 groups; expected 1",
+        ]
+    );
+    let mistaken = errors(&file.replace("{changes: [entity:a, entity:b], summary: Both added}", "{kind: add}"));
+    assert!(
+        mistaken.iter().any(|error| error.contains("/cases/0/expect/groups/0/kind")),
+        "{mistaken:?}"
+    );
+}

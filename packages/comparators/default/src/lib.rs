@@ -7,6 +7,7 @@
 //! The comparator works on the Engine's typed model; [`json`] is its JSON
 //! boundary.
 
+pub mod groups;
 mod json;
 pub mod matching;
 mod options;
@@ -59,13 +60,14 @@ pub fn baseline_plan(before: &Extraction, after: &Extraction) -> Result<(matchin
 }
 
 /// The comparison of a matching of two extractions and its steps: each
-/// change with the core's context, and the variation summary when a change
-/// has `varied`.
+/// change with the core's context, the variation summary when a change has
+/// `varied`, and its groups of identical changes ([`groups::identical`]).
 pub fn to_comparison(before: &Extraction, after: &Extraction, changes: &[matching::Change], steps: Vec<Step>) -> Comparison {
     let mut changes: Vec<projections_engine::Change> = changes.iter().map(matching::Change::to_change).collect();
     projections_engine::context::Core::new(before, after).apply(&mut changes);
     Comparison {
         variation: projections_engine::volatility::variation(&changes),
+        groups: Some(groups::identical(before, after, &changes)),
         changes,
         steps,
         order: Some(Reverse::Mirror),

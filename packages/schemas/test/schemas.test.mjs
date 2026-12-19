@@ -374,6 +374,12 @@ test('comparison schema bounds shapes structurally without replacing engine vali
   assert.equal(validate('comparison', {...comparison, order: {reverse: 'explicit'}}), false)
   assert.equal(validate('comparison', {...comparison, order: {reverse: 'explicit'}, reverseSteps: [{changes: ['a']}]}), true)
   assert.equal(validate('comparison', {...comparison, reverseSteps: [{changes: ['a']}]}), false)
+  assert.equal(validate('comparison', {...comparison, groups: []}), true)
+  assert.equal(validate('comparison', {...comparison, groups: [{id: 'a', changes: ['a', 'b'], summary: 'Same call'}]}), true)
+  for (const group of [{id: 'a', changes: ['a']}, {id: '', changes: ['a', 'b']}, {id: 'a', changes: ['a', 'a']}, {changes: ['a', 'b']}]) {
+    assert.equal(validate('comparison', {...comparison, groups: [group]}), false, JSON.stringify(group))
+  }
+  assert.equal(validate('comparison', {...comparison, groups: [{id: 'a', changes: ['a', 'b'], kind: 'add'}]}), false)
   assert.equal(validate('comparison', {...comparison, protocolVersion: 1}), false)
   assert.equal(
     validate('comparison-document', {format: 'projections.comparison', version: 0, before: document, after: document, comparison}),

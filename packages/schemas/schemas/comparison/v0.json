@@ -35,6 +35,12 @@
         }
       }
     },
+    "groups": {
+      "description": "Groups of identical changes, which renderers may draw as one. Comparators write it, an empty list when no changes group; a comparison without it predates groups, and a renderer may group by its own rule. Renderers receive it only when they declare the `groups` capability.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/group"},
+      "maxItems": 60000
+    },
     "metadata": {"$ref": "https://schemas.projections.githubnext.com/extraction/v0.json#/$defs/data"}
   },
   "if": {"required": ["order"], "properties": {"order": {"properties": {"reverse": {"const": "explicit"}}}}},
@@ -192,6 +198,30 @@
         "summary": {"$ref": "#/$defs/text"}
       }
     },
-    "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}, "maxItems": 120000}
+    "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}, "maxItems": 120000},
+    "group": {
+      "description": "Changes a person reads as one: the same change to items of the same kind, such as one middleware call added to 40 routes. A count, never an omission: each member is still a change of its own, in its step.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "changes"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/text",
+          "description": "Unique among the comparison's groups: by convention its first member's ID."
+        },
+        "changes": {
+          "description": "Its members, by change ID in UTF-16 order: changes of one collection and one status, never `unchanged`, each in no other group.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/text"},
+          "minItems": 2,
+          "maxItems": 120000,
+          "uniqueItems": true
+        },
+        "summary": {
+          "$ref": "#/$defs/text",
+          "description": "What the members share, in words, when the comparator says."
+        }
+      }
+    }
   }
 }

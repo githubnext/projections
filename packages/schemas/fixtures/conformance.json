@@ -107,6 +107,21 @@
       },
       "expectError": "step-coverage"
     },
+    {
+      "id": "mixed-group",
+      "request": {"version": 0, "operation": "validate-comparison",
+        "before": {"protocolVersion": 0, "schema": "graph/v0", "entities": [{"id": "b", "kind": "service", "label": "B"}], "relationships": []},
+        "after": {"protocolVersion": 0, "schema": "graph/v0", "entities": [{"id": "a", "kind": "service", "label": "A"}], "relationships": []},
+        "comparison": {"protocolVersion": 0,
+          "changes": [
+            {"id": "a", "collection": "entities", "before": [], "after": ["a"], "status": "added", "correspondence": "none"},
+            {"id": "b", "collection": "entities", "before": ["b"], "after": [], "status": "removed", "correspondence": "none"}
+          ],
+          "steps": [{"changes": ["a", "b"]}],
+          "groups": [{"id": "a", "changes": ["a", "b"]}]}
+      },
+      "expectError": "mixed-group"
+    },
     {"id": "volatile-canonical", "request": {"version": 0, "operation": "canonicalize", "extraction": {"protocolVersion": 0, "schema": "graph/v0", "entities": [{"id": "test:a", "kind": "test", "label": "A", "data": {"durationMs": 100}}], "relationships": [], "volatile": [{"path": "/data/durationMs", "kinds": ["test"], "tolerance": {"absolute": 50}}, {"path": "/data/samples/*/count", "collection": "relationships"}]}}, "expectedCanonical": "{\"entities\":[{\"data\":{\"durationMs\":100},\"id\":\"test:a\",\"kind\":\"test\",\"label\":\"A\"}],\"protocolVersion\":0,\"relationships\":[],\"schema\":\"graph/v0\",\"volatile\":[{\"collection\":\"entities\",\"kinds\":[\"test\"],\"path\":\"/data/durationMs\",\"tolerance\":{\"absolute\":50}},{\"collection\":\"relationships\",\"path\":\"/data/samples/*/count\"}]}"},
     {"id": "volatile-outside-data", "request": {"version": 0, "operation": "normalize", "extraction": {"protocolVersion": 0, "schema": "graph/v0", "entities": [], "relationships": [], "volatile": [{"path": "/label"}]}}, "expectError": "invalid-volatile-path", "expectedErrorPath": "/extraction/volatile/0/path"},
     {"id": "variation-in-step", "request": {"version": 0, "operation": "validate-comparison", "before": {"protocolVersion": 0, "schema": "graph/v0", "entities": [{"id": "test:a", "kind": "test", "label": "test:a", "data": {"durationMs": 100, "status": "passed"}}, {"id": "test:b", "kind": "test", "label": "test:b", "data": {"durationMs": 100, "status": "passed"}}, {"id": "test:c", "kind": "test", "label": "test:c", "data": {"durationMs": 100, "status": "passed"}}], "relationships": [], "volatile": [{"kinds": ["test"], "path": "/data/durationMs", "tolerance": {"absolute": 50, "relative": 0.2}}]}, "after": {"protocolVersion": 0, "schema": "graph/v0", "entities": [{"id": "test:a", "kind": "test", "label": "test:a", "data": {"durationMs": 130, "status": "passed"}}, {"id": "test:b", "kind": "test", "label": "test:b", "data": {"durationMs": 100, "status": "passed"}}, {"id": "test:c", "kind": "test", "label": "test:c", "data": {"durationMs": 100, "status": "passed"}}], "relationships": [], "volatile": [{"kinds": ["test"], "path": "/data/durationMs", "tolerance": {"absolute": 50, "relative": 0.2}}]}, "comparison": {"protocolVersion": 0, "changes": [{"id": "test:a", "collection": "entities", "before": ["test:a"], "after": ["test:a"], "status": "unchanged", "correspondence": "exact", "varied": [{"path": "/data/durationMs", "within": true}]}], "steps": [{"changes": ["test:a"]}], "variation": {"within": 1, "beyond": 0}}}, "expectError": "variation-in-step"},
@@ -167,7 +182,7 @@
       "expected": {"protocolVersion": 0,
         "changes": [{"id": "service:new", "collection": "entities", "before": ["service:old"], "after": ["service:new"], "status": "unchanged", "correspondence": "declared"}],
         "steps": [{"changes": ["service:new"], "kind": "restructure"}],
-        "order": {"reverse": "mirror"}}
+        "order": {"reverse": "mirror"}, "groups": []}
     },
     {
       "id": "leaves-leave-first-roots-arrive-first",
@@ -198,7 +213,7 @@
           {"changes": ["deep", "edge:deep"], "kind": "remove"},
           {"changes": ["shallow", "edge:shallow"], "kind": "remove"}
         ],
-        "order": {"reverse": "mirror"}}
+        "order": {"reverse": "mirror"}, "groups": []}
     },
     {
       "id": "explicit-split",
@@ -212,7 +227,39 @@
       "expected": {"protocolVersion": 0,
         "changes": [{"id": "invoicing", "collection": "entities", "before": ["billing"], "after": ["invoicing", "payments"], "status": "modified", "correspondence": "split"}],
         "steps": [{"changes": ["invoicing"], "kind": "restructure"}],
-        "order": {"reverse": "mirror"}}
+        "order": {"reverse": "mirror"}, "groups": []}
+    },
+    {
+      "id": "identical-changes-group",
+      "before": {"protocolVersion": 0, "schema": "graph/v0", "entities": [
+        {"id": "auth", "kind": "middleware", "label": "requireAuth"},
+        {"id": "route:a", "kind": "route", "label": "route:a"},
+        {"id": "route:b", "kind": "route", "label": "route:b"},
+        {"id": "route:c", "kind": "route", "label": "route:c"},
+        {"id": "route:d", "kind": "route", "label": "route:d"}
+      ], "relationships": []},
+      "after": {"protocolVersion": 0, "schema": "graph/v0", "entities": [
+        {"id": "auth", "kind": "middleware", "label": "requireAuth"},
+        {"id": "route:a", "kind": "route", "label": "route:a"},
+        {"id": "route:b", "kind": "route", "label": "route:b"},
+        {"id": "route:c", "kind": "route", "label": "route:c"},
+        {"id": "route:d", "kind": "route", "label": "route:d"}
+      ], "relationships": [
+        {"id": "calls:a", "kind": "calls", "from": "route:a", "to": "auth"},
+        {"id": "calls:b", "kind": "calls", "from": "route:b", "to": "auth"},
+        {"id": "calls:c", "kind": "calls", "from": "route:c", "to": "auth"},
+        {"id": "calls:d", "kind": "calls", "from": "route:d", "to": "auth"}
+      ]},
+      "expected": {"protocolVersion": 0,
+        "changes": [
+          {"id": "calls:a", "collection": "relationships", "before": [], "after": ["calls:a"], "status": "added", "correspondence": "none", "context": {"before": [], "after": ["auth", "route:a"]}},
+          {"id": "calls:b", "collection": "relationships", "before": [], "after": ["calls:b"], "status": "added", "correspondence": "none", "context": {"before": [], "after": ["auth", "route:b"]}},
+          {"id": "calls:c", "collection": "relationships", "before": [], "after": ["calls:c"], "status": "added", "correspondence": "none", "context": {"before": [], "after": ["auth", "route:c"]}},
+          {"id": "calls:d", "collection": "relationships", "before": [], "after": ["calls:d"], "status": "added", "correspondence": "none", "context": {"before": [], "after": ["auth", "route:d"]}}
+        ],
+        "steps": [{"changes": ["calls:a", "calls:b", "calls:c", "calls:d"], "kind": "restructure"}],
+        "order": {"reverse": "mirror"},
+        "groups": [{"id": "calls:a", "changes": ["calls:a", "calls:b", "calls:c", "calls:d"]}]}
     },
     {
       "id": "ambiguous-correspondence",
@@ -232,6 +279,6 @@
       "after": {"protocolVersion": 0, "schema": "dag/v0", "entities": [], "relationships": []},
       "expectError": "schema-mismatch"
     },
-    {"id": "volatile-test-results", "before": {"protocolVersion": 0, "schema": "graph/v0", "entities": [{"id": "test:a", "kind": "test", "label": "test:a", "data": {"durationMs": 100, "status": "passed"}}, {"id": "test:b", "kind": "test", "label": "test:b", "data": {"durationMs": 100, "status": "passed"}}, {"id": "test:c", "kind": "test", "label": "test:c", "data": {"durationMs": 100, "status": "passed"}}], "relationships": [], "volatile": [{"kinds": ["test"], "path": "/data/durationMs", "tolerance": {"absolute": 50, "relative": 0.2}}]}, "after": {"protocolVersion": 0, "schema": "graph/v0", "entities": [{"id": "test:a", "kind": "test", "label": "test:a", "data": {"durationMs": 130, "status": "passed"}}, {"id": "test:b", "kind": "test", "label": "test:b", "data": {"durationMs": 400, "status": "passed"}}, {"id": "test:c", "kind": "test", "label": "test:c", "data": {"durationMs": 100, "status": "failed"}}], "relationships": [], "volatile": [{"kinds": ["test"], "path": "/data/durationMs", "tolerance": {"absolute": 50, "relative": 0.2}}]}, "expected": {"protocolVersion": 0, "changes": [{"id": "test:a", "collection": "entities", "before": ["test:a"], "after": ["test:a"], "status": "unchanged", "correspondence": "exact", "varied": [{"path": "/data/durationMs", "within": true}]}, {"id": "test:b", "collection": "entities", "before": ["test:b"], "after": ["test:b"], "status": "modified", "correspondence": "exact", "varied": [{"path": "/data/durationMs", "within": false}]}, {"id": "test:c", "collection": "entities", "before": ["test:c"], "after": ["test:c"], "status": "modified", "correspondence": "exact"}], "steps": [{"changes": ["test:b", "test:c"], "kind": "restructure"}], "order": {"reverse": "mirror"}, "variation": {"within": 1, "beyond": 1}}}
+    {"id": "volatile-test-results", "before": {"protocolVersion": 0, "schema": "graph/v0", "entities": [{"id": "test:a", "kind": "test", "label": "test:a", "data": {"durationMs": 100, "status": "passed"}}, {"id": "test:b", "kind": "test", "label": "test:b", "data": {"durationMs": 100, "status": "passed"}}, {"id": "test:c", "kind": "test", "label": "test:c", "data": {"durationMs": 100, "status": "passed"}}], "relationships": [], "volatile": [{"kinds": ["test"], "path": "/data/durationMs", "tolerance": {"absolute": 50, "relative": 0.2}}]}, "after": {"protocolVersion": 0, "schema": "graph/v0", "entities": [{"id": "test:a", "kind": "test", "label": "test:a", "data": {"durationMs": 130, "status": "passed"}}, {"id": "test:b", "kind": "test", "label": "test:b", "data": {"durationMs": 400, "status": "passed"}}, {"id": "test:c", "kind": "test", "label": "test:c", "data": {"durationMs": 100, "status": "failed"}}], "relationships": [], "volatile": [{"kinds": ["test"], "path": "/data/durationMs", "tolerance": {"absolute": 50, "relative": 0.2}}]}, "expected": {"protocolVersion": 0, "changes": [{"id": "test:a", "collection": "entities", "before": ["test:a"], "after": ["test:a"], "status": "unchanged", "correspondence": "exact", "varied": [{"path": "/data/durationMs", "within": true}]}, {"id": "test:b", "collection": "entities", "before": ["test:b"], "after": ["test:b"], "status": "modified", "correspondence": "exact", "varied": [{"path": "/data/durationMs", "within": false}]}, {"id": "test:c", "collection": "entities", "before": ["test:c"], "after": ["test:c"], "status": "modified", "correspondence": "exact"}], "steps": [{"changes": ["test:b", "test:c"], "kind": "restructure"}], "order": {"reverse": "mirror"}, "variation": {"within": 1, "beyond": 1}, "groups": []}}
   ]
 }

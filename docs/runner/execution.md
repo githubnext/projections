@@ -291,16 +291,21 @@ self-navigation threat it mitigates. Declarations like `network: false` or
 
 The runner copies environment variables from the invocation environment rather
 than mutating `process.env`. Both built-in and custom extractors receive only
-`PATH`, Windows `SystemRoot`, deterministic locale and timezone settings, a
-private temporary directory the runner removes when they end (`TMPDIR`, `TMP`
-and `TEMP`), Projections' own Go build cache (`GOCACHE`) and module cache
-(`GOMODCACHE`), a Cargo target directory (`CARGO_TARGET_DIR`) for the projection
-and the places it builds from, or a private one for a temporary copy (see
-[toolchain caches](caches.md#toolchain-caches)), and variables explicitly listed
-in `execution.environment` (see [process](../contracts/extractors.md#process)).
-A custom extractor also gets its projection's own cache directory, kept across
-runs and revisions for what it builds and downloads, in
-`PROJECTIONS_EXTRACTOR_CACHE` and the request's `cache.directory` (see
+`PATH`, Windows `SystemRoot` and Windows' other machine-wide locations and
+settings (`ProgramFiles`, `ProgramData` and the like; see
+[the extractor's environment](../contracts/extractor-environment.md)),
+deterministic locale and timezone settings, a private temporary directory the
+runner removes when they end (`TMPDIR`, `TMP` and `TEMP`), on Windows empty
+stand-ins for `APPDATA` and `LOCALAPPDATA` inside it unless the definition
+grants the real ones, Projections' own Go build cache (`GOCACHE`) and module
+cache (`GOMODCACHE`), a Cargo target directory (`CARGO_TARGET_DIR`) for the
+projection and the places it builds from, or a private one for a temporary copy
+(see [toolchain caches](caches.md#toolchain-caches)), and variables explicitly
+listed in `execution.environment` (see
+[the extractor's environment](../contracts/extractor-environment.md)). A custom
+extractor also gets its projection's own cache directory, kept across runs and
+revisions for what it builds and downloads, in `PROJECTIONS_EXTRACTOR_CACHE` and
+the request's `cache.directory` (see
 [extractor caches](caches.md#extractor-caches)). `HOME`, tokens, proxies, loader
 hooks, and other ambient variables are never forwarded automatically. If a
 built-in extractor needs user caches or tool configuration—such as Go's module

@@ -13,7 +13,7 @@ impl Reader {
             value,
             path,
             "`expect`",
-            &["order", "steps", "changes", "count", "metadata", "error"],
+            &["order", "steps", "groups", "changes", "count", "metadata", "error"],
         )?;
         let mut expect = Expectations::default();
         if let Some(order) = fields.get("order") {
@@ -35,6 +35,19 @@ impl Reader {
                 None => self.error(&at, "`steps` must be the list of steps, in order"),
             }
         }
+        if let Some(groups) = fields.get("groups") {
+            let at = pointer(path, "groups");
+            match groups.as_array() {
+                Some(items) => {
+                    let mut parsed = Vec::new();
+                    for (index, item) in items.iter().enumerate() {
+                        parsed.push(self.group(item, &pointer(&at, &index.to_string())));
+                    }
+                    expect.groups = parsed.into_iter().collect();
+                }
+                None => self.error(&at, "`groups` must be the list of groups, in order"),
+            }
+        }
         if let Some(changes) = fields.get("changes") {
             let at = pointer(path, "changes");
             match changes.as_array() {
@@ -50,11 +63,12 @@ impl Reader {
         }
         if let Some(count) = fields.get("count") {
             let at = pointer(path, "count");
-            if let Some(counts) = self.object(count, &at, "`count`", &["changes", "steps"]) {
+            if let Some(counts) = self.object(count, &at, "`count`", &["changes", "steps", "groups"]) {
                 for (key, value) in counts {
                     match value.as_u64() {
                         Some(number) if key == "changes" => expect.count_changes = Some(number),
-                        Some(number) => expect.count_steps = Some(number),
+                        Some(number) if key == "steps" => expect.count_steps = Some(number),
+                        Some(number) => expect.count_groups = Some(number),
                         None => self.error(&pointer(&at, key), format!("`count.{key}` must be a non-negative integer")),
                     }
                 }
@@ -90,6 +104,21 @@ impl Reader {
             step.changes = self.strings(changes, &pointer(path, "changes"), "A step's `changes`");
         }
         Some(step)
+    }
+
+    pub(super) fn group(&mut self, value: &Value, path: &str) -> Option<StepExpectation> {
+        let fields = self.object(value, path, "A group", &["summary", "changes"])?;
+        let mut group = StepExpectation::default();
+        if let Some(summary) = fields.get("summary") {
+            if !summary.is_string() && !summary.is_null() {
+                self.error(&pointer(path, "summary"), "`summary` must be a string or null");
+            }
+            group.summary = Some(summary.clone());
+        }
+        if let Some(changes) = fields.get("changes") {
+            group.changes = self.strings(changes, &pointer(path, "changes"), "A group's `changes`");
+        }
+        Some(group)
     }
 
     /// A change's expected `context`: null for none, or the IDs of either

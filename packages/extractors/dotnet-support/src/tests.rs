@@ -1113,4 +1113,11 @@ fn a_distribution_without_the_programs_fails_explicitly() {
     let error = format!("{:#}", fixture.program(&fake).unwrap_err());
     assert!(error.contains("built without the prebuilt .NET built-ins' programs"), "{error}");
     assert!(fake.runs().is_empty());
+    // One with other programs, but not the one asked for, is missing it all the same.
+    let partial = with_programs("partial-programs", "Projections.Other.dll");
+    let fake = Fake::new(Some(partial.0.join("collectors")), false);
+    let error = format!("{:#}", partial.program(&fake).unwrap_err());
+    assert!(error.contains("built without the prebuilt .NET built-ins' programs"), "{error}");
+    assert!(error.contains("Projections.Program.dll is missing"), "{error}");
+    assert!(fake.runs().is_empty());
 }

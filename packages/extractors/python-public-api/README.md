@@ -27,9 +27,10 @@ parses their modules without importing them. The user guide is
 ## Parts
 
 `src/lib.rs` is the descriptor and the default composition of the
-[`python-api`](../python-api/README.md) library's stages (`packages`, `modules`
-and `parse`), which finds the packages from `pyproject.toml`, lists and reads
-their modules, and has the helper parse them:
+[`python-api`](../python-api/README.md) library's stages
+(`python-public-api/packages`, `python-public-api/modules` and
+`python-public-api/parse`), which finds the packages from `pyproject.toml`,
+lists and reads their modules, and has the helper parse them:
 
 ```rust
 pub fn collect(cx: &Context) -> Result<Value> {

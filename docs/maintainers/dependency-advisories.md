@@ -1,13 +1,28 @@
 # Dependency advisories
 
-`npm run check:advisories` checks the root `package-lock.json` and `Cargo.lock`
-against [OSV](https://osv.dev), which covers GitHub advisories for npm and
-RustSec advisories for Rust crates. The script sends only package names and
-versions to `api.osv.dev` and never touches npm's audit endpoint. CI runs this
-check nightly and on every push to `main` via the `advisories` job in
-`.github/workflows/ci.yml`, while pull requests rely on dependency review (see
+`npm run check:advisories` checks the repository's locked dependencies against
+[OSV](https://osv.dev), which covers GitHub advisories and RustSec advisories
+for Rust crates:
+
+- npm and Cargo: the root `package-lock.json` and `Cargo.lock`.
+- NuGet: every `packages.lock.json`. A .NET project keeps one by setting
+  `RestorePackagesWithLockFile`; without it, its packages aren't checked.
+- Go: every `go.mod`'s required modules, after its `replace` directives. Since
+  Go 1.17 these are every module the build uses; `go.sum` also lists modules the
+  build only consulted, so it isn't read.
+- Python: exact pins (`name==version`) in every `requirements*.txt`, and every
+  `uv.lock` and `poetry.lock`. A range such as `Django>=4.2,<6` names no one
+  version, so it isn't checked.
+
+The script sends only package names and versions to `api.osv.dev` and never
+touches npm's audit endpoint. CI runs this check nightly, on every push to
+`main` and on pull requests that change one of those ecosystems' manifests or
+lockfiles, via the `advisories` job in `.github/workflows/ci.yml`;
+[`.github/ci-rules.json`](../../.github/ci-rules.json) says which. Other pull
+requests rely on dependency review alone, so an advisory published upstream
+doesn't block a change that can't fix it (see
 [Vulnerabilities in dependencies](../../CONTRIBUTING.md#vulnerabilities-in-dependencies)).
-Fixture lockfiles are test data and aren't scanned.
+Files under `fixtures/` and `testdata/` are test data and aren't scanned.
 
 When an advisory can't be fixed right away, allow it by ID (`--allow`) in the
 `check:advisories` script and document it below with the rationale and exit

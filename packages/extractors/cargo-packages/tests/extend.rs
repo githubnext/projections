@@ -140,8 +140,11 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
         "{:#}",
         extraction(defaults().without(STAGE_PACKAGES).after(STAGE_PACKAGES, [house()])).unwrap_err()
     );
-    assert!(error.contains("a stage after `packages`, which it doesn't have"), "{error}");
-    assert!(error.contains("metadata, graph"), "{error}");
+    assert!(
+        error.contains("a stage after `cargo-dependencies/packages`, which it doesn't have"),
+        "{error}"
+    );
+    assert!(error.contains("cargo-dependencies/metadata, cargo-dependencies/graph"), "{error}");
 }
 
 #[test]
@@ -150,13 +153,19 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
         "{:#}",
         extraction(
             defaults()
-                .before("metadata", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+                .before(
+                    "cargo-dependencies/metadata",
+                    [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))]
+                )
                 .without(STAGE_PACKAGES)
                 .after(STAGE_PACKAGES, [house()])
         )
         .unwrap_err()
     );
-    assert!(error.contains("a stage after `packages`, which it doesn't have"), "{error}");
+    assert!(
+        error.contains("a stage after `cargo-dependencies/packages`, which it doesn't have"),
+        "{error}"
+    );
 }
 
 #[test]

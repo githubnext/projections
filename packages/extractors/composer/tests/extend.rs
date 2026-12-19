@@ -176,7 +176,10 @@ fn a_composition_naming_a_missing_stage_fails() {
     let error = run(directory.path(), defaults().after("resolve", [layering()])).unwrap_err();
     let message = format!("{error:#}");
     assert!(message.contains("`resolve`"), "{message}");
-    assert!(message.contains("projects, lockfiles, graph"), "{message}");
+    assert!(
+        message.contains("composer-dependencies/projects, composer-dependencies/lockfiles, composer-dependencies/graph"),
+        "{message}"
+    );
 }
 
 #[test]
@@ -186,7 +189,10 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = run(
         directory.path(),
         defaults()
-            .before("projects", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "composer-dependencies/projects",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("resolve", [layering()]),
     )
     .unwrap_err();

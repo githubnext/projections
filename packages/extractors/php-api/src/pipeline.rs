@@ -5,11 +5,11 @@ use crate::Api;
 use projections_extractor_sdk::pipeline;
 
 /// Reads the inputs, `composer.json` and the sources it autoloads.
-pub const STAGE_MANIFEST: &str = "manifest";
+pub const STAGE_MANIFEST: &str = "php-public-api/manifest";
 /// Reads each source's declarations.
-pub const STAGE_PARSE: &str = "parse";
+pub const STAGE_PARSE: &str = "php-public-api/parse";
 /// Writes the public declarations.
-pub const STAGE_DECLARATIONS: &str = "declarations";
+pub const STAGE_DECLARATIONS: &str = "php-public-api/declarations";
 
 /// The family of [`Api`]s, whatever context they borrow.
 pub enum Apis {}

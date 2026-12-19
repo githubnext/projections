@@ -5,9 +5,9 @@ use crate::Api;
 use projections_extractor_sdk::pipeline;
 
 /// Imports the rustdoc JSON, or documents the crate with `cargo rustdoc`, with the crates its re-exports expand.
-pub const STAGE_RUSTDOC: &str = "rustdoc";
+pub const STAGE_RUSTDOC: &str = "rust-public-api/rustdoc";
 /// Converts the rustdoc JSON into the crate's public declarations.
-pub const STAGE_DECLARATIONS: &str = "declarations";
+pub const STAGE_DECLARATIONS: &str = "rust-public-api/declarations";
 
 /// The family of [`Api`]s, whatever context they borrow.
 pub enum Apis {}

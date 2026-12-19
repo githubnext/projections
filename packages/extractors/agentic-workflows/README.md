@@ -74,14 +74,14 @@ context (`cx`), the workflow `files`, the `classes`, each workflow
 (`workflows`), the `entities`, `relationships`, `limitations` and more
 `metadata`. `defaults()` is, in order:
 
-| Stage          | What it does                                                                                                                              |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `files`        | Reads `inputs.classes`, and finds the workflow files `inputs.paths` (default `.github/workflows/*.md`) and `inputs.exclude` select.       |
-| `workflows`    | Reads each workflow file: its front matter with gh-aw's renames applied, and every file it imports; a file without `on` isn't a workflow. |
-| `locks`        | Checks each workflow's compiled `.lock.yml`: current, stale, missing or unverified.                                                       |
-| `capabilities` | Derives what each workflow may do and how it runs, merged with what it imports, and what gh-aw would say about fields it doesn't know.    |
-| `groups`       | Puts each workflow in the group `inputs.groups` gives it.                                                                                 |
-| `graph`        | Draws each workflow and group, the workflows each one `dispatches` through its safe outputs, and what each group `contains`.              |
+| Stage                                   | What it does                                                                                                                              |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `github-agentic-workflows/files`        | Reads `inputs.classes`, and finds the workflow files `inputs.paths` (default `.github/workflows/*.md`) and `inputs.exclude` select.       |
+| `github-agentic-workflows/workflows`    | Reads each workflow file: its front matter with gh-aw's renames applied, and every file it imports; a file without `on` isn't a workflow. |
+| `github-agentic-workflows/locks`        | Checks each workflow's compiled `.lock.yml`: current, stale, missing or unverified.                                                       |
+| `github-agentic-workflows/capabilities` | Derives what each workflow may do and how it runs, merged with what it imports, and what gh-aw would say about fields it doesn't know.    |
+| `github-agentic-workflows/groups`       | Puts each workflow in the group `inputs.groups` gives it.                                                                                 |
+| `github-agentic-workflows/graph`        | Draws each workflow and group, the workflows each one `dispatches` through its safe outputs, and what each group `contains`.              |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

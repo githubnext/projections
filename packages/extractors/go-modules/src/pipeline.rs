@@ -6,11 +6,11 @@ use crate::Modules;
 use projections_extractor_sdk::pipeline;
 
 /// Reads `inputs.module`'s `go.mod` ([`Modules::gomod`]).
-pub const STAGE_MANIFEST: &str = "manifest";
+pub const STAGE_MANIFEST: &str = "go-dependencies/manifest";
 /// Lists each module the `go.mod` requires once, with the replacement that applies to it ([`Modules::requirements`]).
-pub const STAGE_REQUIREMENTS: &str = "requirements";
+pub const STAGE_REQUIREMENTS: &str = "go-dependencies/requirements";
 /// Draws the module and each module it requires.
-pub const STAGE_GRAPH: &str = "graph";
+pub const STAGE_GRAPH: &str = "go-dependencies/graph";
 
 /// The family of [`Modules`] states, whatever context they borrow.
 pub enum ModulesFamily {}

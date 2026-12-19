@@ -67,11 +67,11 @@ context (`cx`), the team's `macros`, each application's directory (`roots`), the
 `applications` read, the `entities` and more `metadata`. `defaults()` is, in
 order:
 
-| Stage          | What it does                                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------------------------ |
-| `applications` | Finds the applications with route files (`inputs.application`, else each one requiring `laravel/framework`). |
-| `read`         | Reads each application's registration and route files with `Routing::macros`.                                |
-| `entities`     | Draws each application's routes, middleware and unresolved declarations.                                     |
+| Stage                         | What it does                                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `laravel-routes/applications` | Finds the applications with route files (`inputs.application`, else each one requiring `laravel/framework`). |
+| `laravel-routes/read`         | Reads each application's registration and route files with `Routing::macros`.                                |
+| `laravel-routes/entities`     | Draws each application's routes, middleware and unresolved declarations.                                     |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

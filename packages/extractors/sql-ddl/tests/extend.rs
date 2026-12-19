@@ -118,7 +118,8 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("migrations", [tags()])).unwrap_err().to_string();
     assert!(
-        error.contains("a stage after `migrations`") && error.contains("files, dialect, apply, tables"),
+        error.contains("a stage after `migrations`")
+            && error.contains("sql-schema/files, sql-schema/dialect, sql-schema/apply, sql-schema/tables"),
         "{error}"
     );
 }

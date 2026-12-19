@@ -1,0 +1,13 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    // DOM declares WebAssembly, which the Prisma 5–7 reader runs the project's schema engine with.
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"],
+    // The sources import each other as `.ts`, so Node runs them as they are and the build writes `.js`.
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["src/**/*.ts"]
+}

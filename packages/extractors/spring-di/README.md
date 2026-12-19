@@ -78,10 +78,11 @@ Spring and no third-party Java code:
    `derived`, the recorded ones `authoritative`. The helper writes what it read
    as the bean model: each bean's registration facts, the annotations on its
    class and `@Bean` method, and its dependencies.
-5. **Stages draw the bean model**, in Rust: `select` keeps the beans `include`
-   asks for, `registrations` draws each one's service, registration and
-   implementation, `dependencies` its dependencies on the kept beans, and
-   `metadata` the versions, the main class and the limitations.
+5. **Stages draw the bean model**, in Rust: `spring-di/select` keeps the beans
+   `include` asks for, `spring-di/registrations` draws each one's service,
+   registration and implementation, `spring-di/dependencies` its dependencies on
+   the kept beans, and `spring-di/metadata` the versions, the main class and the
+   limitations.
 
 ### Without services
 

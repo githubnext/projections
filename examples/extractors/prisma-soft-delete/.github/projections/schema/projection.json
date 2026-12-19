@@ -1,0 +1,10 @@
+{
+  "id": "schema",
+  "title": "Database schema",
+  "extractor": {
+    "command": ["node", ".github/projections/schema/extract.ts"],
+    "sources": [".github/projections/schema/extract.ts"]
+  },
+  "renderer": "database",
+  "inputs": {"contract": "prisma/contract.json"}
+}

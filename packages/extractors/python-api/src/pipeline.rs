@@ -6,11 +6,11 @@ use crate::Api;
 use projections_extractor_sdk::pipeline;
 
 /// Reads the inputs and the manifest, and finds the packages the project publishes.
-pub const STAGE_PACKAGES: &str = "packages";
+pub const STAGE_PACKAGES: &str = "python-public-api/packages";
 /// Lists each package's modules and reads their sources.
-pub const STAGE_MODULES: &str = "modules";
+pub const STAGE_MODULES: &str = "python-public-api/modules";
 /// Has the helper parse the modules with Python's `ast` into the public declarations and what contains them.
-pub const STAGE_PARSE: &str = "parse";
+pub const STAGE_PARSE: &str = "python-public-api/parse";
 
 /// The family of [`Api`]s, whatever context they borrow.
 pub enum Apis {}

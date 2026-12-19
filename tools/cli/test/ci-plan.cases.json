@@ -20,6 +20,7 @@
           "coverage": false,
           "renderer-coverage": false,
           "mutants-diff": false,
+          "advisories": false,
           "actions-lock": false
         },
         "browser": [],
@@ -99,7 +100,7 @@
       "expect": {
         "renderers": ["graph"],
         "suitesInclude": ["packages/renderers/harness"],
-        "harnessJobs": 15
+        "harnessJobs": 22
       }
     },
     {
@@ -117,7 +118,7 @@
       "expect": {
         "renderers": [],
         "suitesInclude": ["packages/renderers/harness"],
-        "harnessJobs": 15
+        "harnessJobs": 22
       }
     },
     {
@@ -150,6 +151,7 @@
       "expect": {
         "jobs": {
           "windows": true,
+          "advisories": false,
           "mutants-diff": false,
           "verus": false,
           "coverage": false
@@ -176,9 +178,27 @@
         "allBrowserJobs": true,
         "jobs": {
           "actions-lock": true,
+          "advisories": true,
           "release-config": true,
           "mutants-diff": true,
           "docs": true
+        }
+      }
+    },
+    {
+      "name": "A dependency manifest or lockfile runs the advisory scan, which dependency review can let a locked advisory past",
+      "each": true,
+      "files": [
+        "packages/extractors/prisma-typescript/package.json",
+        "packages/engine/Cargo.toml",
+        "packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/packages.lock.json",
+        "packages/extractors/sdk-go/go.mod",
+        "packages/extractors/django-models/helper/requirements.txt"
+      ],
+      "expect": {
+        "full": false,
+        "jobs": {
+          "advisories": true
         }
       }
     },
@@ -377,7 +397,7 @@
       "files": ["packages/renderers/sdk/src/protocol.ts", "packages/schemas/src/domains.ts", "packages/engine/js/src/index.ts"],
       "expect": {
         "renderers": [],
-        "harnessJobs": 15
+        "harnessJobs": 22
       }
     },
     {

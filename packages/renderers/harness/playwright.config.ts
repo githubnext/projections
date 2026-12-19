@@ -35,6 +35,8 @@ export default defineConfig({
     ...(webkitWasmAffected
       ? [[fileURLToPath(import.meta.resolve('@githubnext/projections-renderer-testing/webkit-wasm'))] as [string]]
       : []),
+    // Each test's duration, for dealing CI's shards by time, when BROWSER_TIMINGS names the file (the browser action).
+    ...(process.env.BROWSER_TIMINGS ? [[fileURLToPath(new URL('playwright/timings.ts', import.meta.url))] as [string]] : []),
   ],
   outputDir: './test-results',
   projects: [

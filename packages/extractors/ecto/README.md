@@ -65,12 +65,12 @@ context (`cx`), the `dsl`, the parsed `sources`, the `schemas` read, the
 `migrations` applied and their files, what was `skipped`, and the `entities`,
 `relationships` and more `metadata`. `defaults()` is, in order:
 
-| Stage        | What it does                                                                                                   |
-| ------------ | -------------------------------------------------------------------------------------------------------------- |
-| `files`      | Reads the selected sources that declare a schema, and those in `lib` that define a `__using__` macro.          |
-| `schemas`    | Reads the schema modules they declare, their blocks with `Database::dsl`.                                      |
-| `migrations` | Applies the migrations (`inputs.migrations`, else every `priv/<repo>/migrations`), in their timestamps' order. |
-| `entities`   | Draws each table, its columns, keys and indexes, and the foreign keys between them.                            |
+| Stage                    | What it does                                                                                                   |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `ecto-schema/files`      | Reads the selected sources that declare a schema, and those in `lib` that define a `__using__` macro.          |
+| `ecto-schema/schemas`    | Reads the schema modules they declare, their blocks with `Database::dsl`.                                      |
+| `ecto-schema/migrations` | Applies the migrations (`inputs.migrations`, else every `priv/<repo>/migrations`), in their timestamps' order. |
+| `ecto-schema/entities`   | Draws each table, its columns, keys and indexes, and the foreign keys between them.                            |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

@@ -23,8 +23,14 @@ pub struct Lease {
     pub records: crate::environment::Records,
     /// Notes for provenance, such as a fallback.
     pub notes: Vec<String>,
+    /// Where a run records the links it lends the checkout ([`crate::runtime::lending`]), so the next lease removes
+    /// any it left.
+    pub lent: PathBuf,
     _lock: fs::File,
 }
+
+/// The record of the links a run lent a workspace's checkout, in its slot.
+const LENT: &str = "lent.json";
 
 /// Leases a persistent workspace of `strategy` (worktree, clone or sparse),
 /// switched to `commit`. `scope` limits a sparse one.
@@ -36,9 +42,12 @@ pub fn lease(runner: &Runner, commit: &str, strategy: Strategy, scope: Option<&[
         notes.push("The sparse workspace strategy needs a declared scope; this projection has none, so a full worktree was used.".into());
         strategy = Strategy::Worktree;
     }
-    let base = directory(runner)?;
+    crate::cache::private_directory(&directory(runner)?)?;
+    let base = slots(runner)?;
     crate::cache::private_directory(&base)?;
     let (home, lock) = slot(&base, &family(strategy, scope))?;
+    // Links into the working tree's packages that an interrupted run lent the checkout, before anything writes there.
+    crate::runtime::lending::reclaim(&home.join(LENT))?;
     let checkout = home.join("checkout");
     if !healthy(runner, &checkout) {
         create(runner, &root, &checkout, strategy, scope, commit, &mut notes)?;
@@ -75,6 +84,7 @@ pub fn lease(runner: &Runner, commit: &str, strategy: Strategy, scope: Option<&[
         root: projections_extractor_sdk::canonical(&checkout)?,
         records: crate::environment::Records::new(home.join("records")),
         notes,
+        lent: home.join(LENT),
         _lock: lock,
     })
 }
@@ -91,25 +101,59 @@ fn family(strategy: Strategy, scope: Option<&[String]>) -> String {
     }
 }
 
-/// The first free slot of `family`, locked, else the first once it frees.
+/// Where this repository's slots are. Versions before a slot's lock moved beside it kept their slots, the lock inside,
+/// in [`directory`] itself, so a run of one never shares a slot with a run of the other.
+fn slots(runner: &Runner) -> Result<PathBuf> {
+    Ok(directory(runner)?.join("slots"))
+}
+
+/// The first free slot of `family`, locked, else the first once it frees; its directory is (re)created while locked,
+/// since [`clean`] may have removed it.
 fn slot(base: &Path, family: &str) -> Result<(PathBuf, fs::File)> {
+    let mut chosen = None;
     for slot in 0..SLOTS {
-        let home = base.join(format!("{family}-{slot}"));
-        crate::cache::private_directory(&home)?;
+        let name = format!("{family}-{slot}");
         let lock = fs::OpenOptions::new()
             .create(true)
             .truncate(false)
             .write(true)
-            .open(home.join("lock"))?;
+            .open(lock_path(base, &name))?;
         if lock.try_lock().is_ok() {
-            return Ok((home, lock));
+            chosen = Some((name, lock));
+            break;
         }
     }
-    let home = base.join(format!("{family}-0"));
-    let lock = fs::OpenOptions::new().write(true).open(home.join("lock"))?;
-    lock.lock()?;
+    let (name, lock) = match chosen {
+        Some(chosen) => chosen,
+        None => {
+            let name = format!("{family}-0");
+            let lock = fs::OpenOptions::new().write(true).open(lock_path(base, &name))?;
+            lock.lock()?;
+            (name, lock)
+        }
+    };
+    let home = base.join(name);
+    crate::cache::private_directory(&home)?;
     Ok((home, lock))
 }
+
+/// The lock of the slot `name`: beside its directory, not in it, so [`clean`] removes the directory while holding it
+/// (Windows can't remove a directory holding an open file), and a run waiting for the slot finds all of it or none.
+/// It is never removed: a run waiting on it would hold a lock no other run sees.
+fn lock_path(base: &Path, name: &str) -> PathBuf {
+    base.join(format!("{name}.lock"))
+}
+
+/// Whether a run holds the lock at `path`.
+fn held(path: &Path) -> bool {
+    fs::OpenOptions::new()
+        .write(true)
+        .open(path)
+        .is_ok_and(|lock| lock.try_lock().is_err())
+}
+
+/// A slot's lock in versions that kept it inside the slot, in [`directory`].
+const LEGACY_LOCK: &str = "lock";
 
 /// Removes `index.lock` from `checkout`'s Git directory if present, returning
 /// `true` if one was removed. Call only while holding the workspace's slot
@@ -225,31 +269,30 @@ fn seed(runner: &Runner, root: &Path, checkout: &Path) -> Result<()> {
 
 /// This repository's workspaces: `[{"name", "strategy", "commit", "at", "path", "busy", "prepared"}]`.
 pub fn list(runner: &Runner) -> Result<Vec<Value>> {
-    let base = directory(runner)?;
     let mut workspaces = Vec::new();
-    for entry in fs::read_dir(&base).into_iter().flatten().flatten() {
-        let home = entry.path();
-        if !home.join("lock").exists() {
-            continue;
+    for (base, legacy) in [(slots(runner)?, false), (directory(runner)?, true)] {
+        for entry in fs::read_dir(&base).into_iter().flatten().flatten() {
+            let home = entry.path();
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let lock = if legacy { home.join(LEGACY_LOCK) } else { lock_path(&base, &name) };
+            if !home.is_dir() || (legacy && !lock.exists()) {
+                continue;
+            }
+            let state: Value = fs::read(home.join("state.json"))
+                .ok()
+                .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+                .unwrap_or(Value::Null);
+            let records = crate::environment::Records::new(home.join("records")).load();
+            let prepared: Vec<Value> = records["steps"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|(id, record)| json!({"id": id, "status": record["status"], "at": record["at"]}))
+                .collect();
+            workspaces.push(json!({"name": name,
+                "strategy": state["strategy"], "commit": state["commit"], "at": state["at"],
+                "scope": state["scope"], "path": home.join("checkout"), "busy": held(&lock), "prepared": prepared}));
         }
-        let state: Value = fs::read(home.join("state.json"))
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or(Value::Null);
-        let busy = fs::OpenOptions::new()
-            .write(true)
-            .open(home.join("lock"))
-            .is_ok_and(|lock| lock.try_lock().is_err());
-        let records = crate::environment::Records::new(home.join("records")).load();
-        let prepared: Vec<Value> = records["steps"]
-            .as_object()
-            .into_iter()
-            .flatten()
-            .map(|(id, record)| json!({"id": id, "status": record["status"], "at": record["at"]}))
-            .collect();
-        workspaces.push(json!({"name": entry.file_name().to_string_lossy(),
-            "strategy": state["strategy"], "commit": state["commit"], "at": state["at"],
-            "scope": state["scope"], "path": home.join("checkout"), "busy": busy, "prepared": prepared}));
     }
     workspaces.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
     Ok(workspaces)
@@ -258,33 +301,52 @@ pub fn list(runner: &Runner) -> Result<Vec<Value>> {
 /// Removes this repository's workspaces that no run is using, returning their
 /// names; busy ones are kept.
 pub fn clean(runner: &Runner) -> Result<Vec<String>> {
+    clean_with(runner, |_| {})
+}
+
+/// [`clean`], calling `removing` with each slot just before its directory is removed, its lock still held.
+fn clean_with(runner: &Runner, mut removing: impl FnMut(&Path)) -> Result<Vec<String>> {
     let root = runner.repository_root()?;
-    let base = directory(runner)?;
+    let base = slots(runner)?;
     let mut removed = Vec::new();
     for entry in fs::read_dir(&base).into_iter().flatten().flatten() {
         let home = entry.path();
-        if !home.join("lock").exists() {
+        if !home.is_dir() {
             continue;
         }
+        let name = entry.file_name().to_string_lossy().into_owned();
         let Ok(lock) = fs::OpenOptions::new()
             .create(true)
             .truncate(false)
             .write(true)
-            .open(home.join("lock"))
+            .open(lock_path(&base, &name))
         else {
+            continue;
+        };
+        // Another clean may have removed it while this one waited.
+        if lock.try_lock().is_err() || !home.is_dir() {
+            continue;
+        }
+        release(runner, &root, &home);
+        removing(&home);
+        // Removed under the lock, so a run waiting for the slot finds all of it or none.
+        remove_dir(&home)?;
+        drop(lock);
+        removed.push(name);
+    }
+    // An earlier version's slots, removed as it removed them: the lock released first, since Windows can't remove a
+    // directory holding an open file.
+    for entry in fs::read_dir(directory(runner)?).into_iter().flatten().flatten() {
+        let home = entry.path();
+        let Ok(lock) = fs::OpenOptions::new().write(true).open(home.join(LEGACY_LOCK)) else {
             continue;
         };
         if lock.try_lock().is_err() {
             continue;
         }
-        let checkout = home.join("checkout");
-        if checkout.exists()
-            && let Some(path) = checkout.to_str()
-        {
-            let _ = runner.git(&root, &["worktree", "remove", "--force", path], None, 1024 * 1024);
-        }
+        release(runner, &root, &home);
         drop(lock);
-        fs::remove_dir_all(&home).with_context(|| format!("Cannot remove the workspace {}", home.display()))?;
+        remove_dir(&home)?;
         removed.push(entry.file_name().to_string_lossy().into_owned());
     }
     runner.git(&root, &["worktree", "prune"], None, 1024 * 1024)?;
@@ -292,9 +354,76 @@ pub fn clean(runner: &Runner) -> Result<Vec<String>> {
     Ok(removed)
 }
 
+/// Removes what a run lent the slot `home`'s checkout, and its Git worktree.
+fn release(runner: &Runner, root: &Path, home: &Path) {
+    // Removing the slot never follows a link, so one that can't be removed first goes with it.
+    let _ = crate::runtime::lending::reclaim(&home.join(LENT));
+    let checkout = home.join("checkout");
+    if checkout.exists()
+        && let Some(path) = checkout.to_str()
+    {
+        let _ = runner.git(root, &["worktree", "remove", "--force", path], None, 1024 * 1024);
+    }
+}
+
+/// Removes the slot directory `home`, unless another clean already has.
+fn remove_dir(home: &Path) -> Result<()> {
+    match fs::remove_dir_all(home) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            Err(error).with_context(|| format!("Cannot remove the workspace {}", home.display()))
+        }
+        _ => Ok(()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::sparse_pattern;
+    use super::*;
+
+    #[test]
+    fn a_run_leasing_a_slot_as_it_is_cleaned_keeps_its_checkout() {
+        let repository = tempfile::tempdir().unwrap();
+        let cache = tempfile::tempdir().unwrap();
+        let root = repository.path();
+        let runner = Runner::new(root.into(), false).with_cache_base(cache.path());
+        let git = |args: &[&str]| runner.git_text(root, args).unwrap();
+        git(&["init", "--quiet", "--template="]);
+        fs::write(root.join("src.txt"), "first").unwrap();
+        git(&["add", "--all"]);
+        git(&[
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.com",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "--quiet",
+            "--message",
+            "First",
+        ]);
+        let head = git(&["rev-parse", "HEAD"]);
+        drop(lease(&runner, &head, Strategy::Worktree, None).unwrap());
+        // A run leases the same strategy at the last moment before the slot is removed.
+        let mut leased = None;
+        let removed = clean_with(&runner, |_| {
+            leased.get_or_insert_with(|| lease(&runner, &head, Strategy::Worktree, None).unwrap());
+        })
+        .unwrap();
+        assert_eq!(removed, ["worktree-0"]);
+        let leased = leased.unwrap();
+        assert_eq!(fs::read_to_string(leased.root.join("src.txt")).unwrap(), "first");
+        // Cleaned, the slot is leased again from nothing; an earlier version's slot, its lock inside, goes too.
+        drop(leased);
+        let legacy = directory(&runner).unwrap().join("clone-0");
+        fs::create_dir_all(&legacy).unwrap();
+        fs::write(legacy.join(LEGACY_LOCK), "").unwrap();
+        assert_eq!(clean(&runner).unwrap(), ["clone-0", "worktree-1"]);
+        assert!(!legacy.exists());
+        let again = lease(&runner, &head, Strategy::Worktree, None).unwrap();
+        assert!(again.root.ends_with("worktree-0/checkout"), "{}", again.root.display());
+        assert_eq!(fs::read_to_string(again.root.join("src.txt")).unwrap(), "first");
+    }
 
     #[test]
     fn a_sparse_pattern_names_exactly_its_path() {

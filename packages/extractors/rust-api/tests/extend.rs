@@ -101,7 +101,8 @@ fn an_entitys_rustdoc_item_is_the_items_own() {
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let error = collect(defaults().after("items", [stable_only()])).unwrap_err();
     assert!(
-        format!("{error:#}").contains("a stage after `items`, which it doesn't have; its stages are rustdoc, declarations"),
+        format!("{error:#}")
+            .contains("a stage after `items`, which it doesn't have; its stages are rust-public-api/rustdoc, rust-public-api/declarations"),
         "{error:#}"
     );
 }
@@ -110,7 +111,10 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
         defaults()
-            .before("rustdoc", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "rust-public-api/rustdoc",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("items", [stable_only()]),
     )
     .unwrap_err();

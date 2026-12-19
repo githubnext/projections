@@ -41,17 +41,22 @@ extension points, public API under the extractor's version, and namespaced: the
 extractor's namespace, a slash and the stage's own name (`prisma/tables`), so
 two extractors composed together can't collide. An extractor exports each name
 as a constant rather than relying on a function's identity, which doesn't carry
-across languages. The set of names stays open, never a closed enum. TypeScript
-checks a name's form when it compiles (`StageName`) and makes an extractor's
-constants with `stageNames()`; the Rust, Go and .NET built-ins' names aren't
-namespaced yet. Duplicated names are rejected, so a target is unambiguous. Run
-stages in order and stop at the first failure, identifying the failing stage; do
-not return a partial extraction as success. The SDKs share these primitives and
-their words (the SDK contract's `stageMissing` and `stageDuplicate` messages):
-Rust's `projections_extractor_sdk::pipeline` and Go's `extractor/pipeline`
-record a missing target or a second stage with one name where the operation
-meets it and fail the pipeline with the first, when it is checked or run, before
-any stage runs; TypeScript's `Pipeline` throws when it is composed.
+across languages. The set of names stays open, never a closed enum. The rule
+holds in every language, in its own idiom: TypeScript checks a name's form when
+it compiles (`StageName`) and makes an extractor's constants with
+`stageNames()`; a Rust built-in's library exports `STAGE_*` constants and Go's
+exports `Stage*` constants, each the built-in's name, a slash and the stage's
+own name (`prisma-schema/tables`, `go-request-flows/reach`). The SDKs'
+composition itself accepts any name, so only the built-ins' exported names are
+held to the rule there. Duplicated names are rejected, so a target is
+unambiguous. Run stages in order and stop at the first failure, identifying the
+failing stage; do not return a partial extraction as success. The SDKs share
+these primitives and their words (the SDK contract's `stageMissing` and
+`stageDuplicate` messages): Rust's `projections_extractor_sdk::pipeline` and
+Go's `extractor/pipeline` record a missing target or a second stage with one
+name where the operation meets it and fail the pipeline with the first, when it
+is checked or run, before any stage runs; TypeScript's `Pipeline` throws when it
+is composed.
 
 An **entry** is a named starting point and the steps it runs. A stage adds it
 before the stage that reaches it; a late addition is an error. A **graph**

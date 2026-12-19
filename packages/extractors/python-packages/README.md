@@ -65,11 +65,11 @@ its whole `pyproject.toml` as `document`), the `lockfile`, the `project_ids` and
 `database.locked(id)` the `Locked` package behind a package's entity.
 `defaults()` is, in order:
 
-| Stage      | What it does                                                                                                 |
-| ---------- | ------------------------------------------------------------------------------------------------------------ |
-| `projects` | Reads the root's `pyproject.toml` and a uv workspace's members, and chooses the manager.                     |
-| `lockfile` | Reads the manager's lockfile, or the requirements files, and applies what it records the projects declaring. |
-| `graph`    | Draws the projects, the packages and what depends on what, with the metadata.                                |
+| Stage                          | What it does                                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `python-dependencies/projects` | Reads the root's `pyproject.toml` and a uv workspace's members, and chooses the manager.                     |
+| `python-dependencies/lockfile` | Reads the manager's lockfile, or the requirements files, and applies what it records the projects declaring. |
+| `python-dependencies/graph`    | Draws the projects, the packages and what depends on what, with the metadata.                                |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

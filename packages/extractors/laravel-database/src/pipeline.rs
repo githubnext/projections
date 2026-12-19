@@ -5,11 +5,11 @@ use crate::Schema;
 use projections_extractor_sdk::pipeline;
 
 /// Reads each application's schema dump and migrations ([`Schema::applications`]).
-pub const STAGE_FILES: &str = "files";
+pub const STAGE_FILES: &str = "laravel-schema/files";
 /// Applies each application's dump and migrations with the team's macros ([`Schema::macros`]).
-pub const STAGE_APPLY: &str = "apply";
+pub const STAGE_APPLY: &str = "laravel-schema/apply";
 /// Draws each application's tables, columns, indexes and foreign keys as entities and relationships.
-pub const STAGE_TABLES: &str = "tables";
+pub const STAGE_TABLES: &str = "laravel-schema/tables";
 
 /// The family of [`Schema`]s, whatever context they borrow.
 pub enum Schemas {}

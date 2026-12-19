@@ -6,11 +6,11 @@ use crate::Database;
 use projections_extractor_sdk::pipeline;
 
 /// Chooses what the extraction reads: the lockfile, or the gemspec of a gem that tracks none.
-pub const STAGE_FILES: &str = "files";
+pub const STAGE_FILES: &str = "bundler-dependencies/files";
 /// Reads the lockfile or the gemspec [`STAGE_FILES`] chose.
-pub const STAGE_READ: &str = "read";
+pub const STAGE_READ: &str = "bundler-dependencies/read";
 /// Draws the project, its gems and what depends on what.
-pub const STAGE_GRAPH: &str = "graph";
+pub const STAGE_GRAPH: &str = "bundler-dependencies/graph";
 
 /// The family of [`Database`]s, whatever context they borrow.
 pub enum Databases {}

@@ -251,13 +251,19 @@ export const ciPrices = {
     'packages/host/core': 21.9,
     'tools/storybook': 16.7,
     'packages/host/inspector': 18,
-    'chromium-desktop': 18.1,
-    'webkit-desktop': 18.8,
-    'chromium-mobile': 20.2,
-    'webkit-mobile': 19.6,
     // The timed checks alone: the job's build, and about three minutes of tests.
     performance: 13,
   } as Record<string, number>,
+  /**
+   * A shard of the renderer harness's whole suite, by project: its build, then its share of the project's tests, which
+   * divide between however many shards the rules give it, so a replay prices each layout of shards by its own count.
+   * Measured on main's runs of 2026-12-18: a build of about 14 minutes, and the project's tests the sum of its shards'
+   * medians.
+   */
+  harness: {setup: 14, tests: {'chromium-desktop': 138, 'webkit-desktop': 125, 'chromium-mobile': 74, 'webkit-mobile': 86}} as {
+    setup: number
+    tests: Record<string, number>
+  },
   /** A harness job narrowed to some renderers, by project. */
   narrowed: {
     'chromium-desktop': 15.7,
@@ -266,9 +272,11 @@ export const ciPrices = {
     'webkit-mobile': 19,
     performance: 13,
   } as Record<string, number>,
-  // A full job is one of seven shards: the median of 80 three-shard jobs on 2026-12-13, as their build plus three
-  // sevenths of their tests.
-  macos: {full: 30.5, narrowed: 18.6},
+  // Since 2026-12-19 the shards build nothing: one job (`build`) builds for them all, once a run, and a shard is its
+  // setup (install, the build's download, the browsers) and its tests. A run from before (`perShard`, a workflow with
+  // no browser-macos-build) built in each shard: a full job is one of seven shards, the median of 80 three-shard jobs on
+  // 2026-12-13, as their build plus three sevenths of their tests.
+  macos: {build: 18, full: 16.5, narrowed: 4.6, perShard: {full: 30.5, narrowed: 18.6}},
   rest: {
     setup: 12.4,
     suites: {

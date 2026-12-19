@@ -39,10 +39,11 @@ internal sealed class ApiAssembly : Fact
 }
 
 /// <summary>
-/// A public or protected symbol of the assembly: a type or a member, with its signature and contract. Its ID is
-/// <c>api:</c>, its assembly's name and its documentation comment ID
-/// (<c>api:Fixture:M:Fixture.Greeter.Greet(System.String)</c>). Where it is written is its <c>source.location</c>
-/// facts.
+/// A public or protected symbol of the assembly: a type or a member, with its signature and contract. Its ID is the
+/// drawn symbol's <c>api/v0</c> ID: <c>api:</c>, its assembly's name and its documentation comment ID
+/// (<c>api:Fixture:M:Fixture.Greeter.Greet(System.String)</c>), and, for each parameter that is a function pointer,
+/// which a documentation ID leaves out, <c>|fp</c>, its position and its contract type
+/// (<c>|fp0:delegate%2A%3Cint%2C%20void%3E</c>). Where it is written is its <c>source.location</c> facts.
 /// </summary>
 internal sealed class ApiSymbol : Fact
 {
@@ -100,6 +101,25 @@ internal sealed class ApiSymbol : Fact
         CheckMinLength("parent", Parent, 1);
         CheckMinLength("signature", Signature, 1);
         CheckRequired("contract", Contract, "declaration", "term", "visibility");
+        CheckJsonEnum("contract.declaration", Contract?["declaration"], "package", "module", "class", "struct", "union", "enum", "interface", "alias", "type", "function", "method", "constructor", "property", "field", "variant", "constant", "variable", "event", "index", "call", "construct", "associated-type", "implementation", "re-export", "macro");
+        CheckJsonEnum("contract.visibility", Contract?["visibility"], "public", "protected");
+        CheckJsonType("contract.static", Contract?["static"], "boolean");
+        CheckJsonType("contract.abstract", Contract?["abstract"], "boolean");
+        CheckJsonType("contract.sealed", Contract?["sealed"], "boolean");
+        CheckJsonType("contract.readonly", Contract?["readonly"], "boolean");
+        CheckJsonType("contract.required", Contract?["required"], "boolean");
+        CheckJsonType("contract.optional", Contract?["optional"], "boolean");
+        CheckJsonType("contract.nonExhaustive", Contract?["nonExhaustive"], "boolean");
+        CheckJsonType("contract.hiddenMembers", Contract?["hiddenMembers"], "boolean");
+        CheckJsonType("contract.value", Contract?["value"], "string");
+        CheckJsonType("contract.underlying", Contract?["underlying"], "string");
+        CheckJsonType("contract.source", Contract?["source"], "string");
+        CheckJsonType("contract.attributes", Contract?["attributes"], "array");
+        CheckJsonType("contract.signatures", Contract?["signatures"], "array");
+        CheckJsonType("contract.typeParameters", Contract?["typeParameters"], "array");
+        CheckJsonType("contract.supertypes", Contract?["supertypes"], "array");
+        CheckJsonType("contract.constraints", Contract?["constraints"], "array");
+        CheckJsonType("contract.native", Contract?["native"], "object");
     }
 }
 

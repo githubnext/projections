@@ -566,7 +566,8 @@ internal sealed class EfCoreProperty : Fact
     public required string ClrType { get; set; }
 
     /// <summary>
-    /// The columns it maps to, by their IDs, in ID order: one per table its entity maps to, none when it maps to no
+    /// The columns it maps to, by their IDs, in ID order: a column in each table it is mapped to, which need not be
+    /// every table its entity maps to (entity splitting maps a property to one of them), and none when it maps to no
     /// column.
     /// </summary>
     [JsonPropertyName("columns")]

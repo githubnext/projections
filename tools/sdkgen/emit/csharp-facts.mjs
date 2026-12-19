@@ -87,11 +87,26 @@ const member = (value, field) =>
 const presence = (type, expression, path, indent) =>
   type.nullable || type.kind === 'json' ? [] : [`${indent}CheckPresent(${pathLiteral(path)}, ${expression});`]
 
-/** The check that the JSON object `expression` has each field `schema` requires, when it requires any. */
-const requiredChecks = (schema, expression, path, indent) =>
-  schema.required?.length
+/** The JSON types a JSON-kept record's field is checked for, by its schema's `type`. */
+const jsonTypes = new Set(['string', 'boolean', 'array', 'object'])
+
+/**
+ * The checks of the JSON object `expression` (a record the model keeps as JSON): each field its schema requires is
+ * there, and each of its own fields with a string enum or a simple type has one of those values or that type. Fields
+ * deeper in it are left to the schema of whatever holds it when drawn.
+ */
+function jsonRecordChecks(schema, expression, path, indent) {
+  const lines = schema.required?.length
     ? [`${indent}CheckRequired(${pathLiteral(path)}, ${expression}, ${schema.required.map(name => JSON.stringify(name)).join(', ')});`]
     : []
+  for (const [name, field] of Object.entries(schema.properties ?? {})) {
+    const at = pathLiteral(`${path}.${name}`)
+    const value = `${expression}?[${JSON.stringify(name)}]`
+    if (Array.isArray(field.enum)) lines.push(`${indent}CheckJsonEnum(${at}, ${value}, ${enumValues(field.enum)});`)
+    else if (jsonTypes.has(field.type)) lines.push(`${indent}CheckJsonType(${at}, ${value}, ${JSON.stringify(field.type)});`)
+  }
+  return lines
+}
 
 /**
  * The checks of the value `expression` (C#), of the model's `type` and the schema `node`, at the field path `path`: a
@@ -108,9 +123,9 @@ function valueChecks(type, node, document, context, expression, path, indent, de
   // A named enum is a string, checked as one; a named record's checks are its fields'.
   const named = type.kind === 'named' ? types.get(type.name) : undefined
   const record = named?.kind === 'enum' ? undefined : named
-  // A record the model keeps as JSON (a domain schema's, which the drawn item's data holds as it is) is checked only for
-  // the fields its schema requires; anything else JSON is unchecked.
-  if (type.kind === 'opaque') return requiredChecks(schema, expression, path, indent)
+  // A record the model keeps as JSON (a domain schema's, which the drawn item's data holds as it is) is checked at its
+  // own level (`jsonRecordChecks`); anything else JSON is unchecked.
+  if (type.kind === 'opaque') return jsonRecordChecks(schema, expression, path, indent)
   if (type.kind === 'json' || (type.kind === 'map' && type.values.kind === 'json')) return []
   const lines = record
     ? []

@@ -5,7 +5,7 @@
 //
 //   node tools/scripts/sdk-conformance.mjs [--sdk <language>]… [--family <name>] [--filter <text>] [--base <revision>] [--json]
 import {spawnSync} from 'node:child_process'
-import {mkdtempSync, readdirSync, readFileSync, rmSync} from 'node:fs'
+import {existsSync, mkdtempSync, readdirSync, readFileSync, rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -111,6 +111,9 @@ export function verdict(family, testCase, answer) {
  * the exit status expected. What the SDK says instead is its own.
  */
 function keptSecrets(testCase, answer) {
+  // A tool that never ran (no sh, a driver that raised another error) would leave nothing to keep out.
+  const unrun = testCase.tools.filter(tool => !existsSync(tool.ran))
+  if (unrun.length > 0) return `the case's tools didn't all run: ${unrun.map(tool => tool.command?.[0] ?? tool.shell).join(', ')}`
   const written = JSON.stringify(answer.value)
   const repeated = testCase.secrets.filter(secret => written.includes(secret))
   if (repeated.length > 0) return `the report repeats ${repeated.join(', ')}: ${written}`

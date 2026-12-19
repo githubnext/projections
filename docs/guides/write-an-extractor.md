@@ -23,6 +23,9 @@ You need Node.js 22.18 or later (it runs `.ts` files directly), npm, the
 [Projections CLI](../setup/install.md), and a Git repository with at least one
 commit, since Projections reads revisions through Git.
 
+Use Projections v0.10.0 or later and an SDK that matches your CLI version.
+The pipeline, options and testing APIs in this guide first shipped in v0.10.0.
+
 ## 1. Install the SDK
 
 Put the extractor in a directory of its own in the repository it describes, as
@@ -55,25 +58,32 @@ any your repository already has), and give it its own `package.json`:
 }
 ```
 
-Install `@githubnext/projections-sdk` as a development dependency. It isn't on
-npm yet; each
-[GitHub release](https://github.com/githubnext/projections/releases) attaches it
-as `githubnext-projections-sdk-<version>.tgz`. Use the version of your CLI,
-since the two release together:
+Install `@githubnext/projections-sdk` as a development dependency. For a
+[GitHub release](https://github.com/githubnext/projections/releases), set
+`sdk` to the tarball that shipped with your CLI:
 
-From the repository's root:
+```sh
+version=$(projections --version | cut -d' ' -f2)
+sdk="https://github.com/githubnext/projections/releases/download/v$version/githubnext-projections-sdk-$version.tgz"
+```
+
+If you're using an [early-access build](../setup/early-access.md), use the CLI
+and `dist/dogfood/githubnext-projections-sdk.tgz` from the same Projections
+checkout. Set `sdk` to the absolute path to that tarball.
+
+From the root of the repository you're projecting:
 
 ```sh
 npm install   # once, so npm knows the new workspace
-version=$(projections --version | cut -d' ' -f2)
-npm install --save-dev --workspace tools/turbo-extractor "https://github.com/githubnext/projections/releases/download/v$version/githubnext-projections-sdk-$version.tgz"
+npm install --save-dev --workspace tools/turbo-extractor "$sdk"
 npm install --save-dev --workspace tools/turbo-extractor jsonc-parser typebox typescript @types/node
 ```
 
-npm fetches the SDK from github.com and its dependencies through your registry
-as usual;
+npm installs the SDK from the tarball and its dependencies through your
+registry. If others need to install your source-built example, keep a copy of
+the tarball in the project and install from that copy. See
 [installing the SDK](develop-a-renderer.md#install-githubnextprojections-sdk)
-has the details. When Projections runs an extractor with `node`, it gives it
+for details. When Projections runs an extractor with `node`, it gives it
 `@githubnext/projections-sdk/extractor` at the CLI's own version, so keep the
 installed package on the same version as `projections --version`.
 

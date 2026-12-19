@@ -22,6 +22,14 @@ selectors:
     paths:
       description: The paths the records govern.
       kind: path
+    files:
+      description: Governed paths without wildcards, each naming one file or folder.
+      in: paths
+      data: {literal: true}
+    globs:
+      description: Governed paths with wildcards.
+      in: paths
+      data: {literal: false}
   relationships:
     supersession:
       description: A record replacing an older one.
@@ -200,12 +208,33 @@ rules:
           .map(reference, prose.code(reference.file)).join(', ')
         + ', which is no record.'
 
-  # Advisory, as .decisions/README.md says: a glob that matches nothing is a warning, since a record may govern a path
-  # before it exists.
-  - id: governed-paths-exist
-    description: Every path a record governs matches at least one of the revision's files.
+  - id: local-links-exist
+    description: >-
+      Every `links` entry that names a path in the repository, rather than a URL, names one the revision has, so a
+      rename can't strand it.
+    enforcement: required
+    must:
+      select: records
+      expression: item.data.?localLinks.orValue([]).all(link, link.exists)
+      message: >-
+        prose.code(item.data.file) + ' links to '
+        + item.data.localLinks.filter(link, !link.exists).map(link, prose.code(link.link)).join(', ')
+        + ', which the repository doesn\'t have.'
+
+  # As .decisions/README.md says: a path without wildcards that names nothing usually means the file moved, so it fails;
+  # a glob that matches nothing may be waiting for what it governs, so it only warns.
+  - id: governed-files-exist
+    description: Every path without wildcards that a record governs names a file or folder the revision has.
+    enforcement: required
+    must:
+      select: files
+      expression: item.data.?exists.orValue(false)
+      message: prose.code(item.data.glob) + " doesn't exist; it usually moved, so name it where it is now."
+
+  - id: governed-globs-match
+    description: Every glob a record governs matches at least one of the revision's files.
     enforcement: advisory
     must:
-      select: paths
+      select: globs
       expression: item.data.files > 0
       message: prose.code(item.data.glob) + ' matches no file, so the records that govern it govern nothing there.'

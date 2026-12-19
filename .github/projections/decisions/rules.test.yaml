@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=../../../packages/schemas/schemas/rule-tests/v0.json
-# What rules.yaml finds, as cases: `projections check -p decisions` runs them. Each item's data is shaped as rows.mjs
+# What rules.yaml finds, as cases: `projections check -p decisions` runs them. Each item's data is shaped as pipeline.mjs
 # writes it.
 format: projections.rule-tests
 version: 0
@@ -33,6 +33,7 @@ cases:
                 'alternatives': [{'alternative': 'Later', 'reason': 'not now.'}],
                 'rejectedAlternatives': 1,
                 'references': [],
+                'localLinks': [],
               },
           }
         - {
@@ -59,30 +60,44 @@ cases:
                 'alternatives': [],
                 'rejectedAlternatives': 0,
                 'references': [{'id': '0001', 'file': '.decisions/0001-r.md'}],
+                'localLinks': [{'link': '.decisions/0001-r.md', 'exists': true}],
               },
           }
-        - {'id': 'path:src/**', 'kind': 'path', 'label': 'src/**', 'data': {'glob': 'src/**', 'files': 2, 'contents': '0123456789ab'}}
+        - {
+            'id': 'path:src/**',
+            'kind': 'path',
+            'label': 'src/**',
+            'data': {'glob': 'src/**', 'literal': false, 'files': 2, 'contents': '0123456789ab'},
+          }
+        - {
+            'id': 'path:indent.txt',
+            'kind': 'path',
+            'label': 'indent.txt',
+            'data': {'glob': 'indent.txt', 'literal': true, 'exists': true, 'files': 1, 'contents': '0123456789ab'},
+          }
       relationships:
         - {'id': 'supersedes:0002->0001', 'kind': 'supersedes', 'from': '0002', 'to': '0001'}
         - {'id': 'links-to:0002->0001', 'kind': 'links-to', 'from': '0002', 'to': '0001'}
         - {'id': 'governs:0001->path:src/**', 'kind': 'governs', 'from': '0001', 'to': 'path:src/**'}
         - {'id': 'governs:0002->path:src/**', 'kind': 'governs', 'from': '0002', 'to': 'path:src/**'}
+        - {'id': 'governs:0002->path:indent.txt', 'kind': 'governs', 'from': '0002', 'to': 'path:indent.txt'}
     expect:
-      ids-are-unique: {outcome: pass}
-      ids-match-file-names: {outcome: pass}
-      has-front-matter: {outcome: pass}
-      front-matter-is-complete: {outcome: pass}
-      dated: {outcome: pass}
-      has-required-sections: {outcome: pass}
-      rejected-alternatives-give-reasons: {outcome: pass}
-      supersession-names-records: {outcome: pass}
-      supersession-is-named-on-both-sides: {outcome: pass}
-      status-agrees-with-superseded-by: {outcome: pass}
-      no-supersession-cycles: {outcome: pass}
-      links-between-records-resolve: {outcome: pass}
-      governed-paths-exist: {outcome: pass}
-
-  - name: a reused ID, a misnamed or incomplete record, a reason left out, one-sided or missing supersession, a cycle, a broken link and a path that matches nothing are each reported
+      ids-are-unique: {'outcome': 'pass'}
+      ids-match-file-names: {'outcome': 'pass'}
+      has-front-matter: {'outcome': 'pass'}
+      front-matter-is-complete: {'outcome': 'pass'}
+      dated: {'outcome': 'pass'}
+      has-required-sections: {'outcome': 'pass'}
+      rejected-alternatives-give-reasons: {'outcome': 'pass'}
+      supersession-names-records: {'outcome': 'pass'}
+      supersession-is-named-on-both-sides: {'outcome': 'pass'}
+      status-agrees-with-superseded-by: {'outcome': 'pass'}
+      no-supersession-cycles: {'outcome': 'pass'}
+      links-between-records-resolve: {'outcome': 'pass'}
+      governed-files-exist: {'outcome': 'pass'}
+      governed-globs-match: {'outcome': 'pass'}
+      local-links-exist: {'outcome': 'pass'}
+  - name: a reused ID, a misnamed or incomplete record, a reason left out, one-sided or missing supersession, a cycle, a broken link and a governed path that matches nothing are each reported
     extraction:
       protocolVersion: 0
       schema: graph/v0
@@ -111,6 +126,7 @@ cases:
                 'alternatives': [],
                 'rejectedAlternatives': 0,
                 'references': [],
+                'localLinks': [],
               },
           }
         - {
@@ -137,6 +153,7 @@ cases:
                 'alternatives': [],
                 'rejectedAlternatives': 0,
                 'references': [],
+                'localLinks': [],
               },
           }
         - {
@@ -163,6 +180,7 @@ cases:
                 'alternatives': [],
                 'rejectedAlternatives': 0,
                 'references': [],
+                'localLinks': [],
               },
           }
         - {
@@ -185,6 +203,7 @@ cases:
                 'alternatives': [],
                 'rejectedAlternatives': 0,
                 'references': [],
+                'localLinks': [],
               },
           }
         - {
@@ -210,6 +229,7 @@ cases:
                 'alternatives': [],
                 'rejectedAlternatives': 0,
                 'references': [],
+                'localLinks': [],
               },
           }
         - {
@@ -236,6 +256,7 @@ cases:
                 'alternatives': [],
                 'rejectedAlternatives': 0,
                 'references': [],
+                'localLinks': [],
               },
           }
         - {
@@ -262,6 +283,7 @@ cases:
                 'alternatives': [{'alternative': 'Faster', 'reason': 'it is slower.'}, {'alternative': 'No reason'}],
                 'rejectedAlternatives': 2,
                 'references': [],
+                'localLinks': [],
               },
           }
         - {
@@ -288,6 +310,7 @@ cases:
                 'alternatives': [],
                 'rejectedAlternatives': 0,
                 'references': [],
+                'localLinks': [],
               },
           }
         - {
@@ -314,6 +337,7 @@ cases:
                 'alternatives': [],
                 'rejectedAlternatives': 0,
                 'references': [],
+                'localLinks': [],
               },
           }
         - {
@@ -340,6 +364,7 @@ cases:
                 'alternatives': [],
                 'rejectedAlternatives': 0,
                 'references': [],
+                'localLinks': [],
               },
           }
         - {
@@ -366,6 +391,7 @@ cases:
                 'alternatives': [],
                 'rejectedAlternatives': 0,
                 'references': [],
+                'localLinks': [],
               },
           }
         - {
@@ -392,6 +418,7 @@ cases:
                 'alternatives': [],
                 'rejectedAlternatives': 0,
                 'references': [],
+                'localLinks': [],
               },
           }
         - {
@@ -411,32 +438,42 @@ cases:
                 'supersedes': [],
                 'supersededBy': [],
                 'keywords': ['k'],
-                'paths': ['gone/**'],
-                'links': [],
+                'paths': ['gone/**', 'moved.md'],
+                'links': ['docs/moved.md', 'https://example.com'],
                 'sections': ['Decision', 'Why', 'Implications'],
                 'decision': 'Keep it.',
                 'alternatives': [],
                 'rejectedAlternatives': 0,
                 'references': [{'id': '0016', 'file': '.decisions/0016-gone.md'}],
+                'localLinks': [{'link': 'docs/moved.md', 'exists': false}],
               },
           }
-        - {'id': 'path:gone/**', 'kind': 'path', 'label': 'gone/**', 'data': {'glob': 'gone/**', 'files': 0}}
+        - {'id': 'path:gone/**', 'kind': 'path', 'label': 'gone/**', 'data': {'glob': 'gone/**', 'literal': false, 'files': 0}}
+        - {
+            'id': 'path:moved.md',
+            'kind': 'path',
+            'label': 'moved.md',
+            'data': {'glob': 'moved.md', 'literal': true, 'exists': false, 'files': 0},
+          }
       relationships:
         - {'id': 'supersedes:0011->0003', 'kind': 'supersedes', 'from': '0011', 'to': '0003'}
         - {'id': 'supersedes:0013->0014', 'kind': 'supersedes', 'from': '0013', 'to': '0014'}
         - {'id': 'supersedes:0014->0013', 'kind': 'supersedes', 'from': '0014', 'to': '0013'}
         - {'id': 'governs:0015->path:gone/**', 'kind': 'governs', 'from': '0015', 'to': 'path:gone/**'}
+        - {'id': 'governs:0015->path:moved.md', 'kind': 'governs', 'from': '0015', 'to': 'path:moved.md'}
     expect:
-      ids-are-unique: {outcome: violation, violations: [{entity: 0003-twin}]}
-      ids-match-file-names: {outcome: violation, violations: [{entity: '0005'}]}
-      has-front-matter: {outcome: violation, violations: [{entity: 0006-bare}]}
-      front-matter-is-complete: {outcome: violation, violations: [{entity: '0007'}]}
-      dated: {outcome: violation, violations: [{entity: '0007'}]}
-      has-required-sections: {outcome: violation, violations: [{entity: '0008'}]}
-      rejected-alternatives-give-reasons: {outcome: violation, violations: [{entity: '0009'}]}
-      supersession-names-records: {outcome: violation, violations: [{entity: '0010'}]}
-      supersession-is-named-on-both-sides: {outcome: violation, violations: [{entity: '0011'}]}
-      status-agrees-with-superseded-by: {outcome: violation, violations: [{entity: '0012'}]}
-      no-supersession-cycles: {outcome: violation, violations: [{members: ['0013', '0014']}]}
-      links-between-records-resolve: {outcome: violation, violations: [{entity: '0015'}]}
-      governed-paths-exist: {outcome: violation, violations: [{entity: 'path:gone/**'}]}
+      ids-are-unique: {'outcome': 'violation', 'violations': [{'entity': '0003-twin'}]}
+      ids-match-file-names: {'outcome': 'violation', 'violations': [{'entity': '0005'}]}
+      has-front-matter: {'outcome': 'violation', 'violations': [{'entity': '0006-bare'}]}
+      front-matter-is-complete: {'outcome': 'violation', 'violations': [{'entity': '0007'}]}
+      dated: {'outcome': 'violation', 'violations': [{'entity': '0007'}]}
+      has-required-sections: {'outcome': 'violation', 'violations': [{'entity': '0008'}]}
+      rejected-alternatives-give-reasons: {'outcome': 'violation', 'violations': [{'entity': '0009'}]}
+      supersession-names-records: {'outcome': 'violation', 'violations': [{'entity': '0010'}]}
+      supersession-is-named-on-both-sides: {'outcome': 'violation', 'violations': [{'entity': '0011'}]}
+      status-agrees-with-superseded-by: {'outcome': 'violation', 'violations': [{'entity': '0012'}]}
+      no-supersession-cycles: {'outcome': 'violation', 'violations': [{'members': ['0013', '0014']}]}
+      links-between-records-resolve: {'outcome': 'violation', 'violations': [{'entity': '0015'}]}
+      governed-files-exist: {'outcome': 'violation', 'violations': [{'entity': 'path:moved.md'}]}
+      governed-globs-match: {'outcome': 'violation', 'violations': [{'entity': 'path:gone/**'}]}
+      local-links-exist: {'outcome': 'violation', 'violations': [{'entity': '0015'}]}

@@ -1,19 +1,23 @@
 // node --test .github/projections/decisions/
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {fileURLToPath} from 'node:url'
+import {fixtureRequest, isolated, matchGolden} from '@githubnext/projections-sdk/extractor/testing'
 import {parse as parseYaml} from 'yaml'
 import {alternative, readRecord} from './record.mjs'
-import {STAGE_LINKS, decisionsPipeline, extraction, globPattern} from './rows.mjs'
+import {DECISIONS, decisionsContext, decisionsPipeline, extract as extractRevision, globPattern} from './pipeline.mjs'
 
 /** A record's text: front matter from `fields`, then `body`. */
 const recordText = (fields, body) => `---\n${fields}\n---\n\n${body}`
 const sections = '## Decision\n\nKeep it.\n\n## Why\n\nBecause.\n\n## Implications\n\n- None.\n'
 
-/** The extraction of a revision of files in memory, as extract.mjs reads a checkout. */
-function extract(files, pipeline = decisionsPipeline) {
+/** The items `pipeline` draws for a revision of files in memory, as extract() reads a checkout's. */
+async function extract(files, pipeline = decisionsPipeline) {
   const names = Object.keys(files).toSorted()
   const records = names.filter(file => /^\.decisions\/\d.*\.md$/u.test(file)).map(file => readRecord(file, files[file], parseYaml))
-  return extraction({records, files: names, contentOf: file => Buffer.from(files[file]), pipeline})
+  const context = decisionsContext({records, files: names, contentOf: file => Buffer.from(files[file])})
+  await pipeline.run(context)
+  return {entities: context.graph.entities(), relationships: context.graph.relationships()}
 }
 
 const byId = (items, id) => items.find(item => item.id === id)
@@ -75,10 +79,14 @@ const revision = {
     "id: '0002'\ntitle: New\nstatus: accepted\nkind: principle\nsupersedes: ['0001', '0009']\npaths: [src/**, gone/**]",
     `${sections}\nLike [0001](0001-old.md) and [0008](0008-missing.md).\n`,
   ),
-  '.decisions/0002-twin.md': recordText("id: '0002'\ntitle: Twin\nkind: unknown", sections),
+  '.decisions/0002-twin.md': recordText(
+    "id: '0002'\ntitle: Twin\nkind: unknown\nlinks: [docs/guide.md#start, docs, docs/gone.md, 'https://example.com']",
+    sections,
+  ),
   '.decisions/README.md': '# Decisions\n',
   'src/a.ts': 'a',
   'src/b.ts': 'b',
+  'docs/guide.md': '# Guide\n',
 }
 
 test('records are keyed by the IDs they declare, a second claim on one by its file name', async () => {
@@ -120,7 +128,7 @@ test('relationships join only records and paths that exist; the facts keep every
 test("a governed path counts the files it matches, and its digest changes with their content, not with others'", async () => {
   const paths = async files => (await extract(files)).entities.filter(entity => entity.kind === 'path')
   const before = await paths(revision)
-  assert.deepEqual(byId(before, 'path:gone/**').data, {glob: 'gone/**', files: 0})
+  assert.deepEqual(byId(before, 'path:gone/**').data, {glob: 'gone/**', literal: false, files: 0})
   assert.equal(byId(before, 'path:src/**').data.files, 2)
   const edited = await paths({...revision, 'src/b.ts': 'b, edited'})
   assert.notEqual(byId(edited, 'path:src/**').data.contents, byId(before, 'path:src/**').data.contents)
@@ -129,14 +137,36 @@ test("a governed path counts the files it matches, and its digest changes with t
 })
 
 test("a team's pipeline drops or adds a stage by its name", async () => {
-  const {relationships} = await extract(revision, decisionsPipeline.without(STAGE_LINKS))
+  const {relationships} = await extract(revision, decisionsPipeline.without(DECISIONS.LINKS))
   assert.ok(!relationships.some(relationship => relationship.kind === 'links-to'))
   const owners = {
-    name: 'owners',
+    name: 'team/owners',
     run({analysis: {records, ids}, graph}) {
       for (const record of records) graph.entity({id: `owner:${ids.get(record.file)}`, kind: 'owner', label: record.name})
     },
   }
-  const {entities} = await extract(revision, decisionsPipeline.after(STAGE_LINKS, owners))
+  const {entities} = await extract(revision, decisionsPipeline.after(DECISIONS.LINKS, owners))
   assert.ok(entities.some(entity => entity.id === 'owner:0002-twin'))
+})
+
+test('a link to a repository path says whether the revision has it; a URL is no local link', async () => {
+  const {entities} = await extract(revision)
+  assert.deepEqual(byId(entities, '0002-twin').data.localLinks, [
+    {link: 'docs/guide.md#start', exists: true},
+    {link: 'docs', exists: true},
+    {link: 'docs/gone.md', exists: false},
+  ])
+})
+
+/** The fixture revisions: a repository of three records, the pull request the comparator tests read, and a rewrite. */
+const fixtures = ['before', 'after', 'rewritten']
+
+test('each fixture revision extracts to its golden extraction, which comparator.test.yaml compares', async () => {
+  for (const name of fixtures) {
+    const root = fileURLToPath(new URL(`fixtures/${name}`, import.meta.url))
+    matchGolden(
+      fileURLToPath(new URL(`fixtures/${name}.json`, import.meta.url)),
+      await isolated(() => extractRevision(fixtureRequest(root))),
+    )
+  }
 })

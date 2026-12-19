@@ -1,9 +1,10 @@
 # yaml-language-server: $schema=../../../packages/schemas/schemas/comparator-tests/v0.json
 #
-# What comparator.yaml says about a change, as cases: `projections check -p decisions` runs them. The fixtures are
-# extract.mjs's extractions of a synthetic repository of three records: `before`, a pull request that adds a record
-# superseding another and reformats a file both govern (`after`), and a revision that rewrites an accepted record's
-# Decision, deletes a record and moves another back to proposed (`rewritten`).
+# What comparator.yaml says about a change, as cases: `projections check -p decisions` runs them. The fixtures are the
+# extractions of three revisions of a small synthetic repository (fixtures/before, after and rewritten), which
+# extract.test.mjs keeps current: three records; a pull request that adds a record superseding another and reformats
+# files both govern; and a revision that rewrites an accepted record's Decision, deletes a record and moves another
+# back to proposed.
 format: projections.comparator-tests
 version: 0
 
@@ -16,7 +17,7 @@ cases:
         - {item: '0004', status: added, summary: '`0004` is a new decision, superseding `0002`.'}
         - {item: '0002', status: modified, summary: '`0002` is now superseded by `0004`.'}
         - {item: 'path:src/**', status: modified, summary: 'Files under `src/**` changed; `0002`, `0004` govern them.'}
-        - {item: 'path:.editorconfig', status: modified, summary: 'Files under `.editorconfig` changed; `0002`, `0004` govern them.'}
+        - {item: 'path:indent.txt', status: modified, summary: 'Files under `indent.txt` changed; `0002`, `0004` govern them.'}
 
   - name: an accepted record's Decision rewritten and a record deleted
     before: fixtures/before.json

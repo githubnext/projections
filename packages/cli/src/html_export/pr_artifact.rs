@@ -85,6 +85,12 @@ impl PrArtifact {
 /// GitHub's preview policy for `embedded_html` artifacts, so the page behaves the same opened from a file.
 const PR_ARTIFACT_POLICY: &str = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
 
+/// How many changes the opening comment names before it says how many more there are.
+const BRIEF_CHANGES: usize = 10;
+
+/// What the opening comment tells a reader of GitHub's Code view, which shows a pull request artifact's source.
+const PREVIEW: &str = "To explore it in the viewer, switch this artifact from Code to Preview.";
+
 /// Where a pull request artifact's reader learns more about Projections.
 const HOMEPAGE: &str = "https://github.com/githubnext/projections";
 
@@ -119,8 +125,9 @@ fn revision(extraction: &Value) -> Option<String> {
     })
 }
 
-/// The first thing GitHub's Code view shows of a pull request artifact: the Projections mark, when `mark` is set, then
-/// what the file is, for someone deciding whether to trust it.
+/// The first thing GitHub's Code view shows of a pull request artifact, where a reader lands first: the Projections
+/// mark, when `mark` is set, then what the file is, for someone deciding whether to trust it, the comparison in brief
+/// ([`render::brief`], at most [`BRIEF_CHANGES`] changes), and how to see the viewer.
 fn comment(document: &Value, mark: bool) -> String {
     let comparison = document["format"] == "projections.comparison";
     let projection = if comparison {
@@ -139,12 +146,14 @@ fn comment(document: &Value, mark: bool) -> String {
         revision(document).map(|revision| format!(", at {revision}")).unwrap_or_default()
     };
     let mark = if mark { format!("{}\n\n", MARK.join("\n")) } else { String::new() };
+    let brief = render::brief(document, BRIEF_CHANGES).join("\n");
     // `html_text` escapes `>`, so no text from the document can end the comment, and the mark has no `--`.
     format!(
-        "<!--\n{mark}A Projections viewer, published as a pull request artifact: {name} (projection {id}){what}.\nMade with Projections {version}. It makes no network requests: everything it shows is in this file.\nMore: {HOMEPAGE}\n-->",
+        "<!--\n{mark}A Projections viewer, published as a pull request artifact: {name} (projection {id}){what}.\n\n{brief}\n\n{PREVIEW}\nMade with Projections {version}. It makes no network requests: everything it shows is in this file.\nMore: {HOMEPAGE}\n-->",
         name = html_text(name),
         id = html_text(id),
         what = html_text(&what),
+        brief = html_text(&brief),
         version = html_text(crate::VERSION),
     )
 }
@@ -182,8 +191,8 @@ fn page(document: &Value, artifact: &PrArtifact, parts: &Parts) -> String {
     } = parts;
     let picture = picture(&artifact.pictures);
     format!(
-        r#"<!doctype html>
-{comment}
+        r#"{comment}
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -298,12 +307,46 @@ mod tests {
             style: "c3R5bGU=",
         };
         let html = page(&document, &artifact, &parts);
-        assert!(html.starts_with(&format!("<!doctype html>\n{comment}\n")));
+        // The comment comes first, before the doctype, which a comment may precede without changing how the page parses.
+        assert!(html.starts_with(&format!("{comment}\n<!doctype html>\n")));
         // The summary comes before the long lines: the images, the viewer's style and every script.
         let summary = html.find("Added &lt;x&gt;").unwrap();
         for after in ["<picture>", "c3R5bGU=", "c2NyaXB0", "<script"] {
             assert!(summary < html.find(after).unwrap(), "{after}");
         }
+    }
+
+    #[test]
+    fn the_opening_comment_says_what_changed_and_how_to_see_the_viewer() {
+        // 11 packages added, after a relationship the comparator put first; one package's label is markup.
+        let package = |n: usize| json!({"id": format!("p{n}"), "label": if n == 0 { "<b>".to_owned() } else { format!("pkg-{n}") }});
+        let entities: Vec<Value> = (0..11).map(package).collect();
+        let extraction = |entities: Vec<Value>, relationships: Value| json!({"schema": "graph/v0", "entities": entities, "relationships": relationships});
+        let side = |extraction: Value| json!({"projection": {"id": "deps"}, "extraction": extraction});
+        let relationship = json!([{"id": "r", "from": "p1", "to": "p2", "kind": "uses"}]);
+        let mut changes = vec![json!({"id": "c-r", "collection": "relationships", "status": "added", "after": ["r"]})];
+        changes.extend(
+            (0..11).map(|n| json!({"id": format!("c{n}"), "collection": "entities", "status": "added", "after": [format!("p{n}")]})),
+        );
+        let order: Vec<Value> = changes.iter().map(|change| change["id"].clone()).collect();
+        let document = json!({
+            "format": "projections.comparison",
+            "before": side(extraction(vec![package(1), package(2)], json!([]))),
+            "after": side(extraction(entities, relationship)),
+            "comparison": {"changes": changes, "steps": [{"kind": "add", "changes": order}]},
+        });
+        let comment = comment(&document, false);
+        let lines: Vec<&str> = comment.lines().collect();
+        let counts = lines
+            .iter()
+            .position(|line| line.starts_with("12 changes in 1 step: 12 added."))
+            .expect(&comment);
+        // Ten changes, the packages before the relationship, then how many more; the label is escaped.
+        assert_eq!(lines[counts + 1], "  Added entity &lt;b&gt; [p0]");
+        assert_eq!(lines[counts + 10], "  Added entity pkg-9 [p9]");
+        assert_eq!(lines[counts + 11], "  …and 2 more.");
+        assert!(lines.contains(&PREVIEW), "{comment}");
+        assert_eq!(comment.matches("-->").count(), 1, "{comment}");
     }
 
     #[test]

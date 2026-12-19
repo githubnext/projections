@@ -216,6 +216,51 @@ pub fn comparison_of(document: &Value, notices: &[String], sides: Option<(&str, 
     out
 }
 
+/// A document in a few lines, for a reader who sees only them: an extraction's counts; a comparison's counts, then its
+/// first `limit` changes in the comparator's order, its entities' before its relationships', and how many more there
+/// are.
+pub fn brief(document: &Value, limit: usize) -> Vec<String> {
+    if document["format"] != "projections.comparison" {
+        let extraction = &document["extraction"];
+        return vec![format!(
+            "{} and {}.",
+            plural(items(extraction, "entities").len(), "entity", "entities"),
+            plural(items(extraction, "relationships").len(), "relationship", "relationships")
+        )];
+    }
+    let (before, after) = (&document["before"], &document["after"]);
+    let comparison = &document["comparison"];
+    let changes = comparison["changes"].as_array().cloned().unwrap_or_default();
+    let steps = comparison["steps"].as_array().cloned().unwrap_or_default();
+    if let Some(presence) = crate::artifact::presence_summary(document) {
+        return vec![presence];
+    }
+    if changes.is_empty() {
+        return vec![document_no_changes(document).sentence];
+    }
+    let mut counts = String::new();
+    write_counts(&mut counts, &changes, steps.len());
+    let by_id: HashMap<&str, &Value> = changes.iter().map(|change| (text(&change["id"]), change)).collect();
+    let mut ordered: Vec<&Value> = steps
+        .iter()
+        .flat_map(|step| step["changes"].as_array().into_iter().flatten())
+        .filter_map(|id| by_id.get(text(id)).copied())
+        .collect();
+    // Stable, so each collection keeps the comparator's order.
+    ordered.sort_by_key(|change| change["collection"] == "relationships");
+    let mut lines = vec![counts.trim_end().to_owned()];
+    lines.extend(
+        ordered
+            .iter()
+            .take(limit)
+            .map(|change| format!("  {}", describe(change, &before["extraction"], &after["extraction"]))),
+    );
+    if changes.len() > limit {
+        lines.push(format!("  …and {} more.", changes.len() - limit));
+    }
+    lines
+}
+
 /// A comparison's changes counted by status: `3 changes in 2 steps: 2 added, 1 removed.`
 fn write_counts(out: &mut String, changes: &[Value], steps: usize) {
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();

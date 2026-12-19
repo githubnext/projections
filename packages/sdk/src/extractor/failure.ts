@@ -2,7 +2,7 @@
 // with `fail` says where others read it, only in the SDK's words (.decisions/0034-failure-summaries-are-the-sdks-words.md),
 // which report.ts writes as the failure report.
 import {toolFailure} from './child-process.ts'
-import {MAX_FAILURE_CAUSES, MAX_SUMMARY_CHARS, TYPE_NAME, WHITE_SPACE} from './constants.ts'
+import {MAX_FAILURE_CAUSES, MAX_SUMMARY_CHARS, WHITE_SPACE} from './constants.ts'
 import {errorMessage, isError} from './errors.ts'
 import {say} from './messages.ts'
 import {stageWords} from './stage-failure.ts'
@@ -30,14 +30,25 @@ function causeOf(thrown: unknown): unknown {
   }
 }
 
-/** The type an error says it is (`TypeError`), when its name is one, else `Error`; nothing for anything else thrown. */
+/** The error types JavaScript itself defines, which a failure's summary may name. */
+const BUILT_IN_ERRORS = [TypeError, RangeError, SyntaxError, ReferenceError, EvalError, URIError, AggregateError] as const
+
+/**
+ * The type an error is (`TypeError`), as a failure's summary may say it: the nearest of JavaScript's own error types it
+ * inherits from, by identity, else `Error`, never its `name`, which can be anything; nothing for anything else thrown.
+ */
 function typeOf(thrown: unknown): string | undefined {
+  let error: boolean
   try {
-    if (!isError(thrown)) return undefined
-    const name: unknown = Reflect.get(thrown, 'name')
-    return typeof name === 'string' && TYPE_NAME.test(name) ? name : 'Error'
+    error = isError(thrown)
   } catch {
     return undefined
+  }
+  if (!error) return undefined
+  try {
+    return BUILT_IN_ERRORS.find(type => thrown instanceof type)?.name ?? 'Error'
+  } catch {
+    return 'Error'
   }
 }
 
@@ -102,8 +113,8 @@ export function failureSummary(error: unknown, chosen: Summaries = summaries): s
   for (let depth = 0; at !== undefined && at !== null && depth < MAX_FAILURE_CAUSES && !visited.has(at); depth++) {
     visited.add(at)
     const tool = toolFailure(at)
-    // A failed child process says only how it ended: any message around it could repeat what it was given or wrote.
-    if (tool !== undefined) return bounded([...stages, tool].join(': '))
+    // A failed child process says only how it ended; with messages shared, after the words around it.
+    if (tool !== undefined) return bounded([...(chosen === 'messages' ? said : stages), tool].join(': '))
     const stage = stageWords(at)
     const cause = causeOf(at)
     if (stage === undefined) type ??= typeOf(at)

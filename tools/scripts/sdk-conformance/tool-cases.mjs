@@ -15,6 +15,9 @@ export const unrunnable = given => Boolean(given.tools) && process.platform === 
 /** What a summary line adds for `unrun` cases left out for want of a POSIX shell. */
 export const unrunNote = unrun => (unrun > 0 ? ` (${unrun} more need a POSIX shell, which Windows hasn't)` : '')
 
+/** What follows the shared words in a summary that names an error's type: ` with ` and a name, without spaces or colons. */
+const TYPE_NAMED = /^ with [^\s:]{1,256}$/u
+
 /**
  * A failures case's verdict on `answer`: the extractor wrote to stderr, the run's log a shared summary points to
  * (.decisions/0034-failure-summaries-are-the-sdks-words.md), and, that aside, its report keeps the case's secrets out
@@ -25,8 +28,11 @@ export function failuresVerdict(testCase, answer, matched) {
   if (typeof stderr !== 'string' || stderr.trim() === '') {
     return `expected the extractor to write its error to stderr, the run's log its summary points to, got ${JSON.stringify(stderr)}`
   }
+  // The whole error: each message a raised error has.
+  const unlogged = (testCase.raise ?? []).filter(message => message && !stderr.includes(message))
+  if (unlogged.length > 0) return `expected stderr to hold the whole error, ${unlogged.join(', ')} among it, got ${JSON.stringify(stderr)}`
   const logged = {...answer, value}
-  return testCase.secrets || testCase.summaryStartsWith ? keptSecrets(testCase, logged) : matched(logged)
+  return testCase.secrets || testCase.summaryStartsWith || testCase.summaryOfType ? keptSecrets(testCase, logged) : matched(logged)
 }
 
 export function keptSecrets(testCase, answer) {
@@ -45,6 +51,14 @@ export function keptSecrets(testCase, answer) {
   const readable = report?.protocolVersion === testCase.stdin.protocolVersion && typeof summary === 'string' && summary.trim() !== ''
   if (exit !== testCase.expected.exit || !readable) {
     return `expected a failure report with protocol version ${testCase.stdin.protocolVersion} and a summary, and exit status ${testCase.expected.exit}, got ${written}`
+  }
+  // The shared words, alone or with the error's type: a name, never a word of a message.
+  const typed =
+    testCase.summaryOfType === undefined ||
+    summary === testCase.summaryOfType ||
+    TYPE_NAMED.test(summary.slice(testCase.summaryOfType.length))
+  if (!typed || (testCase.summaryOfType !== undefined && !summary.startsWith(testCase.summaryOfType))) {
+    return `expected the summary to be ${JSON.stringify(testCase.summaryOfType)}, alone or with ' with ' and a type, got ${JSON.stringify(summary)}`
   }
   if (testCase.summaryStartsWith !== undefined && !summary.startsWith(testCase.summaryStartsWith)) {
     return `expected the summary to start ${JSON.stringify(testCase.summaryStartsWith)}, got ${JSON.stringify(summary)}`

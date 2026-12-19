@@ -1,6 +1,7 @@
 // A failed child process, as a failure's summary says it (failure.ts): how it ended, and nothing it was given or wrote
 // (docs/contracts/extractors.md#failures-and-warnings).
-import {A_COMMAND, SIGNAL_NAME} from './constants.ts'
+import {constants} from 'node:os'
+import {A_COMMAND} from './constants.ts'
 import {isError} from './errors.ts'
 
 /** What reading a property gives when its getter throws. */
@@ -51,6 +52,7 @@ export function toolFailure(thrown: unknown): string | undefined {
   if (!synchronous && typeof cmd !== 'string' && argv !== true) return undefined
   const ended = typeof status === 'number' ? status : code
   if (typeof ended === 'number' && Number.isSafeInteger(ended)) return `${A_COMMAND} exited with exit code ${ended}`
-  if (typeof signal === 'string' && SIGNAL_NAME.test(signal)) return `${A_COMMAND} was stopped by ${signal}`
+  // Only a signal Node knows: the property could hold anything.
+  if (typeof signal === 'string' && Object.hasOwn(constants.signals, signal)) return `${A_COMMAND} was stopped by ${signal}`
   return `${A_COMMAND} failed`
 }

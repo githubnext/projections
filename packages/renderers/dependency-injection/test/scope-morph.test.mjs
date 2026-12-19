@@ -211,3 +211,23 @@ test('a card arriving in a module narrower than it is drawn no wider than the mo
   }
   assert.equal(morphPicture(from, to, 1, new Map(), sample).units.find(each => each.id === 'cache').width, 200)
 })
+
+test('what only the old layout draws fades out where it was, its arrows with it, rather than vanishing', () => {
+  // All to Changes: the Store module, its cache card and the arrow to it leave; api stays.
+  const from = picture([unit('api', 150, 100), unit('cache', 500, 100)], {'api>cache': route({x: 250, y: 100}, {x: 400, y: 100})}, [
+    {module: 'Shop', x: 30, y: 0, width: 240, height: 200},
+    {module: 'Store', x: 380, y: 0, width: 240, height: 200},
+  ])
+  const to = picture([unit('api', 150, 100)], {}, [{module: 'Shop', x: 30, y: 0, width: 240, height: 200}])
+  const ends = new Map([['api>cache', {from: 'api', to: 'cache'}]])
+  const early = morphPicture(from, to, 0.2, ends, sample)
+  const cache = early.units.find(each => each.id === 'cache')
+  assert.deepEqual([cache?.x, cache?.y], [500, 100], 'drawn where it was')
+  for (const key of ['cache', 'api>cache', 'frame:Store']) {
+    const presence = early.arriving.get(key)
+    assert.ok(presence !== undefined && presence > 0 && presence < 1, `${key} fading out: ${presence}`)
+  }
+  assert.ok(early.routes.has('api>cache'))
+  assert.ok(early.frames.some(frame => frame.module === 'Store'))
+  assert.equal(morphPicture(from, to, 0.8, ends, sample).arriving.get('cache'), 0, 'gone before the move ends')
+})

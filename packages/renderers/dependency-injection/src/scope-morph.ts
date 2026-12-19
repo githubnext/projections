@@ -30,7 +30,10 @@ export interface DiPicture {
   routes: ReadonlyMap<string, LinkRoute>
   frames: readonly ModuleFrame[]
   bounds: Box
-  /** How present each card, arrow (by its key) and frame (`frame:` and its module) only the new layout draws is. */
+  /**
+   * How present each card, arrow (by its key) and frame (`frame:` and its module) only one layout draws is: fading in
+   * if only the new one draws it, out if only the old one did.
+   */
   arriving: ReadonlyMap<string, number>
 }
 
@@ -186,14 +189,30 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
   const from = rebased(given, to.bounds)
   const arriving = new Map<string, number>()
   const comes = arrivalPresence(mix, false)
+  // What only the old layout draws leaves as what only the new one draws arrives, mirrored: it fades out where it was.
+  const goes = arrivalPresence(1 - mix, false)
   const oldFrames = new Map(from.frames.map(frame => [frame.module, frame]))
+  const newModules = new Set(to.frames.map(frame => frame.module))
   const frames = to.frames.map(frame => {
     const old = oldFrames.get(frame.module)
     if (old) return {...frame, ...boxBetween(old, frame, mix)}
     arriving.set(`frame:${frame.module}`, comes)
     return frame
   })
+  for (const frame of from.frames) {
+    if (newModules.has(frame.module)) continue
+    arriving.set(`frame:${frame.module}`, goes)
+    frames.push(frame)
+  }
+  // The frames each card sits in as the old layout and as drawn now, by the same order (`arrivingIn`).
+  const oldOrder = from.frames.map(frame => frames.find(each => each.module === frame.module) ?? frame)
   const was = new Map(from.units.map(unit => [unit.id, unit]))
+  const newUnits = new Set(to.units.map(unit => unit.id))
+  const leaving = from.units.flatMap(unit => {
+    if (newUnits.has(unit.id)) return []
+    arriving.set(unit.id, goes)
+    return [arrivingIn(unit, from.frames, oldOrder)]
+  })
   const units = to.units.map(unit => {
     const old = was.get(unit.id)
     if (!old) arriving.set(unit.id, comes)
@@ -208,6 +227,7 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
       height: mixed(old.height, unit.height, mix),
     }
   })
+  units.push(...leaving)
   const drawn = new Map(units.map(unit => [unit.id, unit]))
   const target = new Map(to.units.map(unit => [unit.id, unit]))
   // How far `point`, on the card `to` puts at `id`, is drawn from there: at the same place on the card as drawn, which
@@ -231,6 +251,21 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
       return [key, routeCarried(route, away(joined?.from, route.start), away(joined?.to, route.end), sample)]
     }),
   )
+  // A route only the old layout draws leaves with its cards: carried from where they were to where they're drawn now.
+  const fromOld = (id: string | undefined, point: Point): Point => {
+    const now = id === undefined ? undefined : drawn.get(id)
+    const then = id === undefined ? undefined : was.get(id)
+    if (!now || !then) return {x: 0, y: 0}
+    const [across, down] = [then.width ? now.width / then.width : 1, then.height ? now.height / then.height : 1]
+    const [top, thenTop] = [now.y - diMetrics.height / 2, then.y - diMetrics.height / 2]
+    return {x: now.x + (point.x - then.x) * across - point.x, y: top + (point.y - thenTop) * down - point.y}
+  }
+  for (const [key, route] of from.routes) {
+    if (routes.has(key)) continue
+    const joined = ends.get(key)
+    arriving.set(key, goes)
+    routes.set(key, routeCarried(route, fromOld(joined?.from, route.start), fromOld(joined?.to, route.end), sample))
+  }
   return {units, routes, frames, bounds: to.bounds, arriving}
 }
 

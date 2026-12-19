@@ -433,7 +433,12 @@ export function DiffView(props: RendererProps<typeof accepts>) {
     document: props.scope?.all ?? model,
   })
   const shownBounds = picture.bounds
-  const raised = arrivingLinks(links, picture.arriving)
+  // The links the new scope draws, and those only the old one did while they fade out with their cards.
+  const drawnLinks = useMemo(() => {
+    const shownKeys = new Set(links.map(link => link.key))
+    return [...links, ...diff.links.filter(link => !shownKeys.has(link.key) && picture.routes.has(link.key))]
+  }, [links, diff, picture.routes])
+  const raised = arrivingLinks(drawnLinks, picture.arriving)
 
   return (
     <div className="di-view" data-diff="">
@@ -496,7 +501,7 @@ export function DiffView(props: RendererProps<typeof accepts>) {
                 />
               </Growing>
             ))}
-          {links.map(link => (
+          {drawnLinks.map(link => (
             <Arriving key={link.key} presence={picture.arriving.get(link.key)}>
               <LinkView
                 link={link}

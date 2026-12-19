@@ -362,3 +362,30 @@ func TestAnErrorThatCannotSayWhatItIsHasTheSharedSummary(t *testing.T) {
 		t.Fatalf("summary %q, want %q", got, messageExtractorFailed)
 	}
 }
+
+// exitsThree is set in the environment of this test binary when a test runs it as a program that fails.
+const exitsThree = "PROJECTIONS_TEST_EXITS_THREE"
+
+// TestAProgramThatFails is that program when exitsThree is set: it writes a token to stderr and exits with status 3.
+func TestAProgramThatFails(t *testing.T) {
+	if os.Getenv(exitsThree) != "1" {
+		t.Skip("run as a program by TestAnErrorHoldingAFailedProgramSaysOnlyHowItExited")
+	}
+	fmt.Fprintln(os.Stderr, "Authorization: Bearer s3cr3t")
+	os.Exit(3)
+}
+
+// Any other message in an error holding a failed program could repeat what it was given or wrote.
+func TestAnErrorHoldingAFailedProgramSaysOnlyHowItExited(t *testing.T) {
+	command := exec.Command(os.Args[0], "-test.run=^TestAProgramThatFails$")
+	command.Env = append(os.Environ(), exitsThree+"=1")
+	_, err := command.Output()
+	var exited *exec.ExitError
+	if !errors.As(err, &exited) {
+		t.Fatalf("the program didn't fail: %v", err)
+	}
+	wrapped := fmt.Errorf("Cannot fetch: %s: %w", exited.Stderr, err)
+	if failed := failedOf(wrapped); failed.Summary != "A command exited with exit code 3" {
+		t.Errorf("reported %q", failed.Summary)
+	}
+}

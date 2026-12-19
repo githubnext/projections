@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"strings"
 	"unicode"
 )
@@ -41,20 +42,28 @@ func reportFailure(stdout io.Writer, err error, request *Request) {
 // ellipsis, as the Rust SDK cuts a summary. A cut inside a word keeps none of that word: a URL cut before its @host
 // would keep credentials no redaction can recognise.
 func bounded(text string) string {
-	characters := []rune(text)
-	if len(characters) <= maxSummaryChars {
+	// Byte offsets: of the character after the first maxSummaryChars, and of the last space up to and including it.
+	cut, space, count := -1, 0, 0
+	for offset, character := range text {
+		if unicode.IsSpace(character) {
+			space = offset
+		}
+		if count == maxSummaryChars {
+			cut = offset
+			break
+		}
+		count++
+	}
+	if cut < 0 {
 		return text
 	}
-	end := maxSummaryChars
-	for end > 0 && !unicode.IsSpace(characters[end]) {
-		end--
-	}
-	return strings.TrimRightFunc(string(characters[:end]), unicode.IsSpace) + "…"
+	return strings.TrimRightFunc(text[:space], unicode.IsSpace) + "…"
 }
 
-// failedOf is the failure err reports: the [Failed] it wraps, else one whose summary is its message (the messages of
-// the errors it wraps included, as Go writes them) cut as [bounded] cuts it, or the shared words for an error that says
-// nothing or whose Error or As method panics.
+// failedOf is the failure err reports: the [Failed] it wraps; else, for an error holding a program that failed
+// ([exec.ExitError]), only how it ended, since any other message in it could repeat what the program was given or
+// wrote; else one whose summary is its message (the messages of the errors it wraps included, as Go writes them) cut as
+// [bounded] cuts it, or the shared words for an error that says nothing or whose Error or As method panics.
 func failedOf(err error) (failed *Failed) {
 	defer func() {
 		if recover() != nil {
@@ -63,6 +72,13 @@ func failedOf(err error) (failed *Failed) {
 	}()
 	if errors.As(err, &failed) {
 		return failed
+	}
+	var exited *exec.ExitError
+	if errors.As(err, &exited) {
+		if code := exited.ExitCode(); code >= 0 {
+			return &Failed{Summary: fmt.Sprintf(commandExited, code)}
+		}
+		return &Failed{Summary: commandStopped}
 	}
 	summary := strings.TrimSpace(err.Error())
 	if summary == "" {

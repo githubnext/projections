@@ -12,6 +12,9 @@ import (
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor/pipeline"
 )
 
+// quotedChars is how many characters of what a failed tool wrote a failures case's quote keeps.
+const quotedChars = 60
+
 // failureCase is the environment variable that hands a failures case to the extractor this driver runs as.
 const failureCase = "PROJECTIONS_CONFORMANCE_FAILURE"
 
@@ -36,6 +39,7 @@ type wrap struct {
 	Cause     *string `json:"cause"`
 	Repeat    *string `json:"repeat"`
 	Embed     *string `json:"embed"`
+	Quote     *string `json:"quote"`
 	Stage     *string `json:"stage"`
 	Aggregate *struct {
 		Padding int `json:"padding"`
@@ -76,6 +80,13 @@ func wrapped(c failureOf) error {
 			err = fmt.Errorf("%s: %w", *w.Repeat, err)
 		case w.Embed != nil:
 			err = fmt.Errorf("%s (%w)", *w.Embed, err)
+		case w.Quote != nil:
+			var exited *exec.ExitError
+			if !errors.As(err, &exited) {
+				return fmt.Errorf("a quoted tool didn't fail: %w", err)
+			}
+			wrote := []rune(string(exited.Stderr))
+			err = fmt.Errorf("%s: %s: %w", *w.Quote, string(wrote[:min(len(wrote), quotedChars)]), err)
 		case w.Stage != nil:
 			raised := err
 			var state ran

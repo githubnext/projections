@@ -2,6 +2,10 @@ package goprogram
 
 import (
 	"errors"
+	"go/token"
+	"go/types"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -25,6 +29,22 @@ func TestPackagesThatDontTypeCheckReportTheLoadersWords(t *testing.T) {
 	}
 	if failed.First == nil || !strings.Contains(failed.First.Message, "broken.go") {
 		t.Errorf("the first error is %+v", failed.First)
+	}
+}
+
+// Sources that don't parse or type-check quote themselves too: they report the loader's words as listing does.
+func TestSourcesThatDontParseOrTypeCheckReportTheLoadersWords(t *testing.T) {
+	for name, source := range map[string]string{"parse": "package p\nfunc (", "type": "package p\nvar x int = \"many\"\n"} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "p.go"), []byte(source), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		pkg := &listed{ImportPath: "example.com/p", Dir: dir, CompiledGoFiles: []string{"p.go"}}
+		_, _, err := check(token.NewFileSet(), pkg, types.SizesFor("gc", "amd64"), &types.Info{}, nil)
+		var failed *extractor.Failed
+		if !errors.As(err, &failed) || failed.Summary != "Go package loading/type checking failed" || failed.First == nil {
+			t.Errorf("%s: reported %+v for %v", name, failed, err)
+		}
 	}
 }
 

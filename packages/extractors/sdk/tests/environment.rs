@@ -41,6 +41,31 @@ fn tools_get_the_runners_temporary_directory_and_toolchain_caches_without_a_gran
 }
 
 #[test]
+fn tools_get_windows_machine_locations_and_user_folder_stand_ins_the_extractor_received() {
+    let root = tempfile::tempdir().unwrap();
+    let request = json!({"protocolVersion": 0,
+        "projection": {"id": "t", "definition": {"id": "t", "extractor": "t", "renderer": "graph"}},
+        "repository": {"mode": "materialized", "root": root.path(),
+            "revision": {"kind": "commit", "ref": "0".repeat(40), "commit": "0".repeat(40), "dirty": false}},
+        "capabilities": {"trusted": false, "network": false}});
+    let process = BTreeMap::from(
+        [
+            ("ProgramFiles", r"C:\Program Files"),
+            ("ProgramFiles(x86)", r"C:\Program Files (x86)"),
+            ("ProgramData", r"C:\ProgramData"),
+            ("APPDATA", r"C:\Temp\projections-extraction-1-0\appdata"),
+            ("USERPROFILE", r"D:\Profiles\dev"),
+        ]
+        .map(|(name, value)| (name.to_owned(), value.to_owned())),
+    );
+    let environment = Context::new("t", request).unwrap().with_environment(process).environment(&[]);
+    assert_eq!(environment["ProgramFiles(x86)"], r"C:\Program Files (x86)");
+    assert_eq!(environment["ProgramData"], r"C:\ProgramData");
+    assert_eq!(environment["APPDATA"], r"C:\Temp\projections-extraction-1-0\appdata");
+    assert!(!environment.contains_key("USERPROFILE"), "only what the definition grants");
+}
+
+#[test]
 fn a_custom_extractor_reads_its_cache_directory_from_the_request() {
     let root = tempfile::tempdir().unwrap();
     let request = |cache: serde_json::Value| {

@@ -222,6 +222,7 @@ test('rejects malformed output', async () => {
     ['{"protocolVersion":0,"changes":[]}', /\x60steps\x60 must be an array/u],
     ['{"protocolVersion":0,"changes":[],"steps":[],"colors":{}}', /unknown field \x60colors\x60/u],
     ['{"protocolVersion":0,"changes":[],"steps":[],"order":"mirror"}', /\x60order\x60 must be an object/u],
+    ['{"protocolVersion":0,"changes":[],"steps":[],"groups":{}}', /\x60groups\x60 must be an array/u],
   ]) {
     await rejects(runComparator(comparator(output), input), 'invalid-output', message)
   }

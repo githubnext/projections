@@ -59,6 +59,7 @@ fn projection(
     ));
     items.extend(dotnet::need(root, &project, definition).map(|message| item("fail", ".NET SDK", message)));
     items.extend(dotnet::runtime_need(root, &project, definition).map(|message| item("fail", ".NET runtime", message)));
+    items.extend(dotnet::nuget_need(root, definition).map(|message| item("fail", "NuGet", message)));
     items.extend(python::need(root, &project, definition).map(|message| item("fail", "Python", message)));
     items.extend(lockfiles::unsupported(root, files, definition).map(|message| item("fail", "Lockfile", message)));
     items.extend(

@@ -517,3 +517,105 @@ fn the_reverse_order_is_mirrored_unless_explicit() {
     let message = rejects(&before, &after, &value, "missing-reverse-steps", "/comparison/reverseSteps");
     assert_eq!(message, "An explicit reverse order requires reverseSteps");
 }
+
+#[test]
+fn groups_hold_two_or_more_changes_of_one_collection_and_status_each_in_one_group() {
+    let before = graph(json!([node("a"), node("b"), node("d"), node("e")]), json!([edge("a->b", "a", "b")]));
+    let after = graph(
+        json!([node("a"), labelled("b", "B"), node("c"), labelled("d", "D"), node("f")]),
+        json!([edge("a->c", "a", "c")]),
+    );
+    let mut value = comparison(vec![
+        change("b", &["b"], &["b"], "modified", "exact"),
+        change("c", &[], &["c"], "added", "none"),
+        change("d", &["d"], &["d"], "modified", "exact"),
+        change("e", &["e"], &[], "removed", "none"),
+        change("f", &[], &["f"], "added", "none"),
+        relationship(change("a->b", &["a->b"], &[], "removed", "none")),
+        relationship(change("a->c", &[], &["a->c"], "added", "none")),
+    ]);
+    // Absent, as a comparison written before groups, or none.
+    accepts(&before, &after, &value);
+    value["groups"] = json!([]);
+    accepts(&before, &after, &value);
+    value["groups"] = json!([{"id": "b", "changes": ["b", "d"], "summary": "Relabelled"}, {"id": "c", "changes": ["c", "f"]}]);
+    accepts(&before, &after, &value);
+    for (groups, code, path) in [
+        (json!({}), "invalid-type", "/comparison/groups"),
+        (
+            json!([{"id": "b", "changes": ["b", "d"], "rule": "x"}]),
+            "unknown-field",
+            "/comparison/groups/0/rule",
+        ),
+        (
+            json!([{"id": "", "changes": ["b", "d"]}]),
+            "invalid-type",
+            "/comparison/groups/0/id",
+        ),
+        (
+            json!([{"id": "b", "changes": ["b", "d"], "summary": ""}]),
+            "invalid-type",
+            "/comparison/groups/0/summary",
+        ),
+        (
+            json!([{"id": "b", "changes": ["b"]}]),
+            "invalid-group",
+            "/comparison/groups/0/changes",
+        ),
+        (
+            json!([{"id": "b", "changes": ["d", "b"]}]),
+            "invalid-group",
+            "/comparison/groups/0/changes/1",
+        ),
+        (
+            json!([{"id": "b", "changes": ["b", "b"]}]),
+            "invalid-group",
+            "/comparison/groups/0/changes/1",
+        ),
+        (
+            json!([{"id": "b", "changes": ["b", "x"]}]),
+            "unknown-change",
+            "/comparison/groups/0/changes/1",
+        ),
+        (
+            json!([{"id": "b", "changes": ["b", "c"]}]),
+            "mixed-group",
+            "/comparison/groups/0/changes/1",
+        ),
+        (
+            json!([{"id": "c", "changes": ["a->c", "c"]}]),
+            "mixed-group",
+            "/comparison/groups/0/changes/1",
+        ),
+        (
+            json!([{"id": "e", "changes": ["c", "e"]}]),
+            "mixed-group",
+            "/comparison/groups/0/changes/1",
+        ),
+        (
+            json!([{"id": "b", "changes": ["b", "d"]}, {"id": "b", "changes": ["c", "f"]}]),
+            "duplicate-group",
+            "/comparison/groups/1/id",
+        ),
+        (
+            json!([{"id": "c", "changes": ["c", "f"]}, {"id": "f", "changes": ["c", "f"]}]),
+            "group-coverage",
+            "/comparison/groups/1/changes/0",
+        ),
+    ] {
+        value["groups"] = groups;
+        rejects(&before, &after, &value, code, path);
+    }
+}
+
+#[test]
+fn an_unchanged_change_belongs_to_no_group() {
+    let before = graph(json!([node("a"), node("b")]), json!([]));
+    let after = graph(json!([labelled("x", "a"), labelled("y", "b")]), json!([]));
+    let mut value = comparison(vec![
+        change("x", &["a"], &["x"], "unchanged", "declared"),
+        change("y", &["b"], &["y"], "unchanged", "declared"),
+    ]);
+    value["groups"] = json!([{"id": "x", "changes": ["x", "y"]}]);
+    rejects(&before, &after, &value, "unchanged-in-group", "/comparison/groups/0/changes/0");
+}

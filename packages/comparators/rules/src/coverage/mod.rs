@@ -7,8 +7,8 @@
 //!
 //! - **functions**: each of the file's functions, when its body runs;
 //! - **expressions**: every expression outside a function (checks, variables,
-//!   identity passes, classify, steps, metadata) when it is evaluated; a
-//!   check's `message` only runs when the check fails;
+//!   identity passes, classify, context, steps, groups, metadata) when it is
+//!   evaluated; a check's `message` only runs when the check fails;
 //! - **branches**: each outcome of every decision: a conditional's (and so a
 //!   `match`, `cond` or `collect` arm's) condition true and false, each operand
 //!   of `&&` and `||` true and false, the predicate of `exists`, `all`,

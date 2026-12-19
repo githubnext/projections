@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
@@ -48,12 +49,19 @@ func main() {
 	os.Stdout.Write(text)
 }
 
-// raw is JSON text as a value of the answer.
+// raw is JSON text as a value of the answer: one document, as the runner reads an extractor's stdout, with nothing after
+// it.
 func raw(text []byte) (any, error) {
 	var value any
 	decoder := json.NewDecoder(bytes.NewReader(text))
 	decoder.UseNumber()
-	return value, decoder.Decode(&value)
+	if err := decoder.Decode(&value); err != nil {
+		return nil, err
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("more than one JSON document: %q", text)
+	}
+	return value, nil
 }
 
 // roundTrip decodes a request or an extraction into this SDK's types and encodes it again.

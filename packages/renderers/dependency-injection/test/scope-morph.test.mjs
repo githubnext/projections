@@ -156,3 +156,11 @@ test('a listing arriving taller than its module is drawn stays inside it, below 
   }
   assert.equal(morphPicture(from, to, 1, new Map(), sample).units.find(each => each.id === 'ledger').height, 500)
 })
+
+test('an arrow whose route both layouts draw alike keeps its own path, curves and all, through the move', () => {
+  const curved = {d: 'M100 130 C100 200 300 200 300 270', start: {x: 100, y: 130}, base: {x: 300, y: 270}, end: {x: 300, y: 270}}
+  const cards = [unit('api', 100, 100), unit('db', 300, 300)]
+  const from = picture(cards, {'api>db': curved})
+  const to = picture([...cards, unit('cache', 600, 300)], {'api>db': curved})
+  assert.equal(morphPicture(from, to, 0.5, new Map(), sample).routes.get('api>db')?.d, curved.d)
+})

@@ -46,9 +46,11 @@ const pathThrough = (points: readonly Point[]) =>
 
 /**
  * A route `mix` of the way from `was` to `now`, drawn through the points both are sampled at (`sample`), each moved
- * between the two by its place along them, its ends and head moved with them.
+ * between the two by its place along them, its ends and head moved with them; `now` itself where the two are the same.
  */
 function routeBetween(was: LinkRoute, now: LinkRoute, mix: number, sample: SampleRoute): LinkRoute {
+  // The same route in both: drawn as it is, its curves whole, not through the chords between its samples.
+  if (was.d === now.d) return now
   const [a, b] = [sample(was), sample(now)]
   if (!a.length || a.length !== b.length) return now
   return {

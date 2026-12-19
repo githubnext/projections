@@ -249,7 +249,9 @@ export function ListingDiffCard({
           statusParts: marked ? rowChangeParts(row, implementation) : [],
           statusChange: named ?? {status: rowStatus},
           emphasis: rowEmphasis(rowStatus, entry, emphasis, named),
-          opacity: 1,
+          // A row below the card as it is drawn (a scope switch growing it) is clipped away: not focused or announced
+          // until the card has grown down to it.
+          opacity: text.top < card.height ? 1 : 0,
           lifetime,
           resolved: (card.after ? row.after : row.before)?.resolved ? 1 : 0,
           lifetimeKind: entry.lifetime,

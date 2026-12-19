@@ -417,6 +417,35 @@
       }
     },
     {
+      "id": "a-quote-of-a-failed-tool-past-many-errors",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-written",
+          "exit": 3
+        }
+      ],
+      "wrap": [
+        {
+          "aggregate": {
+            "padding": 300
+          }
+        },
+        {
+          "quote": "Cannot fetch"
+        }
+      ],
+      "secrets": [
+        "s3cr3t-written"
+      ],
+      "expected": {
+        "exit": 1
+      }
+    },
+    {
       "id": "a-command-line-is-never-parsed",
       "tools": [
         {

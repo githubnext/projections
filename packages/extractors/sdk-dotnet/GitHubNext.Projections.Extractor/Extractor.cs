@@ -59,9 +59,16 @@ public static class Extractor
         {
             // A stage's failure arrives wrapped in its stage's; the report is the failure's, stderr says which stage.
             var failure = Failure(error) ?? Fail(Summary(error));
-            // The log has all of it first: the exception's type, message, inner exceptions and stack. A stdout whose
-            // reader has gone can't take the report, and that mustn't replace it.
-            Error(stderr, Shown(error));
+            // The log has all of it first: the exception's type, message, inner exceptions and stack. A stream whose
+            // reader has gone can't take what goes to it, and that mustn't stop the other or replace the failure.
+            try
+            {
+                Error(stderr, Shown(error));
+            }
+            catch (IOException)
+            {
+            }
+
             try
             {
                 Request.WriteJson(Request.Report(failure, request?.Warnings ?? []), stdout);

@@ -85,9 +85,9 @@ program's output or a secret; the whole error goes to stderr, the run's log.
 **To share why, return `extractor.Fail` with a reason in your own words**,
 keeping program output and secrets out of it:
 `return extractor.Extraction{}, extractor.Fail("No flags.txt in the project: add one", nil)`.
-`extractor.MainWith(extractor.SummariesMessages, extract)` shares your errors'
-messages instead, and leaves keeping program output and secrets out of them to
-you; a failed program still says only how it ended.
+`extractor.MainWith(extractor.SummariesMessages, extract)` designates your
+errors' messages for output instead: keeping program output and secrets out of
+them is then yours, and a failed program still says only how it ended.
 
 ## What it provides
 

@@ -38,8 +38,8 @@ const (
 	// SummariesSDK, the default, shares only the SDK's words: how a program that failed ended, else the error's type.
 	// Report a reason you want shared with [Fail].
 	SummariesSDK Summaries = iota
-	// SummariesMessages shares the error's message, a failed program still said only in the SDK's words. The message
-	// is shared beyond the run's log (a pull request comment, a CI artifact): you are responsible for it holding no
-	// program's output or secret.
+	// SummariesMessages shares the error's message, a failed program still said only in the SDK's words. Choosing it
+	// designates your errors' messages for output, shared beyond the run's log (a pull request comment, a CI
+	// artifact): you are responsible for them holding no program's output or secret.
 	SummariesMessages
 )

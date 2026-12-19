@@ -144,9 +144,9 @@ ProtocolVersion is the extractor protocol's version, of requests and extractions
 const SummariesMessages Summaries = 1
 ```
 
-SummariesMessages shares the error's message, a failed program still said only in the SDK's words. The message
-is shared beyond the run's log (a pull request comment, a CI artifact): you are responsible for it holding no
-program's output or secret.
+SummariesMessages shares the error's message, a failed program still said only in the SDK's words. Choosing it
+designates your errors' messages for output, shared beyond the run's log (a pull request comment, a CI
+artifact): you are responsible for them holding no program's output or secret.
 
 ### `SummariesSDK`
 

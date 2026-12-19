@@ -149,8 +149,10 @@ since `COLUMN` is optional there. The check is built to stay quiet on real
 schemas:
 
 - It runs only for PostgreSQL and MySQL, and only when the dialect is chosen or
-  the files' syntax shows it, never when it's assumed. SQLite takes any name as
-  a type, and SQL Server and Oracle aren't checked.
+  the files show syntax only it writes, never when it's assumed:
+  `DOUBLE PRECISION`, `SERIAL` and backtick-quoted names, which other dialects
+  write too, don't count. SQLite takes any name as a type, and SQL Server and
+  Oracle aren't checked.
 - Only a type the parser keeps by name is checked; a schema-qualified or quoted
   name is taken as declared elsewhere.
 - Declared types are those any file's text creates (`CREATE TYPE`,

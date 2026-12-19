@@ -229,14 +229,17 @@ impl<'c> Database<'c> {
 
     /// The types stage: one diagnostic for each type a column has that the dialect doesn't, nothing in the files
     /// declares and [`Database::types`] doesn't name ([`types::unknown`]), and every such column in
-    /// `metadata.unknownTypes`. Only when the dialect was chosen or shown by the files' syntax, not assumed.
+    /// `metadata.unknownTypes`. Only when the dialect was chosen, or shown by syntax only it writes ([`types::SHARED_SIGNALS`]).
     pub fn check_types(&mut self) -> Result<()> {
         if let Some(names) = self.cx.definition()["inputs"].get("types") {
             self.types.extend(input_strings(names, "inputs.types")?);
         }
-        let assumed = self.detection.as_ref().is_some_and(|detection| detection.assumed.is_some());
+        // Chosen, or shown by syntax only that dialect writes: `DOUBLE PRECISION` alone could be SQL Server's.
+        let confident = self.detection.as_ref().is_none_or(|detection| {
+            detection.assumed.is_none() && detection.signals.iter().any(|signal| !types::SHARED_SIGNALS.contains(signal))
+        });
         let dialect = self.dialect.unwrap_or(Dialect::Postgres);
-        if assumed || types::builtins(dialect).is_none() {
+        if !confident || types::builtins(dialect).is_none() {
             return Ok(());
         }
         let mut declared = types::declarations(self.files.iter().map(|file| file.sql.as_str()));

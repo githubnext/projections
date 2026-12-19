@@ -4,8 +4,8 @@
 //!
 //! It is careful not to report a type the database may have from elsewhere, so a real schema stays quiet:
 //!
-//! - Only PostgreSQL and MySQL are checked, and only when the dialect was chosen or the files' syntax shows it, never
-//!   when it is assumed. SQLite takes any name as a type; SQL Server's and Oracle's are not checked.
+//! - Only PostgreSQL and MySQL are checked, and only when the dialect was chosen or the files' syntax shows it by a
+//!   signal only it writes (not one of [`SHARED_SIGNALS`]), never when it is assumed. SQLite takes any name as a type; SQL Server's and Oracle's are not checked.
 //! - Only a type the parser keeps by name is checked: one it reads as its own (`varchar(20)`, `timestamp with time
 //!   zone`) is the dialect's. A schema-qualified name (other than `pg_catalog`'s) or a quoted one is taken as declared
 //!   elsewhere.
@@ -25,6 +25,11 @@ mod tokens;
 
 pub use declarations::{Declarations, declarations};
 pub use names::{MYSQL, POSTGRES, POSTGRES_EXTENSION_TYPES, POSTGRES_EXTENSIONS};
+
+/// Dialect signals ([`crate::Detection::signals`]) other dialects write too: `DOUBLE PRECISION` (SQL Server, SQLite,
+/// Redshift), `SERIAL` (MySQL) and backtick-quoted names (SQLite, MariaDB). Detection may count them, but the check runs
+/// only when the files show a signal that isn't one of these, or the dialect is chosen.
+pub const SHARED_SIGNALS: [&str; 3] = ["DOUBLE PRECISION", " SERIAL", "`"];
 
 /// The types `dialect` has of its own, or `None` when it isn't checked.
 pub fn builtins(dialect: Dialect) -> Option<&'static [&'static str]> {
@@ -314,5 +319,28 @@ mod tests {
                    CREATE TABLE old_rows (id int); ALTER TABLE IF EXISTS old_rows RENAME TO new_rows;\n\
                    CREATE TABLE t (a address, b email, c new_rows, d adress);";
         assert_eq!(unknown_in(sql, Dialect::Postgres), [("t.d".to_owned(), "adress".to_owned())]);
+    }
+
+    #[test]
+    fn multirange_names_follow_postgresql() {
+        let long = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdef";
+        let sql = format!(
+            "CREATE TYPE range_range AS RANGE (subtype = int4);\n\
+             CREATE TYPE {long} AS RANGE (subtype = int4);\n\
+             CREATE TABLE t (a multirange_range, b {}_multirange);",
+            &long[..52]
+        );
+        assert_eq!(unknown_in(&sql, Dialect::Postgres), Vec::<(String, String)>::new());
+    }
+
+    #[test]
+    fn vendor_and_extension_types_are_known() {
+        let sql = "CREATE EXTENSION hstore; CREATE EXTENSION postgis_raster;\n\
+                   CREATE TABLE t (a ghstore, b agg_count, c agg_samealignment, d super, e hllsketch, f varbyte(8));";
+        assert_eq!(unknown_in(sql, Dialect::Postgres), Vec::<(String, String)>::new());
+        assert_eq!(
+            unknown_in("CREATE TABLE t (id int, a xmltype);", Dialect::Mysql),
+            Vec::<(String, String)>::new()
+        );
     }
 }

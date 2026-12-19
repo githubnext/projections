@@ -1,6 +1,7 @@
 //! What the files' text declares, read past comments, strings and procedural bodies: [`declarations`].
 
 use super::tokens::{Token, tokenize};
+use crate::constants::MULTIRANGE_BASE_BYTES;
 use std::collections::BTreeSet;
 
 /// What the files' text declares, wherever it is (a `DO` block's or a function's body included), lower-cased and
@@ -132,12 +133,20 @@ fn range_after(tokens: &[Token<'_>], at: usize) -> bool {
     word(end + 1, "as") && word(end + 2, "range")
 }
 
-/// The multirange type PostgreSQL makes for the range type `name`: `range` in it replaced with `multirange`, else
+/// The multirange type PostgreSQL makes for the range type `name`: its first `range` replaced with `multirange`, else
 /// `_multirange` after it.
 fn multirange_of(name: &str) -> String {
-    match name.rfind("range") {
+    // As PostgreSQL's makeMultirangeTypeName: the first `range` becomes `multirange`; else `_multirange` follows the
+    // name, clipped so the whole fits in an identifier.
+    match name.find("range") {
         Some(at) => format!("{}multi{}", &name[..at], &name[at..]),
-        None => format!("{name}_multirange"),
+        None => {
+            let mut end = MULTIRANGE_BASE_BYTES.min(name.len());
+            while !name.is_char_boundary(end) {
+                end -= 1;
+            }
+            format!("{}_multirange", &name[..end])
+        }
     }
 }
 

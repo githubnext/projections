@@ -17,3 +17,7 @@ pub const MAX_LISTED_UNKNOWN_TYPES: usize = 500;
 /// How deep [`crate::types::declarations`] reads string literals and dollar-quoted bodies nested in each other: past
 /// this their text is passed over, so pathological quoting can't make it recurse without bound.
 pub const MAX_NESTING: usize = 8;
+
+/// How many bytes of a range type's name PostgreSQL keeps before `_multirange` when the name has no `range` in it
+/// (`NAMEDATALEN - 12`), so its multirange type's name fits in an identifier.
+pub const MULTIRANGE_BASE_BYTES: usize = 52;

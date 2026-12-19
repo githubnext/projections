@@ -100,11 +100,11 @@ is a warning: most often a typo that still parses, as PostgreSQL's
 `ALTER TABLE orders ADD COLUM oops` adds a column named `colum` of type `oops`.
 A diagnostic names the file and line, About this projection counts the columns,
 and `metadata.unknownTypes` lists every one. It checks PostgreSQL and MySQL
-only, when the dialect is chosen or shown by the files' syntax, and counts as
-declared any `CREATE TYPE` or `CREATE DOMAIN` in the files (inside a `DO` block
-too), enums, tables, and the types of widely used extensions such as `citext`,
-PostGIS and pgvector. Set `types` to name more types the database has from
-elsewhere.
+only, when the dialect is chosen or shown by syntax only it writes, and counts
+as declared any `CREATE TYPE` or `CREATE DOMAIN` in the files (inside a `DO`
+block too), enums, tables, and the types of widely used extensions such as
+`citext`, PostGIS and pgvector. Set `types` to name more types the database has
+from elsewhere.
 
 ### What it can't see
 

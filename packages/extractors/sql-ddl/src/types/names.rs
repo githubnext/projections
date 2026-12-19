@@ -123,6 +123,10 @@ pub const POSTGRES: &[&str] = &[
     "index_am_handler",
     "tsm_handler",
     "table_am_handler",
+    // Amazon Redshift's own, whose SQL reads as PostgreSQL's.
+    "super",
+    "hllsketch",
+    "varbyte",
 ];
 
 /// The column types of widely used PostgreSQL extensions, known whether or not the files create the extension: a
@@ -152,6 +156,10 @@ pub const POSTGRES_EXTENSION_TYPES: &[&str] = &[
     "tablefunc_crosstab_3",
     "tablefunc_crosstab_4",
     "dblink_pkey_results",
+    "ghstore",
+    "agg_count",
+    "agg_samealignment",
+    "box3d_extent",
     "gbtreekey2",
     "gbtreekey4",
     "gbtreekey8",
@@ -238,10 +246,8 @@ pub const POSTGRES_EXTENSIONS: &[&str] = &[
     "tcn",
     "sslinfo",
     "pg_cron",
-    "pg_partman",
     "pgaudit",
     "pg_repack",
-    "pg_stat_monitor",
 ];
 
 /// MySQL's and MariaDB's types, by every name they take, lower-cased. Neither has types of a user's own.
@@ -310,4 +316,5 @@ pub const MYSQL: &[&str] = &[
     "uuid",
     "inet4",
     "inet6",
+    "xmltype",
 ];

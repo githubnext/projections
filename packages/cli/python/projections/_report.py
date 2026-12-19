@@ -10,8 +10,7 @@ import threading
 from collections.abc import Mapping
 
 from ._contract import MAX_WARNINGS, PROTOCOL_VERSION
-from ._errors import _message_of
-from ._failed_tools import _held_tool, _tool_failure
+from ._failed_tools import _tool_failure
 from ._messages import _described, _quoted, _say
 
 _warnings = []
@@ -102,6 +101,8 @@ def fail(summary, first=None):
 
 # How many errors deep a failure's summary follows an exception's cause (`raise … from …`): a cycle ends there.
 _MAX_CAUSES = 16
+# The longest class name a failure's summary says.
+_MAX_TYPE_CHARS = 128
 # The most characters a summary of an uncaught exception keeps, as the Rust SDK's: a reason is one line someone reads.
 _MAX_SUMMARY_CHARS = 1000
 # Unicode's White_Space characters, where a summary may be cut: what ends a URL in running text for the runner's
@@ -116,47 +117,38 @@ _WHITE_SPACE = frozenset(
 _extracted = []
 
 
-def _own_words(message, cause):
-    """`message` without its cause's message when it repeats it, alone or after `: `: the chain says it next."""
-    said = "" if cause is None else _message_of(cause)
-    if not said:
-        return message
-    if message == said:
-        return ""
-    return message[: -len(f": {said}")].rstrip() if message.endswith(f": {said}") else message
+def _type_of(error):
+    """The class `error` is (`RuntimeError`), as a failure's summary may say it: a name, never text; `None` when its
+    class has none, asked of its type, never its own `__class__`."""
+    try:
+        name = type(error).__name__
+        return name if type(name) is str and name.isidentifier() and len(name) <= _MAX_TYPE_CHARS else None
+    except BaseException:  # noqa: BLE001 - a class whose name can't be read leaves it unsaid
+        return None
 
 
 def _failure_summary(error):
-    """A failure's summary: the exception's message, then each of its causes' (`raise … from …`), outermost first and
-    joined with `: `, as the Rust SDK joins an error's chain, cut as `_bounded` cuts it; the shared words when they say
-    nothing. A message that repeats its cause's after `: ` says only its own words. An exception that holds a failed
-    subprocess, or may (`_held_tool`), says only how it ended (`_tool_failure`): any other message in it could repeat
-    what the subprocess was given or wrote."""
-    tool, complete = _held_tool(error)
-    if tool is not None or not complete:
-        said = None if tool is None else _tool_failure(tool)
-        return _bounded(said) if said else _say("extractor_failed")
-    parts = []
+    """A failure's summary, in the SDK's words alone (.decisions/0034-failure-summaries-are-the-sdks-words.md): how a
+    failed subprocess the exception holds ended (`_tool_failure`), through its causes (`raise … from …`) and the
+    exceptions it was raised while handling, else the exception's class (`_type_of`). Never a message: one could repeat
+    what a subprocess was given or wrote, or a secret, and the summary is shared beyond the run's log, which keeps the
+    whole error and which the runner's summary points to. Report a reason you want shared with `fail()`."""
     visited = set()
     at = error
-    for depth in range(_MAX_CAUSES):
-        if at is None:
+    for _ in range(_MAX_CAUSES):
+        if at is None or id(at) in visited:
             break
         visited.add(id(at))
+        said = _tool_failure(at)
+        if said:
+            return _bounded(said)
         try:
-            cause = at.__cause__
+            at = at.__cause__ if at.__cause__ is not None or at.__suppress_context__ else at.__context__
         except BaseException:  # noqa: BLE001 - a chain that can't be read ends here
-            cause = None
-        # A cause the chain won't reach (one it has been through, or past its depth) can't say what it repeats.
-        if cause is not None and (id(cause) in visited or depth + 1 >= _MAX_CAUSES):
-            cause = None
-        message = _own_words(_message_of(at), cause)
-        if message and message not in parts:
-            parts.append(message)
-        at = cause
-    if not parts:
-        return _say("extractor_failed")
-    return _bounded(": ".join(parts))
+            break
+    kind = _type_of(error)
+    failed = _say("extractor_failed")
+    return f"{failed} with {kind}" if kind else failed
 
 
 def _bounded(text):

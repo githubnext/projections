@@ -160,8 +160,8 @@ class FailureTest(unittest.TestCase):
         finally:
             sys.excepthook = saved
         report = json.loads(stdout.buffer.getvalue().decode("utf-8"))
-        self.assertEqual(report["failure"]["summary"], "The extractor failed")
-        self.assertEqual(stderr.getvalue(), "error: The extractor failed\n")
+        self.assertEqual(report["failure"]["summary"], "The extractor failed with KeyboardInterrupt")
+        self.assertEqual(stderr.getvalue(), "error: The extractor failed with KeyboardInterrupt\n")
         self.assertEqual(len(shown), 1, "Python's own hook still shows it")
 
 
@@ -203,7 +203,7 @@ class FailureTest(unittest.TestCase):
             [sys.executable, "-c", script, module], input=json.dumps(REQUEST).encode(), capture_output=True, check=False
         )
         self.assertEqual(run.returncode, 1, run.stderr.decode())
-        self.assertEqual(json.loads(run.stdout)["failure"]["summary"], "division by zero")
+        self.assertEqual(json.loads(run.stdout)["failure"]["summary"], "The extractor failed with ZeroDivisionError")
 
     def test_a_worker_failure_ends_the_extractor_even_when_the_thread_hook_before_it_raises(self):
         script = (
@@ -219,7 +219,7 @@ class FailureTest(unittest.TestCase):
             [sys.executable, "-c", script, module], input=json.dumps(REQUEST).encode(), capture_output=True, check=False
         )
         self.assertEqual(run.returncode, 1, run.stderr.decode())
-        self.assertEqual(json.loads(run.stdout)["failure"]["summary"], "division by zero")
+        self.assertEqual(json.loads(run.stdout)["failure"]["summary"], "The extractor failed with ZeroDivisionError")
 
     def test_a_worker_failure_ends_the_extractor_even_when_flushing_stderr_is_interrupted(self):
         script = (
@@ -249,8 +249,8 @@ class FailureTest(unittest.TestCase):
                 raise SystemExit(2)
 
         summary = projections._report._failure_summary
-        self.assertEqual(summary(Unsayable()), "The extractor failed")
-        self.assertEqual(summary(Unchained("Cannot read the schema")), "The extractor failed")
+        self.assertEqual(summary(Unsayable()), "The extractor failed with Unsayable")
+        self.assertEqual(summary(Unchained("Cannot read the schema")), "The extractor failed with Unchained")
 
     def test_fail_ends_the_extractor_with_status_1_even_when_logging_exits(self):
         script = (
@@ -305,13 +305,13 @@ class FailureTest(unittest.TestCase):
         self.assertEqual(run.returncode, 2, run.stderr.decode())
         self.assertEqual(run.stdout, b"")
 
-    def test_an_exception_that_is_its_own_cause_keeps_its_message(self):
+    def test_an_exception_that_is_its_own_cause_says_its_class(self):
         looped = RuntimeError("The schema has no tables")
         looped.__cause__ = looped
-        self.assertEqual(projections._report._failure_summary(looped), "The schema has no tables")
+        self.assertEqual(projections._report._failure_summary(looped), "The extractor failed with RuntimeError")
         first, second = RuntimeError("Cannot read the schema"), RuntimeError("Cannot read the schema")
         first.__cause__, second.__cause__ = second, first
-        self.assertEqual(projections._report._failure_summary(first), "Cannot read the schema")
+        self.assertEqual(projections._report._failure_summary(first), "The extractor failed with RuntimeError")
 
     def test_fail_in_a_worker_thread_ends_the_extractor_with_status_1(self):
         script = (
@@ -342,16 +342,14 @@ class FailureTest(unittest.TestCase):
                 [sys.executable, "-c", script, module], input=json.dumps(REQUEST).encode(), capture_output=True, check=False
             )
             self.assertEqual(run.returncode, 1, run.stderr.decode())
-            self.assertEqual(json.loads(run.stdout)["failure"]["summary"], "worker failed")
+            self.assertEqual(json.loads(run.stdout)["failure"]["summary"], "The extractor failed with RuntimeError")
 
-    def test_a_long_summary_keeps_whole_words_within_a_thousand_characters(self):
+    def test_an_exception_says_its_class_never_its_message(self):
         summary = projections._report._failure_summary(RuntimeError("ééé " * 300000))
-        self.assertEqual(summary, ("ééé " * 250).rstrip() + "…")
-        cut = "a" * 980 + " https://user:" + "t" * 100 + "@example.test"
-        self.assertEqual(projections._report._failure_summary(RuntimeError(cut)), "a" * 980 + "…")
-        # An information separator isn't whitespace to the runner's redaction: no cut keeps a password without its host.
-        separated = "a" * 980 + " https://user:ttt\x1c" + "t" * 100 + "@example.test"
-        self.assertEqual(projections._report._failure_summary(RuntimeError(separated)), "a" * 980 + "…")
+        self.assertEqual(summary, "The extractor failed with RuntimeError")
+        wrapped = RuntimeError("Cannot read s3cr3t.yaml")
+        wrapped.__cause__ = ValueError("Authorization: Bearer s3cr3t")
+        self.assertEqual(projections._report._failure_summary(wrapped), "The extractor failed with RuntimeError")
 
     def test_a_warning_with_an_undecodable_byte_keeps_the_failure_report(self):
         script = (
@@ -366,7 +364,7 @@ class FailureTest(unittest.TestCase):
         )
         self.assertEqual(run.returncode, 1, run.stderr.decode())
         report = json.loads(run.stdout)
-        self.assertEqual(report["failure"]["summary"], "Broken")
+        self.assertEqual(report["failure"]["summary"], "The extractor failed with RuntimeError")
         self.assertEqual(report["warnings"][0]["message"], "slow on \\udcff")
 
     def test_a_failed_subprocess_says_how_it_ended_not_what_it_was_given_or_wrote(self):
@@ -408,7 +406,7 @@ class FailureTest(unittest.TestCase):
         self.assertEqual(summary(subprocess.CalledProcessError(-9, ["make"])), "A command was stopped by signal 9")
         self.assertEqual(summary(subprocess.TimeoutExpired(["curl", "-H", "Authorization: Bearer s3cr3t"], 5)), "A command timed out")
 
-    def test_an_error_naming_a_path_says_only_what_went_wrong(self):
+    def test_an_error_naming_a_path_never_names_it(self):
         # subprocess and os.posix_spawn name the command they couldn't start as the error's file, whole when it is one
         # string; a path can't be told from a command, however the error got here.
         command = "curl -H 'Authorization: Bearer s3cr3t' https://example.invalid"
@@ -429,7 +427,7 @@ class FailureTest(unittest.TestCase):
                 raise RuntimeError(f"Cannot fetch: {error}") from error
             except RuntimeError as wrapper:
                 summary = projections._report._failure_summary(wrapper)
-            self.assertEqual(summary, f"A file or command failed: {os.strerror(2)}")
+            self.assertEqual(summary, "The extractor failed with RuntimeError")
 
     def test_a_tool_failure_never_asks_the_error_its_class(self):
         class Evasive(subprocess.TimeoutExpired):
@@ -440,21 +438,10 @@ class FailureTest(unittest.TestCase):
         self.assertEqual(projections._report._failure_summary(Evasive(["curl"], 5)), "A command timed out")
 
     @unittest.skipUnless(hasattr(builtins, "ExceptionGroup"), "exception groups are Python 3.11's")
-    def test_a_group_whose_members_are_not_a_tuple_says_nothing_of_them(self):
+    def test_a_group_never_says_its_members_messages(self):
         held = subprocess.CalledProcessError(2, ["curl", "--token=s3cr3t"])
-
-        class Listed(builtins.ExceptionGroup):
-            @property
-            def exceptions(self):
-                return list(super().exceptions)
-
-        class Odd(builtins.ExceptionGroup):
-            @property
-            def exceptions(self):
-                return iter(super().exceptions)
-
-        self.assertEqual(projections._report._failure_summary(Listed(f"Cannot fetch: {held}", [held])), "A command exited with exit code 2")
-        self.assertNotIn("s3cr3t", projections._report._failure_summary(Odd(f"Cannot fetch: {held}", [held])))
+        group = builtins.ExceptionGroup(f"Cannot fetch: {held}", [held])
+        self.assertEqual(projections._report._failure_summary(group), "The extractor failed with ExceptionGroup")
 
     def test_an_exit_code_that_is_not_an_int_says_only_that_a_command_failed(self):
         class Status(int):
@@ -466,17 +453,17 @@ class FailureTest(unittest.TestCase):
 
         self.assertEqual(projections._report._failure_summary(subprocess.CalledProcessError(Status(2), ["curl"])), "A command failed")
 
-    def test_a_message_with_an_undecodable_byte_is_escaped(self):
+    def test_an_undecodable_message_stays_out_of_the_summary(self):
         summary = projections._report._failure_summary(RuntimeError("schema \udcff missing"))
-        self.assertEqual(summary, "schema \\udcff missing")
+        self.assertEqual(summary, "The extractor failed with RuntimeError")
         summary.encode("utf-8")
 
-    def test_an_exception_that_cannot_say_itself_has_the_shared_summary(self):
+    def test_an_exception_that_cannot_say_itself_still_has_a_summary(self):
         class Unsayable(Exception):
             def __str__(self):
                 raise ValueError("no words")
 
-        self.assertEqual(projections._report._failure_summary(Unsayable()), "The extractor failed")
+        self.assertEqual(projections._report._failure_summary(Unsayable()), "The extractor failed with Unsayable")
 
     def test_a_fail_in_an_earlier_hook_writes_no_second_document(self):
         saved = sys.excepthook
@@ -489,7 +476,7 @@ class FailureTest(unittest.TestCase):
         finally:
             sys.excepthook = saved
         report = json.loads(stdout.buffer.getvalue().decode("utf-8"))
-        self.assertEqual(report["failure"]["summary"], "The schema has no tables")
+        self.assertEqual(report["failure"]["summary"], "The extractor failed with RuntimeError")
 
     def test_an_exception_whose_cause_cannot_be_read_still_has_its_summary(self):
         class Guarded(Exception):
@@ -499,7 +486,7 @@ class FailureTest(unittest.TestCase):
                 return super().__getattribute__(name)
 
         # A cause that can't be read could hide a failed subprocess: only the shared words are safe.
-        self.assertEqual(projections._report._failure_summary(Guarded("The schema has no tables")), "The extractor failed")
+        self.assertEqual(projections._report._failure_summary(Guarded("The schema has no tables")), "The extractor failed with Guarded")
 
     def test_a_cause_whose_getter_raises_attribute_error_is_unreadable_not_absent(self):
         failed = subprocess.CalledProcessError(1, ["git", "fetch", "--token=s3cr3t"])

@@ -94,7 +94,8 @@ def _failures(case):
         env={**os.environ, CASE: json.dumps(case), "PYTHONIOENCODING": "utf8"},
         check=False,
     )
-    return {"value": {"exit": run.returncode, "report": json.loads(run.stdout.decode("utf-8"))}}
+    report = json.loads(run.stdout.decode("utf-8"))
+    return {"value": {"exit": run.returncode, "report": report, "stderr": run.stderr.decode("utf-8", "replace")}}
 
 
 class _Group(Exception):

@@ -187,7 +187,7 @@ public class RequestTests
         Assert.Equal("Cannot read the schema: the file is empty", Extractor.Summary(read, Summaries.Messages));
         Assert.Equal("The stage `read` failed: boom", Extractor.Summary(new StageFailedException("read", new InvalidOperationException("boom")), Summaries.Messages));
         var failed = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("Authorization: Bearer s3cr3t\n"));
-        Assert.Equal("dotnet exited with exit code 1", Extractor.Summary(new InvalidOperationException("Cannot restore: s3cr3t", failed), Summaries.Messages));
+        Assert.Equal("Cannot restore the packages: dotnet exited with exit code 1", Extractor.Summary(new InvalidOperationException("Cannot restore the packages", failed), Summaries.Messages));
     }
 
     [Fact]

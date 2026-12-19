@@ -113,7 +113,8 @@ public static class Extractor
             switch (at)
             {
                 case ToolException tool:
-                    return Bounded(WellFormed(string.Join(": ", [.. stages, ToolSummary(tool)])));
+                    // With messages shared, a tool's error follows the words around it, its own never.
+                    return Bounded(WellFormed(string.Join(": ", [.. summaries == Summaries.Messages ? said : stages, ToolSummary(tool)])));
                 case StageFailedException stage:
                     var words = string.Create(CultureInfo.InvariantCulture, $"The stage `{stage.StageName}` failed");
                     if (!stages.Contains(words, StringComparer.Ordinal))

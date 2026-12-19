@@ -243,6 +243,14 @@ pub const EXTRACTION_UNKNOWN_FIELD: &str = "An extraction has no field {field}; 
 
 Said when the extraction has a field the protocol does not define.
 
+### `contract::messages::EXTRACTOR_FAILED`
+
+```rust
+pub const EXTRACTOR_FAILED: &str = "The extractor failed"
+```
+
+Said when an extractor ends with an error that says nothing, which its failure report names.
+
 ### `contract::messages::FAIL_NEEDS_SUMMARY`
 
 ```rust
@@ -1318,6 +1326,7 @@ The shared protocol messages, each with `{placeholder}`s the SDK fills.
 | `EXTENSION_LOST_ITEM` | `pub const EXTENSION_LOST_ITEM: &str = "The extension lost built-in item {id}"` | Said when an extension's extraction lacks an item the built-in's has. |
 | `EXTENSION_NOT_DETERMINISTIC` | `pub const EXTENSION_NOT_DETERMINISTIC: &str = "The extension is not deterministic"` | Said when an extension draws another extraction when run again on the same input. |
 | `EXTRACTION_UNKNOWN_FIELD` | `pub const EXTRACTION_UNKNOWN_FIELD: &str = "An extraction has no field {field}; besides its entities and relationships it may have {fields}"` | Said when the extraction has a field the protocol does not define. |
+| `EXTRACTOR_FAILED` | `pub const EXTRACTOR_FAILED: &str = "The extractor failed"` | Said when an extractor ends with an error that says nothing, which its failure report names. |
 | `FAIL_NEEDS_SUMMARY` | `pub const FAIL_NEEDS_SUMMARY: &str = "{function} needs a summary, a nonempty string, not {summary}"` | Said when a failure's summary is not a nonempty string. |
 | `FILE_LIST_NOT_PATHS` | `pub const FILE_LIST_NOT_PATHS: &str = "The revision's file list {file} is not an array of paths"` | Said when the runner's listing of the revision's files is not a JSON array of strings. |
 | `ITEM_ID_NOT_STRING` | `pub const ITEM_ID_NOT_STRING: &str = "{item}'s id must be a nonempty string, not {id}"` | Said when an item's ID is not a nonempty string. |
@@ -2028,7 +2037,7 @@ it knows where. Return it with `fail`; `crate::serve` writes it as the failure r
 | `first` | `pub first: Option<Diagnostic>` |  |
 | `from_json` | `pub fn from_json(value: &Value) -> Option<Self>` | One read from a failure report's `failure`: `None` unless it has a nonempty `summary`. |
 | `json` | `pub fn json(&self) -> Value` | Its JSON, the failure report's `failure`. |
-| `of` | `pub fn of(error: &Error) -> Self` | The failure `error` reports: the `Failed` in its chain, else one whose summary is the chain's own messages, where a tool that failed (`crate::Failure`) says only that it failed, not what it wrote, which stays on stderr. |
+| `of` | `pub fn of(error: &Error) -> Self` | The failure `error` reports: the `Failed` in its chain, else one whose summary is the chain's own messages, where a tool that failed (`crate::Failure`) says only that it failed, not what it wrote, which stays on stderr. Any other message in an error that holds one could repeat what the tool was given or wrote, so that error says only the tool's program and how it ended. A message that repeats the next's after `: ` says only its own words. |
 | `summary` | `pub summary: String` |  |
 
 ### `Failure`

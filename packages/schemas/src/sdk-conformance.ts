@@ -47,6 +47,13 @@ export const sdkFamilies: readonly SdkFamily[] = [
     description: "A request or an extraction using every property, decoded into the SDK's types and encoded again, unchanged.",
   },
   {
+    name: 'failures',
+    tier: 'core',
+    cases: 'sdk/failures.json',
+    description:
+      'An extractor that ends with an error, raised as its language raises one; the failure report it writes and its exit status.',
+  },
+  {
     name: 'contract',
     tier: 'core',
     description: "A constant of the contract by name, and the value the SDK uses: the contract's, which every SDK echoes.",

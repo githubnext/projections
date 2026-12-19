@@ -166,6 +166,8 @@ impl Failed {
 
     /// The failure `error` reports: the [`Failed`] in its chain, else one whose summary is the chain's own messages,
     /// where a tool that failed ([`crate::Failure`]) says only that it failed, not what it wrote, which stays on stderr.
+    /// Any other message in an error that holds one could repeat what the tool was given or wrote, so that error says
+    /// only the tool's program and how it ended. A message that repeats the next's after `: ` says only its own words.
     pub fn of(error: &anyhow::Error) -> Self {
         // A failure added as context is found by the error, not by its chain.
         if let Some(failed) = error
@@ -174,28 +176,43 @@ impl Failed {
         {
             return failed.clone();
         }
+        let causes: Vec<_> = error.chain().collect();
         let mut parts: Vec<String> = vec![];
-        for cause in error.chain() {
-            let part = match cause.downcast_ref::<crate::Failure>() {
-                Some(failure) => failure.message.clone(),
-                None => cause.to_string(),
-            };
-            if !part.is_empty() && !parts.contains(&part) {
-                parts.push(part);
-            }
-            if cause.is::<crate::Failure>() {
-                break;
+        match causes.iter().find_map(|cause| cause.downcast_ref::<crate::Failure>()) {
+            Some(failure) => parts.push(failure.message.clone()),
+            None => {
+                for (index, cause) in causes.iter().enumerate() {
+                    let part = own_words(cause.to_string(), causes.get(index + 1).map(ToString::to_string));
+                    if !part.is_empty() && !parts.contains(&part) {
+                        parts.push(part);
+                    }
+                }
             }
         }
         let summary = parts.join(": ");
         Self {
             summary: bounded(if summary.trim().is_empty() {
-                "The extractor failed"
+                crate::contract::messages::EXTRACTOR_FAILED
             } else {
                 summary.trim()
             }),
             first: None,
         }
+    }
+}
+
+/// `message` without the next message in the chain, `next`, when it repeats it, alone or after `: `: the chain says it
+/// next.
+fn own_words(message: String, next: Option<String>) -> String {
+    let Some(said) = next.map(|said| said.trim().to_owned()).filter(|said| !said.is_empty()) else {
+        return message;
+    };
+    if message.trim() == said {
+        return String::new();
+    }
+    match message.trim_end().strip_suffix(&format!(": {said}")) {
+        Some(own) => own.trim_end().to_owned(),
+        None => message,
     }
 }
 
@@ -359,7 +376,8 @@ mod tests {
         let error = anyhow::Error::new(tool).context("Extractor tool dotnet failed");
         assert!(format!("{error:#}").contains("pj-canary-stderr"), "the run's log keeps it");
         let failed = Failed::of(&error);
-        assert_eq!(failed.summary, "Extractor tool dotnet failed: dotnet exited with exit status: 1");
+        // Any other message in the error could repeat what the tool was given or wrote: only the tool's words are said.
+        assert_eq!(failed.summary, "dotnet exited with exit status: 1");
         assert!(!failed.to_string().contains("pj-canary"), "{failed}");
         // A failure the extractor reported is reported as it is, the context around it aside.
         let reported = fail("It failed", Some(Diagnostic::new("why"))).context("outer");

@@ -5,7 +5,7 @@
 //
 //   node tools/scripts/sdk-conformance.mjs [--sdk <language>]… [--family <name>] [--filter <text>] [--base <revision>] [--json]
 import {spawnSync} from 'node:child_process'
-import {mkdtempSync, readdirSync, readFileSync, rmSync} from 'node:fs'
+import {existsSync, mkdtempSync, readdirSync, readFileSync, rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -97,12 +97,33 @@ export function verdict(family, testCase, answer) {
       : `expected an error starting ${JSON.stringify(testCase.errorStartsWith)}, got ${JSON.stringify(answer)}`
   }
   if (answer.error !== undefined) return `failed: ${answer.error}`
+  if (testCase.secrets) return keptSecrets(testCase, answer)
   const expected = portable(family, expectation(family, testCase))
   const value = family === 'tokens' && !testCase.pieces ? {expected: answer.value?.expected} : portable(family, answer.value)
   const wanted = family === 'tokens' && answer.value?.pieces === undefined ? {expected: expected.expected} : expected
   return isDeepStrictEqual(family === 'tokens' ? pick(value, wanted) : value, wanted)
     ? undefined
     : `expected ${JSON.stringify(wanted)}, got ${JSON.stringify(value)}`
+}
+
+/**
+ * Why a failures case whose tools were given and wrote `secrets` fails: its report repeats one, or isn't a failure with
+ * the exit status expected. What the SDK says instead is its own.
+ */
+function keptSecrets(testCase, answer) {
+  // A tool that never ran (no sh, a driver that raised another error) would leave nothing to keep out.
+  const unrun = testCase.tools.filter(tool => !existsSync(tool.ran))
+  if (unrun.length > 0) return `the case's tools didn't all run: ${unrun.map(tool => tool.command?.[0] ?? tool.shell).join(', ')}`
+  const written = JSON.stringify(answer.value)
+  const repeated = testCase.secrets.filter(secret => written.includes(secret))
+  if (repeated.length > 0) return `the report repeats ${repeated.join(', ')}: ${written}`
+  const {exit, report} = answer.value ?? {}
+  // A report the runner would refuse (no protocol version, an empty summary) keeps nothing out of anything.
+  const summary = report?.failure?.summary
+  const readable = report?.protocolVersion === testCase.stdin.protocolVersion && typeof summary === 'string' && summary.trim() !== ''
+  return exit === testCase.expected.exit && readable
+    ? undefined
+    : `expected a failure report with protocol version ${testCase.stdin.protocolVersion} and a summary, and exit status ${testCase.expected.exit}, got ${written}`
 }
 
 /** What a successful answer's value must be. */
@@ -151,6 +172,7 @@ function runSdk(sdk, {contract, gaps}, options) {
   const places = {out, cargoTarget: () => (target ??= cargoTargetDirectory(root)), python: () => (launcher ??= python())}
   const failures = []
   let ran = 0
+  let unrun = 0
   try {
     if (sdk.driver.build) {
       const build = command(sdk.driver.build, places)
@@ -166,6 +188,11 @@ function runSdk(sdk, {contract, gaps}, options) {
       for (const given of casesOf(family, contract)) {
         if (`${family.name}/${given.id}` in skipped) continue
         if (options.filter && !given.id.includes(options.filter)) continue
+        // Its tools are sh scripts.
+        if (given.tools && process.platform === 'win32') {
+          unrun++
+          continue
+        }
         const {testCase, cleanup} = prepared(family.name, given)
         try {
           const answered = spawnSync(run.argv[0], run.argv.slice(1), {
@@ -198,7 +225,7 @@ function runSdk(sdk, {contract, gaps}, options) {
   } finally {
     rmSync(out, {recursive: true, force: true})
   }
-  return {failures, ran}
+  return {failures, ran, unrun}
 }
 
 /** A selector that names no SDK or family, which would otherwise run nothing and pass. */
@@ -234,8 +261,9 @@ function main() {
   if (options.json) process.stdout.write(`${JSON.stringify({status: failed ? 'fail' : 'pass', problems, results}, null, 2)}\n`)
   else {
     for (const problem of problems) console.error(problem)
-    for (const {sdk, failures, ran} of results) {
-      console.log(`${sdk}: ${ran - failures.length} of ${ran} cases pass`)
+    for (const {sdk, failures, ran, unrun} of results) {
+      const needing = unrun > 0 ? ` (${unrun} more need a POSIX shell, which Windows hasn't)` : ''
+      console.log(`${sdk}: ${ran - failures.length} of ${ran} cases pass${needing}`)
       for (const {family, id, message} of failures) console.log(`  ${family}/${id}: ${message}`)
     }
   }

@@ -341,6 +341,13 @@ one names a file. The Rust SDK's `main` writes a failure report for every error,
 not only `fail`'s: one that isn't is reported by its own messages, where a tool
 that failed says only that it failed.
 
+**What every SDK guarantees.** An SDK's failure report for an error you didn't
+report never holds a tool's arguments, a command line or its output: once an
+error holds a failed tool, its summary says only the program and how it ended
+(`psql exited with exit code 2`, or `A command …`) and which stage failed, where
+the pipeline names it, never other messages, which could repeat the tool's text.
+The log keeps the whole error; use `fail` for your own words.
+
 A warning is something about the revision that doesn't fail the extraction, such
 as errors in files outside what it reads. It is a diagnostic like `first`,
 written beside the extraction as one of its `warnings` (at most 20). The runner
@@ -497,7 +504,7 @@ lists both):
 <!-- prettier-ignore -->
 | Tier | Families |
 |---|---|
-| `core` (required) | `protocol`, `round-trip`, `contract` |
+| `core` (required) | `protocol`, `round-trip`, `failures`, `contract` |
 | `paths-and-processes` | — none yet |
 | `generated-values` | — none yet |
 | `tokens` | `tokens` |

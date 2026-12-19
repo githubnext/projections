@@ -1,6 +1,6 @@
 // How the conformance runner (../sdk-conformance.mjs) readies a case for a driver: what its family needs on disk (a
 // revision) under a fresh temporary directory, with the paths the case names filled in.
-import {mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync} from 'node:fs'
+import {chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 
@@ -46,8 +46,47 @@ function preparedProtocol(testCase) {
   return {testCase: {...testCase, stdin, ...expected}, cleanup}
 }
 
+/** `text` as one word `sh` reads as it is. */
+const quoted = text => `'${text.replaceAll("'", "'\\''")}'`
+
+/**
+ * Each of a failures case's `tools` with `{tool}` in its command filled in: a program written under `directory` that
+ * leaves a file beside it (`ran`) to show it ran, writes what the tool `writes` to stderr and exits as it says.
+ */
+function writtenTools(tools, directory) {
+  return tools.map((tool, index) => {
+    const program = join(directory, `tool-${index}`)
+    const ran = `${program}.ran`
+    writeFileSync(program, `#!/bin/sh\n: > ${quoted(ran)}\nprintf '%s\\n' ${quoted(tool.writes)} >&2\nexit ${tool.exit}\n`)
+    chmodSync(program, 0o755)
+    const fill = text => text.replaceAll('{tool}', program)
+    return {...tool, ran, ...(tool.command ? {command: tool.command.map(fill)} : {}), ...(tool.shell ? {shell: fill(tool.shell)} : {})}
+  })
+}
+
+/**
+ * A failures case ready for a driver: a request for a fresh, empty revision, for its extractor to read on stdin, and
+ * the programs its `tools` run.
+ */
+function preparedFailures(testCase) {
+  const {directory, cleanup} = temporary()
+  const stdin = {
+    protocolVersion: 0,
+    projection: {id: 'conformance', definition: {id: 'conformance'}},
+    repository: {
+      mode: 'materialized',
+      root: directory,
+      revision: {kind: 'commit', ref: 'HEAD', commit: '0123456789abcdef0123456789abcdef01234567', dirty: false},
+    },
+    capabilities: {trusted: true, network: false},
+  }
+  const tools = testCase.tools ? {tools: writtenTools(testCase.tools, directory)} : {}
+  return {testCase: {...testCase, stdin, ...tools}, cleanup}
+}
+
 /** A case ready for a driver: with what its family needs on disk, and how to remove it. */
 export function prepared(family, testCase) {
   if (family === 'protocol' && testCase.stdin?.repository) return preparedProtocol(testCase)
+  if (family === 'failures') return preparedFailures(testCase)
   return {testCase}
 }

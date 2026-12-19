@@ -3,6 +3,8 @@
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {AsyncLocalStorage} from 'node:async_hooks'
+import {inspect} from 'node:util'
+import {isNativeError} from 'node:util/types'
 import {lstatSync, readFileSync, readdirSync, writeSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {join, sep} from 'node:path'
@@ -78,6 +80,8 @@ const messages = {
   diagnosticFieldNotPositive: "{label}'s {field} must be a whole number from 1, not {value}",
   /** Said when a failure's summary is not a nonempty string. */
   failNeedsSummary: '{function} needs a summary, a nonempty string, not {summary}',
+  /** Said when an extractor ends with an error that says nothing, which its failure report names. */
+  extractorFailed: 'The extractor failed',
   /** Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have. */
   stageMissing: "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}",
   /** Said when a pipeline has two stages with one name. */
@@ -222,6 +226,323 @@ function withSubject(document) {
 // src/extractor/constants.ts
 /** Token estimates' costs are thousandths of a token, and their ranges per mille of the estimate. */
 const MILLI_PER_TOKEN = 1e3
+/**
+ * A UTF-16 surrogate that isn't half of a pair: in a `u` pattern a pair is one character outside this range. JSON writes
+ * one as an escape the runner's reader refuses.
+ */
+const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
+/** What separates a shell command line's words: only these blanks, not JavaScript's `\s`, which takes U+00A0 too. */
+const SHELL_BLANKS = /[ \t\n]+/u
+/** A shell command line's leading `NAME=value`, which sets the program's environment, perhaps with a token. */
+const ENV_ASSIGNMENT = /^[A-Za-z_]\w*=/u
+/**
+ * A `NAME=value` that is one shell word as written: its value has no quotes, escapes, expansions or operators, which
+ * could make it run on past the next white space.
+ */
+const PLAIN_ASSIGNMENT = /^[A-Za-z_]\w*=[^\s'"\\\x60$(){};&|<>]*$/u
+/**
+ * A command line's word that can only be a program's name or path. Any other (`(TOKEN=…`, `{`, `$(…)`) is shell syntax
+ * whose words can hold a token, so the command isn't named.
+ */
+const PLAIN_PROGRAM = /^[\w./\\:+-]+$/u
+/** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
+const MAX_SUMMARY_CHARS = 1e3
+/**
+ * Unicode's White_Space characters, where a summary may be cut: what ends a URL in running text for the runner's
+ * credential redaction (Rust's `char::is_whitespace`). JavaScript's `\s` also takes U+FEFF, which can be inside a URL's
+ * password.
+ */
+const WHITE_SPACE = /\p{White_Space}/u
+// src/extractor/errors.ts
+/** Whether `thrown` is an error, made in this realm or another, such as a `node:vm` context's. */
+const isError = thrown => isNativeError(thrown) || thrown instanceof Error
+/** An error's message, when it's a string: one built by hand can hold anything, or a getter that throws. */
+function errorMessage(error) {
+  try {
+    const message = error.message
+    return typeof message === 'string' ? message : ''
+  } catch {
+    return ''
+  }
+}
+// src/extractor/child-process.ts
+/**
+ * The program a command line runs: its first word past any plain `NAME=value` it sets first (`PLAIN_ASSIGNMENT`), and
+ * only a plain name or path (`PLAIN_PROGRAM`), since shell syntax around it can hold a token. Undefined when that can't
+ * be told safely.
+ */
+function programOf(commandLine) {
+  for (const word of commandLine.split(SHELL_BLANKS).filter(each => each.length > 0)) {
+    if (!ENV_ASSIGNMENT.test(word)) return PLAIN_PROGRAM.test(word) ? word : void 0
+    if (!PLAIN_ASSIGNMENT.test(word)) return void 0
+  }
+}
+/** What reading a property gives when its getter throws. */
+const UNREADABLE = Symbol('unreadable')
+/** `value`'s property `key`, or `UNREADABLE` when reading it throws. */
+function property(value, key) {
+  try {
+    return Reflect.get(value, key)
+  } catch {
+    return UNREADABLE
+  }
+}
+/** Whether `value` is an array, or `UNREADABLE` when that can't be asked, as of a revoked proxy. */
+function list(value) {
+  try {
+    return Array.isArray(value)
+  } catch {
+    return UNREADABLE
+  }
+}
+/** Whether `value` is an error, or `UNREADABLE` when that can't be asked, as of a revoked proxy. */
+function errorLike(value) {
+  try {
+    return isError(value)
+  } catch {
+    return UNREADABLE
+  }
+}
+/**
+ * What a child process that failed (`execFileSync`, `execSync`, `spawnSync`'s or `execFile`'s error) says: its program
+ * and how it ended, as the Rust SDK's `Failure` says, never its command line or what it wrote. Those can hold a token,
+ * and the summary is shared beyond the run's log, which keeps the whole error. One whose shape can't be read whole is
+ * taken for one, and says what can be read of it. Undefined for any other value.
+ */
+function toolFailure(thrown) {
+  if (errorLike(thrown) !== true || !isError(thrown)) return void 0
+  const failed = thrown
+  const [output, pid, status, cmd, spawnargs, path, code, signal] = [
+    'output',
+    'pid',
+    'status',
+    'cmd',
+    'spawnargs',
+    'path',
+    'code',
+    'signal',
+  ].map(key => property(failed, key))
+  const [outputs, argv] = [output, spawnargs].map(list)
+  if (
+    ![output, pid, status, cmd, spawnargs, outputs, argv].includes(UNREADABLE) &&
+    !(outputs === true && pid !== void 0 && status !== void 0) &&
+    typeof cmd !== 'string' &&
+    argv !== true
+  )
+    return void 0
+  const named = programNamed(failed, path, cmd) ?? 'A command'
+  const ended = typeof status === 'number' ? status : code
+  if (typeof ended === 'number') return `${named} exited with exit code ${ended}`
+  if (typeof signal === 'string') return `${named} was stopped by ${signal}`
+  return `${named} failed`
+}
+/** The program a failed child process ran, as far as its error says it safely. */
+function programNamed(failed, path, cmd) {
+  try {
+    const message = errorMessage(failed)
+    const programs = [path].map(program => (typeof program === 'string' ? program.trim() : void 0))
+    const commandLines = [
+      typeof cmd === 'string' ? cmd : void 0,
+      message.startsWith('Command failed: ') ? message.slice(16).split('\n')[0] : void 0,
+    ].map(commandLine => (commandLine === void 0 ? void 0 : programOf(commandLine)))
+    return [...programs, ...commandLines].find(name => name !== void 0 && name.length > 0)
+  } catch {
+    return
+  }
+}
+/**
+ * The first failed child process `error` holds, through causes (an array of them too) and an `AggregateError`'s errors, and whether the search
+ * finished: one may be held unseen past `MAX_FAILURE_ERRORS` errors, or behind an `errors` or `cause` that can't be read.
+ */
+function heldTool(error) {
+  const unfinished = {
+    tool: void 0,
+    complete: false,
+  }
+  const seen = /* @__PURE__ */ new Set()
+  const pending = [error]
+  const queue = held => {
+    if (seen.size + pending.length >= 256) return false
+    pending.push(held)
+    return true
+  }
+  while (pending.length > 0) {
+    const at = pending.shift()
+    if (at === void 0 || at === null || seen.has(at)) continue
+    seen.add(at)
+    if (toolFailure(at) !== void 0)
+      return {
+        tool: at,
+        complete: true,
+      }
+    const like = errorLike(at)
+    if (like === UNREADABLE) return unfinished
+    if (!like) continue
+    const errors = property(at, 'errors')
+    const cause = property(at, 'cause')
+    if (errors === UNREADABLE || cause === UNREADABLE) return unfinished
+    try {
+      if (list(errors) === UNREADABLE || list(cause) === UNREADABLE) return unfinished
+      const held = Array.isArray(errors) ? errors : []
+      const causes = Array.isArray(cause) ? cause : [cause]
+      for (const each of held) if (!queue(each)) return unfinished
+      for (const each of causes) if (each !== void 0 && !queue(each)) return unfinished
+    } catch {
+      return unfinished
+    }
+  }
+  return {
+    tool: void 0,
+    complete: true,
+  }
+}
+// src/extractor/stage-failure.ts
+/** The registry's key on `globalThis`. */
+const REGISTRY = Symbol.for('githubnext.projections.extractor.stageFailures')
+/** Whether `value` is a registry, as another copy of this module made it. */
+const isRegistry = value =>
+  typeof value === 'object' &&
+  value !== null &&
+  'get' in value &&
+  typeof value.get === 'function' &&
+  'set' in value &&
+  typeof value.set === 'function'
+/** The process's registry: another copy of this module's, or a new one. */
+function registry() {
+  const found = Reflect.get(globalThis, REGISTRY)
+  if (isRegistry(found)) return found
+  const raised = /* @__PURE__ */ new WeakMap()
+  const made = Object.freeze({
+    get: failure => raised.get(failure),
+    set: (failure, words) => void raised.set(failure, words),
+  })
+  Object.defineProperty(globalThis, REGISTRY, {
+    value: made,
+    enumerable: false,
+    writable: false,
+    configurable: false,
+  })
+  return made
+}
+const raised = registry()
+/** The error a pipeline raises when the stage `name` fails with `cause`. */
+function stageFailure(name, cause) {
+  const words = `Stage ${JSON.stringify(name)} failed`
+  const failure = new Error(words, {cause})
+  raised.set(failure, words)
+  return failure
+}
+/**
+ * The words a pipeline raised `value` with, for a stage that failed, whatever its `message` says since: undefined for
+ * any other value.
+ */
+function stageWords(value) {
+  if (typeof value !== 'object' || value === null) return void 0
+  const words = raised.get(value)
+  return typeof words === 'string' ? words : void 0
+}
+// src/extractor/failure.ts
+/**
+ * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
+ * the Rust SDK cuts a summary, so a failure report stays well inside the runner's bound. A cut inside a word keeps none
+ * of that word: a URL cut before its `@host` would keep credentials no redaction can recognise. A word ends where the
+ * runner's redaction ends a URL ({@link WHITE_SPACE}).
+ */
+function bounded(text) {
+  const characters = Array.from(text)
+  if (characters.length <= 1e3) return text
+  let end = MAX_SUMMARY_CHARS
+  while (end > 0 && !WHITE_SPACE.test(characters[end] ?? ' ')) end--
+  return `${characters.slice(0, end).join('').trimEnd()}…`
+}
+/** An error's cause, or none when it can't be read: the chain ends there. */
+function causeOf(thrown) {
+  try {
+    return isError(thrown) ? thrown.cause : void 0
+  } catch {
+    return
+  }
+}
+/**
+ * What a thrown value says: an error's message, a string itself, a number or the like as written, anything else as JSON;
+ * nothing for a value that can't be read, such as a revoked proxy or a function whose `toString()` throws, so the
+ * messages before it still make the summary.
+ */
+function messageOf(thrown) {
+  try {
+    if (isError(thrown)) return errorMessage(thrown)
+    if (typeof thrown === 'string') return thrown
+    if (typeof thrown === 'number' || typeof thrown === 'boolean' || typeof thrown === 'bigint') return `${thrown}`
+    if (typeof thrown === 'symbol' || typeof thrown === 'function') return String(thrown)
+    return JSON.stringify(thrown) ?? ''
+  } catch {
+    return ''
+  }
+}
+/** `message` without its cause's message when it repeats it, alone or after `: `: the chain says it next. */
+function ownWords(message, cause) {
+  const said = cause === void 0 || cause === null ? '' : messageOf(cause).trim()
+  if (!said) return message
+  if (message === said) return ''
+  return message.endsWith(`: ${said}`) ? message.slice(0, -`: ${said}`.length).trimEnd() : message
+}
+/**
+ * A failure's summary: the error's message, then each of its causes' (`cause`), outermost first and joined with `: `,
+ * as the Rust SDK joins an error's chain, cut as `bounded` cuts it; the shared words when they say nothing. A message
+ * that repeats its cause's after `: ` says only its own words. An error that holds a failed child process, or may
+ * (`heldTool`), says only the SDK's own words, since any other message could repeat what the process was given or
+ * wrote: which stage failed (`stageWords`), then the process's program and how it ended (`toolFailure`).
+ */
+function failureSummary(error) {
+  const held = heldTool(error)
+  const guarded = held.tool !== void 0 || !held.complete
+  const parts = []
+  const add = part => {
+    if (part && !parts.includes(part)) parts.push(part)
+  }
+  let at = error
+  let named = false
+  const visited = /* @__PURE__ */ new Set()
+  for (let depth = 0; at !== void 0 && at !== null && depth < 16; depth++) {
+    visited.add(at)
+    const tool = toolFailure(at)
+    if (tool !== void 0) {
+      add(tool)
+      named = true
+      break
+    }
+    const cause = causeOf(at)
+    const next = visited.has(cause) || depth + 1 >= 16 ? void 0 : cause
+    if (!guarded) add(ownWords(messageOf(at).trim(), next))
+    else add(stageWords(at) ?? '')
+    at = next
+  }
+  if (!named && held.tool !== void 0) add(toolFailure(held.tool) ?? '')
+  return parts.length ? bounded(parts.join(': ')) : say('extractorFailed')
+}
+// src/extractor/stdout.ts
+/** Whether `error` says the pipe is full for now and the write should be tried again. */
+const busy = error => error instanceof Error && 'code' in error && error.code === 'EAGAIN'
+/** What a write to a full pipe waits on, which nothing wakes: `Atomics.wait` sleeps without spinning. */
+const pause = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT))
+/**
+ * Writes all of `text` to the file descriptor `fd` before it returns, waiting out a pipe that is full for now: a
+ * little longer each time it is still full, up to a bound, rather than spinning while its reader catches up.
+ */
+function writeAll(fd, text) {
+  const bytes = Buffer.from(text, 'utf8')
+  let offset = 0
+  let wait = 1
+  while (offset < bytes.length)
+    try {
+      offset += writeSync(fd, bytes, offset)
+      wait = 1
+    } catch (error) {
+      if (!busy(error)) throw error
+      Atomics.wait(pause, 0, 0, wait)
+      wait = Math.min(wait * 2, 64)
+    }
+}
 // src/extractor/report.ts
 const reported = []
 /** A diagnostic's optional text field, `name`, checked. */
@@ -300,6 +621,8 @@ function warn(warning) {
 }
 /** The warnings reported so far, for `result()`. */
 const warnings = () => reported
+/** Whether the extraction is on stdout: a failure after it is the log's alone, since stdout holds one document. */
+let extracted = false
 /**
  * Ends the extractor because it failed for `summary`, the first error it found being `first` (a string is one without
  * a location): writes the failure report to stdout, with the warnings reported so far, and the failure to stderr, and
@@ -322,10 +645,75 @@ function fail(summary, first) {
     },
     ...(reported.length ? {warnings: reported} : {}),
   }
-  writeSync(1, JSON.stringify(report))
+  if (!extracted) {
+    writeAll(1, reportJson(report))
+    extracted = true
+  }
   const stop = /[.!?:]$/u.test(summary) ? '' : '.'
-  writeSync(2, `error: ${located ? `${summary}${stop} First: ${diagnosticText(located)}` : summary}\n`)
+  writeAll(2, `error: ${located ? `${summary}${stop} First: ${diagnosticText(located)}` : summary}\n`)
   process.exit(1)
+}
+/**
+ * `report` as JSON with every string in it well-formed, a lone surrogate (`'\ud800'`) U+FFFD: JSON writes one as an
+ * escape the runner can't read, so the report would be lost.
+ */
+function reportJson(report) {
+  return JSON.stringify(report, (_key, value) => (typeof value === 'string' ? value.replace(LONE_SURROGATE, '�') : value))
+}
+/** Whether stdout holds its one document: the extraction, or a failure report. */
+const stdoutTaken = () => extracted
+/** Records that `result()` wrote the extraction. */
+function wroteExtraction() {
+  extracted = true
+}
+let reporting = false
+/**
+ * A thrown value as the log shows it, or nothing when showing it throws: whole, every cause however deep and every
+ * string however long, so a URL isn't cut before the `@host` the runner's redaction needs to find its password.
+ */
+function shown(thrown) {
+  try {
+    return inspect(thrown, {
+      depth: Infinity,
+      maxArrayLength: Infinity,
+      maxStringLength: Infinity,
+    })
+  } catch {
+    return ''
+  }
+}
+/** Whether an uncaught error is ending the run: the first one's report stands. */
+let ending = false
+/**
+ * Makes every error the extractor doesn't catch a failure report, as `fail()` writes one: its summary is the error's
+ * messages (`failureSummary`), with the warnings reported so far, on stdout, and the error, its stack and causes on stderr, the
+ * run's log; then the extractor exits with status 1. Reading the request from stdin calls it, so the runner never has
+ * to pick a line of stderr.
+ */
+function reportFailures() {
+  if (reporting) return
+  reporting = true
+  const end = error => {
+    if (ending) return
+    ending = true
+    process.exitCode = 1
+    const summary = failureSummary(error)
+    if (!extracted) {
+      writeAll(
+        1,
+        reportJson({
+          protocolVersion: 0,
+          failure: {summary},
+          ...(reported.length ? {warnings: reported} : {}),
+        }),
+      )
+      extracted = true
+    }
+    writeAll(2, `error: ${summary}\n${shown(error)}\n`)
+    process.stdout.write('', () => process.exit(1))
+  }
+  process.on('uncaughtException', end)
+  process.on('unhandledRejection', end)
 }
 // src/extractor/result.ts
 const optionalFields = /* @__PURE__ */ new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile'])
@@ -498,8 +886,10 @@ function result(fields = {}) {
       )
     return value
   })
-  process.stdout.write(text)
+  if (stdoutTaken()) return document
+  writeAll(1, text)
   written = true
+  wroteExtraction()
   return document
 }
 // src/extractor/token-classes.ts
@@ -1989,6 +2379,7 @@ var Request = class {
  * with a clear message when there is none, it isn't JSON or it speaks another protocol version.
  */
 function readRequest(fd = 0) {
+  if (fd === 0) reportFailures()
   if (isatty(fd)) throw new Error(say('noRequest'))
   let value
   try {
@@ -2320,7 +2711,7 @@ var Pipeline = class Pipeline {
       try {
         await stage.run(context)
       } catch (error) {
-        throw new Error(`Stage ${JSON.stringify(stage.name)} failed`, {cause: error})
+        throw stageFailure(stage.name, error)
       }
     context.finish()
   }

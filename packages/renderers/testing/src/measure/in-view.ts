@@ -76,12 +76,23 @@ function ownText(node: Node, element: Element, parts: readonly Element[]): node 
 }
 
 /**
- * The text that names an entity: every painted run of the label its first painted run of text is in (a table row's
- * heading, a card's title, or text of the entity's own), outside its status parts and nested entities, so a name broken
- * into segments (`BreakableText`) is measured whole. A tooltip (`<title>`) or text only for assistive technology isn't
+ * The text that names an entity. With an accessible name of its own (`aria-label`), the painted runs of its own text
+ * that name holds: a graph card's title, not the kind caption drawn above it, which a card cut at a canvas's edge may
+ * show whole. Else every painted run of the label its first painted run of text is in (a table row's heading, a card's
+ * title, or text of the entity's own). Either way outside its status parts and nested entities, so a name broken into
+ * segments (`BreakableText`) is measured whole. A tooltip (`<title>`) or text only for assistive technology isn't
  * painted.
  */
 function nameOf(element: Element, parts: readonly Element[]): Text[] {
+  const spoken = element.getAttribute('aria-label')
+  if (spoken) {
+    const named: Text[] = []
+    const all = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    for (let node = all.nextNode(); node; node = all.nextNode()) {
+      if (ownText(node, element, parts) && spoken.includes(node.data.trim())) named.push(node)
+    }
+    if (named.length) return named
+  }
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
   let first: Text | undefined
   for (let node = walker.nextNode(); node && !first; node = walker.nextNode()) if (ownText(node, element, parts)) first = node

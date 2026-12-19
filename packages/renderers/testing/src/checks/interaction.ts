@@ -69,6 +69,8 @@ export const interactionChecks: Pick<Checks, 'affordances' | 'rings' | 'selectio
         failures.push(...(await driver.measure<string[]>('ringFocus', id)).map(at('Keyboard focus', where)))
         await driver.measure('ringNeutral', id)
         await driver.select(id)
+        // The selection reaches the renderer on its own channel, later than any frame count on a busy machine.
+        await driver.measure('hostSelected', id)
         failures.push(...(await driver.measure<string[]>('rings', {id, state: 'selected'})).map(at('Selection', where)))
         await driver.select(null)
         if (failures.length >= limit) break

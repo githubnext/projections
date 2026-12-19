@@ -2327,3 +2327,20 @@ test('link-shape advises on links that are not straight runs joined by standard 
   const [none] = await runChecks(routesDriver({count: 0, crossing: []}), subject, {checks: ['link-shape']})
   assert.equal(none.status, 'skip')
 })
+
+test('rings measures a selection only once the host has sent it and the renderer has drawn it', async () => {
+  const {driver} = fakeDriver(['diff'], {drawn: ['a', 'b']})
+  const calls = []
+  const measure = driver.measure
+  driver.select = id => calls.push(`select ${id}`)
+  driver.measure = (call, args) => {
+    if (call === 'hostSelected') calls.push(`hostSelected ${args}`)
+    if (call === 'rings' && args.state === 'selected') calls.push(`rings ${args.id}`)
+    return measure.call(driver, call, args)
+  }
+  await runChecks(driver, subject, {checks: ['rings']})
+  // The selection reaches the renderer on its own channel, after the probe's frames when the machine is busy: measured
+  // before it arrives, the item shows no ring yet, or the SDK's pulse (a drop shadow) only starts once it is measured.
+  const selected = calls.filter(call => !call.startsWith('select null'))
+  assert.deepEqual(selected.slice(0, 6), ['select a', 'hostSelected a', 'rings a', 'select b', 'hostSelected b', 'rings b'])
+})

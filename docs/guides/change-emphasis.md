@@ -138,8 +138,9 @@ changes never have a hue under them in any mode (the `nested-accents` rule): no
 fill, so what changed inside sits on a neutral body. A modified item keeps its
 amber edge and light amber status band; other containers holding changes have a
 neutral edge and band. Status words keep their change's hue, as every status
-word does. No sign is drawn in a held pane, a chip's included, whatever `sign`
-says.
+word does but one on its own item's categorical fill (`categoryOf`), which takes
+its label's ink. No sign is drawn in a held pane, a chip's included, whatever
+`sign` says.
 
 ## Growing signs
 

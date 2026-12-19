@@ -88,8 +88,28 @@ export function warn(warning: Diagnostic | string): void {
 /** The warnings reported so far, for `result()`. */
 export const warnings = (): readonly Diagnostic[] => reported
 
-/** Whether the extraction is on stdout: a failure after it is the log's alone, since stdout holds one document. */
-let extracted = false
+/** Where every copy of this module in the process finds whether stdout holds its one document. */
+const STDOUT = Symbol.for('githubnext.projections.extractor.stdout')
+
+/** Whether stdout holds its one document, the extraction or a failure report, shared by every copy of this module. */
+interface Stdout {
+  taken: boolean
+}
+
+/** Whether `value` is the process's stdout state, as another copy of this module made it. */
+const isStdout = (value: unknown): value is Stdout =>
+  typeof value === 'object' && value !== null && 'taken' in value && typeof value.taken === 'boolean'
+
+/** The process's stdout state: another copy of this module's (the CLI's embedded one, an installed library's), or a new one. */
+function stdoutState(): Stdout {
+  const found: unknown = Reflect.get(globalThis, STDOUT)
+  if (isStdout(found)) return found
+  const made: Stdout = {taken: false}
+  Object.defineProperty(globalThis, STDOUT, {value: made, enumerable: false, writable: false, configurable: false})
+  return made
+}
+
+const stdout = stdoutState()
 
 /**
  * Ends the extractor because it failed for `summary`, the first error it found being `first` (a string is one without
@@ -107,9 +127,9 @@ export function fail(summary: string, first?: Diagnostic | string): never {
     ...(reported.length ? {warnings: reported} : {}),
   }
   // Written at once, unless stdout already holds its one document: the process exits next.
-  if (!extracted) {
+  if (!stdout.taken) {
     writeAll(1, reportJson(report))
-    extracted = true
+    stdout.taken = true
   }
   const stop = /[.!?:]$/u.test(summary) ? '' : '.'
   writeAll(2, `error: ${located ? `${summary}${stop} First: ${diagnosticText(located)}` : summary}\n`)
@@ -127,11 +147,11 @@ function reportJson(report: object): string {
 }
 
 /** Whether stdout holds its one document: the extraction, or a failure report. */
-export const stdoutTaken = (): boolean => extracted
+export const stdoutTaken = (): boolean => stdout.taken
 
 /** Records that `result()` wrote the extraction. */
 export function wroteExtraction(): void {
-  extracted = true
+  stdout.taken = true
 }
 
 let reporting = false
@@ -166,10 +186,10 @@ export function reportFailures(): void {
     // Failed, whatever happens while it reports.
     process.exitCode = 1
     const summary = failureSummary(error)
-    if (!extracted) {
+    if (!stdout.taken) {
       const report = {protocolVersion: PROTOCOL_VERSION, failure: {summary}, ...(reported.length ? {warnings: reported} : {})}
       writeAll(1, reportJson(report))
-      extracted = true
+      stdout.taken = true
     }
     // The whole thrown value, an error's causes included, for the log: the summary keeps only so much of it.
     writeAll(2, `error: ${summary}\n${shown(error)}\n`)

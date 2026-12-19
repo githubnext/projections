@@ -176,6 +176,18 @@ test("'messages' summaries share the error's messages, a failed child process st
   assert.equal(failureSummary(invented), 'A command failed')
 })
 
+test('every copy of the SDK knows stdout holds its one document', async () => {
+  const copy: unknown = await import(`${new URL('../src/extractor/report.ts', import.meta.url).href}?stdout-copy`)
+  const other: unknown = await import(`${new URL('../src/extractor/report.ts', import.meta.url).href}?stdout-other`)
+  const call = (module: unknown, name: string): unknown => {
+    const method: unknown = typeof module === 'object' && module !== null ? Reflect.get(module, name) : undefined
+    assert.ok(typeof method === 'function')
+    return Reflect.apply(method, undefined, [])
+  }
+  call(copy, 'wroteExtraction')
+  assert.equal(call(other, 'stdoutTaken'), true)
+})
+
 test('anything thrown but an error says only the shared words', () => {
   const revoked = Proxy.revocable({}, {})
   revoked.revoke()

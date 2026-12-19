@@ -484,4 +484,7 @@ test('the held union keeps a route its two ends draw alike but for a track, on t
   assert.deepEqual(heldRoutes(union, before, with_(110), ends).routes.get('link'), route(100))
   // Two tracks apart, they are two drawings: the union's own is kept.
   assert.equal(heldRoutes(union, before, with_(121), ends), union)
+  // Nor a route that moved both ways at once, each by less than a track: farther than a track all told.
+  const askew = {...with_(100), routes: new Map([['link', route(108).map(point => ({x: point.x + 8, y: point.y}))]])}
+  assert.equal(heldRoutes(union, before, askew, ends), union)
 })

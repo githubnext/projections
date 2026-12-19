@@ -301,6 +301,9 @@ class FailureTest(unittest.TestCase):
         self.assertEqual(summary(subprocess.CalledProcessError(-9, b"TOKEN=s3cr3t make")), "make was stopped by signal 9")
         self.assertEqual(summary(subprocess.CalledProcessError(1, "TOKEN=s3cr3t")), "A command exited with exit code 1")
         self.assertEqual(summary(subprocess.CalledProcessError(1, "unbalanced 'quote")), "A command exited with exit code 1")
+        for grouped in ("(TOKEN=s3cr3t false)", "{ TOKEN=s3cr3t; false; }", "$(echo s3cr3t)", "TOKEN=x (s3cr3t)"):
+            self.assertEqual(summary(subprocess.CalledProcessError(1, grouped)), "A command exited with exit code 1")
+        self.assertEqual(summary(subprocess.CalledProcessError(1, ["C:\\Program Files\\Git\\git.exe", "fetch"])), "C:\\Program Files\\Git\\git.exe exited with exit code 1")
 
     def test_a_message_with_an_undecodable_byte_is_escaped(self):
         summary = projections._report._failure_summary(RuntimeError("schema \udcff missing"))

@@ -104,6 +104,9 @@ _MAX_CAUSES = 16
 _MAX_SUMMARY_CHARS = 1000
 # A shell command's leading `NAME=value`, which sets the program's environment, perhaps with a token: never its name.
 _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
+# A shell command's word that can only be a program's name or path. Any other (`(TOKEN=…`, `{`, `$(…)`) is shell syntax
+# whose words can hold a token, so the command isn't named.
+_PROGRAM = re.compile(r"[\w./\\:+-]+")
 # Unicode's White_Space characters, where a summary may be cut: what ends a URL in running text for the runner's
 # credential redaction (Rust's `char::is_whitespace`). `str.isspace` also takes the information separators U+001C to
 # U+001F, which can be inside a URL's password.
@@ -126,17 +129,17 @@ def _message_of(error):
 
 
 def _program_of(command):
-    """The program a subprocess's command runs: its first word, past any `NAME=value` a shell command sets first, since
-    that value can be a token. `None` when it names none."""
-    if isinstance(command, (str, bytes)):
-        words = shlex.split(os.fsdecode(command))
-    elif isinstance(command, os.PathLike):
-        words = [os.fsdecode(command)]
-    else:
+    """The program a subprocess's command runs, or `None` when that can't be told safely. An argument list's is its
+    first. A command line's is its first word past any `NAME=value` it sets first, and only a plain name or path
+    (`_PROGRAM`): shell syntax around it can hold a token."""
+    if isinstance(command, os.PathLike):
+        return os.fsdecode(command)
+    if not isinstance(command, (str, bytes)):
         words = [os.fsdecode(word) if isinstance(word, (bytes, os.PathLike)) else str(word) for word in command or []]
-    for word in words:
+        return words[0] if words else None
+    for word in shlex.split(os.fsdecode(command)):
         if not _ASSIGNMENT.match(word):
-            return word
+            return word if _PROGRAM.fullmatch(word) else None
     return None
 
 

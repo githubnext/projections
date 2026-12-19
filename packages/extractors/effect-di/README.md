@@ -29,10 +29,11 @@ without forking or patching the built-in.
   `Effect.provide` (`analysis.provisions`) and each named Layer nothing else
   provides (`analysis.layers`), with the Layers each builds and how often it
   runs.
-- **Stages.** `defaults(options)` is `services` (`STAGE_SERVICES`), then
-  `provisions` (`STAGE_PROVISIONS`), then `layers` (`STAGE_LAYERS`). Put a stage
-  of your own before or after one of them, or replace or remove one, with
-  `before`, `after`, `replace` and `without`.
+- **Stages.** `defaults(options)` is `effect-di/services`
+  (`EFFECT_DI.SERVICES`), then `effect-di/provisions` (`EFFECT_DI.PROVISIONS`),
+  then `effect-di/layers` (`EFFECT_DI.LAYERS`). Put a stage of your own before
+  or after one of them, or replace or remove one, with `before`, `after`,
+  `replace` and `without`.
 - **Helpers.** `declare(context, tag)` and
   `service(context, checker, type, site)` return a service's ID, drawing it the
   first time; `register(context, root)` draws what a root builds.
@@ -44,10 +45,10 @@ Here the shop's services name the store each owns in a static `store` on the tag
 class, and the extension draws each store beside the built-in's items:
 
 ```ts
-import {declare, defaults, main, STAGE_SERVICES, type EffectStage} from '@githubnext/projections-sdk/extractors/effect-di'
+import {declare, defaults, EFFECT_DI, type EffectStage, main} from '@githubnext/projections-sdk/extractors/effect-di'
 
 const stores: EffectStage = {
-  name: 'stores',
+  name: 'shop/stores',
   run(context) {
     const ts = context.analysis.compiler
     for (const tag of context.analysis.tags) {
@@ -61,7 +62,7 @@ const stores: EffectStage = {
   },
 }
 
-await main(options => defaults(options).after(STAGE_SERVICES, stores))
+await main(options => defaults(options).after(EFFECT_DI.SERVICES, stores))
 ```
 
 Declare the script and its sources as a custom extractor run with `node`, with

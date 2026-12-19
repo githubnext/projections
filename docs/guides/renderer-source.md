@@ -90,6 +90,10 @@ an earlier build left, and images draw with the built-in renderer for the
 schema, saying why. Only the working tree is built, so another revision's
 renderer that its package builds draws with the built-in renderer, with a note;
 `--ci` draws with its CI artifact's renderer instead. A definition's
-`{"bundle": "<dir>"}` keeps working as before.
+`{"bundle": "<dir>"}` keeps working as before, and `projections migrate` names a
+bundle committed in its package's `dist/` by its package instead, writing the
+package's `renderer.json` (with `build` when the package has a build script).
+`projections check` validates the package and its output and, with `--trust`,
+builds it first; `projections doctor` reports where its output comes from.
 
 Back to [Develop a renderer](develop-a-renderer.md).

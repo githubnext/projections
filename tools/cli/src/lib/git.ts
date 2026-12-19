@@ -80,17 +80,20 @@ export function changedFiles(root: string, base: Base | undefined, through?: 'HE
     '--relative',
     '--name-status',
     '--no-renames',
+    '-z',
     base?.commit ?? 'HEAD',
     ...(through ? [through] : []),
     '--',
     '.',
   ])
   if (through && diff === undefined) return undefined
-  for (const line of (diff ?? '').split('\n')) {
-    const [status, path] = line.split('\t')
+  // NUL-separated (`-z`), so a path git would quote (`app/café.ts`) arrives as itself: status, path, status, path….
+  const fields = (diff ?? '').split('\0')
+  for (let index = 0; index + 1 < fields.length; index += 2) {
+    const [status, path] = [fields[index], fields[index + 1]]
     if (status && path) changes.set(path, statuses[status.charAt(0)] ?? status)
   }
-  const untracked = through ? '' : (git(root, ['ls-files', '--others', '--exclude-standard', '--', '.']) ?? '')
-  for (const path of untracked.split('\n')) if (path) changes.set(path, 'untracked')
+  const untracked = through ? '' : (git(root, ['ls-files', '-z', '--others', '--exclude-standard', '--', '.']) ?? '')
+  for (const path of untracked.split('\0')) if (path) changes.set(path, 'untracked')
   return [...changes].map(([path, status]) => ({path, status})).toSorted((a, b) => a.path.localeCompare(b.path))
 }

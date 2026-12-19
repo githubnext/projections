@@ -11,20 +11,30 @@ namespace GitHubNext.Projections.Extractor;
 public static class Extractor
 {
     /// <summary>Runs <paramref name="extract"/> as the extractor and returns the process's exit code.</summary>
-    public static int Main(Func<Request, Extraction> extract)
+    /// <param name="extract">The extractor.</param>
+    /// <param name="keepReceivedJson">
+    /// Whether the request keeps its JSON as it was received (<see cref="Request.ReceivedJson" />), for an extractor that
+    /// gives it to a tool it runs.
+    /// </param>
+    public static int Main(Func<Request, Extraction> extract, bool keepReceivedJson = false)
     {
         ArgumentNullException.ThrowIfNull(extract);
-        return MainAsync(request => Task.FromResult(extract(request))).GetAwaiter().GetResult();
+        return MainAsync(request => Task.FromResult(extract(request)), keepReceivedJson).GetAwaiter().GetResult();
     }
 
     /// <summary>Runs <paramref name="extract"/> as the extractor and returns the process's exit code.</summary>
-    public static async Task<int> MainAsync(Func<Request, Task<Extraction>> extract)
+    /// <param name="extract">The extractor.</param>
+    /// <param name="keepReceivedJson">
+    /// Whether the request keeps its JSON as it was received (<see cref="Request.ReceivedJson" />), for an extractor that
+    /// gives it to a tool it runs.
+    /// </param>
+    public static async Task<int> MainAsync(Func<Request, Task<Extraction>> extract, bool keepReceivedJson = false)
     {
         ArgumentNullException.ThrowIfNull(extract);
         Request? request = null;
         try
         {
-            request = Request.ReadStdin();
+            request = Request.ReadStdin(keepReceivedJson);
             var extraction = request.Finish(await extract(request).ConfigureAwait(false));
             using var stdout = Console.OpenStandardOutput();
             request.Write(extraction, stdout);

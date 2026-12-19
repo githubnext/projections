@@ -39,11 +39,8 @@ export {
   exportId,
   exportsOf,
   extract,
-  STAGE_DECLARATIONS,
-  STAGE_ENTRIES,
-  STAGE_EXPORTS,
-  STAGE_MEMBERS,
   run,
   SCHEMA,
+  TYPESCRIPT_PUBLIC_API,
 } from './pipeline.ts'
 export type {ApiStage} from './pipeline.ts'

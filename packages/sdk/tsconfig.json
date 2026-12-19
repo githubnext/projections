@@ -10,6 +10,7 @@
     // them are emitted rather than read as an installed package's.
     "paths": {
       "@githubnext/projections-sdk/extractor": ["./src/extractor.ts"],
+      "@githubnext/projections-sdk/extractor/options": ["./src/extractor/options.ts"],
       "@githubnext/projections-sdk/extractor/testing": ["./src/extractor/testing.ts"],
       "@githubnext/projections-sdk/extractors/effect-di": ["./src/extractors/effect-di.ts"],
       "@githubnext/projections-sdk/extractors/nestjs-di": ["./src/extractors/nestjs-di.ts"],

@@ -338,18 +338,15 @@ not only `fail`'s: one that isn't is reported by its own messages, where a tool
 that failed says only that it failed.
 
 **What every SDK guarantees.** An SDK's failure report for an error you didn't
-report yourself never holds what a tool was given or wrote: its arguments, the
-variables a command line sets, the command line or its output. Once an error
-holds a failed tool or child process, as its cause, its context or one of
-several, its summary says only what the SDK knows: the program and how it ended
-(`git exited with exit code 128`, or `A command …` when the program can't be
-told safely) and which of the SDK's pipeline stages failed. Every other message
-in that error could repeat the tool's text, so it is left out:
+report never holds what a tool was given or wrote (its arguments, the variables
+a command line sets, the command line or its output). Once an error holds a
+failed tool or child process, as its cause, its context or one of several, its
+summary says only the program and how it ended (`git exited with exit code 128`,
+or `A command …` when the program can't be told safely) and which of the SDK's
+stages failed. Any other message could repeat the tool's text, so
 `Cannot read the schema: psql exited with exit code 2` is reported as
-`psql exited with exit code 2`, the whole error staying in the run's log. Use
-`fail` for your own words. The `failures` family's tool cases hold every SDK to
-this: each runs a program given and writing a secret, raises its error plain,
-wrapped, quoted or held with others, and requires a report without it.
+`psql exited with exit code 2`; the log keeps the whole error. Use `fail` for
+your own words. The `failures` family's tool cases check this.
 
 A warning is something about the revision that doesn't fail the extraction, such
 as errors in files outside what it reads. It is a diagnostic like `first`,
@@ -399,10 +396,15 @@ glob that names it, with `subject_exists`/`subject_matches` in the Rust SDK,
 missing anchor in `missingInputs`. At the end, the extraction is `absent` when
 no anchor checked exists and `present` otherwise. An extractor that finds none
 of its subject but still returns items fails with a message naming the anchors.
-Check auxiliary inputs, whose absence leaves the subject in place, with Rust's
-`input_exists` instead; they never affect `presence`. An extractor that checks
-no anchor reports no `presence` unless it sets it itself, and hosts read an
-unreported presence as unknown.
+A path, or a glob without a wildcard, outside the definition's declared scope is
+an error, not a missing anchor, since the revision's files there aren't listed.
+A glob with a wildcard is matched within the scope: the runner expands the
+scope's own globs against each revision, so a glob whose files a revision lacks
+no longer appears in its scope, and the subject is absent there. Check auxiliary
+inputs, whose absence leaves the subject in place, with Rust's `input_exists`
+instead; they never affect `presence`. An extractor that checks no anchor
+reports no `presence` unless it sets it itself, and hosts read an unreported
+presence as unknown.
 
 ## SDK consistency
 

@@ -7,9 +7,9 @@ description: "This repository's command line for agents and people"
 `tools` is this repository's command line, built for coding agents first and
 people second. It reads the repository instead of restating it: package
 descriptions come from README front matter, the package map from the npm
-workspaces and Cargo members, the invariants from
-[CONTRIBUTING.md](../../CONTRIBUTING.md#invariants), and the checks are the same
-scripts `npm run check` and CI run. Output is short
+workspaces and Cargo members, the invariants and other decisions from the
+records in [`.decisions/`](../../.decisions/README.md), and the checks are the
+same scripts `npm run check` and CI run. Output is short
 [TOON](https://github.com/toon-format/toon) by default (`--json`,
 `--format yaml|md` on request), problems are `{file, line, message}`, and every
 result ends with `next`: the commands to run next. Exit codes: 0 success, 1 the
@@ -61,10 +61,11 @@ launcher's absolute path.
 | `context` | Purpose, areas, toolchains, git state, changed packages, invariants |
 | `map [filter]` | Every workspace and crate with its description and dependencies |
 | `explain <path>` | The owning package, nearby tests, whether it is generated, which checks apply |
+| `decisions [words…] [--changed] [--paths <globs>] [--all]` | The settled decisions, invariants and principles ([`.decisions/`](../../.decisions/README.md)) for a topic, ranked, or for a change: those governing its files, and every invariant and principle |
 | `docs search <words>`, `docs read <path or title>` | Local Markdown search and reading, by section |
 | `doctor` | Toolchains, the npm registry, installed dependencies, stale builds, Playwright browsers, memory |
 | `affected` | Changed workspaces and crates, their dependants, generated files to regenerate |
-| `check [--affected] [--fast] [--only …]` | boundaries, casing, portability, icons, considered, lockfile, readmes, links, versions, changelog, release-fragments, format, cargo-fmt, build, comparators, typecheck, lint, docs (and clippy, cargo-check); `--fast` runs only the cheap ones over what changed, with `cargo check`, typecheck and lint of just the changed crates, workspaces and files |
+| `check [--affected] [--fast] [--only …]` | boundaries, casing, decisions, portability, icons, considered, lockfile, readmes, links, versions, changelog, release-fragments, format, cargo-fmt, build, comparators, typecheck, lint, docs (and clippy, cargo-check); `--fast` runs only the cheap ones over what changed, with `cargo check`, typecheck and lint of only what changed |
 | `build [target] [--affected] [--force] [--dry-run]` | Builds a workspace (or the changed ones) and the workspaces it depends on, rebuilding a dependency only when it is unbuilt, a file its build may read changed (not tests, fixtures or docs), an output went missing, or its dependencies are newer; a rebuild whose outputs come out the same keeps their times, so nothing above it rebuilds |
 | `test [target] [--affected] [--rust] [--browser <project>] [--filter <name>] [--coverage]` | Unit and Rust tests; one browser project at a time, at most 2 workers; `--filter` runs only the tests whose name matches; `--coverage` measures the Node tests' coverage (every renderer workspace's, without a target) into `coverage/` ([test coverage](../../docs/maintainers/test-coverage.md)) |
 | `visual-diff [--base <ref>] [--filter <text>]` | Draws every built-in renderer scenario at the base revision and in this checkout (each declared comparison mode, 1280 and 390 px, light and dark) with this checkout's CLI and compares the PNGs byte for byte; changed frames get diff images in `.data/visual-diff/diffs` ([visual baseline](../../packages/renderers/harness/README.md#visual-baseline)) |

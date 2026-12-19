@@ -110,6 +110,8 @@ test('an extraction fills in the protocol and sorts its items by ID, as the Engi
     sorted.entities.map(entity => entity.id),
     ['a', '\u{1F600}', '\uFF5E'],
   )
+  // An extraction it built is fields it takes as they are, so an extractor can return one for result() to write.
+  assert.deepEqual(extraction(document), document)
 })
 
 test('an extraction explains what is wrong with its items', () => {
@@ -124,6 +126,7 @@ test('an extraction explains what is wrong with its items', () => {
     [() => extraction({entities: [entity], relationships: [{...entity, from: 'a', to: 'a'}]}), /Two items/u],
     [() => extraction({schema: 'graph' as never}), /domain schema/u],
     [() => extraction({colour: 'red'} as never), /no field "colour"/u],
+    [() => void Reflect.apply(extraction, undefined, [{protocolVersion: 1}]), /no field "protocolVersion"/u],
   ]
   for (const [call, message] of cases) assert.throws(call, message)
 })
@@ -382,7 +385,7 @@ test("a stage's failure says only which stage failed, whatever its message says 
   }
   const failed = await new Pipeline([
     {
-      name: 'fetch',
+      name: 'example/fetch',
       run: () => {
         throw thrown
       },
@@ -395,7 +398,7 @@ test("a stage's failure says only which stage failed, whatever its message says 
     )
   assert.ok(failed)
   failed.message += `: ${String((thrown as {stderr: unknown}).stderr).trim()}`
-  assert.equal(failureSummary(failed), `Stage "fetch" failed: ${process.execPath} exited with exit code 3`)
+  assert.equal(failureSummary(failed), `Stage "example/fetch" failed: ${process.execPath} exited with exit code 3`)
 })
 
 test('a failed shell command is named by its program, never by the variables it sets or the syntax around it', () => {

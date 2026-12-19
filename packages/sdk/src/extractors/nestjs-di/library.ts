@@ -50,5 +50,5 @@ export {
   RESERVED,
 } from './registry.ts'
 export type {Implementation, Lifetime, LifetimeName, NestContext, RegistrationKind} from './registry.ts'
-export {defaults, extract, STAGE_DEPENDENCIES, STAGE_MODULES, STAGE_REGISTRATIONS, run, SCHEMA, VOCABULARY} from './pipeline.ts'
+export {defaults, extract, NESTJS_DI, run, SCHEMA, VOCABULARY} from './pipeline.ts'
 export type {NestStage} from './pipeline.ts'

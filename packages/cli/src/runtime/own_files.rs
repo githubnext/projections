@@ -36,7 +36,7 @@ impl Runner {
         let runner = self.uncached();
         let paths = program_paths(&definition);
         let own = self.materialize_paths("working-tree", Some(&paths))?;
-        lend_installed_packages(&self.repository_root()?, own.root(), &paths)?;
+        lend_installed_packages(&self.repository_root()?, own.root(), &own.files)?;
         let own_files = paths.into_iter().filter(|path| own.root().join(path).exists()).collect();
         let upstream = runner.upstream(&working, &definition, &working)?;
         let digest = self.definition_digest(&definition, &working)?;
@@ -84,12 +84,12 @@ impl Runner {
 }
 
 /// The working tree's installed packages beside the definition's own files: each `node_modules` in a directory that
-/// holds one of `paths` (repository-relative) or is above it, linked into the copy at `copy`. Node finds an extractor's
+/// holds one of `files` (the copy's, repository-relative) or is above it, linked into the copy at `copy`. Node finds an extractor's
 /// imports there, as it does in the working tree, and a workspace for another commit installs its own: what the extractor
 /// reads of the examined revision is still only what `repository.root` gives it.
-fn lend_installed_packages(repository: &Path, copy: &Path, paths: &[String]) -> Result<()> {
+fn lend_installed_packages(repository: &Path, copy: &Path, files: &[String]) -> Result<()> {
     let mut seen = BTreeSet::new();
-    for path in paths {
+    for path in files {
         let mut directory = Path::new(path).parent();
         while let Some(at) = directory {
             let modules = at.join("node_modules");

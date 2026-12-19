@@ -2209,13 +2209,31 @@ fn check_lends_an_extractor_the_packages_installed_beside_it() {
     )
     .unwrap();
     fs::write(package.join("index.js"), "export const kind = 'item'\n").unwrap();
+    // A module of the extractor's own, in a declared source directory, imports the package beside it.
+    let library = root.path().join("tools/lib");
+    let modules = library.join("node_modules/items-label");
+    fs::create_dir_all(&modules).unwrap();
+    fs::write(
+        modules.join("package.json"),
+        r#"{"name":"items-label","type":"module","main":"index.js"}"#,
+    )
+    .unwrap();
+    fs::write(modules.join("index.js"), "export const label = id => id\n").unwrap();
+    fs::write(library.join("label.mjs"), "export {label} from 'items-label'\n").unwrap();
     let script = root.path().join("tools/extract.mjs");
     let text = fs::read_to_string(&script).unwrap();
     fs::write(
         &script,
-        format!("import {{kind}} from 'items-helper'\n{}", text.replace("kind: 'item'", "kind")),
+        format!(
+            "import {{kind}} from 'items-helper'\nimport {{label}} from './lib/label.mjs'\n{}",
+            text.replace("kind: 'item'", "kind").replace("label: id", "label: label(id)")
+        ),
     )
     .unwrap();
+    let definition = root.path().join(".projections/items.json");
+    let mut items: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
+    items["extractor"]["sources"] = json!(["tools/extract.mjs", "tools/lib"]);
+    fs::write(&definition, serde_json::to_vec(&items).unwrap()).unwrap();
     let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
     assert_eq!(own_files_step(&report)["status"], "pass", "{report}");
     assert!(ok, "{report}");

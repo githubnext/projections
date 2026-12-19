@@ -129,11 +129,19 @@ export function loadSource(source: DecisionSource): LoadedDecisions {
   }
   problems.push(...crossProblems(decisions), ...linkProblems(source, decisions))
   const tracked = decisions.some(decision => decision.paths.length) ? trackedFiles(source.root) : []
-  const warnings = decisions.flatMap(decision =>
-    decision.paths
-      .filter(glob => !tracked.some(path => globToRegExp(glob).test(path)))
-      .map(glob => ({file: decision.file, line: 1, message: `\`paths\` glob ${glob} matches no tracked file`})),
+  const unmatched = decisions.flatMap(decision =>
+    decision.paths.filter(glob => !tracked.some(path => globToRegExp(glob).test(path))).map(glob => ({decision, glob})),
   )
+  // A path without wildcards names one file, so its absence means it moved; a glob that matches nothing may be waiting.
+  const literal = (glob: string) => !/[*?]/u.test(glob)
+  problems.push(
+    ...unmatched
+      .filter(({glob}) => literal(glob) && !existsSync(join(source.root, glob)))
+      .map(({decision, glob}) => ({file: decision.file, line: 1, message: `\`paths\` names ${glob}, which doesn't exist`})),
+  )
+  const warnings = unmatched
+    .filter(({glob}) => !literal(glob))
+    .map(({decision, glob}) => ({file: decision.file, line: 1, message: `\`paths\` glob ${glob} matches no tracked file`}))
   return {decisions, problems, warnings}
 }
 

@@ -143,12 +143,21 @@ test('tracked files reach glob matching unquoted, even with characters git would
   })
 })
 
-test('a link to a repository file that does not exist is a problem; URLs and anchors are fine', () => {
-  withRecords({'0001-a.md': valid('0001', 'links: [https://example.com, README.md#top, docs/gone.md]')}, root => {
+test('a link or literal path to a file that does not exist is a problem; URLs, anchors and waiting globs are not', () => {
+  const extra = 'links: [https://example.com, README.md#top, docs/gone.md]\npaths: [README.md, docs/moved.md, "later/**"]'
+  withRecords({'0001-a.md': valid('0001', extra)}, root => {
     writeFileSync(join(root, 'README.md'), '')
+    const loaded = loadSource({root, directory: '.decisions'})
     assert.deepEqual(
-      loadSource({root, directory: '.decisions'}).problems.map(problem => `${problem.file}: ${problem.message}`),
-      [".decisions/0001-a.md: `links` names docs/gone.md, which doesn't exist"],
+      loaded.problems.map(problem => `${problem.file}: ${problem.message}`),
+      [
+        ".decisions/0001-a.md: `links` names docs/gone.md, which doesn't exist",
+        ".decisions/0001-a.md: `paths` names docs/moved.md, which doesn't exist",
+      ],
+    )
+    assert.deepEqual(
+      loaded.warnings.map(warning => warning.message),
+      ['`paths` glob later/** matches no tracked file'],
     )
   })
 })

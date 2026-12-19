@@ -105,7 +105,8 @@ links: [] # pull requests, issues and docs
   words someone would look for: synonyms, related terms, abbreviations and
   common misspellings.
 - **paths**: globs relative to the repository root. A glob that matches no
-  tracked file is a warning.
+  tracked file is a warning; a path without wildcards that doesn't exist is a
+  problem, since it usually means the file moved.
 
 The body has these sections, kept short:
 

@@ -14,6 +14,7 @@
 //!   or by name in [`crate::Database::types`] (`inputs.types`). A file that creates an extension this list doesn't know
 //!   (in a `DO` block too) turns the check off.
 
+use crate::constants::MAX_NESTING;
 use crate::dialect::Dialect;
 use crate::schema::Schema;
 use sqlparser::ast::{ArrayElemTypeDef, DataType, ObjectName, ObjectNamePart};
@@ -71,9 +72,16 @@ pub fn declarations<'a>(sources: impl IntoIterator<Item = &'a str>) -> Declarati
     let mut found = Declarations::default();
     for source in sources {
         let mut tokens = Vec::new();
-        tokenize(source, false, &mut tokens);
+        tokenize(source, false, 0, &mut tokens);
         let keyword = |at: usize, word: &str| matches!(tokens.get(at), Some(Token::Word(w, _)) if w.eq_ignore_ascii_case(word));
         for at in 0..tokens.len() {
+            // `multirange_type_name = name`, among a range type's options, names its multirange type.
+            if keyword(at, "multirange_type_name") && matches!(tokens.get(at + 1), Some(Token::Other)) {
+                if let Some(name) = qualified_last(&tokens, at + 2) {
+                    found.types.insert(name.to_ascii_lowercase());
+                }
+                continue;
+            }
             if !keyword(at, "create") {
                 continue;
             }
@@ -94,16 +102,44 @@ pub fn declarations<'a>(sources: impl IntoIterator<Item = &'a str>) -> Declarati
             } else {
                 continue;
             };
+            let declares_type = keyword(next, "type");
             next += 1;
             if keyword(next, "if") && keyword(next + 1, "not") && keyword(next + 2, "exists") {
                 next += 3;
             }
-            if let Some(name) = qualified_last(&tokens, next) {
-                into.insert(name.to_ascii_lowercase());
+            let Some(name) = qualified_last(&tokens, next).map(str::to_ascii_lowercase) else {
+                continue;
+            };
+            // A range type brings a multirange type: `floatrange`'s is `floatmultirange`, `ts_span`'s `ts_span_multirange`.
+            if declares_type && range_after(&tokens, next) {
+                into.insert(multirange_of(&name));
             }
+            into.insert(name);
         }
     }
     found
+}
+
+/// Whether the type declared at `tokens[at]` is a range type: `AS RANGE` follows its name.
+fn range_after(tokens: &[Token<'_>], at: usize) -> bool {
+    let word = |at: usize, word: &str| matches!(tokens.get(at), Some(Token::Word(w, _)) if w.eq_ignore_ascii_case(word));
+    let mut end = at;
+    while matches!(
+        (tokens.get(end + 1), tokens.get(end + 2)),
+        (Some(Token::Dot), Some(Token::Word(..)))
+    ) {
+        end += 2;
+    }
+    word(end + 1, "as") && word(end + 2, "range")
+}
+
+/// The multirange type PostgreSQL makes for the range type `name`: `range` in it replaced with `multirange`, else
+/// `_multirange` after it.
+fn multirange_of(name: &str) -> String {
+    match name.rfind("range") {
+        Some(at) => format!("{}multi{}", &name[..at], &name[at..]),
+        None => format!("{name}_multirange"),
+    }
 }
 
 /// A token of SQL text as [`declarations`] reads it: a name (a quoted one without its quotes) and whether it is in a
@@ -118,7 +154,7 @@ enum Token<'a> {
 /// Adds `text`'s [`Token`]s to `found`, without its whitespace and its `--` and (nested) `/* */` comments. A string
 /// literal's text is read as SQL of its own, its tokens marked `literal`, so a comment marker in it ends with it. A
 /// dollar-quoted body (`$$ ... $$`, `$fn$ ... $fn$`) is read on its own too, as the statements it usually holds.
-fn tokenize<'a>(text: &'a str, literal: bool, found: &mut Vec<Token<'a>>) {
+fn tokenize<'a>(text: &'a str, literal: bool, depth: usize, found: &mut Vec<Token<'a>>) {
     let bytes = text.as_bytes();
     let mut at = 0;
     while at < bytes.len() {
@@ -133,13 +169,13 @@ fn tokenize<'a>(text: &'a str, literal: bool, found: &mut Vec<Token<'a>>) {
             // A dollar-quoted body is read on its own, so an apostrophe in it (`don't`) opens no literal past it.
             let body = at + tag.len();
             let close = text[body..].find(tag).map_or(bytes.len(), |end| body + end);
-            tokenize(&text[body..close], literal, found);
+            nested(&text[body..close], literal, depth, found);
             at = (close + tag.len()).min(bytes.len());
         } else if byte == b'\'' {
             // `E'...'` takes backslash escapes; every literal takes a doubled quote.
             let escapes = at > 0 && bytes[at - 1].eq_ignore_ascii_case(&b'e') && (at < 2 || !word_byte(bytes[at - 2]));
             let close = literal_end(bytes, at + 1, escapes);
-            tokenize(&text[at + 1..close], true, found);
+            nested(&text[at + 1..close], true, depth, found);
             at = (close + 1).min(bytes.len());
         } else if byte == b'"' || byte == b'`' {
             let close = text[at + 1..].find(char::from(byte)).map_or(bytes.len(), |end| at + 1 + end);
@@ -158,15 +194,27 @@ fn tokenize<'a>(text: &'a str, literal: bool, found: &mut Vec<Token<'a>>) {
     }
 }
 
+/// A literal's or a dollar-quoted body's text, read as [`tokenize`] reads `text`, while it is nested no deeper than
+/// [`MAX_NESTING`]; deeper, it is passed over, so no text costs more than that many readings.
+fn nested<'a>(text: &'a str, literal: bool, depth: usize, found: &mut Vec<Token<'a>>) {
+    if depth < MAX_NESTING {
+        tokenize(text, literal, depth + 1, found);
+    }
+}
+
 /// The dollar quote that opens at `at` (`$$`, `$body$`), if one does: not inside a name (`a$b`), and its tag a name.
 fn dollar_tag(text: &str, at: usize) -> Option<&str> {
     let bytes = text.as_bytes();
     if bytes[at] != b'$' || (at > 0 && word_byte(bytes[at - 1])) {
         return None;
     }
-    let close = at + 1 + text[at + 1..].find('$')?;
-    let tag = &text[at + 1..close];
-    let named = tag.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') && !tag.starts_with(|c: char| c.is_ascii_digit());
+    // The tag is a name, so the search ends at the first byte that can't be in one: each `$` costs only its tag.
+    let length = bytes[at + 1..]
+        .iter()
+        .take_while(|b| b.is_ascii_alphanumeric() || **b == b'_')
+        .count();
+    let close = at + 1 + length;
+    let named = bytes.get(close) == Some(&b'$') && !bytes[at + 1..close].first().is_some_and(u8::is_ascii_digit);
     named.then(|| &text[at..=close])
 }
 
@@ -464,5 +512,22 @@ mod tests {
                    COMMENT ON FUNCTION g IS $c$don't$c$;\n\
                    CREATE DOMAIN email AS text; CREATE TABLE people (e email, f varchr(20));";
         assert_eq!(unknown_in(sql, Dialect::Postgres), [("people.f".to_owned(), "varchr".to_owned())]);
+    }
+
+    #[test]
+    fn a_range_type_brings_its_multirange_type() {
+        let sql = "CREATE TYPE floatrange AS RANGE (subtype = float8);\n\
+                   CREATE TYPE public.ts_span AS RANGE (subtype = timestamptz);\n\
+                   CREATE TYPE money_band AS RANGE (subtype = numeric, multirange_type_name = money_bands);\n\
+                   CREATE TABLE t (a floatmultirange, b ts_span_multirange, c money_bands, d floatrange);";
+        assert_eq!(unknown_in(sql, Dialect::Postgres), Vec::<(String, String)>::new());
+    }
+
+    #[test]
+    fn deeply_nested_or_unclosed_quoting_reads_in_bounded_time() {
+        let deep = format!("{}CREATE DOMAIN email AS text;{}", "$a$'".repeat(10_000), "'$a$".repeat(10_000));
+        assert!(declarations([deep.as_str()]).types.len() <= 1);
+        let dollars = "$".repeat(200_000);
+        assert_eq!(declarations([dollars.as_str()]), Declarations::default());
     }
 }

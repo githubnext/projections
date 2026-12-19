@@ -13,3 +13,7 @@ pub const MAX_PREVIEW_CHARS: usize = 160;
 
 /// How many columns of an unknown type [`crate::Database`] lists in `metadata.unknownTypes`; the rest are counted.
 pub const MAX_LISTED_UNKNOWN_TYPES: usize = 500;
+
+/// How deep [`crate::types::declarations`] reads string literals and dollar-quoted bodies nested in each other: past
+/// this their text is passed over, so pathological quoting can't make it recurse without bound.
+pub const MAX_NESTING: usize = 8;

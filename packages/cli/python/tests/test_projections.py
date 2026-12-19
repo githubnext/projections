@@ -382,7 +382,9 @@ class FailureTest(unittest.TestCase):
             except RuntimeError as error:
                 summary = projections._report._failure_summary(error)
         # Any other message could repeat what it was given or wrote: an exception holding it says only how it ended.
-        self.assertEqual(summary, f"{sys.executable} exited with exit code 3")
+        # Named as the program when its path is plain (a Homebrew python@3.15's isn't): "A command" otherwise.
+        named = sys.executable if projections._failed_tools._PROGRAM.fullmatch(sys.executable) else "A command"
+        self.assertEqual(summary, f"{named} exited with exit code 3")
         timed_out = subprocess.TimeoutExpired("curl -H 'Authorization: Bearer s3cr3t' https://example.test", 5)
         self.assertEqual(projections._report._failure_summary(timed_out), "curl timed out")
 

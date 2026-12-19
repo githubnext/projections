@@ -352,7 +352,7 @@ function programNamed(failed, path, spawnargs, cmd) {
   }
 }
 /**
- * The first failed child process `error` holds, through causes and an `AggregateError`'s errors, and whether the search
+ * The first failed child process `error` holds, through causes (an array of them too) and an `AggregateError`'s errors, and whether the search
  * finished: one may be held unseen past `MAX_FAILURE_ERRORS` errors, or behind an `errors` or `cause` that can't be read.
  */
 function heldTool(error) {
@@ -381,11 +381,11 @@ function heldTool(error) {
     const cause = property(at, 'cause')
     if (errors === UNREADABLE || cause === UNREADABLE) return unfinished
     try {
-      for (const held of Array.isArray(errors) ? errors : []) if (!queue(held)) return unfinished
+      const causes = list(cause) === true ? cause : [cause]
+      for (const held of [...(list(errors) === true ? errors : []), ...causes]) if (held !== void 0 && !queue(held)) return unfinished
     } catch {
       return unfinished
     }
-    if (cause !== void 0 && !queue(cause)) return unfinished
   }
   return {
     tool: void 0,
@@ -393,20 +393,33 @@ function heldTool(error) {
   }
 }
 // src/extractor/stage-failure.ts
-/** The errors a pipeline raised for a stage that failed, each with the words it raised it with. */
-const raised = /* @__PURE__ */ new WeakMap()
+/** The key of the words a pipeline raised a stage's failure with. */
+const STAGE_WORDS = Symbol.for('githubnext.projections.extractor.stageWords')
 /** The error a pipeline raises when the stage `name` fails with `cause`. */
 function stageFailure(name, cause) {
   const words = `Stage ${JSON.stringify(name)} failed`
   const failure = new Error(words, {cause})
-  raised.set(failure, words)
+  Object.defineProperty(failure, STAGE_WORDS, {
+    value: words,
+    enumerable: false,
+    writable: false,
+    configurable: false,
+  })
   return failure
 }
 /**
  * The words a pipeline raised `value` with, for a stage that failed, whatever its `message` says since: undefined for
- * any other value.
+ * any other value, or one that can't be read.
  */
-const stageWords = value => (typeof value === 'object' && value !== null ? raised.get(value) : void 0)
+function stageWords(value) {
+  try {
+    if (typeof value !== 'object' || value === null) return void 0
+    const kept = Object.getOwnPropertyDescriptor(value, STAGE_WORDS)
+    return kept && !kept.writable && !kept.configurable && typeof kept.value === 'string' ? kept.value : void 0
+  } catch {
+    return
+  }
+}
 // src/extractor/failure.ts
 /**
  * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
@@ -468,7 +481,9 @@ function failureSummary(error) {
   }
   let at = error
   let named = false
+  const visited = /* @__PURE__ */ new Set()
   for (let depth = 0; at !== void 0 && at !== null && depth < 16; depth++) {
+    visited.add(at)
     const tool = toolFailure(at)
     if (tool !== void 0) {
       add(tool)
@@ -476,9 +491,10 @@ function failureSummary(error) {
       break
     }
     const cause = causeOf(at)
-    if (!guarded) add(ownWords(messageOf(at).trim(), cause))
+    const next = visited.has(cause) || depth + 1 >= 16 ? void 0 : cause
+    if (!guarded) add(ownWords(messageOf(at).trim(), next))
     else add(stageWords(at) ?? '')
-    at = cause
+    at = next
   }
   if (!named && held.tool !== void 0) add(toolFailure(held.tool) ?? '')
   return parts.length ? bounded(parts.join(': ')) : say('extractorFailed')

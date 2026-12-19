@@ -28,3 +28,18 @@ var genericErrors = []string{"*errors.errorString", "*fmt.wrapError", "*fmt.wrap
 
 // typeName is an error's type as a failure's summary may say it: a name, never text.
 var typeName = regexp.MustCompile(`^[*\[\]A-Za-z0-9_./]{1,128}$`)
+
+// Summaries is what a failure report's summary shares of an error the extractor didn't report with [Fail]
+// (.decisions/0034-failure-summaries-are-the-sdks-words.md). Either way the whole error goes to stderr, the run's log
+// the summary points to.
+type Summaries int
+
+const (
+	// SummariesSDK, the default, shares only the SDK's words: how a program that failed ended, else the error's type.
+	// Report a reason you want shared with [Fail].
+	SummariesSDK Summaries = iota
+	// SummariesMessages shares the error's message, a failed program still said only in the SDK's words. The message
+	// is shared beyond the run's log (a pull request comment, a CI artifact): you are responsible for it holding no
+	// program's output or secret.
+	SummariesMessages
+)

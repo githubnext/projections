@@ -343,13 +343,25 @@ func TestAnErrorSaysOnlyItsType(t *testing.T) {
 	}
 }
 
+// With SummariesMessages an error's message is shared, but a failed program still says only how it ended.
+func TestMessagesSummariesShareTheMessageButNeverAProgramsOutput(t *testing.T) {
+	read := fmt.Errorf("Cannot read the schema: %w", errors.New("the file is empty"))
+	if got := failedWith(read, SummariesMessages).Summary; got != "Cannot read the schema: the file is empty" {
+		t.Errorf("reported %q", got)
+	}
+	exited := &exec.ExitError{ProcessState: &os.ProcessState{}}
+	if got := failedWith(fmt.Errorf("Cannot fetch: Authorization: Bearer s3cr3t: %w", exited), SummariesMessages).Summary; strings.Contains(got, "s3cr3t") {
+		t.Errorf("reported %q", got)
+	}
+}
+
 func TestAFailureAfterResultLeavesStdoutAlone(t *testing.T) {
 	resultOnce.Lock()
 	resultWritten = true
 	resultOnce.Unlock()
 	defer func() { resultWritten = false }()
 	var stdout bytes.Buffer
-	reportFailure(&stdout, errors.New("after the extraction"), nil)
+	reportFailure(&stdout, errors.New("after the extraction"), nil, SummariesSDK)
 	if stdout.Len() != 0 {
 		t.Fatalf("stdout gained %s", stdout.String())
 	}

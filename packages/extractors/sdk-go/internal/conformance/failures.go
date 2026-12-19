@@ -159,3 +159,15 @@ func extract(request *extractor.Request) (extractor.Extraction, error) {
 	}
 	return extractor.Extraction{}, err
 }
+
+// summaries is what the failures case the runner gave this process asks its summary to share: its messages with
+// `summaries` `messages`, else only the SDK's words.
+func summaries() extractor.Summaries {
+	var given struct {
+		Summaries string `json:"summaries"`
+	}
+	if json.Unmarshal([]byte(os.Getenv(failureCase)), &given) == nil && given.Summaries == "messages" {
+		return extractor.SummariesMessages
+	}
+	return extractor.SummariesSDK
+}

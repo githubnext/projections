@@ -19,23 +19,29 @@ import (
 //
 //	func main() { extractor.Main(extract) }
 func Main(extract func(*Request) (Extraction, error)) {
+	MainWith(SummariesSDK, extract)
+}
+
+// MainWith is [Main], its failure's summary as summaries says: [SummariesMessages] shares the error's message, which
+// you then keep free of a program's output and secrets.
+func MainWith(summaries Summaries, extract func(*Request) (Extraction, error)) {
 	request, err := run(extract)
 	if err != nil {
-		reportFailure(os.Stdout, err, request)
+		reportFailure(os.Stdout, err, request, summaries)
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
 	}
 }
 
-// reportFailure writes err's failure report to stdout, unless stdout already holds its one document: an extraction
-// [Result] wrote, after which a failure is the log's alone.
-func reportFailure(stdout io.Writer, err error, request *Request) {
+// reportFailure writes err's failure report, its summary as summaries says, to stdout, unless stdout already holds its
+// one document: an extraction [Result] wrote, after which a failure is the log's alone.
+func reportFailure(stdout io.Writer, err error, request *Request, summaries Summaries) {
 	resultOnce.Lock()
 	defer resultOnce.Unlock()
 	if resultWritten {
 		return
 	}
-	_, _ = stdout.Write(FailureReport(failedOf(err), request))
+	_, _ = stdout.Write(FailureReport(failedWith(err, summaries), request))
 	resultWritten = true
 }
 
@@ -130,7 +136,14 @@ func typeOf(err error) string {
 // the [Failed] it wraps; else, for an error holding a program that failed, how it ended; else that the extractor failed,
 // with err's type ([typeOf]). Never a message: one could repeat what a program was given or wrote, or a secret, and the
 // summary is shared beyond the run's log, which keeps the whole error. Report a reason you want shared with [Fail].
-func failedOf(err error) (failed *Failed) {
+func failedOf(err error) *Failed {
+	return failedWith(err, SummariesSDK)
+}
+
+// failedWith is [failedOf], or with [SummariesMessages], the [Failed] err wraps, else how a program it holds ended,
+// else err's message (its %w chain included, as Go writes it), cut as [bounded] cuts it, or the shared words for one
+// that says nothing.
+func failedWith(err error, summaries Summaries) (failed *Failed) {
 	defer func() {
 		if recover() != nil {
 			failed = &Failed{Summary: messageExtractorFailed}
@@ -141,6 +154,12 @@ func failedOf(err error) (failed *Failed) {
 	}
 	if program, _ := held(err, isProgram); program != nil {
 		return &Failed{Summary: ended(program)}
+	}
+	if summaries == SummariesMessages {
+		if said := strings.TrimSpace(err.Error()); said != "" {
+			return &Failed{Summary: bounded(said)}
+		}
+		return &Failed{Summary: messageExtractorFailed}
 	}
 	if kind := typeOf(err); kind != "" {
 		return &Failed{Summary: messageExtractorFailed + " with " + kind}

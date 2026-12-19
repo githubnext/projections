@@ -138,6 +138,25 @@ const ProtocolVersion = 0
 
 ProtocolVersion is the extractor protocol's version, of requests and extractions.
 
+### `SummariesMessages`
+
+```go
+const SummariesMessages Summaries = 1
+```
+
+SummariesMessages shares the error's message, a failed program still said only in the SDK's words. The message
+is shared beyond the run's log (a pull request comment, a CI artifact): you are responsible for it holding no
+program's output or secret.
+
+### `SummariesSDK`
+
+```go
+const SummariesSDK Summaries = 0
+```
+
+SummariesSDK, the default, shares only the SDK's words: how a program that failed ended, else the error's type.
+Report a reason you want shared with `Fail`.
+
 ## Functions
 
 ### `BasisDigest`
@@ -231,6 +250,15 @@ run's log, and exits with status 1. Call it from your main function:
 ```go
 func main() { extractor.Main(extract) }
 ```
+
+### `MainWith`
+
+```go
+func MainWith(summaries Summaries, extract func(*Request) (Extraction, error))
+```
+
+MainWith is `Main`, its failure's summary as summaries says: `SummariesMessages` shares the error's message, which
+you then keep free of a program's output and secrets.
 
 ### `NewBasis`
 
@@ -628,6 +656,16 @@ Revision is the examined revision: a commit, or the working tree.
 | `Dirty` | `Dirty bool` | Dirty is whether the working tree differs from `commit`. |
 | `Kind` | `Kind string` | Kind is a commit, or the working tree. |
 | `Ref` | `Ref string` | Ref is the revision as it was named, such as `HEAD` or a branch. |
+
+### `Summaries`
+
+```go
+type Summaries int
+```
+
+Summaries is what a failure report's summary shares of an error the extractor didn't report with `Fail`
+(.decisions/0034-failure-summaries-are-the-sdks-words.md). Either way the whole error goes to stderr, the run's log
+the summary points to.
 
 ### `TokenEstimate`
 

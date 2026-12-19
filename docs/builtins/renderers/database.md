@@ -84,17 +84,18 @@ scroll.
 A custom extractor that draws a database for this renderer writes
 [`database/v0`](../../reference/schemas/database.md) items in this shape:
 
-| Item                                             | How the renderer reads it                                                                                                                                                                                                     |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A `table` (or `view`) entity                     | A card.                                                                                                                                                                                                                       |
-| A `column` entity                                | A row of the table with a relationship to it, any kind (`contains`). `data.type` is required; `databaseType`, `nullable` and `primaryKey` are optional.                                                                       |
-| A `foreign-key` relationship between two columns | A link from the dependent column to the column it references, and an `FK` marker on the dependent column. Prefer this for a key of one column.                                                                                |
-| A `foreign-key` relationship between two tables  | A link for each pair of `data.columns` (the dependent table's columns, by label) and `data.principalColumns` (the referenced ones, in the same order). Use it for a key of several columns. Write one form per key, not both. |
-| A `primary-key` entity with `data.columns`       | The table's key, held by a relationship from its table (or `data.table`). One column is its `PK` marker; several are a row under the columns.                                                                                 |
-| An `enum` entity with `data.values` (strings)    | A card with a row per value. A relationship from a column to the enum, any kind (`uses`), links them.                                                                                                                         |
+| Item                                                                                                                                         | How the renderer reads it                                                                                                                                                                                                                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A `table` (or `view`) entity                                                                                                                 | A card.                                                                                                                                                                                                                                                                                                                                                     |
+| A `column` entity                                                                                                                            | A row of the table with a relationship to it, any kind (`contains`). `data.type` is required; `databaseType`, `nullable` and `primaryKey` are optional.                                                                                                                                                                                                     |
+| A `foreign-key` relationship between two columns                                                                                             | A link from the dependent column to the column it references, and an `FK` marker on the dependent column. Prefer this for a key of one column.                                                                                                                                                                                                              |
+| A `foreign-key` relationship between two tables                                                                                              | A link for each pair of `data.columns` (the dependent table's columns, by label) and `data.principalColumns` (the referenced ones, in the same order). Use it for a key of several columns. Write one form per key, not both.                                                                                                                               |
+| A column's `data.primaryKey: true`                                                                                                           | Its table's primary key: a `PK` marker on the column, or, on several columns, a row under the columns.                                                                                                                                                                                                                                                      |
+| A key entity, `primary-key` or `constraint` with `data.type` (`primary-key`, `unique`, `index`, `check`), and `data.columns` (column labels) | A key of the table that has a relationship to it (`contains`), or that `data.table` names. A primary key of one column is that column's `PK` marker, so a column with `data.primaryKey: true` and a key entity of that one column draw one marker. Any other key is a row under the columns: `PK` for several columns, `UK` unique, `IX` index, `CK` check. |
+| An `enum` entity with `data.values` (strings)                                                                                                | A card with a row per value. A relationship from a column to the enum, any kind (`uses`), links them.                                                                                                                                                                                                                                                       |
 
-For example, a `users` table and a `posts` table whose `author_id` references
-it:
+For example, a `users` table with a unique `email`, and a `posts` table whose
+`author_id` references it:
 
 ```json
 {
@@ -103,6 +104,8 @@ it:
   "entities": [
     {"id": "table:users", "kind": "table", "label": "users"},
     {"id": "column:users.id", "kind": "column", "label": "id", "data": {"type": "serial", "primaryKey": true}},
+    {"id": "column:users.email", "kind": "column", "label": "email", "data": {"type": "text", "nullable": false}},
+    {"id": "constraint:users.users_email_unique", "kind": "constraint", "label": "users_email_unique", "data": {"type": "unique", "columns": ["email"]}},
     {"id": "table:posts", "kind": "table", "label": "posts"},
     {"id": "column:posts.id", "kind": "column", "label": "id", "data": {"type": "serial", "primaryKey": true}},
     {"id": "column:posts.author_id", "kind": "column", "label": "author_id", "data": {"type": "integer", "nullable": false}},
@@ -111,6 +114,8 @@ it:
   ],
   "relationships": [
     {"id": "contains:table:users->column:users.id", "kind": "contains", "from": "table:users", "to": "column:users.id"},
+    {"id": "contains:table:users->column:users.email", "kind": "contains", "from": "table:users", "to": "column:users.email"},
+    {"id": "contains:table:users->constraint:users.users_email_unique", "kind": "contains", "from": "table:users", "to": "constraint:users.users_email_unique"},
     {"id": "contains:table:posts->column:posts.id", "kind": "contains", "from": "table:posts", "to": "column:posts.id"},
     {"id": "contains:table:posts->column:posts.author_id", "kind": "contains", "from": "table:posts", "to": "column:posts.author_id"},
     {"id": "contains:table:posts->column:posts.status", "kind": "contains", "from": "table:posts", "to": "column:posts.status"},

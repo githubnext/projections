@@ -19,8 +19,9 @@ and draws its task graph: each task, and the tasks it depends on. The same shape
 fits any tool whose configuration you can read: an ORM's schema, a job queue's
 definitions, a router's routes.
 
-You need Node.js 22.18 or later (it runs `.ts` files directly), npm, and the
-[Projections CLI](../setup/install.md).
+You need Node.js 22.18 or later (it runs `.ts` files directly), npm, the
+[Projections CLI](../setup/install.md), and a Git repository with at least one
+commit, since Projections reads revisions through Git.
 
 ## 1. Install the SDK
 
@@ -70,7 +71,9 @@ installed package on the same version as `projections --version`.
 
 Node runs TypeScript by removing its types, so the code uses only syntax that
 can be removed (no `enum`, no parameter properties) and imports its own files
-with their `.ts` extension. This `tsconfig.json` checks for both:
+with their `.ts` extension. This `tsconfig.json` checks for both (`skipLibCheck`
+leaves out type errors inside the libraries you install, such as an ORM's
+declarations for drivers you don't use):
 
 ```json
 {
@@ -82,6 +85,7 @@ with their `.ts` extension. This `tsconfig.json` checks for both:
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true,
+    "skipLibCheck": true,
     "types": ["node"]
   },
   "include": ["src", "test"]
@@ -418,9 +422,14 @@ A projection runs your extractor as a command. Define one in
 - `sources` names your extractor's own code, so a change to it reruns the
   extraction instead of reusing a cached one.
 - There's no `"access": "files"`: the extractor imports packages it installs
-  (the SDK, TypeBox), so for another commit Projections runs it in a workspace
-  that has them, installing that commit's packages when its lockfile differs.
-  Commit `tools/turbo-extractor/package-lock.json` for that.
+  (the SDK, TypeBox). For another commit, Projections runs it with the packages
+  installed in your working tree. If a lockfile that pins the scope's files (one
+  in or above its directories) differs at that commit, `--trust` installs that
+  commit's own packages instead
+  ([Node packages a commit installs itself](../runner/environments.md#node-packages-a-commit-installs-itself)).
+  Commit `tools/turbo-extractor/package-lock.json` so others install the same
+  versions. An npm workspace, with the extractor's package beside the app's,
+  works the same.
 - `execution.scope` names the files the extraction depends on, so changes
   elsewhere reuse it.
 
@@ -431,6 +440,7 @@ projections show -p turbo-tasks --trust                    # extract the working
 projections show -p turbo-tasks --trust --json             # the extraction document
 projections show -p turbo-tasks --trust --html tasks.html  # drawn with its renderer, to open in a browser
 projections check -p turbo-tasks --trust         # validate the definition, the extraction and the renderer
+projections check -p turbo-tasks --trust --no-render  # the same, without the renderer checks in a headless browser
 projections compare main..HEAD -p turbo-tasks --trust
 ```
 
@@ -440,9 +450,11 @@ fields that would make every comparison noisy. It also compares `HEAD` with your
 working tree, which shows no changes when you have none: to see a comparison of
 your own, change the configuration and commit it, then
 `projections compare HEAD~1..HEAD -p turbo-tasks --trust`. `projections compare`
-extracts both revisions, each with the extractor as the definition's revision
-has it, and shows what changed. A revision without `turbo.json` shows its tasks
-as all added or all removed, because the extraction is `absent` there.
+extracts both revisions with one definition and extractor code (the base
+revision's, by default; `--definition head` or
+`--definition-revision working-tree` picks another) and shows what changed. A
+revision without `turbo.json` shows its tasks as all added or all removed,
+because the extraction is `absent` there.
 
 To run the process by hand while you debug, give it a request on stdin with the
 module Projections preloads:

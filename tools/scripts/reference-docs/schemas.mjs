@@ -1,4 +1,5 @@
 // The JSON Schema reference pages, from the generated schemas.
+import {existsSync, readFileSync} from 'node:fs'
 import {readFile, readdir} from 'node:fs/promises'
 import {join} from 'node:path'
 import {code, header, outDir, root, sentence, table, to} from './shared.mjs'
@@ -153,6 +154,12 @@ export async function schemas() {
         : 'No typed `data` fields: every `data` field is open JSON.'
     }
     if (schema.$defs?.refinement) {
+      // A built-in renderer drawing this schema that shows the items it reads, with an example.
+      const renderer = `docs/builtins/renderers/${name}.md`
+      const drawn =
+        existsSync(join(root, renderer)) && readFileSync(join(root, renderer), 'utf8').includes('\n## The extraction it reads\n')
+          ? `\n\nThe [${code(name)} renderer](${to(renderer, `${outDir}/schemas`)}#the-extraction-it-reads) draws it, and shows the items it reads with an example.`
+          : ''
       pages[`${outDir}/schemas/${name}.md`] = `${header([`${directory}/${file}`])}# ${title(schema)}
 
 ${sentence(schema.description)} The schema is published at its ID, ${code(schema.$id)}; it is generated from TypeBox
@@ -161,7 +168,7 @@ definitions into [${code(`${directory}/${file}`)}](${to(`${directory}/${file}`, 
 ${
   schema.$defs.refinement.properties.schema.const
     ? `An extraction in this schema is an [extraction](extraction.md) whose \`schema\` is ${code(schema.$defs.refinement.properties.schema.const)}; the extraction schema applies this one
-to it.`
+to it.${drawn}`
     : `An extraction follows this vocabulary when its \`vocabularies\` include it; its \`schema\` must be ${schema.$defs.refinement.properties.schema.enum.map(code).join(' or ')}. The extraction schema applies this one to it.`
 }
 

@@ -1,0 +1,163 @@
+// Readers of C# source and MSBuild project files for the built-ins check (../check-built-ins.mjs), from text, without
+// the .NET SDK: code with its comments and literals removed, `using` directives, namespaces, methods and test cases,
+// and a project's references. MSBuild can add references through Directory.Build.props, targets and imports, so a
+// project file alone isn't the reference set: the .NET job checks the references MSBuild evaluates too.
+import {bare, closing, escape} from './bodies.mjs'
+import {parent} from './paths.mjs'
+
+/** The index of `needle` in `text` from `from`, plus `past`, or the text's end when it isn't there. */
+function until(text, needle, from, past = 0) {
+  const at = text.indexOf(needle, from)
+  return at < 0 ? text.length : at + past
+}
+
+/** The length of the run of `character` at `at`. */
+function run(source, at, character) {
+  let end = at
+  while (source[end] === character) end++
+  return end - at
+}
+
+/** The index just past a raw string literal (`"""…"""`, three or more quotes) that opens at `at`. */
+function rawStringEnd(source, at) {
+  const quotes = run(source, at, '"')
+  return until(source, '"'.repeat(quotes), at + quotes, quotes)
+}
+
+/** The index just past a verbatim string (`@"…"`, `""` an escaped quote) whose quote is at `at`. */
+function verbatimEnd(source, at) {
+  for (let index = at + 1; index < source.length; index++) {
+    if (source[index] !== '"') continue
+    if (source[index + 1] === '"') index++
+    else return index + 1
+  }
+  return source.length
+}
+
+/** The index just past a regular string or character literal whose delimiter is at `at`. */
+function quotedEnd(source, at) {
+  const delimiter = source[at]
+  for (let index = at + 1; index < source.length; index++) {
+    if (source[index] === '\\') index++
+    else if (source[index] === delimiter || source[index] === '\n') return index + 1
+  }
+  return source.length
+}
+
+/** Where the literal or comment at `at` ends, and whether it is code: undefined when `at` starts neither. */
+function skipped(source, at) {
+  const two = source.slice(at, at + 2)
+  if (two === '//') return until(source, '\n', at)
+  if (two === '/*') return until(source, '*/', at + 2, 2)
+  // A string's prefixes: `$` (interpolated, its holes removed with it) and `@` (verbatim), in either order.
+  const prefix = /^[$@]*/u.exec(source.slice(at, at + 4))[0]
+  const quote = at + prefix.length
+  if (source[quote] === '"') {
+    if (run(source, quote, '"') >= 3) return rawStringEnd(source, quote)
+    return prefix.includes('@') ? verbatimEnd(source, quote) : quotedEnd(source, quote)
+  }
+  if (!prefix && source[at] === "'") return quotedEnd(source, at)
+  return undefined
+}
+
+/** C# code with its comments, strings and characters blanked out (newlines kept), so what is left is code. */
+export function csharpCode(source) {
+  let code = ''
+  for (let at = 0; at < source.length;) {
+    const end = /\w/u.test(source[at - 1] ?? '') ? undefined : skipped(source, at)
+    if (end === undefined) {
+      code += source[at++]
+      continue
+    }
+    code += source.slice(at, end).replaceAll(/[^\n]/gu, ' ')
+    at = end
+  }
+  return code
+}
+
+/** The namespaces `code`'s `using` directives import, a `using static`'s type included, aliases' targets too. */
+export const csharpUsings = code =>
+  [...code.matchAll(/^\s*(?:global\s+)?using\s+(?:static\s+)?(?:\w+\s*=\s*)?([\w.]+)\s*;/gmu)].map(([, name]) => name)
+
+/** The namespace a C# file declares (file-scoped or block), if any. */
+export const csharpNamespace = code => /^\s*namespace\s+([\w.]+)/mu.exec(code)?.[1]
+
+/** Whether `name` is `space` or a namespace inside it. */
+export const within = (name, space) => name === space || name.startsWith(`${space}.`)
+
+/** An MSBuild project file's `Include`s of items of `type` (`ProjectReference`, `PackageReference`), as written. */
+export const projectItems = (project, type) =>
+  [...project.replaceAll(/<!--[\s\S]*?-->/gu, '').matchAll(new RegExp(`<${type}\\s+Include\\s*=\\s*"([^"]+)"`, 'gu'))].map(
+    ([, include]) => include,
+  )
+
+/** An MSBuild property's value in a project file, if it sets it. */
+export const projectProperty = (project, name) =>
+  new RegExp(`<${name}>\\s*([^<]*?)\\s*</${name}>`, 'u').exec(project.replaceAll(/<!--[\s\S]*?-->/gu, ''))?.[1]
+
+/** The project file in `directory`, if there is one: `{path, text}`. */
+export function projectIn(repo, directory) {
+  const name = (repo.list(directory) ?? []).find(file => file.endsWith('.csproj'))
+  return name ? {path: `${directory}/${name}`, text: repo.read(`${directory}/${name}`) ?? ''} : undefined
+}
+
+/** The nearest project file at or above the directory of `file`, inside the repository. */
+export function projectOf(repo, file) {
+  for (let directory = parent(file); directory; directory = parent(directory)) {
+    const project = projectIn(repo, directory)
+    if (project) return project
+    if (!directory.includes('/')) return undefined
+  }
+  return undefined
+}
+
+/** A library's root namespace: its project's `RootNamespace`, else its project file's name. */
+export function rootNamespace(repo, library) {
+  const project = projectIn(repo, library)
+  if (!project) return undefined
+  return (
+    projectProperty(project.text, 'RootNamespace') ??
+    project.path
+      .split('/')
+      .at(-1)
+      .replace(/\.csproj$/u, '')
+  )
+}
+
+const keywords = new Set(['if', 'for', 'foreach', 'while', 'switch', 'using', 'lock', 'return', 'catch', 'nameof', 'typeof', 'new', 'when'])
+
+/** The index past the body of a method whose signature continues at `from`: a block, or an expression body's `;`. */
+function methodEnd(code, from) {
+  for (let at = from; at < code.length; at++) {
+    if (code[at] === '{') return [at, closing(code, at)]
+    if (code.startsWith('=>', at)) return [at, until(code, ';', at, 1)]
+    if ('(['.includes(code[at])) at = closing(code, at) - 1
+    if (code[at] === ';') return [at, at]
+  }
+  return [code.length, code.length]
+}
+
+/** Each method of `code` (with comments and literals removed): its name, attributes, body, and text. */
+export function csharpMethods(code) {
+  const found = [...code.matchAll(/((?:\[[^\]]*\]\s*)*)(?:[\w<>[\],.?]+\s+)+?(\w+)\s*(?:<[^<>()]*>\s*)?\(/gu)]
+  return found
+    .filter(([, , name]) => !keywords.has(name))
+    .map(match => {
+      const open = match.index + match[0].length - 1
+      const [start, end] = methodEnd(code, closing(code, open))
+      return {name: match[2], attributes: match[1], body: code.slice(start, end), text: code.slice(match.index, end)}
+    })
+}
+
+/** A test attribute of xUnit, NUnit or MSTest, unless it skips the test. */
+export const isTest = attributes =>
+  /\[\s*(?:Xunit\.)?(?:Fact|Theory|Test|TestCase|TestMethod)\b/u.test(attributes) && !/\bSkip\s*=/u.test(attributes)
+
+/** Whether a method declares `name` itself, as a local or a parameter, so a use of it there isn't the outer one. */
+export const csharpShadows = (text, name) => new RegExp(`(?:\\bvar|[\\w>\\]?])\\s+${escape(name)}\\s*(?:[=;,)]|\\bin\\b)`, 'u').test(text)
+
+/** A use of the member `member` of `type` in `body`: `Type.Member`, qualified by `namespace` or not. */
+export const memberUse = (type, member, space) =>
+  new RegExp(`(?<![\\w.])(?:${escape(space)}\\s*\\.\\s*)?${escape(type)}\\s*\\.\\s*${escape(member)}(?!\\w)`, 'u')
+
+export {bare}

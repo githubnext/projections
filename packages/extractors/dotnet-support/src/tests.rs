@@ -1007,3 +1007,63 @@ mod first_run_on_windows {
         assert_eq!(after, before, "the extraction's dotnet changed the user's PATH");
     }
 }
+
+/// An installed layout with the helper and the built-ins' programs, `assembly` among them.
+fn with_programs(name: &str, assembly: &str) -> Fixture {
+    let fixture = installed(name);
+    let programs = fixture.0.join("collectors/helpers/dotnet-programs");
+    fs::create_dir_all(&programs).unwrap();
+    fs::write(programs.join(assembly), "").unwrap();
+    fixture
+}
+
+impl Fixture {
+    fn program(&self, fake: &Fake) -> Result<Value> {
+        let definition = json!({"id":"api","extractor":"dotnet-public-api",
+                "inputs":{"project":"App.csproj","dotnet":FAKE_DOTNET}});
+        program(
+            &fake.context(&self.0.join("repository"), definition),
+            &CONTRACT,
+            "Projections.Program.dll",
+        )
+    }
+}
+
+#[test]
+fn a_built_ins_program_runs_on_the_repositorys_dotnet_with_the_helper_this_projections_ships() {
+    let fixture = with_programs("program", "Projections.Program.dll");
+    let fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    let extraction = fixture.program(&fake).unwrap();
+    assert_eq!(extraction["schema"], "api/v0");
+    let runs = fake.runs();
+    let program = fixture.0.join("collectors/helpers/dotnet-programs/Projections.Program.dll");
+    // The program builds and runs the helper itself: here it is the only command.
+    assert_eq!(runs, [[FAKE_DOTNET.to_owned(), program.to_string_lossy().into_owned()]]);
+    let helper = fixture.0.join("collectors/helpers/dotnet").join(HELPER);
+    assert_eq!(fake.environments()[0][HELPER_VARIABLE], helper.to_string_lossy());
+}
+
+#[test]
+fn a_dotnet_without_the_programs_runtime_is_told_the_requirement() {
+    let fixture = with_programs("runtime", "Projections.Program.dll");
+    let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    fake.failed_helper = Some(
+        "You must install or update .NET to run this application.\n\nApp: /x/Projections.Program.dll\nFramework: 'Microsoft.NETCore.App', version '10.0.0' (arm64)\n"
+            .into(),
+    );
+    let error = format!("{:#}", fixture.program(&fake).unwrap_err());
+    assert!(
+        error.contains(&format!("runs on the .NET 10 runtime, which `{FAKE_DOTNET}` doesn't have")),
+        "{error}"
+    );
+    assert!(!error.contains("You must install"), "{error}");
+}
+
+#[test]
+fn a_distribution_without_the_programs_fails_explicitly() {
+    let fixture = installed("no-programs");
+    let fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    let error = format!("{:#}", fixture.program(&fake).unwrap_err());
+    assert!(error.contains("built without the prebuilt .NET built-ins' programs"), "{error}");
+    assert!(fake.runs().is_empty());
+}

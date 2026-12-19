@@ -8,8 +8,10 @@
 //! prebuilt (framework-dependent, .NET 8 or newer); extraction runs it with the
 //! repository's own `dotnet` and never restores or builds it.
 
-use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::{Context, Scratch, exported, extraction, input, parse_json, path, read_json, relative_path};
+use anyhow::{Context as _, Result, anyhow, ensure};
+use projections_extractor_sdk::{
+    Context, Failure, Scratch, exported, extraction, input, parse_json, path, read_json, relative_path, take_warnings,
+};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -291,6 +293,99 @@ fn run(cx: &Context, contract: &Contract, facts: bool) -> Result<Read> {
         .map_err(output::helper_summary_first)?;
     let value = parse_json(&output)?;
     if facts { Ok(Read::Facts(value)) } else { parse(value) }
+}
+
+/// Where `scripts/publish.mjs` writes the .NET built-ins' programs in a source checkout, from this crate.
+const SOURCE_PROGRAMS: &str = "../sdk-dotnet/cmd/publish";
+
+/// The .NET major version the built-ins' programs run on (`sdk-dotnet`'s `net10.0`).
+pub const PROGRAM_RUNTIME: u32 = 10;
+
+/// The variable naming the prebuilt helper for a built-in's program (`DotnetHelper.HelperVariable` in
+/// `GitHubNext.Projections.Extractors.Dotnet`): the one this Projections ships.
+const HELPER_VARIABLE: &str = "PROJECTIONS_DOTNET_HELPER";
+
+/// What a .NET built-in whose library draws its extraction in C# produces: its program (`assembly`, published from
+/// `sdk-dotnet/cmd/<built-in>`) composing the library's `Defaults`, run with the repository's own `dotnet` and the
+/// request on stdin. It does what [`collect`] does, the build and the helper included, and draws the extraction from the
+/// facts the helper gathers. A snapshot needs no `dotnet`, so it is read here, as [`collect`] reads it.
+pub fn program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Value> {
+    if cx.definition()["inputs"].get("snapshot").is_some() {
+        return collect(cx, contract);
+    }
+    cx.require_trust()?;
+    let executable = Dotnet::executable(cx)?;
+    let helper = helper(cx)?;
+    let program = programs(cx, contract.id)?.join(assembly);
+    let mut environment = cx.environment(&cx.granted()?);
+    environment.extend([
+        (HELPER_VARIABLE.to_owned(), helper.to_string_lossy().into_owned()),
+        ("DOTNET_CLI_TELEMETRY_OPTOUT".to_owned(), "1".to_owned()),
+        ("DOTNET_NOLOGO".to_owned(), "1".to_owned()),
+    ]);
+    environment.extend(FIRST_RUN.map(|(name, value)| (name.to_owned(), value.to_owned())));
+    if Path::new(&executable).is_absolute() {
+        let root = Path::new(&executable).parent().unwrap_or(Path::new(""));
+        environment.insert("DOTNET_ROOT".into(), root.to_string_lossy().into_owned());
+    }
+    let request = serde_json::to_string(cx.request())?;
+    let argv = [executable.clone(), program.to_string_lossy().into_owned()];
+    let output = cx
+        .run(cx.root(), &argv, Some(&request), &environment)
+        .map_err(|error| program_failure(cx, contract.id, &executable, error))?;
+    cx.diagnose(&output.stderr);
+    let mut value = parse_json(&output.stdout).with_context(|| format!("The {} program did not write an extraction", contract.id))?;
+    if let Some(object) = value.as_object_mut() {
+        for warning in take_warnings(object) {
+            cx.warn(warning);
+        }
+    }
+    let value = exported(value, contract.schema)?;
+    (contract.validate)(&value)?;
+    Ok(value)
+}
+
+/// Why a built-in's program failed, when it didn't report the failure itself (`cx.run` reads a failure report): a
+/// `dotnet` that can't run .NET [`PROGRAM_RUNTIME`], as the requirement it is; else the failure as `dotnet` gave it,
+/// never what the program wrote, which can quote a tool (`.decisions/0032`).
+fn program_failure(cx: &Context, id: &str, executable: &str, error: anyhow::Error) -> anyhow::Error {
+    let Some(failure) = error.downcast_ref::<Failure>() else {
+        return toolchain::sdk_not_found(toolchain::unavailable(error, executable));
+    };
+    let stderr = String::from_utf8_lossy(&failure.stderr).into_owned();
+    if stderr.contains("You must install or update .NET") || stderr.contains("The framework 'Microsoft.NETCore.App'") {
+        cx.diagnose(&stderr);
+        return anyhow!(
+            "`{id}` runs on the .NET {PROGRAM_RUNTIME} runtime, which `{executable}` doesn't have. Install .NET {PROGRAM_RUNTIME} beside the repository's SDK where extraction runs (for example with actions/setup-dotnet, dotnet-version {PROGRAM_RUNTIME}.0.x), or set inputs.dotnet to a dotnet that has it"
+        );
+    }
+    error
+}
+
+/// The directory of the .NET built-ins' prebuilt programs, `collectors/helpers/dotnet-programs` in an installed
+/// distribution or the published output in a source checkout, when it holds `id`'s.
+fn programs(cx: &Context, id: &str) -> Result<PathBuf> {
+    let installed = cx.helper_directory()?.is_some();
+    let directory = cx.helper(
+        "helpers/dotnet-programs",
+        Path::new(env!("CARGO_MANIFEST_DIR")).join(SOURCE_PROGRAMS),
+    )?;
+    ensure!(
+        directory.is_dir(),
+        "{}",
+        if installed {
+            format!(
+                "This Projections distribution was built without the prebuilt .NET built-ins' programs ({} is missing), which `{id}` runs. Install a complete distribution, or rebuild Projections with the .NET {PROGRAM_RUNTIME} SDK available; extraction never builds or restores them",
+                directory.display()
+            )
+        } else {
+            format!(
+                "The prebuilt .NET built-ins' programs are missing from this source checkout ({}), which `{id}` runs. Publish them explicitly with `node packages/extractors/dotnet-support/scripts/publish.mjs` (requires the .NET {PROGRAM_RUNTIME} SDK and NuGet access once); extraction never builds or restores them",
+                directory.display()
+            )
+        }
+    );
+    Ok(directory)
 }
 
 /// The prebuilt helper entry assembly: `collectors/helpers/dotnet` in an

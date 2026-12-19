@@ -7,13 +7,13 @@ use std::{
     process::Command,
 };
 
-use projections_cli::{extractors, runtime::Runner};
+use projections_cli::runtime::Runner;
 use regex::Regex;
 use serde_json::{Value, json};
 
 use crate::common::{
-    ECOSYSTEM_ENVIRONMENT, Scratch, api_compatibility, canonical, collect, compare, copy, count, definition, ecosystem, fixtures, items,
-    modified_entities, selected, status_count, succeed, tool, tool_command, verdicts,
+    ECOSYSTEM_ENVIRONMENT, Scratch, api_compatibility, canonical, captured, collect, compare, copy, count, definition, ecosystem, fixtures,
+    items, modified_entities, selected, status_count, succeed, tool, tool_command, verdicts,
 };
 
 /// The SDK's first-run changes to the machine, which a private `DOTNET_CLI_HOME` would make on every restore here,
@@ -133,7 +133,7 @@ fn native_dotnet_host_and_design_time_conventions() {
             inputs,
             json!({"timeoutMs":300000,"network":false,"environment":["HOME","TMPDIR","NUGET_PACKAGES","DOTNET_ROOT","DOTNET_ROLL_FORWARD"]}),
         );
-        extractors::collect(root, &d, runner)
+        captured(root, &d, runner)
     };
     let collect = |id: &str, project: &str, options: Value| collect_with(&host, id, project, options);
     let services = |state: &Value| {
@@ -262,7 +262,7 @@ fn native_dotnet_host_and_design_time_conventions() {
         json!({"project": configured, "dotnet": dotnet, "appConfiguration": {"IdentityUrl": "http://localhost"}}),
         json!({"timeoutMs":300000,"network":false,"environment":["HOME","TMPDIR","NUGET_PACKAGES","DOTNET_ROOT","DOTNET_ROLL_FORWARD","ASPNETCORE_IDENTITYURL"]}),
     );
-    let error = extractors::collect(root, &d, &granted).unwrap_err();
+    let error = captured(root, &d, &granted).unwrap_err();
     assert!(format!("{error:#}").contains("URI"), "{error:#}");
     never_started("ConfiguredHost");
 
@@ -448,7 +448,7 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
             inputs,
             json!({"timeoutMs":300000,"network":false,"environment":["HOME","TMPDIR","NUGET_PACKAGES","DOTNET_ROOT","DOTNET_ROLL_FORWARD"]}),
         );
-        extractors::collect(root, &d, &host)
+        captured(root, &d, &host)
     };
     let api = collect("dotnet-public-api", json!({})).unwrap();
     let signatures = items(&api, "entities")
@@ -575,7 +575,7 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
         json!({"project":"Fixture.csproj","dotnet":dotnet}),
         json!({"timeoutMs":300000,"network":false,"environment":["TMPDIR","DOTNET_ROOT","DOTNET_ROLL_FORWARD"]}),
     );
-    let configured_api = extractors::collect(root, &d, &repository_configured).unwrap();
+    let configured_api = captured(root, &d, &repository_configured).unwrap();
     assert_eq!(canonical(&api), canonical(&configured_api));
     assert!(
         !empty_home.join(".nuget").exists(),
@@ -1071,7 +1071,7 @@ fn native_dotnet_function_pointer_overloads_keep_stable_ids() {
     );
     let read = |methods: &str| {
         fs::write(root.join("Api.cs"), format!("public static unsafe class Api {{ {methods} }}")).unwrap();
-        let api = extractors::collect(root, &d, &runner).unwrap();
+        let api = captured(root, &d, &runner).unwrap();
         for field in ["entities", "relationships"] {
             let rows = items(&api, field);
             let ids = rows
@@ -1162,7 +1162,7 @@ fn native_dotnet_public_api_of_a_windows_only_project_on_any_operating_system() 
         json!({"project":"src/Wpf/Wpf.csproj","dotnet":dotnet}),
         json!({"timeoutMs":300000,"network":true,"environment":["HOME","TMPDIR","NUGET_PACKAGES","DOTNET_ROOT","DOTNET_ROLL_FORWARD"]}),
     );
-    let api = extractors::collect(root, &d, &runner).unwrap();
+    let api = captured(root, &d, &runner).unwrap();
     let signatures = items(&api, "entities")
         .iter()
         .filter_map(|node| node["data"]["signature"].as_str())
@@ -1207,7 +1207,7 @@ fn native_dotnet_api_compatibility_reproduces_apicompat_rules() {
             json!({"project":"Payments.csproj","dotnet":dotnet}),
             json!({"timeoutMs":300000,"network":false,"environment":["HOME","TMPDIR","NUGET_PACKAGES","DOTNET_ROOT","DOTNET_ROLL_FORWARD"]}),
         );
-        extractors::collect(root, &d, &host).unwrap()
+        captured(root, &d, &host).unwrap()
     };
     let before = collect();
     assert_eq!(before["metadata"]["ecosystem"], "dotnet");

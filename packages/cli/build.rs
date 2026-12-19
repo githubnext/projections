@@ -133,6 +133,11 @@ fn helpers(destination: &Path) -> String {
             "The prebuilt .NET helper (node packages/extractors/dotnet-support/scripts/publish.mjs)",
         ),
         (
+            "helpers/dotnet-programs",
+            "../extractors/sdk-dotnet/cmd/publish",
+            "The .NET built-ins' prebuilt programs (node packages/extractors/dotnet-support/scripts/publish.mjs)",
+        ),
+        (
             "helpers/node/extractor.mjs",
             "../extractors/typescript-support/dist/extractor.mjs",
             "The TypeScript helper (npm run build --workspace @githubnext/projections-typescript-support)",

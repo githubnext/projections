@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The efcore-schema extractor: its model of the application's EF Core model, which the prebuilt .NET helper reads, the stages that draw it, Defaults and Main. -->
+  <PropertyGroup>
+    <RootNamespace>GitHubNext.Projections.Extractors.EfCore</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The orchestration the .NET built-ins share around the prebuilt helper, compiled in. -->
+    <Compile Include="../GitHubNext.Projections.Extractors.Dotnet/**/*.cs" LinkBase="Dotnet" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../GitHubNext.Projections.Extractor/GitHubNext.Projections.Extractor.csproj" />
+  </ItemGroup>
+</Project>

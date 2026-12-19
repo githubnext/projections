@@ -72,6 +72,33 @@ internal static class DotnetHelper
     internal const string ExtractorVariable = "PROJECTIONS_DOTNET_EXTRACTOR";
 
     /// <summary>
+    /// The variable asking the helper for facts (<c>Constants.OutputVariable</c> in the helper), when it is
+    /// <see cref="FactsOutput" />, rather than the extraction it draws itself.
+    /// </summary>
+    internal const string OutputVariable = "PROJECTIONS_DOTNET_OUTPUT";
+
+    /// <summary>The <see cref="OutputVariable" /> that asks for facts.</summary>
+    internal const string FactsOutput = "facts";
+
+    /// <summary>
+    /// The variable naming the prebuilt helper's entry assembly, which a built-in's program gets from the Projections that
+    /// ships both; without it the helper is the one beside the library (<see cref="HelperBeside" />).
+    /// </summary>
+    internal const string HelperVariable = "PROJECTIONS_DOTNET_HELPER";
+
+    /// <summary>The directory beside the library's assembly that holds the helper it ships with.</summary>
+    internal const string HelperBeside = "projections-dotnet-helper";
+
+    /// <summary>
+    /// The prebuilt helper's entry assembly: <see cref="HelperVariable" /> when set, else the one in
+    /// <see cref="HelperBeside" /> beside this program, and whether it is an installed distribution's.
+    /// </summary>
+    internal static (string Path, bool Installed) Locate() =>
+        Environment.GetEnvironmentVariable(HelperVariable) is { Length: > 0 } named
+            ? (named, true)
+            : (Path.Join(AppContext.BaseDirectory, HelperBeside, HelperAssembly), true);
+
+    /// <summary>
     /// MSBuild switches (17.8+, .NET SDK 8.0.100+) that make the project's real build report its compiler invocation as
     /// JSON on stdout.
     /// </summary>
@@ -401,6 +428,11 @@ internal static class DotnetHelper
 
         dotnet.Environment["PROJECTIONS_DOTNET_ARTIFACTS"] = artifacts;
         dotnet.Environment[ExtractorVariable] = contract.Id;
+        if (facts)
+        {
+            dotnet.Environment[OutputVariable] = FactsOutput;
+        }
+
         // The prebuilt framework-dependent helper runs directly on the repository's own .NET installation; it is never
         // restored or built here.
         string written;

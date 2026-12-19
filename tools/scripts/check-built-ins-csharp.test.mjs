@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {check} from './check-built-ins.mjs'
+import {csharpCode, csharpMethods, csharpUsings} from './check-built-ins/csharp.mjs'
+
+/** An in-memory repository of `files` (path to text). */
+function repository(files) {
+  return {
+    read: path => files[path],
+    list: directory => {
+      const names = Object.keys(files)
+        .filter(path => path.startsWith(`${directory}/`) && !path.slice(directory.length + 1).includes('/'))
+        .map(path => path.slice(directory.length + 1))
+      return names.length ? names : undefined
+    },
+  }
+}
+
+const sdk = 'packages/extractors/sdk-dotnet'
+const library = `${sdk}/GitHubNext.Projections.Extractors.Shop`
+const tests = `${sdk}/test/GitHubNext.Projections.Extractors.Shop.Tests`
+
+/** A C# built-in with public parts: a Rust runner, a library project in the .NET SDK, a one-line program and an extension test. */
+const files = {
+  [`${sdk}/GitHubNext.Projections.Extractor/GitHubNext.Projections.Extractor.csproj`]: '<Project Sdk="Microsoft.NET.Sdk" />\n',
+  [`${library}/GitHubNext.Projections.Extractors.Shop.csproj`]:
+    '<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup>\n    <ProjectReference Include="../GitHubNext.Projections.Extractor/GitHubNext.Projections.Extractor.csproj" />\n  </ItemGroup>\n</Project>\n',
+  [`${library}/Shop.cs`]:
+    'namespace GitHubNext.Projections.Extractors.Shop;\n\n/// <summary>The shop.</summary>\npublic static class Shop\n{\n    public static int Defaults { get; } = 0;\n}\n',
+  [`${library}/README.md`]: '# Shop\n',
+  [`${sdk}/cmd/shop/Shop.Program.csproj`]:
+    '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n  </PropertyGroup>\n  <ItemGroup>\n    <ProjectReference Include="../../GitHubNext.Projections.Extractors.Shop/GitHubNext.Projections.Extractors.Shop.csproj" />\n  </ItemGroup>\n</Project>\n',
+  [`${sdk}/cmd/shop/Program.cs`]: 'using GitHubNext.Projections.Extractors.Shop;\n\nreturn Shop.Main();\n',
+  [`${tests}/GitHubNext.Projections.Extractors.Shop.Tests.csproj`]:
+    '<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup>\n    <ProjectReference Include="../../GitHubNext.Projections.Extractors.Shop/GitHubNext.Projections.Extractors.Shop.csproj" />\n  </ItemGroup>\n</Project>\n',
+  [`${tests}/ExtendTests.cs`]:
+    'using GitHubNext.Projections.Extractors.Shop;\n\nnamespace Shop.Tests;\n\npublic class ExtendTests\n{\n    [Fact]\n    public void Extends() => Assert.Equal(0, Compose());\n\n    private static int Compose() => Shop.Defaults;\n}\n',
+  'packages/extractors/shop/Cargo.toml':
+    '[package]\nname = "projections-extractor-shop"\n\n[dependencies]\nprojections-extractor-dotnet-support = { path = "../dotnet-support" }\nprojections-extractor-sdk = { path = "../sdk" }\n',
+  'packages/extractors/shop/src/lib.rs': '//! Shop.\npub fn collect() {}\n',
+  'packages/extractors/shop/README.md': '# Shop\n\n## Extending\n\nCompose Shop.Defaults.\n',
+}
+
+const declaration = {
+  library,
+  entry: ['packages/extractors/shop/src/lib.rs', `${sdk}/cmd/shop/Program.cs`],
+  runtime: 'packages/extractors/dotnet-support',
+  composition: 'Shop.Defaults',
+  conformance: `${tests}/ExtendTests.cs`,
+}
+
+const run = (changed, declared = declaration) =>
+  check({
+    builtIns: ['extractors/shop'],
+    registry: {parts: {'extractors/shop': declared}, pending: []},
+    repo: repository({...files, ...changed}),
+    context: {sdkExports: {}},
+  })
+
+test('a C# built-in with public parts passes every check', () => {
+  assert.deepEqual(run({}), [])
+})
+
+test('a C# library is a packable, documented project of the .NET SDK with a public type and no friends', () => {
+  const problems = run({
+    [`${library}/GitHubNext.Projections.Extractors.Shop.csproj`]:
+      '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <IsPackable>false</IsPackable>\n  </PropertyGroup>\n</Project>\n',
+    [`${library}/Shop.cs`]:
+      '[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Shop.Tests")]\ninternal static class Shop { }\n',
+    [`${library}/README.md`]: undefined,
+  })
+  for (const expected of ["isn't packable", 'has no README.md', 'exports nothing', 'gives another assembly its internals']) {
+    assert.ok(
+      problems.some(problem => problem.includes(expected)),
+      expected,
+    )
+  }
+  const outside = run(
+    {'packages/extractors/shop-library/Shop.csproj': '<Project />\n'},
+    {...declaration, library: 'packages/extractors/shop-library'},
+  )
+  assert.ok(outside.some(problem => problem.includes("isn't in the .NET SDK")))
+})
+
+test('a C# entry uses only public namespaces, references only its library and the SDK, and has no code beside it', () => {
+  const problems = run({
+    [`${sdk}/cmd/shop/Program.cs`]: 'using GitHubNext.Projections.Extractors.Dotnet;\nusing System.Text.Json;\n\nreturn Helpers.Run();\n',
+    [`${sdk}/cmd/shop/Helpers.cs`]: 'internal static class Helpers { }\n',
+    [`${sdk}/cmd/shop/Shop.Program.csproj`]:
+      '<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup>\n    <ProjectReference Include="../../GitHubNext.Projections.Extractors.Dotnet/Orchestration.csproj" />\n    <PackageReference Include="Newtonsoft.Json" />\n  </ItemGroup>\n</Project>\n',
+  })
+  assert.ok(
+    problems.some(problem =>
+      problem.includes('uses GitHubNext.Projections.Extractors.Dotnet, which is neither its library nor public API'),
+    ),
+  )
+  assert.ok(!problems.some(problem => problem.includes('System.Text.Json')))
+  assert.ok(
+    problems.some(problem => problem.includes('references packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet')),
+  )
+  assert.ok(problems.some(problem => problem.includes('references the package Newtonsoft.Json')))
+  assert.ok(problems.some(problem => problem.includes('cmd/shop/Helpers.cs is in the entry')))
+})
+
+test('the C# conformance test uses the composition in code a test case runs, through the library, as an extension', () => {
+  const uses = 'has no test case that uses'
+  const extend = body => ({
+    [`${tests}/ExtendTests.cs`]: `using GitHubNext.Projections.Extractors.Shop;\n\nnamespace Shop.Tests;\n\n${body}`,
+  })
+  // In a comment, a string, a method no test case calls or a skipped test: not used.
+  for (const body of [
+    'public class T\n{\n    [Fact]\n    public void A() { } // Shop.Defaults\n}\n',
+    'public class T\n{\n    [Fact]\n    public void A() => Assert.Equal("Shop.Defaults", $"{1}");\n}\n',
+    'public class T\n{\n    [Fact]\n    public void A() { }\n\n    private static int Unused() => Shop.Defaults;\n}\n',
+    'public class T\n{\n    [Fact(Skip = "later")]\n    public void A() => Assert.Equal(0, Shop.Defaults);\n\n    [Fact]\n    public void B() { }\n}\n',
+  ]) {
+    assert.ok(
+      run(extend(body)).some(problem => problem.includes(uses)),
+      body,
+    )
+  }
+  assert.ok(
+    run(extend('public class T\n{\n    public void A() => Assert.Equal(0, Shop.Defaults);\n}\n')).some(problem =>
+      problem.includes('is not a test'),
+    ),
+  )
+  // Fully qualified, without a using, it counts; inside the library's namespace or without a reference, it isn't an extension.
+  assert.deepEqual(
+    run({
+      [`${tests}/ExtendTests.cs`]:
+        'namespace Shop.Tests;\n\npublic class T\n{\n    [Theory]\n    [InlineData(0)]\n    public void A(int x) => Assert.Equal(x, GitHubNext.Projections.Extractors.Shop.Shop.Defaults);\n}\n',
+    }).filter(problem => problem.includes(uses)),
+    [],
+  )
+  const inside = run({
+    [`${tests}/ExtendTests.cs`]:
+      'using GitHubNext.Projections.Extractors.Shop;\n\nnamespace GitHubNext.Projections.Extractors.Shop.Tests;\n\npublic class T\n{\n    [Fact]\n    public void A() => Assert.Equal(0, Shop.Defaults);\n}\n',
+  })
+  assert.ok(inside.some(problem => problem.includes("doesn't use the built-in's library as an extension would")))
+})
+
+test('C# source readers find code, not comments, strings or characters', () => {
+  const source = [
+    'using System; // using Hidden;',
+    '/* using Block; */',
+    'var a = "using Quoted;"; var b = @"say ""using Verbatim;""";',
+    'var c = $"{x} using Interpolated;"; var d = \'"\';',
+    'var e = """',
+    '  using Raw;',
+    '  """;',
+    'using static GitHubNext.Projections.Extractors.Shop.Shop;',
+    'using Alias = Some.Namespace;',
+  ].join('\n')
+  const code = csharpCode(source)
+  assert.deepEqual(csharpUsings(code), ['System', 'GitHubNext.Projections.Extractors.Shop.Shop', 'Some.Namespace'])
+  assert.equal(code.split('\n').length, source.split('\n').length)
+  const methods = csharpMethods(csharpCode('class T\n{\n    [Fact]\n    public async Task A() { if (x) { B(); } }\n    int B() => 1;\n}\n'))
+  assert.deepEqual(
+    methods.map(method => [method.name, method.body.trim()]),
+    [
+      ['A', '{ if (x) { B(); } }'],
+      ['B', '=> 1;'],
+    ],
+  )
+})

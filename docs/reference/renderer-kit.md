@@ -8937,12 +8937,12 @@ Keeps a card the person was looking at where it was on screen across a scope swi
 the rest move around it. As the host's new scope arrives (the kit shell's `ScopeSwitchContext`), or else as the
 switch begins (`switching`), it notes where every card and the canvas are; once the
 new scope's layout is drawn (`laidScope` changes), it scrolls so the card both layouts draw that showed most of
-itself in the view is where the new layout puts it under where it was. The cards start their move where the old layout
+itself in the view has its centre where the new layout puts it under where its centre was. The cards start their move where the old layout
 put them (`morphLayout`), so the drawing is drawn `offset` away from where the stage lays it out, by how far the
 scroll moved the canvas: draw it at `offset` times `1 - mix` of the cards' own move (`ViewMorphing.mix`), so the kept
 card stays put on the cards' own clock, and add the offset to how far they travel (`travel`), which times the move.
-While the drawing is offset (`morphing`, until at most `cameraHoldMs`), later commits whose fit or padding move it in
-the stage are scrolled back. Under reduced motion it only scrolls. `keep` tells the stage the view was placed.
+While the drawing is offset (until the cards' move has run, or `cameraHoldMs` if it hasn't started by then), later
+commits whose fit or padding move it in the stage are scrolled back. Under reduced motion it only scrolls. `keep` tells the stage the view was placed.
 
 ### `useKindLabel`
 

@@ -136,3 +136,20 @@ test('a card arriving in a module that moves and grows stays inside the module a
     [650, 500],
   )
 })
+
+test('a listing arriving taller than its module is drawn yet stays inside it, drawn as tall as the module', async () => {
+  const {diMetrics} = await import('../node_modules/.cache/test/geometry.js')
+  const top = card => card.y - diMetrics.height / 2
+  const listing = (id, x, y, height) => ({...unit(id, x, y), height})
+  const from = picture([unit('api', 150, 100)], {}, [{module: 'Shop', x: 30, y: 40, width: 240, height: 140}])
+  const to = picture([unit('api', 150, 100), listing('ledger', 150, 150 + diMetrics.height / 2, 500)], {}, [
+    {module: 'Shop', x: 30, y: 40, width: 240, height: 640},
+  ])
+  for (let step = 0; step <= 10; step++) {
+    const {units, frames} = morphPicture(from, to, step / 10, new Map(), sample)
+    const frame = frames.find(each => each.module === 'Shop')
+    const ledger = units.find(each => each.id === 'ledger')
+    assert.ok(top(ledger) >= frame.y - 1e-9 && top(ledger) + ledger.height <= frame.y + frame.height + 1e-9, `inside at ${step / 10}`)
+  }
+  assert.equal(morphPicture(from, to, 1, new Map(), sample).units.find(each => each.id === 'ledger').height, 500)
+})

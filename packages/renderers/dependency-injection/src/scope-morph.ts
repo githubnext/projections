@@ -191,9 +191,11 @@ function arrivingIn(unit: DiDiffUnit, ends: readonly ModuleFrame[], drawn: reado
   const index = ends.findIndex(frame => within(box, frame))
   const [end, now] = [ends[index], drawn[index]]
   if (!end || !now || !end.width || !end.height) return unit
+  // No taller than the module is drawn: what it holds past that shows as the module grows (`Growing`).
+  const height = Math.min(box.height, now.height)
   const left = clamped(now.x + ((box.x - end.x) * now.width) / end.width, now.x, now.x + now.width - box.width)
-  const top = clamped(now.y + ((box.y - end.y) * now.height) / end.height, now.y, now.y + now.height - box.height)
-  return {...unit, x: left + box.width / 2, y: top + diMetrics.height / 2}
+  const top = clamped(now.y + ((box.y - end.y) * now.height) / end.height, now.y, now.y + now.height - height)
+  return {...unit, x: left + box.width / 2, y: top + diMetrics.height / 2, height}
 }
 
 /** The face of `unit`'s card `point` is on, or nearest: across (left or right) or along (top or bottom), and which side. */

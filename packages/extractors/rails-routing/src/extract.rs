@@ -253,7 +253,9 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
 /// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]). An extension's `main` is `main(defaults()` with stages of its own`)`.
 pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }
 
 #[cfg(test)]

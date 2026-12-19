@@ -151,9 +151,9 @@ function shown(thrown: unknown): string {
 let ending = false
 
 /**
- * Makes every error the extractor doesn't catch a failure report, as `fail()` writes one: its summary is the error's
- * messages (`failureSummary`), with the warnings reported so far, on stdout, and the error, its stack and causes on stderr, the
- * run's log; then the extractor exits with status 1. Reading the request from stdin calls it, so the runner never has
+ * Makes every error the extractor doesn't catch a failure report, as `fail()` writes one: its summary is only the SDK's
+ * words (`failureSummary`: never a message, so report a reason you want shared with `fail()`), with the warnings reported
+ * so far, on stdout, and the error, its stack and causes on stderr, the run's log, where the runner's summary points; then the extractor exits with status 1. Reading the request from stdin calls it, so the runner never has
  * to pick a line of stderr.
  */
 export function reportFailures(): void {

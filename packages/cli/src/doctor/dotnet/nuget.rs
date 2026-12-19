@@ -49,6 +49,11 @@ pub(crate) fn need(root: &Path, definition: &Value) -> Option<String> {
     let granted = locating(granted);
     let said = remembered(&dotnet, granted, |granted| {
         let scratch = tempfile::tempdir().ok()?;
+        // A temporary directory inside the checkout would put its global.json, which can select an SDK the checkout
+        // provides, over the probe: doctor runs no repository code, so it doesn't ask.
+        if outside(scratch.path(), root) != Some(true) {
+            return None;
+        }
         let base = crate::runtime::Runner::new(root.to_owned(), false).environment(granted).ok()?;
         probe(
             &dotnet,
@@ -92,6 +97,11 @@ fn locating(granted: Vec<String>) -> Vec<String> {
         .into_iter()
         .filter(|name| LOCATING.iter().any(|locating| locating.eq_ignore_ascii_case(name)))
         .collect()
+}
+
+/// Whether `directory` is outside `checkout`, both as the file system resolves them; `None` when either can't be.
+fn outside(directory: &Path, checkout: &Path) -> Option<bool> {
+    Some(!directory.canonicalize().ok()?.starts_with(checkout.canonicalize().ok()?))
 }
 
 /// What `run` found for `dotnet` with the variables in `granted`, remembered for the life of the process: doctor asks
@@ -216,6 +226,12 @@ mod tests {
         // Only grants that locate .NET's and NuGet's files reach the probe, never one that loads code.
         let granted = ["DOTNET_STARTUP_HOOKS", "NuGet_Packages", "DOTNET_ROOT", "DOTNET_ADDITIONAL_DEPS"].map(String::from);
         assert_eq!(locating(granted.to_vec()), ["NuGet_Packages", "DOTNET_ROOT"]);
+        // A scratch directory inside the checkout is no place to probe from.
+        let checkout = tempfile::tempdir().unwrap();
+        let inside = checkout.path().join(".tmp");
+        std::fs::create_dir(&inside).unwrap();
+        assert_eq!(outside(&inside, checkout.path()), Some(false));
+        assert_eq!(outside(scratch.path(), checkout.path()), Some(true));
         // A granted spelling of a first-run switch in another case is turned off too.
         let cased = BTreeMap::from([("dotnet_add_global_tools_to_path".to_owned(), "true".to_owned())]);
         let cased = extraction_environment(cased, scratch.path(), false);

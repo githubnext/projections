@@ -20,7 +20,8 @@ internal static class FailuresFamily
                 request => Task.FromResult(Failing(request, testCase)),
                 () => Request.Read(testCase["stdin"]!.ToJsonString()),
                 stdout,
-                stderr)
+                stderr,
+                testCase["summaries"]?.GetValue<string>() == "messages" ? Summaries.Messages : Summaries.Sdk)
             .GetAwaiter()
             .GetResult();
         return new JsonObject { ["exit"] = exit, ["report"] = JsonNode.Parse(stdout.ToArray()), ["stderr"] = stderr.ToString() };

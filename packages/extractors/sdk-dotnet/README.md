@@ -35,6 +35,10 @@ whole error is, never its message, which can hold a tool's output or a secret.
 **To share why, throw `Extractor.Fail` with a reason in your own words**,
 keeping tool output and secrets out of it:
 `throw Extractor.Fail("No App.csproj in the project: set inputs.project");`.
+`Extractor.Main(extract, summaries: Summaries.Messages)` designates your
+exceptions' messages for output instead: you are then responsible for none of
+them holding a tool's output or a secret, and a tool's error still says only the
+SDK's words.
 
 - `GitHubNext.Projections.Extractor`: the entry point (`Extractor.Main`,
   `Extractor.Fail`); the request, its accessors, the revision's files and the

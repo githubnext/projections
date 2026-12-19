@@ -181,6 +181,16 @@ public class RequestTests
     }
 
     [Fact]
+    public void MessagesSummariesShareTheMessagesButNeverAToolsOutput()
+    {
+        var read = new InvalidOperationException("Cannot read the schema", new IOException("the file is empty"));
+        Assert.Equal("Cannot read the schema: the file is empty", Extractor.Summary(read, Summaries.Messages));
+        Assert.Equal("The stage `read` failed: boom", Extractor.Summary(new StageFailedException("read", new InvalidOperationException("boom")), Summaries.Messages));
+        var failed = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("Authorization: Bearer s3cr3t\n"));
+        Assert.Equal("dotnet exited with exit code 1", Extractor.Summary(new InvalidOperationException("Cannot restore: s3cr3t", failed), Summaries.Messages));
+    }
+
+    [Fact]
     public void AnAggregateSaysOnlyItsType()
     {
         Assert.Equal(

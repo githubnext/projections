@@ -21,10 +21,14 @@ public static class Extractor
     /// Whether the request keeps its JSON as it was received (<see cref="Request.ReceivedJson" />), for an extractor that
     /// gives it to a tool it runs.
     /// </param>
-    public static int Main(Func<Request, Extraction> extract, bool keepReceivedJson = false)
+    /// <param name="summaries">
+    /// What a failure's summary shares of an exception the extractor doesn't throw with <see cref="Fail"/>
+    /// (<see cref="Summaries"/>): only the SDK's words by default.
+    /// </param>
+    public static int Main(Func<Request, Extraction> extract, bool keepReceivedJson = false, Summaries summaries = Summaries.Sdk)
     {
         ArgumentNullException.ThrowIfNull(extract);
-        return MainAsync(request => Task.FromResult(extract(request)), keepReceivedJson).GetAwaiter().GetResult();
+        return MainAsync(request => Task.FromResult(extract(request)), keepReceivedJson, summaries).GetAwaiter().GetResult();
     }
 
     /// <summary>Runs <paramref name="extract"/> as the extractor and returns the process's exit code.</summary>
@@ -33,11 +37,15 @@ public static class Extractor
     /// Whether the request keeps its JSON as it was received (<see cref="Request.ReceivedJson" />), for an extractor that
     /// gives it to a tool it runs.
     /// </param>
-    public static async Task<int> MainAsync(Func<Request, Task<Extraction>> extract, bool keepReceivedJson = false)
+    /// <param name="summaries">
+    /// What a failure's summary shares of an exception the extractor doesn't throw with <see cref="Fail"/>
+    /// (<see cref="Summaries"/>): only the SDK's words by default.
+    /// </param>
+    public static async Task<int> MainAsync(Func<Request, Task<Extraction>> extract, bool keepReceivedJson = false, Summaries summaries = Summaries.Sdk)
     {
         ArgumentNullException.ThrowIfNull(extract);
         using var stdout = Console.OpenStandardOutput();
-        return await RunAsync(extract, () => Request.ReadStdin(keepReceivedJson), stdout, Console.Error).ConfigureAwait(false);
+        return await RunAsync(extract, () => Request.ReadStdin(keepReceivedJson), stdout, Console.Error, summaries).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -48,7 +56,8 @@ public static class Extractor
         Func<Request, Task<Extraction>> extract,
         Func<Request> read,
         Stream stdout,
-        TextWriter stderr)
+        TextWriter stderr,
+        Summaries summaries = Summaries.Sdk)
     {
         Request? request = null;
         try
@@ -61,7 +70,7 @@ public static class Extractor
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             // A stage's failure arrives wrapped in its stage's; the report is the failure's, stderr says which stage.
-            var failure = Failure(error) ?? Fail(Summary(error));
+            var failure = Failure(error) ?? Fail(Summary(error, summaries));
             // The log has all of it first: the exception's type, message, inner exceptions and stack. A stream whose
             // reader has gone can't take what goes to it, and that mustn't stop the other or replace the failure.
             try
@@ -92,9 +101,10 @@ public static class Extractor
     /// repeat what a tool was given or wrote, or a secret, and the summary is shared beyond the run's log, which keeps the
     /// whole error and which the runner's summary points to. Throw <see cref="Fail"/> to share a reason.
     /// </summary>
-    internal static string Summary(Exception error)
+    internal static string Summary(Exception error, Summaries summaries = Summaries.Sdk)
     {
         var stages = new List<string>();
+        var said = new List<string>();
         string? type = null;
         var seen = new HashSet<Exception>(ReferenceEqualityComparer.Instance);
         var at = error;
@@ -109,13 +119,32 @@ public static class Extractor
                     if (!stages.Contains(words, StringComparer.Ordinal))
                     {
                         stages.Add(words);
+                        said.Add(words);
                     }
 
                     break;
                 default:
                     type ??= TypeOf(at);
+                    var own = OwnWords(MessageOf(at).Trim(), at.InnerException);
+                    if (own.Length > 0 && !said.Contains(own, StringComparer.Ordinal))
+                    {
+                        said.Add(own);
+                    }
+
                     break;
             }
+
+            // An aggregate's message holds each of its exceptions': with its messages shared, the chain ends with it.
+            if (summaries == Summaries.Messages && at is AggregateException)
+            {
+                break;
+            }
+        }
+
+        if (summaries == Summaries.Messages)
+        {
+            var shared = string.Join(": ", said);
+            return shared.Length == 0 ? Messages.ExtractorFailed : Bounded(WellFormed(shared));
         }
 
         var failed = Messages.ExtractorFailed;
@@ -160,6 +189,27 @@ public static class Extractor
             _ when named => string.Create(CultureInfo.InvariantCulture, $"{tool} failed"),
             _ => ToolFailedException.Unnamed,
         };
+    }
+
+    /// <summary>
+    /// <paramref name="message"/> without <paramref name="inner"/>'s message when it repeats it, alone or after
+    /// <c>: </c>: the chain says it next.
+    /// </summary>
+    private static string OwnWords(string message, Exception? inner)
+    {
+        var said = inner is null ? "" : MessageOf(inner).Trim();
+        if (said.Length == 0)
+        {
+            return message;
+        }
+
+        if (string.Equals(message, said, StringComparison.Ordinal))
+        {
+            return "";
+        }
+
+        var repeated = ": " + said;
+        return message.EndsWith(repeated, StringComparison.Ordinal) ? message[..^repeated.Length].TrimEnd() : message;
     }
 
     /// <summary>

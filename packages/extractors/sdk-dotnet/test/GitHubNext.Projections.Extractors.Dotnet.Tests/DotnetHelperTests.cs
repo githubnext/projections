@@ -109,10 +109,12 @@ public sealed class DotnetHelperTests
         var logs = Repeat("info: Microsoft.Hosting.Lifetime[0] The application wrote this while starting.\n", 60);
         fake.FailedHelper = $"{logs}Projections.Dotnet trace:\n{summary}\n{trace}Projections.Dotnet failure:\n{summary}\n";
 
-        var error = Assert.ThrowsAny<Exception>(() => fake.Collect(Api)).Message;
+        var failure = Assert.IsType<ExtractorFailedException>(Assert.ThrowsAny<Exception>(() => fake.Collect(Api)));
+        var error = fake.Diagnostics.ToString();
 
+        Assert.Equal("The .NET helper failed with System.TypeInitializationException", failure.Summary);
+        // The run's log leads with it; as much of the trace as fits follows.
         Assert.Contains(summary, error, StringComparison.Ordinal);
-        // As much of the trace as fits follows.
         Assert.Contains("Hosting.RunEntryPoint", error, StringComparison.Ordinal);
         Assert.DoesNotContain("The application wrote this", error, StringComparison.Ordinal);
         Assert.Contains("more lines of output omitted", error, StringComparison.Ordinal);
@@ -132,7 +134,8 @@ public sealed class DotnetHelperTests
         Assert.DoesNotContain("Projections.Dotnet trace:", written[^Contract.MaxStderr..], StringComparison.Ordinal);
         fake.FailedHelper = written;
 
-        var error = Assert.ThrowsAny<Exception>(() => fake.Collect(Api)).Message;
+        Assert.ThrowsAny<ExtractorFailedException>(() => fake.Collect(Api));
+        var error = fake.Diagnostics.ToString();
 
         var shown = error.IndexOf(summary, StringComparison.Ordinal);
         Assert.True(shown >= 0, $"the summary leads: {error}");
@@ -559,11 +562,36 @@ public sealed class DotnetHelperTests
         const string summary = "System.InvalidOperationException: the model could not be read";
         fake.FailedHelper = $"{Repeat("x", 2 * Contract.MaxStderr)}\n{DotnetOutput.FailureMarker}\n{summary}\n";
 
-        var error = Assert.ThrowsAny<Exception>(() => fake.Collect(Api)).Message;
+        Assert.ThrowsAny<ExtractorFailedException>(() => fake.Collect(Api));
 
-        // It leads what the failure says, rather than following the note that earlier output was left out.
-        Assert.Contains($": {summary}", error, StringComparison.Ordinal);
+        // It leads what the run's log says, rather than following the note that earlier output was left out.
+        Assert.Contains($": {summary}", fake.Diagnostics.ToString(), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void AHelpersExceptionIsReportedByItsTypeAndItsMessageStaysInTheLog()
+    {
+        using var fake = new FakeDotnet("helper-type");
+        const string summary = "System.InvalidOperationException: Login failed: Password=pj-canary-dotnet;";
+        fake.FailedHelper = $"app log\n{DotnetOutput.FailureMarker}\n{summary}\n";
+
+        var error = Assert.ThrowsAny<Exception>(() => fake.Collect(Api));
+
+        var failure = Assert.IsType<ExtractorFailedException>(error);
+        Assert.Equal("The .NET helper failed with System.InvalidOperationException", failure.Summary);
+        Assert.StartsWith("System.InvalidOperationException: Login failed:", failure.First?.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("pj-canary", failure.Summary, StringComparison.Ordinal);
+        // The run's log keeps all the helper said, its summary first.
+        Assert.Contains(summary, fake.Diagnostics.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("System.InvalidOperationException: More than one DbContext was found", "The .NET helper failed with System.InvalidOperationException")]
+    [InlineData("Outer+Nested`1: it failed", "The .NET helper failed with Outer+Nested`1")]
+    [InlineData("Login failed for user 'sa': the password was wrong", "The .NET helper failed")]
+    [InlineData(": no type", "The .NET helper failed")]
+    [InlineData("no separator at all", "The .NET helper failed")]
+    public void AHelpersFailureNamesOnlyAnExceptionType(string first, string summary) => Assert.Equal(summary, DotnetOutput.HelperFailed(first));
 
     [Fact]
     public void AnErrorWithAnApplicationsOwnCodeIsAnError()

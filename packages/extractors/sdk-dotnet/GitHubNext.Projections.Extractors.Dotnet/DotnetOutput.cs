@@ -43,12 +43,54 @@ internal static class DotnetOutput
     /// </summary>
     internal const string FailureMarker = "Projections.Dotnet failure:";
 
+    /// <summary>What a failed helper reports, before the type of the exception it failed with.</summary>
+    internal const string HelperFailedSummary = "The .NET helper failed";
+
+    /// <summary>The characters besides letters and digits an exception's type name has (namespace, generic, nested).</summary>
+    private const string TypeNameMarks = "._`+";
+
     /// <summary>
     /// Leads the output of the failed helper in <paramref name="error" />'s chain with the summary it wrote of its
     /// exception (<see cref="SummaryFirst" />), when it wrote one.
     /// </summary>
     internal static Exception HelperSummaryFirst(Exception error) =>
         Chains.Rewritten(error, failure => SummaryFirst(StderrOf(failure)) is { } shown ? Chains.Saying(failure, failure.Stdout, shown) : null);
+
+    /// <summary>
+    /// The failure to throw for the failed helper in <paramref name="error" />'s chain: reported by its exception's type,
+    /// never its message (<see cref="HelperFailed(string)" />), with the first line of its summary as the first error,
+    /// once all it said, its summary first and without credentials, is written to <paramref name="diagnostics" /> for the
+    /// run's log. <paramref name="error" />, without credentials, when the helper wrote no summary.
+    /// </summary>
+    internal static Exception HelperFailure(Exception error, TextWriter diagnostics)
+    {
+        var shown = Chains.Failure(error) is { } failure ? SummaryFirst(StderrOf(failure)) : null;
+        var said = Redacted(HelperSummaryFirst(error));
+        if (shown is null)
+        {
+            return said;
+        }
+
+        DotnetHelper.Diagnose(diagnostics, said.Message);
+        var first = Text.Lines(shown).First();
+        return Extractor.Extractor.Fail(HelperFailed(first), new Diagnostic { Message = first });
+    }
+
+    /// <summary>
+    /// What a helper that failed with an exception whose summary's first line is <paramref name="first" /> reports: the
+    /// exception's type, never its message.
+    /// </summary>
+    internal static string HelperFailed(string first)
+    {
+        var separator = first.IndexOf(": ", StringComparison.Ordinal);
+        var type = separator < 0 ? "" : first[..separator];
+        if (type.Length == 0 || !type.All(c => char.IsLetterOrDigit(c) || TypeNameMarks.Contains(c, StringComparison.Ordinal)))
+        {
+            return HelperFailedSummary;
+        }
+
+        return $"{HelperFailedSummary} with {type}";
+    }
 
     /// <summary>
     /// The helper's failure summary (each exception's type and message, and the assembly and version a failed load

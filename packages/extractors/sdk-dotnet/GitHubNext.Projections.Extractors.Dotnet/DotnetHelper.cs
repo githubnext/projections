@@ -410,8 +410,9 @@ internal static class DotnetHelper
         }
         catch (Exception error)
         {
-            // Its summary is found in what it said as the runner kept it, before anything is taken out of that.
-            throw DotnetOutput.Redacted(DotnetOutput.HelperSummaryFirst(error));
+            // Its summary is found in what it said as the runner kept it, before anything is taken out of that; the
+            // failure names its exception's type, and what it said goes to the run's log.
+            throw DotnetOutput.HelperFailure(error, diagnostics);
         }
 
         var value = DotnetValues.ParseJson(written);

@@ -234,12 +234,12 @@ const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
 /** What separates a shell command line's words: only these blanks, not JavaScript's `\s`, which takes U+00A0 too. */
 const SHELL_BLANKS = /[ \t\n]+/u
 /** A shell command line's leading `NAME=value`, which sets the program's environment, perhaps with a token. */
-const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/u
+const ENV_ASSIGNMENT = /^[A-Za-z_]\w*=/u
 /**
  * A `NAME=value` that is one shell word as written: its value has no quotes, escapes, expansions or operators, which
  * could make it run on past the next white space.
  */
-const PLAIN_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=[^\s'"\\`$(){};&|<>]*$/u
+const PLAIN_ASSIGNMENT = /^[A-Za-z_]\w*=[^\s'"\\\x60$(){};&|<>]*$/u
 /**
  * A command line's word that can only be a program's name or path. Any other (`(TOKEN=…`, `{`, `$(…)`) is shell syntax
  * whose words can hold a token, so the command isn't named.
@@ -272,7 +272,7 @@ function errorMessage(error) {
  * be told safely.
  */
 function programOf(commandLine) {
-  for (const word of commandLine.split(SHELL_BLANKS).filter(word => word.length > 0)) {
+  for (const word of commandLine.split(SHELL_BLANKS).filter(each => each.length > 0)) {
     if (!ENV_ASSIGNMENT.test(word)) return PLAIN_PROGRAM.test(word) ? word : void 0
     if (!PLAIN_ASSIGNMENT.test(word)) return void 0
   }
@@ -282,7 +282,7 @@ const UNREADABLE = Symbol('unreadable')
 /** `value`'s property `key`, or `UNREADABLE` when reading it throws. */
 function property(value, key) {
   try {
-    return value[key]
+    return Reflect.get(value, key)
   } catch {
     return UNREADABLE
   }
@@ -310,7 +310,7 @@ function errorLike(value) {
  * taken for one, and says what can be read of it. Undefined for any other value.
  */
 function toolFailure(thrown) {
-  if (errorLike(thrown) !== true) return void 0
+  if (errorLike(thrown) !== true || !isError(thrown)) return void 0
   const failed = thrown
   const [output, pid, status, cmd, spawnargs, path, code, signal] = [
     'output',
@@ -382,10 +382,11 @@ function heldTool(error) {
     const cause = property(at, 'cause')
     if (errors === UNREADABLE || cause === UNREADABLE) return unfinished
     try {
-      const [many, causes] = [list(errors), list(cause)]
-      if (many === UNREADABLE || causes === UNREADABLE) return unfinished
-      for (const held of many ? errors : []) if (!queue(held)) return unfinished
-      for (const held of causes ? cause : [cause]) if (held !== void 0 && !queue(held)) return unfinished
+      if (list(errors) === UNREADABLE || list(cause) === UNREADABLE) return unfinished
+      const held = Array.isArray(errors) ? errors : []
+      const causes = Array.isArray(cause) ? cause : [cause]
+      for (const each of held) if (!queue(each)) return unfinished
+      for (const each of causes) if (each !== void 0 && !queue(each)) return unfinished
     } catch {
       return unfinished
     }
@@ -398,8 +399,32 @@ function heldTool(error) {
 // src/extractor/stage-failure.ts
 /** The registry's key on `globalThis`. */
 const REGISTRY = Symbol.for('githubnext.projections.extractor.stageFailures')
-/** The errors pipelines raised for stages that failed, each with the words it raised it with. */
-const raised = (globalThis[REGISTRY] ??= /* @__PURE__ */ new WeakMap())
+/** Whether `value` is a registry, as another copy of this module made it. */
+const isRegistry = value =>
+  typeof value === 'object' &&
+  value !== null &&
+  'get' in value &&
+  typeof value.get === 'function' &&
+  'set' in value &&
+  typeof value.set === 'function'
+/** The process's registry: another copy of this module's, or a new one. */
+function registry() {
+  const found = Reflect.get(globalThis, REGISTRY)
+  if (isRegistry(found)) return found
+  const raised = /* @__PURE__ */ new WeakMap()
+  const made = Object.freeze({
+    get: failure => raised.get(failure),
+    set: (failure, words) => void raised.set(failure, words),
+  })
+  Object.defineProperty(globalThis, REGISTRY, {
+    value: made,
+    enumerable: false,
+    writable: false,
+    configurable: false,
+  })
+  return made
+}
+const raised = registry()
 /** The error a pipeline raises when the stage `name` fails with `cause`. */
 function stageFailure(name, cause) {
   const words = `Stage ${JSON.stringify(name)} failed`
@@ -411,7 +436,11 @@ function stageFailure(name, cause) {
  * The words a pipeline raised `value` with, for a stage that failed, whatever its `message` says since: undefined for
  * any other value.
  */
-const stageWords = value => (typeof value === 'object' && value !== null ? raised.get(value) : void 0)
+function stageWords(value) {
+  if (typeof value !== 'object' || value === null) return void 0
+  const words = raised.get(value)
+  return typeof words === 'string' ? words : void 0
+}
 // src/extractor/failure.ts
 /**
  * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as

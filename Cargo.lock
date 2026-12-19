@@ -2213,7 +2213,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-nestjs-routes"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "anyhow",
  "projections-extractor-nestjs-routing",
@@ -2224,7 +2224,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-nestjs-routing"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",

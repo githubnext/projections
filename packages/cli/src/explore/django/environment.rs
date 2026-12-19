@@ -8,7 +8,6 @@
 //! declared step's interpreter is the virtual environment it installs into,
 //! from the project's root; one explore can't locate needs `inputs.python`.
 
-mod cmd;
 mod steps;
 #[cfg(test)]
 mod tests;
@@ -43,7 +42,7 @@ pub(super) fn prepare(definition: &mut Value, root: &Path, files: &[String]) -> 
     if !installing.is_empty() {
         let ids: Vec<&str> = installing.iter().map(|step| step.id.as_str()).collect();
         return vec![json!({"kind": "configuration", "blocking": true, "message": format!(
-            "the prepare steps that install Python packages ({}) install them into no virtual environment in the project explore can locate: set inputs.python to the interpreter they install the project's for",
+            "the prepare steps that may install Python packages ({}) install them into no virtual environment in the project explore can locate (it doesn't read a shell script): set inputs.python to the interpreter they install the project's for",
             ids.join(", ")
         )})];
     }

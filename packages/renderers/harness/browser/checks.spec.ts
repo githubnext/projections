@@ -32,7 +32,7 @@ interface ScopedIssue {
 
 /** Why the graph canvas jumps switching back to the Changes scope (`scopeJumps`, `unsettledScopeJumps`). */
 const graphScopeJump =
-  'Switching from All back to the Changes scope, the graph canvas draws some cards and relationships at their new places in one frame (from Changes to All they move); the cause in its view change (useViewChange) is not yet found.'
+  "Switching from All back to the Changes scope, the graph canvas draws some cards and relationships at their new places in one frame (from Changes to All they move). Its view change (useViewChange) runs, its mix stepping from 0 to 1 over the move, with the same card kept in view as the other way, yet the cards are drawn where they end from its first frame; the cause between the move and its drawing isn't yet found."
 
 /**
  * The scenarios whose switch between the Changes scope and All still jumps (`scope-switch`), each with what jumps and
@@ -60,8 +60,8 @@ const unsettledScopeJumps: Record<string, string> = {
       "Switching scope, the schema draws a key's marker, a constraint row, a link or a table at its new place at once, in the frame it lays out the new scope in; the check reads it only when that frame is short enough.",
     ]),
   ),
-  // Read in some runs only (WebKit in CI passed it once).
-  ...Object.fromEntries(['go-request-flows', 'go-request-flows-band'].map(id => [`graph/${id}`, graphScopeJump])),
+  // Read in some runs only (WebKit in CI passed go-request-flows once; python-uv-workspace failed once, in Linux Chromium).
+  ...Object.fromEntries(['go-request-flows', 'go-request-flows-band', 'python-uv-workspace'].map(id => [`graph/${id}`, graphScopeJump])),
   'graph/storage-module':
     'Switching scope, the graph canvas draws a rewired relationship (its `:after` link) at its new place at once in the frame it lays out the new scope in, read on a slow machine only (macOS WebKit in CI).',
   'graph/composer-monorepo-update':

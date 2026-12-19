@@ -140,6 +140,9 @@ let reporting = false
 /** Whether an uncaught error is ending the run: the first one's report stands. */
 let ending = false
 
+/** Whether the run is exiting: an error now is an exit listener's, which mustn't keep the process alive. */
+let exiting = false
+
 /**
  * Makes every error the extractor doesn't catch a failure report, as `fail()` writes one: its summary is only the SDK's
  * words (`failureSummary`: never a message, so report a reason you want shared with `fail()`), with the warnings reported
@@ -151,10 +154,12 @@ export function reportFailures(): void {
   reporting = true
   const end = (error: unknown): void => {
     // A listener that throws while the process exits mustn't keep it alive: the report is out, so it exits without them.
-    if (ending) {
+    if (exiting) {
       process.removeAllListeners('exit')
       process.exit(1)
     }
+    // Any other error while the first is reported: the first one's report stands, and the exit below still runs.
+    if (ending) return
     ending = true
     // Failed, whatever happens while it reports.
     process.exitCode = 1
@@ -167,7 +172,10 @@ export function reportFailures(): void {
     // The whole thrown value, an error's causes included, for the log: the summary keeps only so much of it.
     writeAll(2, `error: ${summary}\n${shown(error)}\n`)
     // An extraction `result()` wrote may still be on its way through a pipe: exit once stdout has written it.
-    process.stdout.write('', () => process.exit(1))
+    process.stdout.write('', () => {
+      exiting = true
+      process.exit(1)
+    })
   }
   process.on('uncaughtException', end)
   process.on('unhandledRejection', end)

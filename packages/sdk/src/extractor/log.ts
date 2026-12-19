@@ -10,7 +10,8 @@ export function shown(thrown: unknown): string {
   try {
     // An error's own inspector could hide, or throw away, what it says.
     const text = inspect(thrown, {customInspect: false, depth: Infinity, maxArrayLength: Infinity, maxStringLength: Infinity})
-    if (text) return text
+    // Inspection can render a placeholder rather than throw: what it left out follows it.
+    if (text) return messages(thrown).every(message => text.includes(message)) ? text : `${text}\n${said(thrown)}`
   } catch {
     // What can still be read follows.
   }
@@ -19,15 +20,25 @@ export function shown(thrown: unknown): string {
 
 /** What `thrown` and its causes say, each read guarded: its stack, else its message, else its text. */
 function said(thrown: unknown): string {
-  const lines: string[] = []
-  const visited = new Set<unknown>()
+  return chain(thrown).map(textOf).filter(Boolean).join('\n[cause] ')
+}
+
+/** The readable messages of `thrown` and its causes, each read guarded. */
+function messages(thrown: unknown): string[] {
+  return chain(thrown)
+    .map(value => property(value, 'message'))
+    .filter((message): message is string => typeof message === 'string' && message !== '')
+}
+
+/** `thrown` and its causes, as deep as the log follows them, each once. */
+function chain(thrown: unknown): unknown[] {
+  const values: unknown[] = []
   let at = thrown
-  for (let depth = 0; at !== undefined && at !== null && depth < MAX_FAILURE_CAUSES && !visited.has(at); depth++) {
-    visited.add(at)
-    lines.push(textOf(at))
+  while (at !== undefined && at !== null && values.length < MAX_FAILURE_CAUSES && !values.includes(at)) {
+    values.push(at)
     at = property(at, 'cause')
   }
-  return lines.filter(Boolean).join('\n[cause] ')
+  return values
 }
 
 /** `value`'s property `key`, or nothing when reading it throws. */

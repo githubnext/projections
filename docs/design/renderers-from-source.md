@@ -605,11 +605,11 @@ the renderer:
   renderer, compare writes it with the built-in renderer, rather than skipping
   the projection, and the page says so in its info banner, since the reader is
   looking at a degraded result. The banner names the renderer and gives its size
-  against the limit, and says what to do, for example: "Drawn with the built-in
-  graph renderer: with the custom renderer Service map (5.2 MiB), this page
-  would be 17.1 MiB, over GitHub's 16 MiB limit for an artifact. Keep the
-  renderer's build under 4 MiB, or view this comparison locally with
-  `projections compare --trust`." The comment's images say the same in one line.
+  against the limit, and says what to do, for example: "The custom renderer
+  Service map (5.2 MiB) would make this page 17.1 MiB, over GitHub's 16 MiB
+  limit for an artifact. Keep the renderer's build under 4 MiB, or view this
+  comparison locally with projections compare --trust. Showing the built-in
+  Graph renderer instead." The comment's images say the same in one line.
   Nothing else about the renderer goes in the banner: a page drawn with the
   custom renderer as expected shows only its usual label.
 - **Embedded as `srcdoc`.** The `--html` page loads a custom renderer from a

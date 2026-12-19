@@ -1,4 +1,5 @@
 import type {TSchema} from 'typebox'
+import {rendererArtifactVersion} from '../constants.js'
 import * as bookmarks from './bookmarks.js'
 import {cliSchemaDocuments} from './cli.js'
 import * as comparison from './comparison.js'
@@ -57,7 +58,8 @@ export const schemaDocuments: SchemaDocument[] = [
   {name: 'extractor-request', title: 'Projections extractor stdin', schema: extractorRequest.ExtractorRequestSchema},
   {name: 'artifact', title: 'Projections CI artifact manifest', schema: documents.ArtifactManifestV0Schema},
   {name: 'artifact', title: 'Projections CI artifact manifest', schema: documents.ArtifactManifestV1Schema, version: 1},
-  {name: 'artifact', title: 'Projections CI artifact manifest', schema: documents.ArtifactManifestSchema, version: 2},
+  {name: 'artifact', title: 'Projections CI artifact manifest', schema: documents.ArtifactManifestV2Schema, version: 2},
+  {name: 'artifact', title: 'Projections CI artifact manifest', schema: documents.ArtifactManifestSchema, version: rendererArtifactVersion},
   {name: 'scenarios', title: 'Projections scenarios', schema: scenarios.ScenariosDocumentSchema},
   {name: 'environment', title: 'Projections environment', schema: environment.EnvironmentSchema},
   {name: 'comparator', title: 'Projections comparator file', schema: comparatorFile.ComparatorFileSchema},

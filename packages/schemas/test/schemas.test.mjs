@@ -105,6 +105,7 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     [
       {name: 'artifact', version: 1},
       {name: 'artifact', version: 2},
+      {name: 'artifact', version: 3},
     ],
   )
   // Unknown keywords and formats are errors; artifact verification also enforces strict types.
@@ -668,6 +669,47 @@ test('a version 1 artifact manifest keeps each document role in its own director
   assert.equal(validate('artifact', {...manifest, version: 2}, 2), false)
   for (const invalid of [{path: 'nested/../comparator.yaml'}, {path: '/comparator.yaml'}, {sha256: 'bad'}, {bytes: comparator.bytes + 1}]) {
     assert.equal(validate('artifact', {...v2, comparators: [{...comparator, ...invalid}]}, 2), false)
+  }
+
+  // Version 3 also carries each distinct renderer file once, by SHA-256, and a projection names its renderer by path.
+  const rendererManifest = {format: 'projections.renderer', version: 0, name: 'flags', title: 'Flags', handles: [], nests: ['graph']}
+  const built = {
+    path: '.github/projections/flags/renderer',
+    status: 'built',
+    inputs: 'a'.repeat(64),
+    document: {sha256: 'b'.repeat(64), bytes: 41311},
+    notices: {sha256: 'c'.repeat(64), bytes: 912},
+    manifest: rendererManifest,
+  }
+  const unbuilt = {
+    path: '.',
+    status: 'not-produced',
+    diagnostics: [{severity: 'error', code: 'RENDERER_OUTPUT_UNAVAILABLE', path: '', message: 'Its output dist is not there'}],
+  }
+  const v3 = {
+    ...v2,
+    version: 3,
+    projections: [{...entry('api'), comparator: path, renderer: built.path}],
+    runtimes: [],
+    renderers: [built, unbuilt],
+  }
+  assert.equal(validate('artifact', v3, 3), true)
+  const module = {...built, document: undefined, module: {sha256: 'd'.repeat(64), bytes: 18234}, runtime: ['e'.repeat(64)]}
+  delete module.document
+  assert.equal(
+    validate('artifact', {...v3, runtimes: [{name: 'sdk', sha256: 'e'.repeat(64), bytes: 210000, sdk: '0.9.0'}], renderers: [module]}, 3),
+    true,
+  )
+  assert.equal(validate('artifact', {...v2, version: 3}, 3), false, 'version 3 lists its renderers and runtimes')
+  for (const invalid of [
+    {...built, path: 'a/../b'},
+    {...built, path: '/abs'},
+    {...built, document: {sha256: 'b'.repeat(64), bytes: 8 * 1024 * 1024 + 1}},
+    {...built, manifest: {...rendererManifest, build: {command: ['npm'], output: 'dist'}}},
+    {...built, module: module.module},
+    {...unbuilt, diagnostics: []},
+  ]) {
+    assert.equal(validate('artifact', {...v3, renderers: [invalid]}, 3), false, JSON.stringify(invalid))
   }
 })
 

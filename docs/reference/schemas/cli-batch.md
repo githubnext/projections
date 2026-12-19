@@ -33,6 +33,7 @@ One projection's (or bookmark's) result: its document, or why it failed.
 | `comparator.path` | string | Yes |  |
 | `comparator.project` | string |  |  |
 | `comparator.rules` | string | Yes | Base64 of the comparator at the projected revision. |
+| `renderer` | object or object |  | Its custom renderer at the projected revision (`show --all`), as the producer packages it: its output, or why there's none. `path` is the renderer's repository path; `inputs` the digest of its sources there. |
 | `comparison` | [Projections saved comparison](comparison-document.md) |  |  |
 | `notices` | array of string |  |  |
 | `review` | object |  | The engine's review counts of a comparison. |

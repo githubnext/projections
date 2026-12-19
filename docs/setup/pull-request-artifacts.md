@@ -31,7 +31,10 @@ under its projection: **Open in the Artifacts tab** to explore it interactively.
 
 The artifact is the Projections viewer, in GitHub's look, light or dark with the
 reader's system, with the selected item's details docked beside the view. It's
-drawn with the same built-in renderer as the comparison's images. It opens in
+drawn with the same renderer as the comment's images: the repository's custom
+renderer as the base branch's push run packaged it, when that run had
+`trust: true`, and the built-in renderer for the schema otherwise. Its Renderer
+menu names the renderer that drew and switches to the built-in one. It opens in
 one step: a still of the view, drawn when the comparison was made, holds the
 place where the view will draw and fades into it, with no loading screen
 between. Where the page's scripts can't run, that still and the list of changes
@@ -161,9 +164,13 @@ input is in the
 
 ## What's left out
 
-- **Custom renderers.** A custom renderer is repository code, and code isn't
-  published in an artifact, so the page draws each projection with the built-in
-  renderer for its schema, as the comparison's images are.
+- **Renderers the base didn't vouch for.** A custom renderer is repository code,
+  so the page draws with one only when the base branch's push run packaged it
+  with `trust: true`, as the comment's images do; never the pull request's own.
+  A page that would be over GitHub's limit with the custom renderer is written
+  with the built-in renderer instead, and says so, naming the renderer and its
+  size against the limit. The `custom-renderers: false` input always draws with
+  the built-in renderers.
 - **Large pages.** GitHub takes an artifact of up to 16 MiB. A page larger than
   that isn't published, and the compare and artifact commands warn which one;
   the comment still shows that projection's images.

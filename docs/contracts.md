@@ -264,7 +264,13 @@ head's.
   (`renderer.json`'s `build`) runs repository code too, so it runs only with the
   same grant, and only in the working tree: another revision's built renderer
   isn't built locally, so the host draws that side with the built-in renderer
-  and says why (`rendererUnavailable`). Bundles referenced by a scenarios
+  and says why (`rendererUnavailable`). On a shared surface, the grant is the
+  repository's own instead: the pull request workflow draws a projection with
+  the custom renderer the **base branch's push run** packaged in its artifact
+  (version 3), only when that run's manifest records `trust: true`, and never
+  one from the pull request's run. The comment names the renderer that drew, and
+  the page's Renderer menu switches to the built-in one;
+  `custom-renderers: false` turns it off. Bundles referenced by a scenarios
   document follow [the scenarios rule](contracts/scenarios.md).
 
 Renderer iframes run with `sandbox="allow-scripts"` and a content security

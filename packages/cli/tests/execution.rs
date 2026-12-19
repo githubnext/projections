@@ -658,7 +658,7 @@ fn ci_artifacts_of_every_version_the_contract_reads_are_reused_and_others_are_re
 
     // A version this CLI doesn't read is refused, never guessed at.
     let future = tempfile::tempdir().unwrap();
-    artifact_of(future.path(), &[("probe", &extracted)], 3);
+    artifact_of(future.path(), &[("probe", &extracted)], 4);
     let error = format!("{:#}", show(future.path()).unwrap_err());
     assert!(
         error.contains("not a projections.artifact manifest of a version this CLI reads"),

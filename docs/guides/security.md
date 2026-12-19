@@ -175,6 +175,17 @@ only on request. Any mismatch in the manifest or archive rejects the entire
 artifact, while a single document that fails its own checks is withheld and only
 its projection is marked as failing verification.
 
+Since artifact version 3, the producer also packages each projection's custom
+renderer output, stored by digest. A renderer is code, so the pull request
+workflow draws one only from the **base branch's push run**, and only when that
+run had `trust: true`: the grant maintainers made in the base branch's workflow,
+which a pull request can't change. It checks each file against the base
+manifest's digests and sizes, draws in the browser's sandbox (Layer 4), names
+the renderer in the comment, and keeps the built-in renderer one click away.
+Nothing from the pull request's own run draws, a fork's included; a pull request
+that changes the renderer is drawn by the merged one, and the comment says the
+change draws once it's merged.
+
 Locally, the CLI applies the same digest, commit, and definition checks before
 reusing CI extractions, and marks an extraction as official only when it is
 authenticated as the repository's own CI output. Passing `--ci` downloads only

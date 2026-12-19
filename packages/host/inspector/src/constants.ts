@@ -24,6 +24,8 @@ export const httpSuccess = {from: 200, below: 300}
 
 /** The longest custom renderer base URL the runner may report. */
 export const maxCustomRendererBase = 1024
+/** The longest reason a runner gives for not serving a custom renderer (`customRendererWithheld`), in characters. */
+export const maxWithheldReason = 2000
 /** How many recent revisions the Inspector asks the runner for, for its revision pickers. */
 export const recentRevisions = 30
 

@@ -7,6 +7,9 @@ import {builtinComparators} from './builtin-comparators.generated.mjs'
 
 export const comparatorLayout = artifactContract.comparator
 export const comparatorCopy = digest => `${comparatorLayout.prefix}${digest}${comparatorLayout.suffix}`
+/** Where a version 3 artifact keeps each renderer file, by its kind (`document`, `notices`, ...) and SHA-256. */
+export const rendererLayout = artifactContract.renderer
+export const rendererCopy = (kind, digest) => `${rendererLayout.files[kind].prefix}${digest}${rendererLayout.files[kind].suffix}`
 
 /** The custom comparator as named in a saved definition, excluding built-ins. */
 export function comparatorFile(document) {
@@ -71,6 +74,14 @@ export function artifactProblems(manifest, files, profile) {
   over(`The manifest, ${artifactManifest},`, files.get(artifactManifest)?.length ?? 0, profile.manifestBytes, size)
   for (const entry of manifest.comparators ?? []) {
     over(`The comparator ${entry.path}`, files.get(comparatorCopy(entry.sha256)).length, comparatorLayout.maxBytes, size)
+  }
+  for (const entry of manifest.renderers ?? []) {
+    for (const kind of ['document', 'notices']) {
+      if (entry[kind]) {
+        const name = rendererCopy(kind, entry[kind].sha256)
+        over(`The renderer ${entry.path}'s ${kind}, ${name},`, files.get(name).length, rendererLayout.files[kind].maxBytes, size)
+      }
+    }
   }
   for (const entry of manifest.projections) {
     const paths = {extraction: entry.path, verification: entry.verification?.path}

@@ -35,6 +35,7 @@ import {CliScreenshotSchema, CliViewSchema} from './cli-viewer.js'
 import {DefinitionSchema, Identifier, RendererReference} from './definition.js'
 import {ComparisonDocumentSchema, ExtractionDocumentSchema, RevisionSchema} from './documents.js'
 import {annotated, Closed, define, Dictionary, MaxTimeoutMs} from './support.js'
+import {RendererManifestSchema} from './renderer.js'
 import {VerificationSchema} from './verification.js'
 
 export * from './cli-common.js'
@@ -104,6 +105,30 @@ export const BatchResultSchema = define(
           project: Type.Optional(Type.String()),
           rules: Type.String({description: 'Base64 of the comparator at the projected revision.'}),
         }),
+      ),
+      renderer: Type.Optional(
+        Type.Union(
+          [
+            Closed({
+              path: Type.String(),
+              status: Type.Literal('built'),
+              inputs: Type.String(),
+              document: Type.String({description: "Base64 of the renderer's self-contained output, its index.html."}),
+              notices: Type.Optional(Type.String({description: 'Base64 of the notices beside it.'})),
+              manifest: RendererManifestSchema,
+            }),
+            Closed({
+              path: Type.String(),
+              status: Type.Enum(['not-produced', 'error']),
+              inputs: Type.Optional(Type.String()),
+              diagnostics: Type.Array(CliDiagnosticSchema),
+            }),
+          ],
+          {
+            description:
+              "Its custom renderer at the projected revision (`show --all`), as the producer packages it: its output, or why there's none. `path` is the renderer's repository path; `inputs` the digest of its sources there.",
+          },
+        ),
       ),
       comparison: Type.Optional(ComparisonDocumentSchema),
       notices: Type.Optional(Type.Array(Type.String())),

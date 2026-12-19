@@ -34,10 +34,14 @@ function changedIn(since: string | undefined) {
 
 /** The given paths (new files too) and the tracked files the given globs match, in each source's repository. */
 function pathsIn(globs: readonly string[]) {
+  const cache = new Map<string, string[]>()
+  const literal = globs.filter(glob => !/[*?]/u.test(glob))
   return (source: DecisionSource) => {
-    const tracked = trackedFiles(source.root)
-    const literal = globs.filter(glob => !/[*?]/u.test(glob))
-    return [...new Set([...literal, ...tracked.filter(path => matches(path, globs))])]
+    const known = cache.get(source.root)
+    if (known) return known
+    const files = [...new Set([...literal, ...trackedFiles(source.root).filter(path => matches(path, globs))])]
+    cache.set(source.root, files)
+    return files
   }
 }
 

@@ -162,6 +162,24 @@ test('a link or literal path to a file that does not exist is a problem; URLs, a
   })
 })
 
+test('--changed finds changed and untracked files whose names git would quote', () => {
+  withRecords({'0001-a.md': valid('0001', 'paths: ["app/**"]')}, root => {
+    mkdirSync(join(root, 'app'))
+    writeFileSync(join(root, 'app', 'café.ts'), 'before')
+    const run = (...args: string[]) => execFileSync('git', args, {cwd: root})
+    run('init', '-q')
+    run('add', '.')
+    run('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'base')
+    writeFileSync(join(root, 'app', 'café.ts'), 'after')
+    writeFileSync(join(root, 'app', 'naïve.ts'), 'new')
+    const options = {changed: true, paths: [], all: false, includeSuperseded: false, since: 'HEAD', limit: 10}
+    assert.deepEqual(
+      decisionsReport(root, [], options, {}).decisions.map(decision => [decision.id, decision.why]),
+      [['0001', 'governs app/café.ts and 1 more']],
+    )
+  })
+})
+
 test('an ID used twice is a problem on both records', () => {
   withRecords({'0001-a.md': valid('0001'), '0001-b.md': valid('0001')}, root => {
     assert.deepEqual(

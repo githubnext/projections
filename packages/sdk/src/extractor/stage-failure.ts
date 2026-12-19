@@ -7,10 +7,34 @@
 const REGISTRY = Symbol.for('githubnext.projections.extractor.stageFailures')
 
 /** The errors pipelines raised for stages that failed, each with the words it raised it with. */
-const raised: WeakMap<object, string> = ((globalThis as Record<symbol, unknown>)[REGISTRY] ??= new WeakMap<object, string>()) as WeakMap<
-  object,
-  string
->
+interface Registry {
+  readonly get: (failure: object) => string | undefined
+  readonly set: (failure: object, words: string) => void
+}
+
+/** Whether `value` is a registry, as another copy of this module made it. */
+const isRegistry = (value: unknown): value is Registry =>
+  typeof value === 'object' &&
+  value !== null &&
+  'get' in value &&
+  typeof value.get === 'function' &&
+  'set' in value &&
+  typeof value.set === 'function'
+
+/** The process's registry: another copy of this module's, or a new one. */
+function registry(): Registry {
+  const found: unknown = Reflect.get(globalThis, REGISTRY)
+  if (isRegistry(found)) return found
+  const raised = new WeakMap<object, string>()
+  const made: Registry = Object.freeze({
+    get: (failure: object) => raised.get(failure),
+    set: (failure: object, words: string) => void raised.set(failure, words),
+  })
+  Object.defineProperty(globalThis, REGISTRY, {value: made, enumerable: false, writable: false, configurable: false})
+  return made
+}
+
+const raised = registry()
 
 /** The error a pipeline raises when the stage `name` fails with `cause`. */
 export function stageFailure(name: string, cause: unknown): Error {
@@ -24,5 +48,8 @@ export function stageFailure(name: string, cause: unknown): Error {
  * The words a pipeline raised `value` with, for a stage that failed, whatever its `message` says since: undefined for
  * any other value.
  */
-export const stageWords = (value: unknown): string | undefined =>
-  typeof value === 'object' && value !== null ? raised.get(value) : undefined
+export function stageWords(value: unknown): string | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const words: unknown = raised.get(value)
+  return typeof words === 'string' ? words : undefined
+}

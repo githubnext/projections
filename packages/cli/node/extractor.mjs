@@ -580,9 +580,10 @@ function property$1(value, key) {
 /** What one thrown value says for the log: its stack, else its message, else its text. */
 function textOf(value) {
   const stack = property$1(value, 'stack')
-  if (typeof stack === 'string' && stack) return stack
   const message = property$1(value, 'message')
-  if (typeof message === 'string' && message) return message
+  const read = typeof message === 'string' ? message : ''
+  if (typeof stack === 'string' && stack) return stack.includes(read) ? stack : `${read}\n${stack}`
+  if (read) return read
   try {
     return String(value)
   } catch {
@@ -918,6 +919,8 @@ function warn(warning) {
 }
 /** The warnings reported so far, for `result()`. */
 const warnings = () => reported
+/** Whether the run is exiting: an error now is an exit listener's, which mustn't keep the process alive. */
+let exiting = false
 /**
  * Ends the extractor because it failed for `summary`, the first error it found being `first` (a string is one without
  * a location): writes the failure report to stdout, with the warnings reported so far, and the failure to stderr, and
@@ -946,6 +949,7 @@ function fail(summary, first) {
   }
   const stop = /[.!?:]$/u.test(summary) ? '' : '.'
   writeAll(2, `error: ${located ? `${summary}${stop} First: ${diagnosticText(located)}` : summary}\n`)
+  exiting = true
   process.exit(1)
 }
 /**
@@ -966,8 +970,22 @@ function wroteExtraction() {
 let reporting = false
 /** Whether an uncaught error is ending the run: the first one's report stands. */
 let ending = false
-/** Whether the run is exiting: an error now is an exit listener's, which mustn't keep the process alive. */
-let exiting = false
+/** Reports an uncaught error: a failure report on stdout, unless it holds its one document, and the whole error on stderr. */
+function reportUncaught(error) {
+  const summary = failureSummary(error)
+  if (shared.stdout === void 0) {
+    writeAll(
+      1,
+      reportJson({
+        protocolVersion: 0,
+        failure: {summary},
+        ...(reported.length ? {warnings: reported} : {}),
+      }),
+    )
+    shared.stdout = 'failure'
+  }
+  writeAll(2, `error: ${summary}\n${shown(error)}\n`)
+}
 /**
  * Makes every error the extractor doesn't catch a failure report, as `fail()` writes one: its summary is only the SDK's
  * words (`failureSummary`: never a message, so report a reason you want shared with `fail()`), with the warnings reported
@@ -978,31 +996,24 @@ function reportFailures() {
   if (reporting) return
   reporting = true
   const end = error => {
+    if (ending && !exiting) return
+    process.exitCode = 1
+    const first = !ending
+    ending = true
+    if (first) reportUncaught(error)
+    else writeAll(2, `${shown(error)}\n`)
     if (exiting) {
       process.removeAllListeners('exit')
       process.exit(1)
     }
-    if (ending) return
-    ending = true
-    process.exitCode = 1
-    const summary = failureSummary(error)
-    if (shared.stdout === void 0) {
-      writeAll(
-        1,
-        reportJson({
-          protocolVersion: 0,
-          failure: {summary},
-          ...(reported.length ? {warnings: reported} : {}),
-        }),
-      )
-      shared.stdout = 'failure'
-    }
-    writeAll(2, `error: ${summary}\n${shown(error)}\n`)
     process.stdout.write('', () => {
       exiting = true
       process.exit(1)
     })
   }
+  process.prependListener('exit', () => {
+    exiting = true
+  })
   process.on('uncaughtException', end)
   process.on('unhandledRejection', end)
 }

@@ -229,6 +229,22 @@ test('a second uncaught error still lets the exit listeners clean up', () => {
   assert.ok(outcome.stderr.includes('CLEANUP-RAN'), outcome.stderr)
 })
 
+test('an exit listener that throws as fail() or the extractor exits still lets it exit', () => {
+  for (const ending of [`fail('failed')`, `result(); process.exit(0)`]) {
+    const outcome = ranModule([
+      `import {fail} from ${source('report.ts')}`,
+      `import {result} from ${source('result.ts')}`,
+      `import {reportFailures} from ${source('report.ts')}`,
+      `reportFailures()`,
+      `setInterval(() => {}, 1000)`,
+      `process.on('exit', () => { throw new Error('exit-failed') })`,
+      ending,
+    ])
+    assert.equal(outcome.status, 1, `${ending}: ${outcome.stderr}`)
+    assert.ok(outcome.stderr.includes('exit-failed'), outcome.stderr)
+  }
+})
+
 test("one copy's choice to share messages is every copy's", () => {
   const outcome = ranModule([
     `const installed = await import(${source('failure.ts', '?installed')})`,
@@ -262,6 +278,20 @@ test("an error inspection can't render still has its diagnosis and its cause's i
   ])
   assert.equal(outcome.status, 1, outcome.stderr)
   assert.ok(outcome.stderr.includes('root-diagnosis') && outcome.stderr.includes('inner-diagnosis'), outcome.stderr)
+})
+
+test('a message set after its stack was written is still in the log', () => {
+  const outcome = ranModule([
+    `import {reportFailures} from ${source('report.ts')}`,
+    `reportFailures()`,
+    `const cause = new Error('old detail')`,
+    `void cause.stack`,
+    `cause.message = 'inner-diagnosis'`,
+    `const error = new Error('root-diagnosis')`,
+    `Object.defineProperty(error, 'cause', {get: () => cause})`,
+    `setTimeout(() => { throw error })`,
+  ])
+  assert.ok(outcome.stderr.includes('inner-diagnosis'), outcome.stderr)
 })
 
 test('anything thrown but an error says only the shared words', () => {

@@ -454,6 +454,14 @@ test('a failed child process whose details or holder cannot be read still keeps 
     },
   })
   assert.equal(failureSummary(unread), 'The extractor failed')
+  // An endless iterator is read only as far as the bound.
+  const endless = new AggregateError([], `Cannot fetch: ${said}`)
+  Object.defineProperty(endless.errors, Symbol.iterator, {
+    *value() {
+      for (;;) yield new Error('')
+    },
+  })
+  assert.equal(failureSummary(endless), 'The extractor failed')
   const many = new AggregateError(
     Array.from({length: 500_000}, () => new Error('')),
     `Cannot fetch: ${said}`,

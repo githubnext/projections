@@ -381,8 +381,8 @@ function heldTool(error) {
     const cause = property(at, 'cause')
     if (errors === UNREADABLE || cause === UNREADABLE) return unfinished
     try {
-      const causes = list(cause) === true ? cause : [cause]
-      for (const held of [...(list(errors) === true ? errors : []), ...causes]) if (held !== void 0 && !queue(held)) return unfinished
+      for (const held of list(errors) === true ? errors : []) if (!queue(held)) return unfinished
+      for (const held of list(cause) === true ? cause : [cause]) if (held !== void 0 && !queue(held)) return unfinished
     } catch {
       return unfinished
     }
@@ -393,33 +393,22 @@ function heldTool(error) {
   }
 }
 // src/extractor/stage-failure.ts
-/** The key of the words a pipeline raised a stage's failure with. */
-const STAGE_WORDS = Symbol.for('githubnext.projections.extractor.stageWords')
+/** The registry's key on `globalThis`. */
+const REGISTRY = Symbol.for('githubnext.projections.extractor.stageFailures')
+/** The errors pipelines raised for stages that failed, each with the words it raised it with. */
+const raised = (globalThis[REGISTRY] ??= /* @__PURE__ */ new WeakMap())
 /** The error a pipeline raises when the stage `name` fails with `cause`. */
 function stageFailure(name, cause) {
   const words = `Stage ${JSON.stringify(name)} failed`
   const failure = new Error(words, {cause})
-  Object.defineProperty(failure, STAGE_WORDS, {
-    value: words,
-    enumerable: false,
-    writable: false,
-    configurable: false,
-  })
+  raised.set(failure, words)
   return failure
 }
 /**
  * The words a pipeline raised `value` with, for a stage that failed, whatever its `message` says since: undefined for
- * any other value, or one that can't be read.
+ * any other value.
  */
-function stageWords(value) {
-  try {
-    if (typeof value !== 'object' || value === null) return void 0
-    const kept = Object.getOwnPropertyDescriptor(value, STAGE_WORDS)
-    return kept && !kept.writable && !kept.configurable && typeof kept.value === 'string' ? kept.value : void 0
-  } catch {
-    return
-  }
-}
+const stageWords = value => (typeof value === 'object' && value !== null ? raised.get(value) : void 0)
 // src/extractor/failure.ts
 /**
  * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as

@@ -119,8 +119,9 @@ export function heldTool(error: unknown): {tool: unknown; complete: boolean} {
     try {
       // A cause can be an array of errors too. A value that can't be asked whether it's one, a revoked proxy, holds
       // nothing anyone can reach.
-      const causes = list(cause) === true ? (cause as unknown[]) : [cause]
-      for (const held of [...(list(errors) === true ? (errors as unknown[]) : []), ...causes]) {
+      // Each read as far as the bound, never whole first: an iterator can be endless.
+      for (const held of list(errors) === true ? (errors as unknown[]) : []) if (!queue(held)) return unfinished
+      for (const held of list(cause) === true ? (cause as unknown[]) : [cause]) {
         if (held !== undefined && !queue(held)) return unfinished
       }
     } catch {

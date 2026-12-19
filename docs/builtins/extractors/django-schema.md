@@ -67,16 +67,20 @@ Python running it, `uv sync`'s `.venv`, or the `.venv` beside the project's
 `pyproject.toml` or `Pipfile` that an earlier step's `python -m venv .venv`
 created, for Poetry or Pipenv. When a step could install somewhere else (a `pip`
 that isn't the virtual environment's, Poetry or Pipenv with no such `.venv`, a
-`poetry.toml` that sets `virtualenvs.in-project` to false, a Pipenv `.env` that
-moves its environment, a creator with `--without-pip`, another directory), or
-runs a shell script (`sh -c`, `cmd /c`), which explore doesn't read, it says to
-set `inputs.python` instead. For such a Poetry or Pipenv project it proposes no
-steps. It can't read your own Poetry configuration: if it sets
-`virtualenvs.in-project` to false, set `inputs.python`. A step that creates
-`.venv` and is already declared is reused, and a proposed step whose ID is taken
-gets another (`python-2`). A proposal whose settings explore can't find, or
-whose environment isn't declared yet, isn't adopted: `projections adopt` says
-what it needs instead of writing a definition that can't extract.
+`poetry.toml` that sets `virtualenvs.in-project` to false, a `Pipfile` whose
+`[pipenv] venv_in_project` is false or a `.env` that moves Pipenv's environment,
+a creator with `--without-pip`, another directory), or runs a shell script
+(`sh -c`, `cmd /c`), which explore doesn't read, it says to set `inputs.python`
+instead. For such a Poetry or Pipenv project it proposes no steps. It can't read
+your own Poetry configuration: if it sets `virtualenvs.in-project` to false, set
+`inputs.python`. Pipenv prefers an environment it made earlier for the same
+directory in its `WORKON_HOME` unless the `Pipfile` sets
+`[pipenv] venv_in_project = true`, so set that if you also run Pipenv there. A
+step that creates `.venv` and is already declared is reused, and a proposed step
+whose ID is taken gets another (`python-2`). A proposal whose settings explore
+can't find, or whose environment isn't declared yet, isn't adopted:
+`projections adopt` says what it needs instead of writing a definition that
+can't extract.
 
 ## When to use it
 

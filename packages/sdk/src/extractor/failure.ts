@@ -1,7 +1,7 @@
 // A failure's summary (docs/contracts/extractors.md#failures-and-warnings): what an error the extractor didn't catch
 // says, its causes' messages joined as the other SDKs join them, which report.ts writes as the failure report.
 import {isNativeError} from 'node:util/types'
-import {COMMAND_FAILED, MAX_FAILURE_CAUSES, MAX_SUMMARY_CHARS, WHITE_SPACE} from './constants.ts'
+import {COMMAND_FAILED, ENV_ASSIGNMENT, MAX_FAILURE_CAUSES, MAX_SUMMARY_CHARS, PLAIN_PROGRAM, WHITE_SPACE} from './constants.ts'
 import {say} from './messages.ts'
 
 /** Whether `thrown` is an error, made in this realm or another, such as a `node:vm` context's. */
@@ -62,6 +62,18 @@ function messageOf(thrown: unknown): string {
 }
 
 /**
+ * The program a command line runs: its first word past any `NAME=value` it sets first, and only a plain name or path
+ * (`PLAIN_PROGRAM`), since shell syntax around it can hold a token. Undefined when that can't be told safely.
+ */
+function programOf(commandLine: string): string | undefined {
+  const program = commandLine
+    .trim()
+    .split(/\s+/u)
+    .find(word => !ENV_ASSIGNMENT.test(word))
+  return program !== undefined && PLAIN_PROGRAM.test(program) ? program : undefined
+}
+
+/**
  * What a child process that failed (`execFileSync`, `execSync`, `spawnSync`'s or `execFile`'s error) says: its program
  * and how it ended, as the Rust SDK's `Failure` says, never its command line or what it wrote. Those can hold a token,
  * and the summary is shared beyond the run's log, which keeps the whole error. Undefined for any other value.
@@ -83,15 +95,14 @@ function toolFailure(thrown: unknown): string | undefined {
     const synchronous = Array.isArray(failed.output) && 'pid' in failed && 'status' in failed
     if (!synchronous && typeof failed.cmd !== 'string' && !Array.isArray(failed.spawnargs)) return undefined
     const message = errorMessage(failed)
-    const program = [
-      failed.path,
-      Array.isArray(failed.spawnargs) ? failed.spawnargs[0] : undefined,
+    const programs = [failed.path, Array.isArray(failed.spawnargs) ? failed.spawnargs[0] : undefined].map(program =>
+      typeof program === 'string' ? program.trim() : undefined,
+    )
+    const commandLines = [
       typeof failed.cmd === 'string' ? failed.cmd : undefined,
-      message.startsWith(COMMAND_FAILED) ? message.slice(COMMAND_FAILED.length) : undefined,
-    ]
-      .map(command => (typeof command === 'string' ? command.trim().split(/\s/u)[0] : undefined))
-      .find((name): name is string => name !== undefined && name.length > 0)
-    const named = program ?? 'A command'
+      message.startsWith(COMMAND_FAILED) ? message.slice(COMMAND_FAILED.length).split('\n')[0] : undefined,
+    ].map(commandLine => (commandLine === undefined ? undefined : programOf(commandLine)))
+    const named = [...programs, ...commandLines].find(name => name !== undefined && name.length > 0) ?? 'A command'
     const status = typeof failed.status === 'number' ? failed.status : failed.code
     if (typeof status === 'number') return `${named} exited with exit code ${status}`
     if (typeof failed.signal === 'string') return `${named} was stopped by ${failed.signal}`

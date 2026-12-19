@@ -20,6 +20,13 @@ export const FULL_PIPE_LONGEST_WAIT_MS = 64
 export const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
 /** How Node's `child_process` starts a failed command's error message, before the command line. */
 export const COMMAND_FAILED = 'Command failed: '
+/** A shell command line's leading `NAME=value`, which sets the program's environment, perhaps with a token. */
+export const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/u
+/**
+ * A command line's word that can only be a program's name or path. Any other (`(TOKEN=…`, `{`, `$(…)`) is shell syntax
+ * whose words can hold a token, so the command isn't named.
+ */
+export const PLAIN_PROGRAM = /^[\w./\\:+-]+$/u
 /** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
 export const MAX_SUMMARY_CHARS = 1000
 /**

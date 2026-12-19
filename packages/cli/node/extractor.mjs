@@ -214,6 +214,13 @@ const MILLI_PER_TOKEN = 1e3
  * one as an escape the runner's reader refuses.
  */
 const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
+/** A shell command line's leading `NAME=value`, which sets the program's environment, perhaps with a token. */
+const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/u
+/**
+ * A command line's word that can only be a program's name or path. Any other (`(TOKEN=…`, `{`, `$(…)`) is shell syntax
+ * whose words can hold a token, so the command isn't named.
+ */
+const PLAIN_PROGRAM = /^[\w./\\:+-]+$/u
 /** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
 const MAX_SUMMARY_CHARS = 1e3
 /**
@@ -272,6 +279,17 @@ function messageOf(thrown) {
   }
 }
 /**
+ * The program a command line runs: its first word past any `NAME=value` it sets first, and only a plain name or path
+ * (`PLAIN_PROGRAM`), since shell syntax around it can hold a token. Undefined when that can't be told safely.
+ */
+function programOf(commandLine) {
+  const program = commandLine
+    .trim()
+    .split(/\s+/u)
+    .find(word => !ENV_ASSIGNMENT.test(word))
+  return program !== void 0 && PLAIN_PROGRAM.test(program) ? program : void 0
+}
+/**
  * What a child process that failed (`execFileSync`, `execSync`, `spawnSync`'s or `execFile`'s error) says: its program
  * and how it ended, as the Rust SDK's `Failure` says, never its command line or what it wrote. Those can hold a token,
  * and the summary is shared beyond the run's log, which keeps the whole error. Undefined for any other value.
@@ -287,15 +305,14 @@ function toolFailure(thrown) {
     )
       return void 0
     const message = errorMessage(failed)
-    const named =
-      [
-        failed.path,
-        Array.isArray(failed.spawnargs) ? failed.spawnargs[0] : void 0,
-        typeof failed.cmd === 'string' ? failed.cmd : void 0,
-        message.startsWith('Command failed: ') ? message.slice(16) : void 0,
-      ]
-        .map(command => (typeof command === 'string' ? command.trim().split(/\s/u)[0] : void 0))
-        .find(name => name !== void 0 && name.length > 0) ?? 'A command'
+    const programs = [failed.path, Array.isArray(failed.spawnargs) ? failed.spawnargs[0] : void 0].map(program =>
+      typeof program === 'string' ? program.trim() : void 0,
+    )
+    const commandLines = [
+      typeof failed.cmd === 'string' ? failed.cmd : void 0,
+      message.startsWith('Command failed: ') ? message.slice(16).split('\n')[0] : void 0,
+    ].map(commandLine => (commandLine === void 0 ? void 0 : programOf(commandLine)))
+    const named = [...programs, ...commandLines].find(name => name !== void 0 && name.length > 0) ?? 'A command'
     const status = typeof failed.status === 'number' ? failed.status : failed.code
     if (typeof status === 'number') return `${named} exited with exit code ${status}`
     if (typeof failed.signal === 'string') return `${named} was stopped by ${failed.signal}`

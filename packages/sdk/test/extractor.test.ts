@@ -368,3 +368,20 @@ test("a child process's failure says its program and how it ended, not what it w
     `Cannot read the schema: ${process.execPath} exited with exit code 3`,
   )
 })
+
+test('a failed shell command is named by its program, never by the variables it sets or the syntax around it', () => {
+  // `exec`'s error: its command line as `cmd`.
+  const run = (cmd: string) => Object.assign(new Error(`Command failed: ${cmd}`), {cmd, code: 1, killed: false, signal: null})
+  assert.equal(failureSummary(run('AUTH_TOKEN=s3cr3t GIT_ASKPASS=x git fetch')), 'git exited with exit code 1')
+  for (const unsafe of ['(AUTH_TOKEN=s3cr3t false)', '{ AUTH_TOKEN=s3cr3t; false; }', '$(echo s3cr3t)', 'AUTH_TOKEN=s3cr3t']) {
+    assert.equal(failureSummary(run(unsafe)), 'A command exited with exit code 1')
+  }
+  // `execSync`'s error: its command line only in its message.
+  const ran = Object.assign(new Error('Command failed: (AUTH_TOKEN=s3cr3t false)\nsome output'), {
+    output: [null, '', ''],
+    pid: 1,
+    status: 2,
+    signal: null,
+  })
+  assert.equal(failureSummary(ran), 'A command exited with exit code 2')
+})

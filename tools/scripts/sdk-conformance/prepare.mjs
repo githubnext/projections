@@ -1,6 +1,6 @@
 // How the conformance runner (../sdk-conformance.mjs) readies a case for a driver: what its family needs on disk (a
 // revision) under a fresh temporary directory, with the paths the case names filled in.
-import {mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync} from 'node:fs'
+import {chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 
@@ -46,7 +46,27 @@ function preparedProtocol(testCase) {
   return {testCase: {...testCase, stdin, ...expected}, cleanup}
 }
 
-/** A failures case ready for a driver: a request for a fresh, empty revision, for its extractor to read on stdin. */
+/** `text` as one word `sh` reads as it is. */
+const quoted = text => `'${text.replaceAll("'", "'\\''")}'`
+
+/**
+ * Each of a failures case's `tools` with `{tool}` in its command filled in: a program written under `directory` that
+ * writes what the tool `writes` to stderr and exits as it says.
+ */
+function writtenTools(tools, directory) {
+  return tools.map((tool, index) => {
+    const program = join(directory, `tool-${index}`)
+    writeFileSync(program, `#!/bin/sh\nprintf '%s\\n' ${quoted(tool.writes)} >&2\nexit ${tool.exit}\n`)
+    chmodSync(program, 0o755)
+    const fill = text => text.replaceAll('{tool}', program)
+    return {...tool, ...(tool.command ? {command: tool.command.map(fill)} : {}), ...(tool.shell ? {shell: fill(tool.shell)} : {})}
+  })
+}
+
+/**
+ * A failures case ready for a driver: a request for a fresh, empty revision, for its extractor to read on stdin, and
+ * the programs its `tools` run.
+ */
 function preparedFailures(testCase) {
   const {directory, cleanup} = temporary()
   const stdin = {
@@ -59,7 +79,8 @@ function preparedFailures(testCase) {
     },
     capabilities: {trusted: true, network: false},
   }
-  return {testCase: {...testCase, stdin}, cleanup}
+  const tools = testCase.tools ? {tools: writtenTools(testCase.tools, directory)} : {}
+  return {testCase: {...testCase, stdin, ...tools}, cleanup}
 }
 
 /** A case ready for a driver: with what its family needs on disk, and how to remove it. */

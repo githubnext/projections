@@ -35,6 +35,11 @@ internal static class FailuresFamily
             throw Extractor.Fail(fail[0]!.GetValue<string>(), fail.Count > 1 ? ProtocolFamily.Diagnostic(fail[1]) : null);
         }
 
+        if (testCase["tools"] is JsonArray tools)
+        {
+            throw Wrapped(request, testCase, tools);
+        }
+
         var messages = testCase["raise"]!.AsArray().Select(message => message!.GetValue<string>()).ToList();
         Exception? raised = null;
         for (var index = messages.Count - 1; index >= 0; index--)
@@ -43,5 +48,74 @@ internal static class FailuresFamily
         }
 
         throw raised!;
+    }
+
+    /// <summary>The exception a failures case's tool ends with, run as an extractor runs one (<see cref="Request.Run(string, IEnumerable{string})"/>).</summary>
+    private static ToolException ToolError(Request request, JsonNode tool)
+    {
+        List<string> command = tool["command"] is JsonArray argv
+            ? [.. argv.Select(word => word!.GetValue<string>())]
+            // .NET runs no command line itself, nor an argument list through a shell: sh -c runs one.
+            : ["sh", "-c", tool["shell"]!.GetValue<string>()];
+        try
+        {
+            request.Run(command[0], command.Skip(1));
+        }
+        catch (ToolException failed)
+        {
+            return failed;
+        }
+
+        throw new InvalidOperationException($"the tool {tool.ToJsonString()} succeeded");
+    }
+
+    /// <summary>A failures case's tools' exception, through each of its <c>wrap</c> in turn.</summary>
+    private static Exception Wrapped(Request request, JsonObject testCase, JsonArray tools)
+    {
+        var errors = tools.Select(tool => ToolError(request, tool!)).ToList();
+        Exception error = errors[0];
+        foreach (var wrap in testCase["wrap"]?.AsArray() ?? [])
+        {
+            var given = wrap!.AsObject();
+            if (given["aggregate"] is JsonObject aggregate)
+            {
+                var padding = Enumerable.Range(0, aggregate["padding"]!.GetValue<int>()).Select(Exception (_) => new InvalidOperationException(""));
+                error = new AggregateException(padding.Concat(errors));
+            }
+            else if (given["stage"] is JsonValue stage)
+            {
+                var raised = error;
+                try
+                {
+                    new Pipeline<object>(new Stage<object>(stage.GetValue<string>(), _ => throw raised)).RunAsync(new object()).GetAwaiter().GetResult();
+                }
+                catch (StageFailedException failed)
+                {
+                    error = failed;
+                }
+            }
+            else
+            {
+                error = Raised(given, error);
+            }
+        }
+
+        return error;
+    }
+
+    /// <summary><paramref name="error"/> as a <c>cause</c>, <c>repeat</c> or <c>embed</c> wrap raises it.</summary>
+    private static InvalidOperationException Raised(JsonObject wrap, Exception error)
+    {
+        if (wrap["cause"] is JsonValue cause)
+        {
+            return new InvalidOperationException(cause.GetValue<string>(), error);
+        }
+
+        if (wrap["repeat"] is JsonValue repeat)
+        {
+            return new InvalidOperationException($"{repeat.GetValue<string>()}: {error.Message}", error);
+        }
+
+        return new InvalidOperationException($"{wrap["embed"]!.GetValue<string>()} ({error.Message})", error);
     }
 }

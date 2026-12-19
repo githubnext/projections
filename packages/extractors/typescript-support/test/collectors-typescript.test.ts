@@ -2548,3 +2548,92 @@ test('contract facts record checker-resolved types for API compatibility', async
   assert.equal(contract('Queue').declaration, 'class')
   assert.equal(contract('VERSION').declaration, 'variable')
 })
+test('type-only class re-exports omit runtime construction and static members while keeping instance shape', async t => {
+  const widget = [
+    'export interface WidgetOptions { label: string }',
+    'export class Widget {',
+    '  private secret = 1;',
+    '  static create(id: string): Widget { return new Widget(id); }',
+    '  constructor(public readonly id: string) {}',
+    '  render(): string { return this.id; }',
+    '}',
+  ].join('\n')
+  const extract = async (files: Record<string, string>) =>
+    collectTypeScript(await fixture(t, {'widget.ts': widget, ...files}, 'typescript-public-api'))
+  const valueNamed = await extract({'index.ts': `export { Widget, WidgetOptions } from './widget.js';`})
+  const valueStar = await extract({'index.ts': `export * from './widget.js';`})
+  // Value re-exports keep runtime construction and static members.
+  for (const state of [valueNamed, valueStar]) {
+    const cls = state.entities.find(node => node.label === 'Widget')
+    assert.ok(cls)
+    assert.equal(cls.kind, 'export')
+    assert.equal(stringData(cls, 'signature'), 'class Widget')
+    assert.deepEqual(cls.data?.contract, {
+      declaration: 'class',
+      term: 'class',
+      visibility: 'public',
+      native: {nominalBrand: true},
+    })
+    assert.ok(state.entities.some(node => node.id.endsWith(':Widget:constructor')))
+    assert.ok(state.entities.some(node => node.id.endsWith(':Widget:static:create')))
+    assert.ok(state.entities.some(node => node.id.endsWith(':Widget:instance:id')))
+    assert.ok(state.entities.some(node => node.id.endsWith(':Widget:instance:render')))
+  }
+  const typeOnlyForms: Record<string, Record<string, string>> = {
+    'export type { Widget }': {'index.ts': `export type { Widget, WidgetOptions } from './widget.js';`},
+    'export { type Widget }': {'index.ts': `export { type Widget, type WidgetOptions } from './widget.js';`},
+    'export type *': {'index.ts': `export type * from './widget.js';`},
+    'chained export type *': {
+      'mid.ts': `export type * from './widget.js';`,
+      'index.ts': `export * from './mid.js';`,
+    },
+    'chained export type named': {
+      'mid.ts': `export type { Widget, WidgetOptions } from './widget.js';`,
+      'index.ts': `export { Widget, WidgetOptions } from './mid.js';`,
+    },
+    'import type then export': {
+      'index.ts': `import type { Widget, WidgetOptions } from './widget.js'; export { Widget, WidgetOptions };`,
+    },
+  }
+  const valueOptions = valueNamed.entities.find(node => node.label === 'WidgetOptions')
+  for (const [label, files] of Object.entries(typeOnlyForms)) {
+    const state = await extract(files)
+    const cls = state.entities.find(node => node.label === 'Widget')
+    assert.ok(cls, `${label}: Widget should exist`)
+    assert.equal(cls.kind, 'type', `${label}: Widget should be a type entity`)
+    assert.equal(stringData(cls, 'signature'), 'type class Widget', `${label}: signature`)
+    assert.deepEqual(
+      cls.data?.contract,
+      {declaration: 'class', term: 'type-only class', visibility: 'public', native: {nominalBrand: true}},
+      `${label}: contract`,
+    )
+    assert.ok(!state.entities.some(node => node.id.endsWith(':Widget:constructor')), `${label}: constructor omitted`)
+    assert.ok(!state.entities.some(node => node.id.endsWith(':Widget:static:create')), `${label}: static omitted`)
+    assert.ok(
+      state.entities.some(node => node.id.endsWith(':Widget:instance:id')),
+      `${label}: instance property kept`,
+    )
+    assert.ok(
+      state.entities.some(node => node.id.endsWith(':Widget:instance:render')),
+      `${label}: instance method kept`,
+    )
+    // A pure interface is unchanged by export type.
+    const options = state.entities.find(node => node.label === 'WidgetOptions')
+    assert.deepEqual(options, valueOptions, `${label}: interface unchanged`)
+    // Switching from a value export to a type-only export reports removed runtime members and modified Widget.
+    const comparison = await compareExtractions(valueNamed, state)
+    assert.equal(comparison.changed, true, `${label}: comparison detects change`)
+    const removed = comparison.changes
+      .filter(change => change.collection === 'entities' && change.status === 'removed')
+      .flatMap(change => change.before)
+    assert.ok(
+      removed.some(entityId => entityId.endsWith(':Widget:constructor')),
+      `${label}: constructor removed`,
+    )
+    assert.ok(
+      removed.some(entityId => entityId.endsWith(':Widget:static:create')),
+      `${label}: static create removed`,
+    )
+    assert.ok(modifiedLabels(comparison, state).has('Widget'), `${label}: Widget modified`)
+  }
+})

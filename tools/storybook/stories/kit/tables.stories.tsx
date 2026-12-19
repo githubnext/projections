@@ -1,6 +1,6 @@
 import type {Meta, StoryObj} from '@storybook/react-vite'
 import type {TableRow} from '@githubnext/projections-renderer-kit'
-import {DataTable, Group, ValueList, type DataTableColumn} from '@githubnext/projections-renderer-kit/react'
+import {DataTable, Group, Stack, ValueList, type DataTableColumn} from '@githubnext/projections-renderer-kit/react'
 import {KitPanels, type KitView} from '../../src/kit-panels.js'
 
 /**
@@ -8,7 +8,8 @@ import {KitPanels, type KitView} from '../../src/kit-panels.js'
  * side by side: a column of value lists that wraps within the width the table has to spare (`wrap`), so the columns
  * after it stay in view; rows in groups (`group`), each group's heading once above its rows; and each row's status as
  * an icon at the end of its heading (`statusPlacement="heading"`) in place of the Change column; and peer columns that
- * share one width (`width: 'equal'`), centred, one tinted and one after a divider.
+ * share one width (`width: 'equal'`), centred, one tinted and one after a divider; and a tinted last column set apart by
+ * a divider, at the frame's right edge, which keeps that edge beside every row, in a group and bare.
  */
 const meta = {
   title: 'Renderer kit/Tables',
@@ -271,6 +272,45 @@ export const ColumnLayout: Story = {
           />
         </Group>
       )}
+    />
+  ),
+}
+
+/** The canary set apart at the table's end: tinted and after a divider, so its cells draw the frame's right edge. */
+const endColumns: DataTableColumn<Deployment>[] = [
+  ...deploymentColumns.slice(0, -1).map(({divider: _divider, ...column}) => column),
+  {id: 'canary', label: 'Canary', value: row => row.canary, font: 'code', width: 'equal', align: 'center', tint: true, divider: true},
+]
+
+export const TintedLastColumn: Story = {
+  name: "A tinted last column at the frame's right edge, in a group and bare",
+  render: () => (
+    <KitPanels
+      views={views}
+      render={view => {
+        const table = (
+          <DataTable
+            label="Deployments"
+            columns={endColumns}
+            rows={
+              view === 'diff' ? deploymentRows : deploymentRows.filter(row => (view === 'before' ? row.before : row.after) !== undefined)
+            }
+            comparing
+            statusPlacement="heading"
+            changesFirst
+            diff={view === 'diff'}
+            progress={progressOf[view]}
+            emphasis={() => 1}
+            onSelect={() => undefined}
+          />
+        )
+        return (
+          <Stack gap={4}>
+            <Group title="Deployments">{table}</Group>
+            {table}
+          </Stack>
+        )
+      }}
     />
   ),
 }

@@ -334,16 +334,20 @@ function heldTool(error) {
   }
 }
 // src/extractor/stage-failure.ts
-/** The errors a pipeline raised for a stage that failed. */
-const raised = /* @__PURE__ */ new WeakSet()
+/** The errors a pipeline raised for a stage that failed, each with the words it raised it with. */
+const raised = /* @__PURE__ */ new WeakMap()
 /** The error a pipeline raises when the stage `name` fails with `cause`. */
 function stageFailure(name, cause) {
-  const failure = new Error(`Stage ${JSON.stringify(name)} failed`, {cause})
-  raised.add(failure)
+  const words = `Stage ${JSON.stringify(name)} failed`
+  const failure = new Error(words, {cause})
+  raised.set(failure, words)
   return failure
 }
-/** Whether `value` is an error a pipeline raised for a stage that failed. */
-const isStageFailure = value => typeof value === 'object' && value !== null && raised.has(value)
+/**
+ * The words a pipeline raised `value` with, for a stage that failed, whatever its `message` says since: undefined for
+ * any other value.
+ */
+const stageWords = value => (typeof value === 'object' && value !== null ? raised.get(value) : void 0)
 // src/extractor/failure.ts
 /**
  * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
@@ -394,7 +398,7 @@ function ownWords(message, cause) {
  * as the Rust SDK joins an error's chain, cut as `bounded` cuts it; the shared words when they say nothing. A message
  * that repeats its cause's after `: ` says only its own words. An error that holds a failed child process, or may
  * (`heldTool`), says only the SDK's own words, since any other message could repeat what the process was given or
- * wrote: which stage failed (`isStageFailure`), then the process's program and how it ended (`toolFailure`).
+ * wrote: which stage failed (`stageWords`), then the process's program and how it ended (`toolFailure`).
  */
 function failureSummary(error) {
   const held = heldTool(error)
@@ -414,7 +418,7 @@ function failureSummary(error) {
     }
     const cause = causeOf(at)
     if (!guarded) add(ownWords(messageOf(at).trim(), cause))
-    else if (isStageFailure(at)) add(messageOf(at).trim())
+    else add(stageWords(at) ?? '')
     at = cause
   }
   if (!named && held.tool !== void 0) add(toolFailure(held.tool) ?? '')

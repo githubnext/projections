@@ -47,8 +47,8 @@ impl Dotnet {
     /// The configured `dotnet` with a private CLI home under `scratch` (unless
     /// the definition grants `DOTNET_CLI_HOME`), no telemetry, logo, node reuse
     /// or first-run changes to the machine ([`FIRST_RUN`]), the `DOTNET_ROOT` of
-    /// an absolute executable, and a NuGet scratch folder shared by the user's
-    /// extractions ([`nuget_scratch`]).
+    /// an absolute executable. [`Dotnet::use_packages`] gives restores NuGet's
+    /// scratch folder.
     pub fn new(cx: &Context, scratch: &Path) -> Result<Self> {
         let executable = Self::executable(cx)?;
         let mut env = BTreeMap::from([
@@ -84,29 +84,43 @@ impl Dotnet {
                 Path::new(&executable).parent().unwrap().to_string_lossy().into_owned(),
             );
         }
-        if let Some(scratch) = nuget_scratch(cx) {
-            env.insert("NUGET_SCRATCH".into(), scratch.to_string_lossy().into_owned());
-        }
         Ok(Self { executable, env, granted })
     }
 
     /// Restores of the project in `directory` use the granted `NUGET_PACKAGES`,
-    /// else the folder [`packages`] chooses, and share NuGet's locks with every
-    /// other extraction using it ([`nuget_scratch`]).
+    /// else the folder [`packages`] chooses, with an HTTP cache of its own
+    /// ([`HTTP_CACHE`]), and share NuGet's locks for both with every other
+    /// extraction using that folder ([`SCRATCH`]).
     pub fn use_packages(&mut self, cx: &Context, directory: &Path, scratch: &Path) -> Result<()> {
-        let packages = match self.granted.get("NUGET_PACKAGES") {
-            Some(packages) => Some(PathBuf::from(packages)),
+        // Each project chooses its own folders: an earlier project's NUGET_PACKAGES would hide this one's nuget.config
+        // from the probe, and its scratch folder would lock another folder. A granted variable is the definition's,
+        // never in this environment.
+        for derived in ["NUGET_PACKAGES", "NUGET_SCRATCH", "NUGET_HTTP_CACHE_PATH"] {
+            self.env.remove(derived);
+        }
+        let (packages, set) = match self.granted.get("NUGET_PACKAGES").filter(|packages| !packages.is_empty()) {
+            Some(packages) => (PathBuf::from(packages), true),
             None => packages(cx, directory, &self.executable, &self.env, scratch)?,
         };
-        if let Some(packages) = packages {
-            // Without a home for the shared scratch folder, an explicit packages folder, which other extractions may
-            // share, keeps it, so they still see each other's locks. A private one has nothing to share.
-            if !self.env.contains_key("NUGET_SCRATCH") && !scratch_granted(cx) && !packages.starts_with(scratch) {
-                self.env.insert(
-                    "NUGET_SCRATCH".into(),
-                    packages.join(".projections-scratch").to_string_lossy().into_owned(),
-                );
-            }
+        // A folder this extraction can't write, such as one in a read-only cache prepared beforehand, can't hold the lock
+        // files NuGet writes even to read it, or an HTTP cache: NuGet keeps its own default for it then. In a packages
+        // folder that doesn't exist yet NuGet makes them. Only a folder extraction chooses, not one the definition
+        // grants, is tried.
+        let private = packages.starts_with(scratch);
+        let usable = |folder: &Path| private || !packages.is_dir() || can_write(folder);
+        let (locks, http_cache) = (packages.join(SCRATCH), packages.join(HTTP_CACHE));
+        // NuGet's locks for a packages folder are in the scratch folder inside it, whoever restores into it, the .NET
+        // SDK's extractors too. A private folder has nothing to share; a granted NUGET_SCRATCH applies as it is.
+        if !granted(cx, "NUGET_SCRATCH") && !private && usable(&locks) {
+            self.env.insert("NUGET_SCRATCH".into(), locks.to_string_lossy().into_owned());
+        }
+        // NuGet's HTTP cache, which those locks cover too, goes with the packages folder: by default it is the user's
+        // own on Windows, which extractions restoring into other folders, under other locks, would share.
+        if !granted(cx, "NUGET_HTTP_CACHE_PATH") && usable(&http_cache) {
+            self.env
+                .insert("NUGET_HTTP_CACHE_PATH".into(), http_cache.to_string_lossy().into_owned());
+        }
+        if set {
             self.env.insert("NUGET_PACKAGES".into(), packages.to_string_lossy().into_owned());
         }
         Ok(())
@@ -138,19 +152,22 @@ impl Dotnet {
 /// builds do: `NUGET_PACKAGES`, else `.nuget/packages` under the NuGet home
 /// (`DOTNET_CLI_HOME`, else `HOME`/`USERPROFILE`). A project's `RestorePackagesPath`
 /// still overrides any of these. Without any home, restores use a private folder.
-fn packages(cx: &Context, directory: &Path, executable: &str, env: &BTreeMap<String, String>, scratch: &Path) -> Result<Option<PathBuf>> {
+fn packages(cx: &Context, directory: &Path, executable: &str, env: &BTreeMap<String, String>, scratch: &Path) -> Result<(PathBuf, bool)> {
     let user = cx.environment(&["NUGET_PACKAGES".into()]);
     // NuGet itself lets NUGET_PACKAGES override configuration.
     if let Some(packages) = user.get("NUGET_PACKAGES").filter(|value| !value.is_empty()) {
-        return Ok(Some(PathBuf::from(packages)));
+        return Ok((PathBuf::from(packages), true));
     }
-    if repository_packages(cx, directory, executable, env)? {
-        return Ok(None);
+    if let Some(configured) = repository_packages(cx, directory, executable, env)? {
+        return Ok((configured, false));
     }
-    Ok(Some(match nuget_home(cx) {
-        Some(home) => home.join("packages"),
-        None => scratch.join("packages"),
-    }))
+    Ok((
+        match nuget_home(cx) {
+            Some(home) => home.join("packages"),
+            None => scratch.join("packages"),
+        },
+        true,
+    ))
 }
 
 /// The user's NuGet home (`.nuget` under `DOTNET_CLI_HOME`, else `HOME` or
@@ -162,32 +179,63 @@ fn nuget_home(cx: &Context) -> Option<PathBuf> {
     Some(Path::new(home).join(".nuget"))
 }
 
-/// NuGet's scratch folder (`NUGET_SCRATCH`) for every extraction this user runs,
-/// unless the definition grants one. NuGet keeps its cross-process locks there
-/// (`lock/`), and they are what make concurrent restores sharing one packages
-/// folder take turns extracting a package. Its default is under the temporary
-/// directory (or, on Linux, the NuGet home under `DOTNET_CLI_HOME`), both private
-/// to each extraction, so parallel extractions (a sweep's) would never see each
-/// other's locks and would delete each other's half-extracted packages. Without a
-/// home, [`Dotnet::use_packages`] puts it in an explicit packages folder.
-fn nuget_scratch(cx: &Context) -> Option<PathBuf> {
-    if scratch_granted(cx) {
-        return None;
+/// NuGet's scratch folder (`NUGET_SCRATCH`) for restores into a packages folder,
+/// inside it, unless the definition grants one. NuGet keeps its cross-process
+/// locks there (`lock/`), and they are what make concurrent restores sharing one
+/// packages folder take turns extracting a package. Its default is under the
+/// temporary directory (or, on Linux, the NuGet home under `DOTNET_CLI_HOME`),
+/// both private to each extraction, so parallel extractions (a sweep's) would
+/// never see each other's locks and would delete each other's half-extracted
+/// packages. Keyed by the folder alone, every extraction using it, with a home
+/// or without, in Rust or in the .NET SDK, takes the same locks. No package ID
+/// can name it.
+pub(crate) const SCRATCH: &str = ".projections-scratch";
+
+/// NuGet's HTTP cache (`NUGET_HTTP_CACHE_PATH`) for restores into a packages
+/// folder, inside it, unless the definition grants one: the lock folder
+/// ([`SCRATCH`]) is the packages folder's, so the HTTP cache its locks cover is
+/// too. No package ID can name it.
+pub(crate) const HTTP_CACHE: &str = ".projections-http-cache";
+
+/// Whether this extraction can write in the folder `path`, making it if it must: a file it makes there and removes at
+/// once says so, since a folder an earlier extraction made can be on what is now a read-only mount.
+fn can_write(path: &Path) -> bool {
+    static PROBES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    if std::fs::create_dir_all(path).is_err() {
+        return false;
     }
-    Some(nuget_home(cx)?.join("projections-scratch"))
+    // Another process's probe can have the same name (one in another container, with the same process ID): another name
+    // is tried then, since a name taken says nothing about writing.
+    for _ in 0..MAX_WRITE_PROBES {
+        let probe = path.join(format!(
+            "{WRITE_PROBE}{}-{}",
+            std::process::id(),
+            PROBES.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
+        match std::fs::File::create_new(&probe) {
+            Ok(_) => return std::fs::remove_file(&probe).is_ok(),
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
+            Err(_) => return false,
+        }
+    }
+    false
 }
 
-/// Whether the definition grants a `NUGET_SCRATCH`, which then applies as it is.
-fn scratch_granted(cx: &Context) -> bool {
-    cx.environment(&["NUGET_SCRATCH".into()])
-        .get("NUGET_SCRATCH")
-        .is_some_and(|value| !value.is_empty())
+/// How many names [`can_write`] tries before it takes a folder whose every name is taken as one it can't write.
+const MAX_WRITE_PROBES: usize = 16;
+
+/// The start of the name of the file [`can_write`] makes and removes.
+const WRITE_PROBE: &str = ".projections-write-probe-";
+
+/// Whether the definition grants the variable `name`, which then applies as it is.
+fn granted(cx: &Context, name: &str) -> bool {
+    cx.environment(&[name.into()]).get(name).is_some_and(|value| !value.is_empty())
 }
 
 /// Asks NuGet, from the project directory and without user-level configuration,
-/// whether the repository's configuration sets `globalPackagesFolder`; NuGet applies
-/// its own rules for `nuget.config` discovery, `<clear />` and relative paths.
-fn repository_packages(cx: &Context, directory: &Path, executable: &str, env: &BTreeMap<String, String>) -> Result<bool> {
+/// which `globalPackagesFolder` the repository's configuration sets, if any; NuGet
+/// applies its own rules for `nuget.config` discovery, `<clear />` and relative paths.
+fn repository_packages(cx: &Context, directory: &Path, executable: &str, env: &BTreeMap<String, String>) -> Result<Option<PathBuf>> {
     let output = execute(
         cx,
         directory,
@@ -203,15 +251,20 @@ fn repository_packages(cx: &Context, directory: &Path, executable: &str, env: &B
         true,
     )
     .map_err(|error| sdk_not_found(unavailable(error, executable)))?;
-    let folder = output
-        .lines()
-        .find_map(|line| line.trim().strip_prefix("global-packages:"))
-        .map(|folder| PathBuf::from(folder.trim().trim_end_matches(['/', '\\'])))
-        .context("`dotnet nuget locals global-packages --list` did not report a folder")?;
+    let folder = reported_folder(&output).context("`dotnet nuget locals global-packages --list` did not report a folder")?;
     let home = env
         .get("DOTNET_CLI_HOME")
         .context("DOTNET_CLI_HOME is always set for .NET extraction")?;
-    Ok(folder != Path::new(home).join(".nuget").join("packages"))
+    Ok((folder != Path::new(home).join(".nuget").join("packages")).then_some(folder))
+}
+
+/// The global packages folder `dotnet nuget locals global-packages --list` reports in `output`, as it reports it: a
+/// root such as `/` or `D:\\` keeps its separator, so the folders inside it stay inside it.
+pub(crate) fn reported_folder(output: &str) -> Option<PathBuf> {
+    output
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("global-packages:"))
+        .map(|folder| PathBuf::from(folder.trim()))
 }
 
 /// Leads a failure of `dotnet` to find the SDK the repository selects (its

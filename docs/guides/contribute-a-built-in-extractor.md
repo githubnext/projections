@@ -133,7 +133,7 @@ contract:
 Teams customize a built-in with the first of these that can say what they mean.
 [Built-ins from public parts](../design/built-ins-from-public-parts.md) is the
 rule, and the
-[extractor SDKs proposal](../design/proposals/extractor-sdks.md#conventions-in-three-tiers)
+[extractor SDKs proposal](../design/proposals/extractor-sdks.md#conventions-options-then-code)
 plans the tiers in full:
 
 <!-- prettier-ignore -->

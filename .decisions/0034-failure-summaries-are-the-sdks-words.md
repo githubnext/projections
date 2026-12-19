@@ -35,19 +35,24 @@ links:
 
 ## Decision
 
-When an extractor fails with an error it didn't report itself, the SDK's failure
-summary is only words the SDK chose: for a failed tool, the program (named only
-by the SDK's own tool runner, else `A command`) and how it ended; which of the
-SDK's pipeline stages failed; otherwise that the extractor failed, with the
-error's type where the language has one. Never an error's message. An extractor
-that wants its own words in the summary reports its failure with `fail`, and any
-extractor can opt into sharing its errors' messages instead, through a public
-option in every SDK (Rust's `Summaries::Messages`, Go's `SummariesMessages`,
-.NET's `Summaries.Messages`, TypeScript's `setSummaries('messages')`, Python's
-`set_summaries("messages")`), taking on keeping tool output and secrets out of
-them; a failed tool still says only the SDK's words. Every summary is followed
-by where the whole error is: in a pull request comment, a job summary or
-annotations, the run's log, linked; locally, the file the CLI wrote it to.
+What reaches a shared summary is explicitly authored for it: the SDK's own
+words, a `fail()` reason, a `purpose`, or messages an extractor opted in to
+share. Nothing else does.
+
+So when an extractor fails with an error it didn't report itself, the SDK's
+failure summary is only words the SDK chose: for a failed tool, the program
+(named only by the SDK's own tool runner, else `A command`) and how it ended;
+which of the SDK's pipeline stages failed; otherwise that the extractor failed,
+with the error's type where the language has one. Never an error's message. An
+extractor that wants its own words in the summary reports its failure with
+`fail`. Or it opts in, through a public option in every SDK (Rust's
+`Summaries::Messages`, Go's `SummariesMessages`, .NET's `Summaries.Messages`,
+TypeScript's `setSummaries('messages')`, Python's `set_summaries("messages")`),
+which designates its errors' messages for output: its author keeps tool output
+and secrets out of them, and a failed tool still says only the SDK's words.
+Every summary is followed by where the whole error is: in a pull request
+comment, a job summary or annotations, the run's log, linked; locally, the file
+the CLI wrote it to.
 
 ## Why
 

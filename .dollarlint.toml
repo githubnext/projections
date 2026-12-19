@@ -65,7 +65,7 @@ exclude = [
   "packages/cli/templates/renderer/renderer.json",
   # Prisma 8 contracts, as Prisma 8.0.0-rc.28 emitted them for @githubnext/projections-prisma's tests: Prisma's own format, which
   # the extension's `parseContract` reads; Prisma publishes no JSON Schema for it.
-  "packages/extensions/prisma/test/fixtures/**/contract.json",
+  "packages/extractors/prisma-typescript/test/fixtures/**/contract.json",
   # effect-di helper output goldens: their test-only status/stdout envelope has no published schema, and the tests
   # verify each complete helper result byte for byte.
   "packages/extractors/typescript-support/test/fixtures/effect-output/*.json",
@@ -241,7 +241,7 @@ file = "examples/polyglot/.projections/*/projection.json"
 schema = "https://schemas.projections.githubnext.com/definition/v0.json"
 
 [[schemas.associations]]
-file = "examples/extensions/*/.github/projections/*/projection.json"
+file = "examples/extractors/*/.github/projections/*/projection.json"
 schema = "https://schemas.projections.githubnext.com/definition/v0.json"
 
 # A saved comparison, as `projections compare --output` writes it: the Mermaid example's fixture.

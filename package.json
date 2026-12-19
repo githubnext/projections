@@ -11,7 +11,7 @@
     "packages/extractors/typescript-support",
     "packages/renderers/*",
     "packages/sdk",
-    "packages/extensions/prisma",
+    "packages/extractors/prisma-typescript",
     "packages/host/core",
     "packages/host/vscode-ui",
     "tools/storybook",

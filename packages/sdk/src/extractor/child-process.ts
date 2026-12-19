@@ -17,73 +17,101 @@ function programOf(commandLine: string): string | undefined {
   return undefined
 }
 
+/** What reading a property gives when its getter throws. */
+const UNREADABLE = Symbol('unreadable')
+
+/** `value`'s property `key`, or `UNREADABLE` when reading it throws. */
+function property(value: object, key: string): unknown {
+  try {
+    return (value as Record<string, unknown>)[key]
+  } catch {
+    return UNREADABLE
+  }
+}
+
+/** Whether `value` is an error; not, for one that can't be asked, such as a revoked proxy. */
+function errorLike(value: unknown): value is Error {
+  try {
+    return isError(value)
+  } catch {
+    return false
+  }
+}
+
 /**
  * What a child process that failed (`execFileSync`, `execSync`, `spawnSync`'s or `execFile`'s error) says: its program
  * and how it ended, as the Rust SDK's `Failure` says, never its command line or what it wrote. Those can hold a token,
- * and the summary is shared beyond the run's log, which keeps the whole error. Undefined for any other value.
+ * and the summary is shared beyond the run's log, which keeps the whole error. One whose shape can't be read whole is
+ * taken for one, and says what can be read of it. Undefined for any other value.
  */
 export function toolFailure(thrown: unknown): string | undefined {
+  if (!errorLike(thrown)) return undefined
+  const [output, pid, status, cmd, spawnargs, path, code, signal] = [
+    'output',
+    'pid',
+    'status',
+    'cmd',
+    'spawnargs',
+    'path',
+    'code',
+    'signal',
+  ].map(key => property(thrown, key))
+  const unreadable = [output, pid, status, cmd, spawnargs].includes(UNREADABLE)
+  // A synchronous call's error has the process's output and ID; an asynchronous one's has its command line.
+  const synchronous = Array.isArray(output) && pid !== undefined && status !== undefined
+  if (!unreadable && !synchronous && typeof cmd !== 'string' && !Array.isArray(spawnargs)) return undefined
+  const named = programNamed(thrown, path, spawnargs, cmd) ?? 'A command'
+  const ended = typeof status === 'number' ? status : code
+  if (typeof ended === 'number') return `${named} exited with exit code ${ended}`
+  if (typeof signal === 'string') return `${named} was stopped by ${signal}`
+  return `${named} failed`
+}
+
+/** The program a failed child process ran, as far as its error says it safely. */
+function programNamed(failed: Error, path: unknown, spawnargs: unknown, cmd: unknown): string | undefined {
   try {
-    if (!isError(thrown)) return undefined
-    const failed = thrown as Error & {
-      output?: unknown
-      pid?: unknown
-      cmd?: unknown
-      spawnargs?: unknown
-      path?: unknown
-      status?: unknown
-      code?: unknown
-      signal?: unknown
-    }
-    // A synchronous call's error has the process's output and ID; an asynchronous one's has its command line.
-    const synchronous = Array.isArray(failed.output) && 'pid' in failed && 'status' in failed
-    if (!synchronous && typeof failed.cmd !== 'string' && !Array.isArray(failed.spawnargs)) return undefined
     const message = errorMessage(failed)
-    const programs = [failed.path, Array.isArray(failed.spawnargs) ? failed.spawnargs[0] : undefined].map(program =>
+    const programs = [path, Array.isArray(spawnargs) ? spawnargs[0] : undefined].map(program =>
       typeof program === 'string' ? program.trim() : undefined,
     )
     const commandLines = [
-      typeof failed.cmd === 'string' ? failed.cmd : undefined,
+      typeof cmd === 'string' ? cmd : undefined,
       message.startsWith(COMMAND_FAILED) ? message.slice(COMMAND_FAILED.length).split('\n')[0] : undefined,
     ].map(commandLine => (commandLine === undefined ? undefined : programOf(commandLine)))
-    const named = [...programs, ...commandLines].find(name => name !== undefined && name.length > 0) ?? 'A command'
-    const status = typeof failed.status === 'number' ? failed.status : failed.code
-    if (typeof status === 'number') return `${named} exited with exit code ${status}`
-    if (typeof failed.signal === 'string') return `${named} was stopped by ${failed.signal}`
-    return `${named} failed`
+    return [...programs, ...commandLines].find(name => name !== undefined && name.length > 0)
   } catch {
     return undefined
   }
 }
 
 /**
- * The errors an error holds: an `AggregateError`'s `errors`, then its `cause`; none when they can't be read, which
- * nothing can find behind.
- */
-function heldBy(thrown: unknown): unknown[] {
-  try {
-    if (!isError(thrown)) return []
-    const errors: unknown = (thrown as {errors?: unknown}).errors
-    return [...(Array.isArray(errors) ? errors : []), ...(thrown.cause === undefined ? [] : [thrown.cause])]
-  } catch {
-    return []
-  }
-}
-
-/**
  * The first failed child process `error` holds, through causes and an `AggregateError`'s errors, and whether the search
- * finished within `MAX_FAILURE_ERRORS` errors: past that, one may be held unseen.
+ * finished: one may be held unseen past `MAX_FAILURE_ERRORS` errors, or behind an `errors` or `cause` that can't be read.
  */
 export function heldTool(error: unknown): {tool: unknown; complete: boolean} {
+  const unfinished = {tool: undefined, complete: false}
   const seen = new Set<unknown>()
   const pending: unknown[] = [error]
+  const queue = (held: unknown) => {
+    if (seen.size + pending.length >= MAX_FAILURE_ERRORS) return false
+    pending.push(held)
+    return true
+  }
   while (pending.length > 0) {
     const at = pending.shift()
     if (at === undefined || at === null || seen.has(at)) continue
     seen.add(at)
-    if (seen.size > MAX_FAILURE_ERRORS) return {tool: undefined, complete: false}
     if (toolFailure(at) !== undefined) return {tool: at, complete: true}
-    pending.push(...heldBy(at))
+    if (!errorLike(at)) continue
+    const errors = property(at, 'errors')
+    const cause = property(at, 'cause')
+    if (errors === UNREADABLE || cause === UNREADABLE) return unfinished
+    try {
+      for (const held of Array.isArray(errors) ? errors : []) if (!queue(held)) return unfinished
+    } catch {
+      return unfinished
+    }
+    if (cause !== undefined && !queue(cause)) return unfinished
   }
   return {tool: undefined, complete: true}
 }

@@ -330,7 +330,8 @@ test('an error whose message or cause getter throws still has a summary', () => 
       throw new Error('no cause')
     },
   })
-  assert.equal(failureSummary(guarded), 'The schema has no tables')
+  // A cause that can't be read could hide a failed child process: only the shared words are safe.
+  assert.equal(failureSummary(guarded), 'The extractor failed')
   const silent = new Error('replaced')
   Object.defineProperty(silent, 'message', {
     get() {
@@ -399,6 +400,43 @@ test("a stage's failure says only which stage failed, whatever its message says 
   assert.ok(failed)
   failed.message += `: ${String((thrown as {stderr: unknown}).stderr).trim()}`
   assert.equal(failureSummary(failed), `Stage "example/fetch" failed: ${process.execPath} exited with exit code 3`)
+})
+
+test('a failed child process whose details or holder cannot be read still keeps what it wrote out', () => {
+  let thrown: Error & {stderr: unknown} = new Error('unset') as Error & {stderr: unknown}
+  try {
+    execFileSync(process.execPath, ['-e', 'console.error("Authorization: Bearer s3cr3t"); process.exit(3)'], {stdio: 'pipe'})
+  } catch (error) {
+    thrown = error as typeof thrown
+  }
+  const said = String(thrown.stderr).trim()
+  Object.defineProperty(thrown, 'spawnargs', {
+    get() {
+      throw new Error('unreadable')
+    },
+  })
+  assert.equal(failureSummary(new Error(`Cannot fetch: ${said}`, {cause: thrown})), `${process.execPath} exited with exit code 3`)
+  const hiding = new AggregateError([], `Cannot fetch: ${said}`, {cause: thrown})
+  Object.defineProperty(hiding, 'errors', {
+    get() {
+      throw new Error('unreadable')
+    },
+  })
+  // Its own words are left out, whatever its errors hold; its readable cause names the process.
+  assert.equal(failureSummary(hiding), `${process.execPath} exited with exit code 3`)
+  // Errors that can't be read could hold one: its own words are left out.
+  const unread = new AggregateError([], `Cannot fetch: ${said}`)
+  Object.defineProperty(unread, 'errors', {
+    get() {
+      throw new Error('unreadable')
+    },
+  })
+  assert.equal(failureSummary(unread), 'The extractor failed')
+  const many = new AggregateError(
+    Array.from({length: 500_000}, () => new Error('')),
+    `Cannot fetch: ${said}`,
+  )
+  assert.equal(failureSummary(many), 'The extractor failed')
 })
 
 test('a failed shell command is named by its program, never by the variables it sets or the syntax around it', () => {

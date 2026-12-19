@@ -1,2 +1,2 @@
-The project's Gradle build failed. inputs.project must be the Spring Boot application's project, which applies the java plugin: Extractor tool gradle failed: gradle exited with exit status: 1: Task 'projectionsClasspath' not found in root project 'app'.
+The project's Gradle build failed. inputs.project must be the Spring Boot application's project, which applies the java plugin: Extractor tool gradle failed: Building the application and reading its runtime classpath failed: gradle exited with exit status: 1: Task 'projectionsClasspath' not found in root project 'app'.
 

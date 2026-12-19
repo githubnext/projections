@@ -32,7 +32,15 @@ pub(crate) struct Cargo<'a> {
 
 impl Cargo<'_> {
     pub(crate) fn run(&self, argv: Vec<String>) -> Result<String> {
-        execute(self.cx, self.root, argv, None, self.overrides.clone(), true)
+        execute(
+            self.cx,
+            self.root,
+            argv,
+            None,
+            self.overrides.clone(),
+            true,
+            Some("Documenting the crate's public API"),
+        )
     }
 
     /// `cargo rustdoc` for `package`'s library, with `selection`'s feature flags.

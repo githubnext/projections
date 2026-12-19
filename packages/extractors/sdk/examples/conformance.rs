@@ -267,7 +267,7 @@ fn tool_error(cx: &Context, tool: &Value) -> Result<anyhow::Error> {
             tool["shell"].as_str().context("a tool has a command or a shell")?.into(),
         ],
     };
-    match cx.run(Path::new("."), &argv, None, &BTreeMap::new()) {
+    match cx.run(Path::new("."), &argv, None, &BTreeMap::new(), tool["purpose"].as_str()) {
         Ok(_) => bail!("the tool {tool} succeeded"),
         Err(error) => Ok(error),
     }

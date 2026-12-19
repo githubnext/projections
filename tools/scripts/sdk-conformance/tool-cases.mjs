@@ -32,5 +32,9 @@ export function keptSecrets(testCase, answer) {
   const program = basename(testCase.tools[0].ran, RAN_SUFFIX)
   if (testCase.named && !summary.includes(program)) return `expected the summary to name ${program}, got ${JSON.stringify(summary)}`
   if (testCase.unnamed && summary.includes(program)) return `expected the summary not to name ${program}, got ${JSON.stringify(summary)}`
+  // What the extractor was doing, in its author's words, leads.
+  const lead = `${testCase.purposed} failed: `
+  if (testCase.purposed !== undefined && !summary.startsWith(lead))
+    return `expected the summary to start ${JSON.stringify(lead)}, got ${JSON.stringify(summary)}`
   return undefined
 }

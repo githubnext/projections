@@ -177,11 +177,16 @@ impl Failed {
             return failed.clone();
         }
         let causes: Vec<_> = error.chain().collect();
-        let mut parts: Vec<String> = vec![];
+        // What the extractor was doing, as its author said, leads; it is said once, there.
+        let purpose = causes.iter().find_map(|cause| cause.downcast_ref::<Purposed>());
+        let mut parts: Vec<String> = purpose.map(ToString::to_string).into_iter().collect();
         match causes.iter().find_map(|cause| cause.downcast_ref::<crate::Failure>()) {
             Some(failure) => parts.push(failure.message.clone()),
             None => {
                 for (index, cause) in causes.iter().enumerate() {
+                    if cause.is::<Purposed>() {
+                        continue;
+                    }
                     let part = own_words(cause.to_string(), causes.get(index + 1).map(ToString::to_string));
                     if !part.is_empty() && !parts.contains(&part) {
                         parts.push(part);
@@ -310,6 +315,38 @@ pub(crate) fn reported_by_tool(cx: &crate::Context, error: anyhow::Error) -> any
     failed.into()
 }
 
+/// A tool's `error`, behind what the extractor was doing when it failed, `purpose`, in its author's words: one line, its
+/// whitespace runs made single spaces, said as `{purpose} failed` before the SDK's own words for the tool. A purpose
+/// with nothing in it is none.
+#[derive(Debug)]
+pub(crate) struct Purposed {
+    purpose: String,
+    error: anyhow::Error,
+}
+
+impl std::fmt::Display for Purposed {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{} failed", self.purpose)
+    }
+}
+
+impl std::error::Error for Purposed {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(self.error.as_ref())
+    }
+}
+
+/// `error` behind `purpose` ([`Purposed`]); as it is without one.
+pub(crate) fn purposed(purpose: Option<&str>, error: anyhow::Error) -> anyhow::Error {
+    let purpose = purpose
+        .map(|purpose| purpose.split_whitespace().collect::<Vec<_>>().join(" "))
+        .unwrap_or_default();
+    if purpose.is_empty() {
+        return error;
+    }
+    Purposed { purpose, error }.into()
+}
+
 /// `text` without credentials ([`crate::redaction::without_credentials`]), then cut to [`MAX_TEXT_CHARS`] characters
 /// with an ellipsis: removed from the whole of it first, since a cut can keep a URL's password and drop the `@host`
 /// that marks it as one.
@@ -330,6 +367,24 @@ const MAX_REPORT_BYTES: usize = 256 * 1024;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_purpose_leads_a_tool_that_never_started_once() {
+        let missing = anyhow::Error::new(std::io::Error::from(std::io::ErrorKind::NotFound));
+        let error = crate::tool_failure("npm", purposed(Some(" Reading\tthe packages "), missing));
+        let summary = Failed::of(&error).summary;
+        assert!(
+            summary.starts_with("Reading the packages failed: Extractor tool npm failed"),
+            "{summary}"
+        );
+        assert_eq!(summary.matches("Reading the packages").count(), 1, "{summary}");
+    }
+
+    #[test]
+    fn a_purpose_with_nothing_in_it_is_none() {
+        let error = purposed(Some(" \n "), anyhow::anyhow!("npm exited with exit status: 1"));
+        assert_eq!(Failed::of(&error).summary, "npm exited with exit status: 1");
+    }
 
     #[test]
     fn a_failure_reads_as_its_summary_then_its_first_located_error() {

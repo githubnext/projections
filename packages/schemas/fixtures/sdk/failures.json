@@ -1,6 +1,6 @@
 {
   "version": 0,
-  "description": "The failures family of the extractor SDK conformance suite: an extractor, reading a request the runner writes, that reports its `warnings` and then ends: with an error raised as its language raises one (`raise`: its message, then the message of the error it wraps or was caused by, and so on), or with the failure it says (`fail`: a summary and a first error, as the protocol family's). Every error is a failure report on stdout, never a line of stderr the runner must pick: its summary is the error's messages, outermost first, joined with `: ` (the shared `extractorFailed` when they say nothing), and the extractor exits with status 1. The expected value is that report and status. A case that runs `tools` holds every SDK to the contract's rule that a shared summary never repeats what a failed tool was given or wrote (docs/contracts/extractors.md#failures-and-warnings), and to never parsing a command line (.decisions/0033-no-shell-string-parsing.md). Each tool is a program the runner writes, `{tool}` in its `command` (an argument list) or `shell` (a command line `sh` runs, or with `list`, the one element of an argument list a shell runs, where the language has that form), that writes `writes` to stderr and exits with `exit`; with `runner`, the SDK's own tool runner runs it, where it has one. Its error, as the SDK's language raises a failed program's, goes through each of `wrap` in turn: `cause` (an error with these words, caused by it), `repeat` (an error whose message is these words, `: ` and its message, caused by it), `embed` (these words with its message in parentheses, caused by it), `quote` (these words, `: ` and the first 60 characters of what it wrote to stderr as the language holds that, caused by it), `stage` (a stage of the SDK's pipeline with this name, which raises it) and `aggregate` (the language's error holding several, whose message holds each one's: `padding` errors that say nothing, then each tool's error, which the first wrap takes together). The report must be a failure with exit status 1 holding none of `secrets`, whatever words the SDK chose instead; with `named` its summary names the first tool's program (its file name), which only an SDK's own tool runner knows, and with `unnamed` it never does, since a command line is never parsed for one; each tool leaves a file beside it when it runs, and a case whose tools didn't all run fails.",
+  "description": "The failures family of the extractor SDK conformance suite: an extractor, reading a request the runner writes, that reports its `warnings` and then ends: with an error raised as its language raises one (`raise`: its message, then the message of the error it wraps or was caused by, and so on), or with the failure it says (`fail`: a summary and a first error, as the protocol family's). Every error is a failure report on stdout, never a line of stderr the runner must pick: its summary is the error's messages, outermost first, joined with `: ` (the shared `extractorFailed` when they say nothing), and the extractor exits with status 1. The expected value is that report and status. A case that runs `tools` holds every SDK to the contract's rule that a shared summary never repeats what a failed tool was given or wrote (docs/contracts/extractors.md#failures-and-warnings), and to never parsing a command line (.decisions/0033-no-shell-string-parsing.md). Each tool is a program the runner writes, `{tool}` in its `command` (an argument list) or `shell` (a command line `sh` runs, or with `list`, the one element of an argument list a shell runs, where the language has that form), that writes `writes` to stderr and exits with `exit`; with `runner`, the SDK's own tool runner runs it, where it has one, given its `purpose` when it has one (what the extractor was doing, in its author's words). Its error, as the SDK's language raises a failed program's, goes through each of `wrap` in turn: `cause` (an error with these words, caused by it), `repeat` (an error whose message is these words, `: ` and its message, caused by it), `embed` (these words with its message in parentheses, caused by it), `quote` (these words, `: ` and the first 60 characters of what it wrote to stderr as the language holds that, caused by it), `stage` (a stage of the SDK's pipeline with this name, which raises it) and `aggregate` (the language's error holding several, whose message holds each one's: `padding` errors that say nothing, then each tool's error, which the first wrap takes together). The report must be a failure with exit status 1 holding none of `secrets`, whatever words the SDK chose instead; with `named` its summary names the first tool's program (its file name), which only an SDK's own tool runner knows, and with `unnamed` it never does, since a command line is never parsed for one; with `purposed` the summary starts with it and ` failed: `, the purpose said on one line with its whitespace runs made single spaces; each tool leaves a file beside it when it runs, and a case whose tools didn't all run fails.",
   "cases": [
     {
       "id": "an-error",
@@ -175,6 +175,30 @@
       "secrets": [
         "s3cr3t-runner-argument",
         "s3cr3t-runner-written"
+      ],
+      "expected": {
+        "exit": 1
+      }
+    },
+    {
+      "id": "a-failed-tool-the-sdk-ran-leads-with-its-purpose",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-purpose-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-purpose-written",
+          "exit": 3,
+          "runner": true,
+          "purpose": "Reading\n  the   widgets"
+        }
+      ],
+      "named": true,
+      "purposed": "Reading the widgets",
+      "secrets": [
+        "s3cr3t-purpose-argument",
+        "s3cr3t-purpose-written"
       ],
       "expected": {
         "exit": 1

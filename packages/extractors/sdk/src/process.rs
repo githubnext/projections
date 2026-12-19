@@ -469,7 +469,7 @@ mod tests {
         );
         let cx = context(serde_json::json!({"maxOutputBytes": 1000}));
         let argv = ["/bin/sh", "-c", "head -c 2000 /dev/zero"].map(str::to_owned);
-        let error = crate::execute(&cx, std::path::Path::new("/"), argv.to_vec(), None, Default::default(), false).unwrap_err();
+        let error = crate::execute(&cx, std::path::Path::new("/"), argv.to_vec(), None, Default::default(), false, None).unwrap_err();
         let shown = format!("{error:#}");
         // Too much output, not a missing tool.
         assert!(
@@ -498,7 +498,7 @@ mod tests {
             "i=0; while [ $i -lt 2000 ]; do echo 'warning: a long line of build output' >&2; i=$((i+1)); done",
         ]
         .map(str::to_owned);
-        cx.run(std::path::Path::new("/"), &argv, None, &Default::default()).unwrap();
+        cx.run(std::path::Path::new("/"), &argv, None, &Default::default(), None).unwrap();
         cx.diagnose("error: the last line");
         let diagnostics = cx.diagnostics();
         assert!(diagnostics.starts_with(super::OMITTED), "{}", &diagnostics[..80]);

@@ -341,8 +341,9 @@ one names a file. Every SDK's `main` reports every error as a failure, not only
 `fail`'s, by the error's own messages; **behind a failed tool, by the SDK's own
 words** ([0033](../../.decisions/0033-no-shell-string-parsing.md),
 [0034](../../.decisions/0034-failure-summaries-are-the-sdks-words.md)): the
-program only from its own tool runner (else `A command`), how it ended and the
-stage, never what the tool was given or wrote, then where the whole error is.
+`purpose` you gave its tool runner, the program only from that runner (else
+`A command`), how it ended and the stage, never what the tool was given or
+wrote, then where the whole error is.
 
 A warning is something about the revision that doesn't fail the extraction, such
 as errors in files outside what it reads. It is a diagnostic like `first`,

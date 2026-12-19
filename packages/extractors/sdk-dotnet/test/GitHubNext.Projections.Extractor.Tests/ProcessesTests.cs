@@ -57,6 +57,30 @@ public sealed class ProcessesTests
     }
 
     [Fact]
+    public void AToolThatDidNotStartLeadsWithItsPurposeOnce()
+    {
+        var missing = Path.Join(Path.GetTempPath(), "projections-no-such-tool");
+
+        var error = Assert.Throws<ToolNotStartedException>(() => new ToolCommand(missing) { Purpose = " Reading\tthe packages\n" }.Run());
+
+        Assert.Equal("Reading the packages", error.Purpose);
+        var summary = Extractor.Summary(new InvalidOperationException("The stage failed", error));
+        Assert.StartsWith("Reading the packages failed: ", summary, StringComparison.Ordinal);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(summary, "Reading the packages"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" \n ")]
+    public void APurposeWithNothingInItIsNone(string? purpose)
+    {
+        var failed = Assert.Throws<ToolFailedException>(() => new ToolCommand(Shell("exit 3").Tool, Shell("exit 3").Arguments) { Purpose = purpose }.Run());
+
+        Assert.Null(failed.Purpose);
+        Assert.DoesNotContain(" failed: ", Extractor.Summary(failed), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AToolGetsTheBaseEnvironmentAndTheGrantedVariablesAlone()
     {
         var request = Request(trusted: true, """{"environment": ["PROJECTIONS_GRANTED"]}""").WithProcessEnvironment(new Dictionary<string, string>

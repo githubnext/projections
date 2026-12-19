@@ -1,2 +1,2 @@
-Extractor tool <python-path> failed: <python-path> exited with exit status: 1: ValueError: inputs.apps must be a nonempty list of app labels
+Extractor tool <python-path> failed: Loading the project's Django models failed: <python-path> exited with exit status: 1: ValueError: inputs.apps must be a nonempty list of app labels
 

@@ -53,7 +53,15 @@ fn rendered(root: &Path, definition: &Value, cx: &Context) -> Result<Vec<Source>
                 "build".into(),
                 directory.clone(),
             ];
-            let text = execute(cx, root, argv, None, BTreeMap::new(), true)?;
+            let text = execute(
+                cx,
+                root,
+                argv,
+                None,
+                BTreeMap::new(),
+                true,
+                Some("Rendering the kustomization's manifests"),
+            )?;
             sources.push(Source {
                 label: format!("kustomize build {directory}"),
                 text,
@@ -87,7 +95,7 @@ fn helm_template(cx: &Context, root: &Path, helm: &Value, chart: &str, field: &F
             }
         }
     }
-    let text = execute(cx, root, argv, None, BTreeMap::new(), true)?;
+    let text = execute(cx, root, argv, None, BTreeMap::new(), true, Some("Rendering the chart's manifests"))?;
     Ok(Source {
         label: format!("helm template {chart}"),
         text,

@@ -60,6 +60,15 @@ says where to look next.
 - The runner's shared envelope already ends with
   `What the tool said is in the run's log (…).` when the extractor wrote to
   stderr. Locally, the CLI keeps the whole stderr reachable and names where.
+- Every SDK has a tool runner that takes an argument list, never a shell
+  command, under the same trust and environment rules and with bounded output,
+  and an optional `purpose`: what the extractor was doing, in its author's
+  words. The summary leads with it
+  (`Reading the project's packages failed: npm exited with exit status: 1`). It
+  is the author's text, not a tool's, so the author keeps tool output and
+  secrets out of it. Rust (`Context::run`, `execute`, `run`) and .NET
+  (`ToolCommand.Purpose`) take one first; TypeScript, Python and Go gain runners
+  that do.
 
 ## Rejected alternatives
 

@@ -116,7 +116,7 @@ pub fn run_indexer(root: &Path, files: &[String], prefix: &str, definition: &Val
     };
     cx.require_trust()?;
     let links = Links::new(root, &cx.checkout()?, files)?;
-    let ran = execute(cx, &directory, argv, None, BTreeMap::new(), true);
+    let ran = execute(cx, &directory, argv, None, BTreeMap::new(), true, Some("Running the SCIP indexer"));
     drop(links);
     ran?;
     let bytes =

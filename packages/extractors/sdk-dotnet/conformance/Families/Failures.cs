@@ -53,7 +53,7 @@ internal static class FailuresFamily
         throw raised!;
     }
 
-    /// <summary>The exception a failures case's tool ends with, run as an extractor runs one (<see cref="Request.Run(string, IEnumerable{string})"/>).</summary>
+    /// <summary>The exception a failures case's tool ends with, run as an extractor runs one (<see cref="Request.Run(ToolCommand, bool)"/>), for its purpose.</summary>
     private static ToolException ToolError(Request request, JsonNode tool)
     {
         List<string> command = tool["command"] is JsonArray argv
@@ -62,7 +62,7 @@ internal static class FailuresFamily
             : ["sh", "-c", tool["shell"]!.GetValue<string>()];
         try
         {
-            request.Run(command[0], command.Skip(1));
+            request.Run(new ToolCommand(command[0], command.Skip(1)) { Purpose = tool["purpose"]?.GetValue<string>() });
         }
         catch (ToolException failed)
         {

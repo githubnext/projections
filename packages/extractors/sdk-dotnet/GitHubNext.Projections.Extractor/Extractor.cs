@@ -131,7 +131,36 @@ public static class Extractor
             parts.Add(ToolSummary(held));
         }
 
+        // What the extractor was doing, as its author said, leads.
+        if (PurposeIn(error, held) is { } purpose)
+        {
+            parts.Insert(0, string.Create(CultureInfo.InvariantCulture, $"{purpose} failed"));
+        }
+
         return parts.Count == 0 ? Messages.ExtractorFailed : Bounded(WellFormed(string.Join(": ", parts)));
+    }
+
+    /// <summary>
+    /// The <see cref="ToolException.Purpose" /> of the failed tool <paramref name="held" />, else of the first tool error
+    /// in <paramref name="error"/>'s chain of inner exceptions.
+    /// </summary>
+    private static string? PurposeIn(Exception error, ToolFailedException? held)
+    {
+        if (held is not null)
+        {
+            return held.Purpose;
+        }
+
+        var at = error;
+        for (var depth = 0; at is not null && depth < Limits.MaxFailureCauses; depth++, at = at.InnerException)
+        {
+            if (at is ToolException tool)
+            {
+                return tool.Purpose;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

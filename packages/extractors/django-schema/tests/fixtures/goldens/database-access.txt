@@ -1,2 +1,2 @@
-Extractor tool <python-path> failed: <python-path> exited with exit status: 1: RuntimeError: Schema collection forbids database access, including during Django initialization
+Extractor tool <python-path> failed: Loading the project's Django models failed: <python-path> exited with exit status: 1: RuntimeError: Schema collection forbids database access, including during Django initialization
 

@@ -304,7 +304,11 @@ code, so it requires `--trust`, like any custom extractor
 Declare it honestly: `Trust::WhenExecutingTools`, with `requires_trust` true for
 every input combination that runs something. The runner starts those tools
 without a shell, and a tool sees only the environment variables the projection
-definition grants.
+definition grants. Run each through the SDK's runner (`execute`, `run` or
+`Context::run`) with a `purpose` that says what the extractor was doing
+(`Some("Building the project with Maven")`): a failure's summary leads with it.
+It is shared beyond the run's log, so keep it a fixed phrase, never a tool's
+output, a path or anything from the environment.
 
 ### Determinism
 

@@ -139,7 +139,7 @@ public sealed partial class Request
 
         var limit = Math.Min(command.MaxStdout ?? MaxToolOutput, MaxToolOutput);
         var directory = command.WorkingDirectory ?? System.IO.Path.Join(RevisionRoot(), ProjectOfRevision());
-        return ToolRunner.Run(command.Tool, command.Arguments, directory, command.Input(), environment, limit);
+        return command.Purposed(() => ToolRunner.Run(command.Tool, command.Arguments, directory, command.Input(), environment, limit));
     }
 
     /// <summary>Runs <paramref name="tool" /> with <paramref name="arguments" /> as <see cref="Run(ToolCommand, bool)" /> does, after checking trust.</summary>

@@ -30,10 +30,11 @@ return Extractor.Main(request =>
 - `GitHubNext.Projections.Extractor`: the entry point (`Extractor.Main`,
   `Extractor.Fail`); the request, its accessors, the revision's files and the
   subject's anchors; warnings and failures; paths read inside the revision and
-  tools run with bounded output (`Request.ReadText`, `Request.Run`); canonical
-  JSON, generated values and token estimates; pipelines of stages
-  (`Pipeline<TContext>`, `Stage<TContext>`, `Graph`) and
-  [facts](../../../docs/contracts/facts.md).
+  tools run without a shell and with bounded output (`Request.ReadText`,
+  `Request.Run`, with a `ToolCommand.Purpose` a failure's summary leads with:
+  your words, never a tool's output or a secret); canonical JSON, generated
+  values and token estimates; pipelines of stages (`Pipeline<TContext>`,
+  `Stage<TContext>`, `Graph`) and [facts](../../../docs/contracts/facts.md).
 - `GitHubNext.Projections.Extractor.Testing`: the extension conformance harness
   (`Preservation.Compose`).
 

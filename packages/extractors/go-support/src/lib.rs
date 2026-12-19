@@ -120,7 +120,7 @@ pub fn run_program(cx: &Context, package: &str, args: Vec<String>, stdin: Option
                 &modules::sums(root, &directory),
             );
         }
-        return run(cx, root, argv, stdin, BTreeMap::new());
+        return run(cx, root, argv, stdin, BTreeMap::new(), None);
     }
     let helper = cx.helper(HELPER_ASSET, Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("sdk-go"))?;
     ensure!(
@@ -143,6 +143,7 @@ pub fn run_program(cx: &Context, package: &str, args: Vec<String>, stdin: Option
         None,
         env.clone(),
         true,
+        Some("Checking the Go toolchain's version"),
     )
     .context(requirement.clone())?;
     if go_version(&output).is_some_and(|found| found < MINIMUM_GO) {
@@ -212,7 +213,7 @@ const USER_CONFIGURATION: &[&str] = GO_CONFIGURATION.split_at(8).0;
 fn run_go(cx: &Context, helper: &Path, argv: Vec<String>, stdin: Option<&str>, env: BTreeMap<String, String>) -> Result<Value> {
     let environment = build_environment(cx, env)?;
     let output = cx
-        .run(helper, &argv, stdin, &environment)
+        .run(helper, &argv, stdin, &environment, None)
         .map_err(|error| match toolchain_advice(&format!("{error:#}")) {
             Some(advice) => error.context(advice),
             None => tool_failure(&argv[0], error),
@@ -275,7 +276,7 @@ pub(crate) fn user_setting(
     cx.require_trust()?;
     let argv = [executable.to_owned(), "env".into(), name.into()];
     let output = cx
-        .run(helper, &argv, None, &query)
+        .run(helper, &argv, None, &query, Some("Locating the user's Go caches"))
         .map_err(|error| tool_failure(executable, error))?;
     let value = output.stdout.trim();
     Ok((!value.is_empty() && Path::new(value).is_absolute()).then(|| value.to_owned()))

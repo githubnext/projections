@@ -66,7 +66,7 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
     if let Some(only) = only {
         argv.extend(["--only".to_owned(), only.to_owned()]);
     }
-    let output = execute_reporting(cx, cx.root(), argv, Some(&request), BTreeMap::new(), false).map_err(out_of_memory)?;
+    let output = execute_reporting(cx, cx.root(), argv, Some(&request), BTreeMap::new(), false, None).map_err(out_of_memory)?;
     parse_json(&output)
 }
 

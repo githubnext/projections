@@ -968,7 +968,7 @@ fn concurrent_runs_never_share_a_workspace() {
 fn a_killed_runs_extractor_is_stopped_before_its_workspace_is_reused() {
     let repository = Repository::new(INSTALL, false);
     let marks = tempfile::tempdir().unwrap();
-    // The first run's extractor leads a group with a child that beats until stopped; the next says if it's still there.
+    // The first run's extractor leads a group with a child that beats until stopped; the next says if it still beats.
     let script = format!(
         r#"cat > /dev/null
 if [ ! -e "$MARKS/leader" ]; then
@@ -976,7 +976,8 @@ if [ ! -e "$MARKS/leader" ]; then
   echo $$ > "$MARKS/leader"
   wait
 fi
-if kill -0 "$(cat "$MARKS/leader")" 2>/dev/null; then echo alive; else echo gone; fi > "$MARKS/seen"
+before=$(wc -l < "$MARKS/beats"); sleep 0.3; after=$(wc -l < "$MARKS/beats")
+if [ "$before" = "$after" ]; then echo gone; else echo alive; fi > "$MARKS/seen"
 printf '%s' '{EXTRACTION}'"#
     );
     fs::write(
@@ -1018,15 +1019,12 @@ printf '%s' '{EXTRACTION}'"#
     assert_eq!(unsafe { libc::kill(killed.id() as i32, libc::SIGKILL) }, 0);
     killed.wait().unwrap();
     let leader: i32 = fs::read_to_string(marks.path().join("leader")).unwrap().trim().parse().unwrap();
-    let alive = || unsafe { libc::kill(-leader, 0) } == 0;
-    assert!(alive(), "the extractor's group ended with the run");
+    assert_eq!(unsafe { libc::kill(-leader, 0) }, 0, "the extractor's group ended with the run");
     let output = run().wait_with_output().unwrap();
-    let stopped = !alive();
     // Never leave the group running, whatever happened.
     unsafe { libc::kill(-leader, libc::SIGKILL) };
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     assert_eq!(fs::read_to_string(marks.path().join("seen")).unwrap().trim(), "gone");
-    assert!(stopped);
     let after = beats();
     std::thread::sleep(Duration::from_millis(200));
     assert_eq!(beats(), after, "the killed run's extractor still beats");

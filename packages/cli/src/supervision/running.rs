@@ -147,17 +147,25 @@ fn stop(pid: u32) -> Result<()> {
     drain_group(pid).or_else(|error| if exited(pid) { Ok(()) } else { Err(error) })
 }
 
-/// Whether every process in the group `pid` has exited and only awaits reaping.
+/// Whether every process in the group `pid` has exited and only awaits reaping: never when one can't be read.
 #[cfg(target_os = "linux")]
 fn exited(pid: u32) -> bool {
     let Ok(entries) = fs::read_dir("/proc") else { return false };
+    let group = pid.to_string();
     entries.flatten().all(|entry| {
-        let Ok(stat) = fs::read_to_string(entry.path().join("stat")) else {
+        if entry.file_name().to_str().is_none_or(|name| name.parse::<u32>().is_err()) {
             return true;
+        }
+        let stat = match fs::read_to_string(entry.path().join("stat")) {
+            Ok(stat) => stat,
+            // Reaped since the listing.
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return true,
+            Err(_) => return false,
         };
         // After the command: the state, the parent and the group.
-        let fields: Vec<&str> = stat[stat.rfind(')').map_or(0, |end| end + 1)..].split_whitespace().collect();
-        fields.get(2) != Some(&pid.to_string().as_str()) || fields.first() == Some(&"Z")
+        let Some(end) = stat.rfind(')') else { return false };
+        let fields: Vec<&str> = stat[end + 1..].split_whitespace().collect();
+        fields.get(2) != Some(&group.as_str()) || fields.first() == Some(&"Z")
     })
 }
 

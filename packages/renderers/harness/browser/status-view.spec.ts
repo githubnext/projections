@@ -27,6 +27,8 @@ test('the status-text probe finds status words a box scrolls or clips out of vie
       <div style="width:300px;overflow:hidden"><svg width="900" height="60"><g data-entity-id="fixture-captioned-edge"><text x="250" y="15">kind</text><text x="250" y="35">a long card title</text><g data-change-status="modified"><text x="330" y="55">Modified</text></g></g></svg></div>
       <div style="width:300px;overflow:hidden"><svg width="900" height="60"><g data-entity-id="fixture-ellipsized-edge"><text x="250" y="15">kind</text><text x="250" y="35">a long…title</text><g data-change-status="modified"><text x="330" y="55">Modified</text></g></g></svg></div>
       <div style="width:300px;overflow:hidden"><svg width="900" height="60"><g data-entity-id="fixture-captioned"><text x="10" y="15">kind</text><text x="10" y="35">a card title</text><text x="400" y="35">a subtitle</text><g data-change-status="modified"><text x="800" y="55">Modified</text></g></g></svg></div>
+      <div style="width:300px;overflow:hidden"><svg width="900" height="60"><g data-entity-id="fixture-overlapping"><text x="10" y="15">kind</text><text x="10" y="35">a card title</text><text x="400" y="35">title</text><g data-change-status="modified"><text x="800" y="55">Modified</text></g></g></svg></div>
+      <div style="width:300px;overflow:hidden"><div data-entity-id="constructor" style="display:flex;width:900px"><span style="flex:none;width:80px">name</span><span style="flex:none;width:700px"></span><span class="pk-change-status" data-change-status="modified">Modified</span></div></div>
       <div style="width:300px;overflow:hidden"><div data-entity-id="fixture-icon" style="display:flex;width:280px"><span style="flex:none;width:80px">name</span><span class="pk-change-status" data-change-status="added" style="display:inline-block;width:24px;overflow:hidden;white-space:nowrap"><i style="display:inline-block;width:16px;height:8px;background:currentColor"></i><span style="margin-left:40px">Added</span></span></div></div>
       <div style="width:300px;overflow:hidden"><div data-entity-id="fixture-segmented" style="display:flex;width:900px"><span style="flex:none;width:600px;white-space:nowrap"><span>name</span><span style="margin-left:500px">rest</span></span><span class="pk-change-status" data-change-status="added">Added</span></div></div>
       <div style="width:300px;overflow:hidden;transform:scale(0.5);transform-origin:0 0"><div data-entity-id="fixture-scaled" style="display:flex;width:600px"><span style="flex:none;width:400px">name</span><span class="pk-change-status" data-change-status="added">Added</span></div></div>
@@ -47,6 +49,7 @@ test('the status-text probe finds status words a box scrolls or clips out of vie
     'fixture-captioned-edge': ['a long card title'],
     'fixture-ellipsized-edge': ['a long card title'],
     'fixture-captioned': ['a card title'],
+    'fixture-overlapping': ['a card title'],
   }
   const texts = new Map((await stage.measure<EntityText[]>('statusText', labels)).map(text => [text.id, text]))
   expect(texts.get('fixture-scrolled')?.outOfView).toEqual(['Added'])
@@ -63,6 +66,10 @@ test('the status-text probe finds status words a box scrolls or clips out of vie
   expect(texts.get('fixture-captioned-edge')?.outOfView).toBeUndefined()
   expect(texts.get('fixture-ellipsized-edge')?.outOfView).toBeUndefined()
   expect(texts.get('fixture-captioned')?.outOfView).toEqual(['Modified'])
+  // A subtitle whose words the label holds too isn't the name: the title in view, the status out of view is.
+  expect(texts.get('fixture-overlapping')?.outOfView).toEqual(['Modified'])
+  // An ID that names an object's own property (`constructor`) has no labels unless given: its first text names it.
+  expect(texts.get('constructor')?.outOfView).toEqual(['Modified'])
   // An icon in view doesn't stand for words out of it.
   expect(texts.get('fixture-icon')?.outOfView).toEqual(['Added'])
   // A name cut at the edge, its last segment out of view with its status, is the reader's to scroll.

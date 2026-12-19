@@ -176,7 +176,7 @@ export function entityTexts(root: Element = document.body, names: EntityLabels =
       node.getAttribute('title'),
     ])
     const id = element.getAttribute('data-entity-id') ?? ''
-    const outOfView = outOfViewStatus(element, statusParts(element), names[id] ?? [])
+    const outOfView = outOfViewStatus(element, statusParts(element), (Object.hasOwn(names, id) ? names[id] : undefined) ?? [])
     return {
       id,
       text: [...labels.filter(Boolean), ...words].join(' '),

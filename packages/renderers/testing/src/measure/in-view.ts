@@ -1,7 +1,7 @@
 // Whether an entity's status shows where its name does (for the probe's `statusText`): text and boxes as clipped by the
 // boxes around them that scroll or clip their overflow.
 import {visible, visuallyHidden} from './paint.js'
-import {wholeInView, noneInView} from '../constants.js'
+import {nameCoverage, wholeInView, noneInView} from '../constants.js'
 import {endsInEllipsis, scrolls, scaleOf} from './ellipsis.js'
 
 /** Whether a part, or anything around it up to `element`, is shown only to assistive technology (`sr-only`). */
@@ -75,33 +75,60 @@ function ownText(node: Node, element: Element, parts: readonly Element[]): node 
   return visible(holder) && !hiddenWithin(holder, element)
 }
 
-const spaced = (text: string) => text.replaceAll(/\s+/gu, ' ').trim()
+const unspaced = (text: string) => text.replaceAll(/\s+/gu, '')
 
-/** Whether a painted run is text of one of `labels`: each piece of it either side of an ellipsis (`…`) is in one. */
-function ofLabel(run: Text, labels: readonly string[]): boolean {
-  const pieces = spaced(run.data)
-    .split('…')
-    .map(piece => piece.trim())
-    .filter(Boolean)
-  return pieces.length > 0 && pieces.every(piece => labels.some(label => label.includes(piece)))
+/**
+ * How much of `label` (its letters, spaces aside) a run of painted text draws: the length of every piece either side of
+ * an ellipsis (`…`), found in the label in order, or 0 when one isn't.
+ */
+function coverage(drawn: string, label: string): number {
+  let from = 0
+  let covered = 0
+  for (const piece of drawn.split('…').filter(Boolean)) {
+    const at = label.indexOf(piece, from)
+    if (at < 0) return 0
+    from = at + piece.length
+    covered += piece.length
+  }
+  return covered
 }
 
 /**
- * The text that names an entity. Given its labels (`labels`, as the extraction writes them), the painted runs of its
- * own text that hold them, whole or cut short in an ellipsis: a graph card's title, not the kind caption drawn above it,
- * which a card cut at a canvas's edge may show whole. Else, or when none does, every painted run of the label its first
- * painted run of text is in (a table row's heading, a card's title, or text of the entity's own). Either way outside its
- * status parts and nested entities, so a name broken into segments (`BreakableText`) is measured whole. A tooltip
- * (`<title>`) or text only for assistive technology isn't painted.
+ * The runs that draw one of `labels`: of every unbroken sequence of the runs (`runs`, in document order) that draws
+ * part of a label (`coverage`), the one that draws the most of it, when that is at least `nameCoverage` of it. A name
+ * broken into segments (`BreakableText`), wrapped onto lines or cut short in an ellipsis is one sequence; a caption
+ * or a subtitle beside it is another, however much of its text the label holds too.
+ */
+function labelRuns(runs: readonly Text[], labels: readonly string[]): Text[] {
+  let best: {from: number; to: number; share: number} | undefined
+  for (const label of labels.map(unspaced).filter(Boolean)) {
+    for (let from = 0; from < runs.length; from++) {
+      let drawn = ''
+      for (const [offset, run] of runs.slice(from).entries()) {
+        drawn += unspaced(run.data)
+        const share = coverage(drawn, label) / label.length
+        if (share === 0) break
+        if (!best || share > best.share) best = {from, to: from + offset, share}
+      }
+    }
+  }
+  return best && best.share >= nameCoverage ? runs.slice(best.from, best.to + 1) : []
+}
+
+/**
+ * The text that names an entity. Given its labels (`labels`, as the extraction writes them), the runs of its own
+ * painted text that draw one (`labelRuns`): a graph card's title, not the kind caption drawn above it, which a card cut
+ * at a canvas's edge may show whole. Else, or when none does, every painted run of the label its first painted run of
+ * text is in (a table row's heading, a card's title, or text of the entity's own). Either way outside its status parts
+ * and nested entities, so a name broken into segments (`BreakableText`) is measured whole. A tooltip (`<title>`) or
+ * text only for assistive technology isn't painted.
  */
 function nameOf(element: Element, parts: readonly Element[], labels: readonly string[]): Text[] {
-  const spacedLabels = labels.map(spaced).filter(Boolean)
-  if (spacedLabels.length) {
-    const named: Text[] = []
+  if (labels.length) {
+    const own: Text[] = []
     const all = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
-    for (let node = all.nextNode(); node; node = all.nextNode()) {
-      if (ownText(node, element, parts) && ofLabel(node, spacedLabels)) named.push(node)
-    }
+    for (let node = all.nextNode(); node; node = all.nextNode()) if (ownText(node, element, parts)) own.push(node)
+    const named = labelRuns(own, labels)
     if (named.length) return named
   }
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)

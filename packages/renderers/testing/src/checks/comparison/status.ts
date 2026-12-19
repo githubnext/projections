@@ -161,13 +161,16 @@ function placedBox({placed = [0, 0], box}: EntitySample): number[] {
 
 /** Each item's labels in either revision, by ID: what names it where it is drawn (`EntityText.outOfView`). */
 function labelsOf(subject: Extract<StageSubject, {mode: 'comparison'}>): EntityLabels {
-  const labels: Record<string, string[]> = {}
+  // A map, not an object, so any ID (`constructor`, `__proto__`) is an entry of its own.
+  const labels = new Map<string, string[]>()
   for (const extraction of [subject.before, subject.after]) {
     for (const item of [...extraction.entities, ...extraction.relationships]) {
-      if (item.label !== undefined && !labels[item.id]?.includes(item.label)) (labels[item.id] ??= []).push(item.label)
+      if (item.label === undefined) continue
+      const known = labels.get(item.id) ?? []
+      if (!known.includes(item.label)) labels.set(item.id, [...known, item.label])
     }
   }
-  return labels
+  return Object.fromEntries(labels)
 }
 
 /** Entities whose change a status should name, with the word expected. */

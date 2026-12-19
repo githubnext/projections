@@ -304,8 +304,11 @@ export function dependencies(): TurboStage {
           // `^build` is the `build` task of each package this one depends on.
           const upstream = dependency.startsWith('^')
           const to = taskId(upstream ? dependency.slice(1) : dependency)
-          if (!added.has(taskId(task.name)) || !added.has(to)) continue
-          context.graph.connect({kind: 'depends-on', from: taskId(task.name), to, data: {upstream}})
+          const from = taskId(task.name)
+          if (!added.has(from) || !added.has(to)) continue
+          // `build` and `^build` are two relationships between the same tasks: `^` keeps their IDs apart.
+          const id = `depends-on:${from}->${upstream ? '^' : ''}${to}`
+          context.graph.connect({id, kind: 'depends-on', from, to, data: {upstream}})
         }
       }
     },
@@ -497,7 +500,10 @@ function owners(owned: Readonly<Record<string, string>>): TurboStage {
   return {
     name: 'shop/owners',
     run(context) {
+      const present = new Set(context.graph.entities().map(entity => entity.id))
       for (const [task, team] of Object.entries(owned)) {
+        // A task this revision lacks, or the definition ignores, has no owner to draw.
+        if (!present.has(taskId(task))) continue
         context.graph.draw({id: `team:${team}`, kind: 'team', label: team})
         context.graph.connect({kind: 'owns', from: `team:${team}`, to: taskId(task)})
       }

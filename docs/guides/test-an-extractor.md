@@ -66,9 +66,10 @@ test('a team stage adds to what the extractor finds and changes none of it', asy
 ```
 
 Put a small, made-up project in each fixture directory
-(`test/fixtures/shop/turbo.json`), never a copy of a real one, and keep an empty
-one for the absent case. The `test` script runs only `test/**/*.test.ts`, so a
-fixture's own `.ts` files aren't taken for tests. Then:
+(`test/fixtures/shop/turbo.json`), never a copy of a real one, and keep one
+without `turbo.json` for the absent case. Git doesn't keep an empty directory,
+so give that one a `.gitkeep`. The `test` script runs only `test/**/*.test.ts`,
+so a fixture's own `.ts` files aren't taken for tests. Then:
 
 ```sh
 PROJECTIONS_UPDATE_GOLDEN=1 npm test   # write the golden files, then review them

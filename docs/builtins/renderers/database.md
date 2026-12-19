@@ -98,8 +98,9 @@ this renderer reads as open `data`:
   `data.columns` (the dependent table's columns, by label) and
   `data.principalColumns` (the referenced ones, in the same order). Use it for a
   key of several columns. Write one form per key, not both.
-- **A column's `data.primaryKey: true`:** Its table's primary key: a `PK` marker
-  on the column, or, on several columns, a row under the columns.
+- **A column's `data.primaryKey: true`:** A `PK` marker on the column. A key of
+  several columns also needs a `primary-key` entity with `data.columns`, which
+  draws its row under the columns.
 - **A key entity, `primary-key` or `constraint` with `data.type` (`primary-key`,
   `unique`, `index`, `check`), and `data.columns` (column labels):** A key of
   the table that has a relationship to it (`contains`), or that `data.table`

@@ -48,8 +48,6 @@ domain schemas an extraction's `schema` field selects.
 | [Projections saved extraction](extraction-document.md) | `https://schemas.projections.githubnext.com/extraction-document/v0.json` | An extraction with runner-added provenance and its semantic digest. |
 | [Projections extraction](extraction.md) | `https://schemas.projections.githubnext.com/extraction/v0.json` | One aspect of the code at one revision, as produced by an extractor on stdout. |
 | [Projections extractor stdin](extractor-request.md) | `https://schemas.projections.githubnext.com/extractor-request/v0.json` | The document an extractor receives on stdin. |
-| [Projections fact: source.location](facts-source.location.md) | `https://schemas.projections.githubnext.com/facts/source.location/v0.json` | Where the subject of another fact is written: a file of the revision and, when known, a line and column. |
-| [Projections facts](facts.md) | `https://schemas.projections.githubnext.com/facts/v0.json` | The facts a gatherer collected about one revision, for a library to read. |
 | [Projections domain schema graph/v0](graph.md) | `https://schemas.projections.githubnext.com/graph/v0.json` | Entities and directed relationships between them; the general choice. Adds no rules to the envelope. |
 | [Projections domain schema metrics/v0](metrics.md) | `https://schemas.projections.githubnext.com/metrics/v0.json` | Measurements: every entity carries a numeric `data.value`, and optionally a `data.unit`. |
 | [Projections renderer source](renderer-source.md) | `https://schemas.projections.githubnext.com/renderer-source/v0.json` | A renderer package's own `renderer.json`: the manifest's fields, and where its output is, already there (`output`) or built by a command the team's toolchain runs (`build`). |

@@ -87,6 +87,7 @@ export const generators: Generator[] = [
       'packages/schemas/fixtures/data-rules.json',
       'packages/schemas/fixtures/artifact-contract.json',
       'packages/schemas/fixtures/sdk/contract.json',
+      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts/schemas/**',
       'packages/integrations/github-action/src/artifact-contract.generated.mjs',
       'packages/integrations/github-action/src/builtin-comparators.generated.mjs',
     ],
@@ -134,8 +135,8 @@ export const generators: Generator[] = [
       'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/Protocol.cs',
       'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/Domains/Api.cs',
       'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/Domains/Database.cs',
-      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/Facts.cs',
-      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/SharedFacts.cs',
+      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts/FactsDocument.cs',
+      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts/SharedFacts.cs',
       'docs/contracts/extractors.md',
     ],
     // The contract's and the schemas' sources too: `tools fix --affected` plans once, before the schemas generator

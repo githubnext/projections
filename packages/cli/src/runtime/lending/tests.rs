@@ -348,3 +348,33 @@ fn a_node_modules_tracked_under_another_case_keeps_its_files() {
     assert!(!copy.path().join("vendor/Node_Modules/stale").exists());
     assert_eq!(settled.cleared, ["vendor/Node_Modules"]);
 }
+
+/// A link inside a stale `node_modules` (a `link:` dependency, say) goes with it, never what it points to.
+#[test]
+fn a_link_inside_a_stale_node_modules_goes_without_its_target() {
+    let copy = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let slot = tempfile::tempdir().unwrap();
+    fs::write(outside.path().join("kept.txt"), "").unwrap();
+    fs::create_dir_all(copy.path().join("node_modules")).unwrap();
+    symlink(outside.path(), copy.path().join("node_modules").join("dep")).unwrap();
+    let records = crate::environment::Records::new(slot.path().to_path_buf());
+    retained::settle(copy.path(), &["index.js".to_owned()], &records, |_, _| false).unwrap();
+    assert!(fs::symlink_metadata(copy.path().join("node_modules")).is_err());
+    assert!(outside.path().join("kept.txt").is_file());
+}
+
+/// A `node_modules` reached through a link out of the workspace is left alone, and what is outside stays.
+#[test]
+fn a_node_modules_through_a_linked_ancestor_is_left_alone() {
+    let copy = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let slot = tempfile::tempdir().unwrap();
+    fs::create_dir_all(outside.path().join("node_modules").join("keep")).unwrap();
+    symlink(outside.path(), copy.path().join("a")).unwrap();
+    assert!(!within(copy.path(), Path::new("a")));
+    let records = crate::environment::Records::new(slot.path().to_path_buf());
+    retained::settle(copy.path(), &["a/index.js".to_owned()], &records, |_, _| false).unwrap();
+    assert!(outside.path().join("node_modules").join("keep").is_dir());
+    assert!(fs::symlink_metadata(copy.path().join("a")).unwrap().is_symlink());
+}

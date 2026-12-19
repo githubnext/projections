@@ -13,7 +13,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 
 use crate::{
@@ -280,7 +280,7 @@ pub(in crate::runtime) fn settle(
         save(&record, &installs)?;
     }
     for (path, _) in &stale {
-        remove(path)?;
+        remove(root, path)?;
     }
     Ok(Settled { kept, cleared })
 }
@@ -324,23 +324,33 @@ fn current(lockfile: &str, blob: &str, held: impl Fn(&str) -> Option<String>, di
         && LOCKFILES.iter().all(|name| !differing.contains(&at(name)))
 }
 
-/// Removes what is at `path`: a link or file itself, a directory with what it holds, never what a link in it points to.
-fn remove(path: &Path) -> Result<()> {
+/// Removes what is at `path`, in the workspace at `root`: a link or file itself, a directory with what it holds, never
+/// what a link in it points to. Every directory on the way to it is checked again first, as one may have become a link
+/// since it was found.
+fn remove(root: &Path, path: &Path) -> Result<()> {
+    let on_the_way = path.strip_prefix(root).ok().and_then(Path::parent);
+    if !on_the_way.is_some_and(|parent| super::within(root, parent)) {
+        bail!(unremovable(path));
+    }
     let removed = match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.is_dir() && !metadata.is_symlink() => fs::remove_dir_all(path),
-        // A link itself, never its target: Windows removes a link to a directory as a directory.
-        Ok(_) => fs::remove_file(path).or_else(|_| fs::remove_dir(path)),
+        // A link itself, never its target: Windows removes a link to a directory (or a junction) as a directory. A
+        // failure is the first attempt's.
+        Ok(_) => fs::remove_file(path).or_else(|error| fs::remove_dir(path).map_err(|_| error)),
         Err(error) => Err(error),
     };
     match removed {
-        Err(error) if error.kind() != ErrorKind::NotFound => Err(error).with_context(|| {
-            format!(
-                "A workspace holds packages installed for another commit at {}, which couldn't be removed, so Node would load them rather than the working tree's this run borrows. Run `projections workspace clean`, which removes the workspace",
-                path.display()
-            )
-        }),
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(error).with_context(|| unremovable(path)),
         _ => Ok(()),
     }
+}
+
+/// Why a run that borrows can't go ahead: what is at `path` stays, and Node would load it.
+fn unremovable(path: &Path) -> String {
+    format!(
+        "Packages left in the workspace at {} couldn't be removed, so Node would load them rather than the working tree's this run borrows. Run `projections workspace clean`, which removes the workspace",
+        path.display()
+    )
 }
 
 #[cfg(test)]
@@ -372,5 +382,71 @@ mod tests {
         assert!(!check(&commit(&["package-lock.json"]), "package-lock.json", &["package-lock.json"]));
         let other = BTreeMap::from([("package-lock.json".to_owned(), "other".to_owned())]);
         assert!(!check(&other, "package-lock.json", &[]));
+    }
+
+    /// A stale `node_modules` that is a link to a directory (or a junction), or a real one holding a junction, goes
+    /// without what it points to.
+    #[cfg(windows)]
+    mod windows {
+        use std::{fs, path::Path, process::Command};
+
+        use crate::{environment::Records, runtime::lending::retained::settle};
+
+        /// A directory outside the workspace, holding a file, that a link in it points to.
+        fn outside() -> tempfile::TempDir {
+            let outside = tempfile::tempdir().unwrap();
+            fs::write(outside.path().join("kept.txt"), "").unwrap();
+            outside
+        }
+
+        fn junction(link: &Path, target: &Path) {
+            let made = Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(link)
+                .arg(target)
+                .output()
+                .unwrap();
+            assert!(made.status.success(), "{made:?}");
+        }
+
+        /// Settles `copy` for a run reading `index.js`, with no install recorded.
+        fn settled(copy: &Path) {
+            let slot = tempfile::tempdir().unwrap();
+            settle(copy, &["index.js".to_owned()], &Records::new(slot.path().to_path_buf()), |_, _| {
+                false
+            })
+            .unwrap();
+        }
+
+        #[test]
+        fn a_stale_directory_link_goes_without_its_target() {
+            let (copy, outside) = (tempfile::tempdir().unwrap(), outside());
+            if let Err(error) = std::os::windows::fs::symlink_dir(outside.path(), copy.path().join("node_modules")) {
+                eprintln!("skipped: can't create a directory symlink here ({error})");
+                return;
+            }
+            settled(copy.path());
+            assert!(fs::symlink_metadata(copy.path().join("node_modules")).is_err());
+            assert!(outside.path().join("kept.txt").is_file());
+        }
+
+        #[test]
+        fn a_stale_junction_goes_without_its_target() {
+            let (copy, outside) = (tempfile::tempdir().unwrap(), outside());
+            junction(&copy.path().join("node_modules"), outside.path());
+            settled(copy.path());
+            assert!(fs::symlink_metadata(copy.path().join("node_modules")).is_err());
+            assert!(outside.path().join("kept.txt").is_file());
+        }
+
+        #[test]
+        fn a_junction_inside_a_stale_node_modules_goes_without_its_target() {
+            let (copy, outside) = (tempfile::tempdir().unwrap(), outside());
+            fs::create_dir_all(copy.path().join("node_modules")).unwrap();
+            junction(&copy.path().join("node_modules").join("dep"), outside.path());
+            settled(copy.path());
+            assert!(fs::symlink_metadata(copy.path().join("node_modules")).is_err());
+            assert!(outside.path().join("kept.txt").is_file());
+        }
     }
 }

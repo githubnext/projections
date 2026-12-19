@@ -201,6 +201,65 @@ for (const kind of ['html', 'artifact'] as const) {
   })
 }
 
+/**
+ * A shadcn-style dark palette as a host exposes it (Orca's `--orca-*` tokens), in `oklch()`, mapped onto the bridge's
+ * token names. The accent is a saturated blue outside sRGB.
+ */
+const oklchPalette = {
+  'bgColor-default': 'oklch(0.145 0 0)',
+  'fgColor-default': 'oklch(0.985 0 0)',
+  'fgColor-muted': 'oklch(0.708 0 0)',
+  'borderColor-default': 'oklch(0.269 0 0)',
+  'fgColor-accent': 'oklch(0.488 0.243 264.376)',
+  'focus-outlineColor': 'oklch(0.556 0 0)',
+}
+
+test('a theme in oklch() recolors the artifact from the sRGB colors the browser resolves, never from the text sent', async ({
+  page: tab,
+}) => {
+  await serve(tab, pages.html)
+  await tab.goto('https://embedder.test/')
+  await expect(renderer(tab).locator('[data-entity-id^="package:"]').first()).toBeVisible({timeout: 30_000})
+  await send(tab, envelope('hello'))
+  await expect.poll(() => sent(tab, 'ready'), {timeout: 15_000}).toHaveLength(1)
+  await send(tab, envelope('theme', {colorMode: 'dark', tokens: oklchPalette}))
+  const artifact = artifactFrame(tab)
+  await expect
+    .poll(() => artifact.evaluate(() => document.documentElement.classList.contains('pi-app-theme')), {timeout: 15_000})
+    .toBe(true)
+  const variable = (name: string) =>
+    artifact.evaluate(
+      property =>
+        getComputedStyle(document.querySelector('.pj-root') ?? document.documentElement)
+          .getPropertyValue(property)
+          .trim(),
+      name,
+    )
+  // oklch(0.145 0 0), oklch(0.985 0 0) and oklch(0.708 0 0) are the neutrals #0a0a0a, #fafafa and #a1a1a1.
+  await expect
+    .poll(() => artifact.evaluate(() => getComputedStyle(document.querySelector('.pj-root') ?? document.body).backgroundColor))
+    .toBe('rgb(10, 10, 10)')
+  expect(await variable('--pj-foreground')).toBe('#fafafa')
+  expect(await variable('--pj-muted-foreground')).toBe('#a1a1a1')
+  // The out-of-gamut blue is mapped into sRGB: a blue the theme can use, written as hex.
+  expect(await variable('--pj-lens')).toMatch(/^#[0-9a-f]{6}$/u)
+  // Only colors the artifact derived reach a style sheet: the text sent appears in none.
+  const styles = await artifact.evaluate(() =>
+    [
+      document.documentElement.getAttribute('style') ?? '',
+      ...[...document.styleSheets].flatMap(sheet => {
+        try {
+          return [...sheet.cssRules].map(rule => rule.cssText)
+        } catch {
+          return []
+        }
+      }),
+    ].join('\n'),
+  )
+  expect(styles).not.toContain('0.145 0 0')
+  expect(styles).not.toContain('264.376')
+})
+
 test('the demo embedder frames an artifact, comments on the selected item and marks it', async ({page: tab}) => {
   await serve(tab, pages.html, readFileSync(demo, 'utf8'))
   await tab.route('https://embedder.test/artifact.html', route =>

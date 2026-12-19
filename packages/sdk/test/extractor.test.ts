@@ -170,7 +170,10 @@ test("'messages' summaries share the error's messages, a failed child process st
   } catch (error) {
     thrown = error
   }
-  assert.equal(failureSummary(new Error('Cannot fetch', {cause: thrown}), 'messages'), 'A command exited with exit code 3')
+  assert.equal(failureSummary(new Error('Cannot fetch', {cause: thrown}), 'messages'), 'Cannot fetch: A command exited with exit code 3')
+  // A signal Node doesn't know is no signal's name.
+  const invented = Object.assign(new Error('Command failed'), {output: [null, '', ''], pid: 1, status: null, signal: 'SIGS3CR3T'})
+  assert.equal(failureSummary(invented), 'A command failed')
 })
 
 test('anything thrown but an error says only the shared words', () => {
@@ -207,12 +210,16 @@ test('an uncaught error after result leaves the whole extraction on stdout', () 
 })
 
 test('an error says only its type, never its message, from another realm too', () => {
+  assert.equal(failureSummary(new TypeError('Authorization: Bearer s3cr3t')), 'The extractor failed with TypeError')
+  // Another realm's types aren't this one's: it is an error all the same.
   const foreign: unknown = runInNewContext("new TypeError('from a vm', {cause: new Error('its cause')})")
-  assert.equal(failureSummary(foreign), 'The extractor failed with TypeError')
+  assert.equal(failureSummary(foreign), 'The extractor failed with Error')
   const wrapped = new Error('Cannot read s3cr3t.yaml', {cause: new RangeError('Authorization: Bearer s3cr3t')})
   assert.equal(failureSummary(wrapped), 'The extractor failed with Error')
-  // A name that isn't one, as an error's name can be anything, says only that it's an error.
-  assert.equal(failureSummary(Object.assign(new Error('x'), {name: 'Authorization: Bearer s3cr3t'})), 'The extractor failed with Error')
+  // An error's name can be anything: only JavaScript's own types are said, by identity.
+  assert.equal(failureSummary(Object.assign(new Error('x'), {name: 's3cr3t_name'})), 'The extractor failed with Error')
+  class Unread extends RangeError {}
+  assert.equal(failureSummary(new Unread('x')), 'The extractor failed with RangeError')
 })
 
 test("an uncaught error's message stays out of its report, in the log", () => {
@@ -368,7 +375,7 @@ test('an error whose name, message or cause getter throws still has a summary', 
       throw new Error('no name')
     },
   })
-  assert.equal(failureSummary(nameless), 'The extractor failed')
+  assert.equal(failureSummary(nameless), 'The extractor failed with Error')
 })
 
 test('a write to a full pipe waits for its reader rather than spinning', () => {

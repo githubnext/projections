@@ -1113,6 +1113,13 @@ test("the images step's plan lists this run's comparisons whose comment shows im
     // No comparison at all: nothing to publish.
     const none = await plan({PROJECTIONS_COMPARISONS: path.join(directory, 'missing')})
     assert.deepEqual(JSON.parse(none.outputs.comparisons), [])
+    // One comparison, the usual pull request run: download-artifact extracts a lone match into the directory itself.
+    const single = path.join(directory, 'single')
+    mkdirSync(single)
+    writeFileSync(path.join(single, comparisonIndex), JSON.stringify(indexOf(8, 700, [drawn])))
+    const alone = await plan({PROJECTIONS_COMPARISONS: single})
+    assert.equal(alone.status, 0, alone.stderr)
+    assert.deepEqual(JSON.parse(alone.outputs.comparisons), [{run: 700, number: 8}])
   } finally {
     rmSync(directory, {recursive: true, force: true})
   }

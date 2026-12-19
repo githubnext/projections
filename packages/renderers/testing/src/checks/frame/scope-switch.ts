@@ -6,7 +6,16 @@ import type {FilterPayload} from '@githubnext/projections-renderer-sdk/protocol'
 import {Skip, limit, primaryMode, until, type Checks} from '../support.js'
 import type {CheckDriver} from '../catalog.js'
 import type {MotionFrame} from '../../types.js'
-import {motionBetween, motionFrame, motionJumpMs, motionLeastMovePx, motionWatchMs, namedItems} from '../../constants.js'
+import {
+  MS_PER_SECOND,
+  motionBetween,
+  motionFrame,
+  motionJumpMs,
+  motionLeastMovePx,
+  motionWatchMs,
+  namedItems,
+  scopeLandingTimeoutMs,
+} from '../../constants.js'
 
 const changesOnly: FilterPayload = {query: '', changesOnly: true, ids: null, scope: null}
 const everything: FilterPayload = {query: '', changesOnly: false, ids: null, scope: null}
@@ -73,14 +82,30 @@ export function jumpedItems(frames: readonly MotionFrame[], viewport: {width: nu
   return jumps.toSorted((a, b) => b.px - a.px)
 }
 
-/** Records one switch to `filter`: the frames from the one before it until the new view has rested. */
-async function recordSwitch(driver: CheckDriver & {filter: NonNullable<CheckDriver['filter']>}, filter: FilterPayload) {
+/** A switch's recording: each frame's items, and the view they were drawn in. */
+interface Recording {
+  frames: MotionFrame[]
+  viewport: {width: number; height: number}
+}
+
+/**
+ * Records one switch to `filter`: the frames from the one before it until the new view has rested. Undefined when the
+ * new scope is still drawn busy after `scopeLandingTimeoutMs`: a switch that never lands has no move to read.
+ */
+async function recordSwitch(
+  driver: CheckDriver & {filter: NonNullable<CheckDriver['filter']>},
+  filter: FilterPayload,
+): Promise<Recording | undefined> {
   await driver.measure('motionStart')
   await driver.filter(filter)
   // A scope laid out in the background is drawn busy until it arrives; the change starts then.
-  await until(async () => !(await driver.measure<{waiting: boolean}>('frameState')).waiting, driver)
+  const landed = await until(async () => !(await driver.measure<{waiting: boolean}>('frameState')).waiting, driver, scopeLandingTimeoutMs)
+  if (!landed) {
+    await driver.measure('motionRead')
+    return undefined
+  }
   await driver.sleep(motionWatchMs)
-  return driver.measure<{frames: MotionFrame[]; viewport: {width: number; height: number}}>('motionRead')
+  return driver.measure<Recording>('motionRead')
 }
 
 export const scopeSwitchChecks: Pick<Checks, 'scope-switch'> = {
@@ -101,8 +126,14 @@ export const scopeSwitchChecks: Pick<Checks, 'scope-switch'> = {
       ['from the Changes scope to All', everything],
       ['from All to the Changes scope', changesOnly],
     ] as const) {
-      const {frames, viewport} = await recordSwitch({...driver, filter}, to)
-      const jumps = jumpedItems(frames, viewport)
+      const recording = await recordSwitch({...driver, filter}, to)
+      if (!recording) {
+        failures.push(
+          `Switching ${where}, the renderer still draws the new scope busy after ${scopeLandingTimeoutMs / MS_PER_SECOND} s: the switch never lands, so it can't be read.`,
+        )
+        break
+      }
+      const jumps = jumpedItems(recording.frames, recording.viewport)
       if (!jumps.length) continue
       const items = jumps
         .slice(0, namedItems)

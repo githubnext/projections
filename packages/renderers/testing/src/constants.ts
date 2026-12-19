@@ -556,6 +556,11 @@ export const motionJumpMs = 200
  */
 export const motionWatchMs = 1600
 /**
+ * How long a scope switch may draw the new scope busy, laying it out in the background, before the check calls it a
+ * switch that never lands, ms: a large graph takes seconds to lay out on a slow machine.
+ */
+export const scopeLandingTimeoutMs = 30_000
+/**
  * The frame a scope switch is watched in, CSS px: a desktop window's, fixed, as a host that sizes its frames gives it.
  * A frame that followed the renderer's height would grow and shrink with the scope, and refit what it draws.
  */

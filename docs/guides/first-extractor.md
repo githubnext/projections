@@ -325,6 +325,12 @@ accurate in both cases:
 
 ## 6. Declare its environment (when it needs dependencies)
 
+An extractor that Node or Bun runs needs no environment file to get its
+packages: other commits borrow your installed packages, or, with `--trust`,
+install their own when their JavaScript lockfile differs (see the end of this
+section). Declare prepare steps only when the project needs more, such as a
+build or install scripts.
+
 If your extractor runs a project toolchain (`tsc`, `go list`, a build step, or
 the project's own code), it needs installed dependencies. In your working tree,
 it uses the ones you already have installed. For other commits, tell Projections

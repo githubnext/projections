@@ -82,7 +82,10 @@ scroll.
 ## The extraction it reads
 
 A custom extractor that draws a database for this renderer writes
-[`database/v0`](../../reference/schemas/database.md) items in this shape:
+[`database/v0`](../../reference/schemas/database.md) items in this shape. The
+schema checks the typed fields it lists, such as a column's `data.type` and a
+key's `data.columns`; an enum's `data.values` isn't one of them, and is what
+this renderer reads as open `data`:
 
 | Item                                                                                                                                         | How the renderer reads it                                                                                                                                                                                                                                                                                                                                   |
 | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

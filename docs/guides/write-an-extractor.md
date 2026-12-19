@@ -223,6 +223,10 @@ re-exports each file), or each file in turn.
 
 - Loading the project's module runs the project's code, which is one more reason
   a custom extractor runs only with `--trust`.
+- The projection's `execution.scope` names what the module reads: the directory
+  of the files it imports (the schema directory, not only its entry file), and
+  the `package.json` that says whether `.js` files are ES modules. Your
+  extractor's own code goes in `sources`, not the scope.
 - The module's own imports resolve from where it is, in the examined revision:
   in your working tree, from the packages you installed. For another commit,
   Projections runs the extractor in a workspace, and, with `--trust`, installs
@@ -439,7 +443,9 @@ A projection runs your extractor as a command. Define one in
 - `execution.scope` names the files the extraction depends on, so changes
   elsewhere reuse it.
 
-Projections runs repository code only when you allow it, with `--trust`:
+Projections runs repository code only when you allow it, with `--trust`. Every
+command, `show` on the working tree included, needs the repository to have at
+least one commit:
 
 ```sh
 projections show -p turbo-tasks --trust                    # extract the working tree, as text
@@ -518,6 +524,10 @@ extension makes Node read it as an ES module even where the repository's own
   type requires: `{name: 'owners'}` doesn't compile.
 - It adds its items with `graph.draw()` in its own namespaces (`team:`). Adding
   an item in one of the extractor's reserved namespaces fails the stage.
+- What you add is in the extraction whatever the renderer draws of it: the
+  `graph` renderer draws an `owns` relationship as a line, while a domain
+  renderer such as `database` may show an added owner as a tag and only count
+  the relationship. Check `show`'s text or `--json` for what's there.
 - Its own options come from the rest of the definition's `inputs`, which
   `compose` gets as they are, past the extractor's schema. If they're more than
   a value or two, give them a schema of their own and parse them with

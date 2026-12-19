@@ -40,14 +40,17 @@ export function stageNames<const Prefix extends string, const Keys extends Reado
 
 /** An extractor's prefix for the IDs it adds; built-ins reserve their own prefixes. */
 export class Namespace {
+  /** The namespace: lowercase words joined by hyphens. */
   readonly name: string
 
+  /** The namespace `name`; throws when it isn't lowercase words joined by hyphens, or is one of `reserved`. */
   constructor(name: string, reserved: readonly string[]) {
     if (!NAME.test(name)) throw new RangeError(`Invalid namespace ${JSON.stringify(name)}`)
     if (reserved.includes(name)) throw new RangeError(`Namespace ${JSON.stringify(name)} is reserved by the built-in`)
     this.name = name
   }
 
+  /** The ID `<namespace>:<key>`; throws on an empty key. */
   id(key: string): string {
     if (typeof key !== 'string' || !key) throw new RangeError(`Namespace ${this.name} needs a nonempty key`)
     return `${this.name}:${key}`

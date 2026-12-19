@@ -5,7 +5,7 @@ import ts from 'typescript'
 import {code, exists, extract, header, root, table} from './shared.mjs'
 
 /** Documentation comments by `file:line` of the declaration's first token, from the TypeScript sources. */
-async function typescriptDocs(files) {
+export async function typescriptDocs(files) {
   const docs = new Map()
   for (const file of files) {
     const text = await readFile(join(root, file), 'utf8')

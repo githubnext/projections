@@ -27,7 +27,7 @@ test('a replay finds what a rules change runs differently, by check, and prices 
     assert.equal(result.files?.changed, 1)
     const [kind] = result.files.kinds
     assert.deepEqual(kind?.examples, ['packages/renderers/database/src/styles.css'])
-    assert.ok(kind.added.includes('browser (packages/renderers/harness, webkit-desktop, 4/4)'))
+    assert.ok(kind.added.includes('browser (packages/renderers/harness, webkit-desktop, 6/6)'))
     assert.ok(kind.removed.includes('browser (packages/renderers/harness, webkit-desktop (database))'))
     assert.ok(result.files.minutes > 100)
     assert.deepEqual(result.unpriced, [])
@@ -70,6 +70,23 @@ test('browser (rest) is priced by the suites it runs; sharded workflow jobs by t
   assert.equal(mutants.runners, 6)
   assert.equal(Math.round(mutants.minutes * 10), 126)
   assert.deepEqual(price([{check: 'nothing known', job: 'x'}]).unpriced, ['nothing known'])
+  // A harness shard is its build and its share of the project's tests: more shards cost only their builds.
+  const harness = (shards: number) =>
+    price(
+      Array.from({length: shards}, (_, index) => ({
+        check: `browser (packages/renderers/harness, chromium-desktop, ${index + 1}/${shards})`,
+        job: 'browser',
+        project: 'chromium-desktop',
+        shard: `${index + 1}/${shards}`,
+      })),
+    ).minutes
+  assert.equal(Math.round(harness(7) - harness(4)), 3 * 14)
+  // A project in one job has no shard in its name, and runs all of the project's tests.
+  const whole = price([
+    {check: 'browser (packages/renderers/harness, chromium-desktop)', job: 'browser', project: 'chromium-desktop', shard: ''},
+  ])
+  assert.equal(whole.minutes, PRICES.harness.setup + 138)
+  assert.deepEqual(whole.unpriced, [])
   // A suite with no measured time in rest is named, not silently free.
   assert.deepEqual(price([{check: 'browser (rest)', job: 'browser', suites: ['packages/host/core']}]).unpriced, [
     'browser (rest): packages/host/core',

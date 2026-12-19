@@ -381,10 +381,10 @@
           ]
         },
         "shards": {
-          "chromium-desktop": 4,
-          "webkit-desktop": 4,
-          "chromium-mobile": 3,
-          "webkit-mobile": 3,
+          "chromium-desktop": 7,
+          "webkit-desktop": 6,
+          "chromium-mobile": 4,
+          "webkit-mobile": 4,
           "performance": 1
         },
         "macos": {

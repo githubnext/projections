@@ -184,42 +184,40 @@ pub struct FromRepository {
 }
 
 /// How the repository at `repo` serves the custom renderer `definition` names at `revision` (see
-/// [`renderer_revision`]). Without trust, a renderer the repository lacks would be withheld anyway, so it is, and says
-/// why; with trust, it is an error.
+/// [`renderer_revision`]). Without trust it's withheld, saying it needs trust; with trust, one the repository lacks is an
+/// error.
 pub fn from_repository(repo: &Path, trust: bool, definition: &Value, revision: &str) -> Result<FromRepository> {
     let withheld = |revision: &str, why: String| FromRepository {
         revision: revision.to_owned(),
         withheld: Some(why),
     };
+    // Without trust it's withheld wherever it is, its build included, so the repository isn't asked first: a host that
+    // has none, such as the pull request workflow drawing saved documents, says the reason that holds rather than that
+    // git failed.
+    if !trust && crate::runtime::Runner::renderer_requires_trust(definition) {
+        let named = bundle_of(definition);
+        return Ok(withheld(
+            revision,
+            format!("The custom renderer {named} is repository code, so it needs --trust"),
+        ));
+    }
     if let Some(why) = unbuilt_revision(repo, definition, revision) {
         return Ok(withheld(revision, why));
     }
-    // A renderer package in the working tree: without trust nothing of it runs, its build included; with trust, a
-    // package that builds its renderer builds it now if it isn't current. A build that fails draws nothing stale.
-    if revision == "working-tree" && definition["renderer"]["source"].is_string() {
+    // A renderer package in the working tree builds its renderer now if it isn't current. A build that fails draws
+    // nothing stale.
+    if revision == "working-tree"
+        && definition["renderer"]["source"].is_string()
+        && let Err(error) = crate::renderer_builds::build_once(repo, definition)
+    {
         let named = bundle_of(definition);
-        if !trust {
-            return Ok(withheld(
-                revision,
-                format!("The custom renderer {named} is repository code, so it needs --trust"),
-            ));
-        }
-        if let Err(error) = crate::renderer_builds::build_once(repo, definition) {
-            return Ok(withheld(revision, format!("The custom renderer {named} didn't build: {error}")));
-        }
+        return Ok(withheld(revision, format!("The custom renderer {named} didn't build: {error}")));
     }
     let revision = match renderer_revision(repo, definition, revision) {
         Ok(revision) => revision,
         Err(error) if !trust => return Ok(withheld(revision, format!("{error:#}"))),
         Err(error) => return Err(error),
     };
-    if !trust && crate::runtime::Runner::renderer_requires_trust(definition) {
-        let bundle = bundle_of(definition);
-        return Ok(withheld(
-            &revision,
-            format!("The custom renderer {bundle} is repository code, so it needs --trust"),
-        ));
-    }
     Ok(FromRepository { revision, withheld: None })
 }
 
@@ -249,6 +247,18 @@ mod tests {
 
     fn document(bundle: &str) -> Value {
         json!({"format": "projections.extraction", "provenance": {"definition": {"id": "flags", "renderer": {"bundle": bundle}}}})
+    }
+
+    #[test]
+    fn without_trust_a_custom_renderer_is_withheld_for_trust_even_where_there_is_no_repository() {
+        let directory = tempfile::tempdir().unwrap();
+        let definition = json!({"id": "flags", "renderer": {"bundle": ".github/projections/flags/dist"}});
+        let found = from_repository(directory.path(), false, &definition, &"a".repeat(40)).unwrap();
+        let why = found.withheld.unwrap();
+        assert_eq!(
+            why,
+            "The custom renderer .github/projections/flags/dist is repository code, so it needs --trust"
+        );
     }
 
     fn built(directory: &Path) {
@@ -378,9 +388,17 @@ mod tests {
         git(repo, &["commit", "--quiet", "-m", "renderer"]);
         let commit = git(repo, &["rev-parse", "HEAD"]);
 
-        // Another revision's isn't built here, trust or not: the built-in renderer draws, saying why.
+        // Another revision's isn't built here: with trust, the built-in renderer draws, saying why; without, the reason
+        // is trust, as for any custom renderer.
         let past = from_repository(repo, true, &definition, &commit).unwrap();
         assert!(past.withheld.unwrap().contains("only the working tree's is built here"));
+        let past_untrusted = from_repository(repo, false, &definition, &commit).unwrap();
+        assert!(
+            past_untrusted
+                .withheld
+                .unwrap()
+                .ends_with("is repository code, so it needs --trust")
+        );
         // Without trust nothing runs.
         let untrusted = from_repository(repo, false, &definition, "working-tree").unwrap();
         assert!(untrusted.withheld.unwrap().contains("needs --trust"));

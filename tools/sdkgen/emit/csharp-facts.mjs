@@ -250,8 +250,9 @@ function libraryFile(library, kinds, schemas, model, schemaAt) {
   const {holder, description, with: shared} = libraries[library]
   for (const kind of kinds) {
     const named = schemas(kind)?.properties?.kind?.const
-    if (named !== kind)
+    if (named !== kind) {
       throw new Error(`The schema of ${kind} names its kind ${JSON.stringify(named)}; the reader and the helper would write ${kind}`)
+    }
   }
   const declared = kinds.map(kind => ({
     kind,

@@ -422,10 +422,8 @@ internal sealed class ApiAssembly
 }
 
 /// A public or protected symbol of the assembly: a type or a member, with its signature and contract. Its ID is the
-/// drawn symbol's `api/v0` ID: `api:`, its assembly's name and its documentation comment ID
-/// (`api:Fixture:M:Fixture.Greeter.Greet(System.String)`), and, for each parameter that is a function pointer, which a
-/// documentation ID leaves out, `|fp`, its position and its contract type (`|fp0:delegate%2A%3Cint%2C%20void%3E`).
-/// Where it is written is its `source.location` facts.
+/// drawn symbol's `api/v0` ID: `api:`, the assembly's name and the documentation comment ID, then `|fp`, the position
+/// and the contract type of each function pointer parameter, which a documentation ID leaves out.
 internal sealed class ApiSymbol
 {
     [JsonPropertyName("kind")]

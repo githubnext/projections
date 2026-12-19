@@ -40,10 +40,8 @@ internal sealed class ApiAssembly : Fact
 
 /// <summary>
 /// A public or protected symbol of the assembly: a type or a member, with its signature and contract. Its ID is the
-/// drawn symbol's <c>api/v0</c> ID: <c>api:</c>, its assembly's name and its documentation comment ID
-/// (<c>api:Fixture:M:Fixture.Greeter.Greet(System.String)</c>), and, for each parameter that is a function pointer,
-/// which a documentation ID leaves out, <c>|fp</c>, its position and its contract type
-/// (<c>|fp0:delegate%2A%3Cint%2C%20void%3E</c>). Where it is written is its <c>source.location</c> facts.
+/// drawn symbol's <c>api/v0</c> ID: <c>api:</c>, the assembly's name and the documentation comment ID, then <c>|fp</c>,
+/// the position and the contract type of each function pointer parameter, which a documentation ID leaves out.
 /// </summary>
 internal sealed class ApiSymbol : Fact
 {

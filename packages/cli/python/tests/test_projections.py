@@ -368,7 +368,7 @@ class FailureTest(unittest.TestCase):
         self.assertEqual(report["failure"]["summary"], "Broken")
         self.assertEqual(report["warnings"][0]["message"], "slow on \\udcff")
 
-    def test_a_failed_subprocess_says_its_program_and_how_it_ended_not_what_it_wrote(self):
+    def test_a_failed_subprocess_says_how_it_ended_not_what_it_was_given_or_wrote(self):
         # Its command line and output can hold a token; the summary is shared beyond the run's log.
         try:
             subprocess.run(
@@ -382,11 +382,10 @@ class FailureTest(unittest.TestCase):
             except RuntimeError as error:
                 summary = projections._report._failure_summary(error)
         # Any other message could repeat what it was given or wrote: an exception holding it says only how it ended.
-        # Named as the program when its path is plain (a Homebrew python@3.15's isn't): "A command" otherwise.
-        named = sys.executable if projections._failed_tools._PROGRAM.fullmatch(sys.executable) else "A command"
-        self.assertEqual(summary, f"{named} exited with exit code 3")
+        # Never named: a command, even a list, may be a command line, which isn't parsed (.decisions/0031).
+        self.assertEqual(summary, "A command exited with exit code 3")
         timed_out = subprocess.TimeoutExpired("curl -H 'Authorization: Bearer s3cr3t' https://example.test", 5)
-        self.assertEqual(projections._report._failure_summary(timed_out), "curl timed out")
+        self.assertEqual(projections._report._failure_summary(timed_out), "A command timed out")
 
     def test_a_message_raised_while_handling_a_failed_subprocess_does_not_repeat_it(self):
         # Raised in its `except` without `from`, the wrapper holds the subprocess only as its context.
@@ -398,28 +397,15 @@ class FailureTest(unittest.TestCase):
         except RuntimeError as error:
             summary = projections._report._failure_summary(error)
         self.assertNotIn("s3cr3t", summary)
-        self.assertEqual(summary, "git exited with exit code 1")
+        self.assertEqual(summary, "A command exited with exit code 1")
 
-    def test_a_failed_shell_command_is_named_by_its_program_not_the_variables_it_sets(self):
+    def test_a_failed_subprocess_is_never_named_by_its_command(self):
+        # A command line, or a list that may be one (`shell=True`), is never parsed for its program.
         summary = projections._report._failure_summary
-        self.assertEqual(
-            summary(subprocess.CalledProcessError(2, "TOKEN=s3cr3t GIT_ASKPASS=x git fetch")), "git exited with exit code 2"
-        )
-        self.assertEqual(summary(subprocess.CalledProcessError(-9, b"TOKEN=s3cr3t make")), "make was stopped by signal 9")
-        # A quoted value or one with shell syntax could run on past its word: the program can't be told safely.
-        for runs_on in ("PASSWORD='first s3cr3t last' false", "TOKEN=setup;false s3cr3t"):
-            self.assertEqual(summary(subprocess.CalledProcessError(1, runs_on)), "A command exited with exit code 1")
-        self.assertEqual(summary(subprocess.CalledProcessError(1, "TOKEN=s3cr3t")), "A command exited with exit code 1")
-        self.assertEqual(summary(subprocess.CalledProcessError(1, "unbalanced 'quote")), "unbalanced exited with exit code 1")
-        # Words as written: a quoted or escaped assignment isn't one, and a carriage return is no separator.
-        for unsafe in ("'TOKEN=setup' s3cr3t", "TOKEN\\=setup s3cr3t", "TOKEN=first\rs3cr3t false"):
-            self.assertEqual(summary(subprocess.CalledProcessError(1, unsafe)), "A command exited with exit code 1")
-        for grouped in ("(TOKEN=s3cr3t false)", "{ TOKEN=s3cr3t; false; }", "$(echo s3cr3t)", "TOKEN=x (s3cr3t)"):
-            self.assertEqual(summary(subprocess.CalledProcessError(1, grouped)), "A command exited with exit code 1")
-        self.assertEqual(summary(subprocess.CalledProcessError(1, ["/usr/bin/git", "fetch"])), "/usr/bin/git exited with exit code 1")
-        # With shell=True, an argument list's first element is a command line.
-        for listed in (["TOKEN=s3cr3t false"], [b"TOKEN=s3cr3t false"], ["curl -H 'Authorization: Bearer s3cr3t'"]):
-            self.assertEqual(summary(subprocess.CalledProcessError(1, listed)), "A command exited with exit code 1")
+        for command in ("git fetch", "TOKEN=s3cr3t git fetch", ["git", "fetch"], ["echo s3cr3t"], b"git fetch"):
+            self.assertEqual(summary(subprocess.CalledProcessError(2, command)), "A command exited with exit code 2")
+        self.assertEqual(summary(subprocess.CalledProcessError(-9, ["make"])), "A command was stopped by signal 9")
+        self.assertEqual(summary(subprocess.TimeoutExpired(["curl", "-H", "Authorization: Bearer s3cr3t"], 5)), "A command timed out")
 
     def test_a_message_with_an_undecodable_byte_is_escaped(self):
         summary = projections._report._failure_summary(RuntimeError("schema \udcff missing"))
@@ -485,7 +471,7 @@ class FailureTest(unittest.TestCase):
             def returncode(self, value):
                 pass
 
-        self.assertEqual(projections._report._failure_summary(Unended(1, ["git", "fetch"])), "git failed")
+        self.assertEqual(projections._report._failure_summary(Unended(1, ["git", "fetch"])), "A command failed")
 
     def test_an_unreadable_link_hides_no_failed_subprocess_another_link_holds(self):
         failed = subprocess.CalledProcessError(1, ["git", "fetch", "--token=s3cr3t"])

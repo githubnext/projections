@@ -74,10 +74,9 @@ public sealed class PathsTests : IDisposable
     {
         Write("results.json", new string('x', 42));
         Directory.CreateDirectory(Path.Join(root, "folder"));
-        File.CreateSymbolicLink(Path.Join(root, "link.json"), Path.Join(root, "results.json"));
 
         Assert.Equal(42, RepositoryPaths.RegularFileLength(Path.Join(root, "results.json")));
-        Assert.Null(RepositoryPaths.RegularFileLength(Path.Join(root, "link.json")));
+        Assert.Null(RepositoryPaths.RegularFileLength(Path.Join(root, "results.json") + "\0/missing"));
         Assert.Null(RepositoryPaths.RegularFileLength(Path.Join(root, "folder")));
         Assert.Null(RepositoryPaths.RegularFileLength(Path.Join(root, "missing.json")));
         if (!OperatingSystem.IsWindows())
@@ -89,6 +88,10 @@ public sealed class PathsTests : IDisposable
 
             Assert.Null(RepositoryPaths.RegularFileLength(Path.Join(root, "pipe")));
         }
+
+        // Last: a system that doesn't let the tests create symlinks skips the rest.
+        Symlink("link.json", Path.Join(root, "results.json"));
+        Assert.Null(RepositoryPaths.RegularFileLength(Path.Join(root, "link.json")));
     }
 
     [Fact]

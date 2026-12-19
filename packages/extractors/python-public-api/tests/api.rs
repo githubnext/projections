@@ -481,6 +481,128 @@ fn relevance_hints_follow_the_project_root() {
     );
 }
 
+#[test]
+fn inherited_property_setters_produce_read_and_write_properties() {
+    let extraction = extract_package(&[
+        ("pyproject.toml", "[project]\nname = \"props\"\n"),
+        (
+            "props/base.py",
+            concat!(
+                "class Base:\n",
+                "    @property\n",
+                "    def label(self) -> str:\n",
+                "        return 'a'\n\n",
+                "class ReadWriteBase:\n",
+                "    @property\n",
+                "    def item(self) -> int:\n",
+                "        return 1\n",
+                "    @item.setter\n",
+                "    def item(self, value: int) -> None:\n",
+                "        pass\n",
+            ),
+        ),
+        (
+            "props/__init__.py",
+            concat!(
+                "from external_pkg import ExternalBase\n",
+                "from . import base\n",
+                "from .base import Base, ReadWriteBase\n\n",
+                "class A:\n",
+                "    @property\n",
+                "    def value(self) -> int:\n",
+                "        return 1\n\n",
+                "    def regular(self, x: int) -> int:\n",
+                "        return x\n\n",
+                "class B(A):\n",
+                "    @A.value.setter\n",
+                "    def value(self, x: int) -> None:\n",
+                "        pass\n\n",
+                "    @property\n",
+                "    def own(self) -> bool:\n",
+                "        return True\n",
+                "    @own.setter\n",
+                "    def own(self, flag: bool) -> None:\n",
+                "        pass\n\n",
+                "    def compute(self, n: int) -> int:\n",
+                "        return n\n\n",
+                "class C(Base):\n",
+                "    @base.Base.label.setter\n",
+                "    def label(self, text: str) -> None:\n",
+                "        pass\n\n",
+                "class D(A):\n",
+                "    @A.value.deleter\n",
+                "    def value(self) -> None:\n",
+                "        pass\n\n",
+                "class E(ReadWriteBase):\n",
+                "    @ReadWriteBase.item.getter\n",
+                "    def item(self) -> int | None:\n",
+                "        return None\n\n",
+                "class _Hidden:\n",
+                "    @property\n",
+                "    def token(self) -> str:\n",
+                "        return 't'\n\n",
+                "class Public(_Hidden):\n",
+                "    @_Hidden.token.setter\n",
+                "    def token(self, value: str) -> None:\n",
+                "        pass\n\n",
+                "class Unresolved(ExternalBase):\n",
+                "    @ExternalBase.flag.setter\n",
+                "    def flag(self, value: bool) -> None:\n",
+                "        pass\n",
+            ),
+        ),
+    ]);
+    // Base property remains read-only.
+    let a_val = entity(&extraction, "python:props.A.value");
+    assert_eq!(a_val["kind"], "property");
+    assert_eq!(a_val["data"]["signature"], "value: int");
+    assert_eq!(a_val["data"]["contract"]["readonly"], true);
+    assert_eq!(a_val["data"]["attributes"], json!([{"name": "access", "value": "read-only"}]));
+
+    // Subclass `@A.value.setter` produces a read and write property inheriting the getter's return type.
+    let b_val = entity(&extraction, "python:props.B.value");
+    assert_eq!(b_val["kind"], "property");
+    assert_eq!(b_val["data"]["signature"], "value: int");
+    assert_eq!(b_val["data"]["contract"]["declaration"], "property");
+    assert_eq!(b_val["data"]["contract"]["access"], json!({"read": "public", "write": "public"}));
+    assert!(b_val["data"]["contract"].get("readonly").is_none());
+    assert_eq!(b_val["data"]["attributes"], json!([{"name": "access", "value": "read and write"}]));
+
+    // Module-qualified cross-module `@base.Base.label.setter` resolves as well.
+    let c_label = entity(&extraction, "python:props.C.label");
+    assert_eq!(c_label["kind"], "property");
+    assert_eq!(c_label["data"]["signature"], "label: str");
+    assert_eq!(c_label["data"]["contract"]["access"], json!({"read": "public", "write": "public"}));
+
+    // Deleter on an inherited read-only property keeps property kind, type, and read-only access.
+    let d_val = entity(&extraction, "python:props.D.value");
+    assert_eq!(d_val["kind"], "property");
+    assert_eq!(d_val["data"]["signature"], "value: int");
+    assert_eq!(d_val["data"]["contract"]["readonly"], true);
+    assert_eq!(d_val["data"]["attributes"], json!([{"name": "access", "value": "read-only"}]));
+
+    // Getter override on an inherited read-write property preserves writability and uses the new return type.
+    let e_item = entity(&extraction, "python:props.E.item");
+    assert_eq!(e_item["kind"], "property");
+    assert_eq!(e_item["data"]["signature"], "item: int | None");
+    assert_eq!(e_item["data"]["contract"]["access"], json!({"read": "public", "write": "public"}));
+
+    // Private-base inherited property with subclass setter is emitted once as read and write.
+    let pub_token = entity(&extraction, "python:props.Public.token");
+    assert_eq!(pub_token["kind"], "property");
+    assert_eq!(pub_token["data"]["signature"], "token: str");
+    assert_eq!(
+        pub_token["data"]["contract"]["access"],
+        json!({"read": "public", "write": "public"})
+    );
+
+    // Controls: ordinary property, ordinary method, and unresolved external decorator.
+    assert_eq!(entity(&extraction, "python:props.B.own")["kind"], "property");
+    assert_eq!(entity(&extraction, "python:props.B.own")["data"]["signature"], "own: bool");
+    assert_eq!(entity(&extraction, "python:props.B.compute")["kind"], "method");
+    assert_eq!(entity(&extraction, "python:props.Unresolved.flag")["kind"], "method");
+}
+
 fn scratch() -> PathBuf {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))

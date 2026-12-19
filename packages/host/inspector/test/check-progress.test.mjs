@@ -12,6 +12,7 @@ test('a check run records how many checks it runs, its first render, what finish
     checks: 53,
     firstRenderMs: null,
     finished: [],
+    times: [],
     running: null,
     done: false,
     error: null,
@@ -33,13 +34,19 @@ test('a check run records how many checks it runs, its first render, what finish
   assert.equal(running.running?.id, 'relationships')
   assert.equal(running.running?.title, 'Relationships drawn')
   assert.ok((running.running?.elapsedMs ?? -1) >= 0)
+  // When each finished check started and ended, and when the running one started, from the run's start, in order.
+  const [time] = running.times
+  assert.equal(running.times.length, 1)
+  assert.ok(time.startMs >= 0 && time.endMs >= time.startMs)
+  assert.ok((running.running?.startMs ?? -1) >= time.endMs)
   run.end(new Error('The stage closed'))
   assert.deepEqual(
-    {...tracker.current(), finished: []},
+    {...tracker.current(), finished: [], times: []},
     {
       checks: 53,
       firstRenderMs: 1600,
       finished: [],
+      times: [],
       running: null,
       done: true,
       error: 'The stage closed',

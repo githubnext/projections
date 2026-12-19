@@ -140,7 +140,7 @@ fn a_teams_conventions_compose_on_the_built_in() {
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let error = collect(defaults().after("permissions", [owners()])).unwrap_err().to_string();
     assert!(
-        error.contains("a stage after `permissions`") && error.contains("files, workflows, locks, capabilities, groups, graph"),
+        error.contains("a stage after `permissions`") && error.contains("github-agentic-workflows/files, github-agentic-workflows/workflows, github-agentic-workflows/locks, github-agentic-workflows/capabilities, github-agentic-workflows/groups, github-agentic-workflows/graph"),
         "{error}"
     );
 }
@@ -149,7 +149,10 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
         defaults()
-            .before("files", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "github-agentic-workflows/files",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("permissions", [owners()]),
     )
     .unwrap_err()

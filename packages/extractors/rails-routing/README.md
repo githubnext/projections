@@ -70,11 +70,11 @@ context (`cx`), the `dsl`, each application's routes file (`files`), what each
 evaluates to (`evaluated`), the `entities` and more `metadata`. `defaults()` is,
 in order:
 
-| Stage      | What it does                                                                                                |
-| ---------- | ----------------------------------------------------------------------------------------------------------- |
-| `files`    | Finds each application's routes file (`inputs.routes`, else every `config/routes.rb` outside test folders). |
-| `evaluate` | Evaluates each with `Routing::dsl`, reading the files it draws.                                             |
-| `entities` | Draws each application's constrained scopes, routes and unresolved declarations.                            |
+| Stage                   | What it does                                                                                                |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `rails-routes/files`    | Finds each application's routes file (`inputs.routes`, else every `config/routes.rb` outside test folders). |
+| `rails-routes/evaluate` | Evaluates each with `Routing::dsl`, reading the files it draws.                                             |
+| `rails-routes/entities` | Draws each application's constrained scopes, routes and unresolved declarations.                            |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

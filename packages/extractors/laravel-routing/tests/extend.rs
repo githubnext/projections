@@ -170,7 +170,8 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("routes", [macros()])).unwrap_err().to_string();
     assert!(
-        error.contains("a stage after `routes`") && error.contains("applications, read, entities"),
+        error.contains("a stage after `routes`")
+            && error.contains("laravel-routes/applications, laravel-routes/read, laravel-routes/entities"),
         "{error}"
     );
 }
@@ -183,7 +184,10 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = extract(
         &cx,
         defaults()
-            .before("applications", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "laravel-routes/applications",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("routes", [macros()]),
     )
     .unwrap_err()

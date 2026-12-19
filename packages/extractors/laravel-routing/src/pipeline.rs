@@ -5,11 +5,11 @@ use crate::Routing;
 use projections_extractor_sdk::pipeline;
 
 /// Finds the applications with route files ([`Routing::roots`]).
-pub const STAGE_APPLICATIONS: &str = "applications";
+pub const STAGE_APPLICATIONS: &str = "laravel-routes/applications";
 /// Reads each application's registration and route files with the team's macros ([`Routing::macros`]).
-pub const STAGE_READ: &str = "read";
+pub const STAGE_READ: &str = "laravel-routes/read";
 /// Draws each application's routes, middleware and unresolved declarations as entities.
-pub const STAGE_ENTITIES: &str = "entities";
+pub const STAGE_ENTITIES: &str = "laravel-routes/entities";
 
 /// The family of [`Routing`]s, whatever context they borrow.
 pub enum Routings {}

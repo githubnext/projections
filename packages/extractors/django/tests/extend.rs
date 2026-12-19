@@ -145,7 +145,8 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("operations", [audit()])).unwrap_err().to_string();
     assert!(
-        error.contains("a stage after `operations`") && error.contains("files, migrations, state, entities"),
+        error.contains("a stage after `operations`")
+            && error.contains("django-migrations/files, django-migrations/migrations, django-migrations/state, django-migrations/entities"),
         "{error}"
     );
 }
@@ -158,7 +159,10 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = extract(
         &cx,
         defaults()
-            .before("files", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "django-migrations/files",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("operations", [audit()]),
     )
     .unwrap_err()

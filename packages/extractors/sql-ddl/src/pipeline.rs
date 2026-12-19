@@ -5,13 +5,13 @@ use crate::Database;
 use projections_extractor_sdk::pipeline;
 
 /// Finds the schema files and migrations and puts them in the order they run ([`Database::read_files`]).
-pub const STAGE_FILES: &str = "files";
+pub const STAGE_FILES: &str = "sql-schema/files";
 /// Chooses the dialect: `inputs.dialect`, one a stage set, or the one the files' syntax shows ([`Database::choose_dialect`]).
-pub const STAGE_DIALECT: &str = "dialect";
+pub const STAGE_DIALECT: &str = "sql-schema/dialect";
 /// Applies each file's statements in order with [`Database::rules`] and [`Database::handlers`] ([`Database::apply`]).
-pub const STAGE_APPLY: &str = "apply";
+pub const STAGE_APPLY: &str = "sql-schema/apply";
 /// Draws the tables, views and enums applied as entities and relationships ([`Database::draw`]).
-pub const STAGE_TABLES: &str = "tables";
+pub const STAGE_TABLES: &str = "sql-schema/tables";
 
 /// The family of [`Database`]s, whatever context they borrow.
 pub enum Databases {}

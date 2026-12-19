@@ -120,7 +120,7 @@ func TestACompositionNamingAStageItLacksFails(t *testing.T) {
 	}
 	stages := publicapi.Default(publicapi.Options{}).Before("routes", publicapi.Stage{Name: "mine", Run: func(*publicapi.API) error { return nil }})
 	_, err = publicapi.Run(analysis, filepath.Join("testdata", "ledger"), publicapi.Options{}, stages)
-	if err == nil || !strings.Contains(err.Error(), "a stage before `routes`") || !strings.Contains(err.Error(), "packages, declarations, methods, fields") {
+	if err == nil || !strings.Contains(err.Error(), "a stage before `routes`") || !strings.Contains(err.Error(), "go-public-api/packages, go-public-api/declarations, go-public-api/methods, go-public-api/fields") {
 		t.Errorf("got %v", err)
 	}
 }
@@ -145,7 +145,7 @@ func TestTheFirstMissingStageIsReportedAndCannotBeLeftOut(t *testing.T) {
 	}
 	mine := publicapi.Stage{Name: "mine", Run: func(*publicapi.API) error { return nil }}
 	stages := publicapi.Default(publicapi.Options{}).Replace("nope", mine).Without("missing nope").Before("also-nope")
-	says := "was to run a stage in place of `nope`, which it doesn't have; its stages are packages, declarations, methods, fields"
+	says := "was to run a stage in place of `nope`, which it doesn't have; its stages are go-public-api/packages, go-public-api/declarations, go-public-api/methods, go-public-api/fields"
 	if err := stages.Check(); err == nil || !strings.Contains(err.Error(), says) {
 		t.Errorf("Check: got %v, want it to say %q", err, says)
 	}

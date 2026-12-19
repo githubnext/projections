@@ -82,12 +82,12 @@ context (`cx`), the SQL `files` in order (each a `SqlFile`: its `path`, the
 with, the `schema` applied, the `emitter` and more `metadata`. `defaults()` is,
 in order:
 
-| Stage     | What it does                                                                                                  |
-| --------- | ------------------------------------------------------------------------------------------------------------- |
-| `files`   | Finds the schema files and migration directories (inputs, sqlc's configuration or discovery) and orders them. |
-| `dialect` | Chooses the dialect: `inputs.dialect`, one already set (sqlc's `engine`, or a stage's), else detected.        |
-| `apply`   | Applies each file's statements with `handlers`, then `apply` by `rules`; lists those it doesn't read.         |
-| `tables`  | Draws the enums, tables, views, columns, keys, indexes, checks and foreign keys.                              |
+| Stage                | What it does                                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `sql-schema/files`   | Finds the schema files and migration directories (inputs, sqlc's configuration or discovery) and orders them. |
+| `sql-schema/dialect` | Chooses the dialect: `inputs.dialect`, one already set (sqlc's `engine`, or a stage's), else detected.        |
+| `sql-schema/apply`   | Applies each file's statements with `handlers`, then `apply` by `rules`; lists those it doesn't read.         |
+| `sql-schema/tables`  | Draws the enums, tables, views, columns, keys, indexes, checks and foreign keys.                              |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have fails, naming the stages it has.

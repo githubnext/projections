@@ -133,7 +133,10 @@ fn a_composition_that_names_a_missing_stage_fails_naming_the_stages_it_has() {
         .unwrap_err()
         .to_string();
     assert!(error.contains("`packages`"), "{error}");
-    assert!(error.contains("assets, graph, limitations"), "{error}");
+    assert!(
+        error.contains("nuget-dependencies/assets, nuget-dependencies/graph, nuget-dependencies/limitations"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -145,7 +148,10 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
         extract(
             cx,
             defaults()
-                .before("assets", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+                .before(
+                    "nuget-dependencies/assets",
+                    [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+                )
                 .after("packages", [shipped()]),
         )
     })

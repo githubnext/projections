@@ -144,7 +144,7 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let root = projections_extractor_sdk::canonical(root.path()).unwrap();
     let error = collect(&root, defaults().after("imports", [internal()])).unwrap_err();
     assert!(
-        format!("{error:#}").contains("a stage after `imports`, which it doesn't have; its stages are packages, modules, parse"),
+        format!("{error:#}").contains("a stage after `imports`, which it doesn't have; its stages are python-public-api/packages, python-public-api/modules, python-public-api/parse"),
         "{error:#}"
     );
 }
@@ -156,7 +156,10 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
         &root,
         defaults()
-            .before("packages", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "python-public-api/packages",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("imports", [internal()]),
     )
     .unwrap_err();

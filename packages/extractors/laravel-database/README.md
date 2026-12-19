@@ -68,11 +68,11 @@ and the `migrations` read, so a stage that filters or reorders them keeps each
 with its own application), the `entities`, `relationships` and more `metadata`.
 `defaults()` is, in order:
 
-| Stage    | What it does                                                                                                     |
-| -------- | ---------------------------------------------------------------------------------------------------------------- |
-| `files`  | Reads each application's schema dump and migrations (`inputs.application`, `paths` and `dump`, else each found). |
-| `apply`  | Applies each application's dump and migrations with `Schema::macros`.                                            |
-| `tables` | Draws each application's tables, columns, indexes and foreign keys.                                              |
+| Stage                   | What it does                                                                                                     |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `laravel-schema/files`  | Reads each application's schema dump and migrations (`inputs.application`, `paths` and `dump`, else each found). |
+| `laravel-schema/apply`  | Applies each application's dump and migrations with `Schema::macros`.                                            |
+| `laravel-schema/tables` | Draws each application's tables, columns, indexes and foreign keys.                                              |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

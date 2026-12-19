@@ -100,7 +100,7 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     // Before any stage runs: untrusted, listing would fail first.
     let error = format!("{:#}", collect_with(defaults().after("tokens", [budget()]), false).unwrap_err());
     assert!(
-        error.contains("a stage after `tokens`") && error.contains("launch, list, entities"),
+        error.contains("a stage after `tokens`") && error.contains("mcp-server/launch, mcp-server/list, mcp-server/entities"),
         "{error}"
     );
 }

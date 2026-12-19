@@ -5,13 +5,13 @@ use crate::Layout;
 use projections_extractor_sdk::pipeline;
 
 /// Reads the definition's inputs and entity limit ([`Layout::options`]).
-pub const STAGE_OPTIONS: &str = "options";
+pub const STAGE_OPTIONS: &str = "repository-map/options";
 /// Selects the files to map, each with its size and whether it's a symlink ([`Layout::files`]).
-pub const STAGE_FILES: &str = "files";
+pub const STAGE_FILES: &str = "repository-map/files";
 /// Counts each text file's lines, when `inputs.lines` asks ([`crate::File::lines`]).
-pub const STAGE_LINES: &str = "lines";
+pub const STAGE_LINES: &str = "repository-map/lines";
 /// Draws the directories and files, each inside its parent ([`Layout::entities`], [`Layout::relationships`]).
-pub const STAGE_TREE: &str = "tree";
+pub const STAGE_TREE: &str = "repository-map/tree";
 
 /// The family of [`Layout`]s, whatever context they borrow.
 pub enum Layouts {}

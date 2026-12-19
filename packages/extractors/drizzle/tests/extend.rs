@@ -122,7 +122,10 @@ fn a_missing_pass_reports_the_available_names() {
         .unwrap_err()
         .to_string();
     assert!(error.contains("`no-such-stage`"), "{error}");
-    assert!(error.contains("files, rows, schema, entities"), "{error}");
+    assert!(
+        error.contains("drizzle-schema/files, drizzle-schema/rows, drizzle-schema/schema, drizzle-schema/entities"),
+        "{error}"
+    );
 }
 
 #[test]

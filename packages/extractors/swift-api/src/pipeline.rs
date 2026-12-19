@@ -6,9 +6,9 @@ use crate::Database;
 use projections_extractor_sdk::pipeline;
 
 /// Reads or dumps the symbol graphs, and chooses the modules whose declarations are the API.
-pub const STAGE_GRAPHS: &str = "graphs";
+pub const STAGE_GRAPHS: &str = "swift-public-api/graphs";
 /// Converts the modules' public symbols into declarations with their contract facts.
-pub const STAGE_DECLARATIONS: &str = "declarations";
+pub const STAGE_DECLARATIONS: &str = "swift-public-api/declarations";
 
 /// The family of [`Database`]s, whatever context they borrow.
 pub enum Databases {}

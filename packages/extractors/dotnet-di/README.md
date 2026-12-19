@@ -24,11 +24,12 @@ factory your `AddAcme…()` extension method registers resolves, is a stage of
 your own composed on top of the built-in. Everything it extracts is the public
 [`dotnet-services`](../dotnet-services/README.md) library: the helper reads the
 service collection's facts (each registration, and each type's interfaces,
-attributes and constructors), and named stages (`registrations`,
-`implementations`, `dependencies`, `limitations`) draw the extraction from them.
-The extension is a custom extractor: a small Rust program that runs the
-library's `main` with the default composition and your stages. It draws every
-item the built-in draws, under the same IDs, plus your own:
+attributes and constructors), and named stages (`dotnet-di/registrations`,
+`dotnet-di/implementations`, `dotnet-di/dependencies`, `dotnet-di/limitations`)
+draw the extraction from them. The extension is a custom extractor: a small Rust
+program that runs the library's `main` with the default composition and your
+stages. It draws every item the built-in draws, under the same IDs, plus your
+own:
 
 ```rust
 use projections_extractor_dotnet_services::{STAGE_DEPENDENCIES, Stage, defaults};

@@ -68,14 +68,14 @@ context (`cx`), the `namespace`, the `sources` and whether the policy set is
 `present`, the `crds`, the `model`, the sources `read`, the `workload_kinds`,
 and more `metadata`. `defaults()` is, in order:
 
-| Stage       | What it does                                                                                                 |
-| ----------- | ------------------------------------------------------------------------------------------------------------ |
-| `sources`   | Finds the manifests: `inputs.renderedManifestsPath`, `inputs.helm` or `inputs.kustomize`, or `inputs.paths`. |
-| `crds`      | Reads the policy CRDs `inputs.crdPath` names.                                                                |
-| `policies`  | Reads every policy into the model, checked against the CRDs.                                                 |
-| `agent`     | Adds the agent from `inputs.agentValuesPath`, and the policies its settings stop.                            |
-| `kernels`   | Adds the kernel profiles from `inputs.kernelProfilesPath`, and what in the policies they can't load.         |
-| `workloads` | Adds the workloads of `workload_kinds` that `inputs.workloadPaths` selects, and which policies cover them.   |
+| Stage                         | What it does                                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `tetragon-policies/sources`   | Finds the manifests: `inputs.renderedManifestsPath`, `inputs.helm` or `inputs.kustomize`, or `inputs.paths`. |
+| `tetragon-policies/crds`      | Reads the policy CRDs `inputs.crdPath` names.                                                                |
+| `tetragon-policies/policies`  | Reads every policy into the model, checked against the CRDs.                                                 |
+| `tetragon-policies/agent`     | Adds the agent from `inputs.agentValuesPath`, and the policies its settings stop.                            |
+| `tetragon-policies/kernels`   | Adds the kernel profiles from `inputs.kernelProfilesPath`, and what in the policies they can't load.         |
+| `tetragon-policies/workloads` | Adds the workloads of `workload_kinds` that `inputs.workloadPaths` selects, and which policies cover them.   |
 
 An absent policy set gains no deployment facts. Compose with `before`, `after`,
 `replace` and `without`, by stage name. A composition that names a stage it

@@ -96,7 +96,7 @@ fn a_teams_integrations_compose_on_the_built_in() {
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let error = collect(defaults().before("parse", [integrations()])).unwrap_err();
     assert!(
-        format!("{error:#}").contains("a stage before `parse`, which it doesn't have; its stages are hosts, evaluate, graph"),
+        format!("{error:#}").contains("a stage before `parse`, which it doesn't have; its stages are aspire-app-model/hosts, aspire-app-model/evaluate, aspire-app-model/graph"),
         "{error:#}"
     );
 }
@@ -105,7 +105,10 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
         defaults()
-            .before("hosts", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "aspire-app-model/hosts",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .before("parse", [integrations()]),
     )
     .unwrap_err();

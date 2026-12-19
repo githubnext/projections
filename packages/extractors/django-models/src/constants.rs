@@ -22,15 +22,15 @@ pub const HELPER_FILE: &str = "django_schema.py";
 pub const DEFAULT_PYTHON: &str = "python3";
 
 /// Draws each model's table, its columns and their single-column keys ([`crate::tables`]).
-pub const STAGE_TABLES: &str = "tables";
+pub const STAGE_TABLES: &str = "django-schema/tables";
 /// Draws each model's composite primary key, `unique_together`, `index_together`, indexes and constraints
 /// ([`crate::constraints`]).
-pub const STAGE_CONSTRAINTS: &str = "constraints";
+pub const STAGE_CONSTRAINTS: &str = "django-schema/constraints";
 /// Draws each model's foreign keys and ORM-only relations, and what they reference ([`crate::relations`]).
-pub const STAGE_RELATIONS: &str = "relations";
+pub const STAGE_RELATIONS: &str = "django-schema/relations";
 /// Writes the metadata: the framework, its versions, the settings, the backend and the limitations
 /// ([`crate::metadata`]).
-pub const STAGE_METADATA: &str = "metadata";
+pub const STAGE_METADATA: &str = "django-schema/metadata";
 
 /// How sure the built-in is of every item: Django itself resolved it.
 pub const AUTHORITATIVE: &str = "authoritative";

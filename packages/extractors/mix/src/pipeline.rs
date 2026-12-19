@@ -6,11 +6,11 @@ use crate::Database;
 use projections_extractor_sdk::pipeline;
 
 /// Reads the projects: the root's `mix.exs` and, for an umbrella, each application's.
-pub const STAGE_PROJECTS: &str = "projects";
+pub const STAGE_PROJECTS: &str = "mix-dependencies/projects";
 /// Reads `mix.lock`.
-pub const STAGE_LOCKFILE: &str = "lockfile";
+pub const STAGE_LOCKFILE: &str = "mix-dependencies/lockfile";
 /// Draws the projects, the packages and what depends on what.
-pub const STAGE_GRAPH: &str = "graph";
+pub const STAGE_GRAPH: &str = "mix-dependencies/graph";
 
 /// The family of [`Database`]s, whatever context they borrow.
 pub enum Databases {}

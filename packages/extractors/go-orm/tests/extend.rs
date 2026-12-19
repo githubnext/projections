@@ -151,7 +151,8 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("tables", [table_prefix()])).unwrap_err().to_string();
     assert!(
-        error.contains("a stage after `tables`") && error.contains("files, models, conventions, entities"),
+        error.contains("a stage after `tables`")
+            && error.contains("go-orm-schema/files, go-orm-schema/models, go-orm-schema/conventions, go-orm-schema/entities"),
         "{error}"
     );
 }
@@ -164,7 +165,10 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = extract(
         &cx,
         defaults()
-            .before("files", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "go-orm-schema/files",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("tables", [table_prefix()]),
     )
     .unwrap_err()

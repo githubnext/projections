@@ -6,13 +6,13 @@ use crate::Database;
 use projections_extractor_sdk::pipeline;
 
 /// Reads the Go sources and the modules `go.mod` files declare.
-pub const STAGE_FILES: &str = "files";
+pub const STAGE_FILES: &str = "go-orm-schema/files";
 /// Resolves the registered models into tables, named by their `TableName()` or their ORM's naming.
-pub const STAGE_MODELS: &str = "models";
+pub const STAGE_MODELS: &str = "go-orm-schema/models";
 /// Applies the definition's conventions (`inputs.conventions`) to the models: nothing without them.
-pub const STAGE_CONVENTIONS: &str = "conventions";
+pub const STAGE_CONVENTIONS: &str = "go-orm-schema/conventions";
 /// Draws each table, its columns, keys and indexes, and the foreign keys between them, as entities.
-pub const STAGE_ENTITIES: &str = "entities";
+pub const STAGE_ENTITIES: &str = "go-orm-schema/entities";
 
 /// The family of [`Database`]s, whatever context they borrow.
 pub enum Databases {}

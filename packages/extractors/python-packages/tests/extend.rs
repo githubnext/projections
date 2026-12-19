@@ -152,7 +152,10 @@ fn a_composition_naming_a_missing_stage_fails() {
     let error = run(directory.path(), defaults().before("resolve", [ownership()])).unwrap_err();
     let message = format!("{error:#}");
     assert!(message.contains("`resolve`"), "{message}");
-    assert!(message.contains("projects, lockfile, graph"), "{message}");
+    assert!(
+        message.contains("python-dependencies/projects, python-dependencies/lockfile, python-dependencies/graph"),
+        "{message}"
+    );
 }
 
 #[test]
@@ -162,7 +165,10 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = run(
         directory.path(),
         defaults()
-            .before("projects", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "python-dependencies/projects",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .before("resolve", [ownership()]),
     )
     .unwrap_err();

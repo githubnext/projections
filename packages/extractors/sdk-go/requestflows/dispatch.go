@@ -41,9 +41,9 @@ func Matching(rule func(Test) bool) Subject { return matching(rule) }
 
 // Dispatch adds an entry point in ns for each constant the tests subject picks compare against, keyed and labeled by
 // the constant's value: a tool, an event, a command. Each runs what the cases testing it call. An empty constant names
-// none. Put it before StageReach, which draws the entry points.
+// none. Put it before StageReach, which draws the entry points. Its name is `<ns>/dispatch`.
 func Dispatch(ns Namespace, subject Subject) Stage {
-	return Stage{Name: "dispatch " + string(ns), Run: func(cx *Context) error {
+	return Stage{Name: string(ns) + "/dispatch", Run: func(cx *Context) error {
 		match, err := subject.matcher(cx.Analysis)
 		if err != nil {
 			return err
@@ -73,9 +73,9 @@ func Dispatch(ns Namespace, subject Subject) Stage {
 // Background adds an entry point in ns for each goroutine the module starts (see Goroutine), keyed `go <function>`
 // by the function it runs, named relative to the module (FunctionName), or by the function that starts it for a
 // literal that does more, and labeled with its short name. Each runs what the goroutine runs. Put it before StageReach,
-// which draws the entry points.
+// which draws the entry points. Its name is `<ns>/background`.
 func Background(ns Namespace) Stage {
-	return Stage{Name: "background " + string(ns), Run: func(cx *Context) error {
+	return Stage{Name: string(ns) + "/background", Run: func(cx *Context) error {
 		for _, goroutine := range cx.Facts().Goroutines {
 			named := goroutine.Target
 			if named == nil {

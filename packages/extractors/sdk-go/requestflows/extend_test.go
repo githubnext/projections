@@ -129,11 +129,11 @@ func TestPipelinesComposeByName(t *testing.T) {
 	}
 	extra := requestflows.Stage{Name: "extra"}
 	defaults := requestflows.Default(requestflows.Options{})
-	want := []string{"flag-checks", "flags", "routes", "extra", "reach", "capabilities", "route-groups", "detail"}
+	want := []string{requestflows.StageFlagChecks, requestflows.StageFlags, requestflows.StageRoutes, "extra", requestflows.StageReach, requestflows.StageCapabilities, requestflows.StageRouteGroups, requestflows.StageDetail}
 	if got := names(defaults.Before(requestflows.StageReach, extra)); !slices.Equal(got, want) {
 		t.Errorf("Before: %v", got)
 	}
-	want = []string{"flag-checks", "flags", "routes", "reach", "capabilities", "route-groups", "detail", "extra"}
+	want = []string{requestflows.StageFlagChecks, requestflows.StageFlags, requestflows.StageRoutes, requestflows.StageReach, requestflows.StageCapabilities, requestflows.StageRouteGroups, requestflows.StageDetail, "extra"}
 	if got := names(defaults.After(requestflows.StageDetail, extra)); !slices.Equal(got, want) {
 		t.Errorf("After: %v", got)
 	}
@@ -144,7 +144,7 @@ func TestPipelinesComposeByName(t *testing.T) {
 		t.Errorf("Without: %v", got)
 	}
 	// Composing never changes the default it starts from.
-	if got := names(defaults); !slices.Equal(got, []string{"flag-checks", "flags", "routes", "reach", "capabilities", "route-groups", "detail"}) {
+	if got := names(defaults); !slices.Equal(got, []string{requestflows.StageFlagChecks, requestflows.StageFlags, requestflows.StageRoutes, requestflows.StageReach, requestflows.StageCapabilities, requestflows.StageRouteGroups, requestflows.StageDetail}) {
 		t.Errorf("Default changed: %v", got)
 	}
 }

@@ -135,6 +135,7 @@ fn helpers(destination: &Path) -> String {
         (
             "helpers/dotnet-programs",
             "../extractors/sdk-dotnet/cmd/publish",
+            // Interim, until the .NET extractors publish to NuGet (.decisions/0036-dotnet-extractors-bundled-until-nuget.md).
             "The .NET built-ins' prebuilt programs (node packages/extractors/dotnet-support/scripts/publish.mjs)",
         ),
         (

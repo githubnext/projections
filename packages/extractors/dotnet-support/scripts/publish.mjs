@@ -159,7 +159,10 @@ export const sdkDirectory = fileURLToPath(new URL('../../sdk-dotnet/', import.me
 /** The gitignored output that a source checkout's .NET built-ins run their programs from. */
 export const programsDirectory = path.join(sdkDirectory, 'cmd', 'publish')
 
-/** Each .NET built-in's program, `cmd/<built-in>/<project>`, published into `programsDirectory` together. */
+/**
+ * Each .NET built-in's program, `cmd/<built-in>/<project>`, published into `programsDirectory` together. Interim: the CLI
+ * embeds them until the .NET extractors publish to NuGet (.decisions/0036-dotnet-extractors-bundled-until-nuget.md).
+ */
 export const programs = [{builtIn: 'efcore-schema', project: 'cmd/efcore-schema/Projections.EfCoreSchema.csproj'}]
 
 /** The .NET major version the programs target, which their SDK must be and their runtime at least. */

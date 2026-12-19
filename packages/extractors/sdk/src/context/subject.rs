@@ -32,9 +32,16 @@ impl Context {
         // An anchor may leave the project (`..`) but not the repository.
         let path = self.anchor_path(relative, &name)?;
         self.require_in_scope(relative, &name, false)?;
-        // One only the declared scope holds is a glob's that matches nothing here: absent, as its files aren't listed.
+        // One only the declared scope holds is checked among the listed files, as reading it would be refused.
         let listed = name.is_empty() || self.scope().is_none_or(|scope| crate::within(scope, &path));
-        let exists = listed && self.exists(relative)?;
+        let exists = if listed {
+            self.exists(relative)?
+        } else {
+            let inside = format!("{path}/");
+            self.repository_files()?
+                .iter()
+                .any(|file| *file == path || file.starts_with(&inside))
+        };
         self.subject_found(relative, exists);
         Ok(exists)
     }

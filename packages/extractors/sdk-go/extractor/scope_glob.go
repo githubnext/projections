@@ -29,10 +29,14 @@ func globBytes(character rune) string {
 	return escaped.String()
 }
 
-// globExpressionOf is tokens as globset writes them as a regular expression, over runes for bytes.
+// globExpressionOf is tokens as globset writes them as a regular expression, over runes for bytes, with adjacent *s as
+// one, which match the same, as the other SDKs' ports write them.
 func globExpressionOf(tokens []globToken) string {
 	var expression strings.Builder
-	for _, token := range tokens {
+	for index, token := range tokens {
+		if token.kind == globZeroOrMore && index > 0 && tokens[index-1].kind == globZeroOrMore {
+			continue
+		}
 		switch token.kind {
 		case globLiteral:
 			expression.WriteString(globBytes(token.character))

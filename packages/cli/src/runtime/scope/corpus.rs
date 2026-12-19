@@ -77,6 +77,11 @@ const CORPUS: &[Entry] = &[
     ),
     entry("a-lone-double-star", &["**"], &["a", "a/b/c.txt"]),
     entry(
+        "a-run-of-stars",
+        &["************************[b]"],
+        &["aaaaaaaaaaaaaaaaaaaaaaaab", "aaaaaaaaaaaaaaaaaaaaaaaa"],
+    ),
+    entry(
         "a-question-mark",
         &["ci?.yml"],
         &["ci1.yml", "ciX.yml", "ci.yml", "ci12.yml", "ci/.yml"],

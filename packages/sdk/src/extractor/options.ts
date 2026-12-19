@@ -1,11 +1,8 @@
 // An extractor's options: the definition's `inputs`, read once, against a schema, into a typed value that the
-// extractor's stage factories take. The schema is TypeBox's (`Type.Object(...)`), which is JSON Schema as written:
-// `JSON.stringify(schema)` is the schema to publish beside the extractor.
-import {Type, type Static, type TSchema} from 'typebox'
+// extractor's stage factories take. The schema is written with TypeBox (`import {Type} from 'typebox'`), whose schemas
+// are JSON Schema as written: `JSON.stringify(schema)` is the schema to publish beside the extractor.
+import type {Static, TSchema} from 'typebox'
 import {Value} from 'typebox/value'
-
-export {Type}
-export type {Static, TSchema}
 
 /** One thing wrong with the inputs: where (`inputs.tasks[0]`) and what. */
 export interface OptionsProblem {

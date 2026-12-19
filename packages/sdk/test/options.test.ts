@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {OptionsError, parseOptions, Type} from '../src/extractor/options.ts'
+import {Type} from 'typebox'
+import {OptionsError, parseOptions} from '../src/extractor/options.ts'
 
 const Options = Type.Object(
   {

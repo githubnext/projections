@@ -80,14 +80,10 @@ fn repository_relative(directory: &str) -> String {
     }
 }
 
-/// A command's program, by its name without a directory or Windows extension (`npm` for `npm.cmd`), and its
-/// arguments, past any `NAME=value` assignments.
+/// A command's program, its first word by its name without a directory or Windows extension (`npm` for `npm.cmd`), and
+/// its arguments. A leading `NAME=value` is that program too: no shell runs the step to read it as an assignment.
 fn program_of(command: &[String]) -> Option<(&str, &[String])> {
-    let start = command
-        .iter()
-        .position(|word| !(word.contains('=') && word.starts_with(|first: char| first.is_ascii_alphabetic() || first == '_')))
-        .unwrap_or(command.len());
-    let (program, args) = command[start..].split_first()?;
+    let (program, args) = command.split_first()?;
     let program = basename(program);
     let program = program
         .strip_suffix(".cmd")
@@ -96,7 +92,7 @@ fn program_of(command: &[String]) -> Option<(&str, &[String])> {
     Some((program, args))
 }
 
-/// What a command run in `from` builds, by its program, past any `NAME=value` assignments.
+/// What a command run in `from` builds, by its program.
 fn program(command: &[String], from: &str) -> Builds {
     let Some((program, args)) = program_of(command) else {
         return Builds::No;

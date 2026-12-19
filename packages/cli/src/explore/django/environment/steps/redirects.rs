@@ -1,8 +1,7 @@
 //! The settings that move where an installer installs, and reading its options.
 
-/// Variables that move where an installer installs. A step that sets or names one other than as [`super::venv`] reads
-/// it (an installer's own `NAME=value`, for the three it understands) installs where explore can't tell, as does one
-/// passed in from outside.
+/// Variables that move where an installer installs. A step that names one, or has one passed in from outside, installs
+/// where explore can't tell.
 pub(super) const REDIRECTS: [&str; 14] = [
     "UV_PROJECT_ENVIRONMENT",
     "UV_PYTHON",
@@ -26,25 +25,11 @@ fn names_redirect(word: &str) -> bool {
     REDIRECTS.iter().any(|redirect| word.contains(redirect))
 }
 
-/// Whether a command names the [`REDIRECTS`] only as [`super::venv`] reads them: as its own `NAME=value` for the
-/// installer that reads it (`uv sync`'s `UV_PROJECT_ENVIRONMENT`, Poetry's and Pipenv's in-project switch), and nowhere
-/// else.
-pub(super) fn redirects_understood(program: &str, arguments: &[String], assignments: &[String]) -> bool {
-    let subcommand = positional(arguments).first().copied();
-    let reads = |name: &str| match name {
-        "UV_PROJECT_ENVIRONMENT" => program == "uv" && subcommand == Some("sync"),
-        "POETRY_VIRTUALENVS_IN_PROJECT" => program == "poetry" && subcommand == Some("install"),
-        "PIPENV_VENV_IN_PROJECT" => program == "pipenv" && matches!(subcommand, Some("install" | "sync")),
-        _ => false,
-    };
-    let assigned = assignments.iter().all(|word| {
-        let name = word.split('=').next().unwrap_or_default();
-        !REDIRECTS.contains(&name) || reads(name)
-    });
-    let named = std::iter::once(program)
+/// Whether a command's program or arguments name one of the [`REDIRECTS`].
+pub(super) fn redirected(program: &str, arguments: &[String]) -> bool {
+    std::iter::once(program)
         .chain(arguments.iter().map(String::as_str))
-        .any(names_redirect);
-    assigned && !named
+        .any(names_redirect)
 }
 
 /// The words of `arguments` that aren't options.

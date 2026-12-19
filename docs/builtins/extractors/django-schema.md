@@ -41,14 +41,13 @@ declared prepare step installs into, and, until your
 installs the project's Python packages, says it needs one and proposes it (for
 `uv.lock`, `uv sync --frozen`). It reads a declared step's argument list and
 locates the environment only when its installer's destination is unambiguous: a
-virtual environment's own `pip` or Python running it, `uv sync` (and its
-`UV_PROJECT_ENVIRONMENT`), or an in-project Poetry or Pipenv. When a step could
-install somewhere else (a `pip` that isn't the virtual environment's, a setting
-it can't read, another directory), or runs a shell script (`sh -c`, `cmd /c`),
-which explore doesn't read, it says to set `inputs.python` instead. A proposal
-whose settings explore can't find, or whose environment isn't declared yet,
-isn't adopted: `projections adopt` says what it needs instead of writing a
-definition that can't extract.
+virtual environment's own `pip` or Python running it, or `uv sync`'s `.venv`.
+When a step could install somewhere else (a `pip` that isn't the virtual
+environment's, Poetry or Pipenv, a setting it can't read, another directory), or
+runs a shell script (`sh -c`, `cmd /c`), which explore doesn't read, it says to
+set `inputs.python` instead. A proposal whose settings explore can't find, or
+whose environment isn't declared yet, isn't adopted: `projections adopt` says
+what it needs instead of writing a definition that can't extract.
 
 ## When to use it
 

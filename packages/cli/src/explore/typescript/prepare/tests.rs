@@ -89,5 +89,7 @@ fn a_step_that_runs_a_shell_script_is_opaque() {
     // Its argument list is read as before.
     assert!(core(&["npm", "run", "build"]));
     assert!(core(&["tsc", "-b", "packages/core"]));
+    // A leading `NAME=value` is the step's program, not an assignment: no shell runs it.
+    assert!(!core(&["CI=1", "npm", "run", "build"]));
     assert!(typescript_6(&["npm", "install", "--no-save", "typescript@6"]));
 }

@@ -3,13 +3,12 @@
 
 use crate::environment::Step;
 use crate::explore::typescript::prepare::shell::command;
-use std::path::Path;
 
 mod destination;
 mod redirects;
 
 use destination::destination;
-use redirects::{REDIRECTS, redirects_understood};
+use redirects::{REDIRECTS, redirected};
 
 /// Whether a prepare step may install Python packages: its command runs an installer (uv, pip, Poetry, Pipenv or PDM)
 /// with its install subcommand. A shell script (`sh -c`, `cmd /c`), which explore doesn't read, may install them, so
@@ -56,25 +55,24 @@ fn is_pip(program: &str) -> bool {
         .is_some_and(|version| version.chars().all(|character| character.is_ascii_digit() || character == '.'))
 }
 
-/// A command's program, its file name without a `.exe` extension, lowercase, and its arguments: the words after any
-/// leading `NAME=value` assignments.
+/// A command's program, the file name of its first word without a `.exe` extension, lowercase, and its arguments. A
+/// leading `NAME=value` is that program too: no shell runs the step to read it as an assignment.
 fn program(command: &[String]) -> Option<(String, &[String])> {
-    let at = command.iter().position(|word| !word.contains('='))?;
-    let name = command[at].rsplit(['/', '\\']).next().unwrap_or(&command[at]).to_ascii_lowercase();
+    let (program, arguments) = command.split_first()?;
+    let name = program.rsplit(['/', '\\']).next().unwrap_or(program).to_ascii_lowercase();
     let name = match name.strip_suffix(".exe") {
         Some(stem) => stem.to_owned(),
         None => name,
     };
-    Some((name, &command[at + 1..]))
+    Some((name, arguments))
 }
 
 /// The virtual environment a prepare step installs into, from the project's root, read from its argument list: where
-/// its installer installs by that tool's rules. A venv's own `pip` or `python -m pip` installs into that venv, `uv sync`
-/// into `.venv` or the `UV_PROJECT_ENVIRONMENT` it assigns, and an in-project Poetry or Pipenv into `.venv`. None when
-/// the step runs a shell script (`sh -c`, `cmd /c`), which explore doesn't read, runs no installer, installs where its
-/// tool picks or a setting passed in may move, or sits outside the project: then the person sets `inputs.python`.
-/// `root` is the repository's, where the step's directory is.
-pub(super) fn venv(step: &Step, root: &Path) -> Option<String> {
+/// its installer installs by that tool's rules. A venv's own `pip` or `python -m pip` installs into that venv, and
+/// `uv sync` into `.venv`. None when the step runs a shell script (`sh -c`, `cmd /c`), which explore doesn't read, runs
+/// no installer, installs where its tool picks or a setting passed in may move, or sits outside the project: then the
+/// person sets `inputs.python`.
+pub(super) fn venv(step: &Step) -> Option<String> {
     let command = command(&step.run)?;
     if step
         .environment
@@ -84,17 +82,10 @@ pub(super) fn venv(step: &Step, root: &Path) -> Option<String> {
         return None;
     }
     let (program, arguments) = program(command)?;
-    let assignments = &command[..command.len() - arguments.len() - 1];
-    if !installer(command) || !redirects_understood(&program, arguments, assignments) {
+    if !installer(command) || redirected(&program, arguments) {
         return None;
     }
-    // Poetry reads a `poetry.toml` beside the project it finds from its directory, which may keep it from any `.venv`.
-    let directory = root.join(&step.directory);
-    let settings = directory
-        .ancestors()
-        .take_while(|ancestor| ancestor.starts_with(root))
-        .any(|ancestor| ancestor.join("poetry.toml").is_file());
-    let name = tidy(&destination(command, settings)?);
+    let name = tidy(&destination(command)?);
     // One outside the step's directory (absolute, or above it) isn't found from the project's root.
     if name.starts_with('/') || name.contains(':') || name.split('/').any(|part| part == "..") || name.is_empty() {
         return None;

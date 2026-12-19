@@ -311,8 +311,13 @@ fn poetry_and_pipenv_install_into_the_project_s_venv_an_earlier_step_created() {
     ] {
         assert_eq!(at(&poetry, &[step(not, "")]), None, "{not:?}");
     }
-    let upgraded = step(&["python3", "-m", "venv", "--upgrade-deps", ".venv"], "");
-    assert_eq!(at(&poetry, &[upgraded]).as_deref(), Some(".venv"));
+    for created in [
+        &["python3", "-m", "venv", "--upgrade-deps", ".venv"][..],
+        &["python3", "-m", "venv", "--prompt=site", ".venv"],
+    ] {
+        assert_eq!(at(&poetry, &[step(created, "")]).as_deref(), Some(".venv"), "{created:?}");
+    }
+    assert_eq!(at(&poetry, &[step(&["python3", "-m", "venv", "--clear=1", ".venv"], "")]), None);
     // The project's own settings may say to install elsewhere: Poetry's `poetry.toml`, and the `.env` Pipenv loads.
     std::fs::write(root.join("poetry.toml"), "[virtualenvs]\nprefer-active-python = true\n").unwrap();
     assert_eq!(at(&poetry, earlier).as_deref(), Some(".venv"));

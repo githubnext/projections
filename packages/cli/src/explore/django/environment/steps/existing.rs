@@ -76,6 +76,11 @@ fn created(command: &[String]) -> Option<String> {
             directories.push(word);
             continue;
         }
+        // A value-taking option holds its value after `=`, or in the next word.
+        if let Some((option, _)) = word.split_once('=') {
+            VENV_OPTIONS.iter().find(|(known, value)| *known == option && *value)?;
+            continue;
+        }
         // Help, `--without-pip` or an option it doesn't know may create nothing pip can install into.
         let (_, value) = VENV_OPTIONS.iter().find(|(option, _)| option == word)?;
         if *value {

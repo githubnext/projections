@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:githubnext:projections:dotnet-facts:api.symbol",
+  "title": "The .NET extractors' fact: api.symbol",
+  "description": "A public or protected symbol of the assembly: a type or a member, with its signature and contract. Its ID is `api:`, its assembly's name and its documentation comment ID (`api:Fixture:M:Fixture.Greeter.Greet(System.String)`). Where it is written is its `source.location` facts.",
+  "type": "object",
+  "required": ["kind", "id", "symbol", "name", "parent", "signature", "contract"],
+  "properties": {
+    "kind": {
+      "description": "The fact's kind.",
+      "type": "string",
+      "const": "api.symbol"
+    },
+    "id": {
+      "$ref": "urn:githubnext:projections:dotnet-facts:facts#/$defs/id"
+    },
+    "symbol": {
+      "description": "What kind of symbol it is.",
+      "enum": ["type", "method", "property", "field", "event"]
+    },
+    "name": {
+      "description": "Its metadata name (`PublicApi`1`, `#ctor`).",
+      "type": "string",
+      "minLength": 1
+    },
+    "parent": {
+      "$ref": "urn:githubnext:projections:dotnet-facts:facts#/$defs/id",
+      "description": "What contains it: its assembly or its type, by its ID."
+    },
+    "signature": {
+      "description": "Its signature, as C# declares it.",
+      "type": "string",
+      "minLength": 1
+    },
+    "contract": {
+      "$ref": "https://schemas.projections.githubnext.com/api/v0.json#/$defs/contract",
+      "description": "Its contract: `api/v0`'s, which the drawn symbol's data holds."
+    }
+  }
+}

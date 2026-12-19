@@ -137,6 +137,10 @@ export const generators: Generator[] = [
       'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/Domains/Database.cs',
       'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts/FactsDocument.cs',
       'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts/SharedFacts.cs',
+      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts/DiFacts.cs',
+      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts/EfCoreFacts.cs',
+      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts/ApiFacts.cs',
+      'packages/extractors/dotnet-support/helper/FactKinds.cs',
       'docs/contracts/extractors.md',
     ],
     // The contract's and the schemas' sources too: `tools fix --affected` plans once, before the schemas generator

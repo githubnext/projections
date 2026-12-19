@@ -39,6 +39,18 @@ internal abstract class Fact
     /// <exception cref="ArgumentException">A field breaks its kind's schema.</exception>
     protected internal virtual void Check() => CheckMinLength("id", Id, 1);
 
+    /// <summary>
+    /// <paramref name="value"/>, the item or value <paramref name="field"/> of a list or map, isn't null, which its
+    /// schema doesn't allow. Reading rejects a field set to null itself, but not an item or a value set to null.
+    /// </summary>
+    protected static void CheckPresent(string field, object? value)
+    {
+        if (value is null)
+        {
+            throw new ArgumentException($"its {field} is null, which its schema doesn't allow");
+        }
+    }
+
     /// <summary><paramref name="value"/>, the field <paramref name="field"/>, has at least <paramref name="least"/> characters, when it is there.</summary>
     protected static void CheckMinLength(string field, string? value, int least)
     {
@@ -81,6 +93,15 @@ internal abstract class Fact
         if (value > most)
         {
             throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"its {field} must be at most {most}, not {value}"));
+        }
+    }
+
+    /// <summary><paramref name="value"/>, the field <paramref name="field"/>, is one of <paramref name="values"/>, when it is there.</summary>
+    protected static void CheckEnum(string field, string? value, params string[] values)
+    {
+        if (value is not null && !values.Contains(value, StringComparer.Ordinal))
+        {
+            throw new ArgumentException($"its {field} must be one of {string.Join(", ", values.Select(each => JsonSerializer.Serialize(each)))}, not {JsonSerializer.Serialize(value)}");
         }
     }
 

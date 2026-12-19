@@ -62,7 +62,7 @@ internal sealed class SourceLocation : Fact
 }
 
 /// <summary>
-/// The fact kinds every extractor reads.
+/// The fact kinds every .NET extractor reads.
 /// </summary>
 internal static class SharedFacts
 {

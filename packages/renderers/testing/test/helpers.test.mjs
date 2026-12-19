@@ -2339,7 +2339,7 @@ const never = new Promise(() => {
 })
 
 /** The rings check on `drawn` items, recording its selections and when the host's selection is waited for and measured. */
-async function ringsCalls(hostSelected) {
+async function ringsCalls(hostSelected, selectedRing = () => []) {
   const {driver} = fakeDriver(['diff'], {drawn: ['a', 'b']})
   const calls = []
   const measure = driver.measure
@@ -2347,7 +2347,10 @@ async function ringsCalls(hostSelected) {
   driver.sleep = delay
   driver.measure = (call, args) => {
     if (call === 'hostSelected') return hostSelected(args, calls)
-    if (call === 'rings' && args.state === 'selected') calls.push(`rings ${args.id}`)
+    if (call === 'rings' && args.state === 'selected') {
+      calls.push(`rings ${args.id}`)
+      return Promise.resolve(selectedRing(args.id))
+    }
     return measure.call(driver, call, args)
   }
   const [result] = await runChecks(driver, subject, {checks: ['rings']})
@@ -2367,7 +2370,9 @@ test('rings measures a selection only once the host has sent it and the renderer
 test('rings measures a selection the renderer never draws once it has waited long enough, and fails it', async () => {
   // A renderer that says what it shows selected but never draws the host's selection: the wait gives up, and the
   // missing ring is the check's to report, not a probe call left unanswered.
-  const {result, calls} = await ringsCalls(() => never)
+  const missing = id => [`"${id}" shows no selected ring`]
+  const {result, calls} = await ringsCalls(() => never, missing)
   assert.deepEqual(calls.slice(0, 4), ['select a', 'rings a', 'select b', 'rings b'])
-  assert.notEqual(result.status, 'inconclusive')
+  assert.equal(result.status, 'fail')
+  assert.deepEqual(result.details.slice(0, 2), ['Selection: "a" shows no selected ring.', 'Selection: "b" shows no selected ring.'])
 })

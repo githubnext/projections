@@ -91,7 +91,7 @@ recommendation:
 |---|---|---|
 | TypeScript | Declaration emit (the `.d.ts` statements) of every declaration merged into the export's symbol, after the re-export hops from the entry point | Prototyped below |
 | .NET | Roslyn's `ToDisplayString` with a format that keeps everything (modifiers, ref kinds, `params`, defaults, constraints, nullability, calling conventions), or the reference assembly's member signature | Whether the display format prints a function pointer's calling convention needs checking ([#1448](https://github.com/githubnext/projections/issues/1448)) |
-| Python | The stub `stubgen` would write: each `def` and `class` statement unparsed by `ast.unparse` with bodies replaced by `...`, plus the module's `__all__` assignments as written | The helper already parses with `ast`, so no new dependency. The text keeps what the model misread: [#1454](https://github.com/githubnext/projections/issues/1454)'s `@A.value.setter` and both of [#1455](https://github.com/githubnext/projections/issues/1455)'s `__all__` branches |
+| Python | The stub `stubgen` would write: each `def` and `class` statement unparsed by `ast.unparse` with bodies replaced by `...`, plus each statement that assigns `__all__`, with the `if` or `try` statements around it, conditions and every branch included | The helper already parses with `ast`, so no new dependency. The text keeps what the model misread: [#1454](https://github.com/githubnext/projections/issues/1454)'s `@A.value.setter`, and [#1455](https://github.com/githubnext/projections/issues/1455)'s branches with their guard, so changing `if True` to `if False` changes it too |
 | Go | `go/types` `ObjectString` for each exported object and method, qualified relative to the module | `go/printer` of the declaration without bodies is the alternative; both are standard library |
 | Rust | No first-party printer: rustdoc JSON is the structured form. The item as rustdoc's HTML would show it, rendered from the JSON | Least gain: the extractor already reads rustdoc's complete model |
 
@@ -113,6 +113,29 @@ Recommendation: **B**. The `api` renderer shows the old and new text as a diff,
 which the standing rule that a modified item shows what changed in it already
 requires.
 
+Two cases need rules beyond "the only fact that changed":
+
+- **A text change beside a finding that isn't breaking.** Changing
+  `readonly hooks: Hook[]` to `hooks: readonly Hook[]` breaks `hooks.push()`,
+  but while the model drops array `readonly`, the rules see only the property
+  losing its `readonly` modifier, which is compatible. The comparator can't tell
+  which part of the text a finding explains. So when the text changed and no
+  finding is `breaking`, `canonical` adds an `unknown` finding beside the
+  others, and the declaration's level is `unknown`. The cost is that some
+  additive and compatible changes become `unknown` too (an optional parameter
+  added changes the text as well), so measure how many on the corpora below
+  before the stage is on by default. That mixed edit is a required test case.
+- **Text on one side only.** An artifact from before the stage, a team that
+  dropped the stage, or a declaration whose emit failed has no text. The
+  `canonical` rule then adds no finding, but the Engine would still mark the
+  declaration modified, since its content differs. Options: accept a one-time
+  diff with a notice, as an extractor version change already gives
+  ([0030](../../../.decisions/0030-bundled-extractors.md) for bundled
+  extractors); or have the Engine leave out of change detection a contract fact
+  that is absent on one side, for facts the schema marks so. Recommendation: the
+  second, so a rollout shows no false modifications, tested with old and new
+  artifacts built from the same API.
+
 ### Granularity
 
 - **Per export** (the prototype): a class's text holds its members. When a
@@ -133,7 +156,11 @@ about it:
 
 - Comments and JSDoc: stripped by the printer.
 - Module specifiers in re-export hops (a declaration moving between internal
-  files): replaced by `"<module>"`.
+  files): the prototype replaces every one with `"<module>"`. That hides a
+  re-export switching to another package's `Widget`, which can be incompatible
+  even when it prints the same (a class with private members compares
+  nominally). The stage should keep another package's specifier and a public
+  subpath, and elide only hops to the package's own private files.
 - Union order, which the checker prints in type-creation order: sorted.
 - Member order: sorted by name, keeping overloads of one name in their order,
   which overload resolution depends on.
@@ -215,6 +242,12 @@ The seven residues are four different edits:
 So across 78 pairs: 3 residues worth reporting, 1 that a normalization removes,
 and 3 that are arguably noise. No pair produced a burst of false changes.
 
+These numbers are per export. The harness sets aside every export that has a
+structured change on it or on any member, so a text change on one member beside
+a structured change on another isn't counted, noise or not. The per-entity text
+recommended above needs its own measurement on the same corpora before it is on
+by default.
+
 Cost: on hono (574 exports), extraction took 3.4 s without the stage and 4.2 s
 with it (the stages themselves, 1.9 s and 2.9 s). The stage builds a
 declaration-emitting twin of each program, reusing its parsed files, and emits
@@ -268,11 +301,17 @@ Options:
   second item with an ID, naming both declarations, their evidence and the ID.
   Cheap; the TypeScript SDK already does half of it.
 - **C. Derive IDs from the compiler's canonical forms.** For .NET, the
-  documentation ID plus, for overloaded members, the parameter types as Roslyn
-  displays them in full; for TypeScript, the export path as now (names are
-  unique per module) with members keyed as now. An ID scheme change re-keys
-  existing items, so a comparison across it shows removals and additions; it
-  needs an identity version bump and a notice, as version 2 had.
+  documentation ID plus the details it leaves out that tell members apart: every
+  parameter's type in full, calling conventions at any depth (inside arrays and
+  pointers too) and, for conversion operators, the target type, since #1448's
+  two conversions take the same `Cases` and differ only in the target's calling
+  convention. Only details that are part of the member's identity go in: not a
+  type parameter's name, which a rename would change, and never whether a
+  sibling overload exists, which adding one would change. For TypeScript, the
+  export path as now (names are unique per module) with members keyed as now. An
+  ID scheme change re-keys existing items, so a comparison across it shows
+  removals and additions; it needs an identity version bump and a notice, as
+  version 2 had.
 - **D. Hash the move-1 text into the ID.** Rejected: any change to a declaration
   would change its identity, so every modification would show as a removal and
   an addition.
@@ -282,7 +321,8 @@ Options:
 Recommendation: **B now and C for .NET**, with property tests that generate
 overload families (calling conventions, ref kinds, `params`, nested function
 pointers, conversion operators, indexers) and assert distinct IDs that stay
-stable when declarations are reordered or an overload is added.
+stable when declarations are reordered, an overload is added or a type parameter
+is renamed.
 
 ## Move 3: oracles and differential testing
 
@@ -302,18 +342,32 @@ A harness in our test suite, per mutation:
    our model (whose blind spots it would inherit): for each export from
    `getExportsOfModule`, use each meaning it has (construct it, call it, read
    each property `getPropertiesOfType` lists, assign to the writable ones,
-   implement the interfaces, extend the classes).
-3. Type-check the consumer against before and after with the same `tsc`. A
-   diagnostic only after (TS1362, TS2339, TS2322 in the reports) means the
-   mutation breaks a consumer.
+   implement the interfaces, extend the classes). Each result is assigned to a
+   variable annotated with the type the before side gives it, so a changed
+   result type fails too: #1453's `.outer` compiles on both sides unless the
+   consumer requires it to be the class's `T`.
+3. Type-check the consumer against before and after with the same `tsc`, one
+   program per public entry point: a program importing both `hono/jwk` and
+   `hono/jwt` sees `jwtPayload` either way, which hides what a consumer of
+   `hono/jwk` alone loses. A diagnostic only after (TS1362, TS2339, TS2322 in
+   the reports) means the mutation breaks a consumer.
 4. Extract both sides and compare with `api-compatibility`. The check has two
    strengths: **visible** (the entity is at least modified; move 1 guarantees
    this) and **classified** (it is `breaking`, or `unknown` where the rules say
    they can't decide).
 
+Each mutation meant to break carries a targeted probe, a consumer line that
+compiles before and fails after, so the suite knows the generated consumer
+exercised it; one whose probe still compiles is a broken test, not a pass. The
+catalogue includes a subpath's module augmentation removed, which only a
+per-entry program sees.
+
 Mutations where the consumer breaks but the comparison is unchanged are the bugs
-this note is about; they fail the suite. Mutations where the comparison says
-`breaking` but no consumer breaks are false alarms, tracked as findings.
+this note is about; they fail the suite. A `breaking` verdict with no consumer
+diagnostic is inconclusive, since the generated consumer may not have exercised
+the change. False alarms are measured with mutations known to be compatible
+(adding an optional member, widening a parameter), where a `breaking` verdict is
+a finding.
 
 Cost: a catalogue of a few dozen mutations, a consumer generator of a few
 hundred lines, and one extra `tsc` run per mutation in CI.

@@ -199,9 +199,10 @@ A run's extractor and prepare steps can outlive it: on Unix, killing
 started. So a run records each process group it starts in its slot, and the next
 run to take the slot, or `projections workspace clean`, stops any that are still
 running before it changes the slot. If it can't confirm a recorded group is the
-one that run started (its leader has exited, for example), the run fails and
-names the group, and `workspace clean` keeps the slot. On Windows, those
-processes end with `projections` itself.
+one that run started (its leader has exited, for example), or the run was killed
+while starting a process, the run fails and says what to stop, and
+`workspace clean` keeps the slot. On Windows, those processes end with
+`projections` itself.
 
 ### Which projections run prepare steps
 

@@ -25,8 +25,10 @@ commit, since Projections reads revisions through Git.
 
 ## 1. Install the SDK
 
-Put the extractor in a directory of its own in the repository it describes, with
-its own `package.json`:
+Put the extractor in a directory of its own in the repository it describes, as
+an [npm workspace](https://docs.npmjs.com/cli/using-npm/workspaces) of the
+repository, so the repository's one lockfile pins its packages along with the
+project's:
 
 ```text
 tools/turbo-extractor/
@@ -36,6 +38,15 @@ tools/turbo-extractor/
   src/main.ts       the process Projections runs
   test/turbo.test.ts
   test/fixtures/
+```
+
+Add it to the root `package.json`'s workspaces (beside any your repository
+already has), and give it its own `package.json`:
+
+```json
+{
+  "workspaces": ["tools/turbo-extractor"]
+}
 ```
 
 ```json
@@ -56,10 +67,13 @@ npm yet; each
 as `githubnext-projections-sdk-<version>.tgz`. Use the version of your CLI,
 since the two release together:
 
+From the repository's root:
+
 ```sh
+npm install   # once, so npm knows the new workspace
 version=$(projections --version | cut -d' ' -f2)
-npm install --save-dev "https://github.com/githubnext/projections/releases/download/v$version/githubnext-projections-sdk-$version.tgz"
-npm install --save-dev typebox typescript @types/node
+npm install --save-dev --workspace tools/turbo-extractor "https://github.com/githubnext/projections/releases/download/v$version/githubnext-projections-sdk-$version.tgz"
+npm install --save-dev --workspace tools/turbo-extractor jsonc-parser typebox typescript @types/node
 ```
 
 npm fetches the SDK from github.com and its dependencies through your registry
@@ -149,6 +163,7 @@ Keep it to reading: no items yet.
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import type {Request} from '@githubnext/projections-sdk/extractor'
+import {parse, printParseErrorCode, type ParseError} from 'jsonc-parser'
 
 export interface Task {
   /** The task's name as `turbo.json` writes it: `build`, or `web#deploy` for one package's task. */
@@ -168,8 +183,13 @@ export interface Turbo {
 /** Reads the revision's `turbo.json`, or `undefined` when the revision has none. */
 export function readTurbo(request: Request, options: Options): Turbo | undefined {
   if (!request.subjectExists(options.file)) return undefined
-  const json = JSON.parse(readFileSync(join(request.root, options.file), 'utf8')) as {
+  // turbo.json may hold comments and trailing commas, which JSON.parse rejects.
+  const errors: ParseError[] = []
+  const json = parse(readFileSync(join(request.root, options.file), 'utf8'), errors, {allowTrailingComma: true}) as {
     tasks?: Record<string, {dependsOn?: string[]; cache?: boolean; persistent?: boolean; outputs?: string[]}>
+  }
+  if (errors.length > 0) {
+    throw new Error(`${options.file} isn't valid JSON: ${printParseErrorCode(errors[0]!.error)} at offset ${errors[0]!.offset}`)
   }
   const tasks = Object.entries(json.tasks ?? {}).map(([name, task]) => ({
     name,
@@ -438,11 +458,9 @@ A projection runs your extractor as a command. Define one in
   directory, or nearest a path its `inputs` name, differs at that commit,
   `--trust` installs that commit's own packages instead
   ([Node packages a commit installs itself](../runner/environments.md#node-packages-a-commit-installs-itself)).
-  Commit `tools/turbo-extractor/package-lock.json` so others install the same
-  versions. If you'd rather have one lockfile, make the extractor an npm
-  workspace of the repository: add `"workspaces": ["tools/turbo-extractor"]` to
-  the root `package.json`, run `npm install` once, then install into it with
-  `npm install --save-dev --workspace tools/turbo-extractor ...`.
+  That's why the extractor is a workspace of the repository: the root lockfile
+  is that nearest one, so a commit's install includes the extractor's packages
+  too. An extractor package with a lockfile of its own wouldn't get them.
 - `execution.scope` names the files the extraction depends on, so changes
   elsewhere reuse it.
 
@@ -561,8 +579,10 @@ options schema and the model's types. Node doesn't run TypeScript inside
 `node_modules`, so build it to JavaScript with declarations (`tsc` with
 `rewriteRelativeImportExtensions` and `declaration`) and point `exports` at the
 build. Depend on `@githubnext/projections-sdk` as a peer dependency, so a
-repository installs the version that matches its CLI. A repository then writes
-the two-line `main.ts` of step 5, or step 7's composition, against your package.
+repository installs the version that matches its CLI, and move what the
+extractor imports when it runs (`jsonc-parser`, `typebox`) to `dependencies`. A
+repository then writes the two-line `main.ts` of step 5, or step 7's
+composition, against your package.
 
 Your stage names, the stage factories' options and the model's types are your
 package's public API: renaming or removing one is a breaking change under its

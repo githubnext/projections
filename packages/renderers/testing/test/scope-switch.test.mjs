@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import {test} from 'node:test'
-import {jumpedItems} from '../dist/src/checks/frame/scope-switch.js'
+import {mock, test} from 'node:test'
+import {jumpedItems, scopeSwitchChecks} from '../dist/src/checks/frame/scope-switch.js'
 
 const viewport = {width: 800, height: 600}
 /** A recording of one item at each of `ys` in turn, a frame every `ms`. */
@@ -38,4 +38,49 @@ test('an item only one end draws arrives or leaves, which is not a jump', () => 
     {ms: 16, items: {kept: [0, 0, 10, 10], added: [0, 40, 10, 10]}},
   ]
   assert.deepEqual(jumpedItems(frames, viewport), [])
+})
+
+test('a switch whose new scope is still drawn busy when the wait ends fails as one that never lands', async () => {
+  mock.timers.enable({apis: ['Date']})
+  try {
+    const extraction = ids => ({
+      protocolVersion: 0,
+      schema: 'graph/v0',
+      entities: ids.map(id => ({id, kind: 'item', label: id})),
+      relationships: [],
+    })
+    const subject = {
+      mode: 'comparison',
+      before: extraction(['b']),
+      after: extraction(['a', 'b']),
+      comparison: {
+        protocolVersion: 0,
+        changes: [{id: 'a', collection: 'entities', before: [], after: ['a'], status: 'added', correspondence: 'exact'}],
+        steps: [{changes: ['a']}],
+      },
+    }
+    const measured = []
+    const driver = {
+      load: async () => ({capabilities: {changesScope: 'supported'}}),
+      filter: async () => undefined,
+      async measure(call) {
+        measured.push(call)
+        if (call === 'frameState') return {waiting: true}
+        if (call === 'motionRead') return {frames: [], viewport}
+        return undefined
+      },
+      sleep: async ms => {
+        mock.timers.tick(ms)
+      },
+    }
+    const failures = await scopeSwitchChecks['scope-switch'](driver, subject, {modes: ['diff']})
+    assert.equal(failures.length, 1)
+    assert.match(
+      failures[0],
+      /^Switching from the Changes scope to All, the renderer still draws the new scope busy after 30 s: the switch never lands/u,
+    )
+    assert.equal(measured.at(-1), 'motionRead', 'the recording is ended')
+  } finally {
+    mock.timers.reset()
+  }
 })

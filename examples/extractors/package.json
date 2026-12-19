@@ -9,8 +9,8 @@
     "test": "node --test */test/*.test.mjs"
   },
   "devDependencies": {
-    "@githubnext/projections-sdk": "0.9.0",
-    "@githubnext/projections-engine": "0.9.0",
+    "@githubnext/projections-sdk": "0.10.0",
+    "@githubnext/projections-engine": "0.10.0",
     "typescript": "^5.9.3"
   },
   "engines": {

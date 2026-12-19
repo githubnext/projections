@@ -23,10 +23,6 @@ export const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
 /** What a failure's summary calls a failed child process: Projections names a program only from its own tool runner. */
 export const A_COMMAND = 'A command'
 
-/** A signal's name as Node gives it (`SIGTERM`), which a failure's summary may say. */
-export const SIGNAL_NAME = /^SIG[A-Z0-9]{1,16}$/u
-/** An error's type as a failure's summary may say it (`TypeError`): a name, never text. */
-export const TYPE_NAME = /^[A-Za-z_$][\w$]{0,63}$/u
 /** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
 export const MAX_SUMMARY_CHARS = 1000
 /**

@@ -342,15 +342,11 @@ not only `fail`'s: one that isn't is reported by its own messages, where a tool
 that failed says only that it failed.
 
 **What every SDK guarantees.** An SDK's failure report for an error you didn't
-report never holds what a tool was given or wrote (its arguments, the variables
-a command line sets, the command line or its output). Once an error holds a
-failed tool or child process, as its cause, its context or one of several, its
-summary says only the program and how it ended (`git exited with exit code 128`,
-or `A command …` when the program can't be told safely) and which stage failed,
-where the pipeline names it. Any other message could repeat the tool's text, so
-`Cannot read the schema: psql exited with exit code 2` is reported as
-`psql exited with exit code 2`; the log keeps the whole error. Use `fail` for
-your own words. The `failures` family's tool cases check this.
+report never holds a tool's arguments, a command line or its output: once an
+error holds a failed tool, its summary says only the program and how it ended
+(`psql exited with exit code 2`, or `A command …`) and which stage failed, where
+the pipeline names it, never other messages, which could repeat the tool's text.
+The log keeps the whole error; use `fail` for your own words.
 
 A warning is something about the revision that doesn't fail the extraction, such
 as errors in files outside what it reads. It is a diagnostic like `first`,

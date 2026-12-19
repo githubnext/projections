@@ -7,7 +7,7 @@
 //! loads is what the run says it borrowed.
 
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs,
     io::ErrorKind,
     path::{Path, PathBuf},
@@ -123,9 +123,8 @@ fn sort(
     installs: &[Install],
     matches: impl Fn(&str, &str) -> bool,
 ) -> Result<(Vec<(String, String)>, Stale)> {
-    // Compared without case, as a case-insensitive file system may hold a tracked file under another case.
-    let listed: BTreeSet<String> = files.iter().map(|file| file.to_lowercase()).collect();
-    let tracked = |modules: &str| holds(&listed, modules);
+    let listed = Tracked::of(files);
+    let tracked = |modules: &str| listed.holds(modules);
     let (mut kept, mut stale) = (Vec::new(), Vec::new());
     let mut seen = BTreeSet::new();
     for path in files {
@@ -169,26 +168,69 @@ fn sort(
     Ok((kept, stale))
 }
 
-/// Whether `listed` (the revision's files, lowercase) holds `path` or a file inside it, whatever its case.
-fn holds(listed: &BTreeSet<String>, path: &str) -> bool {
-    let path = path.to_lowercase();
-    let inside = format!("{path}/");
-    listed.contains(&path) || listed.range(inside.clone()..).next().is_some_and(|file| file.starts_with(&inside))
+/// The revision's files, as given and lowercase (`file` by its lowercase path).
+struct Tracked<'a> {
+    files: BTreeSet<&'a str>,
+    folded: BTreeMap<String, &'a str>,
+}
+
+impl<'a> Tracked<'a> {
+    fn of(files: &'a [String]) -> Self {
+        Self {
+            files: files.iter().map(String::as_str).collect(),
+            folded: files.iter().map(|file| (file.to_lowercase(), file.as_str())).collect(),
+        }
+    }
+
+    /// Whether the revision holds `path` or a file inside it.
+    fn holds(&self, path: &str) -> bool {
+        let inside = format!("{path}/");
+        self.files.contains(path)
+            || self
+                .files
+                .range(inside.as_str()..)
+                .next()
+                .is_some_and(|file| file.starts_with(&inside))
+    }
+
+    /// The revision's own name for `inner` (`entry` on disk, in the directory `parent`) when the revision tracks it, or
+    /// a file inside it, under another case and the file system holds that name as the same file as `entry`: a
+    /// case-insensitive one does. On a case-sensitive one, differently cased names are different files.
+    fn cased(&self, inner: &str, parent: &Path, entry: &Path) -> Option<String> {
+        let key = inner.to_lowercase();
+        let inside = format!("{key}/");
+        let file = self.folded.get(&key).or_else(|| {
+            self.folded
+                .range(inside.clone()..)
+                .next()
+                .filter(|(folded, _)| folded.starts_with(&inside))
+                .map(|(_, file)| file)
+        })?;
+        let named: Vec<&str> = file.split('/').take(inner.split('/').count()).collect();
+        let ours = fs::symlink_metadata(parent.join(named.last()?)).ok()?;
+        let theirs = fs::symlink_metadata(entry).ok()?;
+        let same = super::cleanup::identity(&ours).is_some_and(|identity| Some(identity) == super::cleanup::identity(&theirs));
+        same.then(|| named.join("/"))
+    }
 }
 
 /// What the revision's own directory at `path` (`relative`, repository-relative, inside a `node_modules`) holds that it
-/// doesn't track (`listed`, lowercase, says what it does), into `found`: what earlier runs left there. A directory
-/// holding tracked files is searched in turn, never through a link; one that can't be read fails, as what it holds may
-/// be loaded.
-fn untracked(path: &Path, relative: &str, listed: &BTreeSet<String>, found: &mut Vec<PathBuf>) -> Result<()> {
+/// doesn't track (`listed` says what it does), into `found`: what earlier runs left there. A directory holding tracked
+/// files is searched in turn, never through a link; one that can't be read fails, as what it holds may be loaded.
+fn untracked(path: &Path, relative: &str, listed: &Tracked<'_>, found: &mut Vec<PathBuf>) -> Result<()> {
     let unreadable = || format!("Cannot read {}, which may hold packages an earlier run left", path.display());
     for entry in fs::read_dir(path).with_context(unreadable)? {
         let entry = entry.with_context(unreadable)?;
-        let inner = format!("{relative}/{}", entry.file_name().to_string_lossy());
-        if listed.contains(&inner.to_lowercase()) {
+        let mut inner = format!("{relative}/{}", entry.file_name().to_string_lossy());
+        if !listed.holds(&inner)
+            && let Some(cased) = listed.cased(&inner, path, &entry.path())
+        {
+            inner = cased;
+        }
+        if listed.files.contains(inner.as_str()) {
             continue;
         }
-        if holds(listed, &inner) && entry.file_type().with_context(unreadable)?.is_dir() {
+        if listed.holds(&inner) && entry.file_type().with_context(unreadable)?.is_dir() {
             untracked(&entry.path(), &inner, listed, found)?;
         } else {
             found.push(entry.path());

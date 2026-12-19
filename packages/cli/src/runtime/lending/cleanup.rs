@@ -95,13 +95,13 @@ fn real_directory(metadata: &fs::Metadata) -> bool {
 }
 
 #[cfg(unix)]
-fn identity(metadata: &fs::Metadata) -> Option<Identity> {
+pub(super) fn identity(metadata: &fs::Metadata) -> Option<Identity> {
     use std::os::unix::fs::MetadataExt;
     Some((metadata.dev(), metadata.ino()))
 }
 
 #[cfg(not(unix))]
-fn identity(metadata: &fs::Metadata) -> Option<Identity> {
+pub(super) fn identity(metadata: &fs::Metadata) -> Option<Identity> {
     let created = metadata.created().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
     Some((created.as_secs(), u64::from(created.subsec_nanos())))
 }

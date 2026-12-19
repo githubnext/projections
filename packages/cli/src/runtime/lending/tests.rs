@@ -216,8 +216,12 @@ fn a_workspace_keeps_only_an_install_from_the_runs_lockfile() {
     fs::create_dir_all(copy.path().join("vendor/node_modules/dep")).unwrap();
     fs::write(copy.path().join("vendor/node_modules/dep/package.json"), "{}").unwrap();
     fs::write(copy.path().join("vendor/node_modules/dep/index.js"), "").unwrap();
-    // A file tracked under another case, as a case-insensitive file system may hold it, stays.
+    // A file tracked under another case stays where the file system holds it as that file (a case-insensitive one),
+    // and one only another case of a tracked name goes where it doesn't.
     fs::write(copy.path().join("vendor/node_modules/dep/README.md"), "").unwrap();
+    let insensitive = copy.path().join("vendor/node_modules/dep/readme.md").exists();
+    fs::create_dir_all(copy.path().join("vendor/node_modules/Dep")).unwrap();
+    fs::write(copy.path().join("vendor/node_modules/Dep/index.js"), "").unwrap();
     let files: Vec<String> = [
         "packages/a/index.js",
         "apps/web/index.js",
@@ -240,7 +244,8 @@ fn a_workspace_keeps_only_an_install_from_the_runs_lockfile() {
     }
     assert!(elsewhere.path().join("keep").is_dir() && copy.path().join("vendor/node_modules/x.js").is_file());
     assert!(copy.path().join("vendor/node_modules/dep/package.json").is_file());
-    assert!(copy.path().join("vendor/node_modules/dep/README.md").is_file());
+    assert_eq!(copy.path().join("vendor/node_modules/dep/README.md").is_file(), insensitive);
+    assert!(!copy.path().join("vendor/node_modules/Dep/index.js").exists());
     for gone in [
         "vendor/node_modules/stale",
         "vendor/node_modules/@scope",

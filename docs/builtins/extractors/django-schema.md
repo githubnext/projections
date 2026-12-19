@@ -38,16 +38,36 @@ keeping the apps it ships. It sets `inputs.python` to `./.venv/bin/python`
 (`./.venv/Scripts/python.exe` on Windows), or to the virtual environment a
 declared prepare step installs into, and, until your
 [environment file](../../runner/environments.md) declares a prepare step that
-installs the project's Python packages, says it needs one and proposes it (for
-`uv.lock`, `uv sync --frozen`). It reads a declared step's argument list and
-locates the environment only when its installer's destination is unambiguous: a
-virtual environment's own `pip` or Python running it, or `uv sync`'s `.venv`.
-When a step could install somewhere else (a `pip` that isn't the virtual
-environment's, Poetry or Pipenv, a setting it can't read, another directory), or
-runs a shell script (`sh -c`, `cmd /c`), which explore doesn't read, it says to
-set `inputs.python` instead. A proposal whose settings explore can't find, or
-whose environment isn't declared yet, isn't adopted: `projections adopt` says
-what it needs instead of writing a definition that can't extract.
+installs the project's Python packages, says it needs one and proposes the
+steps, in the need's `steps`. Each is an argument list, run directly: for
+`uv.lock`, `uv sync --frozen`; for Poetry, Pipenv or pip,
+`python3 -m venv .venv` (`python` on Windows) and then the install, which Poetry
+(`poetry install`) and Pipenv (`pipenv sync`) make into that `.venv`, since each
+uses a project's existing `.venv`, and pip runs as
+`.venv/bin/python -m pip install` (`.venv\Scripts\python.exe` on Windows):
+
+```json
+{
+  "format": "projections.environment",
+  "version": 0,
+  "prepare": [
+    {"id": "venv", "run": ["python3", "-m", "venv", ".venv"], "key": ["poetry.lock", "pyproject.toml"]},
+    {"id": "python", "run": ["poetry", "install", "--no-root", "--no-interaction"], "key": ["poetry.lock", "pyproject.toml"]}
+  ]
+}
+```
+
+It reads a declared step's argument list and locates the environment only when
+its installer's destination is unambiguous: a virtual environment's own `pip` or
+Python running it, `uv sync`'s `.venv`, or the `.venv` beside the project's
+`pyproject.toml` or `Pipfile` that an earlier step's `python -m venv .venv`
+created, for Poetry or Pipenv. When a step could install somewhere else (a `pip`
+that isn't the virtual environment's, Poetry or Pipenv with no such `.venv` or
+with a `poetry.toml`, a setting it can't read, another directory), or runs a
+shell script (`sh -c`, `cmd /c`), which explore doesn't read, it says to set
+`inputs.python` instead. A proposal whose settings explore can't find, or whose
+environment isn't declared yet, isn't adopted: `projections adopt` says what it
+needs instead of writing a definition that can't extract.
 
 ## When to use it
 

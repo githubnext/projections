@@ -1,5 +1,6 @@
 use super::steps::{installs, venv};
 use super::*;
+use std::path::Path;
 
 fn step(run: &[&str], directory: &str) -> Step {
     Step {
@@ -16,47 +17,52 @@ fn run(words: &[&str]) -> Vec<String> {
     words.iter().map(|word| (*word).to_owned()).collect()
 }
 
+/// The virtual environment `step` installs into, with no step before it.
+fn located(step: &Step) -> Option<String> {
+    venv(step, &[], Path::new(""))
+}
+
 #[test]
 fn a_step_s_virtual_environment_is_where_it_installs_from_the_project_s_root() {
-    assert_eq!(venv(&step(&["uv", "sync", "--frozen"], ".")).as_deref(), Some(".venv"));
-    assert_eq!(venv(&step(&["uv", "sync"], "tools")).as_deref(), Some("tools/.venv"));
-    assert_eq!(venv(&step(&["uv.exe", "sync"], "")).as_deref(), Some(".venv"));
+    assert_eq!(located(&step(&["uv", "sync", "--frozen"], ".")).as_deref(), Some(".venv"));
+    assert_eq!(located(&step(&["uv", "sync"], "tools")).as_deref(), Some("tools/.venv"));
+    assert_eq!(located(&step(&["uv.exe", "sync"], "")).as_deref(), Some(".venv"));
     // A venv's own pip, or its Python running pip, installs there; Windows paths too.
     let pip = ["env/bin/pip", "install", "-r", "requirements.txt"];
-    assert_eq!(venv(&step(&pip, "")).as_deref(), Some("env"));
+    assert_eq!(located(&step(&pip, "")).as_deref(), Some("env"));
     let python = ["env/bin/python", "-m", "pip", "install", "-r", "requirements.txt"];
-    assert_eq!(venv(&step(&python, "")).as_deref(), Some("env"));
+    assert_eq!(located(&step(&python, "")).as_deref(), Some("env"));
     let windows = [".venv\\Scripts\\pip.exe", "install", "-r", "requirements.txt"];
-    assert_eq!(venv(&step(&windows, "")).as_deref(), Some(".venv"));
+    assert_eq!(located(&step(&windows, "")).as_deref(), Some(".venv"));
     // One outside the project's checkout, or above the step's directory, isn't one explore can point to.
     let absolute = ["/tmp/env/bin/pip", "install", "-r", "requirements.txt"];
-    assert_eq!(venv(&step(&absolute, "")), None);
-    assert_eq!(venv(&step(&["../env/bin/pip", "install", "-e", "."], "")), None);
+    assert_eq!(located(&step(&absolute, "")), None);
+    assert_eq!(located(&step(&["../env/bin/pip", "install", "-e", "."], "")), None);
     // An installer that picks its own location, or one on `PATH`, can't be located, and creating a venv installs nothing.
-    assert_eq!(venv(&step(&["poetry", "install"], "")), None);
-    assert_eq!(venv(&step(&["pip", "install", "-r", "requirements.txt"], "")), None);
-    assert_eq!(venv(&step(&["uv", "pip", "install", "-r", "requirements.txt"], "")), None);
-    assert_eq!(venv(&step(&["python3", "-m", "venv", ".venv"], "")), None);
+    assert_eq!(located(&step(&["poetry", "install"], "")), None);
+    assert_eq!(located(&step(&["pip", "install", "-r", "requirements.txt"], "")), None);
+    assert_eq!(located(&step(&["uv", "pip", "install", "-r", "requirements.txt"], "")), None);
+    assert_eq!(located(&step(&["python3", "-m", "venv", ".venv"], "")), None);
     // pip told to install elsewhere.
     let target = [".venv/bin/pip", "install", "--target", "vendor", "-r", "requirements.txt"];
-    assert_eq!(venv(&step(&target, "")), None);
+    assert_eq!(located(&step(&target, "")), None);
     let other = ["env/bin/pip", "--python=other/bin/python", "install", "-r", "requirements.txt"];
-    assert_eq!(venv(&step(&other, "")), None);
+    assert_eq!(located(&step(&other, "")), None);
     // A setting passed in from outside, or an environment activated there, can't be told.
     let mut passed = step(&["uv", "sync"], "");
     passed.environment = vec!["UV_PROJECT_ENVIRONMENT".into()];
-    assert_eq!(venv(&passed), None);
+    assert_eq!(located(&passed), None);
     let mut passed = step(&[".venv/bin/pip", "install", "-r", "requirements.txt"], "");
     passed.environment = vec!["PIP_TARGET".into()];
-    assert_eq!(venv(&passed), None);
-    assert_eq!(venv(&step(&["uv", "sync", "--active"], "")), None);
+    assert_eq!(located(&passed), None);
+    assert_eq!(located(&step(&["uv", "sync", "--active"], "")), None);
     // Nor can one an option or the tool itself picks.
     for command in [
         &["uv", "sync", "--directory", "web"][..],
         &["pipenv", "sync"],
         &["pipenv", "install", "--system"],
     ] {
-        assert_eq!(venv(&step(command, "")), None, "{command:?}");
+        assert_eq!(located(&step(command, "")), None, "{command:?}");
     }
     // A leading `NAME=value` is the step's program, not an assignment: no shell runs it.
     for command in [
@@ -64,7 +70,7 @@ fn a_step_s_virtual_environment_is_where_it_installs_from_the_project_s_root() {
         &["POETRY_VIRTUALENVS_IN_PROJECT=true", "poetry", "install"],
     ] {
         assert!(!installs(&run(command)), "{command:?}");
-        assert_eq!(venv(&step(command, "")), None, "{command:?}");
+        assert_eq!(located(&step(command, "")), None, "{command:?}");
     }
     let expected = if cfg!(windows) {
         "./tools/.venv/Scripts/python.exe"
@@ -109,7 +115,7 @@ fn a_step_that_runs_a_shell_script_is_opaque_so_it_asks_for_inputs_python() {
     ] {
         assert!(installs(&script), "{script:?}");
         let words: Vec<&str> = script.iter().map(String::as_str).collect();
-        assert_eq!(venv(&step(&words, "")), None, "{script:?}");
+        assert_eq!(located(&step(&words, "")), None, "{script:?}");
     }
     // So the proposal asks for the interpreter instead of proposing a step of its own.
     let root = tempfile::tempdir().unwrap();
@@ -154,12 +160,138 @@ fn prepare_needs(definition: &mut Value, root: &std::path::Path) -> Vec<Value> {
 #[test]
 fn proposed_steps_key_every_file_that_pins_the_dependencies() {
     let files = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>();
-    let step = proposed(&files(&["requirements.txt", "requirements/dev.txt"])).unwrap();
-    assert_eq!(step["key"], json!(["requirements*.txt", "requirements/**", "constraints*.txt"]));
-    assert!(step["run"][2].as_str().unwrap().ends_with("install -r requirements.txt"));
+    let steps = proposed(&files(&["requirements.txt", "requirements/dev.txt"])).unwrap();
+    for step in &steps {
+        assert_eq!(step["key"], json!(["requirements*.txt", "requirements/**", "constraints*.txt"]));
+    }
+    assert_eq!(
+        steps[1]["run"].as_array().unwrap()[3..],
+        [json!("install"), json!("-r"), json!("requirements.txt")]
+    );
     assert_eq!(proposed(&files(&["web/requirements.txt", "web/manage.py"])), None);
     // Poetry installs a src-layout library itself, and only the dependencies of a flat project.
-    let poetry = |names: &[&str]| proposed(&files(names)).unwrap()["run"][2].as_str().unwrap().to_owned();
-    assert!(poetry(&["poetry.lock", "pyproject.toml", "mysite/settings.py"]).contains("--no-root"));
-    assert!(!poetry(&["poetry.lock", "pyproject.toml", "src/mylib/__init__.py"]).contains("--no-root"));
+    let poetry = |names: &[&str]| proposed(&files(names)).unwrap()[1]["run"].clone();
+    assert_eq!(
+        poetry(&["poetry.lock", "pyproject.toml", "mysite/settings.py"]),
+        json!(["poetry", "install", "--no-root", "--no-interaction"])
+    );
+    assert_eq!(
+        poetry(&["poetry.lock", "pyproject.toml", "src/mylib/__init__.py"]),
+        json!(["poetry", "install", "--no-interaction"])
+    );
+}
+
+/// The files of a project each proposal is for: its manifests and a settings module.
+const PROJECTS: [&[&str]; 5] = [
+    &["uv.lock", "pyproject.toml", "mysite/settings.py"],
+    &["poetry.lock", "pyproject.toml", "mysite/settings.py"],
+    &["Pipfile", "Pipfile.lock", "mysite/settings.py"],
+    &["requirements.txt", "mysite/settings.py"],
+    &["setup.py", "mysite/settings.py"],
+];
+
+#[test]
+fn proposed_steps_are_argument_lists_run_directly_in_order() {
+    let (python, venv) = if cfg!(windows) {
+        ("python", ".venv\\Scripts\\python.exe")
+    } else {
+        ("python3", ".venv/bin/python")
+    };
+    let create = json!([python, "-m", "venv", ".venv"]);
+    let expected = [
+        json!([["uv", "sync", "--frozen"]]),
+        json!([create, ["poetry", "install", "--no-root", "--no-interaction"]]),
+        json!([create, ["pipenv", "sync"]]),
+        json!([create, [venv, "-m", "pip", "install", "-r", "requirements.txt"]]),
+        json!([create, [venv, "-m", "pip", "install", "-e", "."]]),
+    ];
+    for (files, expected) in PROJECTS.into_iter().zip(expected) {
+        let steps = proposed(&run(files)).unwrap();
+        let runs: Vec<&Value> = steps.iter().map(|step| &step["run"]).collect();
+        assert_eq!(json!(runs), expected, "{files:?}");
+        // No step runs a shell, so none sets a variable inline: each is a program and its arguments.
+        for step in &steps {
+            let program = step["run"][0].as_str().unwrap();
+            assert!(!["sh", "bash", "cmd"].contains(&program) && !program.contains('='), "{step}");
+            assert!(
+                step["run"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .all(|word| !word.as_str().unwrap().contains(' ')),
+                "{step}"
+            );
+        }
+    }
+}
+
+#[test]
+fn what_explore_proposes_once_declared_locates_the_interpreter() {
+    for files in PROJECTS {
+        let root = tempfile::tempdir().unwrap();
+        let root = root.path();
+        for file in files {
+            let path = root.join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, "").unwrap();
+        }
+        let files = run(files);
+        let mut definition = json!({"inputs": {}});
+        let needs = prepare(&mut definition, root, &files);
+        let [need] = needs.as_slice() else { panic!("{needs:?}") };
+        assert_eq!(need["kind"], "environment", "{files:?}");
+        // Declared as proposed, the steps meet the need, and explore locates the interpreter they install into.
+        std::fs::create_dir_all(root.join(".github/projections")).unwrap();
+        let environment = json!({"format": "projections.environment", "version": 0, "prepare": need["steps"]});
+        std::fs::write(root.join(".github/projections/environment.json"), environment.to_string()).unwrap();
+        let mut definition = json!({"inputs": {}});
+        let needs = prepare(&mut definition, root, &files);
+        assert!(needs.is_empty(), "{files:?}: {needs:?}");
+        assert_eq!(definition["inputs"]["python"], json!(interpreter(".venv")), "{files:?}");
+    }
+}
+
+#[test]
+fn poetry_and_pipenv_install_into_the_project_s_venv_an_earlier_step_created() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    for file in ["pyproject.toml", "Pipfile", "web/pyproject.toml"] {
+        std::fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
+        std::fs::write(root.join(file), "").unwrap();
+    }
+    let create = step(&["python3", "-m", "venv", ".venv"], "");
+    let at = |run: &[&str], earlier: &[Step]| venv(&step(run, ""), earlier, root);
+    let poetry = ["poetry", "install", "--no-root"];
+    assert_eq!(at(&poetry, std::slice::from_ref(&create)).as_deref(), Some(".venv"));
+    assert_eq!(at(&["pipenv", "sync"], std::slice::from_ref(&create)).as_deref(), Some(".venv"));
+    let windows = step(&["py", "-3", "-m", "venv", "--prompt", "site", ".venv"], "");
+    assert_eq!(at(&poetry, &[windows]).as_deref(), Some(".venv"));
+    let nested = [step(&["python3", "-m", "venv", ".venv"], "web")];
+    assert_eq!(venv(&step(&poetry, "web"), &nested, root).as_deref(), Some("web/.venv"));
+    // Without it, each picks an environment of its own.
+    assert_eq!(at(&poetry, &[]), None);
+    // A venv elsewhere, or several, isn't the project's.
+    for other in [
+        step(&["python3", "-m", "venv", "env"], ""),
+        step(&["python3", "-m", "venv", ".venv", "other"], ""),
+        step(&["python3", "-m", "venv", ".venv"], "web"),
+        step(&["sh", "-c", "python3 -m venv .venv"], ""),
+    ] {
+        assert_eq!(at(&poetry, std::slice::from_ref(&other)), None, "{:?}", other.run);
+    }
+    // An option that moves the project or installs outside an environment, or a step with no manifest beside it.
+    let earlier = std::slice::from_ref(&create);
+    assert_eq!(at(&["poetry", "install", "--directory=web"], earlier), None);
+    assert_eq!(at(&["pipenv", "install", "--system"], earlier), None);
+    assert_eq!(
+        venv(
+            &step(&["pipenv", "sync"], "web"),
+            &[step(&["python3", "-m", "venv", ".venv"], "web")],
+            root
+        ),
+        None
+    );
+    // Nor when the project's own Poetry settings may say where it installs.
+    std::fs::write(root.join("poetry.toml"), "[virtualenvs]\nin-project = false\n").unwrap();
+    assert_eq!(at(&poetry, earlier), None);
 }

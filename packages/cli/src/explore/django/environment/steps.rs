@@ -3,11 +3,14 @@
 
 use crate::environment::Step;
 use crate::explore::typescript::prepare::shell::command;
+use std::path::Path;
 
 mod destination;
+mod existing;
 mod redirects;
 
 use destination::destination;
+use existing::existing;
 use redirects::{REDIRECTS, redirected};
 
 /// Whether a prepare step may install Python packages: its command runs an installer (uv, pip, Poetry, Pipenv or PDM)
@@ -69,12 +72,13 @@ fn program(command: &[String]) -> Option<(String, &[String])> {
     Some((name, arguments))
 }
 
-/// The virtual environment a prepare step installs into, from the project's root, read from its argument list: where
-/// its installer installs by that tool's rules. A venv's own `pip` or `python -m pip` installs into that venv, and
-/// `uv sync` into `.venv`. None when the step runs a shell script (`sh -c`, `cmd /c`), which explore doesn't read, runs
-/// no installer, installs where its tool picks or a setting passed in may move, or sits outside the project: then the
-/// person sets `inputs.python`.
-pub(super) fn venv(step: &Step) -> Option<String> {
+/// The virtual environment a prepare step installs into, from the project's root, read from its argument list and those
+/// of the `earlier` steps: where its installer installs by that tool's rules, in the repository at `root`. A venv's own
+/// `pip` or `python -m pip` installs into that venv, `uv sync` into `.venv`, and Poetry or Pipenv into the project's
+/// `.venv` an earlier step created. None when the step runs a shell script (`sh -c`, `cmd /c`), which explore doesn't
+/// read, runs no installer, installs where its tool picks or a setting passed in may move, or sits outside the project:
+/// then the person sets `inputs.python`.
+pub(super) fn venv(step: &Step, earlier: &[Step], root: &Path) -> Option<String> {
     let command = command(&step.run)?;
     if step
         .environment
@@ -87,7 +91,10 @@ pub(super) fn venv(step: &Step) -> Option<String> {
     if !installer(command) || redirected(&program, arguments) {
         return None;
     }
-    let name = tidy(&destination(command)?);
+    let name = match destination(command) {
+        Some(name) => tidy(&name),
+        None => existing(&program, arguments, step, earlier, root)?,
+    };
     // One outside the step's directory (absolute, or above it) isn't found from the project's root.
     if name.starts_with('/') || name.contains(':') || name.split('/').any(|part| part == "..") || name.is_empty() {
         return None;

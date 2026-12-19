@@ -231,7 +231,7 @@ test('two relationships drawn as one arrow keep their own routes when its label 
     ['r'],
   )
   assert.deepEqual(apart.links, links)
-  // Routes round opposite sides of a card between them would average through it: they keep their own.
+  // Routes round opposite sides of a card between them average to a straight run through it: they keep their own.
   const between = node('between', 225)
   const around = [link('r', 'references', 30), link('w', 'waits-for', 170)]
   const cards = [web, api, between]
@@ -241,6 +241,28 @@ test('two relationships drawn as one arrow keep their own routes when its label 
     kept.hidden.map(left => left.key),
     ['r'],
   )
+  // Routes whose average isn't one straight run (an S and a straight line): the arrow takes the carrier's route, as
+  // the kit drew it, never a blend of the two.
+  const s = {
+    ...link('r', 'references', 95),
+    edge: {
+      ...link('r', 'references', 95).edge,
+      points: [
+        {x: 95, y: 70},
+        {x: 95, y: 225},
+        {x: 105, y: 225},
+        {x: 105, y: 380},
+      ],
+    },
+  }
+  const blend = labelLinks([s, link('w', 'waits-for', 105)], canvas)
+  const shaft = blend.links.find(drawn => drawn.members)?.arrow.shaft ?? []
+  // Its S: down at 95, across at 225, down at 105; a blend would run between them.
+  assert.ok(
+    shaft.some(point => Math.abs(point.x - 95) < 1e-6 && point.y > 100 && point.y < 200),
+    JSON.stringify(shaft),
+  )
+  assert.ok(!shaft.some(point => Math.abs(point.x - 100) < 1e-6 && point.y < 200), 'a blend of the two')
 })
 
 test("the labels left out at a transition's ends are placed once for it, not every frame it plays", async () => {

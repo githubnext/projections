@@ -2344,6 +2344,7 @@ test('a trunk swap begun with the polish budget spent counts no crossings and mo
   let counted = 0
   const ctx = {
     axis: {x: 0, y: 1},
+    cards: new Set(['p', 'q', 'r']),
     along: point => point.y,
     across: point => point.x,
     state: {all: () => [a, b], crossingsOf: () => ++counted, polishing: () => false},

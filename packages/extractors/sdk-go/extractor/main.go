@@ -152,19 +152,52 @@ func failedWith(err error, summaries Summaries) (failed *Failed) {
 	if found, _ := held(err, isFailed); found != nil {
 		return found.(*Failed)
 	}
-	if program, _ := held(err, isProgram); program != nil {
-		return &Failed{Summary: ended(program)}
-	}
+	program, _ := held(err, isProgram)
 	if summaries == SummariesMessages {
-		if said := strings.TrimSpace(err.Error()); said != "" {
-			return &Failed{Summary: bounded(said)}
-		}
-		return &Failed{Summary: messageExtractorFailed}
+		return &Failed{Summary: messagesOf(err, program)}
+	}
+	if program != nil {
+		return &Failed{Summary: ended(program)}
 	}
 	if kind := typeOf(err); kind != "" {
 		return &Failed{Summary: messageExtractorFailed + " with " + kind}
 	}
 	return &Failed{Summary: messageExtractorFailed}
+}
+
+// messagesOf is err's summary with [SummariesMessages]: each error's own words along its chain of Unwrap() error,
+// outermost first, then how program, the failed program err holds, ended, never its own message; when the chain
+// doesn't reach program, how it ended alone; when err holds none, its message.
+func messagesOf(err error, program error) string {
+	if program == nil {
+		if said := strings.TrimSpace(err.Error()); said != "" {
+			return bounded(said)
+		}
+		return messageExtractorFailed
+	}
+	var said []string
+	for depth := 0; err != nil && depth < maxFailureCauses; depth++ {
+		if err == program {
+			return bounded(strings.Join(append(said, ended(program)), ": "))
+		}
+		message := strings.TrimSpace(err.Error())
+		wrapper, ok := err.(interface{ Unwrap() error })
+		var next error
+		if ok {
+			next = wrapper.Unwrap()
+		}
+		if next != nil {
+			message = strings.TrimSpace(strings.TrimSuffix(message, ": "+next.Error()))
+		}
+		if message != "" && !slices.Contains(said, message) {
+			said = append(said, message)
+		}
+		if !ok {
+			break
+		}
+		err = next
+	}
+	return ended(program)
 }
 
 // ended is how program, an error [isProgram] holds, ended.

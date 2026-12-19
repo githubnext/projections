@@ -349,8 +349,10 @@ func TestMessagesSummariesShareTheMessageButNeverAProgramsOutput(t *testing.T) {
 	if got := failedWith(read, SummariesMessages).Summary; got != "Cannot read the schema: the file is empty" {
 		t.Errorf("reported %q", got)
 	}
-	exited := &exec.ExitError{ProcessState: &os.ProcessState{}}
-	if got := failedWith(fmt.Errorf("Cannot fetch: Authorization: Bearer s3cr3t: %w", exited), SummariesMessages).Summary; strings.Contains(got, "s3cr3t") {
+	command := exec.Command(os.Args[0], "-test.run=^TestAProgramThatFails$")
+	command.Env = append(os.Environ(), exitsThree+"=1")
+	_, exited := command.Output()
+	if got := failedWith(fmt.Errorf("Cannot fetch the packages: %w", exited), SummariesMessages).Summary; got != "Cannot fetch the packages: A command exited with exit code 3" {
 		t.Errorf("reported %q", got)
 	}
 }

@@ -14,7 +14,6 @@ import {
   selfLoop,
   rowPortInset,
   selfLoopClearance,
-  linkRadius,
   pointEpsilon,
   rankGapGrowth,
   trackGrowthPerLack,
@@ -139,7 +138,7 @@ export function gapGrowth(links: readonly SchemaLink[], layout: SchemaLayout): M
   const growth = new Map<number, number>()
   if (layout.mode !== 'columns') return growth
   for (const run of trackedRuns(rankedLinks(portedLinks(links, layout), layout.mode))) {
-    const options = {lead: run.lead, radius: linkRadius}
+    const options = {lead: run.lead}
     const free = sTurn(run.start, run.end, run.axis, options)
     const drawn = sTurn(run.start, run.end, run.axis, {...options, track: run.track})
     if (!free || !drawn) continue

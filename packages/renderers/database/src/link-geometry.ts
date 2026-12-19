@@ -3,14 +3,14 @@ import {
   arrowHeadReach,
   joinSplines,
   lineSpline,
-  routeTail,
+  orthogonalSpline,
   sBend,
   splinePath,
+  type Point,
   type Spline,
 } from '@githubnext/projections-renderer-kit'
 import type {FrameLink} from './frame.js'
-import {linkRadius, cubicPoints, pointEpsilon, quarterCircleHandle} from './constants.js'
-export {linkRadius} from './constants.js'
+import {cubicPoints} from './constants.js'
 
 /**
  * The kit's arrowhead where a link reaches its principal column: links enter
@@ -30,52 +30,16 @@ export function linkHead(link: FrameLink, outset = 0) {
  * (stubs perpendicular to the tables' sides, quarter-circle turns and a
  * vertical run, see `sBend`) per gap, straight through a rank it crosses; in a
  * gutter lane or a loop back to its own table, quarter-circle corners. Either
- * way it ends with a straight lead-in along the arrowhead's axis.
+ * way its turns take the kit's one radius (`orthogonalSpline`) and it ends
+ * with a straight lead-in along the arrowhead's axis.
  */
 export function linkRoute(link: Pick<FrameLink, 'points' | 'sides' | 'shape' | 'tracks'>): Spline {
   const points = link.points
-  const end = points.at(-1)!
-  const into = {x: link.sides[1] === 'left' ? 1 : -1, y: 0}
   if (link.shape === 'orthogonal') {
-    // Leaves its side, runs along a lane and comes back: each corner as round as its two legs allow, the last one ending
-    // before the lead-in and the first after a short tail.
-    const lead = {x: end.x - into.x * arrowHeadReach, y: end.y}
-    const corners = points.slice(1, -1)
-    const legs = [points[0]!, ...corners, lead].slice(0, -1).map((point, index, list) => {
-      const next = index + 1 < list.length ? list[index + 1]! : lead
-      return Math.hypot(next.x - point.x, next.y - point.y)
-    })
-    let route: Spline = [points[0]!]
-    let cursor = points[0]!
-    corners.forEach((corner, index) => {
-      const before = index === 0 ? points[0]! : corners[index - 1]!,
-        after = index === corners.length - 1 ? lead : corners[index + 1]!
-      const radius = Math.max(
-        0,
-        Math.min(
-          linkRadius,
-          index === 0 ? legs[0]! - routeTail : legs[index]! / 2,
-          index === corners.length - 1 ? legs[index + 1]! : legs[index + 1]! / 2,
-        ),
-      )
-      const toward = (from: {x: number; y: number}, distance: number) => {
-        const length = Math.hypot(from.x - corner.x, from.y - corner.y) || 1
-        return {x: corner.x + ((from.x - corner.x) / length) * distance, y: corner.y + ((from.y - corner.y) / length) * distance}
-      }
-      const enter = toward(before, radius),
-        leave = toward(after, radius)
-      if (Math.hypot(enter.x - cursor.x, enter.y - cursor.y) > pointEpsilon) route = joinSplines(route, lineSpline(cursor, enter))
-      const k = quarterCircleHandle
-      route = joinSplines(route, [
-        enter,
-        {x: enter.x + (corner.x - enter.x) * k, y: enter.y + (corner.y - enter.y) * k},
-        {x: leave.x + (corner.x - leave.x) * k, y: leave.y + (corner.y - leave.y) * k},
-        leave,
-      ])
-      cursor = leave
-    })
-    if (Math.hypot(lead.x - cursor.x, lead.y - cursor.y) > pointEpsilon) route = joinSplines(route, lineSpline(cursor, lead))
-    return joinSplines(route, lineSpline(lead, end))
+    // Leaves its side, runs along a lane and comes back: drawn as every route is, then the lead-in into its side.
+    const end = points.at(-1)!
+    const lead = {x: end.x - (link.sides[1] === 'left' ? 1 : -1) * arrowHeadReach, y: end.y}
+    return joinSplines(orthogonalSpline([...points.slice(0, -1), lead]), lineSpline(lead, end))
   }
   const axis = {x: link.sides[0] === 'left' ? -1 : 1, y: 0}
   let route: Spline = [points[0]!]
@@ -86,7 +50,7 @@ export function linkRoute(link: Pick<FrameLink, 'points' | 'sides' | 'shape' | '
     if (index > 0) route = joinSplines(route, lineSpline(route.at(-1)!, from))
     route = joinSplines(
       route,
-      sBend(from, to, axis, {lead: last, track: link.tracks[index / 2] ?? 0, radius: linkRadius}) ?? lineSpline(from, to),
+      sBend(from, to, axis, {lead: last, track: link.tracks[index / 2] ?? 0, joined: index > 0}) ?? squareStep(from, to, last),
     )
   }
   return route
@@ -98,4 +62,13 @@ export function linkPath(link: FrameLink, outset = 0): string {
   const route = linkRoute(link)
   const head = linkHead(link, outset)
   return splinePath(joinSplines(route.slice(0, -cubicPoints), lineSpline(route.at(-cubicPoints - 1)!, head.base)))
+}
+
+/**
+ * A gap too short along the axis for an S's turns (see `sTurn`): its jog halfway across the gap, its turns as round as
+ * the gap allows (a brief S for a small jog), never a diagonal line.
+ */
+function squareStep(from: Point, to: Point, lead: boolean): Spline {
+  const middle = (from.x + to.x) / 2
+  return orthogonalSpline([from, {x: middle, y: from.y}, {x: middle, y: to.y}, to], {lead: lead ? arrowHeadReach : 0})
 }

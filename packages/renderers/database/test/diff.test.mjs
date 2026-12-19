@@ -21,7 +21,6 @@ import {createDatabaseDiff} from '../node_modules/.cache/test/diff.js'
 import {databaseFacts} from '../node_modules/.cache/test/facts.js'
 import {analyse, mergeValues} from '../node_modules/.cache/test/diff-states.js'
 import {schemaMetrics} from '../node_modules/.cache/test/schema.js'
-import {linkRadius} from '../node_modules/.cache/test/constants.js'
 import {keyColumnsShown} from '../node_modules/.cache/test/vocabulary.js'
 import {tablesStart} from '../node_modules/.cache/test/diff-start.js'
 import {DatabaseRenderer} from '../node_modules/.cache/test/view.js'
@@ -619,7 +618,7 @@ function gapCrossings(links) {
       return Array.from({length: link.points.length / 2}, (_, index) => {
         const [start, end] = [link.points[2 * index], link.points[2 * index + 1]]
         const lead = 2 * index + 2 === link.points.length
-        const turn = sTurn(start, end, axis, {lead, radius: linkRadius, track: link.tracks[index] ?? 0})
+        const turn = sTurn(start, end, axis, {lead, track: link.tracks[index] ?? 0})
         return (
           turn && {
             key: link.key,

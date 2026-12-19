@@ -175,7 +175,10 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
             .unwrap_err()
             .to_string();
         assert!(
-            error.contains("a stage after `drafts`") && error.contains("options, files, documents, entities"),
+            error.contains("a stage after `drafts`")
+                && error.contains(
+                    "renderer-scenarios/options, renderer-scenarios/files, renderer-scenarios/documents, renderer-scenarios/entities"
+                ),
             "{error}"
         );
     }

@@ -6,11 +6,11 @@ use crate::Database;
 use projections_extractor_sdk::pipeline;
 
 /// Finds and reads the projects: every `composer.json` under `inputs.root` that isn't excluded or installed.
-pub const STAGE_PROJECTS: &str = "projects";
+pub const STAGE_PROJECTS: &str = "composer-dependencies/projects";
 /// Reads the `composer.lock` beside each project.
-pub const STAGE_LOCKFILES: &str = "lockfiles";
+pub const STAGE_LOCKFILES: &str = "composer-dependencies/lockfiles";
 /// Resolves each requirement and draws the projects, the packages and what depends on what.
-pub const STAGE_GRAPH: &str = "graph";
+pub const STAGE_GRAPH: &str = "composer-dependencies/graph";
 
 /// The family of [`Database`]s, whatever context they borrow.
 pub enum Databases {}

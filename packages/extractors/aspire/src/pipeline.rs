@@ -5,11 +5,11 @@ use crate::AppModel;
 use projections_extractor_sdk::pipeline;
 
 /// Reads the inputs and finds the AppHosts: their files, projects, constants and helper files.
-pub const STAGE_HOSTS: &str = "hosts";
+pub const STAGE_HOSTS: &str = "aspire-app-model/hosts";
 /// Evaluates each AppHost's source into its resources and their relationships.
-pub const STAGE_EVALUATE: &str = "evaluate";
+pub const STAGE_EVALUATE: &str = "aspire-app-model/evaluate";
 /// Draws the AppHosts, their resources and relationships.
-pub const STAGE_GRAPH: &str = "graph";
+pub const STAGE_GRAPH: &str = "aspire-app-model/graph";
 
 /// The family of [`AppModel`]s, whatever context they borrow.
 pub enum AppModels {}

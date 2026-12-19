@@ -74,13 +74,13 @@ context (`cx`), the what-if `document` and compiled `template`, the `secrets`
 and `back_references` rules, and the `resources`, `entities`, `relationships`,
 `references` and metadata they draw. `defaults()` is, in order:
 
-| Stage          | What it does                                                                                                           |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `what-if`      | Reads `inputs.whatIfJsonPath`'s result and `inputs.templateJsonPath`'s template, or runs `az` with trust.              |
-| `resources`    | Lists the resources the changes leave, each with its change and its values read with `secrets`, and those they delete. |
-| `containment`  | Draws each resource's entity inside its nearest listed ancestor, else its resource group, with the groups it needs.    |
-| `references`   | Joins resources by the resource IDs in their payloads, except `back_references`; counts those outside the deployment.  |
-| `dependencies` | With a template, marks the references its `dependsOn` declares and adds the dependencies it declares alone.            |
+| Stage                        | What it does                                                                                                           |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `azure-what-if/what-if`      | Reads `inputs.whatIfJsonPath`'s result and `inputs.templateJsonPath`'s template, or runs `az` with trust.              |
+| `azure-what-if/resources`    | Lists the resources the changes leave, each with its change and its values read with `secrets`, and those they delete. |
+| `azure-what-if/containment`  | Draws each resource's entity inside its nearest listed ancestor, else its resource group, with the groups it needs.    |
+| `azure-what-if/references`   | Joins resources by the resource IDs in their payloads, except `back_references`; counts those outside the deployment.  |
+| `azure-what-if/dependencies` | With a template, marks the references its `dependsOn` declares and adds the dependencies it declares alone.            |
 
 The references are drawn after every stage, so a stage after `references` adds
 its own to `database.references`. Compose with `before`, `after`, `replace` and

@@ -5,18 +5,18 @@ use crate::Xcode;
 use projections_extractor_sdk::pipeline;
 
 /// Reads the inputs and each `.xcodeproj` ([`Xcode::options`], [`Xcode::projects`]).
-pub const STAGE_PROJECTS: &str = "projects";
+pub const STAGE_PROJECTS: &str = "xcode-modules/projects";
 /// Finds each target with its module, the targets it depends on and links, the package products it uses and what its
 /// sources import ([`Xcode::targets`]).
-pub const STAGE_TARGETS: &str = "targets";
+pub const STAGE_TARGETS: &str = "xcode-modules/targets";
 /// Reads each project's `Package.resolved` and merges their pins ([`Xcode::pins`], [`Xcode::conflicts`]).
-pub const STAGE_PINS: &str = "pins";
+pub const STAGE_PINS: &str = "xcode-modules/pins";
 /// Draws the targets and packages, each package the projects pin differently with each project's pin
 /// ([`Xcode::graph`]).
-pub const STAGE_GRAPH: &str = "graph";
+pub const STAGE_GRAPH: &str = "xcode-modules/graph";
 /// Says what the extraction couldn't read ([`Xcode::limitations`]): imports read from text, sources the revision lacks
 /// and local packages outside the repository.
-pub const STAGE_LIMITATIONS: &str = "limitations";
+pub const STAGE_LIMITATIONS: &str = "xcode-modules/limitations";
 
 /// The family of [`Xcode`]s, whatever context they borrow.
 pub enum Xcodes {}

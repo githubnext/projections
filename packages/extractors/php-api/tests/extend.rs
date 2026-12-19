@@ -134,7 +134,7 @@ fn a_teams_convention_composes_on_the_built_in() {
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let error = collect(defaults().after("lex", [stable_only()])).unwrap_err();
     assert!(
-        format!("{error:#}").contains("a stage after `lex`, which it doesn't have; its stages are manifest, parse, declarations"),
+        format!("{error:#}").contains("a stage after `lex`, which it doesn't have; its stages are php-public-api/manifest, php-public-api/parse, php-public-api/declarations"),
         "{error:#}"
     );
 }
@@ -143,7 +143,10 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
         defaults()
-            .before("manifest", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "php-public-api/manifest",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("lex", [stable_only()]),
     )
     .unwrap_err();

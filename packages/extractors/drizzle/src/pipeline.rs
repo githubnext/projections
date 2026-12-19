@@ -2,13 +2,13 @@ use crate::Database;
 use anyhow::{Result, bail};
 
 /// Finds the migrations folder and reads its snapshots.
-pub const STAGE_FILES: &str = "files";
+pub const STAGE_FILES: &str = "drizzle-schema/files";
 /// Reconstructs the DDL rows for the latest migration.
-pub const STAGE_ROWS: &str = "rows";
+pub const STAGE_ROWS: &str = "drizzle-schema/rows";
 /// Builds the typed [`Schema`](crate::Schema) that custom stages can edit.
-pub const STAGE_SCHEMA: &str = "schema";
+pub const STAGE_SCHEMA: &str = "drizzle-schema/schema";
 /// Emits `database/v0` entities and relationships.
-pub const STAGE_ENTITIES: &str = "entities";
+pub const STAGE_ENTITIES: &str = "drizzle-schema/entities";
 
 type Run = dyn Fn(&mut Database) -> Result<()>;
 

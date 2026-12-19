@@ -62,11 +62,11 @@ the cargo `metadata` document, its `packages` and `dependencies`, and the
 `entity` add and change items as the built-in draws them. `defaults()` is, in
 order:
 
-| Stage      | What it does                                                                                          |
-| ---------- | ----------------------------------------------------------------------------------------------------- |
-| `metadata` | Imports `inputs.metadataPath`, or runs `cargo metadata` for `inputs.manifestPath` (with trust).       |
-| `packages` | Reads the metadata's packages with their stable IDs, what each depends on, and the workspace members. |
-| `graph`    | Draws each package and each dependency between two packages it draws.                                 |
+| Stage                         | What it does                                                                                          |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `cargo-dependencies/metadata` | Imports `inputs.metadataPath`, or runs `cargo metadata` for `inputs.manifestPath` (with trust).       |
+| `cargo-dependencies/packages` | Reads the metadata's packages with their stable IDs, what each depends on, and the workspace members. |
+| `cargo-dependencies/graph`    | Draws each package and each dependency between two packages it draws.                                 |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

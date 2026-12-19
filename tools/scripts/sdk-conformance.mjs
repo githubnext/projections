@@ -146,7 +146,7 @@ function command(spec, places) {
 }
 
 /** Runs one SDK's cases, building its driver first: each failure, and how many cases ran. */
-function runSdk(sdk, {contract, gaps}, options) {
+function runSdk(sdk, {contract, gaps}, options, eligible) {
   const out = mkdtempSync(join(tmpdir(), `projections-conformance-${sdk.language}-`))
   let target
   let launcher
@@ -168,6 +168,7 @@ function runSdk(sdk, {contract, gaps}, options) {
       if (options.family && family.name !== options.family) continue
       for (const given of casesOf(family, contract)) {
         if (`${family.name}/${given.id}` in skipped) continue
+        if (options.filter !== undefined) eligible.add(given.id)
         if (options.filter && !given.id.includes(options.filter)) continue
         // Its tools are sh scripts.
         if (given.tools && process.platform === 'win32') {
@@ -223,6 +224,31 @@ function selectorProblems({contract, sdks}, options) {
   return problems
 }
 
+/** Edit distance for ranking case names after a miss. Keep one row, bounded by the case name. */
+function distance(filter, id) {
+  const row = Array.from({length: id.length + 1}, (_, i) => i)
+  for (const character of filter) {
+    let diagonal = row[0]++
+    for (let i = 1; i <= id.length; i++) {
+      const above = row[i]
+      row[i] = Math.min(above + 1, row[i - 1] + 1, diagonal + Number(character !== id[i - 1]))
+      diagonal = above
+    }
+  }
+  return row[id.length]
+}
+
+/** Some SDKs lack a tier or skip a case. Only the whole selection needs to match. */
+export function filterProblem(filter, results, eligible) {
+  if (filter === undefined || results.some(result => result.ran || result.failures.length)) return
+  const closest = [...eligible]
+    .map(id => ({id, score: distance(filter, id)}))
+    .toSorted((a, b) => a.score - b.score)
+    .slice(0, 3)
+  const hint = closest.length ? `: closest case IDs: ${closest.map(item => item.id).join(', ')}` : ''
+  return `--filter ${filter} matched no cases across the selected SDKs${hint}`
+}
+
 function main() {
   const {values: options} = parseArgs({
     options: {
@@ -235,9 +261,12 @@ function main() {
   })
   const loaded = suite()
   const problems = [...gapProblems(loaded), ...ratchet(loaded.gaps, root), ...selectorProblems(loaded, options)]
+  const eligible = new Set()
   const results = loaded.sdks
     .filter(sdk => !options.sdk || options.sdk.includes(sdk.language))
-    .map(sdk => ({sdk: sdk.language, ...runSdk(sdk, loaded, options)}))
+    .map(sdk => ({sdk: sdk.language, ...runSdk(sdk, loaded, options, eligible)}))
+  const missed = filterProblem(options.filter, results, eligible)
+  if (!problems.length && missed) problems.push(missed)
   const failed = problems.length > 0 || results.some(result => result.failures.length > 0)
   if (options.json) process.stdout.write(`${JSON.stringify({status: failed ? 'fail' : 'pass', problems, results}, null, 2)}\n`)
   else {

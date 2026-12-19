@@ -67,7 +67,7 @@ const FIELD_FACT: &str = "prisma.field";
 const ENUM_FACT: &str = "prisma.enum";
 
 /// The prefix of the name of the stage each field convention builds.
-const STAGE_PREFIX: &str = "conventions.fields.";
+const STAGE_PREFIX: &str = "prisma-schema/conventions.fields.";
 
 fn record(fields: &[(&str, Ty)]) -> Ty {
     Ty::Record(fields.iter().map(|(name, ty)| ((*name).to_owned(), ty.clone())).collect())
@@ -160,7 +160,7 @@ pub fn check(inputs: &Value) -> Result<(), Problems> {
     read(inputs).map(|_| ())
 }
 
-/// The stage the field convention `field` builds, named `conventions.fields.<key>`.
+/// The stage the field convention `field` builds, named `prisma-schema/conventions.fields.<key>`.
 pub fn stage(field: Field) -> Stage {
     let name = format!("{STAGE_PREFIX}{}", field.key);
     Stage::new(&name, move |database| apply(&[&field], database))

@@ -53,13 +53,13 @@ A `Stage` is a named step over the `Api` stages share: the `document`, its path
 (`source`), the `declarations` read from it, in order, the `relationships`
 between them and more `metadata`. `defaults(extensions)` is, in order:
 
-| Stage        | What it reads                                                                                                    |
-| ------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `extensions` | Nothing: it keeps the `x-` extensions `inputs.extensions` names as attributes of the declarations read after it. |
-| `operations` | Each operation and webhook, and the parameters and inline properties it declares in place, which it contains.    |
-| `shared`     | Each shared parameter, request body and response.                                                                |
-| `schemas`    | Each named schema, the properties it declares, which it contains, and an enum's values.                          |
-| `security`   | Each security scheme.                                                                                            |
+| Stage                     | What it reads                                                                                                    |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `openapi-spec/extensions` | Nothing: it keeps the `x-` extensions `inputs.extensions` names as attributes of the declarations read after it. |
+| `openapi-spec/operations` | Each operation and webhook, and the parameters and inline properties it declares in place, which it contains.    |
+| `openapi-spec/shared`     | Each shared parameter, request body and response.                                                                |
+| `openapi-spec/schemas`    | Each named schema, the properties it declares, which it contains, and an enum's values.                          |
+| `openapi-spec/security`   | Each security scheme.                                                                                            |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

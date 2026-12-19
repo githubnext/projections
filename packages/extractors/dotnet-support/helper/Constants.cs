@@ -12,6 +12,21 @@ internal static class Constants
     /// <summary>The runtime property listing the assemblies of the default load context (its trusted platform assemblies).</summary>
     public const string TrustedPlatformAssemblies = "TRUSTED_PLATFORM_ASSEMBLIES";
 
+    /// <summary>`Assembly.SetEntryAssembly`, which .NET 8 runtimes since 8.0.8 have but its reference assemblies lack.</summary>
+    public const string SetEntryAssembly = "SetEntryAssembly";
+
+    /// <summary>
+    /// The public API reader's assembly, beside the helper's: the helper's only Roslyn code, loaded for
+    /// dotnet-public-api alone, so no other extractor's application can reach a type that references Roslyn.
+    /// </summary>
+    public const string PublicApiAssembly = "Projections.Dotnet.PublicApi";
+
+    /// <summary>The public API reader's type, in <see cref="PublicApiAssembly"/>.</summary>
+    public const string PublicApiType = "Projections.Dotnet.PublicApi";
+
+    /// <summary>The public API reader's entry point: `Graph Collect(string root, JsonElement options, ProjectBuild build)`.</summary>
+    public const string PublicApiCollect = "Collect";
+
     /// <summary>The runtime property naming the `.deps.json` files of the process's dependency context.</summary>
     public const string DependencyContextFiles = "APP_CONTEXT_DEPS_FILES";
 

@@ -54,11 +54,11 @@ serde_json = "1"
 
 `defaults()` runs these stages over a `Workflow`, in order:
 
-| Stage                         | What it does                                                                                                                                                                           |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `workflow` (`STAGE_WORKFLOW`) | Reads `inputs.workflowPath`, parses the workflow (malformed YAML and duplicate keys fail) and reads its events. A revision without the workflow is absent, and later stages do nothing |
-| `jobs` (`STAGE_JOBS`)         | Reads each job into a `Job`. A job that isn't a mapping, `needs` naming an expression or an undeclared job, and a `needs` cycle fail                                                   |
-| `graph` (`STAGE_GRAPH`)       | Draws the `trigger` and `job` entities and the `triggers` and `precedes` relationships                                                                                                 |
+| Stage                                             | What it does                                                                                                                                                                           |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `github-actions-jobs/workflow` (`STAGE_WORKFLOW`) | Reads `inputs.workflowPath`, parses the workflow (malformed YAML and duplicate keys fail) and reads its events. A revision without the workflow is absent, and later stages do nothing |
+| `github-actions-jobs/jobs` (`STAGE_JOBS`)         | Reads each job into a `Job`. A job that isn't a mapping, `needs` naming an expression or an undeclared job, and a `needs` cycle fail                                                   |
+| `github-actions-jobs/graph` (`STAGE_GRAPH`)       | Draws the `trigger` and `job` entities and the `triggers` and `precedes` relationships                                                                                                 |
 
 `Pipeline` puts a stage of a team's own `before` or `after` a named one,
 `replace`s one or runs `without` one; a composition naming a stage it lacks, or

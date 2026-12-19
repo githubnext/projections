@@ -197,7 +197,7 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("migrations", [macros()])).unwrap_err().to_string();
     assert!(
-        error.contains("a stage after `migrations`") && error.contains("files, apply, tables"),
+        error.contains("a stage after `migrations`") && error.contains("laravel-schema/files, laravel-schema/apply, laravel-schema/tables"),
         "{error}"
     );
 }
@@ -210,7 +210,10 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = extract(
         &cx,
         defaults()
-            .before("files", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "laravel-schema/files",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("migrations", [macros()]),
     )
     .unwrap_err()

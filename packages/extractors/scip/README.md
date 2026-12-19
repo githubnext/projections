@@ -63,13 +63,13 @@ context (`cx`), `inputs.root` (`prefix`), the `index`, where it came from
 `external_references`, and the `entities`, `relationships` and `metadata`.
 `defaults()` is, in order:
 
-| Stage         | What it does                                                                                    |
-| ------------- | ----------------------------------------------------------------------------------------------- |
-| `index`       | Reads `inputs.index`, or runs `inputs.indexer` with trust.                                      |
-| `documents`   | Keeps each document of a file the revision has; a committed index naming another file fails.    |
-| `definitions` | Finds the files that define each symbol that isn't local.                                       |
-| `references`  | Connects each file to the files whose definitions it refers to; counts the external references. |
-| `graph`       | Draws each connected file, and its references to each other file.                               |
+| Stage                              | What it does                                                                                    |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `scip-file-references/index`       | Reads `inputs.index`, or runs `inputs.indexer` with trust.                                      |
+| `scip-file-references/documents`   | Keeps each document of a file the revision has; a committed index naming another file fails.    |
+| `scip-file-references/definitions` | Finds the files that define each symbol that isn't local.                                       |
+| `scip-file-references/references`  | Connects each file to the files whose definitions it refers to; counts the external references. |
+| `scip-file-references/graph`       | Draws each connected file, and its references to each other file.                               |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

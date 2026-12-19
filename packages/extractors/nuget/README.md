@@ -61,11 +61,11 @@ context (`cx`), whether the assets were `restored`, the `projects`, the
 `skipped` projects' limitations, and the extraction's `entities`,
 `relationships` and `limitations`. `defaults()` is, in order:
 
-| Stage         | What it does                                                                                                                          |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `assets`      | Imports `inputs.assetsPaths`, or restores each project (with trust) and keeps the limitations naming those it skipped.                |
-| `graph`       | Draws each project, its target frameworks, the packages and project references each resolves, their dependencies and the direct ones. |
-| `limitations` | `metadata.limitations`: how the assets were read, then each project the restore skipped, with why.                                    |
+| Stage                            | What it does                                                                                                                          |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `nuget-dependencies/assets`      | Imports `inputs.assetsPaths`, or restores each project (with trust) and keeps the limitations naming those it skipped.                |
+| `nuget-dependencies/graph`       | Draws each project, its target frameworks, the packages and project references each resolves, their dependencies and the direct ones. |
+| `nuget-dependencies/limitations` | `metadata.limitations`: how the assets were read, then each project the restore skipped, with why.                                    |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

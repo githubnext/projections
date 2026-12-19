@@ -140,7 +140,8 @@ fn a_teams_conventions_compose_on_the_built_in() {
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let error = collect(defaults().before("owners", [without_generated()])).unwrap_err().to_string();
     assert!(
-        error.contains("a stage before `owners`") && error.contains("options, files, lines, tree"),
+        error.contains("a stage before `owners`")
+            && error.contains("repository-map/options, repository-map/files, repository-map/lines, repository-map/tree"),
         "{error}"
     );
 }
@@ -149,7 +150,10 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
         defaults()
-            .before("options", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "repository-map/options",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .before("owners", [without_generated()]),
     )
     .unwrap_err()

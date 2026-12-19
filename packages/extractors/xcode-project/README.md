@@ -69,13 +69,13 @@ A `Stage` is a named step over the `Xcode` stages share: the extractor's context
 `conflicts`, the `graph`, the `limitations` and more `metadata`. `defaults()`
 is, in order:
 
-| Stage         | What it does                                                                                                                                       |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `projects`    | Reads `inputs.imports` and `inputs.configuration`, and each `.xcodeproj` `inputs.projects` names that the revision has (default every one in it).  |
-| `targets`     | Finds every target of the projects with its module, the targets it depends on and links, the package products it uses and what its sources import. |
-| `pins`        | Reads each project's `Package.resolved` and merges their pins.                                                                                     |
-| `graph`       | Draws the targets and packages; a package the projects pin differently shows each project's pin.                                                   |
-| `limitations` | Says what the extraction couldn't read: imports read from text, listed sources the revision lacks, and local packages outside the repository.      |
+| Stage                       | What it does                                                                                                                                       |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `xcode-modules/projects`    | Reads `inputs.imports` and `inputs.configuration`, and each `.xcodeproj` `inputs.projects` names that the revision has (default every one in it).  |
+| `xcode-modules/targets`     | Finds every target of the projects with its module, the targets it depends on and links, the package products it uses and what its sources import. |
+| `xcode-modules/pins`        | Reads each project's `Package.resolved` and merges their pins.                                                                                     |
+| `xcode-modules/graph`       | Draws the targets and packages; a package the projects pin differently shows each project's pin.                                                   |
+| `xcode-modules/limitations` | Says what the extraction couldn't read: imports read from text, listed sources the revision lacks, and local packages outside the repository.      |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

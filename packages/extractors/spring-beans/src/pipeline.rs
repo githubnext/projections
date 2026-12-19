@@ -6,13 +6,13 @@ use projections_extractor_sdk::pipeline;
 
 /// Keeps the beans the extraction draws ([`Container::select`]): the application's (or every bean, with
 /// `inputs.include: all`), plus the beans they inject.
-pub const STAGE_SELECT: &str = "select";
+pub const STAGE_SELECT: &str = "spring-di/select";
 /// Draws each kept bean's service, registration and implementation ([`Container::registrations`]).
-pub const STAGE_REGISTRATIONS: &str = "registrations";
+pub const STAGE_REGISTRATIONS: &str = "spring-di/registrations";
 /// Draws each kept bean's dependencies on the kept beans Spring chose ([`Container::dependencies`]).
-pub const STAGE_DEPENDENCIES: &str = "dependencies";
+pub const STAGE_DEPENDENCIES: &str = "spring-di/dependencies";
 /// Writes the metadata and limitations ([`Container::describe`]).
-pub const STAGE_METADATA: &str = "metadata";
+pub const STAGE_METADATA: &str = "spring-di/metadata";
 
 /// One named step of a composition.
 pub type Stage = pipeline::Stage<pipeline::Plain<Container>>;

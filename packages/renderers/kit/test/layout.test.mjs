@@ -30,47 +30,7 @@ import {graphCap} from '../dist/graph-canvas/cap.js'
 import {shownIn} from '../dist/react/graph-canvas/opened-view.js'
 import {freePorts} from '../dist/layout/back-edge-ports.js'
 import {cardWidths, compare, entity, extraction, relationship, sizedNodes} from './engine.mjs'
-
-const renderers = new URL('../../', import.meta.url)
-const rendererOptions = {
-  graph: {},
-  'graph-horizontal': {orientation: 'horizontal'},
-  dag: {},
-  architecture: {compound: true},
-  infrastructure: {compound: ['module', 'resource-group', 'resource']},
-}
-
-/**
- * Every revision of every graph, DAG, architecture and infrastructure scenario, as the renderers lay it out.
- * Dependency graph scenarios are left out: that presentation lays out its own collapsed view of the
- * document, and the graph renderer's tests check it.
- */
-async function scenarioGraphs() {
-  const graphs = []
-  for (const bundle of ['graph']) {
-    const directory = new URL(`${bundle}/`, renderers)
-    const {scenarios} = JSON.parse(await readFile(new URL('scenarios.json', directory), 'utf8'))
-    const load = async value => (typeof value === 'string' ? JSON.parse(await readFile(new URL(value, directory), 'utf8')) : value)
-    for (const scenario of scenarios) {
-      const renderer = scenario.renderer ?? bundle
-      if (renderer === 'dependencies') continue
-      for (const side of ['before', 'after', 'extraction']) {
-        if (!scenario[side]) continue
-        const revision = await load(scenario[side])
-        const junctions =
-          side === 'extraction' && revision.schema === 'dag/v0' && revision.entities.every(node => ['job', 'trigger'].includes(node.kind))
-        graphs.push({
-          name: `${bundle}/${scenario.id} ${side}`,
-          scenario,
-          renderer,
-          extraction: revision,
-          options: {...rendererOptions[renderer], junctions},
-        })
-      }
-    }
-  }
-  return graphs
-}
+import {renderers, scenarioGraphs} from './scenario-graphs.mjs'
 
 /** A scenario as the renderers lay it out: cards as wide as the graph's text needs (see `graphCardsWidth`). */
 const layoutOf = async ({extraction: revision, options}) =>
@@ -427,44 +387,6 @@ test('extractions lay out once and never move', async () => {
   const transition = await createGraphTransition(model, [])
   assert.equal(transition.layouts.length, 1)
   assert.equal(JSON.stringify(transition(0)), JSON.stringify(transition(1)))
-})
-
-test('while scrubbing, no visible relationship passes through a visible card, in either direction', async () => {
-  const graphs = await scenarioGraphs()
-  for (const graph of graphs.filter(candidate => candidate.name.endsWith(' before'))) {
-    const after = graphs.find(other => other.name === graph.name.replace(/ before$/u, ' after'))
-    for (const [from, to] of [
-      [graph.extraction, after.extraction],
-      [after.extraction, graph.extraction],
-    ]) {
-      const model = comparisonModel(from, to, await compare(from, to))
-      const transition = await createGraphTransition(model, scheduleSteps(model), {
-        ...graph.options,
-        widths: await cardWidths(model.entities, true),
-      })
-      const failures = new Set()
-      for (let index = 0; index <= 400; index++) {
-        const frame = transition(index / 400)
-        const cards = frame.nodes.filter(node => !node.group && node.opacity > 0.5)
-        for (const edge of frame.edges.filter(candidate => !candidate.containment && candidate.opacity > 0.5)) {
-          const points = sampleSpline(edge.points, 3)
-          for (const card of cards) {
-            if (card.id === edge.fromId || card.id === edge.toId) continue
-            const [left, right, top, bottom] = [
-              card.x - card.width / 2 + 2,
-              card.x + card.width / 2 - 2,
-              card.y - card.height / 2 + 2,
-              card.y + card.height / 2 - 2,
-            ]
-            if (points.some(point => point.x > left && point.x < right && point.y > top && point.y < bottom)) {
-              failures.add(`${edge.key} through ${card.id} at ${index / 400}`)
-            }
-          }
-        }
-      }
-      assert.deepEqual([...failures].slice(0, 8), [], `${graph.name}${from === after.extraction ? ' (reverse)' : ''}`)
-    }
-  }
 })
 
 const unlinkedGraph = unlinked => {
@@ -1130,67 +1052,6 @@ test('the dot grid stays on the content as it pans and zooms, and fades out zoom
   const between = at((fade.from + fade.to) / 2 / units, {x: 0, y: 0}).opacity
   assert.ok(between > 0 && between < 1, `${between}`)
   assert.equal(at(0, {x: 5, y: 5}).opacity, 0, 'not measured yet')
-})
-
-test('every arrowhead points into its target card, and its shaft arrives the same way, at every stage of every scenario', async () => {
-  const {drawnEdge, cardBox, edgeEnd, inwardNormal} = await import('../dist/index.js')
-  const graphs = await scenarioGraphs()
-  const failures = []
-  const check = (frame, label) => {
-    const nodes = new Map(frame.nodes.map(node => [node.id, node]))
-    // A block's card's relationships end on its tray, as the canvas draws them.
-    const blockOf = new Map(frame.blocks.flatMap(block => block.members.map(id => [id, block])))
-    for (const edge of frame.edges.filter(
-      candidate => !candidate.containment && nodes.has(candidate.fromId) && nodes.has(candidate.toId),
-    )) {
-      const from = edgeEnd(nodes.get(edge.fromId), blockOf.get(edge.fromId)),
-        to = edgeEnd(nodes.get(edge.toId), blockOf.get(edge.toId))
-      const arrow = drawnEdge(edge, from, to)
-      const target = cardBox(to)
-      const normal = inwardNormal(arrow.tip, target)
-      // Head: from the middle of its flat base to its tip (its inner outline's corners are a corner radius inside).
-      const [tip] = [...arrow.head.matchAll(/(-?[\d.]+),(-?[\d.]+)/gu)].map(match => ({
-        x: Number(match[1]),
-        y: Number(match[2]),
-      }))
-      const base = arrow.base
-      const length = Math.hypot(tip.x - base.x, tip.y - base.y)
-      const head = ((tip.x - base.x) * normal.x + (tip.y - base.y) * normal.y) / length
-      // Shaft: its final tangent, at the base of the head.
-      const numbers = [...arrow.d.matchAll(/(-?[\d.]+),(-?[\d.]+)/gu)].map(match => ({x: Number(match[1]), y: Number(match[2])}))
-      const [control, end] = numbers.slice(-2)
-      const tangent = Math.hypot(end.x - control.x, end.y - control.y)
-      const shaft = ((end.x - control.x) * normal.x + (end.y - control.y) * normal.y) / tangent
-      const onFace =
-        Math.min(
-          Math.abs(arrow.tip.y - target.y),
-          Math.abs(arrow.tip.y - target.y - target.height),
-          Math.abs(arrow.tip.x - target.x),
-          Math.abs(arrow.tip.x - target.x - target.width),
-        ) < 0.75
-      if (!(head > 0.9) || !(shaft > 0.999) || !onFace || Math.hypot(end.x - base.x, end.y - base.y) > 0.05) {
-        failures.push(`${label} ${edge.key}: head ${head.toFixed(2)}, shaft ${shaft.toFixed(2)}, on face ${onFace}`)
-      }
-    }
-  }
-  for (const graph of graphs) {
-    if (graph.name.endsWith(' after')) continue
-    if (graph.name.endsWith(' extraction')) {
-      const model = extractionModel(graph.extraction)
-      check((await createGraphTransition(model, [], graph.options))(1), graph.name)
-      continue
-    }
-    const after = graphs.find(other => other.name === graph.name.replace(/ before$/u, ' after'))
-    for (const [from, to, direction] of [
-      [graph.extraction, after.extraction, 'forward'],
-      [after.extraction, graph.extraction, 'reverse'],
-    ]) {
-      const model = comparisonModel(from, to, await compare(from, to))
-      const transition = await createGraphTransition(model, scheduleSteps(model), graph.options)
-      for (let index = 0; index <= 100; index++) check(transition(index / 100), `${graph.name} ${direction} @${index / 100}`)
-    }
-  }
-  assert.deepEqual(failures.slice(0, 10), [])
 })
 
 test('layout moves start and stop softly and span most of their step', async () => {

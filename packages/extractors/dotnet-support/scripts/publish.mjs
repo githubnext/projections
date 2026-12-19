@@ -18,6 +18,9 @@ export const helperDirectory = fileURLToPath(new URL('../helper/', import.meta.u
 /** The gitignored output that a source checkout's extractors resolve. */
 export const publishDirectory = path.join(helperDirectory, 'publish')
 const project = 'Projections.Dotnet.csproj'
+/** The public API reader, the helper's only Roslyn code, which the helper loads for dotnet-public-api alone. */
+const publicApiProject = path.join('PublicApi', 'Projections.Dotnet.PublicApi.csproj')
+const publicApiAssembly = 'Projections.Dotnet.PublicApi.dll'
 const minimumSdk = 8
 
 class Unavailable extends Error {}
@@ -87,36 +90,46 @@ function sameFiles(left, right) {
 }
 
 function publishInto(dotnet, env, version, output) {
-  const result = spawnSync(
-    dotnet,
-    [
-      'publish',
-      project,
-      '--configuration',
-      'Release',
-      '--output',
-      output,
-      '--nologo',
-      '--disable-build-servers',
-      '--verbosity',
-      'quiet',
-      // The committed packages.lock.json pins every (transitive) package and its content hash.
-      '-p:RestoreLockedMode=true',
-      '-p:ContinuousIntegrationBuild=true',
-      '-p:UseSharedCompilation=false',
-    ],
-    {cwd: helperDirectory, env, stdio: 'inherit'},
-  )
-  if (result.error) throw result.error
-  if (result.status !== 0) throw new Error(`dotnet publish of the .NET helper failed with ${result.status} (SDK ${version})`)
+  const settings = [
+    '--configuration',
+    'Release',
+    '--nologo',
+    '--disable-build-servers',
+    '--verbosity',
+    'quiet',
+    // The committed packages.lock.json pins every (transitive) package and its content hash.
+    '-p:RestoreLockedMode=true',
+    '-p:ContinuousIntegrationBuild=true',
+    '-p:UseSharedCompilation=false',
+  ]
+  const run = (args, what) => {
+    const result = spawnSync(dotnet, [...args, ...settings], {cwd: helperDirectory, env, stdio: 'inherit'})
+    if (result.error) throw result.error
+    if (result.status !== 0) throw new Error(`${what} failed with ${result.status} (SDK ${version})`)
+  }
+  run(['publish', project, '--output', output], 'dotnet publish of the .NET helper')
   if (!existsSync(path.join(output, 'Projections.Dotnet.dll'))) {
     throw new Error('dotnet publish did not produce Projections.Dotnet.dll')
+  }
+  // The public API reader ships as its one assembly beside the helper's: the helper and Roslyn, which it references,
+  // are already there or come from the SDK.
+  const reader = mkdtempSync(path.join(tmpdir(), 'projections-dotnet-public-api-'))
+  try {
+    run(['build', publicApiProject, '--output', reader], 'dotnet build of the .NET public API reader')
+    cpSync(path.join(reader, publicApiAssembly), path.join(output, publicApiAssembly))
+  } finally {
+    rmSync(reader, {recursive: true, force: true})
   }
   verifyHelper(output)
 }
 
 /** The only files the published helper may contain: first-party code and host metadata. */
-export const helperFiles = ['Projections.Dotnet.deps.json', 'Projections.Dotnet.dll', 'Projections.Dotnet.runtimeconfig.json']
+export const helperFiles = [
+  'Projections.Dotnet.PublicApi.dll',
+  'Projections.Dotnet.deps.json',
+  'Projections.Dotnet.dll',
+  'Projections.Dotnet.runtimeconfig.json',
+]
 
 /**
  * Verifies that the published helper ships no third-party code, so it needs no

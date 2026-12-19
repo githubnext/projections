@@ -90,11 +90,11 @@ context (`cx`), the `launch`, the `timeouts`, what the server listed
 (`surface`), and the `entities`, `limitations` and more `metadata` drawn.
 `defaults()` is, in order:
 
-| Stage      | What it does                                                                                              |
-| ---------- | --------------------------------------------------------------------------------------------------------- |
-| `launch`   | Reads how the definition starts the server.                                                               |
-| `list`     | Fails unless trusted, then starts the server, lists its surface and stops it; its stderr is a diagnostic. |
-| `entities` | Draws a declaration for each tool, prompt, resource and template, with its tokens and contract.           |
+| Stage                 | What it does                                                                                              |
+| --------------------- | --------------------------------------------------------------------------------------------------------- |
+| `mcp-server/launch`   | Reads how the definition starts the server.                                                               |
+| `mcp-server/list`     | Fails unless trusted, then starts the server, lists its surface and stops it; its stderr is a diagnostic. |
+| `mcp-server/entities` | Draws a declaration for each tool, prompt, resource and template, with its tokens and contract.           |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have fails, naming the stages it has.

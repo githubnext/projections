@@ -62,12 +62,12 @@ whether to `infer` foreign keys, the `models` and the `unresolved` references,
 the `entities`, `relationships` and more `metadata`, and the `budget` its
 conventions' hooks share. `defaults()` is, in order:
 
-| Stage         | What it does                                                                                  |
-| ------------- | --------------------------------------------------------------------------------------------- |
-| `files`       | Reads the selected Go sources and the modules `go.mod` files declare.                         |
-| `models`      | Resolves the registered models into tables, named by their `TableName()` or the ORM's naming. |
-| `conventions` | Applies the definition's `inputs.conventions` (a table naming rule); nothing without them.    |
-| `entities`    | Draws each table, its columns, keys and indexes, and the foreign keys between them.           |
+| Stage                       | What it does                                                                                  |
+| --------------------------- | --------------------------------------------------------------------------------------------- |
+| `go-orm-schema/files`       | Reads the selected Go sources and the modules `go.mod` files declare.                         |
+| `go-orm-schema/models`      | Resolves the registered models into tables, named by their `TableName()` or the ORM's naming. |
+| `go-orm-schema/conventions` | Applies the definition's `inputs.conventions` (a table naming rule); nothing without them.    |
+| `go-orm-schema/entities`    | Draws each table, its columns, keys and indexes, and the foreign keys between them.           |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

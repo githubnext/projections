@@ -36,6 +36,10 @@ fn publish_dotnet_helper(dotnet: &str) {
     });
 }
 
+/// Projects whose build restores more than their own restore does: the Azure Functions worker SDK restores and builds
+/// the `WorkerExtensions` project it generates, so they are primed with a build.
+const PRIMED_BY_BUILD: [&str; 1] = ["FunctionsHost/FunctionsHost.csproj"];
+
 /// Restores `projects` from the package feed proxy into a fresh package folder, the way CI restores
 /// its own projects, then removes every package source from `root`, so extraction
 /// can only use packages that are already cached.
@@ -44,10 +48,11 @@ fn prime_nuget_packages(dotnet: &str, scratch: &Path, root: &Path, projects: &[&
     let prime = scratch.join("prime");
     copy(root, &prime, &[]);
     for project in projects {
+        let verb = if PRIMED_BY_BUILD.contains(project) { "build" } else { "restore" };
         let mut restore = tool_command(dotnet, &prime, &["HOME", "TMPDIR", "DOTNET_ROOT"]);
         restore
             .args([
-                "restore",
+                verb,
                 project,
                 "--source",
                 "https://packagefeedproxy.microsoft.io/nuget/v3/index.json",
@@ -87,6 +92,8 @@ fn native_dotnet_host_and_design_time_conventions() {
         "MinimalHost/MinimalHost.csproj",
         "TelemetryHost/TelemetryHost.csproj",
         "RoslynHost/RoslynHost.csproj",
+        "FunctionsHost/FunctionsHost.csproj",
+        "ScanningHost/ScanningHost.csproj",
         "ConfiguredHost/ConfiguredHost.csproj",
         "EfCore6Host/EfCore6Host.csproj",
         "EfCore5Host/EfCore5Host.csproj",
@@ -306,6 +313,37 @@ fn native_dotnet_host_and_design_time_conventions() {
         ["snippets"]
     );
     never_started("RoslynHost");
+
+    // An isolated-worker Azure Functions app without Roslyn: the worker reads every type of the entry assembly, which is
+    // the application's, so it registers the function metadata provider its source generator added there rather than
+    // reading the helper's types, which reference Roslyn.
+    let functions_state = collect("dotnet-di", "FunctionsHost/FunctionsHost.csproj", json!({})).unwrap();
+    let functions = services(&functions_state);
+    for service in [
+        "FunctionsHost.IGreeter",
+        "Microsoft.Azure.Functions.Worker.Core.FunctionMetadata.IFunctionMetadataProvider",
+    ] {
+        assert!(functions.contains(service), "{service} in {functions:?}");
+    }
+    assert!(
+        items(&functions_state, "entities")
+            .iter()
+            .any(|node| node["kind"] == "implementation" && node["label"] == "FunctionsHost.GeneratedFunctionMetadataProvider"),
+        "the application's generated function metadata provider is registered"
+    );
+    never_started("FunctionsHost");
+
+    // An application without Roslyn whose startup reads the types of every loaded assembly, the helper's among them:
+    // only dotnet-public-api loads the helper's Roslyn code, so there is nothing for it to fail on.
+    let scanning_state = collect("dotnet-di", "ScanningHost/ScanningHost.csproj", json!({})).unwrap();
+    assert!(services(&scanning_state).contains("ScanningHost.IPlugin"), "{scanning_state}");
+    assert!(
+        items(&scanning_state, "entities")
+            .iter()
+            .any(|node| node["kind"] == "implementation" && node["label"] == "ScanningHost.Greeting"),
+        "the application's plugin is registered"
+    );
+    never_started("ScanningHost");
 
     // EF Core 6, the oldest supported version, has no ITableIndex.IsDescending (EF Core 7): its indexes, always
     // ascending, read with the null descending EF Core 7 reports for all-ascending indexes.
@@ -998,6 +1036,66 @@ fn native_nuget_restores_a_windows_only_project_on_any_operating_system() {
             .all(|limitation| !limitation.as_str().unwrap().starts_with("Skipped")),
         "{limitations:?}"
     );
+}
+
+/// Direct function pointer overloads retain distinct IDs when reordered or extracted alone.
+#[test]
+fn native_dotnet_function_pointer_overloads_keep_stable_ids() {
+    if !selected(&["PROJECTIONS_NATIVE_DOTNET", "PROJECTIONS_NATIVE_TESTS"]) {
+        return;
+    }
+    let dotnet = tool("PROJECTIONS_DOTNET_EXECUTABLE", "dotnet");
+    publish_dotnet_helper(&dotnet);
+    let scratch = Scratch::new();
+    let root = &scratch.0.join("repository");
+    fs::create_dir_all(root).unwrap();
+    fs::write(
+        root.join("Pointers.csproj"),
+        r#"<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup></Project>"#,
+    ).unwrap();
+    let packages = prime_nuget_packages(&dotnet, &scratch.0, root, &["Pointers.csproj"]);
+    let mut values = std::collections::BTreeMap::new();
+    for name in ["HOME", "TMPDIR", "DOTNET_ROOT", "DOTNET_ROLL_FORWARD"] {
+        if let Ok(value) = std::env::var(name) {
+            values.insert(name.to_owned(), value);
+        }
+    }
+    values.insert("NUGET_PACKAGES".to_owned(), packages.display().to_string());
+    let runner = Runner::new(root.to_owned(), true)
+        .with_executable(env!("CARGO_BIN_EXE_projections"))
+        .with_variables(values);
+    let d = definition(
+        "dotnet-public-api",
+        json!({"project":"Pointers.csproj","dotnet":dotnet}),
+        json!({"timeoutMs":300000,"network":false,"environment":["HOME","TMPDIR","NUGET_PACKAGES","DOTNET_ROOT","DOTNET_ROLL_FORWARD"]}),
+    );
+    let read = |methods: &str| {
+        fs::write(root.join("Api.cs"), format!("public static unsafe class Api {{ {methods} }}")).unwrap();
+        let api = extractors::collect(root, &d, &runner).unwrap();
+        for field in ["entities", "relationships"] {
+            let rows = items(&api, field);
+            let ids = rows
+                .iter()
+                .map(|row| row["id"].as_str().unwrap())
+                .collect::<std::collections::BTreeSet<_>>();
+            assert_eq!(rows.len(), ids.len());
+        }
+        items(&api, "entities")
+            .iter()
+            .filter(|row| row["label"] == "Invoke")
+            .map(|row| (row["data"]["signature"].to_string(), row["id"].to_string()))
+            .collect::<std::collections::BTreeMap<_, _>>()
+    };
+    let c = "public static void Invoke(delegate* unmanaged[Cdecl]<int> p) {}";
+    let s = "public static void Invoke(delegate* unmanaged[Stdcall]<int> p) {}";
+    let both = read(&format!("{c} {s}"));
+    assert_eq!(both.len(), 2);
+    assert_eq!(both, read(&format!("{s} {c}")));
+    let single = read(c);
+    assert_eq!(single.len(), 1);
+    for (signature, id) in single {
+        assert_eq!(both.get(&signature), Some(&id));
+    }
 }
 
 /// A Windows-only WPF project's public API is read on every operating system, its

@@ -144,7 +144,7 @@ fn a_teams_conventions_compose_on_the_built_in() {
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let error = collect(defaults().after("generated", [generated_code()])).unwrap_err().to_string();
     assert!(
-        error.contains("a stage after `generated`") && error.contains("options, files, counts, languages, entities"),
+        error.contains("a stage after `generated`") && error.contains("code-statistics/options, code-statistics/files, code-statistics/counts, code-statistics/languages, code-statistics/entities"),
         "{error}"
     );
 }
@@ -153,7 +153,10 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
         defaults()
-            .before("options", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "code-statistics/options",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("generated", [generated_code()]),
     )
     .unwrap_err()

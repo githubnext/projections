@@ -95,7 +95,7 @@ fn a_teams_convention_composes_on_the_built_in() {
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let error = collect(defaults().before("resolve", [layers()])).unwrap_err();
     assert!(
-        format!("{error:#}").contains("a stage before `resolve`, which it doesn't have; its stages are workspace, lockfile, graph"),
+        format!("{error:#}").contains("a stage before `resolve`, which it doesn't have; its stages are workspace-dependencies/workspace, workspace-dependencies/lockfile, workspace-dependencies/graph"),
         "{error:#}"
     );
 }
@@ -104,7 +104,10 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
         defaults()
-            .before("workspace", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "workspace-dependencies/workspace",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .before("resolve", [layers()]),
     )
     .unwrap_err();

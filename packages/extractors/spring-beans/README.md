@@ -68,12 +68,12 @@ the extraction keeps (`kept`), and the `entities`, `relationships`, `metadata`
 and `limitations` drawn so far, by ID (drawing an item again with its ID
 replaces it).
 
-| Stage           | Constant              | What it does                                                                                         |
-| --------------- | --------------------- | ---------------------------------------------------------------------------------------------------- |
-| `select`        | `STAGE_SELECT`        | Keeps the application's beans (or every bean, with `include: all`), plus the beans they inject.      |
-| `registrations` | `STAGE_REGISTRATIONS` | Draws each kept bean's service, registration and implementation, with `register(name)`.              |
-| `dependencies`  | `STAGE_DEPENDENCIES`  | Draws each kept bean's `dependsOn` relationship to each kept bean Spring chose for it.               |
-| `metadata`      | `STAGE_METADATA`      | Writes Spring's versions, the main class, `include`, the application's packages and the limitations. |
+| Stage                     | Constant              | What it does                                                                                         |
+| ------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------- |
+| `spring-di/select`        | `STAGE_SELECT`        | Keeps the application's beans (or every bean, with `include: all`), plus the beans they inject.      |
+| `spring-di/registrations` | `STAGE_REGISTRATIONS` | Draws each kept bean's service, registration and implementation, with `register(name)`.              |
+| `spring-di/dependencies`  | `STAGE_DEPENDENCIES`  | Draws each kept bean's `dependsOn` relationship to each kept bean Spring chose for it.               |
+| `spring-di/metadata`      | `STAGE_METADATA`      | Writes Spring's versions, the main class, `include`, the application's packages and the limitations. |
 
 `defaults()` is the built-in. `Pipeline` has `before`, `after`, `replace` and
 `without`; naming a stage the composition lacks, or two stages with one name,

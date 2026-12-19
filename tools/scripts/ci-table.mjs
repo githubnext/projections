@@ -66,7 +66,7 @@ const text = [
   "Each case of the CI planner's table (`tools/cli/test/ci-plan.cases.json`), with what a pull request of that change runs.",
   'A case of several files planned one at a time shows its first. [What CI runs](../../CONTRIBUTING.md#what-ci-runs) explains',
   'the rules, and `npm run tools -- ci explain <files>` explains any change. Every pull request also runs `changes`,',
-  '`dollarlint`, `release-fragments`, `dependency-review` and `ci-ok`; `advisories` runs on `main`, nightly and manually.',
+  '`dollarlint`, `release-fragments`, `dependency-review` and `ci-ok`.',
   '',
   '## Pull requests',
   '',

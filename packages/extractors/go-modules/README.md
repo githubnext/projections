@@ -51,11 +51,11 @@ context (`cx`), the module's `directory`, its `manifest` path, whether the
 revision lacks it (`absent`), the `gomod`, its `requirements`, the `entities`,
 `relationships` and more `metadata`. `defaults()` is, in order:
 
-| Stage          | What it does                                                                                    |
-| -------------- | ----------------------------------------------------------------------------------------------- |
-| `manifest`     | Reads `inputs.module`'s `go.mod` (default the project's root); a revision without it is absent. |
-| `requirements` | Lists each module the `go.mod` requires once, in path order, with its replacement.              |
-| `graph`        | Draws the module, a package for each module it requires, and each requirement.                  |
+| Stage                          | What it does                                                                                    |
+| ------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `go-dependencies/manifest`     | Reads `inputs.module`'s `go.mod` (default the project's root); a revision without it is absent. |
+| `go-dependencies/requirements` | Lists each module the `go.mod` requires once, in path order, with its replacement.              |
+| `go-dependencies/graph`        | Draws the module, a package for each module it requires, and each requirement.                  |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

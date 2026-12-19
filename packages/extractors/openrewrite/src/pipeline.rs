@@ -6,11 +6,11 @@ use crate::Database;
 use projections_extractor_sdk::pipeline;
 
 /// Finds the data tables (`inputs.tables`, or the latest run's) and reads the ones the built-in knows.
-pub const STAGE_TABLES: &str = "tables";
+pub const STAGE_TABLES: &str = "openrewrite-data-tables/tables";
 /// Draws each source file's uses of packages (or types), inside its build module.
-pub const STAGE_USES: &str = "uses";
+pub const STAGE_USES: &str = "openrewrite-data-tables/uses";
 /// Draws each build project's dependencies, inside its module.
-pub const STAGE_DEPENDENCIES: &str = "dependencies";
+pub const STAGE_DEPENDENCIES: &str = "openrewrite-data-tables/dependencies";
 
 /// The family of [`Database`]s, whatever context they borrow.
 pub enum Databases {}

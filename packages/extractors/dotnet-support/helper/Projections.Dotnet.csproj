@@ -18,14 +18,14 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
+  <PropertyGroup>
+    <!-- PublicApi/ is a project of its own, published beside this one by scripts/publish.mjs. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);PublicApi/**</DefaultItemExcludes>
+  </PropertyGroup>
   <ItemGroup>
-    <!-- Compile-time reference assemblies only: nothing from these packages ships. At
-         extraction time Roslyn is loaded from the SDK that built the project
-         ($(RoslynTargetsPath)/bincore). 4.8 is the Roslyn of the oldest supported SDK
-         (8.0.100); newer SDK compilers satisfy this reference. Dependency injection and
-         EF Core are read by reflection from the examined application's own assemblies,
-         so they are not referenced at all. -->
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" ExcludeAssets="runtime" PrivateAssets="all" />
-    <PackageReference Include="Microsoft.CodeAnalysis.Common" Version="4.8.0" ExcludeAssets="runtime" PrivateAssets="all" />
+    <!-- The only Roslyn code is Projections.Dotnet.PublicApi's, which this assembly loads for
+         dotnet-public-api alone. No type here references Roslyn, so an application whose
+         startup reads the types of every loaded assembly, the helper's among them, needs none. -->
+    <InternalsVisibleTo Include="Projections.Dotnet.PublicApi" />
   </ItemGroup>
 </Project>

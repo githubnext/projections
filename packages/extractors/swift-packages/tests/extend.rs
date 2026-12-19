@@ -113,8 +113,14 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
         "{:#}",
         extraction(defaults().without(STAGE_PINS).after(STAGE_PINS, [layers()])).unwrap_err()
     );
-    assert!(error.contains("a stage after `pins`, which it doesn't have"), "{error}");
-    assert!(error.contains("packages, graph, limitations"), "{error}");
+    assert!(
+        error.contains("a stage after `swift-package-dependencies/pins`, which it doesn't have"),
+        "{error}"
+    );
+    assert!(
+        error.contains("swift-package-dependencies/packages, swift-package-dependencies/graph, swift-package-dependencies/limitations"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -123,13 +129,19 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
         "{:#}",
         extraction(
             defaults()
-                .before("packages", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+                .before(
+                    "swift-package-dependencies/packages",
+                    [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))]
+                )
                 .without(STAGE_PINS)
                 .after(STAGE_PINS, [layers()])
         )
         .unwrap_err()
     );
-    assert!(error.contains("a stage after `pins`, which it doesn't have"), "{error}");
+    assert!(
+        error.contains("a stage after `swift-package-dependencies/pins`, which it doesn't have"),
+        "{error}"
+    );
 }
 
 #[test]

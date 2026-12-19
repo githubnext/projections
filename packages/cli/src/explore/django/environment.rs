@@ -16,7 +16,7 @@ mod tests;
 use crate::environment::Step;
 use serde_json::{Value, json};
 use std::path::Path;
-use steps::{installs, opaque, venv};
+use steps::{creates_venv, installs, keeps_venv, opaque, venv};
 
 /// The interpreter of the virtual environment `venv` (from the project's root), as this platform lays it out.
 pub(super) fn interpreter(venv: &str) -> String {
@@ -55,7 +55,7 @@ pub(super) fn prepare(definition: &mut Value, root: &Path, files: &[String]) -> 
     definition["inputs"]["python"] = json!(interpreter(".venv"));
     let file = format!("{}/{}", crate::project::directories()[0], crate::environment::FILE);
     let mut need = json!({"kind": "environment", "blocking": true});
-    match proposed(files) {
+    match proposed(files, &project).map(|proposal| fit(proposal, &steps)) {
         Some(steps) => {
             let list = Value::from(steps.clone());
             need["message"] = json!(format!(
@@ -86,10 +86,11 @@ fn python() -> (&'static str, &'static str) {
 }
 
 /// The prepare steps that install the project's dependencies into `.venv`, in order, by the files among `files` that
-/// pin them; none when the project's root has no Python dependency manifest. Each is an argument list, run directly
+/// pin them; none when the project's root has no Python dependency manifest, or its Poetry or Pipenv settings in
+/// `project` move where that tool installs. Each is an argument list, run directly
 /// (`.decisions/0033-no-shell-string-parsing.md`): an installer that picks its own environment (Poetry, Pipenv) runs
 /// after a step that creates `.venv`, which each uses when it's there.
-fn proposed(files: &[String]) -> Option<Vec<Value>> {
+fn proposed(files: &[String], project: &Path) -> Option<Vec<Value>> {
     let has = |file: &str| files.iter().any(|listed| listed == file);
     let words = |words: &[&str]| words.iter().map(|word| (*word).to_owned()).collect::<Vec<String>>();
     let (creator, interpreter) = python();
@@ -98,6 +99,9 @@ fn proposed(files: &[String]) -> Option<Vec<Value>> {
         return Some(steps(None, words(&["uv", "sync", "--frozen"]), key));
     }
     let (install, key): (Vec<String>, Vec<String>) = if has("poetry.lock") {
+        if !keeps_venv("poetry", project) {
+            return None;
+        }
         // A src-layout package isn't importable from the project's root, so Poetry installs it; a flat project is
         // (and may be no package at all, which Poetry refuses to install).
         let install = if packaged(files) {
@@ -107,6 +111,9 @@ fn proposed(files: &[String]) -> Option<Vec<Value>> {
         };
         (install, vec!["poetry.lock".into(), "pyproject.toml".into()])
     } else if has("Pipfile.lock") {
+        if !keeps_venv("pipenv", project) {
+            return None;
+        }
         (words(&["pipenv", "sync"]), vec!["Pipfile.lock".into()])
     } else if let Some(requirements) = requirements(files) {
         (
@@ -145,6 +152,26 @@ fn steps(create: Option<Vec<String>>, install: Vec<String>, key: Vec<String>) ->
         step
     })
     .collect()
+}
+
+/// The proposed steps as they join the `declared` ones: without the step that creates `.venv` when a declared one
+/// already does in the project's directory, and with IDs none of them has.
+fn fit(mut proposal: Vec<Value>, declared: &[Step]) -> Vec<Value> {
+    let prefix = crate::project::prefix();
+    if proposal.len() > 1 && declared.iter().any(|step| creates_venv(step, prefix)) {
+        proposal.remove(0);
+    }
+    let mut taken: Vec<String> = declared.iter().map(|step| step.id.clone()).collect();
+    for step in &mut proposal {
+        let base = step["id"].as_str().unwrap_or_default().to_owned();
+        let id = std::iter::once(base.clone())
+            .chain((2..).map(|n| format!("{base}-{n}")))
+            .find(|id| !taken.contains(id))
+            .unwrap_or(base);
+        step["id"] = json!(id);
+        taken.push(id);
+    }
+    proposal
 }
 
 /// Whether the project lays its package out under `src/`: a `src/<package>/__init__.py` among `files`.

@@ -16,6 +16,7 @@ use anyhow::{Context, Result, anyhow, ensure};
 
 use super::{ProcessOutput, Runner};
 use crate::supervision::Group;
+use program::found_from;
 
 /// How long one Git command may run.
 pub(super) const GIT_TIMEOUT_MS: u64 = 30_000;
@@ -251,7 +252,7 @@ impl Runner {
         // A bare `python3` or `python` runs this machine's Python 3, whatever its launcher is called.
         let argv = &crate::python::launch(argv, environment)?;
         let mut group = Group::new()?;
-        let mut command = Command::new(&argv[0]);
+        let mut command = Command::new(found_from(cwd, &argv[0]));
         command
             .args(&argv[1..])
             .current_dir(cwd)
@@ -553,5 +554,6 @@ fn program_name(argv: &[String]) -> String {
         .map_or_else(|| argv[0].clone(), |name| name.to_string_lossy().into_owned())
 }
 
+mod program;
 #[cfg(test)]
 mod tests;

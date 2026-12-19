@@ -11,6 +11,7 @@ mod redirects;
 
 use destination::destination;
 use existing::existing;
+pub(super) use existing::{creates_venv, keeps_venv};
 use redirects::{REDIRECTS, redirected};
 
 /// Whether a prepare step may install Python packages: its command runs an installer (uv, pip, Poetry, Pipenv or PDM)

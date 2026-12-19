@@ -1,7 +1,7 @@
 import {rmSync} from 'node:fs'
 import {dirname} from 'node:path'
 import {expect, test, type Page} from '@playwright/test'
-import {allChecks} from '@githubnext/projections-renderer-testing'
+import {selectedChecks} from '@githubnext/projections-renderer-testing'
 import {
   checkScenario,
   startInspector,
@@ -153,7 +153,7 @@ for (const budget of budgets) {
       expect(
         found.map(result => result.id),
         `${key}: every check ran`,
-      ).toEqual(allChecks)
+      ).toEqual(selectedChecks({}))
       const known = knownIssues[key] ?? {}
       expect(
         found

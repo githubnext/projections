@@ -100,7 +100,9 @@ Build the bundle before the tests. The checks:
   Changes scope and All, no visible button, link, `role="button"`, form field,
   `data-projections-control`, `data-projections-action`, `aria-expanded` or
   `aria-haspopup` remains. An item drawn as its own button that opens nothing
-  passes. The built-in renderers' harness holds them to it.
+  passes. The built-in renderers' harness holds them to it. Harness-only
+  (`harnessOnlyChecks`): it runs when a run names it, not by default, until
+  #1474 is fixed.
 - `stable-layout`: Change status appears in reserved space: at 0, 0.25, 0.5,
   0.75 and 1 (animated; the endpoints for two-pane modes) and in the diff, every
   entity has the same box with highlighting on and off, or the same place in

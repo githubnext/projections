@@ -2005,10 +2005,15 @@ test('neutral-endpoints lists a unit drawn in a form both revisions share as exe
 test("a built-in renderer's own craft isn't checked against a definition, unless the run names it", () => {
   // `projections check` of a definition that names a built-in renderer: code-font is the built-in harness's to run.
   assert.ok(!selectedChecks({builtInRenderer: true}).includes('code-font'))
-  assert.equal(selectedChecks({builtInRenderer: true}).length, allChecks.length - 1)
-  assert.deepEqual(selectedChecks({}), allChecks)
+  assert.equal(selectedChecks({builtInRenderer: true}).length, allChecks.length - 2)
+  assert.deepEqual(
+    selectedChecks({}),
+    allChecks.filter(id => id !== 'still-controls'),
+  )
   // The harness names it, and so does `projections check --only code-font`.
   assert.deepEqual(selectedChecks({builtInRenderer: true, checks: ['code-font']}), ['code-font'])
+  // Harness-only checks run when named, never by default (#1474).
+  assert.deepEqual(selectedChecks({checks: ['still-controls']}), ['still-controls'])
 })
 
 test('stage-frame names an edge around the stage, a nested scroller and a tall item revealed past its start', async () => {

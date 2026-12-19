@@ -47,6 +47,9 @@ mode and diff, under the Changes scope and All, and lists every visible control
 left: a `button`, link, `role="button"` or form field, and anything marked
 `data-projections-control` or `data-projections-action` or carrying
 `aria-expanded` or `aria-haspopup`. An item drawn as its own button, which
-selects it and opens nothing, is the item and passes. It's advice for a
-projection's own renderer (`projections check` warns), and the built-in
-renderers' own CI fails on it.
+selects it and opens nothing, is the item and passes. The built-in renderers'
+own CI fails on it. For your renderer it's advice, and for now it runs only when
+named: `projections check --only still-controls`. It isn't in
+`projections check`'s default set until a memory problem with checking several
+large graphs in one run is fixed
+([#1474](https://github.com/githubnext/projections/issues/1474)).

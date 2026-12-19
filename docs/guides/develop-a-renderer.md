@@ -389,7 +389,8 @@ what broke and where), or skipped:
   request's comment images) can't be pressed, so it draws no control that only
   acts: no expand, fold or sort glyph, no Show or Hide, no standalone `…`
   button. Wrap each in the SDK's `Interactive`, as
-  [Still images](still-images.md) shows.
+  [Still images](still-images.md) shows. For now it runs only when named
+  (`--only still-controls`), not with **Run checks**.
 - **Edges, bands and labels drawn by checked primitives** — The checks find
   routes, cards, status bands, chips and labels by the markers the kit's
   primitives carry (`data-projections-surface`, `data-projections-route`,

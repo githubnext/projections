@@ -247,9 +247,12 @@ impl Runner {
     /// Verifies projection `id`'s scope in the working tree: extracts it in
     /// full and again from a copy holding only the scope. Extractions that agree
     /// up to their declared volatile fields
-    /// record the scope as verified (cache keys may then use it); otherwise
-    /// returns how they differ. `None` when the projection declares no scope.
-    pub fn verify_scope(&self, id: &str) -> Result<Option<(Vec<String>, crate::determinism::Variation)>> {
+    /// record the scope as verified (cache keys may then use it), unless the
+    /// packages lent to the copy link to the repository's own source outside the
+    /// scope and the definition's own files, which the scoped run could read from
+    /// the working tree: those come third, as `name → path`. Returns how they
+    /// differ. `None` when the projection declares no scope.
+    pub fn verify_scope(&self, id: &str) -> Result<Option<ScopeVerification>> {
         let working = self.capture("working-tree")?;
         let definition = self.definition(&working, id)?;
         let Some(scope) = effective_scope(&definition) else {
@@ -275,6 +278,14 @@ impl Runner {
         // The copy's own files, listed before the build outputs join them.
         let files = Some(super::listing::files_list(&copy.files)?);
         super::build_outputs::copy_into(&repository, copy.root(), &build_outputs)?;
+        // Its dependencies are borrowed: the project's modules the extractor loads from the copy, the build outputs
+        // among them, import the working tree's installed packages, as they do in place. Lent once the build outputs
+        // are copied, so none is copied through a link.
+        let mut lending = copy.files.clone();
+        lending.extend(build_outputs.iter().filter_map(|output| output["path"].as_str().map(str::to_owned)));
+        let lent = super::lending::lend(&repository, copy.root(), &lending, None)?;
+        let own = super::own_files::extractor_code(&definition);
+        let linked = lent.linked_source(|path| super::scope::within(&held, path) || super::own_files::is_own(&own, path));
         let placement = Placement {
             mode: "materialized",
             root: Some(copy.root().to_path_buf()),
@@ -285,7 +296,10 @@ impl Runner {
             strategy: Some("sparse"),
             fidelity: "exact",
             tree: None,
-            limitations: vec!["Extracted from the scope alone, to verify it.".into()],
+            limitations: ["Extracted from the scope alone, to verify it.".to_owned()]
+                .into_iter()
+                .chain(lent.limitations())
+                .collect(),
             check: None,
             prepared: Vec::new(),
             build_outputs,
@@ -293,6 +307,7 @@ impl Runner {
             install_failed: false,
             borrowed: None,
             unprepared: None,
+            _lent: vec![lent],
             _lease: None,
             _scratch: Vec::new(),
             _held: Vec::new(),
@@ -306,7 +321,9 @@ impl Runner {
         let extraction = self.run_request(&definition, &argv, request, &placement)?;
         let scoped = self.extraction_document(&copy, &working, &definition, digest, extraction, Origin::Ran(&placement))?;
         let variation = crate::determinism::variation(&full, &scoped)?;
-        if variation.reproducible() {
+        let verified = variation.reproducible() && linked.is_empty();
+        // Rejected for loading source outside it, an earlier verification no longer stands, so the cache stops using it.
+        if verified || !linked.is_empty() {
             let file = self.scopes_file()?;
             crate::cache::private_directory(file.parent().context("scopes directory")?)?;
             let mut recorded: Value = fs::read(&file)
@@ -314,10 +331,14 @@ impl Runner {
                 .and_then(|bytes| serde_json::from_slice(&bytes).ok())
                 .filter(Value::is_object)
                 .unwrap_or_else(|| json!({}));
-            recorded[&key] = json!({"scope": scope, "at": utc_now()});
+            if verified {
+                recorded[&key] = json!({"scope": scope, "at": utc_now()});
+            } else if let Some(recorded) = recorded.as_object_mut() {
+                recorded.remove(&key);
+            }
             fs::write(&file, crate::json_text::pretty(&recorded)?)?;
         }
-        Ok(Some((scope, variation)))
+        Ok(Some((scope, variation, linked)))
     }
 
     /// The environment an extractor of `definition` runs in, as a `sha256:`
@@ -376,3 +397,7 @@ impl Runner {
             "title": definition["title"].as_str().unwrap_or(id), "renderer": definition["renderer"]});
     }
 }
+
+/// What [`Runner::verify_scope`] found: the scope, how the scoped run differed, and the lent packages linked to
+/// source outside it.
+pub type ScopeVerification = (Vec<String>, crate::determinism::Variation, Vec<String>);

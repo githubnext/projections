@@ -10,6 +10,7 @@ import {pathToFileURL} from 'node:url'
 import type {Change, CiPlan, Execution} from './ci-plan.ts'
 import type {CiRules} from './ci-rules.ts'
 import {git} from './repo.ts'
+import {harnessShard} from './ci-harness-price.ts'
 import {ciPrices, kindExamples, kindsListed, oneDecimalPlace, plannerArchiveBytes, shortCommitLength} from '../constants.ts'
 import {isRecord, isString, parseJson, shape, type Guard} from './guards.ts'
 
@@ -45,7 +46,7 @@ export function price(checks: readonly Execution[]): Priced {
       minutes = PRICES.rest.setup + suites.reduce((sum, suite) => sum + (PRICES.rest.suites[suite] ?? 0), 0)
     } else if (check.job === 'browser') {
       minutes = check.project
-        ? (check.grepInvert ? PRICES.narrowed : PRICES.browser)[check.project]
+        ? (harnessShard(check) ?? (check.grepInvert ? PRICES.narrowed : PRICES.browser)[check.project])
         : PRICES.browser[check.suites?.[0] ?? '']
     } else minutes = PRICES.checks[check.check]
     if (minutes === undefined) priced.unpriced.push(check.check)

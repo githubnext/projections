@@ -111,8 +111,10 @@ internal static class ToolRunner
     }
 
     /// <summary>
-    /// The last <paramref name="maximum" /> UTF-8 bytes of <paramref name="text" />, from the start of a line where one
-    /// begins within them, after <see cref="Omitted" /> when anything was left out. A character is never cut.
+    /// The last <paramref name="maximum" /> UTF-8 bytes of <paramref name="text" />, from the start of a line, after
+    /// <see cref="Omitted" /> when anything was left out: a line the cut falls inside is left out whole, since its end
+    /// alone can hold what its start would have marked, such as a URL's password without its <c>://</c>, so a failure's
+    /// message, which can be its summary, shows no part of one the runner can't recognise. A character is never cut.
     /// </summary>
     internal static string End(string text, int maximum)
     {
@@ -129,10 +131,10 @@ internal static class ToolRunner
         }
 
         var kept = bytes.AsSpan(start);
-        var newline = kept.IndexOf((byte)'\n');
-        if (bytes[start - 1] != (byte)'\n' && newline >= 0 && newline + 1 < kept.Length)
+        if (bytes[start - 1] != (byte)'\n')
         {
-            kept = kept[(newline + 1)..];
+            var newline = kept.IndexOf((byte)'\n');
+            kept = newline < 0 ? [] : kept[(newline + 1)..];
         }
 
         return Omitted + Encoding.UTF8.GetString(kept);

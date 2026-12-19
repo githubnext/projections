@@ -8,6 +8,7 @@ internal static class Families
     internal static readonly Dictionary<string, Func<JsonObject, JsonNode?>> All = new(StringComparer.Ordinal)
     {
         ["protocol"] = ProtocolFamily.Answer,
+        ["failures"] = FailuresFamily.Answer,
         ["round-trip"] = RoundTripFamily.Answer,
         ["files"] = FilesFamily.Answer,
         ["canonical"] = CanonicalFamily.Answer,

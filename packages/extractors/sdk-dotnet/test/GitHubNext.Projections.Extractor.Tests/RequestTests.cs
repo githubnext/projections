@@ -42,6 +42,72 @@ public class RequestTests
     }
 
     [Fact]
+    public void AnUncaughtExceptionsSummaryIsItsMessagesOutermostFirst()
+    {
+        var error = new InvalidOperationException("Cannot read the schema", new IOException("the file is empty", new IOException("the file is empty")));
+        Assert.Equal("Cannot read the schema: the file is empty", Extractor.Summary(error));
+        Assert.Equal("The extractor failed", Extractor.Summary(new InvalidOperationException(" ")));
+        // A message that can't be read says nothing; the inner exception's still does.
+        Assert.Equal("the file is empty", Extractor.Summary(new Unreadable(new IOException("the file is empty"))));
+        // A lone surrogate, which JSON can't write, is U+FFFD; a pair stays.
+        Assert.Equal("schema \uFFFD missing \U0001F600", Extractor.Summary(new InvalidOperationException("schema \ud800 missing \U0001F600")));
+    }
+
+    [Fact]
+    public async Task AnUncaughtExceptionIsLoggedWhole()
+    {
+        using var stdout = new MemoryStream();
+        using var stderr = new StringWriter();
+
+        var exit = await Extractor.RunAsync(
+            _ => throw new InvalidOperationException("Cannot read the schema", new IOException("the inner detail")),
+            () => Request.Read(RequestJson()),
+            stdout,
+            stderr);
+
+        Assert.Equal(1, exit);
+        Assert.Contains("System.IO.IOException: the inner detail", stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ALoggedExceptionCutAtItsBoundKeepsNoPartOfAPassword()
+    {
+        using var stdout = new MemoryStream();
+        using var stderr = new StringWriter();
+        var message = $"{new string('x', Contract.MaxErrorBytes - 60)} https://user:{new string('s', 200)}@example.test";
+
+        await Extractor.RunAsync(_ => throw new InvalidOperationException(message), () => Request.Read(RequestJson()), stdout, stderr);
+
+        Assert.DoesNotContain("user:", stderr.ToString(), StringComparison.Ordinal);
+        Assert.Contains("xxx", stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AFailedToolSaysWhichToolAndItsExitCodeNotWhatItWrote()
+    {
+        // What it wrote can hold a token; the summary is shared beyond the run's log.
+        var failed = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("Authorization: Bearer s3cr3t\n"));
+
+        Assert.Equal("Cannot restore: dotnet exited with exit code 1", Extractor.Summary(new InvalidOperationException("Cannot restore", failed)));
+    }
+
+    /// <summary>An exception whose message throws when read.</summary>
+    private sealed class Unreadable(Exception inner) : Exception("", inner)
+    {
+        public override string Message => throw new InvalidOperationException("no message");
+    }
+
+    [Fact]
+    public void ALongSummaryKeepsWholeWordsWithinAThousandCharacters()
+    {
+        Assert.Equal($"{string.Concat(Enumerable.Repeat("ééé ", 250)).TrimEnd()}…", Extractor.Summary(new InvalidOperationException(string.Concat(Enumerable.Repeat("ééé ", 300)))));
+        // No cut keeps a URL's password without the `@host` the runner's redaction finds it by, even at a character
+        // other whitespace tests take but Unicode's White_Space doesn't.
+        var cut = $"{new string('a', 980)} https://user:ttt\uFEFF{new string('t', 100)}@example.test";
+        Assert.Equal($"{new string('a', 980)}…", Extractor.Summary(new InvalidOperationException(cut)));
+    }
+
+    [Fact]
     public void ASubjectGlobWithoutWildcardsChecksScopeButStillOnlyMatchesFiles()
     {
         var listing = Path.GetTempFileName();

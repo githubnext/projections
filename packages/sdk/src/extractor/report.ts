@@ -10,7 +10,8 @@ import {writeAll} from './stdout.ts'
 import {described, isObject, quoted, say} from './messages.ts'
 
 export {MAX_WARNINGS} from './constants.ts'
-export {failureSummary} from './failure.ts'
+export {failureSummary, setSummaries} from './failure.ts'
+export type {Summaries} from './failure.ts'
 
 /**
  * A message about the examined revision, located where the extractor knows where: the file (relative to the project,

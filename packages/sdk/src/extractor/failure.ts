@@ -3,7 +3,7 @@
 // which report.ts writes as the failure report.
 import {toolFailure} from './child-process.ts'
 import {MAX_FAILURE_CAUSES, MAX_SUMMARY_CHARS, TYPE_NAME, WHITE_SPACE} from './constants.ts'
-import {isError} from './errors.ts'
+import {errorMessage, isError} from './errors.ts'
 import {say} from './messages.ts'
 import {stageWords} from './stage-failure.ts'
 
@@ -42,25 +42,76 @@ function typeOf(thrown: unknown): string | undefined {
 }
 
 /**
+ * What a failure report's summary shares of an error the extractor didn't report with `fail()`
+ * (.decisions/0034-failure-summaries-are-the-sdks-words.md): `'sdk'`, only the SDK's words (the default), or
+ * `'messages'`, the error's messages, its causes' outermost first, a failed child process still said only in the SDK's
+ * words. With `'messages'` the messages are shared beyond the run's log (a pull request comment, a CI artifact): you are
+ * responsible for none of them holding a tool's output or a secret. Either way the whole error goes to stderr.
+ */
+export type Summaries = 'sdk' | 'messages'
+
+let summaries: Summaries = 'sdk'
+
+/** Makes a failure report's summary share what `chosen` says ({@link Summaries}): call it before reading the request. */
+export function setSummaries(chosen: Summaries): void {
+  // A caller without types can pass anything.
+  const known: readonly string[] = ['sdk', 'messages']
+  if (!known.includes(chosen)) throw new TypeError(`Summaries are 'sdk' or 'messages', not ${JSON.stringify(chosen)}`)
+  summaries = chosen
+}
+
+/**
+ * What a thrown value says, for `'messages'` summaries: an error's message, a string itself, a number or the like as
+ * written, anything else as JSON; nothing for a value that can't be read.
+ */
+function messageOf(thrown: unknown): string {
+  try {
+    if (isError(thrown)) return errorMessage(thrown)
+    if (typeof thrown === 'string') return thrown
+    if (typeof thrown === 'number' || typeof thrown === 'boolean' || typeof thrown === 'bigint') return `${thrown}`
+    // String() rather than toString(): one a function overrides can return anything.
+    if (typeof thrown === 'symbol' || typeof thrown === 'function') return String(thrown)
+    const text: unknown = JSON.stringify(thrown)
+    return typeof text === 'string' ? text : ''
+  } catch {
+    return ''
+  }
+}
+
+/** `message` without its cause's message when it repeats it, alone or after `: `: the chain says it next. */
+function ownWords(message: string, cause: unknown): string {
+  const said = cause === undefined || cause === null ? '' : messageOf(cause).trim()
+  if (!said) return message
+  if (message === said) return ''
+  return message.endsWith(`: ${said}`) ? message.slice(0, -`: ${said}`.length).trimEnd() : message
+}
+
+/**
  * A failure's summary, in the SDK's words alone: which stages failed (`stageWords`), outermost first, then how a failed
  * child process ended (`toolFailure`), else the error's type. Never a message: one could repeat what a tool was given or
  * wrote, or a secret, and the summary is shared beyond the run's log, which keeps the whole error and which the runner's
  * summary points to. Report a reason you want shared with `fail`.
  */
-export function failureSummary(error: unknown): string {
+export function failureSummary(error: unknown, chosen: Summaries = summaries): string {
   const stages: string[] = []
+  const said: string[] = []
   let type: string | undefined
   let at: unknown = error
   const visited = new Set<unknown>()
   for (let depth = 0; at !== undefined && at !== null && depth < MAX_FAILURE_CAUSES && !visited.has(at); depth++) {
     visited.add(at)
     const tool = toolFailure(at)
+    // A failed child process says only how it ended: any message around it could repeat what it was given or wrote.
     if (tool !== undefined) return bounded([...stages, tool].join(': '))
     const stage = stageWords(at)
+    const cause = causeOf(at)
     if (stage === undefined) type ??= typeOf(at)
     else if (!stages.includes(stage)) stages.push(stage)
-    at = causeOf(at)
+    const words = stage ?? ownWords(messageOf(at).trim(), visited.has(cause) ? undefined : cause)
+    if (words && !said.includes(words)) said.push(words)
+    at = cause
   }
+  if (chosen === 'messages') return said.length ? bounded(said.join(': ')) : say('extractorFailed')
   const failed = stages.pop() ?? say('extractorFailed')
   return bounded([...stages, type === undefined ? failed : `${failed} with ${type}`].join(': '))
 }

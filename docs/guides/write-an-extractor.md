@@ -422,6 +422,8 @@ where the whole error is, never its message, which can hold a tool's output or a
 secret. **To share why, call `fail` with a reason in your own words**, keeping
 tool output and secrets out of it:
 `fail('No turbo.json at the project root: add one or set inputs.config')`.
+`setSummaries('messages')`, before reading the request, shares your errors'
+messages instead, and leaves keeping tool output and secrets out of them to you.
 
 ## 6. Run it as a custom extractor
 

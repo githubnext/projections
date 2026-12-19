@@ -160,6 +160,19 @@ test('result names the item whose value JSON cannot hold', () => {
   }
 })
 
+test("'messages' summaries share the error's messages, a failed child process still only how it ended", () => {
+  const read = new Error('Cannot read the schema', {cause: new Error('the file is empty')})
+  assert.equal(failureSummary(read, 'messages'), 'Cannot read the schema: the file is empty')
+  assert.equal(failureSummary(new Error(' '), 'messages'), 'The extractor failed')
+  let thrown: unknown
+  try {
+    execFileSync(process.execPath, ['-e', 'console.error("Authorization: Bearer s3cr3t"); process.exit(3)'], {stdio: 'pipe'})
+  } catch (error) {
+    thrown = error
+  }
+  assert.equal(failureSummary(new Error('Cannot fetch', {cause: thrown}), 'messages'), 'A command exited with exit code 3')
+})
+
 test('anything thrown but an error says only the shared words', () => {
   const revoked = Proxy.revocable({}, {})
   revoked.revoke()

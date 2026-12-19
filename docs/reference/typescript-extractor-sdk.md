@@ -461,6 +461,14 @@ is written as it is), with the warnings `warn()` reported
 beside it. Call it once, with everything. A value
 JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
 
+### `setSummaries`
+
+```ts
+setSummaries(chosen: Summaries): void
+```
+
+Makes a failure report's summary share what `chosen` says ({@link Summaries}): call it before reading the request.
+
 ### `sha256`
 
 ```ts
@@ -509,6 +517,18 @@ type StageNames<Prefix extends string, Keys extends Readonly<Record<string, stri
 ```
 
 Stage names, each its namespace and key as written: `stageNames('shop', {AUDIT: 'audit'}).AUDIT` is `'shop/audit'`.
+
+### `Summaries`
+
+```ts
+type Summaries = "messages" | "sdk"
+```
+
+What a failure report's summary shares of an error the extractor didn't report with `fail()`
+(.decisions/0034-failure-summaries-are-the-sdks-words.md): `'sdk'`, only the SDK's words (the default), or
+`'messages'`, the error's messages, its causes' outermost first, a failed child process still said only in the SDK's
+words. With `'messages'` the messages are shared beyond the run's log (a pull request comment, a CI artifact): you are
+responsible for none of them holding a tool's output or a secret. Either way the whole error goes to stderr.
 
 ### `TOKEN_ESTIMATORS`
 

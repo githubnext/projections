@@ -392,6 +392,11 @@ schema = "./packages/schemas/internal/conformance.json"
 file = "packages/schemas/fixtures/sdk/protocol.json"
 schema = "./packages/schemas/internal/sdk-protocol.json"
 
+# The scope-globs family's cases are protocol cases, generated (packages/cli/src/runtime/scope/corpus.rs).
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/scope-globs.json"
+schema = "./packages/schemas/internal/sdk-protocol.json"
+
 [[schemas.associations]]
 file = "packages/schemas/fixtures/attribution-notices.json"
 schema = "./packages/schemas/internal/attribution-notices.json"

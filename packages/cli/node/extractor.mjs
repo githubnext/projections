@@ -285,7 +285,7 @@ function errorLike(value) {
  * never its program, its command line or what it wrote. Those can hold a token, and the summary is shared beyond the
  * run's log, which keeps the whole error. Its program isn't named either: Node's error doesn't say whether a shell ran
  * the command, so its command line can't be told from an argument list, and Projections never parses one
- * (.decisions/0031-no-shell-string-parsing.md). One whose shape can't be read whole is taken for a failed child process.
+ * (.decisions/0033-no-shell-string-parsing.md). One whose shape can't be read whole is taken for a failed child process.
  * Undefined for any other value.
  */
 function toolFailure(thrown) {

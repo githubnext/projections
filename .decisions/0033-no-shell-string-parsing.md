@@ -1,5 +1,5 @@
 ---
-id: '0031'
+id: '0033'
 title: Projections never parses shell command strings
 status: accepted
 date: 2026-12-19
@@ -31,7 +31,7 @@ paths:
   - "packages/cli/src/**"
 links:
   - "docs/contracts/extractors.md#failures-and-warnings"
-  - ".decisions/0032-failure-summaries-are-the-sdks-words.md"
+  - ".decisions/0034-failure-summaries-are-the-sdks-words.md"
 ---
 
 # Projections never parses shell command strings

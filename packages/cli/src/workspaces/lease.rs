@@ -340,7 +340,7 @@ fn clean_with(runner: &Runner, mut removing: impl FnMut(&Path)) -> Result<Cleane
     let mut kept = Vec::new();
     for entry in fs::read_dir(&base).into_iter().flatten().flatten() {
         let home = entry.path();
-        if !home.is_dir() {
+        if !real_directory(&home) {
             continue;
         }
         let name = entry.file_name().to_string_lossy().into_owned();
@@ -360,7 +360,7 @@ fn clean_with(runner: &Runner, mut removing: impl FnMut(&Path)) -> Result<Cleane
             continue;
         }
         // Another clean may have removed it while this one waited.
-        if !home.is_dir() {
+        if !real_directory(&home) {
             continue;
         }
         // A slot a killed run's extractor may still be reading is kept.
@@ -382,6 +382,9 @@ fn clean_with(runner: &Runner, mut removing: impl FnMut(&Path)) -> Result<Cleane
     // directory holding an open file.
     for entry in fs::read_dir(directory(runner)?).into_iter().flatten().flatten() {
         let home = entry.path();
+        if !real_directory(&home) {
+            continue;
+        }
         let Ok(lock) = fs::OpenOptions::new().write(true).open(home.join(LEGACY_LOCK)) else {
             continue;
         };
@@ -401,6 +404,12 @@ fn clean_with(runner: &Runner, mut removing: impl FnMut(&Path)) -> Result<Cleane
     removed.sort();
     kept.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(Cleaned { removed, kept })
+}
+
+/// Whether `path` is a directory itself, not a link to one: a slot is trusted only under its own name, the one its lock
+/// is named after, never through a link to another slot whose lock another run may hold.
+fn real_directory(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir())
 }
 
 /// Removes what a run lent the slot `home`'s checkout, and its Git worktree.
@@ -428,6 +437,41 @@ fn remove_dir(home: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A slot reached through a link to another, which a live run holds, is never trusted: its records name that run's
+    /// extractor, which nothing but the run holding the slot's lock may stop.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_to_a_slot_a_run_holds_never_stops_its_extractor() {
+        use std::os::unix::fs::symlink;
+        let repository = tempfile::tempdir().unwrap();
+        let cache = tempfile::tempdir().unwrap();
+        let root = repository.path();
+        let runner = Runner::new(root.into(), false).with_cache_base(cache.path());
+        runner.git_text(root, &["init", "--quiet", "--template="]).unwrap();
+        // A live run's slot, its extractor's group recorded as a run records it.
+        let base = slots(&runner).unwrap();
+        crate::cache::private_directory(&base).unwrap();
+        let (home, _held) = slot(&base, "worktree").unwrap();
+        let mut group = crate::supervision::Group::new().unwrap();
+        group.record_in(&home.join(RUNNING)).unwrap();
+        let mut command = std::process::Command::new("sleep");
+        command.arg("30");
+        group.prepare(&mut command);
+        let mut extractor = command.spawn().unwrap();
+        group.adopt(&mut extractor).unwrap();
+        // Another slot's entry that is a link to it.
+        symlink(&home, base.join("worktree-1")).unwrap();
+        let cleaned = clean(&runner).unwrap();
+        let running = extractor.try_wait().unwrap().is_none();
+        group.stop(&mut extractor).unwrap();
+        extractor.wait().unwrap();
+        group.drain().unwrap();
+        assert!(running, "{cleaned:?}");
+        assert!(cleaned.removed.is_empty(), "{cleaned:?}");
+        assert_eq!(cleaned.kept.len(), 1, "{cleaned:?}");
+        assert_eq!(cleaned.kept[0].name, "worktree-0");
+    }
 
     #[test]
     fn a_run_leasing_a_slot_as_it_is_cleaned_keeps_its_checkout() {

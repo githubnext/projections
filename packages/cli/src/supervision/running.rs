@@ -34,7 +34,11 @@ pub(super) fn prepare(directory: &Path) -> Result<()> {
 fn trusted(directory: &Path) -> Result<()> {
     use std::os::unix::fs::MetadataExt;
     let metadata = fs::symlink_metadata(directory)?;
-    if !metadata.is_dir() || metadata.uid() != unsafe { libc::geteuid() } || metadata.mode() & 0o077 != 0 {
+    // Nor reached through a link to another workspace's slot, whose lock this run doesn't hold.
+    let linked = directory
+        .parent()
+        .is_some_and(|slot| fs::symlink_metadata(slot).is_ok_and(|slot| !slot.is_dir()));
+    if linked || !metadata.is_dir() || metadata.uid() != unsafe { libc::geteuid() } || metadata.mode() & 0o077 != 0 {
         bail!(
             "{} isn't a directory only you can use, so the process records in it can't be trusted. Once you've checked \
              nothing an interrupted run started is still running in that workspace, remove it and run again.",

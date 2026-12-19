@@ -417,7 +417,10 @@ export function DiffView(props: RendererProps<typeof accepts>) {
   const {zoom, scale, keep} = useStageZoom(scroller, onAction, fit.scale, {floor, start, ...(hold ? {hold} : {})})
   modules.usePlace(scale)
   if (drawnScale !== scale) setDrawnScale(scale)
-  const target = useMemo<DiPicture>(() => ({units, routes, frames, bounds, arriving: new Map()}), [units, routes, frames, bounds])
+  const target = useMemo<DiPicture>(
+    () => ({units, routes, frames, bounds, links, folds: diff.folds, arriving: new Map()}),
+    [units, routes, frames, bounds, links, diff],
+  )
   const {
     picture,
     canvas,
@@ -433,11 +436,8 @@ export function DiffView(props: RendererProps<typeof accepts>) {
     document: props.scope?.all ?? model,
   })
   const shownBounds = picture.bounds
-  // The links the new scope draws, and those only the old one did while they fade out with their cards.
-  const drawnLinks = useMemo(() => {
-    const shownKeys = new Set(links.map(link => link.key))
-    return [...links, ...diff.links.filter(link => !shownKeys.has(link.key) && picture.routes.has(link.key))]
-  }, [links, diff, picture.routes])
+  // The links the new scope draws, and while a switch moves, those only the old one did, fading out with their cards.
+  const drawnLinks = picture.links
   const raised = arrivingLinks(drawnLinks, picture.arriving)
 
   return (
@@ -472,14 +472,14 @@ export function DiffView(props: RendererProps<typeof accepts>) {
           <ModuleFrames frames={picture.frames} onFold={foldAgain} arriving={picture.arriving} />
           <FoldCards
             units={picture.units}
-            folds={diff.folds}
+            folds={picture.folds}
             open={open}
             top={unit => unit.y - halfHeight}
             onOpen={openFold}
             arriving={picture.arriving}
           />
           {picture.units
-            .filter(unit => !diff.folds.has(unit.id))
+            .filter(unit => !picture.folds.has(unit.id))
             .map((unit, index) => (
               <Growing
                 key={unit.id}

@@ -8,13 +8,17 @@ const unit = (id, x, y) => ({id, x, y, width: 200, height: 60})
 const route = (start, end) => ({d: `M${start.x} ${start.y} L${end.x} ${end.y}`, start, base: end, end})
 /** Samples a straight route at its two ends and middle, as the browser would along its length. */
 const sample = ({start, base}) => [start, {x: (start.x + base.x) / 2, y: (start.y + base.y) / 2}, base]
-const picture = (units, routes = {}, frames = []) => ({
+const picture = (units, routes = {}, frames = [], links = []) => ({
   units,
   routes: new Map(Object.entries(routes)),
   frames,
   bounds: {x: 0, y: 0, width: 1000, height: 800},
+  links,
+  folds: new Map(),
   arriving: new Map(),
 })
+/** A link's record, as a picture draws it. */
+const link = (key, fromId, toId) => ({id: key, key, fromId, toId, from: {x: 0, y: 0}, to: {x: 0, y: 0}, status: 'unchanged', opacity: 1})
 
 test('a card both layouts draw moves, and an arrow both draw moves through its points with it', () => {
   const from = picture([unit('api', 100, 100), unit('db', 100, 300)], {'api>db': route({x: 100, y: 130}, {x: 100, y: 270})})
@@ -213,14 +217,19 @@ test('a card arriving in a module narrower than it is drawn no wider than the mo
 })
 
 test('what only the old layout draws fades out where it was, its arrows with it, rather than vanishing', () => {
-  // All to Changes: the Store module, its cache card and the arrow to it leave; api stays.
-  const from = picture([unit('api', 150, 100), unit('cache', 500, 100)], {'api>cache': route({x: 250, y: 100}, {x: 400, y: 100})}, [
-    {module: 'Shop', x: 30, y: 0, width: 240, height: 200},
-    {module: 'Store', x: 380, y: 0, width: 240, height: 200},
-  ])
+  // All to Changes: the Store module, its cache card and the arrow to it leave; api stays. The new scope's links don't
+  // hold the arrow's record: the old picture carries it.
+  const from = picture(
+    [unit('api', 150, 100), unit('cache', 500, 100)],
+    {'api>cache': route({x: 250, y: 100}, {x: 400, y: 100})},
+    [
+      {module: 'Shop', x: 30, y: 0, width: 240, height: 200},
+      {module: 'Store', x: 380, y: 0, width: 240, height: 200},
+    ],
+    [link('api>cache', 'api', 'cache')],
+  )
   const to = picture([unit('api', 150, 100)], {}, [{module: 'Shop', x: 30, y: 0, width: 240, height: 200}])
-  const ends = new Map([['api>cache', {from: 'api', to: 'cache'}]])
-  const early = morphPicture(from, to, 0.2, ends, sample)
+  const early = morphPicture(from, to, 0.2, new Map(), sample)
   const cache = early.units.find(each => each.id === 'cache')
   assert.deepEqual([cache?.x, cache?.y], [500, 100], 'drawn where it was')
   for (const key of ['cache', 'api>cache', 'frame:Store']) {
@@ -228,6 +237,32 @@ test('what only the old layout draws fades out where it was, its arrows with it,
     assert.ok(presence !== undefined && presence > 0 && presence < 1, `${key} fading out: ${presence}`)
   }
   assert.ok(early.routes.has('api>cache'))
+  assert.deepEqual(
+    early.links.map(each => each.key),
+    ['api>cache'],
+    'drawn by its own record',
+  )
   assert.ok(early.frames.some(frame => frame.module === 'Store'))
-  assert.equal(morphPicture(from, to, 0.8, ends, sample).arriving.get('cache'), 0, 'gone before the move ends')
+  assert.equal(morphPicture(from, to, 0.8, new Map(), sample).arriving.get('cache'), 0, 'gone before the move ends')
+})
+
+test('a fold card leaving is drawn as a fold until it has gone', () => {
+  const fold = {members: ['a', 'b']}
+  const from = {...picture([unit('api', 150, 100), unit('more', 500, 100)]), folds: new Map([['more', fold]])}
+  const to = picture([unit('api', 150, 100)])
+  assert.equal(morphPicture(from, to, 0.2, new Map(), sample).folds.get('more'), fold)
+})
+
+test('a move turned back mid-way fades each card on from how present it was drawn, not from whole', () => {
+  // Drawn mid-way to All: cache was arriving, a third present; Changes, switched back to, leaves it out.
+  const given = {...picture([unit('api', 150, 100), unit('cache', 500, 100)]), arriving: new Map([['cache', 1 / 3]])}
+  const back = morphPicture(given, picture([unit('api', 150, 100)]), 0, new Map(), sample)
+  assert.ok(Math.abs((back.arriving.get('cache') ?? 1) - 1 / 3) < 1e-9, 'leaves from a third present, not whole')
+  // Switched back again to All: it comes back to whole from a third, not from nothing.
+  const again = morphPicture(given, picture([unit('api', 150, 100), unit('cache', 500, 100)]), 0, new Map(), sample)
+  assert.ok(Math.abs((again.arriving.get('cache') ?? 1) - 1 / 3) < 1e-9, 'shared again, from a third present')
+  assert.equal(
+    morphPicture(given, picture([unit('api', 150, 100), unit('cache', 500, 100)]), 1, new Map(), sample).arriving.get('cache'),
+    1,
+  )
 })

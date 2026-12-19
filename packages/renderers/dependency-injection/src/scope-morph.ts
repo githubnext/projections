@@ -5,6 +5,8 @@ import {arrivalPresence, followEndpoints, type Point} from '@githubnext/projecti
 import type {DiDiffUnit} from './diff-model.js'
 import type {LinkRoute} from './card.js'
 import type {ModuleFrame} from './module-frames.js'
+import type {DiLinkFrame} from './transition.js'
+import type {DiFold} from './modules.js'
 import {carriedStillPx, moduleFrameMetrics, routeEndTangent, routeSampleCache, routeSamples} from './constants.js'
 import {diMetrics} from './geometry.js'
 import {samePath, translatedPath} from './route-paths.js'
@@ -23,6 +25,10 @@ export interface DiPicture {
   routes: ReadonlyMap<string, LinkRoute>
   frames: readonly ModuleFrame[]
   bounds: Box
+  /** The links it draws, by their records: each arrow's ends and how it is drawn. */
+  links: readonly DiLinkFrame[]
+  /** The folds among its cards (`FoldCards`), by card. */
+  folds: ReadonlyMap<string, DiFold>
   /**
    * How present each card, arrow (by its key) and frame (`frame:` and its module) only one layout draws is: fading in
    * if only the new one draws it, out if only the old one did.
@@ -126,17 +132,28 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
   const comes = arrivalPresence(mix, false)
   // What only the old layout draws leaves as what only the new one draws arrives, mirrored: it fades out where it was.
   const goes = arrivalPresence(1 - mix, false)
+  // Each fade starts from how present the item was drawn as this move began (one turned back mid-way): one leaving
+  // fades out from there, and one both layouts draw comes back to whole from there.
+  const last = from.arriving
+  const stays = (key: string) => {
+    const present = last.get(key)
+    if (present !== undefined) arriving.set(key, present + (1 - present) * comes)
+  }
+  const leaves = (key: string) => arriving.set(key, (last.get(key) ?? 1) * goes)
   const oldFrames = new Map(from.frames.map(frame => [frame.module, frame]))
   const newModules = new Set(to.frames.map(frame => frame.module))
   const frames = to.frames.map(frame => {
     const old = oldFrames.get(frame.module)
-    if (old) return {...frame, ...boxBetween(old, frame, mix)}
+    if (old) {
+      stays(`frame:${frame.module}`)
+      return {...frame, ...boxBetween(old, frame, mix)}
+    }
     arriving.set(`frame:${frame.module}`, comes)
     return frame
   })
   for (const frame of from.frames) {
     if (newModules.has(frame.module)) continue
-    arriving.set(`frame:${frame.module}`, goes)
+    leaves(`frame:${frame.module}`)
     frames.push(frame)
   }
   // The frames each card sits in as the old layout and as drawn now, by the same order (`arrivingIn`).
@@ -145,13 +162,14 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
   const newUnits = new Set(to.units.map(unit => unit.id))
   const leaving = from.units.flatMap(unit => {
     if (newUnits.has(unit.id)) return []
-    arriving.set(unit.id, goes)
+    leaves(unit.id)
     return [arrivingIn(unit, from.frames, oldOrder)]
   })
   const units = to.units.map(unit => {
     const old = was.get(unit.id)
     if (!old) arriving.set(unit.id, comes)
     if (!old) return arrivingIn(unit, to.frames, frames)
+    stays(unit.id)
     return {
       ...unit,
       x: mixed(old.x, unit.x, mix),
@@ -181,7 +199,10 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
       const joined = ends.get(key)
       // One whose faces change (a cycle broken turns an arrow from up to down) is drawn again, as moving its ends from
       // one face to the other would draw it through its cards.
-      if (old && (!joined || sameFaces(old, route, was, target, joined))) return [key, routeBetween(old, route, mix, sample)]
+      if (old && (!joined || sameFaces(old, route, was, target, joined))) {
+        stays(key)
+        return [key, routeBetween(old, route, mix, sample)]
+      }
       arriving.set(key, comes)
       return [key, routeCarried(route, away(joined?.from, route.start), away(joined?.to, route.end), sample)]
     }),
@@ -195,13 +216,26 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
     const [top, thenTop] = [now.y - diMetrics.height / 2, then.y - diMetrics.height / 2]
     return {x: now.x + (point.x - then.x) * across - point.x, y: top + (point.y - thenTop) * down - point.y}
   }
+  // Their ends from their own records: the new scope's links may not hold them.
+  const oldLinks = new Map(from.links.map(link => [link.key, link]))
   for (const [key, route] of from.routes) {
     if (routes.has(key)) continue
-    const joined = ends.get(key)
-    arriving.set(key, goes)
+    const link = oldLinks.get(key)
+    const joined = ends.get(key) ?? (link && {from: link.fromId, to: link.toId})
+    leaves(key)
     routes.set(key, routeCarried(route, fromOld(joined?.from, route.start), fromOld(joined?.to, route.end), sample))
   }
-  return {units, routes, frames, bounds: to.bounds, arriving}
+  const newLinks = new Set(to.links.map(link => link.key))
+  const leavingIds = new Set(leaving.map(unit => unit.id))
+  return {
+    units,
+    routes,
+    frames,
+    bounds: to.bounds,
+    links: [...to.links, ...from.links.filter(link => !newLinks.has(link.key) && routes.has(link.key))],
+    folds: new Map([...to.folds, ...[...from.folds].filter(([id]) => leavingIds.has(id))]),
+    arriving,
+  }
 }
 
 /** `unit`'s card box: centred across on `x`, its top `diMetrics.height / 2` above `y`. */

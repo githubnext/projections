@@ -9,7 +9,7 @@ also a reference for adding the same to your own page.
 It frames the artifact with `sandbox="allow-scripts"` alone, then:
 
 - says `hello` until the artifact answers `ready`, and sends its theme (the
-  picker in the header: light, dark, and two custom palettes as Primer-style
+  picker in the header: light, dark, and two custom palettes as design
   tokens);
 - follows the `selection`, showing the item's label in the sidebar and a small
   popover beside it in the frame;

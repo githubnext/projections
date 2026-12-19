@@ -114,7 +114,7 @@ or whose `digest` differs from the stored one, marks the comment outdated, and
 ## Theme
 
 `theme` takes the embedder's color mode and, optionally, a few of its colors by
-their Primer-style design token names, with or without a leading `--`:
+design token names such as `fgColor-default`, with or without a leading `--`:
 
 | Token                 | What it colors                                                            |
 | --------------------- | ------------------------------------------------------------------------- |

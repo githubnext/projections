@@ -1,7 +1,7 @@
-// The theme handshake: an embedding page's light or dark mode and, optionally, its colors by their Primer-style design
-// token names, mapped onto a theme seed (theme-seed.ts), from which the app theme derives every renderer token. Only
-// colors are taken, each one `parseColor` reads (`#rgb`, `#rrggbb(aa)`, `rgb()`, `rgba()`), and never as CSS text: the
-// app theme parses them and writes colors of its own.
+// The theme handshake: an embedding page's light or dark mode and, optionally, its colors by design token names such as
+// `fgColor-default`, mapped onto a theme seed (theme-seed.ts), from which the app theme derives every renderer token.
+// Only colors are taken, each one `parseColor` reads (`#rgb`, `#rrggbb(aa)`, `rgb()`, `rgba()`), and never as CSS text:
+// the app theme parses them and writes colors of its own.
 import type {ColorMode} from '@githubnext/projections-renderer-sdk/protocol'
 import {parseColor} from '../color.js'
 import {parseThemeSeed, type ThemeSeedColors} from '../theme-seed.js'

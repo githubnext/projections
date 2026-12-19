@@ -381,7 +381,8 @@ found three more requirements:
   own copy of the TypeScript SDK's `/extractor` entry, stage primitives
   included, for Node extractors, and resolves it ahead of the SDK the project
   installed. So an extractor runs against the CLI's SDK rather than the version
-  its lockfile pins, and the two can differ.
+  its lockfile pins, and the two can differ
+  ([#1388](https://github.com/githubnext/projections/issues/1388)).
 - **Extractors version on their own.** The versions gate holds every workspace
   in this repository at the CLI's version; an extractor published from it needs
   its own version, and the gate has to exempt it.

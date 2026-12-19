@@ -5,7 +5,7 @@ import {arrivalPresence, followEndpoints, type Point} from '@githubnext/projecti
 import type {DiDiffUnit} from './diff-model.js'
 import type {LinkRoute} from './card.js'
 import type {ModuleFrame} from './module-frames.js'
-import {moduleFrameMetrics, routeEndTangent, routeSampleCache, routeSamples} from './constants.js'
+import {carriedStillPx, moduleFrameMetrics, routeEndTangent, routeSampleCache, routeSamples} from './constants.js'
 import {diMetrics} from './geometry.js'
 
 /** A box, layout units. */
@@ -64,6 +64,8 @@ function routeBetween(was: LinkRoute, now: LinkRoute, mix: number, sample: Sampl
 
 /** A route carried with its cards, `source` and `target` away from where it was laid out (`followEndpoints`). */
 function routeCarried(route: LinkRoute, source: Point, target: Point, sample: SampleRoute): LinkRoute {
+  // Its cards where it was laid out for them: drawn as it is, its curves whole, not through chords between samples.
+  if (Math.max(Math.abs(source.x), Math.abs(source.y), Math.abs(target.x), Math.abs(target.y)) < carriedStillPx) return route
   const points = sample(route)
   if (!points.length) return route
   return {

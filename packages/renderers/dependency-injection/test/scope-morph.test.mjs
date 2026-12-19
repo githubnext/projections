@@ -164,3 +164,14 @@ test('an arrow whose route both layouts draw alike keeps its own path, curves an
   const to = picture([...cards, unit('cache', 600, 300)], {'api>db': curved})
   assert.equal(morphPicture(from, to, 0.5, new Map(), sample).routes.get('api>db')?.d, curved.d)
 })
+
+test('an arrow arriving between cards already where it was laid out for them keeps its own path as it fades in', () => {
+  const curved = {d: 'M100 130 C100 200 300 200 300 270', start: {x: 100, y: 130}, base: {x: 300, y: 270}, end: {x: 300, y: 270}}
+  const cards = [unit('api', 100, 100), unit('db', 300, 300)]
+  const from = picture(cards)
+  const to = picture(cards, {'api>db': curved})
+  const ends = new Map([['api>db', {from: 'api', to: 'db'}]])
+  const {routes, arriving} = morphPicture(from, to, 0.5, ends, sample)
+  assert.ok(arriving.has('api>db'), 'it arrives')
+  assert.equal(routes.get('api>db')?.d, curved.d)
+})

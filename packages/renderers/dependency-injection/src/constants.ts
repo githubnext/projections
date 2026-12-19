@@ -218,3 +218,6 @@ export const routeEndTangent = 1
  * border and selection ring, which a tighter clip would cut.
  */
 export const growingClipMargin = 6
+
+/** How far an arriving arrow's cards may be from where it was laid out for them, layout units, and it still be drawn as laid out. */
+export const carriedStillPx = 0.01

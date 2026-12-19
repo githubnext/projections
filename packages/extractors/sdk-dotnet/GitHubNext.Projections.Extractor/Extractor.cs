@@ -62,13 +62,12 @@ public static class Extractor
     /// shared words when they say nothing. A failed tool says only which tool it was and its exit code, as the Rust SDK's
     /// <c>Failure</c> does, and ends the chain there: what it wrote can hold a token, and the summary is shared beyond the
     /// run's log, which keeps it. A wrapper that repeats its inner exception's message after <c>: </c>, as
-    /// <see cref="StageFailedException"/> does, says only its own words, and any message above a failed tool that holds
-    /// the tool's message holds the tool's words instead.
+    /// <see cref="StageFailedException"/> does, says only its own words, and any message that holds a failed tool's
+    /// message, as an <see cref="AggregateException"/>'s holds each of its exceptions', holds the tool's words instead.
     /// </summary>
     internal static string Summary(Exception error)
     {
-        var failedTool = FailedToolIn(error);
-        var toolMessage = failedTool is null ? "" : MessageOf(failedTool);
+        var failedTools = FailedToolsIn(error);
         var parts = new List<string>();
         var at = error;
         for (var depth = 0; at is not null && depth < Limits.MaxFailureCauses; depth++, at = at.InnerException)
@@ -85,12 +84,16 @@ public static class Extractor
             }
 
             var message = OwnWords(MessageOf(at).Trim(), at.InnerException);
-            if (failedTool is not null && toolMessage.Trim().Length > 0)
+            foreach (var tool in failedTools)
             {
-                // As written, then without the white space around it, which a wrapper can trim.
-                message = message
-                    .Replace(toolMessage, ToolSummary(failedTool), StringComparison.Ordinal)
-                    .Replace(toolMessage.Trim(), ToolSummary(failedTool), StringComparison.Ordinal);
+                var toolMessage = MessageOf(tool);
+                if (toolMessage.Trim().Length > 0)
+                {
+                    // As written, then without the white space around it, which a wrapper can trim.
+                    message = message
+                        .Replace(toolMessage, ToolSummary(tool), StringComparison.Ordinal)
+                        .Replace(toolMessage.Trim(), ToolSummary(tool), StringComparison.Ordinal);
+                }
             }
 
             if (message.Length > 0 && !parts.Contains(message, StringComparer.Ordinal))
@@ -102,19 +105,55 @@ public static class Extractor
         return parts.Count == 0 ? Messages.ExtractorFailed : Bounded(WellFormed(string.Join(": ", parts)));
     }
 
-    /// <summary>The first failed tool in <paramref name="error"/>'s chain, as far as a summary follows it.</summary>
-    private static ToolFailedException? FailedToolIn(Exception error)
+    /// <summary>
+    /// The failed tools <paramref name="error"/> holds, through its inner exceptions and an
+    /// <see cref="AggregateException"/>'s, searching at most <see cref="Limits.MaxFailureExceptions"/> exceptions.
+    /// </summary>
+    private static List<ToolFailedException> FailedToolsIn(Exception error)
     {
-        var at = error;
-        for (var depth = 0; at is not null && depth < Limits.MaxFailureCauses; depth++, at = at.InnerException)
+        var tools = new List<ToolFailedException>();
+        var seen = new HashSet<Exception>(ReferenceEqualityComparer.Instance);
+        var pending = new Queue<Exception>([error]);
+        while (pending.TryDequeue(out var at) && seen.Count < Limits.MaxFailureExceptions)
         {
+            if (!seen.Add(at))
+            {
+                continue;
+            }
+
             if (at is ToolFailedException failed)
             {
-                return failed;
+                tools.Add(failed);
+            }
+
+            foreach (var inner in InnerOf(at))
+            {
+                pending.Enqueue(inner);
             }
         }
 
-        return null;
+        return tools;
+    }
+
+    /// <summary>
+    /// <paramref name="error"/>'s inner exceptions: an <see cref="AggregateException"/>'s each, else its one; none when
+    /// reading them throws.
+    /// </summary>
+    private static IEnumerable<Exception> InnerOf(Exception error)
+    {
+        try
+        {
+            if (error is AggregateException aggregate)
+            {
+                return [.. aggregate.InnerExceptions];
+            }
+
+            return error.InnerException is { } inner ? [inner] : [];
+        }
+        catch (Exception unreadable) when (unreadable is not OutOfMemoryException)
+        {
+            return [];
+        }
     }
 
     /// <summary>What a failed tool says in a summary: which tool it was and its exit code.</summary>

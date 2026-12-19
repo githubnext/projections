@@ -108,6 +108,18 @@ public class RequestTests
     }
 
     [Fact]
+    public void AnAggregateOfFailedToolsCarriesNoneOfWhatTheyWrote()
+    {
+        var dotnet = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("Authorization: Bearer first-s3cr3t\n"));
+        var git = new ToolFailedException("git", 2, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("Authorization: Bearer second-s3cr3t\n"));
+
+        var summary = Extractor.Summary(new AggregateException(dotnet, new StageFailedException("fetch", git)));
+
+        Assert.DoesNotContain("s3cr3t", summary, StringComparison.Ordinal);
+        Assert.Contains("git exited with exit code 2", summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AWrapperThatRepeatsItsInnerMessageSaysItOnce()
     {
         Assert.Equal("The stage `read` failed: boom", Extractor.Summary(new StageFailedException("read", new InvalidOperationException("boom"))));

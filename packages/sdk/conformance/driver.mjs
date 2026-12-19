@@ -88,6 +88,25 @@ async function preservation(testCase) {
   return {value: {added}}
 }
 
+/** A failures case, run as an extractor runs: its failure report and exit status. */
+function failures(testCase) {
+  const run = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), '--failure'], {
+    input: JSON.stringify(testCase.stdin),
+    encoding: 'utf8',
+    env: {...process.env, PROJECTIONS_CONFORMANCE_CASE: JSON.stringify(testCase)},
+  })
+  return {value: {exit: run.status, report: JSON.parse(run.stdout)}}
+}
+
+/** A failures case's extractor: it reads the request, warns, then fails as it says or throws its error, uncaught. */
+function failing(testCase) {
+  void request.root
+  for (const warning of testCase.warnings ?? []) warn(warning)
+  if (testCase.fail) fail(...testCase.fail)
+  // Each message caused by the next, as JavaScript chains errors.
+  throw testCase.raise.toReversed().reduce((cause, message) => new Error(message, cause ? {cause} : undefined), undefined)
+}
+
 const families = {
   protocol,
   'round-trip': testCase =>
@@ -96,6 +115,7 @@ const families = {
       : {value: structuredClone(testCase.value)},
   composition,
   preservation,
+  failures,
   contract: testCase => ({value: contract[screaming(testCase.name)] ?? null}),
   tokens: testCase => {
     const settings = {estimator: testCase.estimator, ...(testCase.family ? {family: testCase.family} : {})}
@@ -103,7 +123,9 @@ const families = {
   },
 }
 
-if (process.argv.includes('--extract')) {
+if (process.argv.includes('--failure')) {
+  failing(JSON.parse(process.env.PROJECTIONS_CONFORMANCE_CASE))
+} else if (process.argv.includes('--extract')) {
   try {
     extract(JSON.parse(process.env.PROJECTIONS_CONFORMANCE_CASE))
   } catch (error) {

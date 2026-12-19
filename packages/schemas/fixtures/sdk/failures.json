@@ -1,0 +1,142 @@
+{
+  "version": 0,
+  "description": "The failures family of the extractor SDK conformance suite: an extractor, reading a request the runner writes, that reports its `warnings` and then ends: with an error raised as its language raises one (`raise`: its message, then the message of the error it wraps or was caused by, and so on), or with the failure it says (`fail`: a summary and a first error, as the protocol family's). Every error is a failure report on stdout, never a line of stderr the runner must pick: its summary is the error's messages, outermost first, joined with `: ` (the shared `extractorFailed` when they say nothing), and the extractor exits with status 1. The expected value is that report and status.",
+  "cases": [
+    {
+      "id": "an-error",
+      "raise": [
+        "The schema has no tables"
+      ],
+      "expected": {
+        "exit": 1,
+        "report": {
+          "protocolVersion": 0,
+          "failure": {
+            "summary": "The schema has no tables"
+          }
+        }
+      }
+    },
+    {
+      "id": "an-error-and-its-cause",
+      "raise": [
+        "Cannot read the schema",
+        "the file is empty"
+      ],
+      "expected": {
+        "exit": 1,
+        "report": {
+          "protocolVersion": 0,
+          "failure": {
+            "summary": "Cannot read the schema: the file is empty"
+          }
+        }
+      }
+    },
+    {
+      "id": "an-error-in-three-layers",
+      "raise": [
+        "The extraction failed",
+        "Cannot read the schema",
+        "the file is empty"
+      ],
+      "expected": {
+        "exit": 1,
+        "report": {
+          "protocolVersion": 0,
+          "failure": {
+            "summary": "The extraction failed: Cannot read the schema: the file is empty"
+          }
+        }
+      }
+    },
+    {
+      "id": "an-error-that-says-nothing",
+      "raise": [
+        ""
+      ],
+      "expected": {
+        "exit": 1,
+        "report": {
+          "protocolVersion": 0,
+          "failure": {
+            "summary": "The extractor failed"
+          }
+        }
+      }
+    },
+    {
+      "id": "the-warnings-before-an-error",
+      "warnings": [
+        "Slow to read"
+      ],
+      "raise": [
+        "Broken"
+      ],
+      "expected": {
+        "exit": 1,
+        "report": {
+          "protocolVersion": 0,
+          "failure": {
+            "summary": "Broken"
+          },
+          "warnings": [
+            {
+              "message": "Slow to read"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a-failure-the-extractor-said",
+      "fail": [
+        "Nothing to read"
+      ],
+      "expected": {
+        "exit": 1,
+        "report": {
+          "protocolVersion": 0,
+          "failure": {
+            "summary": "Nothing to read"
+          }
+        }
+      }
+    },
+    {
+      "id": "a-failure-the-extractor-said-after-warnings",
+      "warnings": [
+        "Slow to read"
+      ],
+      "fail": [
+        "The build failed with 2 errors",
+        {
+          "message": "The name 'Strings' does not exist",
+          "path": "src/App.cs",
+          "line": 12,
+          "code": "CS0103"
+        }
+      ],
+      "expected": {
+        "exit": 1,
+        "report": {
+          "protocolVersion": 0,
+          "failure": {
+            "summary": "The build failed with 2 errors",
+            "first": {
+              "message": "The name 'Strings' does not exist",
+              "path": "src/App.cs",
+              "line": 12,
+              "code": "CS0103"
+            }
+          },
+          "warnings": [
+            {
+              "message": "Slow to read"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

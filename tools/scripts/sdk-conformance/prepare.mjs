@@ -46,8 +46,25 @@ function preparedProtocol(testCase) {
   return {testCase: {...testCase, stdin, ...expected}, cleanup}
 }
 
+/** A failures case ready for a driver: a request for a fresh, empty revision, for its extractor to read on stdin. */
+function preparedFailures(testCase) {
+  const {directory, cleanup} = temporary()
+  const stdin = {
+    protocolVersion: 0,
+    projection: {id: 'conformance', definition: {id: 'conformance'}},
+    repository: {
+      mode: 'materialized',
+      root: directory,
+      revision: {kind: 'commit', ref: 'HEAD', commit: '0123456789abcdef0123456789abcdef01234567', dirty: false},
+    },
+    capabilities: {trusted: true, network: false},
+  }
+  return {testCase: {...testCase, stdin}, cleanup}
+}
+
 /** A case ready for a driver: with what its family needs on disk, and how to remove it. */
 export function prepared(family, testCase) {
   if (family === 'protocol' && testCase.stdin?.repository) return preparedProtocol(testCase)
+  if (family === 'failures') return preparedFailures(testCase)
   return {testCase}
 }

@@ -3,6 +3,8 @@
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {AsyncLocalStorage} from 'node:async_hooks'
+import {inspect} from 'node:util'
+import {isNativeError} from 'node:util/types'
 import {lstatSync, readFileSync, readdirSync, writeSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {join, sep} from 'node:path'
@@ -78,6 +80,8 @@ const messages = {
   diagnosticFieldNotPositive: "{label}'s {field} must be a whole number from 1, not {value}",
   /** Said when a failure's summary is not a nonempty string. */
   failNeedsSummary: '{function} needs a summary, a nonempty string, not {summary}',
+  /** Said when an extractor ends with an error that says nothing, which its failure report names. */
+  extractorFailed: 'The extractor failed',
   /** Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have. */
   stageMissing: "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}",
   /** Said when a pipeline has two stages with one name. */
@@ -205,6 +209,105 @@ function withSubject(document) {
 // src/extractor/constants.ts
 /** Token estimates' costs are thousandths of a token, and their ranges per mille of the estimate. */
 const MILLI_PER_TOKEN = 1e3
+/**
+ * A UTF-16 surrogate that isn't half of a pair: in a `u` pattern a pair is one character outside this range. JSON writes
+ * one as an escape the runner's reader refuses.
+ */
+const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
+/** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
+const MAX_SUMMARY_CHARS = 1e3
+/**
+ * Unicode's White_Space characters, where a summary may be cut: what ends a URL in running text for the runner's
+ * credential redaction (Rust's `char::is_whitespace`). JavaScript's `\s` also takes U+FEFF, which can be inside a URL's
+ * password.
+ */
+const WHITE_SPACE = /\p{White_Space}/u
+// src/extractor/failure.ts
+/** Whether `thrown` is an error, made in this realm or another, such as a `node:vm` context's. */
+const isError = thrown => isNativeError(thrown) || thrown instanceof Error
+/**
+ * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
+ * the Rust SDK cuts a summary, so a failure report stays well inside the runner's bound. A cut inside a word keeps none
+ * of that word: a URL cut before its `@host` would keep credentials no redaction can recognise. A word ends where the
+ * runner's redaction ends a URL ({@link WHITE_SPACE}).
+ */
+function bounded(text) {
+  const characters = Array.from(text)
+  if (characters.length <= 1e3) return text
+  let end = MAX_SUMMARY_CHARS
+  while (end > 0 && !WHITE_SPACE.test(characters[end] ?? ' ')) end--
+  return `${characters.slice(0, end).join('').trimEnd()}…`
+}
+/** An error's message, when it's a string: one built by hand can hold anything, or a getter that throws. */
+function errorMessage(error) {
+  try {
+    const message = error.message
+    return typeof message === 'string' ? message : ''
+  } catch {
+    return ''
+  }
+}
+/** An error's cause, or none when it can't be read: the chain ends there. */
+function causeOf(thrown) {
+  try {
+    return isError(thrown) ? thrown.cause : void 0
+  } catch {
+    return
+  }
+}
+/**
+ * What a thrown value says: an error's message, a string itself, a number or the like as written, anything else as JSON;
+ * nothing for a value that can't be read, such as a revoked proxy or a function whose `toString()` throws, so the
+ * messages before it still make the summary.
+ */
+function messageOf(thrown) {
+  try {
+    if (isError(thrown)) return errorMessage(thrown)
+    if (typeof thrown === 'string') return thrown
+    if (typeof thrown === 'number' || typeof thrown === 'boolean' || typeof thrown === 'bigint') return `${thrown}`
+    if (typeof thrown === 'symbol' || typeof thrown === 'function') return String(thrown)
+    return JSON.stringify(thrown) ?? ''
+  } catch {
+    return ''
+  }
+}
+/**
+ * A failure's summary: the error's message, then each of its causes' (`cause`), outermost first and joined with `: `,
+ * as the Rust SDK joins an error's chain, cut as `bounded` cuts it; the shared words when they say nothing.
+ */
+function failureSummary(error) {
+  const parts = []
+  let at = error
+  for (let depth = 0; at !== void 0 && at !== null && depth < 16; depth++) {
+    const message = messageOf(at).trim()
+    if (message && !parts.includes(message)) parts.push(message)
+    at = causeOf(at)
+  }
+  return parts.length ? bounded(parts.join(': ')) : say('extractorFailed')
+}
+// src/extractor/stdout.ts
+/** Whether `error` says the pipe is full for now and the write should be tried again. */
+const busy = error => error instanceof Error && 'code' in error && error.code === 'EAGAIN'
+/** What a write to a full pipe waits on, which nothing wakes: `Atomics.wait` sleeps without spinning. */
+const pause = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT))
+/**
+ * Writes all of `text` to the file descriptor `fd` before it returns, waiting out a pipe that is full for now: a
+ * little longer each time it is still full, up to a bound, rather than spinning while its reader catches up.
+ */
+function writeAll(fd, text) {
+  const bytes = Buffer.from(text, 'utf8')
+  let offset = 0
+  let wait = 1
+  while (offset < bytes.length)
+    try {
+      offset += writeSync(fd, bytes, offset)
+      wait = 1
+    } catch (error) {
+      if (!busy(error)) throw error
+      Atomics.wait(pause, 0, 0, wait)
+      wait = Math.min(wait * 2, 64)
+    }
+}
 // src/extractor/report.ts
 const reported = []
 /** A diagnostic's optional text field, `name`, checked. */
@@ -283,6 +386,8 @@ function warn(warning) {
 }
 /** The warnings reported so far, for `result()`. */
 const warnings = () => reported
+/** Whether the extraction is on stdout: a failure after it is the log's alone, since stdout holds one document. */
+let extracted = false
 /**
  * Ends the extractor because it failed for `summary`, the first error it found being `first` (a string is one without
  * a location): writes the failure report to stdout, with the warnings reported so far, and the failure to stderr, and
@@ -305,10 +410,74 @@ function fail(summary, first) {
     },
     ...(reported.length ? {warnings: reported} : {}),
   }
-  writeSync(1, JSON.stringify(report))
+  if (!extracted) {
+    writeAll(1, reportJson(report))
+    extracted = true
+  }
   const stop = /[.!?:]$/u.test(summary) ? '' : '.'
-  writeSync(2, `error: ${located ? `${summary}${stop} First: ${diagnosticText(located)}` : summary}\n`)
+  writeAll(2, `error: ${located ? `${summary}${stop} First: ${diagnosticText(located)}` : summary}\n`)
   process.exit(1)
+}
+/**
+ * `report` as JSON with every string in it well-formed, a lone surrogate (`'\ud800'`) U+FFFD: JSON writes one as an
+ * escape the runner can't read, so the report would be lost.
+ */
+function reportJson(report) {
+  return JSON.stringify(report, (_key, value) => (typeof value === 'string' ? value.replace(LONE_SURROGATE, '�') : value))
+}
+/** Whether stdout holds its one document: the extraction, or a failure report. */
+const stdoutTaken = () => extracted
+/** Records that `result()` wrote the extraction. */
+function wroteExtraction() {
+  extracted = true
+}
+let reporting = false
+/**
+ * A thrown value as the log shows it, or nothing when showing it throws: whole, every cause however deep and every
+ * string however long, so a URL isn't cut before the `@host` the runner's redaction needs to find its password.
+ */
+function shown(thrown) {
+  try {
+    return inspect(thrown, {
+      depth: Infinity,
+      maxStringLength: Infinity,
+    })
+  } catch {
+    return ''
+  }
+}
+/** Whether an uncaught error is ending the run: the first one's report stands. */
+let ending = false
+/**
+ * Makes every error the extractor doesn't catch a failure report, as `fail()` writes one: its summary is the error's
+ * messages (`failureSummary`), with the warnings reported so far, on stdout, and the error, its stack and causes on stderr, the
+ * run's log; then the extractor exits with status 1. Reading the request from stdin calls it, so the runner never has
+ * to pick a line of stderr.
+ */
+function reportFailures() {
+  if (reporting) return
+  reporting = true
+  const end = error => {
+    if (ending) return
+    ending = true
+    process.exitCode = 1
+    const summary = failureSummary(error)
+    if (!extracted) {
+      writeAll(
+        1,
+        reportJson({
+          protocolVersion: 0,
+          failure: {summary},
+          ...(reported.length ? {warnings: reported} : {}),
+        }),
+      )
+      extracted = true
+    }
+    writeAll(2, `error: ${summary}\n${shown(error)}\n`)
+    process.stdout.write('', () => process.exit(1))
+  }
+  process.on('uncaughtException', end)
+  process.on('unhandledRejection', end)
 }
 // src/extractor/result.ts
 const optionalFields = /* @__PURE__ */ new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile'])
@@ -473,8 +642,10 @@ function result(fields = {}) {
       )
     return value
   })
-  process.stdout.write(text)
+  if (stdoutTaken()) return document
+  writeAll(1, text)
   written = true
+  wroteExtraction()
   return document
 }
 // src/extractor/token-classes.ts
@@ -1969,6 +2140,7 @@ var Request = class {
  * with a clear message when there is none, it isn't JSON or it speaks another protocol version.
  */
 function readRequest(fd = 0) {
+  if (fd === 0) reportFailures()
   if (isatty(fd)) throw new Error(say('noRequest'))
   let value
   try {

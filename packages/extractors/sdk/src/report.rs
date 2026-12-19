@@ -190,7 +190,7 @@ impl Failed {
         let summary = parts.join(": ");
         Self {
             summary: bounded(if summary.trim().is_empty() {
-                "The extractor failed"
+                crate::contract::messages::EXTRACTOR_FAILED
             } else {
                 summary.trim()
             }),

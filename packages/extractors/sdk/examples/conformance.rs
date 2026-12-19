@@ -17,6 +17,10 @@ use std::process::{Command, ExitCode, Stdio};
 const CASE: &str = "PROJECTIONS_CONFORMANCE_CASE";
 
 fn main() -> ExitCode {
+    if std::env::args().any(|argument| argument == "--failure") {
+        let case: Value = serde_json::from_str(&std::env::var(CASE).unwrap_or_default()).unwrap_or_default();
+        return serve(Context::read("conformance"), |cx| failing(cx, &case));
+    }
     if std::env::args().any(|argument| argument == "--extract") {
         let case: Value = serde_json::from_str(&std::env::var(CASE).unwrap_or_default()).unwrap_or_default();
         return serve(Context::read("conformance"), |cx| extract(cx, &case));
@@ -40,6 +44,7 @@ fn answer(input: &str) -> Result<Value> {
     match given["family"].as_str().unwrap_or_default() {
         "protocol" => protocol(case),
         "round-trip" => round_trip(case),
+        "failures" => failures(case),
         "composition" => composition(case),
         "preservation" => preservation(case),
         "contract" => contract_value(case["name"].as_str().unwrap_or_default()),
@@ -196,6 +201,42 @@ fn round_trip(case: &Value) -> Result<Value> {
         Some("request") => serde_json::to_value(serde_json::from_value::<schema::Request>(case["value"].clone())?)?,
         _ => serde_json::to_value(serde_json::from_value::<schema::Extraction>(case["value"].clone())?)?,
     })
+}
+
+/// A failures case, run as an extractor runs, through [`serve`]: its failure report and exit status.
+fn failures(case: &Value) -> Result<Value> {
+    let mut child = Command::new(std::env::current_exe()?)
+        .arg("--failure")
+        .env(CASE, case.to_string())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    child
+        .stdin
+        .take()
+        .context("no stdin")?
+        .write_all(case["stdin"].to_string().as_bytes())?;
+    let output = child.wait_with_output()?;
+    let report: Value = serde_json::from_slice(&output.stdout).context("the extractor wrote no failure report")?;
+    Ok(json!({"exit": output.status.code(), "report": report}))
+}
+
+/// A failures case's extractor: it warns, then fails as it says, or with its error, each message the context of the next.
+fn failing(cx: &Context, case: &Value) -> Result<Value> {
+    for warning in case["warnings"].as_array().into_iter().flatten() {
+        cx.warn(diagnostic(warning)?);
+    }
+    if let Some(given) = case["fail"].as_array() {
+        let first = given.get(1).map(diagnostic).transpose()?;
+        return Err(fail(given[0].as_str().unwrap_or_default(), first));
+    }
+    let messages: Vec<&str> = case["raise"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    let (innermost, outer) = messages.split_last().context("a failures case raises at least one message")?;
+    Err(outer
+        .iter()
+        .rev()
+        .fold(anyhow::anyhow!("{innermost}"), |error, message| error.context(message.to_string())))
 }
 
 /// A composition case: its stages composed as the case says, then checked, or run (each stage records its name, and

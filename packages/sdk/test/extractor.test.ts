@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
+import fs from 'node:fs'
 import {mkdtemp, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
+import {syncBuiltinESMExports} from 'node:module'
 import {join} from 'node:path'
-import {test} from 'node:test'
+import {mock, test} from 'node:test'
+import {runInNewContext} from 'node:vm'
 import {basis, basisDigest, canonicalJson, extraction, generations} from '../src/extractor.ts'
+import {failureSummary} from '../src/extractor/report.ts'
+import {writeAll} from '../src/extractor/stdout.ts'
 
 // The same digests the Rust SDK's tests expect (packages/extractors/sdk/tests/generation.rs).
 const cart = basis({input: 'class Cart {}', prompt: 'Summarize.', model: 'fake-summarizer@1'})
@@ -148,5 +153,203 @@ test('result names the item whose value JSON cannot hold', () => {
       (error: {stdout: string; stderr: string}) =>
         error.stderr.includes(`The item "b" holds a value JSON can't represent`) && error.stdout === '',
     )
+  }
+})
+
+test('a thrown value JSON has no text for has the shared summary', () => {
+  assert.equal(failureSummary({toJSON: () => undefined}), 'The extractor failed')
+  // A cause that can't be read keeps the messages before it.
+  const revoked = Proxy.revocable({}, {})
+  revoked.revoke()
+  assert.equal(failureSummary(new Error('outer', {cause: revoked.proxy})), 'outer')
+  const unsayable = Object.assign(() => undefined, {
+    toString: () => {
+      throw new Error('no text')
+    },
+  })
+  assert.equal(failureSummary(new Error('outer', {cause: unsayable})), 'outer')
+  assert.equal(failureSummary(revoked.proxy), 'The extractor failed')
+  // A function's own toString() can return anything: its text is what that converts to.
+  assert.equal(failureSummary(Object.assign(() => undefined, {toString: () => 42})), '42')
+  assert.equal(failureSummary(Object.assign(Object.create(null), {reason: 'gone'})), '{"reason":"gone"}')
+})
+
+test('an uncaught error after result leaves the whole extraction on stdout', () => {
+  const report = new URL('../src/extractor/report.ts', import.meta.url).href
+  const script = [
+    `import {reportFailures} from ${JSON.stringify(report)}`,
+    `reportFailures()`,
+    `result({entities: Array.from({length: 20000}, (_, i) => ({id: \`e\${i}\`, kind: 'k', label: 'x'.repeat(100)}))})`,
+    `setTimeout(() => { throw new Error('after the extraction') })`,
+  ].join('\n')
+  assert.throws(
+    () =>
+      execFileSync(process.execPath, ['--input-type=module', '-e', `import {result} from ${JSON.stringify(sdk)}\n${script}`], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+        maxBuffer: 64 * 1024 * 1024,
+      }),
+    (error: {status: number; stdout: string; stderr: string}) => {
+      const written: unknown = JSON.parse(error.stdout)
+      const entities = typeof written === 'object' && written !== null && 'entities' in written ? written.entities : undefined
+      return error.status === 1 && Array.isArray(entities) && entities.length === 20000 && error.stderr.includes('after the extraction')
+    },
+  )
+})
+
+test('an error from another realm says its message, and a long summary keeps whole words within a thousand characters', () => {
+  const foreign: unknown = runInNewContext("new Error('from a vm', {cause: new Error('its cause')})")
+  assert.equal(failureSummary(foreign), 'from a vm: its cause')
+  assert.equal(failureSummary(new Error('ééé '.repeat(300_000))), `${'ééé '.repeat(250).trimEnd()}…`)
+  const cut = `${'a'.repeat(980)} https://user:${'t'.repeat(100)}@example.test`
+  assert.equal(failureSummary(new Error(cut)), `${'a'.repeat(980)}…`)
+  // U+FEFF isn't whitespace to the runner's redaction: no cut keeps a password without its host.
+  const separated = `${'a'.repeat(980)} https://user:ttt\uFEFF${'t'.repeat(100)}@example.test`
+  assert.equal(failureSummary(new Error(separated)), `${'a'.repeat(980)}…`)
+})
+
+test('a failure report whose summary has a lone surrogate is still one the runner reads', () => {
+  const report = new URL('../src/extractor/report.ts', import.meta.url).href
+  const script = [
+    `import {reportFailures} from ${JSON.stringify(report)}`,
+    `reportFailures()`,
+    `setTimeout(() => { throw new Error('schema \\ud800 missing') })`,
+  ].join('\n')
+  assert.throws(
+    () => execFileSync(process.execPath, ['--input-type=module', '-e', script], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}),
+    (error: {stdout: string}) => error.stdout.includes('"summary":"schema \uFFFD missing"') && !error.stdout.includes('\\ud800'),
+  )
+})
+
+test('an uncaught error shows its causes in the log', () => {
+  const report = new URL('../src/extractor/report.ts', import.meta.url).href
+  const script = [
+    `import {reportFailures} from ${JSON.stringify(report)}`,
+    `reportFailures()`,
+    `setTimeout(() => { throw new Error('outer', {cause: new Error('the inner detail')}) })`,
+  ].join('\n')
+  assert.throws(
+    () => execFileSync(process.execPath, ['--input-type=module', '-e', script], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}),
+    (error: {stderr: string}) => error.stderr.includes('[cause]') && error.stderr.includes('the inner detail'),
+  )
+})
+
+test('an uncaught error is logged whole, however deep its causes and long its strings', () => {
+  const report = new URL('../src/extractor/report.ts', import.meta.url).href
+  const script = [
+    `import {reportFailures} from ${JSON.stringify(report)}`,
+    `reportFailures()`,
+    `let cause = new Error('the root diagnosis')`,
+    `for (let depth = 0; depth < 6; depth++) cause = new Error('context ' + depth, {cause})`,
+    // A URL across inspect()'s default 10,000-character cut, in a thrown string.
+    `const url = 'x'.repeat(9990) + ' https://user:secret@example.test'`,
+    `setTimeout(() => { throw new Error('outer', {cause: [cause, url]}) })`,
+  ].join('\n')
+  assert.throws(
+    () => execFileSync(process.execPath, ['--input-type=module', '-e', script], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}),
+    (error: {stderr: string}) => error.stderr.includes('the root diagnosis') && error.stderr.includes('secret@example.test'),
+  )
+})
+
+test('an error whose message is not a string has the shared summary', () => {
+  const error = new Error('replaced')
+  Object.defineProperty(error, 'message', {value: null})
+  assert.equal(failureSummary(error), 'The extractor failed')
+})
+
+test('a failure report is the only document even when an exit listener throws', () => {
+  const script = [
+    `import {fail} from ${JSON.stringify(sdk)}`,
+    `import {reportFailures} from ${JSON.stringify(new URL('../src/extractor/report.ts', import.meta.url).href)}`,
+    `reportFailures()`,
+    `process.on('exit', () => { throw new Error('the listener failed') })`,
+    `fail('The schema has no tables')`,
+  ].join('\n')
+  assert.throws(
+    () => execFileSync(process.execPath, ['--input-type=module', '-e', script], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}),
+    (error: {stdout: string}) => {
+      const written: unknown = JSON.parse(error.stdout)
+      return typeof written === 'object' && written !== null && 'failure' in written
+    },
+  )
+})
+
+test('a fail() in another error listener writes no second document, and a thrown value that is no Error is in the log', () => {
+  const script = [
+    `import {fail} from ${JSON.stringify(sdk)}`,
+    `import {reportFailures} from ${JSON.stringify(new URL('../src/extractor/report.ts', import.meta.url).href)}`,
+    `reportFailures()`,
+    `process.on('uncaughtException', () => fail('The listener failed too'))`,
+    `const thrown = {code: 'E_SCHEMA'}; thrown.self = thrown`,
+    `setTimeout(() => { throw thrown })`,
+  ].join('\n')
+  assert.throws(
+    () => execFileSync(process.execPath, ['--input-type=module', '-e', script], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}),
+    (error: {stdout: string; stderr: string}) => {
+      const written: unknown = JSON.parse(error.stdout)
+      const failure = typeof written === 'object' && written !== null && 'failure' in written ? written.failure : undefined
+      return JSON.stringify(failure) === '{"summary":"The extractor failed"}' && error.stderr.includes('E_SCHEMA')
+    },
+  )
+})
+
+test('fail() after result() leaves the whole extraction on stdout', () => {
+  const script = [
+    `import {fail} from ${JSON.stringify(sdk)}`,
+    `result({entities: Array.from({length: 20000}, (_, i) => ({id: \`e\${i}\`, kind: 'k', label: 'x'.repeat(100)}))})`,
+    `fail('After the extraction')`,
+  ].join('\n')
+  assert.throws(
+    () =>
+      execFileSync(process.execPath, ['--input-type=module', '-e', `import {result} from ${JSON.stringify(sdk)}\n${script}`], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+        maxBuffer: 64 * 1024 * 1024,
+      }),
+    (error: {status: number; stdout: string}) => {
+      const written: unknown = JSON.parse(error.stdout)
+      const entities = typeof written === 'object' && written !== null && 'entities' in written ? written.entities : undefined
+      return error.status === 1 && Array.isArray(entities) && entities.length === 20000
+    },
+  )
+})
+
+test('an error whose message or cause getter throws still has a summary', () => {
+  const guarded = new Error('The schema has no tables')
+  Object.defineProperty(guarded, 'cause', {
+    get() {
+      throw new Error('no cause')
+    },
+  })
+  assert.equal(failureSummary(guarded), 'The schema has no tables')
+  const silent = new Error('replaced')
+  Object.defineProperty(silent, 'message', {
+    get() {
+      throw new Error('no message')
+    },
+  })
+  assert.equal(failureSummary(silent), 'The extractor failed')
+})
+
+test('a write to a full pipe waits for its reader rather than spinning', () => {
+  const full = Object.assign(new Error('EAGAIN: resource temporarily unavailable, write'), {code: 'EAGAIN'})
+  let attempts = 0
+  const written: string[] = []
+  const writeSync = mock.method(fs, 'writeSync', (_fd: number, bytes: Buffer, offset: number) => {
+    attempts++
+    if (attempts <= 2) throw full
+    written.push(bytes.subarray(offset).toString('utf8'))
+    return bytes.length - offset
+  })
+  syncBuiltinESMExports()
+  try {
+    const started = performance.now()
+    writeAll(1, 'the report')
+    // Two full pipes: it waited 1 ms, then 2 ms.
+    assert.ok(performance.now() - started >= 3, 'it waited between attempts')
+    assert.deepEqual(written, ['the report'])
+  } finally {
+    writeSync.mock.restore()
+    syncBuiltinESMExports()
   }
 })

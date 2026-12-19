@@ -185,6 +185,8 @@ rules shared across all of them.
 - [Extractor request and execution](contracts/extractors.md) defines what an
   extractor receives, how the runner executes it, and how built-in extractors
   work.
+- [The extractor's environment](contracts/extractor-environment.md) lists the
+  variables an extractor process receives, by default and when granted.
 - [Projection definitions](contracts/definitions.md) documents the definition
   file format.
 - [Conventions](contracts/conventions.md) specifies `inputs.conventions`, the

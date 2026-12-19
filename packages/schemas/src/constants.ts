@@ -322,3 +322,9 @@ export const sdkMaxStdout = 128 * mebibyte
 export const sdkMaxStderr = 64 * kibibyte
 /** The most of an extractor's error its entry point writes to stderr. */
 export const sdkMaxErrorBytes = 16 * kibibyte
+
+/**
+ * The name of an environment variable a definition or prepare step passes through: a letter or underscore, then
+ * letters, digits and underscores, optionally followed by a parenthesized suffix as in Windows' `ProgramFiles(x86)`.
+ */
+export const environmentVariableName = String.raw`^[A-Za-z_][A-Za-z0-9_]*(\([A-Za-z0-9_]+\))?$`

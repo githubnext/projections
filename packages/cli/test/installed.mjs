@@ -257,10 +257,9 @@ try {
     .find(existsSync)
   const dotnetPackaged = dotnetHelper !== undefined
   if (process.env.PROJECTIONS_REQUIRE_HELPERS === '1') assert.ok(dotnetPackaged, 'The executable must embed the .NET helper')
-  // On Windows, dotnet fails in the extractor's environment (PATH, SystemRoot and its own variables): "An issue was
-  // encountered verifying workloads". Open: whether extractors should get Windows' machine locations (ProgramData,
-  // ProgramFiles). The helper's embedding and size are still checked.
-  const dotnetRuns = dotnetPackaged && !windows
+  // On Windows too: extractors get the machine's locations that dotnet and NuGet read (ProgramFiles, ProgramData and
+  // the like) and empty APPDATA and LOCALAPPDATA stand-ins (.decisions/0032-extractors-get-the-machine.md).
+  const dotnetRuns = dotnetPackaged
   if (dotnetPackaged) {
     assert.deepEqual((await readdir(dotnetHelper)).toSorted(), helperFiles)
     let bytes = 0

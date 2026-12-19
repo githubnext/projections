@@ -3,6 +3,7 @@ import {allChecks} from '@githubnext/projections-renderer-testing'
 import {checkScenario, type CheckId} from '@githubnext/projections-renderer-testing/playwright'
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
 import {everyScenario, stress} from './scenarios.js'
+import {scopeJumpDetail} from './scope-jumps.js'
 
 /** Why the graph canvas's compound scenarios fail `link-craft`, until its router keeps to boundaries. */
 const canvasBoundaries =
@@ -175,7 +176,9 @@ const knownIssues: Record<string, Partial<Record<CheckId, string | ScopedIssue>>
   },
 }
 
-for (const [key, cause] of Object.entries(scopeJumps)) knownIssues[key] = {...knownIssues[key], 'scope-switch': cause}
+for (const [key, cause] of Object.entries(scopeJumps)) {
+  knownIssues[key] = {...knownIssues[key], 'scope-switch': {cause, waives: scopeJumpDetail}}
+}
 
 /** Today's routes that `link-shape` advises on, by scenario, apart from `knownIssues` since those scenarios list others. */
 const routeShapeIssues: Readonly<Partial<Record<string, string>>> = {
@@ -235,18 +238,18 @@ for (const [index, {key}] of everyScenario.entries()) {
         ),
       )
       const results = await checkScenario(page, harnessInspector(), key, {checks})
-      // A jump the check reads only on some runs is waived when read (`unsettledScopeJumps`), never required.
-      const failures = results.filter(
-        result =>
-          (result.status === 'fail' && !(result.id === 'scope-switch' && unsettledScopeJumps[key])) ||
-          (result.status === 'advice' && heldAdvice.has(result.id)),
-      )
+      const failures = results.filter(result => result.status === 'fail' || (result.status === 'advice' && heldAdvice.has(result.id)))
+      // A jump the check reads only on some runs is waived when read (`unsettledScopeJumps`), never required: its jumps
+      // only, so a switch that never lands still fails.
+      const unsettled = (id: string, detail: string) => id === 'scope-switch' && key in unsettledScopeJumps && scopeJumpDetail(detail)
       /** Whether a known issue waives `detail` of its check: every detail, or only those it is scoped to. */
       const waived = (issue: string | ScopedIssue | undefined, detail: string) =>
         typeof issue === 'string' || (issue?.waives(detail) ?? false)
       expect(
         failures.flatMap(result =>
-          result.details.filter(detail => !waived(known[result.id], detail)).map(detail => `${result.title}: ${detail}`),
+          result.details
+            .filter(detail => !waived(known[result.id], detail) && !unsettled(result.id, detail))
+            .map(detail => `${result.title}: ${detail}`),
         ),
       ).toEqual([])
       expect(

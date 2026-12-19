@@ -8971,7 +8971,8 @@ useLaidOutScope<L>(scope: string, laidOut: L | undefined): LaidOutScope<L>
 ```
 
 The layout to draw of a picture laid out for each scope in the background: `laidOut`, the layout for the scope asked
-for (`scope`, as `useScopeMorph` keys it), undefined while it is laid out. Across a switch, the layout drawn before
+for (`scope`, as `useScopeMorph` keys it), undefined while it is laid out, and never another scope's: one defined in
+the render a switch begins is the new scope's, already to hand, and lands at once. Across a switch, the layout drawn before
 stays drawn (`switching`) until one for the scope last asked for arrives, however often the person switches back and
 forth meanwhile (`scopeLayoutMachine`); `laidScope` changes in the render that first draws the new layout. A layout
 laid out again for the same scope (another size, another side) is drawn as it arrives.

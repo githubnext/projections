@@ -11,6 +11,7 @@ import {
 } from '@githubnext/projections-renderer-testing/playwright'
 import {cli, inspectorArguments} from '../scripts/inspector.mjs'
 import {largeScenarios} from './large.js'
+import {scopeJumpDetail} from './scope-jumps.js'
 
 /**
  * The built-in checks on documents the size real projects reach, within a time budget: a schema of 150 tables, an
@@ -129,7 +130,8 @@ for (const budget of budgets) {
       expect(
         found
           .filter(result => result.status === 'fail' && !known[result.id])
-          .filter(result => !(result.id === 'scope-switch' && unsettledScopeJumps[key]))
+          // Waived when read, never required, and only for its jumps: a switch that never lands still fails.
+          .filter(result => !(result.id === 'scope-switch' && key in unsettledScopeJumps && result.details.every(scopeJumpDetail)))
           .map(result => `${result.title}: ${result.details[0] ?? ''}`),
         `${key}: the checks find only the known issues`,
       ).toEqual([])

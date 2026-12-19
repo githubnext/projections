@@ -258,8 +258,9 @@ traceback goes to stderr, the run's log. **To share why, call `fail` with a
 reason in your own words** (`from projections import fail`), keeping tool output
 and secrets out of it:
 `fail("flags.yaml isn't a mapping: list the flags as keys")`.
-`set_summaries("messages")`, before reading the request, shares your exceptions'
-messages instead, and leaves keeping tool output and secrets out of them to you.
+`set_summaries("messages")`, before reading the request, designates your
+exceptions' messages for output instead: keeping tool output and secrets out of
+them is then yours.
 
 Because the default comparator matches entities by `id`, pick IDs that stay
 stable when unrelated code changes. `flag:checkout-v2` is durable; `flag:3` (an

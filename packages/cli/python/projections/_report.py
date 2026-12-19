@@ -125,8 +125,9 @@ def set_summaries(summaries):
     """Makes a failure report's summary share what `summaries` says, of an exception the extractor doesn't report with
     `fail()` (.decisions/0034-failure-summaries-are-the-sdks-words.md): `"sdk"`, only the SDK's words (the default), or
     `"messages"`, the exception's message, then its causes' (`raise … from …`), outermost first, a failed subprocess still
-    said only in the SDK's words. With `"messages"` the messages are shared beyond the run's log (a pull request comment,
-    a CI artifact): you are responsible for none of them holding a subprocess's output or a secret. Either way the
+    said only in the SDK's words. Choosing `"messages"` designates your exceptions' messages for output, shared beyond the
+    run's log (a pull request comment, a CI artifact): you are responsible for none of them holding a subprocess's
+    output or a secret. Either way the
     traceback goes to stderr. Call it before reading the request."""
     if summaries not in ("sdk", "messages"):
         raise ValueError(f"Summaries are 'sdk' or 'messages', not {summaries!r}")

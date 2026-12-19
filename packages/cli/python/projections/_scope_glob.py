@@ -3,13 +3,8 @@ so a subject anchor is checked against `repository.declaredScope` as the runner 
 a path's UTF-8 bytes: `?` is one byte, and so is each member of a class. The `scope-globs` conformance cases, generated
 by the runner's matcher, hold this port and the other SDKs' to its answers."""
 
-import re
-
 # The characters that make a scope's path a glob rather than a file or directory, as the runner reads them.
 _GLOB_CHARACTERS = frozenset("*?[{")
-_ANY_BYTE = r"[\x00-\xff]"
-_NOT_SEPARATOR = r"[^\x2f]"
-_SEPARATOR = r"\x2f"
 
 
 class _Unparsed(Exception):
@@ -151,48 +146,124 @@ class _Parser:
         return self.branches[0]
 
 
-def _bytes(character):
-    return "".join(f"\\x{byte:02x}" for byte in character.encode("utf-8", "surrogatepass"))
+_SEPARATOR = ord("/")
+# The values a byte takes.
+_BYTE_VALUES = 256
 
 
-def _expression(tokens):
-    # Adjacent `*`s as one, which match the same: a run of them would make the backtracking matcher try every way to
-    # share a name between them.
-    parts = []
-    for index, token in enumerate(tokens):
-        kind = token[0]
-        if kind == "zero-or-more" and index > 0 and tokens[index - 1][0] == "zero-or-more":
+def _class_bytes(ranges):
+    # The bytes a class holds, as globset writes it in a byte regular expression: each member's UTF-8 bytes, and a
+    # range from the last byte of its start to the first of its end, with the bytes around those as members of their own.
+    held = [False] * _BYTE_VALUES
+    for start, end in ranges:
+        first, last = start.encode("utf-8", "surrogatepass"), end.encode("utf-8", "surrogatepass")
+        if start == end:
+            for byte in first:
+                held[byte] = True
             continue
+        for byte in first[:-1] + last[1:]:
+            held[byte] = True
+        for byte in range(first[-1], last[0] + 1):
+            held[byte] = True
+    return held
+
+
+def _empty(tokens):
+    # Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out.
+    return all(token[0] == "alternates" and all(_empty(branch) for branch in token[1]) for token in tokens)
+
+
+class _Automaton:
+    """A glob's tokens as a Thompson NFA over a path's bytes, run a state set at a time, so a match takes time linear
+    in the path, whatever the glob: a backtracking regular expression could take exponential time on stars separated
+    by literals (`*a*a*a…b`). A state is a byte test and the state after it, or, without a test, the states it moves
+    to; state 0 is past the glob's end."""
+
+    def __init__(self):
+        self.states = [(None, [])]
+
+    def add(self, test, following):
+        self.states.append((test, following))
+        return len(self.states) - 1
+
+    def byte(self, test, following):
+        return self.add(test, [following])
+
+    def repeated(self, test, following):
+        loop = self.add(None, [])
+        body = self.byte(test, loop)
+        self.states[loop] = (None, [body, following])
+        return loop
+
+    def sequence(self, tokens, following):
+        for token in reversed(tokens):
+            following = self.token(token, following)
+        return following
+
+    def token(self, token, following):
+        kind = token[0]
         if kind == "literal":
-            parts.append(_bytes(token[1]))
-        elif kind == "any":
-            parts.append(_NOT_SEPARATOR)
-        elif kind == "zero-or-more":
-            parts.append(_NOT_SEPARATOR + "*")
-        elif kind == "recursive-prefix":
-            parts.append(f"(?:{_SEPARATOR}?|{_ANY_BYTE}*{_SEPARATOR})")
-        elif kind == "recursive-suffix":
-            parts.append(f"{_SEPARATOR}{_ANY_BYTE}*")
-        elif kind == "recursive-zero-or-more":
-            parts.append(f"(?:{_SEPARATOR}|{_SEPARATOR}{_ANY_BYTE}*{_SEPARATOR})")
-        elif kind == "class":
-            members = "".join(_bytes(start) if start == end else f"{_bytes(start)}-{_bytes(end)}" for start, end in token[2])
-            parts.append(f"[{'^' if token[1] else ''}{members}]")
-        else:
-            branches = [branch for branch in map(_expression, token[1]) if branch]
-            if branches:
-                parts.append(f"(?:{'|'.join(branches)})")
-    return "".join(parts)
+            for value in reversed(token[1].encode("utf-8", "surrogatepass")):
+                following = self.byte(lambda byte, value=value: byte == value, following)
+            return following
+        if kind == "class":
+            held, negated = _class_bytes(token[2]), token[1]
+            return self.byte(lambda byte: held[byte] != negated, following)
+        if kind == "alternates":
+            branches = [branch for branch in token[1] if not _empty(branch)]
+            if not branches:
+                return following
+            return self.add(None, [self.sequence(branch, following) for branch in branches])
+        if kind == "any":
+            return self.byte(lambda byte: byte != _SEPARATOR, following)
+        if kind == "zero-or-more":
+            return self.repeated(lambda byte: byte != _SEPARATOR, following)
+        if kind == "recursive-suffix":
+            return self.byte(lambda byte: byte == _SEPARATOR, self.repeated(lambda byte: True, following))
+        slash = self.byte(lambda byte: byte == _SEPARATOR, following)
+        across = self.repeated(lambda byte: True, self.byte(lambda byte: byte == _SEPARATOR, following))
+        if kind == "recursive-prefix":
+            return self.add(None, [slash, following, across])
+        return self.add(None, [slash, self.byte(lambda byte: byte == _SEPARATOR, across)])
+
+    def closure(self, states):
+        reached, pending = set(), list(states)
+        while pending:
+            state = pending.pop()
+            if state in reached:
+                continue
+            reached.add(state)
+            test, following = self.states[state]
+            if test is None:
+                pending.extend(following)
+        return reached
+
+    def matches(self, start, data):
+        current = self.closure([start])
+        for byte in data:
+            following = []
+            for state in current:
+                test, after = self.states[state]
+                if test is not None and test(byte):
+                    following.extend(after)
+            current = self.closure(following)
+            if not current:
+                return False
+        return 0 in current
 
 
 def _matcher(glob):
-    """`glob` as a compiled bytes pattern, or None when the runner's matcher doesn't compile it."""
+    """`glob` as a matcher of a path's bytes, or None when the runner's matcher doesn't compile it."""
     try:
         tokens = _Parser(glob).parse()
     except _Unparsed:
         return None
-    source = _ANY_BYTE + "*" if tokens == [("recursive-prefix",)] else _expression(tokens)
-    return re.compile(source.encode("ascii"))
+    # A glob that is only `**` matches everything.
+    if tokens == [("recursive-prefix",)]:
+        return lambda data: True
+    automaton = _Automaton()
+    start = automaton.sequence(tokens, 0)
+    return lambda data: automaton.matches(start, data)
 
 
 def _inside(entry, path):
@@ -205,12 +276,10 @@ def _within_declared(scope, path):
     for entry in scope:
         if _inside(entry, path):
             return True
-        pattern = _matcher(entry) if _GLOB_CHARACTERS.intersection(entry) else None
-        if pattern is None:
+        matches = _matcher(entry) if _GLOB_CHARACTERS.intersection(entry) else None
+        if matches is None:
             continue
         encoded = path.encode("utf-8", "surrogateescape")
-        if pattern.fullmatch(encoded) or any(
-            pattern.fullmatch(encoded[:at]) for at, byte in enumerate(encoded) if byte == ord("/")
-        ):
+        if matches(encoded) or any(matches(encoded[:at]) for at, byte in enumerate(encoded) if byte == _SEPARATOR):
             return True
     return False

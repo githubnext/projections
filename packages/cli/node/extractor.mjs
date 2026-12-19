@@ -120,9 +120,6 @@ function described(value) {
   const made = value.constructor
   return made === Object || !made ? 'an object' : article(made.name)
 }
-// src/extractor/constants.ts
-/** Token estimates' costs are thousandths of a token, and their ranges per mille of the estimate. */
-const MILLI_PER_TOKEN = 1e3
 // src/extractor/scope-glob-token.ts
 /** Thrown for a glob the runner's matcher doesn't compile, which then matches nothing. */
 var Unparsed = class extends Error {}
@@ -271,47 +268,120 @@ function parse(glob) {
   if (branches.length > 1) throw new Unparsed()
   return last(branches)
 }
+// src/extractor/constants.ts
+/** Token estimates' costs are thousandths of a token, and their ranges per mille of the estimate. */
+const MILLI_PER_TOKEN = 1e3
+// src/extractor/scope-glob-nfa.ts
+/** The byte `/`. */
+const SEPARATOR = '/'.charCodeAt(0)
+const ACCEPT = 0
+const isSeparator = byte => byte === SEPARATOR
+const notSeparator = byte => byte !== SEPARATOR
+const anyByte = () => true
+/**
+ * The bytes a class holds, as globset writes it in a byte regular expression: each member's UTF-8 bytes, and a range
+ * from the last byte of its start to the first of its end, with the bytes around those as members of their own.
+ */
+function classBytes(ranges) {
+  const held = Array.from({length: 256}, () => false)
+  for (const [from, to] of ranges) {
+    const start = [...Buffer.from(from)]
+    const end = [...Buffer.from(to)]
+    if (from === to) {
+      for (const byte of start) held[byte] = true
+      continue
+    }
+    for (const byte of [...start.slice(0, -1), ...end.slice(1)]) held[byte] = true
+    for (let byte = start.at(-1) ?? 0; byte <= (end[0] ?? -1); byte++) held[byte] = true
+  }
+  return held
+}
+/** Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out. */
+function empty(tokens) {
+  return tokens.every(token => token.kind === 'alternates' && token.branches.every(empty))
+}
+/** The states of a glob's automaton, with [`ACCEPT`] the state past its end. */
+var Automaton = class {
+  states = [{next: []}]
+  add(state) {
+    this.states.push(state)
+    return this.states.length - 1
+  }
+  byte(test, next) {
+    return this.add({
+      test,
+      next: [next],
+    })
+  }
+  either(next) {
+    return this.add({next})
+  }
+  /** Any number of bytes `test` accepts, then `next`. */
+  repeated(test, next) {
+    const loop = this.either([])
+    const body = this.byte(test, loop)
+    this.states[loop] = {next: [body, next]}
+    return loop
+  }
+  /** `tokens`, then `next`. */
+  sequence(tokens, next) {
+    return tokens.reduceRight((after, token) => this.token(token, after), next)
+  }
+  token(token, next) {
+    if (token.kind === 'literal')
+      return [...Buffer.from(token.character)].reduceRight((after, value) => this.byte(byte => byte === value, after), next)
+    if (token.kind === 'class') {
+      const held = classBytes(token.ranges)
+      return this.byte(byte => held[byte] !== token.negated, next)
+    }
+    if (token.kind === 'alternates') {
+      const branches = token.branches.filter(branch => !empty(branch))
+      return branches.length ? this.either(branches.map(branch => this.sequence(branch, next))) : next
+    }
+    if (token.kind === 'any') return this.byte(notSeparator, next)
+    if (token.kind === 'zeroOrMore') return this.repeated(notSeparator, next)
+    if (token.kind === 'recursiveSuffix') return this.byte(isSeparator, this.repeated(anyByte, next))
+    const slash = this.byte(isSeparator, next)
+    const across = this.repeated(anyByte, this.byte(isSeparator, next))
+    if (token.kind === 'recursivePrefix') return this.either([slash, next, across])
+    return this.either([slash, this.byte(isSeparator, across)])
+  }
+  /** `states` and every state they move to without consuming a byte. */
+  closure(states) {
+    const reached = /* @__PURE__ */ new Set()
+    const pending = [...states]
+    for (let state = pending.pop(); state !== void 0; state = pending.pop()) {
+      if (reached.has(state)) continue
+      reached.add(state)
+      if (!this.states[state]?.test) pending.push(...(this.states[state]?.next ?? []))
+    }
+    return reached
+  }
+  /** Whether `bytes` lead from `start` to [`ACCEPT`]. */
+  matches(start, bytes) {
+    let current = this.closure([start])
+    for (const byte of bytes) {
+      const next = []
+      for (const state of current) {
+        const {test, next: to} = this.states[state] ?? {next: []}
+        if (test?.(byte)) next.push(...to)
+      }
+      current = this.closure(next)
+      if (current.size === 0) return false
+    }
+    return current.has(ACCEPT)
+  }
+}
+/** `tokens` as a matcher of a path's bytes, as globset matches them. */
+function automaton(tokens) {
+  if (tokens.length === 1 && tokens[0]?.kind === 'recursivePrefix') return () => true
+  const states = new Automaton()
+  const start = states.sequence(tokens, ACCEPT)
+  return bytes => states.matches(start, bytes)
+}
 // src/extractor/scope-glob.ts
 /** The characters that make a scope's path a glob rather than a file or directory, as the runner reads them. */
 const GLOB_CHARACTERS = /[*?[{]/u
-const ANY_BYTE = '[\\x00-\\xff]'
-const NOT_SEPARATOR = '[^\\x2f]'
-const SEPARATOR = '\\x2f'
-/** `character`'s UTF-8 bytes, each as a `\xNN` escape. */
-function bytes(character) {
-  return Array.from(Buffer.from(character), byte => `\\x${byte.toString(16).padStart(2, '0')}`).join('')
-}
-/** Each token without parts, as globset writes it as a regular expression over Latin-1 code units for bytes. */
-const FIXED = {
-  any: NOT_SEPARATOR,
-  zeroOrMore: `${NOT_SEPARATOR}*`,
-  recursivePrefix: `(?:${SEPARATOR}?|${ANY_BYTE}*${SEPARATOR})`,
-  recursiveSuffix: `${SEPARATOR}${ANY_BYTE}*`,
-  recursiveZeroOrMore: `(?:${SEPARATOR}|${SEPARATOR}${ANY_BYTE}*${SEPARATOR})`,
-}
-/** `token` as globset writes it as a regular expression, over Latin-1 code units for bytes. */
-function piece(token) {
-  if (token.kind === 'literal') return bytes(token.character)
-  if (token.kind === 'class') {
-    const members = token.ranges.map(([from, to]) => (from === to ? bytes(from) : `${bytes(from)}-${bytes(to)}`))
-    return `[${token.negated ? '^' : ''}${members.join('')}]`
-  }
-  if (token.kind === 'alternates') {
-    const parts = token.branches.map(expression).filter(part => part !== '')
-    return parts.length ? `(?:${parts.join('|')})` : ''
-  }
-  return FIXED[token.kind]
-}
-/**
- * `tokens` as globset writes them as a regular expression, with adjacent `*`s as one, which match the same: a run of
- * them would make a backtracking matcher try every way to share a name between them.
- */
-function expression(tokens) {
-  return tokens
-    .filter((token, index) => token.kind !== 'zeroOrMore' || tokens[index - 1]?.kind !== 'zeroOrMore')
-    .map(piece)
-    .join('')
-}
 /** `glob` as a matcher of a path, or `undefined` when the runner's matcher doesn't compile it. */
 function matcher(glob) {
   let tokens
@@ -321,9 +391,8 @@ function matcher(glob) {
     if (error instanceof Unparsed) return void 0
     throw error
   }
-  const source = (tokens.length === 1 ? tokens[0] : void 0)?.kind === 'recursivePrefix' ? `${ANY_BYTE}*` : expression(tokens)
-  const pattern = new RegExp(`^${source}$`)
-  return path => pattern.test(Buffer.from(path).toString('latin1'))
+  const matches = automaton(tokens)
+  return path => matches(Buffer.from(path))
 }
 /** Whether `path` is `entry` or inside it, both taken as the paths they name. */
 function inside(entry, path) {

@@ -29,14 +29,11 @@ func globBytes(character rune) string {
 	return escaped.String()
 }
 
-// globExpressionOf is tokens as globset writes them as a regular expression, over runes for bytes, with adjacent *s as
-// one, which match the same, as the other SDKs' ports write them.
+// globExpressionOf is tokens as globset writes them as a regular expression, over runes for bytes. Go's regexp, like
+// Rust's, matches in time linear in the path, whatever the glob.
 func globExpressionOf(tokens []globToken) string {
 	var expression strings.Builder
-	for index, token := range tokens {
-		if token.kind == globZeroOrMore && index > 0 && tokens[index-1].kind == globZeroOrMore {
-			continue
-		}
+	for _, token := range tokens {
 		switch token.kind {
 		case globLiteral:
 			expression.WriteString(globBytes(token.character))

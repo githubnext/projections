@@ -87,6 +87,7 @@ internal static class ScopeGlob
         }
 
         var source = tokens is [{ Kind: Kind.RecursivePrefix }] ? AnyByte + "*" : Expression(tokens);
+        // Without backtracking, a match takes time linear in the path, whatever the glob, as Rust's regex does.
         var pattern = new Regex("^" + source + @"\z", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
         return path => pattern.IsMatch(Encoding.Latin1.GetString(Encoding.UTF8.GetBytes(path)));
     }
@@ -98,16 +99,9 @@ internal static class ScopeGlob
     /// <summary><paramref name="tokens"/> as globset writes them as a regular expression, over Latin-1 characters for bytes.</summary>
     private static string Expression(List<Token> tokens)
     {
-        // Adjacent `*`s as one, which match the same, as the other SDKs' ports write them.
         var expression = new StringBuilder();
-        for (var index = 0; index < tokens.Count; index++)
+        foreach (var token in tokens)
         {
-            var token = tokens[index];
-            if (token.Kind == Kind.ZeroOrMore && index > 0 && tokens[index - 1].Kind == Kind.ZeroOrMore)
-            {
-                continue;
-            }
-
             expression.Append(token.Kind switch
             {
                 Kind.Literal => Bytes(token.Character),

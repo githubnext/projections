@@ -82,6 +82,14 @@ const CORPUS: &[Entry] = &[
         &["aaaaaaaaaaaaaaaaaaaaaaaab", "aaaaaaaaaaaaaaaaaaaaaaaa"],
     ),
     entry(
+        "stars-between-literals",
+        &["*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*ab"],
+        &[
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        ],
+    ),
+    entry(
         "a-question-mark",
         &["ci?.yml"],
         &["ci1.yml", "ciX.yml", "ci.yml", "ci12.yml", "ci/.yml"],

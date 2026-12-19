@@ -222,6 +222,10 @@ fn a_workspace_keeps_only_an_install_from_the_runs_lockfile() {
     let insensitive = copy.path().join("vendor/node_modules/dep/readme.md").exists();
     fs::create_dir_all(copy.path().join("vendor/node_modules/Dep")).unwrap();
     fs::write(copy.path().join("vendor/node_modules/Dep/index.js"), "").unwrap();
+    // Where Dep and dep are different directories, Dep/index.js is tracked and dep/index.js, beside dep's tracked
+    // package.json, isn't.
+    fs::write(copy.path().join("vendor/node_modules/Dep/main.js"), "").unwrap();
+    fs::write(copy.path().join("vendor/node_modules/dep/main.js"), "stale").unwrap();
     let files: Vec<String> = [
         "packages/a/index.js",
         "apps/web/index.js",
@@ -230,6 +234,7 @@ fn a_workspace_keeps_only_an_install_from_the_runs_lockfile() {
         "vendor/node_modules/x.js",
         "vendor/node_modules/dep/package.json",
         "vendor/node_modules/Dep/readme.md",
+        "vendor/node_modules/Dep/main.js",
     ]
     .map(str::to_owned)
     .into();
@@ -248,6 +253,10 @@ fn a_workspace_keeps_only_an_install_from_the_runs_lockfile() {
     assert!(copy.path().join("vendor/node_modules/dep/package.json").is_file());
     assert_eq!(copy.path().join("vendor/node_modules/dep/README.md").is_file(), insensitive);
     assert!(!copy.path().join("vendor/node_modules/Dep/index.js").exists());
+    if !insensitive {
+        assert!(copy.path().join("vendor/node_modules/Dep/main.js").is_file());
+        assert!(!copy.path().join("vendor/node_modules/dep/main.js").exists());
+    }
     for gone in [
         "vendor/node_modules/stale",
         "vendor/node_modules/@scope",

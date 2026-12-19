@@ -158,7 +158,7 @@ fn sort(root: &Path, files: &[String], installs: &[Install], matches: impl Fn(&s
             };
             // The revision may track it under another case, which a case-insensitive file system holds as this one.
             if !tracked(&modules)
-                && let Some(cased) = listed.cased(&modules, &root.join(at), &path)
+                && let Some(cased) = listed.cased(&modules, root, &path)
             {
                 modules = cased;
             }
@@ -171,7 +171,7 @@ fn sort(root: &Path, files: &[String], installs: &[Install], matches: impl Fn(&s
                 _ if tracked(&modules) => {
                     if real {
                         let mut found = Vec::new();
-                        untracked(&path, &modules, &listed, &mut found)?;
+                        untracked(root, &path, &modules, &listed, &mut found)?;
                         if !found.is_empty() {
                             cleared.push(modules);
                         }
@@ -212,10 +212,10 @@ impl<'a> Tracked<'a> {
                 .is_some_and(|file| file.starts_with(&inside))
     }
 
-    /// The revision's own name for `inner` (`entry` on disk, in the directory `parent`) when the revision tracks it, or
-    /// a file inside it, under another case and the file system holds that name as the same file as `entry`: a
+    /// The revision's own name for `inner` (`entry` on disk) when the revision tracks it, or a file inside it, under
+    /// another case and the file system holds that name, from the workspace's `root`, as the same file as `entry`: a
     /// case-insensitive one does. On a case-sensitive one, differently cased names are different files.
-    fn cased(&self, inner: &str, parent: &Path, entry: &Path) -> Option<String> {
+    fn cased(&self, inner: &str, root: &Path, entry: &Path) -> Option<String> {
         let key = inner.to_lowercase();
         let inside = format!("{key}/");
         let file = self.folded.get(&key).or_else(|| {
@@ -225,24 +225,25 @@ impl<'a> Tracked<'a> {
                 .filter(|(folded, _)| folded.starts_with(&inside))
                 .map(|(_, file)| file)
         })?;
-        let named: Vec<&str> = file.split('/').take(inner.split('/').count()).collect();
-        let ours = fs::symlink_metadata(parent.join(named.last()?)).ok()?;
+        let named = file.split('/').take(inner.split('/').count()).collect::<Vec<_>>().join("/");
+        let ours = fs::symlink_metadata(root.join(&named)).ok()?;
         let theirs = fs::symlink_metadata(entry).ok()?;
         let same = super::cleanup::identity(&ours).is_some_and(|identity| Some(identity) == super::cleanup::identity(&theirs));
-        same.then(|| named.join("/"))
+        same.then_some(named)
     }
 }
 
-/// What the revision's own directory at `path` (`relative`, repository-relative, inside a `node_modules`) holds that it
+/// What the revision's own directory at `path` (`relative`, repository-relative, inside a `node_modules` of the workspace
+/// at `root`) holds that it
 /// doesn't track (`listed` says what it does), into `found`: what earlier runs left there. A directory holding tracked
 /// files is searched in turn, never through a link; one that can't be read fails, as what it holds may be loaded.
-fn untracked(path: &Path, relative: &str, listed: &Tracked<'_>, found: &mut Vec<PathBuf>) -> Result<()> {
+fn untracked(root: &Path, path: &Path, relative: &str, listed: &Tracked<'_>, found: &mut Vec<PathBuf>) -> Result<()> {
     let unreadable = || format!("Cannot read {}, which may hold packages an earlier run left", path.display());
     for entry in fs::read_dir(path).with_context(unreadable)? {
         let entry = entry.with_context(unreadable)?;
         let mut inner = format!("{relative}/{}", entry.file_name().to_string_lossy());
         if !listed.holds(&inner)
-            && let Some(cased) = listed.cased(&inner, path, &entry.path())
+            && let Some(cased) = listed.cased(&inner, root, &entry.path())
         {
             inner = cased;
         }
@@ -250,7 +251,7 @@ fn untracked(path: &Path, relative: &str, listed: &Tracked<'_>, found: &mut Vec<
             continue;
         }
         if listed.holds(&inner) && entry.file_type().with_context(unreadable)?.is_dir() {
-            untracked(&entry.path(), &inner, listed, found)?;
+            untracked(root, &entry.path(), &inner, listed, found)?;
         } else {
             found.push(entry.path());
         }

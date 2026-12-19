@@ -47,7 +47,7 @@ proves they are enough.
 ## Implications
 
 - A built-in that needs something the SDK lacks adds it to the SDK, publicly and
-  typed. [0033](0033-sdk-functions-for-built-ins.md) says how: without sign-off,
+  typed. [0035](0035-sdk-functions-for-built-ins.md) says how: without sign-off,
   unless it is a new SDK concept.
 - See [0021](0021-built-ins-from-public-parts.md): built-ins are also made from
   public parts.

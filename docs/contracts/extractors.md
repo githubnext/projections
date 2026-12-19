@@ -342,8 +342,8 @@ not only `fail`'s: one that isn't is reported by its own messages, where a tool
 that failed says only that it failed.
 
 **What every SDK guarantees**
-([0031](../../.decisions/0031-no-shell-string-parsing.md),
-[0032](../../.decisions/0032-failure-summaries-are-the-sdks-words.md)): once a
+([0033](../../.decisions/0033-no-shell-string-parsing.md),
+[0034](../../.decisions/0034-failure-summaries-are-the-sdks-words.md)): once a
 failed tool is behind an error you didn't report, the summary is the SDK's own
 words, never what the tool was given or wrote: the program (only from the SDK's
 own tool runner, else `A command`), how it ended and which stage failed,

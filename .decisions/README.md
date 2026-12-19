@@ -78,7 +78,7 @@ Every change must uphold these. CI, lint or a test enforces most of them.
   program, its arguments) only from an argument list it holds. A command that
   exists only as a string is opaque. An extractor SDK names a failed program
   only from its own tool runner: another library's error doesn't reliably say
-  whether a shell ran the command. ([0031](0031-no-shell-string-parsing.md))
+  whether a shell ran the command. ([0033](0033-no-shell-string-parsing.md))
 
 <!-- end generated: invariants -->
 

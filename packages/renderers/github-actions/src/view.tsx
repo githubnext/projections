@@ -121,7 +121,10 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
       : contentStart(boxes, area, drawnPadding, openingMargin, align)
   }, [ready, drawnPadding, model, focus, side, orientation])
   // Across a scope switch the stage keeps its scale, and a card in view stays where it was (`useKeptView`).
-  const [morphing, setMorphing] = useState(false)
+  // The scope whose layout the cards were moving to, as of the last render: switched back mid-move, the render the new
+  // layout lands in still has the last switch's move, which isn't this one's.
+  const [movingTo, setMovingTo] = useState<string>()
+  const morphing = movingTo !== undefined && movingTo === laidScope
   const hold = useHeldScale(scopeKey, drawnScale, fit.scale, {switching, moving: morphing, laidScope})
   const {zoom, scale, keep} = useStageZoom(scroller, props.onAction, fit.scale, {floor, start, ...(hold ? {hold} : {})})
   if (drawnScale !== scale) setDrawnScale(scale)
@@ -147,7 +150,8 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
     travel: (from, to) => Math.max(from && to ? layoutTravel(from, to) * scale : 0, camera.travel()),
     document: props.scope?.all ?? model,
   })
-  if (morphing !== morph.moving) setMorphing(morph.moving)
+  const nowMovingTo = morph.moving ? laidScope : undefined
+  if (movingTo !== nowMovingTo) setMovingTo(nowMovingTo)
   const moving = morph.frame
   // Where the kept card stays: the drawing's offset, gone by the end of the cards' move, on its clock.
   const cameraStyle = keptViewStyle(camera.offset, morph)

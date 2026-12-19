@@ -26,11 +26,17 @@ pub struct Lease {
     /// Where a run records the links it lends the checkout ([`crate::runtime::lending`]), so the next lease removes
     /// any it left.
     pub lent: PathBuf,
+    /// Where the extractor's process group is recorded while it runs, so the next lease stops it if this run is killed
+    /// ([`crate::supervision::reclaim`]).
+    pub running: PathBuf,
     _lock: fs::File,
 }
 
 /// The record of the links a run lent a workspace's checkout, in its slot.
 const LENT: &str = "lent.json";
+
+/// Where the extractor process groups a run starts are recorded while they run, in its slot.
+const RUNNING: &str = "running";
 
 /// Leases a persistent workspace of `strategy` (worktree, clone or sparse),
 /// switched to `commit`. `scope` limits a sparse one.
@@ -46,6 +52,8 @@ pub fn lease(runner: &Runner, commit: &str, strategy: Strategy, scope: Option<&[
     let base = slots(runner)?;
     crate::cache::private_directory(&base)?;
     let (home, lock) = slot(&base, &family(strategy, scope))?;
+    // An extractor a killed run left reading the slot is stopped before anything changes it.
+    crate::supervision::reclaim(&home.join(RUNNING))?;
     // Links into the working tree's packages that an interrupted run lent the checkout, before anything writes there.
     crate::runtime::lending::reclaim(&home.join(LENT))?;
     let checkout = home.join("checkout");
@@ -85,6 +93,7 @@ pub fn lease(runner: &Runner, commit: &str, strategy: Strategy, scope: Option<&[
         records: crate::environment::Records::new(home.join("records")),
         notes,
         lent: home.join(LENT),
+        running: home.join(RUNNING),
         _lock: lock,
     })
 }
@@ -298,17 +307,37 @@ pub fn list(runner: &Runner) -> Result<Vec<Value>> {
     Ok(workspaces)
 }
 
-/// Removes this repository's workspaces that no run is using, returning their
-/// names; busy ones are kept.
-pub fn clean(runner: &Runner) -> Result<Vec<String>> {
+/// What [`clean`] removed and what it kept.
+#[derive(Debug, serde::Serialize)]
+pub struct Cleaned {
+    /// The workspaces removed.
+    pub removed: Vec<String>,
+    /// The workspaces kept, each with why.
+    pub kept: Vec<Kept>,
+}
+
+/// A workspace [`clean`] kept, and why.
+#[derive(Debug, serde::Serialize)]
+pub struct Kept {
+    pub name: String,
+    pub reason: String,
+}
+
+/// A slot a run is using.
+const IN_USE: &str = "A run is using it.";
+
+/// Removes this repository's workspaces that no run is using; busy ones, and any a killed run's extractor may still be
+/// reading, are kept, saying why.
+pub fn clean(runner: &Runner) -> Result<Cleaned> {
     clean_with(runner, |_| {})
 }
 
 /// [`clean`], calling `removing` with each slot just before its directory is removed, its lock still held.
-fn clean_with(runner: &Runner, mut removing: impl FnMut(&Path)) -> Result<Vec<String>> {
+fn clean_with(runner: &Runner, mut removing: impl FnMut(&Path)) -> Result<Cleaned> {
     let root = runner.repository_root()?;
     let base = slots(runner)?;
     let mut removed = Vec::new();
+    let mut kept = Vec::new();
     for entry in fs::read_dir(&base).into_iter().flatten().flatten() {
         let home = entry.path();
         if !home.is_dir() {
@@ -323,8 +352,23 @@ fn clean_with(runner: &Runner, mut removing: impl FnMut(&Path)) -> Result<Vec<St
         else {
             continue;
         };
+        if lock.try_lock().is_err() {
+            kept.push(Kept {
+                name,
+                reason: IN_USE.into(),
+            });
+            continue;
+        }
         // Another clean may have removed it while this one waited.
-        if lock.try_lock().is_err() || !home.is_dir() {
+        if !home.is_dir() {
+            continue;
+        }
+        // A slot a killed run's extractor may still be reading is kept.
+        if let Err(error) = crate::supervision::reclaim(&home.join(RUNNING)) {
+            kept.push(Kept {
+                name,
+                reason: format!("{error:#}"),
+            });
             continue;
         }
         release(runner, &root, &home);
@@ -342,6 +386,10 @@ fn clean_with(runner: &Runner, mut removing: impl FnMut(&Path)) -> Result<Vec<St
             continue;
         };
         if lock.try_lock().is_err() {
+            kept.push(Kept {
+                name: entry.file_name().to_string_lossy().into_owned(),
+                reason: IN_USE.into(),
+            });
             continue;
         }
         release(runner, &root, &home);
@@ -351,7 +399,8 @@ fn clean_with(runner: &Runner, mut removing: impl FnMut(&Path)) -> Result<Vec<St
     }
     runner.git(&root, &["worktree", "prune"], None, 1024 * 1024)?;
     removed.sort();
-    Ok(removed)
+    kept.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(Cleaned { removed, kept })
 }
 
 /// Removes what a run lent the slot `home`'s checkout, and its Git worktree.
@@ -409,7 +458,8 @@ mod tests {
         let removed = clean_with(&runner, |_| {
             leased.get_or_insert_with(|| lease(&runner, &head, Strategy::Worktree, None).unwrap());
         })
-        .unwrap();
+        .unwrap()
+        .removed;
         assert_eq!(removed, ["worktree-0"]);
         let leased = leased.unwrap();
         assert_eq!(fs::read_to_string(leased.root.join("src.txt")).unwrap(), "first");
@@ -418,7 +468,7 @@ mod tests {
         let legacy = directory(&runner).unwrap().join("clone-0");
         fs::create_dir_all(&legacy).unwrap();
         fs::write(legacy.join(LEGACY_LOCK), "").unwrap();
-        assert_eq!(clean(&runner).unwrap(), ["clone-0", "worktree-1"]);
+        assert_eq!(clean(&runner).unwrap().removed, ["clone-0", "worktree-1"]);
         assert!(!legacy.exists());
         let again = lease(&runner, &head, Strategy::Worktree, None).unwrap();
         assert!(again.root.ends_with("worktree-0/checkout"), "{}", again.root.display());

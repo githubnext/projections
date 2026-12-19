@@ -5,6 +5,15 @@
 //! its processes when the job is terminated or its last handle closes (so even an
 //! abnormally exiting CLI leaves nothing behind), and only then resumed, so no
 //! descendant can start outside the job. Descendants can't break away from it.
+//! On Unix a group the caller opts in ([`Group::record_in`]) is recorded in a leased workspace's slot while it runs, so
+//! the next lease stops it if a killed CLI left it running ([`reclaim`]).
+
+mod processes;
+mod running;
+
+pub(crate) use running::reclaim;
+#[cfg(unix)]
+use running::{STARTING, record};
 
 #[cfg(not(windows))]
 use anyhow::Result;
@@ -14,7 +23,11 @@ use anyhow::bail;
 use std::process::{Child, Command};
 use std::time::Duration;
 #[cfg(unix)]
-use std::time::Instant;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    time::Instant,
+};
 
 /// How long [`Group::drain`] keeps stopping descendants before reporting a failure.
 #[cfg_attr(not(any(unix, windows)), allow(dead_code))]
@@ -23,12 +36,29 @@ const DRAIN_BOUND: Duration = Duration::from_secs(2);
 #[cfg(unix)]
 pub(crate) struct Group {
     pid: Option<u32>,
+    /// Where the group is recorded while it runs, in a leased workspace's slot, marked [`STARTING`] until its record is.
+    recording: Option<PathBuf>,
+    /// The group's record there.
+    record: Option<PathBuf>,
 }
 
 #[cfg(unix)]
 impl Group {
     pub(crate) fn new() -> Result<Self> {
-        Ok(Self { pid: None })
+        Ok(Self {
+            pid: None,
+            recording: None,
+            record: None,
+        })
+    }
+
+    /// Records the group, once started, in `directory`, a leased workspace's slot, until it has been reaped: marks the
+    /// slot now, before it starts.
+    pub(crate) fn record_in(&mut self, directory: &Path) -> Result<()> {
+        running::prepare(directory)?;
+        running::starting(directory)?;
+        self.recording = Some(directory.to_path_buf());
+        Ok(())
     }
 
     pub(crate) fn prepare(&self, command: &mut Command) {
@@ -38,7 +68,24 @@ impl Group {
 
     pub(crate) fn adopt(&mut self, child: &mut Child) -> Result<()> {
         self.pid = Some(child.id());
-        Ok(())
+        let Some(directory) = self.recording.clone() else { return Ok(()) };
+        match record(&directory, child.id()) {
+            Ok(record) => {
+                self.record = Some(record);
+                let _ = fs::remove_file(directory.join(STARTING));
+                Ok(())
+            }
+            Err(error) => {
+                // Stopped, its leader reaped (a zombie leader keeps its group), nothing of it is left unrecorded;
+                // otherwise the mark stays.
+                let _ = terminate_group(child.id());
+                let _ = child.wait();
+                if drain_group(child.id()).is_err() {
+                    self.recording = None;
+                }
+                Err(error)
+            }
+        }
     }
 
     /// Kills every member of the group.
@@ -65,22 +112,45 @@ impl Group {
     /// on macOS until they are reaped; anything still alive after the bound is a failure.
     pub(crate) fn drain(&self) -> Result<()> {
         let Some(pid) = self.pid else { return Ok(()) };
-        let start = Instant::now();
-        loop {
-            unsafe { libc::kill(-(pid as i32), libc::SIGSTOP) };
-            if unsafe { libc::kill(-(pid as i32), libc::SIGKILL) } != 0 {
-                let error = std::io::Error::last_os_error();
-                match error.raw_os_error() {
-                    Some(libc::ESRCH) => return Ok(()),
-                    Some(libc::EPERM) => {}
-                    _ => return Err(error.into()),
-                }
-            }
-            if start.elapsed() > DRAIN_BOUND {
-                bail!("Descendant processes of the collector could not be stopped");
-            }
-            std::thread::sleep(Duration::from_millis(2));
+        drain_group(pid)?;
+        // Reaped: nothing of it reads the slot any longer.
+        if let Some(record) = &self.record {
+            let _ = fs::remove_file(record);
         }
+        Ok(())
+    }
+}
+
+#[cfg(unix)]
+impl Drop for Group {
+    /// Never started, or stopped before its record was made: nothing of it runs unrecorded.
+    fn drop(&mut self) {
+        if self.record.is_none()
+            && let Some(directory) = &self.recording
+        {
+            let _ = fs::remove_file(directory.join(STARTING));
+        }
+    }
+}
+
+/// Signals the group `pid` until it is empty, within [`DRAIN_BOUND`].
+#[cfg(unix)]
+fn drain_group(pid: u32) -> Result<()> {
+    let start = Instant::now();
+    loop {
+        unsafe { libc::kill(-(pid as i32), libc::SIGSTOP) };
+        if unsafe { libc::kill(-(pid as i32), libc::SIGKILL) } != 0 {
+            let error = std::io::Error::last_os_error();
+            match error.raw_os_error() {
+                Some(libc::ESRCH) => return Ok(()),
+                Some(libc::EPERM) => {}
+                _ => return Err(error.into()),
+            }
+        }
+        if start.elapsed() > DRAIN_BOUND {
+            bail!("Descendant processes of the collector could not be stopped");
+        }
+        std::thread::sleep(Duration::from_millis(2));
     }
 }
 

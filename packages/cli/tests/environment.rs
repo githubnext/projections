@@ -821,7 +821,7 @@ fn a_toolchain_on_another_commit_runs_in_a_prepared_reused_worktree() {
     assert_eq!(listed[0]["strategy"], "worktree");
     assert_eq!(listed[0]["prepared"][0]["status"], "succeeded");
     // Cleaning removes it and its Git worktree registration.
-    assert_eq!(projections_cli::workspaces::clean(&runner).unwrap(), ["worktree-0"]);
+    assert_eq!(projections_cli::workspaces::clean(&runner).unwrap().removed, ["worktree-0"]);
     assert!(!root.exists());
     assert!(!git(repository.path(), &["worktree", "list"]).contains("worktree-0"));
 }
@@ -958,8 +958,105 @@ fn concurrent_runs_never_share_a_workspace() {
     assert!(third.root.to_string_lossy().contains("worktree-0"));
     let listed = projections_cli::workspaces::list(&runner).unwrap();
     assert!(listed.iter().all(|workspace| workspace["busy"] == true));
-    // A busy workspace is never removed.
-    assert!(projections_cli::workspaces::clean(&runner).unwrap().is_empty());
+    // A busy workspace is never removed, and clean says why.
+    let cleaned = projections_cli::workspaces::clean(&runner).unwrap();
+    assert!(cleaned.removed.is_empty());
+    assert_eq!(cleaned.kept.len(), 2, "{cleaned:?}");
+    assert!(cleaned.kept.iter().all(|kept| kept.reason.contains("using")), "{cleaned:?}");
+}
+
+#[test]
+fn clean_keeps_a_workspace_whose_recorded_extractor_it_cant_confirm_and_says_why() {
+    use std::os::unix::{fs::PermissionsExt, process::CommandExt};
+    let repository = Repository::new(INSTALL, true);
+    let head = git(repository.path(), &["rev-parse", "HEAD"]);
+    let runner = repository.runner(true);
+    let lease = projections_cli::workspaces::lease(&runner, &head, Strategy::Worktree, None).unwrap();
+    let running = lease.running.clone();
+    drop(lease);
+    // A live group recorded without its leader's start: it can't be confirmed as a killed run's extractor.
+    let mut other = Command::new("sleep").arg("30").process_group(0).spawn().unwrap();
+    fs::create_dir(&running).unwrap();
+    fs::set_permissions(&running, fs::Permissions::from_mode(0o700)).unwrap();
+    fs::write(running.join(other.id().to_string()), "").unwrap();
+    let cleaned = projections_cli::workspaces::clean(&runner).unwrap();
+    let untouched = other.try_wait().unwrap().is_none();
+    other.kill().unwrap();
+    other.wait().unwrap();
+    assert!(untouched);
+    assert!(cleaned.removed.is_empty(), "{cleaned:?}");
+    assert_eq!(cleaned.kept.len(), 1, "{cleaned:?}");
+    assert_eq!(cleaned.kept[0].name, "worktree-0");
+    assert!(cleaned.kept[0].reason.contains("can't confirm"), "{cleaned:?}");
+    assert!(running.exists());
+}
+
+/// A CLI killed with SIGKILL releases its workspace, but its extractor's process group keeps running: the next run
+/// there stops that group before it reuses the workspace.
+#[test]
+fn a_killed_runs_extractor_is_stopped_before_its_workspace_is_reused() {
+    let repository = Repository::new(INSTALL, false);
+    let marks = tempfile::tempdir().unwrap();
+    // The first run's extractor leads a group with a child that beats until stopped; the next says if it still beats.
+    let script = format!(
+        r#"cat > /dev/null
+if [ ! -e "$MARKS/leader" ]; then
+  (while :; do echo beat >> "$MARKS/beats"; sleep 0.05; done) &
+  echo $$ > "$MARKS/leader"
+  wait
+fi
+before=$(wc -l < "$MARKS/beats"); sleep 0.3; after=$(wc -l < "$MARKS/beats")
+if [ "$before" = "$after" ]; then echo gone; else echo alive; fi > "$MARKS/seen"
+printf '%s' '{EXTRACTION}'"#
+    );
+    fs::write(
+        repository.path().join(".projections/orphan.json"),
+        serde_json::to_vec(
+            &json!({"id":"orphan","renderer":"graph","extractor":{"command":["/bin/sh","-c",script]},
+            "execution":{"environment":["MARKS"]}}),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let first = commit(repository.path());
+    fs::write(repository.path().join("src.txt"), "second").unwrap();
+    commit(repository.path());
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(["show", &first, "-p", "orphan", "--trust", "--json", "--workspace", "worktree"])
+            .current_dir(repository.path())
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("PROJECTIONS_CACHE_DIR", repository.cache.path())
+            .env("MARKS", marks.path())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap()
+    };
+    let beats = || {
+        fs::read_to_string(marks.path().join("beats"))
+            .map(|text| text.lines().count())
+            .unwrap_or(0)
+    };
+    let mut killed = run();
+    let start = Instant::now();
+    while beats() < 3 {
+        assert!(killed.try_wait().unwrap().is_none(), "the run ended before its extractor started");
+        assert!(start.elapsed() < Duration::from_secs(60), "the extractor never started");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(unsafe { libc::kill(killed.id() as i32, libc::SIGKILL) }, 0);
+    killed.wait().unwrap();
+    let leader: i32 = fs::read_to_string(marks.path().join("leader")).unwrap().trim().parse().unwrap();
+    assert_eq!(unsafe { libc::kill(-leader, 0) }, 0, "the extractor's group ended with the run");
+    let output = run().wait_with_output().unwrap();
+    // Never leave the group running, whatever happened.
+    unsafe { libc::kill(-leader, libc::SIGKILL) };
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert_eq!(fs::read_to_string(marks.path().join("seen")).unwrap().trim(), "gone");
+    let after = beats();
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(beats(), after, "the killed run's extractor still beats");
 }
 
 #[test]

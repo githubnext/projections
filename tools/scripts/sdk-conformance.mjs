@@ -5,7 +5,7 @@
 //
 //   node tools/scripts/sdk-conformance.mjs [--sdk <language>]… [--family <name>] [--filter <text>] [--base <revision>] [--json]
 import {spawnSync} from 'node:child_process'
-import {existsSync, mkdtempSync, readdirSync, readFileSync, rmSync} from 'node:fs'
+import {mkdtempSync, readdirSync, readFileSync, rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -14,6 +14,7 @@ import {parse} from 'yaml'
 import {cargoTargetDirectory} from './cargo-target-directory.mjs'
 import {prepared} from './sdk-conformance/prepare.mjs'
 import {ratchet} from './sdk-conformance/ratchet.mjs'
+import {keptSecrets} from './sdk-conformance/tool-cases.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const readJson = path => JSON.parse(readFileSync(path, 'utf8'))
@@ -104,26 +105,6 @@ export function verdict(family, testCase, answer) {
   return isDeepStrictEqual(family === 'tokens' ? pick(value, wanted) : value, wanted)
     ? undefined
     : `expected ${JSON.stringify(wanted)}, got ${JSON.stringify(value)}`
-}
-
-/**
- * Why a failures case whose tools were given and wrote `secrets` fails: its report repeats one, or isn't a failure with
- * the exit status expected. What the SDK says instead is its own.
- */
-function keptSecrets(testCase, answer) {
-  // A tool that never ran (no sh, a driver that raised another error) would leave nothing to keep out.
-  const unrun = testCase.tools.filter(tool => !existsSync(tool.ran))
-  if (unrun.length > 0) return `the case's tools didn't all run: ${unrun.map(tool => tool.command?.[0] ?? tool.shell).join(', ')}`
-  const written = JSON.stringify(answer.value)
-  const repeated = testCase.secrets.filter(secret => written.includes(secret))
-  if (repeated.length > 0) return `the report repeats ${repeated.join(', ')}: ${written}`
-  const {exit, report} = answer.value ?? {}
-  // A report the runner would refuse (no protocol version, an empty summary) keeps nothing out of anything.
-  const summary = report?.failure?.summary
-  const readable = report?.protocolVersion === testCase.stdin.protocolVersion && typeof summary === 'string' && summary.trim() !== ''
-  return exit === testCase.expected.exit && readable
-    ? undefined
-    : `expected a failure report with protocol version ${testCase.stdin.protocolVersion} and a summary, and exit status ${testCase.expected.exit}, got ${written}`
 }
 
 /** What a successful answer's value must be. */

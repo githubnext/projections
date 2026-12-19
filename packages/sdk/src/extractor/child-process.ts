@@ -1,21 +1,7 @@
-// A failed child process, as a failure's summary says it (failure.ts): its program and how it ended, and every line of
-// what it was given or wrote, which no summary repeats (docs/contracts/extractors.md#failures-and-warnings).
-import {COMMAND_FAILED, ENV_ASSIGNMENT, MAX_FAILURE_ERRORS, PLAIN_ASSIGNMENT, PLAIN_PROGRAM, SHELL_BLANKS} from './constants.ts'
-import {errorMessage, isError} from './errors.ts'
-
-/**
- * The program a command line runs: its first word past any plain `NAME=value` it sets first (`PLAIN_ASSIGNMENT`), and
- * only a plain name or path (`PLAIN_PROGRAM`), since shell syntax around it can hold a token. Undefined when that can't
- * be told safely.
- */
-function programOf(commandLine: string): string | undefined {
-  for (const word of commandLine.split(SHELL_BLANKS).filter(each => each.length > 0)) {
-    if (!ENV_ASSIGNMENT.test(word)) return PLAIN_PROGRAM.test(word) ? word : undefined
-    // A quoted or escaped value can run on past this word, so the words after it can't be told from it.
-    if (!PLAIN_ASSIGNMENT.test(word)) return undefined
-  }
-  return undefined
-}
+// A failed child process, as a failure's summary says it (failure.ts): how it ended, and nothing it was given or wrote
+// (docs/contracts/extractors.md#failures-and-warnings).
+import {A_COMMAND, MAX_FAILURE_ERRORS} from './constants.ts'
+import {isError} from './errors.ts'
 
 /** What reading a property gives when its getter throws. */
 const UNREADABLE = Symbol('unreadable')
@@ -48,50 +34,27 @@ function errorLike(value: unknown): boolean | typeof UNREADABLE {
 }
 
 /**
- * What a child process that failed (`execFileSync`, `execSync`, `spawnSync`'s or `execFile`'s error) says: its program
- * and how it ended, as the Rust SDK's `Failure` says, never its command line or what it wrote. Those can hold a token,
- * and the summary is shared beyond the run's log, which keeps the whole error. One whose shape can't be read whole is
- * taken for one, and says what can be read of it. Undefined for any other value.
+ * What a child process that failed (`execFileSync`, `execSync`, `spawnSync`'s or `execFile`'s error) says: how it ended,
+ * never its program, its command line or what it wrote. Those can hold a token, and the summary is shared beyond the
+ * run's log, which keeps the whole error. Its program isn't named either: Node's error doesn't say whether a shell ran
+ * the command, so its command line can't be told from an argument list, and Projections never parses one
+ * (.decisions/0031-no-shell-string-parsing.md). One whose shape can't be read whole is taken for a failed child process.
+ * Undefined for any other value.
  */
 export function toolFailure(thrown: unknown): string | undefined {
   if (errorLike(thrown) !== true || !isError(thrown)) return undefined
-  const failed = thrown
-  const [output, pid, status, cmd, spawnargs, path, code, signal] = [
-    'output',
-    'pid',
-    'status',
-    'cmd',
-    'spawnargs',
-    'path',
-    'code',
-    'signal',
-  ].map(key => property(failed, key))
+  const [output, pid, status, cmd, spawnargs, code, signal] = ['output', 'pid', 'status', 'cmd', 'spawnargs', 'code', 'signal'].map(key =>
+    property(thrown, key),
+  )
   const [outputs, argv] = [output, spawnargs].map(list)
   const unreadable = [output, pid, status, cmd, spawnargs, outputs, argv].includes(UNREADABLE)
   // A synchronous call's error has the process's output and ID; an asynchronous one's has its command line.
   const synchronous = outputs === true && pid !== undefined && status !== undefined
   if (!unreadable && !synchronous && typeof cmd !== 'string' && argv !== true) return undefined
-  const named = programNamed(failed, path, cmd) ?? 'A command'
   const ended = typeof status === 'number' ? status : code
-  if (typeof ended === 'number') return `${named} exited with exit code ${ended}`
-  if (typeof signal === 'string') return `${named} was stopped by ${signal}`
-  return `${named} failed`
-}
-
-/** The program a failed child process ran, as far as its error says it safely. */
-function programNamed(failed: Error, path: unknown, cmd: unknown): string | undefined {
-  try {
-    const message = errorMessage(failed)
-    // Not spawnargs: a spawn's error holds its arguments there, not its program.
-    const programs = [path].map(program => (typeof program === 'string' ? program.trim() : undefined))
-    const commandLines = [
-      typeof cmd === 'string' ? cmd : undefined,
-      message.startsWith(COMMAND_FAILED) ? message.slice(COMMAND_FAILED.length).split('\n')[0] : undefined,
-    ].map(commandLine => (commandLine === undefined ? undefined : programOf(commandLine)))
-    return [...programs, ...commandLines].find(name => name !== undefined && name.length > 0)
-  } catch {
-    return undefined
-  }
+  if (typeof ended === 'number') return `${A_COMMAND} exited with exit code ${ended}`
+  if (typeof signal === 'string') return `${A_COMMAND} was stopped by ${signal}`
+  return `${A_COMMAND} failed`
 }
 
 /**

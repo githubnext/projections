@@ -231,20 +231,8 @@ const MILLI_PER_TOKEN = 1e3
  * one as an escape the runner's reader refuses.
  */
 const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
-/** What separates a shell command line's words: only these blanks, not JavaScript's `\s`, which takes U+00A0 too. */
-const SHELL_BLANKS = /[ \t\n]+/u
-/** A shell command line's leading `NAME=value`, which sets the program's environment, perhaps with a token. */
-const ENV_ASSIGNMENT = /^[A-Za-z_]\w*=/u
-/**
- * A `NAME=value` that is one shell word as written: its value has no quotes, escapes, expansions or operators, which
- * could make it run on past the next white space.
- */
-const PLAIN_ASSIGNMENT = /^[A-Za-z_]\w*=[^\s'"\\\x60$(){};&|<>]*$/u
-/**
- * A command line's word that can only be a program's name or path. Any other (`(TOKEN=…`, `{`, `$(…)`) is shell syntax
- * whose words can hold a token, so the command isn't named.
- */
-const PLAIN_PROGRAM = /^[\w./\\:+-]+$/u
+/** What a failure's summary calls a failed child process: Projections names a program only from its own tool runner. */
+const A_COMMAND = 'A command'
 /** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
 const MAX_SUMMARY_CHARS = 1e3
 /**
@@ -266,17 +254,6 @@ function errorMessage(error) {
   }
 }
 // src/extractor/child-process.ts
-/**
- * The program a command line runs: its first word past any plain `NAME=value` it sets first (`PLAIN_ASSIGNMENT`), and
- * only a plain name or path (`PLAIN_PROGRAM`), since shell syntax around it can hold a token. Undefined when that can't
- * be told safely.
- */
-function programOf(commandLine) {
-  for (const word of commandLine.split(SHELL_BLANKS).filter(each => each.length > 0)) {
-    if (!ENV_ASSIGNMENT.test(word)) return PLAIN_PROGRAM.test(word) ? word : void 0
-    if (!PLAIN_ASSIGNMENT.test(word)) return void 0
-  }
-}
 /** What reading a property gives when its getter throws. */
 const UNREADABLE = Symbol('unreadable')
 /** `value`'s property `key`, or `UNREADABLE` when reading it throws. */
@@ -304,24 +281,18 @@ function errorLike(value) {
   }
 }
 /**
- * What a child process that failed (`execFileSync`, `execSync`, `spawnSync`'s or `execFile`'s error) says: its program
- * and how it ended, as the Rust SDK's `Failure` says, never its command line or what it wrote. Those can hold a token,
- * and the summary is shared beyond the run's log, which keeps the whole error. One whose shape can't be read whole is
- * taken for one, and says what can be read of it. Undefined for any other value.
+ * What a child process that failed (`execFileSync`, `execSync`, `spawnSync`'s or `execFile`'s error) says: how it ended,
+ * never its program, its command line or what it wrote. Those can hold a token, and the summary is shared beyond the
+ * run's log, which keeps the whole error. Its program isn't named either: Node's error doesn't say whether a shell ran
+ * the command, so its command line can't be told from an argument list, and Projections never parses one
+ * (.decisions/0031-no-shell-string-parsing.md). One whose shape can't be read whole is taken for a failed child process.
+ * Undefined for any other value.
  */
 function toolFailure(thrown) {
   if (errorLike(thrown) !== true || !isError(thrown)) return void 0
-  const failed = thrown
-  const [output, pid, status, cmd, spawnargs, path, code, signal] = [
-    'output',
-    'pid',
-    'status',
-    'cmd',
-    'spawnargs',
-    'path',
-    'code',
-    'signal',
-  ].map(key => property(failed, key))
+  const [output, pid, status, cmd, spawnargs, code, signal] = ['output', 'pid', 'status', 'cmd', 'spawnargs', 'code', 'signal'].map(key =>
+    property(thrown, key),
+  )
   const [outputs, argv] = [output, spawnargs].map(list)
   if (
     ![output, pid, status, cmd, spawnargs, outputs, argv].includes(UNREADABLE) &&
@@ -330,25 +301,10 @@ function toolFailure(thrown) {
     argv !== true
   )
     return void 0
-  const named = programNamed(failed, path, cmd) ?? 'A command'
   const ended = typeof status === 'number' ? status : code
-  if (typeof ended === 'number') return `${named} exited with exit code ${ended}`
-  if (typeof signal === 'string') return `${named} was stopped by ${signal}`
-  return `${named} failed`
-}
-/** The program a failed child process ran, as far as its error says it safely. */
-function programNamed(failed, path, cmd) {
-  try {
-    const message = errorMessage(failed)
-    const programs = [path].map(program => (typeof program === 'string' ? program.trim() : void 0))
-    const commandLines = [
-      typeof cmd === 'string' ? cmd : void 0,
-      message.startsWith('Command failed: ') ? message.slice(16).split('\n')[0] : void 0,
-    ].map(commandLine => (commandLine === void 0 ? void 0 : programOf(commandLine)))
-    return [...programs, ...commandLines].find(name => name !== void 0 && name.length > 0)
-  } catch {
-    return
-  }
+  if (typeof ended === 'number') return `${A_COMMAND} exited with exit code ${ended}`
+  if (typeof signal === 'string') return `${A_COMMAND} was stopped by ${signal}`
+  return `${A_COMMAND} failed`
 }
 /**
  * The first failed child process `error` holds, through causes (an array of them too) and an `AggregateError`'s errors, and whether the search

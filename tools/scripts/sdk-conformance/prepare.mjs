@@ -46,6 +46,9 @@ function preparedProtocol(testCase) {
   return {testCase: {...testCase, stdin, ...expected}, cleanup}
 }
 
+/** What a case's tool leaves beside it when it runs: its program's path with this after it. */
+export const RAN_SUFFIX = '.ran'
+
 /** `text` as one word `sh` reads as it is. */
 const quoted = text => `'${text.replaceAll("'", "'\\''")}'`
 
@@ -56,7 +59,7 @@ const quoted = text => `'${text.replaceAll("'", "'\\''")}'`
 function writtenTools(tools, directory) {
   return tools.map((tool, index) => {
     const program = join(directory, `tool-${index}`)
-    const ran = `${program}.ran`
+    const ran = `${program}${RAN_SUFFIX}`
     writeFileSync(program, `#!/bin/sh\n: > ${quoted(ran)}\nprintf '%s\\n' ${quoted(tool.writes)} >&2\nexit ${tool.exit}\n`)
     chmodSync(program, 0o755)
     const fill = text => text.replaceAll('{tool}', program)

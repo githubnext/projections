@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {execFileSync} from 'node:child_process'
+import {execFileSync, spawnSync} from 'node:child_process'
 import fs from 'node:fs'
 import {mkdtemp, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
@@ -186,6 +186,57 @@ test('every copy of the SDK knows stdout holds its one document', async () => {
   }
   call(copy, 'wroteExtraction')
   assert.equal(call(other, 'stdoutTaken'), true)
+})
+
+/** Runs `lines` as a module beside the SDK's sources, and what it did: its exit status, stdout and stderr. */
+function ranModule(lines: string[]): {status: number | null; stdout: string; stderr: string} {
+  const child = spawnSync(process.execPath, ['--input-type=module', '-e', lines.join('\n')], {encoding: 'utf8', timeout: 5000})
+  return {status: child.status, stdout: child.stdout, stderr: child.stderr}
+}
+
+const source = (file: string, copy = ''): string => JSON.stringify(`${new URL(`../src/extractor/${file}`, import.meta.url).href}${copy}`)
+
+test('a second extraction from another copy of the SDK is refused, not dropped', () => {
+  const outcome = ranModule([
+    `const first = await import(${source('result.ts', '?first')})`,
+    `const second = await import(${source('result.ts', '?second')})`,
+    `first.result()`,
+    `second.result({entities: [{id: 'a', kind: 'k', label: 'A'}]})`,
+  ])
+  assert.equal(outcome.status, 1, outcome.stderr)
+})
+
+test('an exit listener that throws still lets a failed extractor exit', () => {
+  const outcome = ranModule([
+    `import {reportFailures} from ${source('report.ts')}`,
+    `reportFailures()`,
+    `setInterval(() => {}, 1000)`,
+    `process.on('exit', () => { throw new Error('listener') })`,
+    `setTimeout(() => { throw new Error('boom') })`,
+  ])
+  assert.equal(outcome.status, 1, outcome.stderr)
+})
+
+test("one copy's choice to share messages is every copy's", () => {
+  const outcome = ranModule([
+    `const installed = await import(${source('failure.ts', '?installed')})`,
+    `const {reportFailures} = await import(${source('report.ts')})`,
+    `installed.setSummaries('messages')`,
+    `reportFailures()`,
+    `setTimeout(() => { throw new Error('author-approved reason') })`,
+  ])
+  assert.ok(outcome.stdout.includes('"summary":"author-approved reason"'), outcome.stdout)
+})
+
+test("an error's own inspector can't take its diagnosis out of the log", () => {
+  const outcome = ranModule([
+    `import {reportFailures} from ${source('report.ts')}`,
+    `reportFailures()`,
+    `const error = new Error('root-diagnosis')`,
+    `error[Symbol.for('nodejs.util.inspect.custom')] = () => { throw new Error('no') }`,
+    `setTimeout(() => { throw error })`,
+  ])
+  assert.ok(outcome.stderr.includes('root-diagnosis'), outcome.stderr)
 })
 
 test('anything thrown but an error says only the shared words', () => {

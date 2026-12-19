@@ -147,8 +147,11 @@ function keyedRuns(runs: readonly Gathered[]): ProseRun[] {
 
 /** One piece of a passage diffed piece by piece (`proseDiffPieces`): its two wordings, and whether it changed. */
 export interface ProsePiece {
+  /** The piece as Before words it, its spaces included. */
   before: string
+  /** The piece as After words it, its spaces included. */
   after: string
+  /** Whether the piece changed: an unchanged one is drawn as it is, whatever spaces its two sides differ by. */
   changed: boolean
 }
 

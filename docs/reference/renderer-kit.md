@@ -4895,9 +4895,9 @@ One piece of a passage diffed piece by piece (`proseDiffPieces`): its two wordin
 
 | Member | Signature | Description |
 |---|---|---|
-| `after` | `after: string` |  |
-| `before` | `before: string` |  |
-| `changed` | `changed: boolean` |  |
+| `after` | `after: string` | The piece as After words it, its spaces included. |
+| `before` | `before: string` | The piece as Before words it, its spaces included. |
+| `changed` | `changed: boolean` | Whether the piece changed: an unchanged one is drawn as it is, whatever spaces its two sides differ by. |
 
 ### `ProseRun`
 

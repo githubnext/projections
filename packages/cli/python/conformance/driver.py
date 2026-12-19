@@ -12,6 +12,8 @@ import subprocess
 import sys
 
 CASE = "PROJECTIONS_CONFORMANCE_CASE"
+# How many characters of what a failed tool wrote, as Python holds it, a failures case's `quote` keeps.
+_QUOTED_CHARS = 60
 
 
 def _snake(name):
@@ -127,12 +129,15 @@ def _wrapped(case):
     for wrap in case.get("wrap", []):
         if "aggregate" in wrap:
             group = getattr(builtins, "ExceptionGroup", _Group)
-            error = group("Several tools failed", [Exception() for _ in range(wrap["aggregate"]["padding"])] + errors)
+            held = [Exception() for _ in range(wrap["aggregate"]["padding"])] + errors
+            error = group("\n".join(str(each) for each in held), held)
             continue
         if "stage" in wrap:
             raise AssertionError("the Python SDK has no pipeline")
-        words = wrap.get("cause") or wrap.get("repeat") or wrap.get("embed")
-        message = {"cause": words, "repeat": f"{words}: {error}", "embed": f"{words} ({error})"}[next(iter(wrap))]
+        words = wrap.get("cause") or wrap.get("repeat") or wrap.get("embed") or wrap.get("quote")
+        quoted = str(getattr(error, "stderr", ""))[:_QUOTED_CHARS]
+        kinds = {"cause": words, "repeat": f"{words}: {error}", "embed": f"{words} ({error})", "quote": f"{words}: {quoted}"}
+        message = kinds[next(iter(wrap))]
         raised = RuntimeError(message)
         raised.__cause__ = error
         error = raised

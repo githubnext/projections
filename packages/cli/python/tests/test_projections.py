@@ -220,6 +220,37 @@ class FailureTest(unittest.TestCase):
         self.assertEqual(run.returncode, 1, run.stderr.decode())
         self.assertEqual(json.loads(run.stdout)["failure"]["summary"], "division by zero")
 
+    def test_a_worker_failure_ends_the_extractor_even_when_flushing_stderr_is_interrupted(self):
+        script = (
+            "import sys, threading; sys.path.insert(0, sys.argv[1]); import projections\n"
+            "class Interrupted:\n"
+            "    def write(self, text): return len(text)\n"
+            "    def flush(self): raise KeyboardInterrupt\n"
+            "projections.read_request()\n"
+            "sys.stderr = Interrupted()\n"
+            "worker = threading.Thread(target=lambda: 1 / 0); worker.start(); worker.join()\n"
+            "projections.result()\n"
+        )
+        module = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        run = subprocess.run(
+            [sys.executable, "-c", script, module], input=json.dumps(REQUEST).encode(), capture_output=True, check=False
+        )
+        self.assertEqual(run.returncode, 1, run.stderr.decode())
+
+    def test_an_exception_whose_text_or_cause_is_interrupted_still_has_a_summary(self):
+        class Unsayable(Exception):
+            def __str__(self):
+                raise KeyboardInterrupt
+
+        class Unchained(Exception):
+            @property
+            def __cause__(self):
+                raise SystemExit(2)
+
+        summary = projections._report._failure_summary
+        self.assertEqual(summary(Unsayable()), "The extractor failed")
+        self.assertEqual(summary(Unchained("Cannot read the schema")), "Cannot read the schema")
+
     def test_fail_in_a_worker_thread_ends_the_extractor_with_status_1(self):
         script = (
             "import sys, threading; sys.path.insert(0, sys.argv[1]); import projections\n"
@@ -289,7 +320,8 @@ class FailureTest(unittest.TestCase):
                 raise RuntimeError("Cannot read the schema") from failed
             except RuntimeError as error:
                 summary = projections._report._failure_summary(error)
-        self.assertEqual(summary, f"Cannot read the schema: {sys.executable} exited with exit code 3")
+        # Any other message could repeat what it was given or wrote: an exception holding it says only how it ended.
+        self.assertEqual(summary, f"{sys.executable} exited with exit code 3")
         timed_out = subprocess.TimeoutExpired("curl -H 'Authorization: Bearer s3cr3t' https://example.test", 5)
         self.assertEqual(projections._report._failure_summary(timed_out), "curl timed out")
 
@@ -303,7 +335,7 @@ class FailureTest(unittest.TestCase):
         except RuntimeError as error:
             summary = projections._report._failure_summary(error)
         self.assertNotIn("s3cr3t", summary)
-        self.assertEqual(summary, "The extractor failed")
+        self.assertEqual(summary, "git exited with exit code 1")
 
     def test_a_failed_shell_command_is_named_by_its_program_not_the_variables_it_sets(self):
         summary = projections._report._failure_summary
@@ -311,9 +343,9 @@ class FailureTest(unittest.TestCase):
             summary(subprocess.CalledProcessError(2, "TOKEN=s3cr3t GIT_ASKPASS=x git fetch")), "git exited with exit code 2"
         )
         self.assertEqual(summary(subprocess.CalledProcessError(-9, b"TOKEN=s3cr3t make")), "make was stopped by signal 9")
-        self.assertEqual(
-            summary(subprocess.CalledProcessError(1, "PASSWORD='first s3cr3t last' false")), "false exited with exit code 1"
-        )
+        # A quoted value or one with shell syntax could run on past its word: the program can't be told safely.
+        for runs_on in ("PASSWORD='first s3cr3t last' false", "TOKEN=setup;false s3cr3t"):
+            self.assertEqual(summary(subprocess.CalledProcessError(1, runs_on)), "A command exited with exit code 1")
         self.assertEqual(summary(subprocess.CalledProcessError(1, "TOKEN=s3cr3t")), "A command exited with exit code 1")
         self.assertEqual(summary(subprocess.CalledProcessError(1, "unbalanced 'quote")), "A command exited with exit code 1")
         for grouped in ("(TOKEN=s3cr3t false)", "{ TOKEN=s3cr3t; false; }", "$(echo s3cr3t)", "TOKEN=x (s3cr3t)"):

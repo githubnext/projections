@@ -15,19 +15,27 @@ _MAX_FAILURE_ERRORS = 256
 _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 # A shell command's word that can only be a program's name or path. Any other (`(TOKEN=…`, `{`, `$(…)`) is shell syntax
 # whose words can hold a token, so the command isn't named.
+# A `NAME=value` that is one shell word as written: its value has no white space, quotes, escapes, expansions or
+# operators, which could make it run on past the next word (after `shlex`, a quoted value holds the white space).
+_PLAIN_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=[^\s'\"\\`$(){};&|<>]*")
 _PROGRAM = re.compile(r"[\w./\\:+-]+")
 
 
 def _program_of(command):
     """The program a subprocess's command runs, or `None` when that can't be told safely: only a plain name or path
     (`_PROGRAM`) names it, since shell syntax around it can hold a token. An argument list's program is its first
-    element, which with `shell=True` is itself a command line. A command line's is its first word past any `NAME=value`
-    it sets first."""
+    element, which with `shell=True` is itself a command line. A command line's is its first word past any plain
+    `NAME=value` it sets first (`_PLAIN_ASSIGNMENT`): a value with shell syntax can run on past its word."""
     if isinstance(command, os.PathLike):
         program = os.fsdecode(command)
     elif isinstance(command, (str, bytes)):
-        words = [word for word in shlex.split(os.fsdecode(command)) if not _ASSIGNMENT.match(word)]
-        program = words[0] if words else None
+        program = None
+        for word in shlex.split(os.fsdecode(command)):
+            if not _ASSIGNMENT.match(word):
+                program = word
+                break
+            if not _PLAIN_ASSIGNMENT.fullmatch(word):
+                break
     else:
         first = next(iter(command or []), None)
         program = os.fsdecode(first) if isinstance(first, (str, bytes, os.PathLike)) else None
@@ -42,7 +50,7 @@ def _tool_failure(error):
         return None
     try:
         program = _program_of(getattr(error, "cmd", None))
-    except Exception:  # noqa: BLE001 - a command that can't be read is named as any command
+    except BaseException:  # noqa: BLE001 - a command that can't be read is named as any command
         program = None
     program = program or "A command"
     if isinstance(error, subprocess.TimeoutExpired):
@@ -55,34 +63,19 @@ def _tool_failure(error):
     return f"{program} failed"
 
 
-def _texts_of(value):
-    """`value`, a subprocess's command or output, as text: a string, bytes decoded, a path, or a list's items each."""
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, (bytes, bytearray)):
-        return [bytes(value).decode("utf-8", "replace")]
-    if isinstance(value, os.PathLike):
-        return [os.fsdecode(value)]
-    if isinstance(value, (list, tuple)):
-        return [text for item in value for text in _texts_of(item)]
-    return []
-
-
 def _held_by(error):
     """The exceptions `error` holds: an exception group's, then its cause and its context; none when they can't be
     read, which nothing can find behind."""
     try:
         held = list(error.exceptions) if isinstance(getattr(error, "exceptions", None), tuple) else []
         return [*held, error.__cause__, error.__context__]
-    except Exception:  # noqa: BLE001 - nothing can be found behind what can't be read
+    except BaseException:  # noqa: BLE001 - nothing can be found behind what can't be read
         return []
 
 
-def _tool_lines(error):
-    """Each line, stripped and not empty, of what a failed subprocess `error` holds was given or wrote (its message,
-    command and output), through causes, contexts and an exception group's; and whether every one found was read whole,
-    within `_MAX_FAILURE_ERRORS` exceptions."""
-    lines = set()
+def _held_tool(error):
+    """The first failed subprocess `error` holds, through causes, contexts and an exception group's members, and whether
+    the search finished within `_MAX_FAILURE_ERRORS` exceptions: past that, one may be held unseen."""
     seen = set()
     pending = [error]
     while pending:
@@ -91,14 +84,8 @@ def _tool_lines(error):
             continue
         seen.add(id(at))
         if len(seen) > _MAX_FAILURE_ERRORS:
-            return lines, False
+            return None, False
         if isinstance(at, subprocess.SubprocessError):
-            try:
-                texts = [_message_of(at)]
-                for name in ("cmd", "output", "stdout", "stderr"):
-                    texts.extend(_texts_of(getattr(at, name, None)))
-            except Exception:  # noqa: BLE001 - a failed subprocess that can't be read whole leaves nothing safe to say
-                return lines, False
-            lines.update(line.strip() for text in texts for line in text.split("\n") if line.strip())
+            return at, True
         pending.extend(_held_by(at))
-    return lines, True
+    return None, True

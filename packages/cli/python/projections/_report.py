@@ -11,7 +11,7 @@ from collections.abc import Mapping
 
 from ._contract import MAX_WARNINGS, PROTOCOL_VERSION
 from ._errors import _message_of
-from ._failed_tools import _tool_failure, _tool_lines
+from ._failed_tools import _held_tool, _tool_failure
 from ._messages import _described, _quoted, _say
 
 _warnings = []
@@ -126,28 +126,24 @@ def _own_words(message, cause):
 def _failure_summary(error):
     """A failure's summary: the exception's message, then each of its causes' (`raise … from …`), outermost first and
     joined with `: `, as the Rust SDK joins an error's chain, cut as `_bounded` cuts it; the shared words when they say
-    nothing. A failed subprocess says only its program and how it ended (`_tool_failure`), and ends the chain there. So
-    no message that could repeat what it was given or wrote is kept: one that repeats its cause's after `: ` says only
-    its own words, and one holding a line of what a failed subprocess it holds was given or wrote is left out, as is
-    every message when the failed subprocesses can't all be found."""
-    lines, complete = _tool_lines(error)
+    nothing. A message that repeats its cause's after `: ` says only its own words. An exception that holds a failed
+    subprocess, or may (`_held_tool`), says only how it ended (`_tool_failure`): any other message in it could repeat
+    what the subprocess was given or wrote."""
+    tool, complete = _held_tool(error)
+    if tool is not None or not complete:
+        said = None if tool is None else _tool_failure(tool)
+        return _bounded(said) if said else _say("extractor_failed")
     parts = []
     at = error
     for _ in range(_MAX_CAUSES):
         if at is None:
             break
-        tool = _tool_failure(at)
-        if tool is not None:
-            if tool not in parts:
-                parts.append(_message_of(tool))
-            break
         try:
             cause = at.__cause__
-        except Exception:  # noqa: BLE001 - a chain that can't be read ends here
+        except BaseException:  # noqa: BLE001 - a chain that can't be read ends here
             cause = None
         message = _own_words(_message_of(at), cause)
-        safe = complete and not any(line in message for line in lines)
-        if safe and message and message not in parts:
+        if message and message not in parts:
             parts.append(message)
         at = cause
     if not parts:
@@ -223,7 +219,7 @@ def _report_failures():
         # The extractor ends here whatever showing the error did: a hook or stderr that raises can't let it go on.
         try:
             sys.stderr.flush()
-        except Exception:  # noqa: BLE001 - the exit still comes
+        except BaseException:  # noqa: BLE001 - the exit still comes
             pass
         os._exit(status)
 

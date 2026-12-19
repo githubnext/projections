@@ -6,5 +6,5 @@ def _message_of(error):
     (a POSIX file name's undecodable byte) is escape text, since the report must encode as UTF-8."""
     try:
         return str(error).encode("utf-8", "backslashreplace").decode("utf-8").strip()
-    except Exception:  # noqa: BLE001 - any failure to say it leaves the shared words
+    except BaseException:  # noqa: BLE001 - any failure to say it leaves the shared words
         return ""

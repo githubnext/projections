@@ -596,14 +596,26 @@ public sealed class DotnetHelperTests
     public void AHelpersFailureNamesOnlyAnExceptionType(string first, string summary) => Assert.Equal(summary, DotnetOutput.HelperFailed(first));
 
     [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void AHelperWhoseSummaryHasNoLineKeepsItsFailure(string summary)
+    [InlineData("", "")]
+    [InlineData("   ", "")]
+    [InlineData("", "Projections.Dotnet trace:\nSystem.Exception: traced\n   at App.Main()\n")]
+    public void AHelperWhoseSummaryHasNoLineKeepsItsFailure(string summary, string before)
     {
         using var fake = new FakeDotnet("helper-empty");
-        fake.FailedHelper = $"{DotnetOutput.FailureMarker}\n{summary}\n";
+        fake.FailedHelper = $"{before}{DotnetOutput.FailureMarker}\n{summary}\n";
 
         Assert.IsType<ToolFailedException>(Assert.ThrowsAny<Exception>(() => fake.Collect(Api)));
+    }
+
+    [Fact]
+    public void AHelperWhoseSummaryLineIsCutToBlanksKeepsAllItSaid()
+    {
+        using var fake = new FakeDotnet("helper-blanks");
+        fake.FailedHelper = $"{DotnetOutput.FailureMarker}\n{Repeat(" ", DotnetOutput.Line + 1)}System.Exception: original error\n";
+
+        var error = Assert.IsType<ToolFailedException>(Assert.ThrowsAny<Exception>(() => fake.Collect(Api)));
+
+        Assert.Contains("original error", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

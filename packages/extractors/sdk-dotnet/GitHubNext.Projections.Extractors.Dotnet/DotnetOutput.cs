@@ -64,15 +64,16 @@ internal static class DotnetOutput
     /// </summary>
     internal static Exception HelperFailure(Exception error, TextWriter diagnostics)
     {
-        var shown = Chains.Failure(error) is { } failure ? SummaryFirst(StderrOf(failure)) : null;
-        var first = shown is null ? null : Text.Lines(shown).FirstOrDefault(line => line.Trim().Length > 0);
-        var said = Redacted(HelperSummaryFirst(error));
+        // The first line of the summary itself, as it is shown: a trace without a summary has no exception to report.
+        var first = Chains.Failure(error) is { } failure && Sections(StderrOf(failure)) is { } sections
+            ? Written(sections.Summary).Select(Shown).FirstOrDefault(line => line.Trim().Length > 0)
+            : null;
         if (first is null)
         {
-            return said;
+            return Redacted(error);
         }
 
-        DotnetHelper.Diagnose(diagnostics, said.Message);
+        DotnetHelper.Diagnose(diagnostics, Redacted(HelperSummaryFirst(error)).Message);
         return Extractor.Extractor.Fail(HelperFailed(first), new Diagnostic { Message = first });
     }
 
@@ -122,20 +123,11 @@ internal static class DotnetOutput
     /// </summary>
     internal static string? SummaryFirst(string stderr)
     {
-        // Each marker is a line of its own: one quoted inside a message is the message's.
-        stderr = "\n" + stderr.Replace("\r\n", "\n", StringComparison.Ordinal);
-        var failureLine = $"\n{FailureMarker}\n";
-        var marker = stderr.LastIndexOf(failureLine, StringComparison.Ordinal);
-        if (marker < 0)
+        if (Sections(stderr) is not var (application, trace, summary))
         {
             return null;
         }
 
-        var before = stderr[..marker];
-        var summary = stderr[(marker + failureLine.Length)..];
-        var traceLine = $"\n{TraceMarker}\n";
-        var traced = before.LastIndexOf(traceLine, StringComparison.Ordinal);
-        var (application, trace) = traced < 0 ? ("", before) : (before[..traced], before[(traced + traceLine.Length)..]);
         var lines = Written(summary).Concat(Written(trace)).ToList();
         var summarized = Written(summary).Count();
         var text = new StringBuilder();
@@ -143,7 +135,7 @@ internal static class DotnetOutput
         var shown = 0;
         for (var index = 0; index < lines.Count; index++)
         {
-            var line = Text.Cut(WithoutCredentials(lines[index].TrimEnd()), Line);
+            var line = Shown(lines[index]);
             var bytes = Text.Bytes(line);
             // The summary is kept whole within the budget; the trace only while room is left for the count.
             var room = index < summarized ? Budget : Budget - 100;
@@ -384,6 +376,32 @@ internal static class DotnetOutput
 
     /// <summary>What the failed tool wrote to stderr, as the tool runner keeps its end: from the start of a line.</summary>
     internal static string StderrOf(ToolFailedException failure) => Text.Decoded(failure.Stderr);
+
+    /// <summary>
+    /// What the helper wrote before its trace, its trace, and its failure's summary, in <paramref name="stderr" />;
+    /// <see langword="null" /> when it wrote no summary.
+    /// </summary>
+    private static (string Application, string Trace, string Summary)? Sections(string stderr)
+    {
+        // Each marker is a line of its own: one quoted inside a message is the message's.
+        stderr = "\n" + stderr.Replace("\r\n", "\n", StringComparison.Ordinal);
+        var failureLine = $"\n{FailureMarker}\n";
+        var marker = stderr.LastIndexOf(failureLine, StringComparison.Ordinal);
+        if (marker < 0)
+        {
+            return null;
+        }
+
+        var before = stderr[..marker];
+        var summary = stderr[(marker + failureLine.Length)..];
+        var traceLine = $"\n{TraceMarker}\n";
+        var traced = before.LastIndexOf(traceLine, StringComparison.Ordinal);
+        var (application, trace) = traced < 0 ? ("", before) : (before[..traced], before[(traced + traceLine.Length)..]);
+        return (application, trace, summary);
+    }
+
+    /// <summary>A line of the helper's failure as it is shown: without credentials, and cut to <see cref="Line" />.</summary>
+    private static string Shown(string line) => Text.Cut(WithoutCredentials(line.TrimEnd()), Line);
 
     /// <summary>The lines of <paramref name="text" /> that aren't blank.</summary>
     private static IEnumerable<string> Written(string text) => Text.Lines(text).Where(line => line.Trim().Length > 0);

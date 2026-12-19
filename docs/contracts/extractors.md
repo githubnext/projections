@@ -527,6 +527,10 @@ the families of the tiers the SDK declares, and compares the answers with what
 each case expects. Before it runs a `protocol` case, it writes the case's files
 to a fresh directory, which then replaces the root the request names.
 
+An explicit `--filter` selects cases by a substring of their ID. At least one
+case must match across the selected SDKs after accounting for tiers and gaps. An
+individual SDK may run zero cases if another SDK matches.
+
 A case an SDK doesn't run is a gap, declared with its reason in
 [`gaps.json`](../../packages/schemas/fixtures/sdk/gaps.json): a value its types
 rule out (Go's `Extraction.Entities` is a slice), or behavior it leaves to the

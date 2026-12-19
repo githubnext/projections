@@ -1896,7 +1896,14 @@ test('end to end: compare joins a pull request run with its base run and draws w
     // Chrome won't start as root with its sandbox: only a container running these tests as root turns it off.
     ...(process.getuid?.() === 0 ? {PROJECTIONS_BROWSER_NO_SANDBOX: '1'} : {}),
   }
-  const rendered = await script('pull-request/render.mjs', {...environment, INPUT_HTML: 'true', INPUT_APNG: 'true'})
+  // Two frames a second, not the CLI's twelve: a real animated PNG of the playback, without recording every frame (the CLI's
+  // own suites record at its default rate).
+  const rendered = await script('pull-request/render.mjs', {
+    ...environment,
+    INPUT_HTML: 'true',
+    INPUT_APNG: 'true',
+    PROJECTIONS_TEST_APNG_FPS: '2',
+  })
   assert.equal(rendered.status, 0, rendered.stderr + rendered.stdout)
   assert.doesNotMatch(rendered.stdout, /^projections .*(?:--trust|--browser-no-sandbox)/mu)
   const index = JSON.parse(readFileSync(path.join(rendered.outputs.directory, comparisonIndex), 'utf8'))

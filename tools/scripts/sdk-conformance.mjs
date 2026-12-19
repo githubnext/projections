@@ -181,7 +181,8 @@ function runSdk(sdk, selected) {
   const places = {out, cargoTarget: () => (target ??= cargoTargetDirectory(root)), python: () => (launcher ??= python())}
   const failures = []
   let ran = 0
-  let unrun = 0
+  const runnable = selected.cases.filter(({given}) => !unrunnable(given))
+  const unrun = selected.cases.length - runnable.length
   try {
     if (sdk.driver.build) {
       const build = command(sdk.driver.build, places)
@@ -191,8 +192,6 @@ function runSdk(sdk, selected) {
       }
     }
     const run = command(sdk.driver.run, places)
-    const runnable = selected.cases.filter(({given}) => !unrunnable(given))
-    unrun = selected.cases.length - runnable.length
     for (const {family, given} of runnable) {
       const {testCase, cleanup} = prepared(family.name, given)
       try {

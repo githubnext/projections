@@ -125,6 +125,17 @@ impl Dialect {
         }
     }
 
+    /// Its name in a sentence: `PostgreSQL`, `MySQL`, `SQLite`, `SQL Server` or `Oracle`.
+    pub fn title(self) -> &'static str {
+        match self {
+            Dialect::Postgres => "PostgreSQL",
+            Dialect::Mysql => "MySQL",
+            Dialect::Sqlite => "SQLite",
+            Dialect::MsSql => "SQL Server",
+            Dialect::Oracle => "Oracle",
+        }
+    }
+
     /// The dialect a name means, with the common aliases: `postgres`, `pg`, `mariadb`, `sqlite3`, `mssql`, `tsql`.
     pub fn named(name: &str) -> Option<Self> {
         match name.to_ascii_lowercase().as_str() {

@@ -10,3 +10,6 @@ pub const MAX_DIAGNOSTICS: usize = 20;
 /// How many characters of a statement not read are listed: its kind and the start of its text say which it is, and a
 /// minified file's one line can hold thousands of statements.
 pub const MAX_PREVIEW_CHARS: usize = 160;
+
+/// How many columns of an unknown type [`crate::Database`] lists in `metadata.unknownTypes`; the rest are counted.
+pub const MAX_LISTED_UNKNOWN_TYPES: usize = 500;

@@ -72,6 +72,13 @@ fn every_fixture_and_input_writes_its_golden_output() {
     check("library-v2", &fixtures.join("library/v2"), json!({}));
     check("warehouse", &fixtures.join("warehouse"), json!({}));
     check("renames", &fixtures.join("renames"), json!({}));
+    // A misspelt ADD COLUMN and type, reported as columns of unknown types; then those the database has named.
+    check("orders", &fixtures.join("orders"), json!({}));
+    check(
+        "orders-types",
+        &fixtures.join("orders"),
+        json!({"types": ["varchr", "public.oops"]}),
+    );
     // Chosen rather than discovered: the dialect, the layout and tables left out.
     check(
         "catalog-inputs",

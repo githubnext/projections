@@ -13,7 +13,10 @@ export async function referenceMs(page: Page): Promise<number> {
   await page.setContent('<!doctype html><html><body style="margin:0;font:13px sans-serif"></body></html>')
   const {ms} = await page.evaluate(
     async ({rounds, cards, cells}) => {
-      const frame = () => new Promise(resolve => requestAnimationFrame(() => resolve(undefined)))
+      const frame = () =>
+        new Promise<void>(resolve => {
+          requestAnimationFrame(() => resolve())
+        })
       const svgNs = 'http://www.w3.org/2000/svg'
       const svg = document.createElementNS(svgNs, 'svg')
       svg.setAttribute('width', '1600')

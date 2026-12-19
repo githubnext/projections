@@ -74,6 +74,8 @@ let inspector: FixturesInspector | undefined
 let scenarios: string | undefined
 /** On CI, this runner's speed against a typical one, which scales CI's budgets. */
 let calibration: Calibration | undefined
+/** The runner's calibration once `beforeAll` has made it: read through this, as each test is declared before it exists. */
+const calibrated = () => calibration
 test.beforeAll(async ({browser}) => {
   if (process.env.CI) {
     const page = await browser.newPage()
@@ -111,7 +113,8 @@ for (const budget of budgets) {
   const nominal = process.env.CI ? budget.ciMs : budget.budgetMs
   test(`${renderer}: a large ${name}: the checks finish within ${nominal / 1000} s`, async ({page}, info) => {
     // CI's budget, at this runner's speed; a workstation's as it is.
-    const limit = calibration ? nominal * calibration.factor : nominal
+    const runner = calibrated()
+    const limit = runner ? nominal * runner.factor : nominal
     test.setTimeout(2 * limit)
     let frames = 0
     page.on('frameattached', () => frames++)
@@ -122,8 +125,8 @@ for (const budget of budgets) {
       .slice(0, 5)
       .map(result => `${result.id} ${seconds(result.durationMs)}`)
       .join(', ')
-    const budgetText = calibration
-      ? `CI's budget of ${seconds(nominal)} at a typical runner's speed, × ${calibration.factor.toFixed(2)} for this runner's`
+    const budgetText = runner
+      ? `CI's budget of ${seconds(nominal)} at a typical runner's speed, × ${runner.factor.toFixed(2)} for this runner's`
       : `${process.env.CI ? 'CI' : 'a workstation'}'s budget`
     const timing = `large ${name}: ${seconds(large.elapsed)} of ${seconds(limit)} (${budgetText}); ${frames} renderer frames; slowest: ${slowest}`
     info.annotations.push({type: 'timing', description: timing})

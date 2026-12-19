@@ -125,7 +125,7 @@ test('an extraction explains what is wrong with its items', () => {
     [() => extraction({relationships: [{id: 'r', kind: 'k', from: 'a'}] as never}), /relationship "r" needs to/u],
     [() => extraction({entities: [entity], relationships: [{...entity, from: 'a', to: 'a'}]}), /Two items/u],
     [() => extraction({schema: 'graph' as never}), /domain schema/u],
-    [() => extraction({colour: 'red'} as never), /no field "colour"/u],
+    [() => void Reflect.apply(extraction, undefined, [{colour: 'red'}]), /no field "colour"/u],
     [() => void Reflect.apply(extraction, undefined, [{protocolVersion: 1}]), /no field "protocolVersion"/u],
   ]
   for (const [call, message] of cases) assert.throws(call, message)
@@ -387,6 +387,12 @@ test('an error that is its own cause keeps its message', () => {
   assert.equal(failureSummary(first), 'Cannot read the schema')
 })
 
+/** What a failed child process wrote to stderr, as its error holds it. */
+const stderrOf = (failed: unknown): string => {
+  const written: unknown = typeof failed === 'object' && failed !== null ? Reflect.get(failed, 'stderr') : undefined
+  return String(written).trim()
+}
+
 test("a stage's failure says only which stage failed, whatever its message says since", async () => {
   let thrown: unknown
   try {
@@ -405,26 +411,30 @@ test("a stage's failure says only which stage failed, whatever its message says 
     .run(new Context([], []))
     .then(
       () => undefined,
-      (error: Error) => error,
+      (error: unknown) => error,
     )
-  assert.ok(failed)
-  failed.message += `: ${String((thrown as {stderr: unknown}).stderr).trim()}`
+  assert.ok(failed instanceof Error)
+  failed.message += `: ${stderrOf(thrown)}`
   assert.equal(failureSummary(failed), `Stage "example/fetch" failed: ${process.execPath} exited with exit code 3`)
   // Another copy of the SDK (an installed library's, beside the CLI's embedded one) knows its words too.
-  const copy = await import(`${new URL('../src/extractor/stage-failure.ts', import.meta.url).href}?copy`)
-  const elsewhere = copy.stageFailure('example/fetch', thrown) as Error
-  elsewhere.message += `: ${String((thrown as {stderr: unknown}).stderr).trim()}`
+  const copy: unknown = await import(`${new URL('../src/extractor/stage-failure.ts', import.meta.url).href}?copy`)
+  const make: unknown = typeof copy === 'object' && copy !== null ? Reflect.get(copy, 'stageFailure') : undefined
+  assert.ok(typeof make === 'function')
+  const elsewhere: unknown = Reflect.apply(make, undefined, ['example/fetch', thrown])
+  assert.ok(elsewhere instanceof Error)
+  elsewhere.message += `: ${stderrOf(thrown)}`
   assert.equal(failureSummary(elsewhere), `Stage "example/fetch" failed: ${process.execPath} exited with exit code 3`)
 })
 
 test('a failed child process whose details or holder cannot be read still keeps what it wrote out', () => {
-  let thrown: Error & {stderr: unknown} = new Error('unset') as Error & {stderr: unknown}
+  let thrown: unknown
   try {
     execFileSync(process.execPath, ['-e', 'console.error("Authorization: Bearer s3cr3t"); process.exit(3)'], {stdio: 'pipe'})
   } catch (error) {
-    thrown = error as typeof thrown
+    thrown = error
   }
-  const said = String(thrown.stderr).trim()
+  assert.ok(thrown instanceof Error)
+  const said = stderrOf(thrown)
   Object.defineProperty(thrown, 'spawnargs', {
     get() {
       throw new Error('unreadable')
@@ -461,12 +471,12 @@ test('a failed child process whose details or holder cannot be read still keeps 
   const endless = new AggregateError([], `Cannot fetch: ${said}`)
   Object.defineProperty(endless.errors, Symbol.iterator, {
     *value() {
-      for (;;) yield new Error('')
+      for (;;) yield new Error('padding')
     },
   })
   assert.equal(failureSummary(endless), 'The extractor failed')
   const many = new AggregateError(
-    Array.from({length: 500_000}, () => new Error('')),
+    Array.from({length: 500_000}, () => new Error('padding')),
     `Cannot fetch: ${said}`,
   )
   assert.equal(failureSummary(many), 'The extractor failed')
@@ -474,8 +484,8 @@ test('a failed child process whose details or holder cannot be read still keeps 
 
 test('a failed shell command is named by its program, never by the variables it sets or the syntax around it', () => {
   // `exec`'s error: its command line as `cmd`.
-  const run = (cmd: string) => Object.assign(new Error(`Command failed: ${cmd}`), {cmd, code: 1, killed: false, signal: null})
-  assert.equal(failureSummary(run('AUTH_TOKEN=s3cr3t GIT_ASKPASS=x git fetch')), 'git exited with exit code 1')
+  const executed = (cmd: string) => Object.assign(new Error(`Command failed: ${cmd}`), {cmd, code: 1, killed: false, signal: null})
+  assert.equal(failureSummary(executed('AUTH_TOKEN=s3cr3t GIT_ASKPASS=x git fetch')), 'git exited with exit code 1')
   for (const unsafe of [
     '(AUTH_TOKEN=s3cr3t false)',
     '{ AUTH_TOKEN=s3cr3t; false; }',
@@ -487,7 +497,7 @@ test('a failed shell command is named by its program, never by the variables it 
     'PASSWORD=$(cat key) s3cr3t',
     'PASSWORD=first\u00a0s3cr3t\u00a0last false',
   ]) {
-    assert.equal(failureSummary(run(unsafe)), 'A command exited with exit code 1')
+    assert.equal(failureSummary(executed(unsafe)), 'A command exited with exit code 1')
   }
   // `execSync`'s error: its command line only in its message.
   const ran = Object.assign(new Error('Command failed: (AUTH_TOKEN=s3cr3t false)\nsome output'), {

@@ -377,6 +377,16 @@ test("a child process's failure says its program and how it ended, not what it w
   assert.equal(failureSummary(new Error('Cannot read the schema', {cause: thrown})), `${process.execPath} exited with exit code 3`)
 })
 
+test('an error that is its own cause keeps its message', () => {
+  const looped = new Error('The schema has no tables')
+  looped.cause = looped
+  assert.equal(failureSummary(looped), 'The schema has no tables')
+  const first = new Error('Cannot read the schema')
+  const second = new Error('Cannot read the schema', {cause: first})
+  first.cause = second
+  assert.equal(failureSummary(first), 'Cannot read the schema')
+})
+
 test("a stage's failure says only which stage failed, whatever its message says since", async () => {
   let thrown: unknown
   try {
@@ -400,6 +410,11 @@ test("a stage's failure says only which stage failed, whatever its message says 
   assert.ok(failed)
   failed.message += `: ${String((thrown as {stderr: unknown}).stderr).trim()}`
   assert.equal(failureSummary(failed), `Stage "example/fetch" failed: ${process.execPath} exited with exit code 3`)
+  // Another copy of the SDK (an installed library's, beside the CLI's embedded one) knows its words too.
+  const copy = await import(`${new URL('../src/extractor/stage-failure.ts', import.meta.url).href}?copy`)
+  const elsewhere = copy.stageFailure('example/fetch', thrown) as Error
+  elsewhere.message += `: ${String((thrown as {stderr: unknown}).stderr).trim()}`
+  assert.equal(failureSummary(elsewhere), `Stage "example/fetch" failed: ${process.execPath} exited with exit code 3`)
 })
 
 test('a failed child process whose details or holder cannot be read still keeps what it wrote out', () => {
@@ -429,6 +444,8 @@ test('a failed child process whose details or holder cannot be read still keeps 
   revoked.revoke()
   const unasked = Object.assign(new Error(`Command failed: git --token=s3cr3t\n${said}`), {output: revoked.proxy, pid: 1, status: 2})
   assert.equal(failureSummary(unasked), 'git exited with exit code 2')
+  // A cause can be an array of errors.
+  assert.equal(failureSummary(new Error(`Cannot fetch: ${said}`, {cause: [thrown]})), `${process.execPath} exited with exit code 3`)
   // Errors that can't be read could hold one: its own words are left out.
   const unread = new AggregateError([], `Cannot fetch: ${said}`)
   Object.defineProperty(unread, 'errors', {

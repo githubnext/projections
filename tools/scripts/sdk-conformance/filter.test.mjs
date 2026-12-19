@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import test from 'node:test'
 import {fileURLToPath} from 'node:url'
-import {filterProblem} from '../sdk-conformance.mjs'
+import {filterProblem, suite} from '../sdk-conformance.mjs'
 
 const script = fileURLToPath(new URL('../sdk-conformance.mjs', import.meta.url))
 const runner = (...argv) => spawnSync(process.execPath, [script, ...argv, '--base', 'HEAD', '--json'], {encoding: 'utf8'})
@@ -22,10 +22,17 @@ test('a filter that selects nothing fails before any driver builds', () => {
   assert.deepEqual(JSON.parse(stdout).results, [])
 })
 
-test('a filter that matches only declared gaps says so', () => {
-  const {status, stdout} = runner('--sdk', 'go', '--family', 'protocol', '--filter', 'items-that-are-a-string')
+test('a filter that matches only declared gaps says so', t => {
+  // Any declared gap whose ID no case the SDK runs also contains.
+  const {gaps} = suite()
+  const [language, declared] = Object.entries(gaps.gaps).find(([, ids]) => Object.keys(ids).length) ?? []
+  if (!language) return t.skip('no SDK declares a gap')
+  const [family, id] = Object.keys(declared)[0].split('/')
+  const {status, stdout} = runner('--sdk', language, '--family', family, '--filter', id)
+  const {problems, results} = JSON.parse(stdout)
+  if (results.length) return t.skip(`${id} is also part of a case ${language} runs`)
   assert.equal(status, 1)
-  assert.match(JSON.parse(stdout).problems[0], /declare as gaps.*protocol\/items-that-are-a-string \(go\)/u)
+  assert.ok(problems[0].includes(`declare as gaps in packages/schemas/fixtures/sdk/gaps.json: ${family}/${id} (${language})`), problems[0])
 })
 
 test('a filter only needs a match across the selection', () => {

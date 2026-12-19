@@ -83,13 +83,14 @@ const MAX_TABLES: usize = 16;
 const LISTED_IMPORTS: usize = 5;
 
 const INPUT_FIELDS: [&str; 5] = ["protocolVersion", "before", "after", "baseline", "options"];
-const COMPARISON_FIELDS: [&str; 7] = [
+const COMPARISON_FIELDS: [&str; 8] = [
     "protocolVersion",
     "changes",
     "steps",
     "order",
     "reverseSteps",
     "variation",
+    "groups",
     "metadata",
 ];
 

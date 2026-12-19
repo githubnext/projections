@@ -1,6 +1,7 @@
 import Type, {type Static, type TSchema} from 'typebox'
 import {
   builtinComparators,
+  environmentVariableName,
   kindColors,
   maxAttributeNameLength,
   maxBuildOutputGlobs,
@@ -464,7 +465,7 @@ export const DefinitionSchema = define(
               description: 'The most entities the extraction may hold: 50,000 by default, at most 250,000.',
             }),
           ),
-          environment: Type.Optional(Type.Array(Type.String({pattern: '^[A-Za-z_][A-Za-z0-9_]*$'}), {uniqueItems: true})),
+          environment: Type.Optional(Type.Array(Type.String({pattern: environmentVariableName}), {uniqueItems: true})),
           network: Type.Optional(Type.Boolean()),
           reproducibility: Type.Optional(ReproducibilityLevel),
           determinism: Type.Optional(DeterminismClass),

@@ -1143,7 +1143,7 @@ same extraction and every row is unchanged.
 | `changeRows` | `changeRows?: ReadonlyMap<string, Array<string>>` | The presented rows of each comparison change with more than one item: a split's further parts and a merge's further sources are rows of their own, while the host names the change by its ID alone. |
 | `entities` | `entities: Array<EntityChange<X["entities"][number]>>` | One row per entity across both extractions, its Before and After versions paired by the comparison. |
 | `entityRow` | `entityRow: { after: ReadonlyMap<string, string>; before: ReadonlyMap<string, string> }` | Maps an entity ID of either extraction to the presented row that shows it. |
-| `groups` | `groups?: Array<ChangeGroup>` | Changes a person reads as one, when the comparison says which (see `ChangeGroup`); without them, the kit's own rule finds them (`identicalChangeGroups`). |
+| `groups` | `groups?: Array<ChangeGroup>` | Changes a person reads as one, when the comparison says which (its `groups`, by their rows, each ID with `identicalGroupPrefix`; see `ChangeGroup`); without them, as in a comparison written before groups, the kit's own rule finds them (`identicalChangeGroups`). |
 | `mode` | `mode: "comparison" \| "extraction"` | Whether this presents one extraction or a comparison of two. |
 | `relationships` | `relationships: Array<EntityChange<X["relationships"][number]>>` | One row per relationship across both extractions, paired like `entities`. |
 | `reverse` | `reverse: "explicit" \| "mirror"` | How playing backward orders steps: the forward steps reversed, or `reverseSteps`. |
@@ -3171,9 +3171,9 @@ A name in the icon vocabulary (`iconNames`); validate untrusted input with `isIc
 identicalChangeGroups(model: ComparisonModel, options?: IdenticalGroupOptions): Array<ChangeGroup>
 ```
 
-The kit's default rule for which changes a person reads as one (`ChangeGroup`), used when the comparison carries no
-groups of its own (`ComparisonModel.groups`, which win): a default, not a contract, so a later rule may group less.
-It is structural, never by text similarity:
+Which changes a person reads as one (`ChangeGroup`): the comparison's own groups (`ComparisonModel.groups`, which
+win), else, for a comparison written before groups, the kit's rule, the same as the default comparator's
+(`packages/comparators/default/src/groups.rs`). It is structural, never by text similarity:
 
 - An entity's change groups with others of the same status, kind and container whose delta is the same: each field
   that changed (its own and each `data` field), with the same value before and after. An added or removed entity's
@@ -3256,6 +3256,8 @@ identicalGroupMinimum: 4
 
 The fewest identical changes that group into one card (`identicalChangeGroups`): below it, the cards are as quick to
 read one by one as one card is to open, and a group of two or three would hide which items changed behind a click.
+The default comparator's `groups::MINIMUM` (`packages/comparators/default/src/groups.rs`), which makes a comparison's
+own groups, is the same number; keep them equal.
 
 ### `IdenticalGroupOptions`
 

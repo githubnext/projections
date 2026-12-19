@@ -51,10 +51,12 @@ Type: string or object or object or object.
 |---|---|---|---|
 | `order` | array of [`id`](#id) |  | Each listed change or item is in a strictly earlier step than the next. At least 2 items. |
 | `steps` | array of object |  | Every step, in order; each lists only what it checks. |
+| `groups` | array of object |  | Every group of identical changes, in the comparison's order; each lists only what it checks. |
 | `changes` | array of any or any |  | Each selects exactly one change, by `item` or `id`, and checks the fields it lists. |
 | `count` | object |  |  |
 | `count.changes` | integer |  | At least 0. |
 | `count.steps` | integer |  | At least 0. |
+| `count.groups` | integer |  | At least 0. |
 | `metadata` | object |  | A subset of the comparison metadata: objects match on the keys they list, arrays and scalars exactly. |
 | `error` | string |  | The comparator must fail with a message containing this text. A case expecting an error checks nothing else. At least 1 character. |
 

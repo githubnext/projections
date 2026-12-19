@@ -30,29 +30,43 @@ pub(in crate::runtime) struct Install {
     pub(in crate::runtime) blob: String,
 }
 
-/// What [`settle`] kept: each `node_modules`, repository-relative, with the lockfile it was installed from.
+/// What [`settle`] kept: each `node_modules`, repository-relative, with the lockfile it was installed from; and each
+/// `node_modules` the revision tracks files in that it removed what earlier runs left from.
 pub(in crate::runtime) struct Settled {
     pub(in crate::runtime) kept: Vec<(String, String)>,
+    pub(in crate::runtime) cleared: Vec<String>,
 }
 
 /// The `node_modules` [`settle`] removes: where it is, and the directory holding it, repository-relative.
 type Stale = Vec<(PathBuf, String)>;
 
+/// What [`sort`] finds: the `node_modules` kept, with their lockfiles; what is stale; and the revision's own
+/// `node_modules` that hold some of it.
+type Sorted = (Vec<(String, String)>, Stale, Vec<String>);
+
 impl Settled {
-    /// What a run's limitations say about the installs kept.
-    pub(in crate::runtime) fn limitation(&self) -> Option<String> {
+    /// What a run's limitations say about the installs kept, and the revision's own `node_modules` cleared.
+    pub(in crate::runtime) fn limitations(&self) -> Vec<String> {
+        let mut limitations = Vec::new();
+        if !self.cleared.is_empty() {
+            limitations.push(format!(
+                "This commit tracks files in {}: packages an earlier run left there were removed, and the working tree's aren't lent into it, so imports of them resolve from a node_modules above it, if any.",
+                self.cleared.join(", ")
+            ));
+        }
         if self.kept.is_empty() {
-            return None;
+            return limitations;
         }
         let named: Vec<String> = self
             .kept
             .iter()
             .map(|(modules, lockfile)| format!("{modules} ({lockfile})"))
             .collect();
-        Some(format!(
+        limitations.push(format!(
             "Node packages in {} are this workspace's own, installed by an earlier run with scripts disabled from a lockfile identical to this commit's and the working tree's; elsewhere they were borrowed from the working tree.",
             named.join(", ")
-        ))
+        ));
+        limitations
     }
 }
 
@@ -117,15 +131,10 @@ pub(in crate::runtime) fn installed(records: Option<&Records>, done: &[Install])
 /// the lockfile of the install in its directory recorded in `installs` that `matches` (given its lockfile and blob),
 /// or stale. An install accounts only for the `node_modules` in its own directory: a workspace package's, or an
 /// independent project's below it, is another's, or none's.
-fn sort(
-    root: &Path,
-    files: &[String],
-    installs: &[Install],
-    matches: impl Fn(&str, &str) -> bool,
-) -> Result<(Vec<(String, String)>, Stale)> {
+fn sort(root: &Path, files: &[String], installs: &[Install], matches: impl Fn(&str, &str) -> bool) -> Result<Sorted> {
     let listed = Tracked::of(files);
     let tracked = |modules: &str| listed.holds(modules);
-    let (mut kept, mut stale) = (Vec::new(), Vec::new());
+    let (mut kept, mut stale, mut cleared) = (Vec::new(), Vec::new(), Vec::new());
     let mut seen = BTreeSet::new();
     for path in files {
         let mut directory = Path::new(path).parent();
@@ -138,7 +147,7 @@ fn sort(
                 continue;
             }
             let relative = super::slashed(at);
-            let modules = if relative.is_empty() {
+            let mut modules = if relative.is_empty() {
                 "node_modules".to_owned()
             } else {
                 format!("{relative}/node_modules")
@@ -147,6 +156,12 @@ fn sort(
             let Ok(metadata) = fs::symlink_metadata(&path) else {
                 continue;
             };
+            // The revision may track it under another case, which a case-insensitive file system holds as this one.
+            if !tracked(&modules)
+                && let Some(cased) = listed.cased(&modules, &root.join(at), &path)
+            {
+                modules = cased;
+            }
             // An install makes a directory: a link (or a file) there is no install's.
             let real = metadata.is_dir() && !metadata.is_symlink();
             let install = installs.iter().find(|install| install.directory == relative).filter(|_| real);
@@ -157,6 +172,9 @@ fn sort(
                     if real {
                         let mut found = Vec::new();
                         untracked(&path, &modules, &listed, &mut found)?;
+                        if !found.is_empty() {
+                            cleared.push(modules);
+                        }
                         stale.extend(found.into_iter().map(|path| (path, relative.clone())));
                     }
                 }
@@ -165,7 +183,8 @@ fn sort(
         }
     }
     kept.sort();
-    Ok((kept, stale))
+    cleared.sort();
+    Ok((kept, stale, cleared))
 }
 
 /// The revision's files, as given and lowercase (`file` by its lowercase path).
@@ -253,7 +272,7 @@ pub(in crate::runtime) fn settle(
 ) -> Result<Settled> {
     let record = records.installs();
     let mut installs = load(&record);
-    let (kept, stale) = sort(root, files, &installs, matches)?;
+    let (kept, stale, cleared) = sort(root, files, &installs, matches)?;
     if !stale.is_empty() {
         records.forget()?;
         installs.retain(|install| !stale.iter().any(|(_, directory)| *directory == install.directory));
@@ -262,27 +281,27 @@ pub(in crate::runtime) fn settle(
     for (path, _) in &stale {
         remove(path)?;
     }
-    Ok(Settled { kept })
+    Ok(Settled { kept, cleared })
 }
 
 impl Runner {
     /// Settles the leased workspace at `root` ([`settle`]), whose prepare runs are recorded in `records`, for a run of
     /// `examined` that borrows the working tree's packages, its imports from `files`: an install there is kept only
-    /// when its lockfile is the same in the commit and the working tree. What its limitations say about those kept.
+    /// when its lockfile is the same in the commit and the working tree. What its limitations say about it.
     pub(in crate::runtime) fn retained(
         &self,
         examined: &Revision,
         root: &Path,
         files: &[String],
         records: Option<&Records>,
-    ) -> Result<Option<String>> {
+    ) -> Result<Vec<String>> {
         let Some(records) = records else {
-            return Ok(None);
+            return Ok(Vec::new());
         };
         let differing = self.borrowed_lockfiles(examined)?;
         let held = |path: &str| examined.entries.get(path).and_then(|(_, id)| id.clone());
         let settled = settle(root, files, records, |lockfile, blob| current(lockfile, blob, held, &differing))?;
-        Ok(settled.limitation())
+        Ok(settled.limitations())
     }
 }
 

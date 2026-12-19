@@ -238,7 +238,9 @@ fn a_workspace_keeps_only_an_install_from_the_runs_lockfile() {
         settled.kept,
         [("apps/web/node_modules".to_owned(), "apps/web/yarn.lock".to_owned())]
     );
-    assert!(settled.limitation().unwrap().contains("apps/web/node_modules (apps/web/yarn.lock)"));
+    let limitations = settled.limitations().join("\n");
+    assert!(limitations.contains("apps/web/node_modules (apps/web/yarn.lock)"), "{limitations}");
+    assert!(limitations.contains("tracks files in vendor/node_modules"), "{limitations}");
     for gone in ["node_modules", "apps/api/node_modules", "tools/node_modules"] {
         assert!(fs::symlink_metadata(copy.path().join(gone)).is_err(), "{gone}");
     }
@@ -316,4 +318,24 @@ fn an_unreadable_directory_in_a_tracked_node_modules_fails() {
     fs::set_permissions(&package, fs::Permissions::from_mode(0o700)).unwrap();
     let error = settled.err().expect("settled an unreadable directory");
     assert!(format!("{error:#}").contains("Cannot read"), "{error:#}");
+}
+
+/// A `node_modules` the revision tracks under another case is its own where the file system holds it as that one (a
+/// case-insensitive one): its tracked files stay.
+#[test]
+fn a_node_modules_tracked_under_another_case_keeps_its_files() {
+    let copy = tempfile::tempdir().unwrap();
+    let slot = tempfile::tempdir().unwrap();
+    let records = crate::environment::Records::new(slot.path().to_path_buf());
+    fs::create_dir_all(copy.path().join("vendor/Node_Modules")).unwrap();
+    fs::write(copy.path().join("vendor/Node_Modules/x.js"), "").unwrap();
+    if !copy.path().join("vendor/node_modules/x.js").exists() {
+        return;
+    }
+    fs::create_dir_all(copy.path().join("vendor/Node_Modules/stale")).unwrap();
+    let files = ["vendor/Node_Modules/x.js".to_owned(), "vendor/index.js".to_owned()];
+    let settled = retained::settle(copy.path(), &files, &records, |_, _| false).unwrap();
+    assert!(copy.path().join("vendor/Node_Modules/x.js").is_file());
+    assert!(!copy.path().join("vendor/Node_Modules/stale").exists());
+    assert_eq!(settled.cleared, ["vendor/Node_Modules"]);
 }

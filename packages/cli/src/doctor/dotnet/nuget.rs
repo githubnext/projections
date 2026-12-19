@@ -24,6 +24,9 @@ const FIRST_RUN: [(&str, &str); 3] = [
 /// How long NuGet may take to list its folders before doctor stops asking.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// The most of each of the probe's output streams doctor keeps: what it says first is why it failed.
+const PROBE_OUTPUT: u64 = 64 * 1024;
+
 /// How often doctor checks whether the probe has finished.
 const PROBE_POLL: Duration = Duration::from_millis(10);
 
@@ -32,9 +35,12 @@ const PROBE_POLL: Duration = Duration::from_millis(10);
 /// doesn't finish).
 pub(crate) fn need(root: &Path, definition: &Value) -> Option<String> {
     let id = definition["extractor"].as_str()?;
-    if !BUILTINS.contains(&id) || !crate::extractors::requires_trust(definition) || built(id, &definition["inputs"])?.is_empty() {
+    if !BUILTINS.contains(&id) || !crate::extractors::requires_trust(definition) {
         return None;
     }
+    // Whatever it builds or restores, even none named: `nuget-dependencies` without `inputs.projects` restores every
+    // project it finds. A composition read from `inputs.assembly` runs only the prebuilt helper, and no NuGet.
+    built(id, &definition["inputs"])?;
     let dotnet = executable(root, &definition["inputs"])?.ok()?;
     let granted: Vec<String> = definition["execution"]["environment"]
         .as_array()
@@ -98,7 +104,12 @@ fn extraction_environment(mut environment: BTreeMap<String, String>, scratch: &P
         .into_iter()
         .chain(FIRST_RUN)
     {
-        environment.insert(name.into(), value.into());
+        // And every spelling of it the definition grants: Windows' environment ignores case, so a granted
+        // `dotnet_add_global_tools_to_path` would otherwise reach dotnet in its place.
+        let spellings: Vec<String> = environment.keys().filter(|key| key.eq_ignore_ascii_case(name)).cloned().collect();
+        for key in std::iter::once(name.to_owned()).chain(spellings) {
+            environment.insert(key, value.into());
+        }
     }
     environment
 }
@@ -117,6 +128,9 @@ fn probe(dotnet: &Path, directory: &Path, environment: &BTreeMap<String, String>
         .stderr(Stdio::piped())
         .spawn()
         .ok()?;
+    // Read while it runs: a full pipe would stop it before it exits.
+    let stderr = drain(child.stderr.take()?);
+    let stdout = drain(child.stdout.take()?);
     let start = Instant::now();
     let status = loop {
         match child.try_wait() {
@@ -129,13 +143,21 @@ fn probe(dotnet: &Path, directory: &Path, environment: &BTreeMap<String, String>
             }
         }
     };
+    let said = [stderr.join().ok()?, stdout.join().ok()?].concat();
     if status.success() {
         return Some(Ok(()));
     }
-    let mut said = String::new();
-    child.stderr.take()?.read_to_string(&mut said).ok()?;
-    child.stdout.take()?.read_to_string(&mut said).ok()?;
     Some(Err(said))
+}
+
+/// Reads `pipe` to its end on a thread of its own, keeping its first [`PROBE_OUTPUT`] bytes.
+fn drain(mut pipe: impl Read + Send + 'static) -> std::thread::JoinHandle<String> {
+    std::thread::spawn(move || {
+        let mut kept = Vec::new();
+        let _ = (&mut pipe).take(PROBE_OUTPUT).read_to_end(&mut kept);
+        let _ = std::io::copy(&mut pipe, &mut std::io::sink());
+        String::from_utf8_lossy(&kept).into_owned()
+    })
 }
 
 #[cfg(test)]
@@ -154,6 +176,11 @@ mod tests {
         for (name, value) in FIRST_RUN {
             assert_eq!(environment[name], value, "{name}");
         }
+        // A granted spelling of a first-run switch in another case is turned off too.
+        let cased = BTreeMap::from([("dotnet_add_global_tools_to_path".to_owned(), "true".to_owned())]);
+        let cased = extraction_environment(cased, scratch.path(), false);
+        assert_eq!(cased["dotnet_add_global_tools_to_path"], "false");
+        assert_eq!(cased["DOTNET_ADD_GLOBAL_TOOLS_TO_PATH"], "false");
         // Off Windows there are no stand-ins, and a granted CLI home is kept.
         let mut granted = base;
         granted.insert("DOTNET_CLI_HOME".into(), "/cli".into());

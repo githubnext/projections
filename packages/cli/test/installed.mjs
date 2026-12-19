@@ -22,11 +22,33 @@ const root = await mkdtemp(path.join(tmpdir(), 'projections-installed-proof-'))
 // Windows, which also needs SystemRoot to start any process.
 const home = path.join(root, 'home')
 const localAppData = path.join(home, 'AppData', 'Local')
+// Windows' machine-wide locations and settings, which the runner passes on to every extractor (WINDOWS_MACHINE in
+// packages/cli/src/runtime/mod.rs): a machine's, never the user's, so the proof keeps them as they are.
+const windowsMachine = [
+  'SystemDrive',
+  'windir',
+  'ProgramFiles',
+  'ProgramFiles(x86)',
+  'ProgramW6432',
+  'CommonProgramFiles',
+  'CommonProgramFiles(x86)',
+  'CommonProgramW6432',
+  'ProgramData',
+  'ALLUSERSPROFILE',
+  'PROCESSOR_ARCHITECTURE',
+  'PROCESSOR_ARCHITEW6432',
+  'PATHEXT',
+  'ComSpec',
+  'NUMBER_OF_PROCESSORS',
+  'OS',
+]
+const machine = windows ? Object.fromEntries(windowsMachine.flatMap(name => (process.env[name] ? [[name, process.env[name]]] : []))) : {}
 const isolated = {
   HOME: home,
   XDG_CACHE_HOME: path.join(home, '.cache'),
   ...(windows ? {USERPROFILE: home, LOCALAPPDATA: localAppData, APPDATA: path.join(home, 'AppData', 'Roaming')} : {}),
   ...(process.env.SystemRoot ? {SystemRoot: process.env.SystemRoot} : {}),
+  ...machine,
 }
 // npm is a .cmd shim on Windows, which can't run without a shell: run the npm running this proof, as node and its script.
 const npm = (args, options) =>

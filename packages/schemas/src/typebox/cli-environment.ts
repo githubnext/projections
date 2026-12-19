@@ -218,8 +218,21 @@ export const CliWorkspaceCleanSchema = define(
   undefined,
   Document(
     'projections.workspace-clean',
-    {removed: Type.Array(Type.String(), {description: 'The workspaces removed; busy ones are kept.'})},
-    {description: 'The workspaces `projections workspace clean --json` removed.'},
+    {
+      removed: Type.Array(Type.String(), {description: 'The workspaces removed; busy ones are kept.'}),
+      kept: Type.Optional(
+        Type.Array(
+          Closed({
+            name: Type.String(),
+            reason: Type.String({
+              description: 'Why it was kept: a run is using it, or a killed run may have left its extractor running there.',
+            }),
+          }),
+          {description: 'The workspaces kept, each with why.'},
+        ),
+      ),
+    },
+    {description: 'The workspaces `projections workspace clean --json` removed, and those it kept.'},
   ),
 )
 

@@ -37,16 +37,25 @@ export const domainSchemas = [
   'architecture/v0.json',
 ]
 
-/** The facts envelope: a document a gatherer writes and a library reads, its facts as JSON objects a library types. */
+/** The .NET extractors' facts: their private format (docs/contracts/facts.md), whose types they compile in. */
+export const dotnetFactsDirectory = 'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts'
+
+/** The facts' schemas, which nothing publishes: the helper and the extractors that ship with it agree on them. */
+export const dotnetFactsSchemas = `${dotnetFactsDirectory}/schemas`
+
+/** The `$id` of a facts schema: `facts`, the envelope, or a kind (`source.location`). */
+export const dotnetFactsId = name => `urn:githubnext:projections:dotnet-facts:${name}`
+
+/** The facts envelope: a document the helper writes and an extractor reads, its facts as JSON objects it types. */
 export const factsTypes = [
-  {name: 'FactsDocument', at: 'facts/v0.json#'},
-  {name: 'Gatherer', at: 'facts/v0.json#/properties/gatherer'},
+  {name: 'FactsDocument', at: `${dotnetFactsId('facts')}#`},
+  {name: 'Gatherer', at: `${dotnetFactsId('facts')}#/properties/gatherer`},
 ]
 
-/** What the envelope holds without typing it: each fact, which a library's reader types by its kind. */
-export const factsOpaque = ['facts/v0.json#/$defs/fact']
+/** What the envelope holds without typing it: each fact, which an extractor's reader types by its kind. */
+export const factsOpaque = [`${dotnetFactsId('facts')}#/$defs/fact`]
 
-/** The fact kinds each library reads, by library (`shared`: the kinds every library reads, in each SDK's core). */
+/** The fact kinds each extractor reads, by extractor (`shared`: the kinds every one reads). */
 export const factKinds = {
   shared: ['source.location'],
 }

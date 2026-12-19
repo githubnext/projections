@@ -26,7 +26,7 @@ use std::{
 
 mod lease;
 
-pub use lease::{Lease, clean, lease, list};
+pub use lease::{Cleaned, Kept, Lease, clean, lease, list};
 
 /// Slots per strategy and repository.
 pub const SLOTS: usize = 4;

@@ -122,6 +122,32 @@ public static class RepositoryPaths
     }
 
     /// <summary>
+    /// The size of <paramref name="path" /> when it is a regular file, never through a symlink at <paramref name="path" />
+    /// itself; <see langword="null" /> for anything else, or one that can't be opened, a path holding a NUL among them. It
+    /// is opened without waiting, so a named pipe in its place is refused rather than left waiting for a writer, as a
+    /// tool's output file can be.
+    /// </summary>
+    public static long? RegularFileLength(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        // The operating system reads a path up to its first NUL: `results.json\0/missing` would be `results.json`.
+        if (path.Contains('\0', StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var handle = NoFollow.OpenRead(path);
+            return RandomAccess.GetLength(handle);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// The bytes of the regular file at <paramref name="path" />, at most <paramref name="maxBytes" />; never through a
     /// symlink at <paramref name="path" /> itself, even one swapped in after it was checked. <see cref="Resolve" /> checks
     /// its parents; <see cref="Request.ReadBytes" /> also opens them without following a symlink.

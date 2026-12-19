@@ -52,7 +52,7 @@ fn answer(input: &str) -> Result<Value> {
     let given: Value = serde_json::from_str(input)?;
     let case = &given["case"];
     match given["family"].as_str().unwrap_or_default() {
-        "protocol" => protocol(case),
+        "protocol" | "scope-globs" => protocol(case),
         "round-trip" => round_trip(case),
         "failures" => failures(case),
         "composition" => composition(case),

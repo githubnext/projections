@@ -217,6 +217,10 @@ import {pathToFileURL} from 'node:url'
 const schema: Record<string, unknown> = await import(pathToFileURL(join(request.root, options.schema)).href)
 ```
 
+The import gives you the module's exports. When a project spreads its schema
+over several files, load the module that exports all of it (an `index.ts` that
+re-exports each file), or each file in turn.
+
 - Loading the project's module runs the project's code, which is one more reason
   a custom extractor runs only with `--trust`.
 - The module's own imports resolve from where it is, in the examined revision:
@@ -342,7 +346,7 @@ export async function extract(request: Request, compose: Compose = defaults): Pr
   const options = parseOptions(OptionsSchema, request.inputs)
   const pipeline = compose(options, request.inputs)
   const turbo = readTurbo(request, options)
-  if (turbo === undefined) return extraction()
+    if (turbo === undefined) return extraction() // with a domain schema: extraction({schema: 'database/v0'})
   const context = new Context<Turbo>(turbo, RESERVED)
   await pipeline.run(context)
   return extraction({
@@ -423,13 +427,15 @@ A projection runs your extractor as a command. Define one in
   extraction instead of reusing a cached one.
 - There's no `"access": "files"`: the extractor imports packages it installs
   (the SDK, TypeBox). For another commit, Projections runs it with the packages
-  installed in your working tree. If a lockfile that pins the scope's files (one
-  in or above its directories) differs at that commit, `--trust` installs that
-  commit's own packages instead
+  installed in your working tree. If the lockfile nearest the project's
+  directory, or nearest a path its `inputs` name, differs at that commit,
+  `--trust` installs that commit's own packages instead
   ([Node packages a commit installs itself](../runner/environments.md#node-packages-a-commit-installs-itself)).
   Commit `tools/turbo-extractor/package-lock.json` so others install the same
-  versions. An npm workspace, with the extractor's package beside the app's,
-  works the same.
+  versions. If you'd rather have one lockfile, make the extractor an npm
+  workspace of the repository: add `"workspaces": ["tools/turbo-extractor"]` to
+  the root `package.json`, run `npm install` once, then install into it with
+  `npm install --save-dev --workspace tools/turbo-extractor ...`.
 - `execution.scope` names the files the extraction depends on, so changes
   elsewhere reuse it.
 
@@ -437,24 +443,29 @@ Projections runs repository code only when you allow it, with `--trust`:
 
 ```sh
 projections show -p turbo-tasks --trust                    # extract the working tree, as text
-projections show -p turbo-tasks --trust --json             # the extraction document
+projections show -p turbo-tasks --trust --json             # the saved document, with the extraction at .extraction
 projections show -p turbo-tasks --trust --html tasks.html  # drawn with its renderer, to open in a browser
 projections check -p turbo-tasks --trust         # validate the definition, the extraction and the renderer
 projections check -p turbo-tasks --trust --no-render  # the same, without the renderer checks in a headless browser
 projections compare main..HEAD -p turbo-tasks --trust
+projections compare main..HEAD -p turbo-tasks --trust --focus all --png diff.png  # the whole graph as an image
 ```
 
 `projections check` reruns the extractor to see that it's deterministic, checks
 that it reads only what its scope and sources declare, and warns about `data`
-fields that would make every comparison noisy. It also compares `HEAD` with your
-working tree, which shows no changes when you have none: to see a comparison of
-your own, change the configuration and commit it, then
+fields that would make every comparison noisy. A built-in renderer's own checks
+may add warnings (craft notes) about how it drew your extraction; they don't
+fail the check, and they're the renderer's to fix, so look at the drawing and
+change your extraction only if it is what's wrong. `check` also compares `HEAD`
+with your working tree, which shows no changes when you have none: to see a
+comparison of your own, change the configuration and commit it, then
 `projections compare HEAD~1..HEAD -p turbo-tasks --trust`. `projections compare`
 extracts both revisions with one definition and extractor code (the base
 revision's, by default; `--definition head` or
 `--definition-revision working-tree` picks another) and shows what changed. A
 revision without `turbo.json` shows its tasks as all added or all removed,
-because the extraction is `absent` there.
+because the extraction is `absent` there. A comparison's image may open on just
+the changes, hiding unchanged items; `--focus all` keeps them.
 
 To run the process by hand while you debug, give it a request on stdin with the
 module Projections preloads:

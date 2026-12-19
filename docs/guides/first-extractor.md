@@ -162,8 +162,9 @@ projections show -p feature-flags --trust
 
 Projections runs the extractor against your working tree, validates its output
 against the [extraction schema](schemas.md#extraction-schema), and prints it as
-text. Pass `--json` to see the raw extraction, or `--html FILE` to write a page
-that draws it with its renderer.
+text. Pass `--json` to see the document Projections saves, with the extraction
+at `.extraction`, or `--html FILE` to write a page that draws it with its
+renderer.
 
 If anything in the extraction is invalid—like a relationship pointing to a
 missing entity, or two entities sharing an ID—Projections tells you exactly what

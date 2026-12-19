@@ -26,7 +26,7 @@ import {normalize, parent} from '../paths.mjs'
  * The check of the references MSBuild evaluates for each C# entry project (Directory.Build.props, targets and imports
  * included), which the .NET gate runs (tools/cli/src/lib/dotnet.ts): this adapter reads project files alone.
  */
-export const evaluatedReferences = 'tools/scripts/check-built-ins/dotnet-references.mjs'
+const evaluatedReferences = 'tools/scripts/check-built-ins/dotnet-references.mjs'
 const dotnetGate = 'tools/cli/src/lib/dotnet.ts'
 
 /** Whether a namespace is public API to an entry: the BCL's, the SDK's, or one of its libraries'. */

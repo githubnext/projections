@@ -322,7 +322,7 @@ pub fn program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Valu
     cx.require_trust()?;
     let executable = Dotnet::executable(cx)?;
     let helper = helper(cx)?;
-    let program = programs(cx, contract.id)?.join(assembly);
+    let program = program_path(cx, contract.id, assembly)?;
     let mut environment = cx.environment(&cx.granted()?);
     environment.extend([
         (HELPER_VARIABLE.to_owned(), helper.to_string_lossy().into_owned()),
@@ -372,30 +372,32 @@ fn program_failure(cx: &Context, id: &str, executable: &str, error: anyhow::Erro
     error
 }
 
-/// The directory of the .NET built-ins' prebuilt programs, `collectors/helpers/dotnet-programs` in an installed
-/// distribution or the published output in a source checkout, when it holds `id`'s.
-fn programs(cx: &Context, id: &str) -> Result<PathBuf> {
+/// The assembly of `id`'s prebuilt program, `assembly`, in the directory of the .NET built-ins' programs:
+/// `collectors/helpers/dotnet-programs` in an installed distribution or the published output in a source checkout. A
+/// directory without it (a partial or earlier publication) is missing it as one without any is.
+fn program_path(cx: &Context, id: &str, assembly: &str) -> Result<PathBuf> {
     let installed = cx.helper_directory()?.is_some();
     let directory = cx.helper(
         "helpers/dotnet-programs",
         Path::new(env!("CARGO_MANIFEST_DIR")).join(SOURCE_PROGRAMS),
     )?;
+    let program = directory.join(assembly);
     ensure!(
-        directory.is_dir(),
+        program.is_file(),
         "{}",
         if installed {
             format!(
                 "This Projections distribution was built without the prebuilt .NET built-ins' programs ({} is missing), which `{id}` runs. Install a complete distribution, or rebuild Projections with the .NET {PROGRAM_RUNTIME} SDK available; extraction never builds or restores them",
-                directory.display()
+                program.display()
             )
         } else {
             format!(
                 "The prebuilt .NET built-ins' programs are missing from this source checkout ({}), which `{id}` runs. Publish them explicitly with `node packages/extractors/dotnet-support/scripts/publish.mjs` (requires the .NET {PROGRAM_RUNTIME} SDK and NuGet access once); extraction never builds or restores them",
-                directory.display()
+                program.display()
             )
         }
     );
-    Ok(directory)
+    Ok(program)
 }
 
 /// The prebuilt helper entry assembly: `collectors/helpers/dotnet` in an

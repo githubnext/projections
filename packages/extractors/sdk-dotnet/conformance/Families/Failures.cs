@@ -9,6 +9,9 @@ namespace GitHubNext.Projections.Extractor.Conformance;
 /// </summary>
 internal static class FailuresFamily
 {
+    /// <summary>How many characters of what a failed tool wrote a failures case's <c>quote</c> keeps.</summary>
+    private const int QuotedChars = 60;
+
     internal static JsonNode? Answer(JsonObject testCase)
     {
         using var stdout = new MemoryStream();
@@ -103,7 +106,7 @@ internal static class FailuresFamily
         return error;
     }
 
-    /// <summary><paramref name="error"/> as a <c>cause</c>, <c>repeat</c> or <c>embed</c> wrap raises it.</summary>
+    /// <summary><paramref name="error"/> as a <c>cause</c>, <c>repeat</c>, <c>quote</c> or <c>embed</c> wrap raises it.</summary>
     private static InvalidOperationException Raised(JsonObject wrap, Exception error)
     {
         if (wrap["cause"] is JsonValue cause)
@@ -114,6 +117,12 @@ internal static class FailuresFamily
         if (wrap["repeat"] is JsonValue repeat)
         {
             return new InvalidOperationException($"{repeat.GetValue<string>()}: {error.Message}", error);
+        }
+
+        if (wrap["quote"] is JsonValue quote)
+        {
+            var wrote = error is ToolFailedException failed ? System.Text.Encoding.UTF8.GetString(failed.Stderr.Span) : throw new InvalidOperationException("a quoted tool didn't fail");
+            return new InvalidOperationException($"{quote.GetValue<string>()}: {wrote[..Math.Min(wrote.Length, QuotedChars)]}", error);
         }
 
         return new InvalidOperationException($"{wrap["embed"]!.GetValue<string>()} ({error.Message})", error);

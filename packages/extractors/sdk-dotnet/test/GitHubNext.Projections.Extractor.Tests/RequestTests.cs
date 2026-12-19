@@ -88,7 +88,8 @@ public class RequestTests
         // What it wrote can hold a token; the summary is shared beyond the run's log.
         var failed = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("Authorization: Bearer s3cr3t\n"));
 
-        Assert.Equal("Cannot restore: dotnet exited with exit code 1", Extractor.Summary(new InvalidOperationException("Cannot restore", failed)));
+        // Any other message could repeat what it wrote: an exception holding it says only the SDK's words.
+        Assert.Equal("dotnet exited with exit code 1", Extractor.Summary(new InvalidOperationException("Cannot restore", failed)));
     }
 
     [Fact]
@@ -100,7 +101,7 @@ public class RequestTests
 
         Assert.Equal("The stage `restore` failed: dotnet exited with exit code 1", Extractor.Summary(stage));
         Assert.Equal(
-            "Cannot extract: The stage `restore` failed: dotnet exited with exit code 1",
+            "The stage `restore` failed: dotnet exited with exit code 1",
             Extractor.Summary(new InvalidOperationException("Cannot extract: " + stage.Message, stage)));
         Assert.Equal(
             "The stage `restore` failed: dotnet exited with exit code 1",
@@ -118,7 +119,7 @@ public class RequestTests
 
         Assert.Equal("dotnet exited with exit code 1", Extractor.Summary(new AggregateException(dotnet, new StageFailedException("fetch", git))));
         Assert.Equal(
-            "Cannot fetch: dotnet exited with exit code 1",
+            "dotnet exited with exit code 1",
             Extractor.Summary(new InvalidOperationException("Cannot fetch: " + new AggregateException(dotnet, git).Message, new AggregateException(dotnet, git))));
     }
 
@@ -145,6 +146,18 @@ public class RequestTests
 
         Assert.DoesNotContain("s3cr3t", summary, StringComparison.Ordinal);
         Assert.DoesNotContain("Cannot restore", summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AFailedToolMadeWithoutItsNameSaysOnlyThatAToolFailed()
+    {
+        Assert.Equal("A tool failed", Extractor.Summary(new ToolFailedException("Authorization: Bearer s3cr3t")));
+    }
+
+    [Fact]
+    public void AnExceptionWhoseMessageIsNullStillHasASummary()
+    {
+        Assert.Equal("Cannot read the schema", Extractor.Summary(new NullMessage(new InvalidOperationException("Cannot read the schema"))));
     }
 
     [Fact]
@@ -268,5 +281,11 @@ public class RequestTests
 
         Assert.Equal(["\uFF5E.txt", "\U0001F600.txt"], paths.Order(ByteOrder.Instance));
         Assert.Equal(["\U0001F600.txt", "\uFF5E.txt"], paths.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>An exception whose message is null, as an override can make it.</summary>
+    private sealed class NullMessage(Exception inner) : Exception("", inner)
+    {
+        public override string Message => null!;
     }
 }

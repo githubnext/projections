@@ -59,21 +59,18 @@ public static class Extractor
     /// <summary>
     /// A failure's summary for <paramref name="error"/>: its message, then each inner exception's, outermost first, each
     /// once, joined with <c>: </c> as the other SDKs join an error's chain, and cut as <see cref="Bounded"/> cuts it; the
-    /// shared words when they say nothing. A failed tool says only which tool it was and its exit code, as the Rust SDK's
-    /// <c>Failure</c> does, and ends the chain there: what it wrote can hold a token, and the summary is shared beyond the
-    /// run's log, which keeps it. So no message that could repeat it is kept:
-    /// <list type="bullet">
-    /// <item>a stage's failure says only which stage failed, and an <see cref="AggregateException"/>, whose message
-    /// repeats each of its exceptions', nothing of its own;</item>
-    /// <item>a wrapper that repeats its inner exception's message after <c>: </c> says only its own words;</item>
-    /// <item>a message holding a line of what a failed tool it holds wrote, or of that tool's message, is left out, as is
-    /// every message when the failed tools can't all be found.</item>
-    /// </list>
+    /// shared words when they say nothing. A wrapper that repeats its inner exception's message after <c>: </c> says only
+    /// its own words. An exception that holds a failed tool (<see cref="ToolFailedException"/>), or may, says only the
+    /// SDK's own words: which stage failed (<see cref="StageFailedException"/>) and which tool failed and its exit code,
+    /// as the Rust SDK's <c>Failure</c> does. Any other message in it, an <see cref="AggregateException"/>'s among them,
+    /// could repeat what the tool was given or wrote, and the summary is shared beyond the run's log, which keeps it.
     /// </summary>
     internal static string Summary(Exception error)
     {
-        var (written, complete) = ToolLinesIn(error);
+        var (held, complete) = FailedToolIn(error);
+        var guarded = held is not null || !complete;
         var parts = new List<string>();
+        var named = false;
         var at = error;
         for (var depth = 0; at is not null && depth < Limits.MaxFailureCauses; depth++, at = at.InnerException)
         {
@@ -81,33 +78,37 @@ public static class Extractor
             {
                 ToolFailedException failed => ToolSummary(failed),
                 StageFailedException stage => string.Create(CultureInfo.InvariantCulture, $"The stage `{stage.StageName}` failed"),
+                _ when guarded => "",
                 AggregateException => "",
                 _ => OwnWords(MessageOf(at).Trim(), at.InnerException),
             };
-            var safe = at is ToolFailedException or StageFailedException
-                || (complete && !written.Any(line => message.Contains(line, StringComparison.Ordinal)));
-            if (safe && message.Length > 0 && !parts.Contains(message, StringComparer.Ordinal))
+            if (message.Length > 0 && !parts.Contains(message, StringComparer.Ordinal))
             {
                 parts.Add(message);
             }
 
             if (at is ToolFailedException)
             {
+                named = true;
                 break;
             }
+        }
+
+        if (!named && held is not null && !parts.Contains(ToolSummary(held), StringComparer.Ordinal))
+        {
+            parts.Add(ToolSummary(held));
         }
 
         return parts.Count == 0 ? Messages.ExtractorFailed : Bounded(WellFormed(string.Join(": ", parts)));
     }
 
     /// <summary>
-    /// Each line, trimmed and not empty, of every failed tool's message and of what it wrote, for each failed tool
-    /// <paramref name="error"/> holds through its inner exceptions and an <see cref="AggregateException"/>'s; and
-    /// whether they were all found within <see cref="Limits.MaxFailureExceptions"/> exceptions.
+    /// The first failed tool <paramref name="error"/> holds, through its inner exceptions and an
+    /// <see cref="AggregateException"/>'s, and whether the search finished within <see cref="Limits.MaxFailureExceptions"/>
+    /// exceptions: past that, or behind inner exceptions that can't be read, one may be held unseen.
     /// </summary>
-    private static (HashSet<string> Written, bool Complete) ToolLinesIn(Exception error)
+    private static (ToolFailedException? Held, bool Complete) FailedToolIn(Exception error)
     {
-        var written = new HashSet<string>(StringComparer.Ordinal);
         var seen = new HashSet<Exception>(ReferenceEqualityComparer.Instance);
         var pending = new Queue<Exception>([error]);
         while (pending.TryDequeue(out var at))
@@ -119,30 +120,21 @@ public static class Extractor
 
             if (seen.Count > Limits.MaxFailureExceptions)
             {
-                return (written, false);
+                return (null, false);
             }
 
             if (at is ToolFailedException failed)
             {
-                foreach (var text in new[] { MessageOf(failed), Encoding.UTF8.GetString(failed.Stderr.Span), Encoding.UTF8.GetString(failed.Stdout.Span) })
-                {
-                    foreach (var line in text.Split('\n'))
-                    {
-                        if (line.Trim() is { Length: > 0 } kept)
-                        {
-                            written.Add(kept);
-                        }
-                    }
-                }
+                return (failed, true);
             }
 
             if (!InnerOf(at, pending))
             {
-                return (written, false);
+                return (null, false);
             }
         }
 
-        return (written, true);
+        return (null, true);
     }
 
     /// <summary>
@@ -173,9 +165,14 @@ public static class Extractor
         }
     }
 
-    /// <summary>What a failed tool says in a summary: which tool it was and its exit code.</summary>
+    /// <summary>
+    /// What a failed tool says in a summary: which tool it was and its exit code; that a tool failed, for one made
+    /// without them.
+    /// </summary>
     private static string ToolSummary(ToolFailedException failed) =>
-        string.Create(CultureInfo.InvariantCulture, $"{failed.Tool} exited with exit code {failed.ExitCode}");
+        string.IsNullOrEmpty(failed.Tool)
+            ? ToolFailedException.Unnamed
+            : string.Create(CultureInfo.InvariantCulture, $"{failed.Tool} exited with exit code {failed.ExitCode}");
 
     /// <summary>
     /// <paramref name="message"/> without <paramref name="inner"/>'s message when it repeats it, alone or after
@@ -206,7 +203,8 @@ public static class Extractor
     {
         try
         {
-            return error.Message;
+            // An override can return null.
+            return error.Message ?? "";
         }
         catch (Exception unreadable) when (unreadable is not OutOfMemoryException)
         {

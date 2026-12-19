@@ -10,7 +10,7 @@ import subprocess
 # subprocesses whose text it must not repeat.
 _MAX_FAILURE_ERRORS = 256
 # What a failure's summary calls a failed subprocess: Projections names a program only from its own tool runner
-# (.decisions/0031-no-shell-string-parsing.md).
+# (.decisions/0033-no-shell-string-parsing.md).
 _A_COMMAND = "A command"
 
 

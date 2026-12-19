@@ -29,6 +29,11 @@ export const sampleSpacing = 2
  * track (10 units) apart.
  */
 export const sharedRunTolerance = 1
+/**
+ * The fewest samples in a row within `sharedRunTolerance` of another route that make a run the two share. A single
+ * sample that near is where a route crosses or meets the other, which its own samples either side of it measure.
+ */
+export const sharedRunSamples = 2
 /** The cells, in layout units, a route's segments are filed in to find those near a sample of another route. */
 export const sharedRunCell = 8
 /** A route's course length is rounded to this many layout units, so a sub-pixel shift doesn't read as a change. */

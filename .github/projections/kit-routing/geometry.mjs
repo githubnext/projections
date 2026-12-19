@@ -1,7 +1,7 @@
 // The facts the kit-routing projection records of each drawn route, from its sampled course (page.mjs): its turns, its
 // course length and where it crosses the other routes of its drawing, by the kit's own crossing rule.
 import {polylineCrossings} from '@githubnext/projections-renderer-kit'
-import {headingNoise, lengthStep, quarterTurn, sharedRunCell, sharedRunTolerance} from './constants.mjs'
+import {headingNoise, lengthStep, quarterTurn, sharedRunCell, sharedRunSamples, sharedRunTolerance} from './constants.mjs'
 
 /** A route's course length, rounded to `lengthStep`. */
 export function courseLength(points) {
@@ -123,8 +123,8 @@ function course(points, from, to) {
 }
 
 /**
- * Route `b`'s samples with every stretch that runs along route `a` (each sample within `sharedRunTolerance` of it)
- * replaced by `a`'s own course between the stretch's ends. Each route is sampled at its own spacing along its own
+ * Route `b`'s samples with every stretch that runs along route `a` (at least `sharedRunSamples` in a row, each within
+ * `sharedRunTolerance` of it) replaced by `a`'s own course between the stretch's ends. Each route is sampled at its own spacing along its own
  * length, so along a run two routes share their sampled courses zigzag across each other by a fraction of a unit, and
  * every zig would count as a crossing. On one course, the kit counts the run as a crossing once, and only where the
  * routes part on opposite sides from the ones they came from.
@@ -141,7 +141,8 @@ function alongside(a, b) {
     }
     let last = index
     while (last + 1 < b.length && positions[last + 1] !== undefined) last++
-    result.push(...course(a, positions[index], positions[last]))
+    if (last + 1 - index >= sharedRunSamples) result.push(...course(a, positions[index], positions[last]))
+    else result.push(...b.slice(index, last + 1))
     index = last + 1
   }
   return result

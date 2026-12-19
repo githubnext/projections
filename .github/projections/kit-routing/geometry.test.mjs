@@ -63,3 +63,16 @@ test('routes that share a run and part on swapped sides cross once', () => {
     ],
   )
 })
+
+test('a route that starts just beside another and crosses it crosses it once, whichever is compared first', () => {
+  const across = {key: 'across', from: 'p', to: 'q', drawing: 0, points: sampled([line({x: -20, y: 0}, {x: 20, y: 0})])}
+  const up = {key: 'up', from: 'r', to: 's', drawing: 0, points: sampled([line({x: 0, y: 0.5}, {x: 0, y: -20})])}
+  assert.deepEqual([...crossings([across, up])].sort(), [
+    ['across', 1],
+    ['up', 1],
+  ])
+  assert.deepEqual([...crossings([up, across])].sort(), [
+    ['across', 1],
+    ['up', 1],
+  ])
+})

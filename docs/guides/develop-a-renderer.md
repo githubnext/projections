@@ -168,11 +168,12 @@ with or without React:
   with `rendererConfig({entry: 'src/main.ts', …})`. Nothing on this path imports
   React, keeping it out of your bundle.
 
-### Declare the build in renderer.json
+### Say where the output comes from in renderer.json
 
-A renderer can declare its build as data in its own `renderer.json` instead of
-in `vite.config.ts`, and call `rendererConfig()` with no options: see
-[Declare a renderer's build as data](renderer-source.md).
+A renderer can keep its manifest's fields in its own `renderer.json`, with the
+command that builds it (`build`) or the output that's already there (`output`),
+and name only the view or entry in `vite.config.ts`: see
+[Say where a renderer's output comes from](renderer-source.md).
 
 ## 1. Describe scenarios
 
@@ -258,6 +259,11 @@ what broke and where), or skipped:
   otherwise with `useDrawnItem` or `useDrawnPart`. A renderer on the SDK alone
   calls `client.drawn({items, changes})` (see the
   [minimal template](../../examples/renderers/minimal/README.md)).
+- **Switching scope moves the picture** — When the host switches between the
+  Changes scope and All, what both draw moves to its new place rather than
+  jumping. Lists folded with the kit glide on their own; a picture the renderer
+  lays out itself moves with `useScopeMorph` (see
+  [scope switches](renderer-kit-scope-switches.md)).
 - **Every change shown in diff mode**, **unchanged items neutral in diff mode**,
   and **nothing clipped in diff mode** — Every changed entity must look
   distinctly different from an unchanged comparison, unchanged items must look

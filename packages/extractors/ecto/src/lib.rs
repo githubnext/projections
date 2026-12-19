@@ -39,7 +39,7 @@ mod read;
 
 pub use build::extraction;
 pub use migrations::{Index, Migrations, default_index_name};
-pub use passes::{PASS_ENTITIES, PASS_FILES, PASS_MIGRATIONS, PASS_SCHEMAS, Pass, Passes, defaults};
+pub use passes::{Databases, PASS_ENTITIES, PASS_FILES, PASS_MIGRATIONS, PASS_SCHEMAS, Pass, Passes, defaults};
 pub use projections_extractor_elixir_support::{Arg, Block, Call, Expr, Kind, parse};
 pub use read::{
     Aliases, Association, AssociationKind, Column, Defaults, Dsl, Invocation, Macro, PrimaryKey, Reader, Schema, Within, schemas,

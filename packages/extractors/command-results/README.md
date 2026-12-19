@@ -63,11 +63,12 @@ context (`cx`), the `commands` to run, what each printed in `captured` (each a
 | `entities` | Draws an entity for each output, `output:<id>`, with its text, presentation and data.                          |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Add, leave out or change commands after `commands`; change what an output's text
-is (`Captured::text`) or add to what its entity shows (`Captured::data`) after
-`run`. An output a pass leaves out isn't drawn. Items an extension adds use an
-ID prefix of its own, never the built-in's (`output:`).
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Add, leave out or change commands after
+`commands`; change what an output's text is (`Captured::text`) or add to what
+its entity shows (`Captured::data`) after `run`. An output a pass leaves out
+isn't drawn. Items an extension adds use an ID prefix of its own, never the
+built-in's (`output:`).
 
 ## Extending
 

@@ -26,35 +26,6 @@ pub fn bundle(document: &Value) -> Option<&str> {
     definition(document)["renderer"]["bundle"].as_str()
 }
 
-/// `document` as a page that leaves custom renderers out draws it, with the built-in renderer for its schema: its
-/// definition (each side's, for a comparison) names no custom renderer.
-pub fn with_builtin_renderer(document: &Value) -> Value {
-    let mut document = document.clone();
-    let sides: &[&str] = if document["format"] == "projections.comparison" {
-        &["before", "after"]
-    } else {
-        &[]
-    };
-    let mut definitions: Vec<&mut Value> = Vec::new();
-    if sides.is_empty() {
-        definitions.extend(document.pointer_mut("/provenance/definition"));
-    } else if let Some(object) = document.as_object_mut() {
-        for (key, side) in object.iter_mut() {
-            if sides.contains(&key.as_str()) {
-                definitions.extend(side.pointer_mut("/provenance/definition"));
-            }
-        }
-    }
-    for definition in definitions {
-        if definition["renderer"]["bundle"].is_string()
-            && let Some(definition) = definition.as_object_mut()
-        {
-            definition.remove("renderer");
-        }
-    }
-    document
-}
-
 /// The projection a saved document presents.
 pub fn projection(document: &Value) -> &str {
     definition(document)["id"].as_str().unwrap_or_default()
@@ -198,22 +169,6 @@ fn bundle_of(definition: &Value) -> &str {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn a_page_without_custom_renderers_draws_with_the_built_in_one() {
-        let custom = serde_json::json!({"id": "files", "renderer": {"bundle": "ui"}});
-        let builtin = serde_json::json!({"id": "files"});
-        let side = |definition: &Value| serde_json::json!({"provenance": {"definition": definition}});
-        let comparison = serde_json::json!({"format": "projections.comparison", "before": side(&custom), "after": side(&custom)});
-        let drawn = super::with_builtin_renderer(&comparison);
-        assert_eq!(super::bundle(&drawn), None);
-        assert_eq!(drawn["before"]["provenance"]["definition"], builtin);
-        let extraction = serde_json::json!({"format": "projections.extraction", "provenance": {"definition": custom}});
-        assert_eq!(super::with_builtin_renderer(&extraction)["provenance"]["definition"], builtin);
-        // A built-in renderer it names stays.
-        let named = serde_json::json!({"provenance": {"definition": {"id": "files", "renderer": "graph"}}});
-        assert_eq!(super::with_builtin_renderer(&named), named);
-    }
-
     use super::*;
     use serde_json::json;
 

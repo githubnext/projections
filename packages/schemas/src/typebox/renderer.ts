@@ -6,16 +6,10 @@ import {
   maxKindNounLength,
   maxRendererAccepts,
   maxRendererNouns,
-  maxJsxNameLength,
-  maxPackageNameLength,
   maxRendererHandles,
   maxRendererNests,
-  maxRendererPaceStepMs,
-  minRendererPaceStepMs,
+  maxCommandArguments,
   maxRendererSourcePathLength,
-  maxRendererStyles,
-  rendererCapabilityFlags,
-  rendererRuntimes,
   vocabularyNames,
 } from '../constants.js'
 import {annotated, Closed, Dictionary, NonBlank} from './support.js'
@@ -85,7 +79,7 @@ export const RendererManifestSchema = Closed(manifestProperties, {
     '`renderer.json`, the manifest a renderer bundle ships beside its `index.html`: its name, the definition renderers it presents, and optionally the comparison modes and extractions it supports and its words for the kinds it draws.',
 })
 
-/** A module or stylesheet in the renderer's package, relative to it, with `/` separators. */
+/** A path in the renderer's package, relative to it, with `/` separators, that never leaves it. */
 const SourcePath = Type.String({
   minLength: 1,
   maxLength: maxRendererSourcePathLength,
@@ -93,80 +87,38 @@ const SourcePath = Type.String({
 })
 
 /**
- * The JSON Schema of a renderer package's own `renderer.json`, its source: the manifest's fields, plus how to build it,
- * as data. The build writes the manifest (`RendererManifestSchema`) without the build fields.
+ * The JSON Schema of a renderer package's own `renderer.json`, its source: the manifest's fields, plus where its output
+ * is. Give exactly one of `output`, output that's already there, and `build`, a command the team's toolchain runs and
+ * the directory it writes. Running `build.command` runs the team's code, so it needs trust.
  */
 export const RendererSourceSchema = Closed(
   {
     ...manifestProperties,
-    runtime: Type.Enum([...rendererRuntimes], {
-      description:
-        "The shared runtime the host supplies: `react` (React and the kit's React half, on top of `sdk`), `sdk` (the framework-free renderer SDK and kit) or `none` (nothing; the build bundles everything it imports).",
-    }),
-    view: Type.Optional(
-      annotatedPath(
-        'A module exporting the renderer\'s React component as `View` (or its default export), which the build mounts with the kit; only with `runtime: "react"`. Give exactly one of `view` and `entry`.',
-      ),
-    ),
-    entry: Type.Optional(
-      annotatedPath(
-        'The module that starts the renderer: it connects to the host itself, in any framework or none. Give exactly one of `view` and `entry`.',
-      ),
-    ),
-    jsx: Type.Optional(
-      Type.Union(
-        [
-          Closed({
-            importSource: Type.String({
-              minLength: 1,
-              maxLength: maxPackageNameLength,
-              description: 'The package whose automatic JSX runtime compiles JSX, such as `react` or `preact`.',
-            }),
-          }),
-          Closed({
-            factory: Type.String({minLength: 1, maxLength: maxJsxNameLength, description: 'The function JSX elements call, such as `h`.'}),
-            fragment: Type.Optional(
-              Type.String({minLength: 1, maxLength: maxJsxNameLength, description: 'The fragment JSX `<>` uses, such as `Fragment`.'}),
-            ),
-          }),
-        ],
-        {description: 'How to compile JSX; absent, the build reads `jsx` and `jsxImportSource` from `tsconfig.json`.'},
-      ),
-    ),
-    styles: Type.Optional(
-      Type.Array(SourcePath, {
-        minItems: 1,
-        maxItems: maxRendererStyles,
-        uniqueItems: true,
-        description: 'Plain CSS stylesheets to include besides those its modules import.',
+    output: Type.Optional(
+      annotated(SourcePath, {
+        description:
+          "Output that is already there: a built directory (committed, or written by the CI job's build), or a single HTML file, a raw HTML renderer.",
       }),
     ),
-    capabilities: Type.Optional(
+    build: Type.Optional(
       Closed(
         {
-          changeHighlighting: Type.Optional(
-            Type.Enum(['supported', 'none'], {description: 'Whether the view emphasizes changes; absent means `supported`.'}),
-          ),
-          pace: Type.Optional(Closed({stepMs: Type.Integer({minimum: minRendererPaceStepMs, maximum: maxRendererPaceStepMs})})),
-          ...Object.fromEntries(rendererCapabilityFlags.map(flag => [flag, Type.Optional(Type.Boolean())])),
+          command: Type.Array(Type.String({pattern: '^[^\\u0000]*$'}), {
+            minItems: 1,
+            maxItems: maxCommandArguments,
+            prefixItems: [{type: 'string', minLength: 1, pattern: '^[^\\u0000]+$'}],
+            description:
+              'The argv the CLI runs in the package\'s directory, never through a shell, such as `["npm", "run", "build:renderer"]`.',
+          }),
+          output: annotated(SourcePath, {description: 'The directory the command writes.'}),
         },
-        {description: 'The capabilities the generated entry declares for a `view`; an `entry` declares its own when it connects.'},
+        {description: "A command the team's own toolchain runs to build the renderer, and the directory it writes."},
       ),
     ),
   },
   {
     description:
-      "A renderer package's own `renderer.json`: the manifest its build writes, plus how to build it (its runtime, its view or entry, JSX and stylesheets), as data, so a build runs none of the package's code.",
-    // The rules between fields, as `parseRendererSource` checks them: exactly one of `view` and `entry`; a `view` only
-    // with `runtime: "react"`; `capabilities` only for a `view`.
-    oneOf: [{required: ['view']}, {required: ['entry']}],
-    allOf: [
-      {if: {required: ['view']}, then: {properties: {runtime: {const: 'react'}}}},
-      {if: {required: ['capabilities']}, then: {required: ['view']}},
-    ],
+      "A renderer package's own `renderer.json`: the manifest's fields, and where its output is, already there (`output`) or built by a command the team's toolchain runs (`build`).",
+    oneOf: [{required: ['output']}, {required: ['build']}],
   },
 )
-
-function annotatedPath(description: string) {
-  return annotated(SourcePath, {description})
-}

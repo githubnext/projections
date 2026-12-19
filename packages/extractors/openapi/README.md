@@ -62,7 +62,8 @@ between them and more `metadata`. `defaults(extensions)` is, in order:
 | `security`   | Each security scheme.                                                                                            |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has.
 
 A `Declaration` is an `api/v0` entity and the `object` of the document it was
 read from, when it has one of its own (an operation, a parameter, a property's

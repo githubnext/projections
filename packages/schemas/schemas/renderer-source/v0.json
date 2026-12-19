@@ -2,10 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.projections.githubnext.com/renderer-source/v0.json",
   "title": "Projections renderer source",
-  "description": "A renderer package's own `renderer.json`: the manifest its build writes, plus how to build it (its runtime, its view or entry, JSX and stylesheets), as data, so a build runs none of the package's code.",
+  "description": "A renderer package's own `renderer.json`: the manifest's fields, and where its output is, already there (`output`) or built by a command the team's toolchain runs (`build`).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "version", "name", "title", "handles", "runtime"],
+  "required": ["format", "version", "name", "title", "handles"],
   "properties": {
     "format": {"type": "string", "const": "projections.renderer"},
     "version": {"type": "number", "const": 0},
@@ -94,107 +94,36 @@
       "maxProperties": 256,
       "propertyNames": {"pattern": "^(?:(?:entities|relationships):)?[\\s\\S]{1,256}$"}
     },
-    "runtime": {
-      "description": "The shared runtime the host supplies: `react` (React and the kit's React half, on top of `sdk`), `sdk` (the framework-free renderer SDK and kit) or `none` (nothing; the build bundles everything it imports).",
-      "enum": ["react", "sdk", "none"]
-    },
-    "view": {
-      "description": "A module exporting the renderer's React component as `View` (or its default export), which the build mounts with the kit; only with `runtime: \"react\"`. Give exactly one of `view` and `entry`.",
+    "output": {
+      "description": "Output that is already there: a built directory (committed, or written by the CI job's build), or a single HTML file, a raw HTML renderer.",
       "type": "string",
       "minLength": 1,
       "maxLength": 512,
       "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
     },
-    "entry": {
-      "description": "The module that starts the renderer: it connects to the host itself, in any framework or none. Give exactly one of `view` and `entry`.",
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 512,
-      "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
-    },
-    "jsx": {
-      "description": "How to compile JSX; absent, the build reads `jsx` and `jsxImportSource` from `tsconfig.json`.",
-      "anyOf": [
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["importSource"],
-          "properties": {
-            "importSource": {
-              "description": "The package whose automatic JSX runtime compiles JSX, such as `react` or `preact`.",
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 214
-            }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["factory"],
-          "properties": {
-            "factory": {
-              "description": "The function JSX elements call, such as `h`.",
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            },
-            "fragment": {
-              "description": "The fragment JSX `<>` uses, such as `Fragment`.",
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 128
-            }
-          }
-        }
-      ]
-    },
-    "styles": {
-      "description": "Plain CSS stylesheets to include besides those its modules import.",
-      "type": "array",
-      "items": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 512,
-        "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
-      },
-      "minItems": 1,
-      "maxItems": 32,
-      "uniqueItems": true
-    },
-    "capabilities": {
-      "description": "The capabilities the generated entry declares for a `view`; an `entry` declares its own when it connects.",
+    "build": {
+      "description": "A command the team's own toolchain runs to build the renderer, and the directory it writes.",
       "type": "object",
       "additionalProperties": false,
+      "required": ["command", "output"],
       "properties": {
-        "changeHighlighting": {
-          "description": "Whether the view emphasizes changes; absent means `supported`.",
-          "enum": ["supported", "none"]
+        "command": {
+          "description": "The argv the CLI runs in the package's directory, never through a shell, such as `[\"npm\", \"run\", \"build:renderer\"]`.",
+          "type": "array",
+          "items": {"type": "string", "pattern": "^[^\\u0000]*$"},
+          "minItems": 1,
+          "maxItems": 256,
+          "prefixItems": [{"type": "string", "minLength": 1, "pattern": "^[^\\u0000]+$"}]
         },
-        "pace": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["stepMs"],
-          "properties": {"stepMs": {"type": "integer", "minimum": 300, "maximum": 5000}}
-        },
-        "toggleableRelationships": {"type": "boolean"},
-        "drawsRelationships": {"type": "boolean"},
-        "ownTimeline": {"type": "boolean"},
-        "hover": {"type": "boolean"},
-        "anchors": {"type": "boolean"},
-        "scrollSync": {"type": "boolean"},
-        "filter": {"type": "boolean"},
-        "changesScope": {"type": "boolean"},
-        "context": {"type": "boolean"},
-        "annotations": {"type": "boolean"},
-        "annotationShapes": {"type": "boolean"},
-        "properties": {"type": "boolean"}
+        "output": {
+          "description": "The directory the command writes.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
+        }
       }
     }
   },
-  "oneOf": [{"required": ["view"]}, {"required": ["entry"]}],
-  "allOf": [
-    {"if": {"required": ["view"]}, "then": {"properties": {"runtime": {"const": "react"}}}},
-    {"if": {"required": ["capabilities"]}, "then": {"required": ["view"]}}
-  ]
+  "oneOf": [{"required": ["output"]}, {"required": ["build"]}]
 }

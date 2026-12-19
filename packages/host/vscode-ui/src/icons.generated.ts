@@ -8,7 +8,7 @@ export const codiconTokens: Record<IconTokenName, string> = {
   'icon-removed':
     'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7.5%2012H16.5%22%2F%3E%3C%2Fsvg%3E")',
   'icon-modified':
-    'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6.5%2012.5C8.5%209%2010.25%209.5%2012%2012S15.5%2015%2017.5%2011.5%22%2F%3E%3C%2Fsvg%3E")',
+    'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6.5%2012C8.83%209%209.67%209%2012%2012S15.17%2015%2017.5%2012%22%2F%3E%3C%2Fsvg%3E")',
   'icon-renamed':
     'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M9.5%207.5H14.5%22%2F%3E%3Cpath%20d%3D%22M12%207.5V16.5%22%2F%3E%3Cpath%20d%3D%22M9.5%2016.5H14.5%22%2F%3E%3C%2Fsvg%3E")',
   'icon-moved':

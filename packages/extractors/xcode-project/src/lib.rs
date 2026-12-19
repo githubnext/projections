@@ -39,7 +39,7 @@ mod targets;
 
 pub use graph::{Graph, build as build_graph};
 pub use packages::{Package, ProductDependency, local_folder, local_references, local_references_outside};
-pub use passes::{PASS_GRAPH, PASS_LIMITATIONS, PASS_PINS, PASS_PROJECTS, PASS_TARGETS, Pass, Passes, defaults};
+pub use passes::{PASS_GRAPH, PASS_LIMITATIONS, PASS_PINS, PASS_PROJECTS, PASS_TARGETS, Pass, Passes, Xcodes, defaults};
 pub use pins::{Conflicts, merge as merge_pins, pins as read_pins};
 pub use plist::parse as parse_plist;
 pub use project::{Project, normalize, product_type};

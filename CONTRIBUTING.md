@@ -26,7 +26,7 @@ use its scripts and Storybook. `action.yml` stays at the repository root where
 
 ## Development
 
-You'll need the Node version in `.node-version` (26.12.1 or later), npm, and
+You'll need the Node version in `.node-version` (26.15.1 or later), npm, and
 Rustup. The checked-in Rust toolchain selects the right compiler and Wasm target
 automatically, and no private SDK or credentials are required. Node is only
 build tooling for the browser UI and packages—the CLI itself is a self-contained

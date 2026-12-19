@@ -5,6 +5,11 @@
 /// last thing it writes, on one line (`Constants.FAILURE_MARKER` in `helper/`).
 pub(crate) const FAILURE_MARKER: &str = "Projections.Spring failure:";
 
+/// The summary of a failure the helper diagnosed: its diagnosis, with what to do, is the failure's first error, which
+/// the run's log shows and shared diagnostics leave out, since it quotes the application's exceptions.
+pub(crate) const HELPER_FAILED: &str =
+    "spring-di couldn't start the application's context; its diagnosis, with what to do, is in the run's log";
+
 /// `javac` options that keep a compilation that succeeds from writing warnings
 /// (`-nowarn`) or notes (`-XDsuppressNotes`, such as "Recompile with
 /// -Xlint:deprecation for details"), with their count. They say nothing about

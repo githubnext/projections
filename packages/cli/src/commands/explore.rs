@@ -173,7 +173,10 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                     changes: changes.clone(),
                     cache: &cache,
                     concurrency: sweep::DEFAULT_CONCURRENCY,
-                    stop_early: false,
+                    // As the sweep does, a candidate that fails the same way 3 times running isn't extracted on
+                    // its other revisions only to fail again, so one the sweep found blocked costs adopt a few
+                    // extractions, not one per revision.
+                    stop_early: sweep::StopEarly::OnRepeatedFailures,
                     reuse: results.as_ref(),
                     sampling: Some(&adopting.sampling),
                 },
@@ -400,7 +403,7 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
             cache: &cache,
             concurrency: usize::from(args.concurrency),
             reuse: None,
-            stop_early: true,
+            stop_early: sweep::StopEarly::OnRepeatedFailuresOrTimeouts,
             sampling: Some(&sampling),
         },
         &|row| {

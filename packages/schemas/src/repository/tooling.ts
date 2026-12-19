@@ -96,11 +96,12 @@ const SdkCommand = Closed({
  * `.sdks/<language>.yaml`: an extractor SDK, as `.built-ins/` declares each built-in. Its root, packages, published
  * name and manifest; its conformance driver (built once, then run once per case, `{out}` naming a directory the runner
  * makes for its build, `{cargo-target}` Cargo's target directory and `{python}` the Python 3 launcher the runner finds);
- * and the conformance tiers it implements (docs/contracts/extractors.md#conformance). The
+ * the conformance tiers it implements (docs/contracts/extractors.md#conformance); and the decomposable built-ins check's
+ * adapter for its language (`gate`), when a built-in's library may be in it. The
  * conformance runner (tools/scripts/sdk-conformance.mjs) and extractor-sdks.test.mjs read it.
  */
 export const SdkSchema = Closed({
-  language: Type.Enum(['typescript', 'python', 'rust', 'go']),
+  language: Type.Enum(['typescript', 'python', 'rust', 'go', 'dotnet']),
   title: Text,
   root: RepositoryPath,
   packages: Type.Array(RepositoryPath, {minItems: 1, description: "The directories of the SDK's public sources."}),
@@ -108,6 +109,8 @@ export const SdkSchema = Closed({
   manifest: Type.Optional(RepositoryPath),
   driver: Closed({build: Type.Optional(SdkCommand), run: SdkCommand}),
   tiers: Type.Array(Type.String({pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'}), {minItems: 1, uniqueItems: true}),
+  /** The decomposable built-ins check's adapter for the language, when a built-in's library may be in this SDK. */
+  gate: Type.Optional(Type.String({pattern: '^tools/scripts/check-built-ins/languages/[a-z]+\\.mjs$'})),
 })
 
 /** `packages/cli/clippy.toml`: the methods Clippy refuses in the CLI crate (`disallowed_methods`). */

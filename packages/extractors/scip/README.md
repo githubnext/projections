@@ -72,9 +72,10 @@ context (`cx`), `inputs.root` (`prefix`), the `index`, where it came from
 | `graph`       | Draws each connected file, and its references to each other file.                               |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Leave documents out after `documents`; change the connections after
-`references`; annotate or add entities and relationships after `graph`.
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Leave documents out after `documents`; change
+the connections after `references`; annotate or add entities and relationships
+after `graph`.
 
 ## Extending
 

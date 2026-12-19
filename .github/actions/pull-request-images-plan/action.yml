@@ -1,0 +1,27 @@
+name: Projections pull request images plan
+description: >-
+  The images step's first job (pull-request-images.yml): which of this workflow run's comparisons have images to
+  publish, from the comparison artifacts the pull request workflow uploaded in the same run (projections-comparison-<run
+  ID>), each with its pull request. Downloads only its own run's artifacts, checks nothing out and writes nothing.
+author: GitHub Next
+outputs:
+  comparisons:
+    description: >-
+      JSON array of the comparisons whose comment shows images: [{run, number}], run being the compared pull request
+      run (its comparison artifact is projections-comparison-<run>) and number its pull request
+    value: ${{ steps.plan.outputs.comparisons }}
+runs:
+  using: composite
+  steps:
+    # The comparisons alone: a viewers' artifact (projections-comparison-<run>-html) holds no images to publish.
+    - id: download
+      continue-on-error: true
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        pattern: projections-comparison-+([0-9])
+        path: ${{ runner.temp }}/projections-images-plan
+    - id: plan
+      shell: bash
+      env:
+        PROJECTIONS_COMPARISONS: ${{ runner.temp }}/projections-images-plan
+      run: node "$GITHUB_ACTION_PATH/../../../packages/integrations/github-action/src/pull-request/images-plan.mjs"

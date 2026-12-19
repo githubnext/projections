@@ -1,7 +1,7 @@
 // The .NET SDK's generated files (packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract): the
-// contract's constants, as public `const`s, and its shared messages, as internal ones that `Messages.Say` fills.
-// Written as `dotnet format` writes them, which CI's .NET job holds them to.
-import {header, literal, pascal} from '../contract.mjs'
+// contract's constants, as public `const`s, its shared messages, as internal ones that `Messages.Say` fills, and the
+// token estimator's weight tables. Written as `dotnet format` writes them, which CI's .NET job holds them to.
+import {header, literal, pascal, weightsHeader} from '../contract.mjs'
 
 const directory = 'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract'
 const namespace = 'GitHubNext.Projections.Extractor'
@@ -21,8 +21,8 @@ const summary = (text, indent) => [`${indent}/// <summary>${xml(text)}</summary>
 const csharpType = ({value}) => (typeof value === 'string' ? 'string' : 'int')
 
 /** A generated file: the header, the SDK's namespace, and one static class with its members. */
-const file = (lines, declaration, members) => [
-  `// ${header}`,
+const file = (lines, declaration, members, heading = header) => [
+  `// ${heading}`,
   '',
   `namespace ${namespace};`,
   '',
@@ -34,7 +34,10 @@ const file = (lines, declaration, members) => [
   '',
 ]
 
-export function csharp(contract) {
+export function csharp(contract, weights) {
+  for (const [, table] of weights) {
+    if (table.includes('"""')) throw new Error('a weight table holds three quotes in a row, which ends a C# raw string')
+  }
   return {
     [`${directory}/Contract.cs`]: file(
       summary("The extractor SDK contract's constants and limits, which every SDK shares.", ''),
@@ -53,6 +56,18 @@ export function csharp(contract) {
         `    internal const string ${pascal(message.name)} = ${JSON.stringify(message.template)};`,
         '',
       ]),
+    ),
+    [`${directory}/TokenWeights.cs`]: file(
+      summary("The token estimator's versions and their weight tables, which every SDK shares.", ''),
+      'internal static class TokenWeights',
+      [
+        ...summary('Each token estimator version and its weight table, as JSON, oldest first.', '    '),
+        '    internal static readonly (string Version, string Table)[] Tables =',
+        '    [',
+        ...weights.map(([version, table]) => `        (${JSON.stringify(version)}, """${table}"""),`),
+        '    ];',
+      ],
+      weightsHeader,
     ),
   }
 }

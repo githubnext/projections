@@ -1,8 +1,8 @@
-// Building a renderer from its source `renderer.json` with Vite: reading it, and the build options it declares.
+// Building a renderer with Vite from its package's source `renderer.json`: reading it, and the build options it gives.
 import type {UserConfig} from 'vite'
 import {packagePath, readSourceFile} from '../build/source.mjs'
-import type {RendererBuildOptions} from './vite.js'
-import {parseRendererSource, type RendererJsx, type RendererSource} from './source.js'
+import type {RendererBuildOptions, RendererJsx} from './vite.js'
+import {parseRendererSource, type RendererSource} from './source.js'
 
 /** What went wrong, in words. */
 function message(error: unknown): string {
@@ -36,16 +36,44 @@ export function readRendererSource(file: string): RendererSource {
   }
 }
 
+/** The manifest's fields, which a source build reads from the package's `renderer.json` rather than from code. */
+type ManifestOptions = 'name' | 'title' | 'handles' | 'comparisonModes' | 'accepts' | 'nouns' | 'nests'
+
 /**
- * The build options a renderer source read from `file` declares. Its paths are relative to its own directory; the
- * options' are absolute.
+ * A renderer build whose manifest comes from the package's source `renderer.json` (see `RendererSource`), and whose
+ * view or entry, JSX settings, stylesheets and capabilities come from code, in the team's Vite config, where its dev
+ * server reads them too.
  */
-export function rendererSourceOptions(source: RendererSource, file: string, outDir?: string): RendererBuildOptions {
-  const directory = sourceDirectory(file)
-  const path = (inPackage: string) => packagePath(directory, inPackage)
-  const {changeHighlighting, ...capabilities} = source.capabilities ?? {}
+export type RendererSourceBuildOptions = Omit<RendererBuildOptions, ManifestOptions | 'outDir'> & {
+  /** The source `renderer.json`, relative to the current directory (default `renderer.json`). */
+  source?: string
+  /** Output directory; default the source's `build.output`, else its `output` when that's a directory, else `dist`. */
+  outDir?: string
+}
+
+/**
+ * Where a source's build writes by default: its `build.output`, always a directory, or its `output` unless that's a
+ * single HTML file.
+ */
+function sourceOutDir(source: RendererSource, directory: string): string | undefined {
+  if (source.build) return packagePath(directory, source.build.output)
+  if (source.output === undefined || /\.html?$/iu.test(source.output)) return undefined
+  return packagePath(directory, source.output)
+}
+
+/**
+ * The build options for the renderer source read from `file`: its manifest's fields, with `options` (the view or
+ * entry, and the rest of the build) from code.
+ */
+export function rendererSourceOptions(
+  source: RendererSource,
+  file: string,
+  options: Omit<RendererSourceBuildOptions, 'source'> = {},
+): RendererBuildOptions {
+  const {outDir, ...build} = options
+  const output = outDir ?? sourceOutDir(source, sourceDirectory(file))
   return {
-    ...moduleOption(source, path),
+    ...build,
     name: source.name,
     title: source.title,
     handles: source.handles,
@@ -53,33 +81,14 @@ export function rendererSourceOptions(source: RendererSource, file: string, outD
     ...(source.accepts ? {accepts: source.accepts} : {}),
     ...(source.nouns ? {nouns: source.nouns} : {}),
     ...(source.nests ? {nests: source.nests} : {}),
-    ...(changeHighlighting ? {changeHighlighting} : {}),
-    ...(Object.keys(capabilities).length ? {capabilities} : {}),
-    ...(source.jsx ? {jsx: source.jsx} : {}),
-    ...(source.styles ? {styles: source.styles.map(path)} : {}),
-    ...(outDir === undefined ? {} : {outDir}),
+    ...(output === undefined ? {} : {outDir: output}),
   }
-}
-
-/** The source's `view` or `entry`, at `path`. */
-function moduleOption(source: RendererSource, path: (inPackage: string) => string): {view: string} | {entry: string} {
-  if (source.view) return {view: path(source.view)}
-  if (source.entry) return {entry: path(source.entry)}
-  throw new Error('A renderer source names a view or an entry')
 }
 
 /** Vite's esbuild options for `jsx`: the automatic runtime of a package, or a classic factory. */
 export function esbuildJsx(jsx: RendererJsx): NonNullable<UserConfig['esbuild']> {
   if ('importSource' in jsx) return {jsx: 'automatic', jsxImportSource: jsx.importSource}
   return {jsx: 'transform', jsxFactory: jsx.factory, ...(jsx.fragment ? {jsxFragment: jsx.fragment} : {})}
-}
-
-/** A renderer build declared as data: the package's source `renderer.json` (see `RendererSource`). */
-export interface RendererSourceBuildOptions {
-  /** The source `renderer.json`, relative to the current directory (default `renderer.json`). */
-  source?: string
-  /** Output directory (default `dist`). */
-  outDir?: string
 }
 
 /** Imports of `styles` (absolute or root-relative paths), one per line. */

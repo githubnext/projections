@@ -51,11 +51,12 @@ pub fn serve(context: Result<Context>, collect: impl FnOnce(&Context) -> Result<
             Err(_) => ExitCode::FAILURE,
         },
         Err(error) => {
-            // An extractor that said why it failed ([`crate::fail`]) reports it on stdout, where the runner reads it.
-            if let Some(failed) = error.chain().find_map(|cause| cause.downcast_ref::<Failed>()) {
-                let _ = writeln!(stdout, "{}", failure_report(failed, &warnings)).and_then(|()| stdout.flush());
-            }
-            // The failure comes first: runners show the beginning of stderr.
+            // Every failure is reported on stdout, where the runner reads it: the one the extractor said ([`crate::fail`]),
+            // else its own error without what a tool wrote, so the runner never has to pick a line of stderr.
+            let failed = Failed::of(&error);
+            let _ = writeln!(stdout, "{}", failure_report(&failed, &warnings)).and_then(|()| stdout.flush());
+            // All of it, a tool's output included, goes to stderr, the run's log; the failure comes first, since runners
+            // show the beginning of stderr.
             let _ = writeln!(stderr, "{}", bounded(&format!("{error:#}"), MAX_ERROR_BYTES));
             ExitCode::FAILURE
         }
@@ -78,14 +79,45 @@ fn with_warnings(cx: &Context, mut extraction: Value) -> Result<String> {
     Ok(serde_json::to_string(&extraction)?)
 }
 
-/// `text`, cut at `maximum` bytes with a marker.
+/// `text` without credentials ([`crate::redaction::without_credentials`]), cut at `maximum` bytes with a marker: removed
+/// from the whole of it first, since a cut can keep a URL's password and drop the `@host` that marks it as one.
 fn bounded(text: &str, maximum: usize) -> String {
+    let text = crate::redaction::without_credentials(text);
     if text.len() <= maximum {
-        return text.to_owned();
+        return text.into_owned();
     }
     let mut end = maximum;
     while !text.is_char_boundary(end) {
         end -= 1;
     }
     format!("{}\n[truncated]\n", &text[..end])
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn an_error_s_credentials_are_removed_before_it_is_cut() {
+        let text = format!("{} https://user:pj-canary-password@example.test/x", "x".repeat(990));
+        let written = super::bounded(&text, 1024);
+        assert!(!written.contains("pj-canary") && !written.contains("user:"), "{written}");
+    }
+
+    #[test]
+    fn a_failed_tool_s_credentials_are_removed_before_what_it_said_is_cut() {
+        // One line, longer than what a failure keeps of it, whose cut falls inside a URL's password: cut first, the
+        // error would keep the end of the password without the `https://` that marks it as one.
+        let url = "https://user:pj-canary-0123456789-pj-canary@example.test/x";
+        let line = format!("{url}{}", "y".repeat(3 * 1024 - url.len() + 28));
+        let failure = crate::Failure {
+            message: "tool exited with exit status: 1".into(),
+            stdout: vec![],
+            stderr: line.into_bytes(),
+        };
+        let error = anyhow::Error::new(failure).context("Extractor tool tool failed");
+        let written = super::bounded(&format!("{error:#}"), super::MAX_ERROR_BYTES);
+        assert!(
+            !written.contains("canary") && written.contains("https://example.test/x"),
+            "{written}"
+        );
+    }
 }

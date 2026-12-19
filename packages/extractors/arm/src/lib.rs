@@ -48,7 +48,7 @@ pub use graph::{
     reference_edges, references, resolve, resource_entity, resource_group_entity, succeeded, template_dependencies,
 };
 pub use native::native;
-pub use passes::{PASS_CONTAINMENT, PASS_DEPENDENCIES, PASS_REFERENCES, PASS_RESOURCES, PASS_WHAT_IF, Pass, Passes, defaults};
+pub use passes::{Databases, PASS_CONTAINMENT, PASS_DEPENDENCIES, PASS_REFERENCES, PASS_RESOURCES, PASS_WHAT_IF, Pass, Passes, defaults};
 pub use payload::{
     BACK_REFERENCES, BOOKKEEPING, IDENTIFIER_SUFFIXES, KNOWN_AFTER_DEPLOYMENT, SECRET_WORDS, SENSITIVE, Secrets, remove_path, resource_ids,
     template_expression,

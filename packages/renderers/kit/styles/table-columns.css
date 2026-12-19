@@ -80,7 +80,7 @@
 }
 /*
  * A tinted column that reaches the frame's right edge (`data-frame-end`) draws that edge itself, over its tint, in
- * place of its row's (which it covers), and follows the frame's bottom right corner in the last row, as the frozen first
+ * place of its row's (which it covers, where the row draws one: table-status.css), and follows the frame's bottom right corner in the last row, as the frozen first
  * column does its left: so the frame's edge is drawn over what fills its corner, and is the column's end hairline.
  */
 .pk .pk-table > .pk-table-row > .pk-table-cell[data-tint][data-frame-end] {
@@ -132,7 +132,7 @@
 
 /*
  * Where a column's own lines (a tinted column's hairlines, a divider) cross its row's top and bottom lines, the one that
- * ranks higher in `tableLinePrecedence` (src/table-layers.ts) is drawn on top. The column's lines are drawn by a layer
+ * ranks higher in `tableLinePrecedence` (src/layers.ts) is drawn on top. The column's lines are drawn by a layer
  * over its cell (`::before`) that reaches over the row's lines where the column's kind (`--pk-table-column-lines`)
  * ranks above the row's (`--pk-table-row-lines`, table.css), and stops at them where it doesn't; at the last row's
  * bottom, the frame's foot is among them. A neighbouring row drawn in a higher kind is layered over the column's lines

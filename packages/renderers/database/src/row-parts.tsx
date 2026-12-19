@@ -19,12 +19,14 @@ export const oneLine = (height: number) => height <= 2 * textMetrics.rowPad + te
 
 /**
  * A column row's status as its icon alone, tinted and faded with emphasis, in
- * a fixed two-character cell reserved on every row so names and types keep
- * nearly all their room. A renamed and changed column shows the change's icon
- * (its new name already shows the rename). The word stays in the DOM for
- * assistive technology, and as the cell's tooltip; table headers show it.
+ * a fixed two-character cell reserved on every row of a comparison so names and
+ * types keep nearly all their room; a single extraction has no status to show,
+ * so it reserves none (`withoutStatus`). A renamed and changed column shows the
+ * change's icon (its new name already shows the rename). The word stays in the
+ * DOM for assistive technology, and as the cell's tooltip; table headers show it.
  */
-export function GlyphStatus({change, emphasis}: {change: EntityChange<Entity>; emphasis: number}) {
+export function GlyphStatus({change, emphasis, comparing}: {change: EntityChange<Entity>; emphasis: number; comparing: boolean}) {
+  if (!comparing) return null
   return <ChangeGlyph className="database-glyph" change={change} emphasis={emphasis} description={describeColumn(change)} />
 }
 

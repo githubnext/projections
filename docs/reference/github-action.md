@@ -152,6 +152,7 @@ Every input is optional.
 | `artifact-url` |  | URL of the comparison artifact, for the comment to link (the compare command's artifact-url output). |
 | `html-artifact-url` |  | URL of the interactive viewers' artifact, for the comment to link (the compare command's html-artifact-url output, with html). Empty leaves the viewers out of the comment. |
 | `pr-artifacts` |  | The artifact command's artifacts output, for the comment to link each projection's pull request artifact in the Artifacts tab. Empty links none. |
+| `images-only` | `false` | Only add images to the comment: show the comment this run's comparison wrote again, with images. It never creates, deletes or replaces a comment, so a newer comparison's comment is left as it is. For the images step, pull-request-images.yml, after the comment job. |
 | `token` | `${{ github.token }}` | Token that comments; it needs pull-requests write, and actions read unless the compared pull request run triggered this one, to read that run. |
 
 ### Outputs

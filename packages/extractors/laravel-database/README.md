@@ -75,10 +75,11 @@ own application), the `entities`, `relationships` and more `metadata`.
 | `tables` | Draws each application's tables, columns, indexes and foreign keys.                                              |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Define macros before `apply`; change the tables applied after `apply`; change or
-add to entities after `tables`. Items an extension adds use an ID prefix of its
-own, never the built-in's (`table:`, `column:`, `constraint:`).
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Define macros before `apply`; change the tables
+applied after `apply`; change or add to entities after `tables`. Items an
+extension adds use an ID prefix of its own, never the built-in's (`table:`,
+`column:`, `constraint:`).
 
 ## Extending
 

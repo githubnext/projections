@@ -351,7 +351,8 @@ export const iconRingValue = svgIconValue(
 const bareGlyphs: Record<VariantIconName, readonly string[]> = {
   added: ['M5 12h14', 'M12 5v14'],
   removed: ['M5 12h14'],
-  modified: ['M5 13.25C7.5 7.75 10 7.75 12 12S16.5 16.25 19 10.75'],
+  // One period of a sine, its ends level on the centre line: two equal arcs, in equal's box (5 to 19 across, 9 to 15 down).
+  modified: ['M5 12C7.97 8 9.03 8 12 12S16.03 16 19 12'],
   renamed: ['M7 2h10', 'M12 2v20', 'M7 22h10'],
   moved: ['M5 12h14', 'm12 5 7 7-7 7'],
   upgraded: ['m5 12 7-7 7 7', 'M12 19V5'],
@@ -427,8 +428,10 @@ function arrow(quarterTurns: number): string[] {
 const badgeGlyphs: Record<VariantIconName, readonly string[]> = {
   added: ['M7.5 12H16.5', 'M12 7.5V16.5'],
   removed: ['M7.5 12H16.5'],
-  // A tilde: one wave, its ends level and the same distance from the centre, as in the system fonts' tildes.
-  modified: ['M6.5 12.5C8.5 9 10.25 9.5 12 12S15.5 15 17.5 11.5'],
+  // A tilde: one period of a sine, 11 across and 4.5 from crest to trough, its ends level on the centre line, so its
+  // two arcs are the same and its ink is centred both ways. Each arc is one cubic: control points 4/3 of the swing out
+  // and 4/(3π) of the arc's width along, so the curve meets the sine's crest and its slope at the ends.
+  modified: ['M6.5 12C8.83 9 9.67 9 12 12S15.17 15 17.5 12'],
   // A text cursor: renamed, a change to an item's name (moved is the arrow).
   renamed: ['M9.5 7.5H14.5', 'M12 7.5V16.5', 'M9.5 16.5H14.5'],
   moved: arrow(0),

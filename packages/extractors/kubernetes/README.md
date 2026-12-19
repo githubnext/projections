@@ -49,7 +49,8 @@ read from the manifests first. `defaults()` is, in order:
 | `access`     | References from a RoleBinding or ClusterRoleBinding to its role and the ServiceAccounts it grants the role to. |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has.
 
 A `Resource` is an `architecture/v0` entity and the `object` it was read from.
 `Cluster::refer` adds references: several from one resource to another are one

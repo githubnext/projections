@@ -3,14 +3,14 @@ import assert from 'node:assert/strict'
 import {readFileSync, readdirSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
-import {tableLayerDepths, tableLayerLists, tableLinePrecedence, unhonoredOrders} from '../src/table-layers.ts'
+import {layerDepths, layerFamilies, tableLinePrecedence, unhonoredOrders} from '../src/layers.ts'
 
 const styles = fileURLToPath(new URL('../styles/', import.meta.url))
-const tableStyles = readdirSync(styles).filter(name => /^table(?:-(?!layers\.generated).*)?\.css$/u.test(name))
+const kitStyles = readdirSync(styles).filter(name => name.endsWith('.css') && !name.endsWith('.generated.css'))
 
 test('each list is ordered top to bottom around its base, and a layer has one name across the lists', () => {
   assert.deepEqual(
-    tableLayerDepths(tableLinePrecedence)
+    layerDepths(tableLinePrecedence)
       .map(({name, z}) => [name, z])
       .slice(-2),
     [
@@ -18,17 +18,19 @@ test('each list is ordered top to bottom around its base, and a layer has one na
       ['row-rule', 0],
     ],
   )
-  const names = tableLayerLists.flatMap(list => list.layers.map(layer => layer.name))
-  assert.equal(new Set(names).size, names.length)
-  for (const list of tableLayerLists) {
-    const depths = tableLayerDepths(list).map(({z}) => z)
+  for (const {lists} of layerFamilies) {
+    const names = lists.flatMap(list => list.layers.map(layer => layer.name))
+    assert.equal(new Set(names).size, names.length)
+  }
+  for (const list of layerFamilies.flatMap(({lists}) => lists)) {
+    const depths = layerDepths(list).map(({z}) => z)
     assert.deepEqual(
       depths,
       depths.toSorted((a, b) => b - a),
       list.title,
     )
   }
-  assert.throws(() => tableLayerDepths({title: 'Broken', base: 'missing', layers: [{name: 'a', why: ''}]}), /isn't one of its layers/u)
+  assert.throws(() => layerDepths({title: 'Broken', base: 'missing', layers: [{name: 'a', why: ''}]}), /isn't one of its layers/u)
 })
 
 /**
@@ -39,21 +41,28 @@ const winners = [
   ['frame-top', 'heading-rule'],
   ['ring', 'heading-rule'],
   ['ring', 'change-hue'],
-  ['heading-rule', 'change-hue'],
-  ['heading-rule', 'held-change'],
+  ['change-hue', 'heading-rule'],
+  ['held-change', 'heading-rule'],
+  ['heading-rule', 'held-neutral'],
   ['heading-rule', 'row-rule'],
   ['heading-rule', 'column-hairline'],
   ['heading-rule', 'divider'],
   ['heading-rule', 'frame-foot'],
   ['change-hue', 'held-change'],
+  ['change-hue', 'held-neutral'],
   ['change-hue', 'frame-foot'],
   ['change-hue', 'row-rule'],
   ['change-hue', 'column-hairline'],
   ['change-hue', 'divider'],
+  ['held-change', 'held-neutral'],
   ['held-change', 'frame-foot'],
   ['held-change', 'row-rule'],
   ['held-change', 'column-hairline'],
   ['held-change', 'divider'],
+  ['held-neutral', 'frame-foot'],
+  ['held-neutral', 'row-rule'],
+  ['held-neutral', 'column-hairline'],
+  ['held-neutral', 'divider'],
   ['frame-foot', 'row-rule'],
   ['frame-foot', 'column-hairline'],
   ['frame-foot', 'divider'],
@@ -63,7 +72,7 @@ const winners = [
 ]
 
 test('where two lines meet, the line precedence puts the one decided on top', () => {
-  const rank = new Map(tableLayerDepths(tableLinePrecedence).map(({name, z}) => [name, z]))
+  const rank = new Map(layerDepths(tableLinePrecedence).map(({name, z}) => [name, z]))
   const flipped = winners
     .filter(([top, under]) => !((rank.get(top) ?? -Infinity) > (rank.get(under) ?? Infinity)))
     .map(([top, under]) => `${top} over ${under}`)
@@ -88,26 +97,28 @@ test("the list orders no line where the CSS can't draw it", () => {
   )
 })
 
-test("every z-index in the table's CSS is a layer from the lists, never a number of its own", () => {
-  const known = new Set(tableLayerLists.flatMap(list => list.layers.map(layer => layer.name)))
+test("every z-index in the kit's CSS is a layer from the lists, never a number of its own", () => {
+  const known = new Map(
+    layerFamilies.map(({property, lists}) => [property, new Set(lists.flatMap(list => list.layers.map(layer => layer.name)))]),
+  )
   const found = []
-  for (const name of tableStyles) {
+  for (const name of kitStyles) {
     const lines = readFileSync(`${styles}${name}`, 'utf8').split('\n')
     lines.forEach((line, index) => {
-      const value = /^\s*z-index: ([^;]+);/u.exec(line)?.[1]
+      const value = /\bz-index: ([^;]+);/u.exec(line)?.[1]
       if (value === undefined) return
-      const layer = /^var\(--pk-table-layer-([a-z-]+)\)$/u.exec(value)?.[1]
-      // A row's own layer is one of the lines' layers too, set by its kind (table.css).
-      if ((layer !== undefined && known.has(layer)) || value === 'var(--pk-table-row-z)') return
+      const [, property, layer] = /^var\((--pk-(?:table-)?layer-)([a-z-]+)\)$/u.exec(value) ?? []
+      // A row's own layer is one of the lines' layers too, set by its kind (table-line-kinds.css).
+      if ((property !== undefined && known.get(property)?.has(layer)) || value === 'var(--pk-table-row-z)') return
       found.push(`${name}:${index + 1}: z-index ${value}`)
     })
   }
-  assert.ok(tableStyles.includes('table.css'))
+  assert.ok(['table.css', 'layout.css', 'regions.css', 'graph.css'].every(name => kitStyles.includes(name)))
   assert.deepEqual(found, [])
 })
 
-test('the generated layers and the guide are current with the lists', () => {
-  const script = fileURLToPath(new URL('../scripts/table-layers.mjs', import.meta.url))
+test('the generated layers and the guides are current with the lists', () => {
+  const script = fileURLToPath(new URL('../scripts/layers.mjs', import.meta.url))
   const result = spawnSync(process.execPath, [script, '--check'], {encoding: 'utf8'})
   assert.equal(result.status, 0, result.stderr)
 })

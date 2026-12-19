@@ -144,8 +144,8 @@ export function build(ctx: RoutingContext, segment: Segment): void {
 }
 
 /**
- * Puts back a drawing `build` kept before, with the corridor it looked for (a move tried and undone): the route as it
- * was drawn, which drawing it again would give too.
+ * Puts back a drawing `build` kept before, with the corridor it looked for (a move undone; see `trial`): the route as it
+ * was drawn.
  */
 export function restoreDrawing(ctx: RoutingContext, segment: Segment, drawn: DrawnRoute | undefined, found?: Corridor): void {
   if (drawn) keepDrawing(segment, drawn)

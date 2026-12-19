@@ -141,6 +141,7 @@ impl Checker<'_> {
                 document: document.clone(),
                 definition_revision: Some("working-tree".into()),
                 renderer_bundle: None,
+                custom_renderer: snapshot::CustomRenderer::Defined,
                 repo: self.root.clone(),
                 trust: self.runner.trust,
                 definition: DefinitionSource::Base,

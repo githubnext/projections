@@ -44,7 +44,8 @@ export function corridorAttempt(
   start: Point,
   end: Point,
 ) {
-  const {across, at, axis, clear, crossRuns, quickCross} = ctx
+  const {across, at, axis, clear, crossRuns} = ctx
+  const {quickCross} = ctx.state
   // Routes sharing an end with this one, with their routes and ends.
   const others = ctx.state
     .sharingAnEnd(segment)

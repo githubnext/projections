@@ -1,6 +1,6 @@
 // The router's passes in order, as data: what each reads and writes, and where routing may stop early.
 import {passPolishSamples} from '../../constants.js'
-import {crossingWork} from '../../routes/crossing-work.js'
+import {addCrossingWork} from '../../routes/crossing-work.js'
 import {routingWork} from '../routing-work.js'
 import type {Spline} from '../../splines.js'
 import {buildAll, draw} from './build.js'
@@ -133,7 +133,7 @@ export interface PassTrace {
   readonly step: number
   /** The segments (`Segment.key`) whose route it changed. */
   readonly changed: readonly string[]
-  /** The crossing work it spent (`crossingWork.walked`). */
+  /** The crossing work it spent (its run's `RoutingState.meter`). */
   readonly walked: number
   /** Crowding after it ran. */
   readonly crowding: number
@@ -179,16 +179,19 @@ export function runPipeline(
   let spent = false
   for (const [step, entry] of pipeline.entries()) {
     if ('checkpoint' in entry) {
-      if (stop?.(entry.checkpoint, state)) return {state, stopped: entry.checkpoint}
+      if (stop?.(entry.checkpoint, state)) {
+        addCrossingWork(state.meter)
+        return {state, stopped: entry.checkpoint}
+      }
       continue
     }
     const routes = routingTrace.enabled ? routesOf(state) : undefined
     const pass = passes[entry.pass]
     for (const observer of routingChecks.observers) observer.before?.(entry.pass, routing(geometry, state), step)
-    const from = crossingWork.walked
+    const from = state.meter.walked
     state.budget = {from, samples: pass.budget}
     state = pass.run(geometry, state)
-    const walked = crossingWork.walked - from
+    const walked = state.meter.walked - from
     const exhausted = walked >= pass.budget
     if (exhausted) routingWork.exhausted[entry.pass]++
     spent ||= exhausted
@@ -202,6 +205,7 @@ export function runPipeline(
     if (routingChecks.drawn && !spent) checkDrawn(entry.pass, ctx)
     after?.(entry.pass, ctx, step)
   }
+  addCrossingWork(state.meter)
   return {state}
 }
 

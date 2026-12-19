@@ -296,19 +296,46 @@ written when it fails, and exits nonzero.
  "warnings": [{"message": "Slow to read"}]}
 ```
 
-`summary` says what went wrong in one line, and `first` is the first error it
-found: a `message` and, where known, its `path` (relative to the project,
-`/`-separated), `line` and `column` (from 1) and the tool's `code`. The runner
-names them as the reason (`… First: src/plugins/build.ts:924 TS2353: …`) and
-adds what only it knows: what the run borrowed, such as the working tree's
-installed packages for a commit whose lockfiles differ, and, where it applies,
-every workspace strategy that can hold the commit. Write the whole explanation
-to stderr as before; the runner keeps it in the run's log.
+`summary` says what went wrong in one line, in the extractor's own words, and
+`first` is the first error it found: a `message` and, where known, its `path`
+(relative to the project, `/`-separated), `line` and `column` (from 1) and the
+tool's `code`. Write the whole explanation to stderr as before; the runner keeps
+it in the run's log.
 
-An extractor that doesn't report one is read from stderr: its first error line,
-else the first line naming a file and line with a message (`src/a.ts:3: …`,
+A failure is said two ways. Where others read it (a batch, a CI artifact's
+manifest, a pull request comment, a job summary, annotations, SARIF), the
+runner's diagnostic is its envelope: the summary, the first error's location and
+code, and where the rest is
+(`… First: src/plugins/build.ts:924 TS2353. What the tool said is in the run's log.`),
+never `first.message` or a line of stderr. A summary past 500 characters is cut
+there, never the location, the code or the reference to the run's log. A tool's
+message can quote whatever the tool read, a credential in a connection string or
+a value a running application took from its configuration, so it stays in the
+run's log: the terminal, or the CI job's log, where a batch writes each failure
+in full, URL credentials removed: its reason, then what its process wrote to
+stderr (its start and end when it is long), so a diagnosis an extractor only
+printed is there too. In a GitHub Actions job, workflow commands are stopped
+around it, so no line of it becomes an annotation. So write `summary` yourself,
+from your own vocabulary, and never put a tool's or an application's text in it;
+that text belongs in `first.message` or on stderr. Both forms add what only the
+runner knows: what the run borrowed, such as the working tree's installed
+packages for a commit whose lockfiles differ, and, where it applies, every
+workspace strategy that can hold the commit.
+
+An extractor that doesn't report one is said, where others read it, by how it
+exited (`python3 exited with exit status: 1`), with a note that its stderr is in
+the run's log, linked to the run in GitHub Actions. **If you write a custom
+extractor and want a pull request or a CI artifact to say why it failed, report
+the failure with `fail` and a summary a person can act on, in your own words**
+(`fail("No flags file at config/flags.yaml: add one or set inputs.path")`);
+whatever you only print to stderr stays in the run's log. Put a tool's or an
+application's own text in `first.message`, never in the summary. The run's log
+names its stderr's line that says why: its first error line, else the first line
+naming a file and line with a message (`src/a.ts:3: …`,
 `App.cs(12,7): error CS0103: …`, never a warning), never just the last line when
-one names a file.
+one names a file. The Rust SDK's `main` writes a failure report for every error,
+not only `fail`'s: one that isn't is reported by its own messages, where a tool
+that failed says only that it failed.
 
 A warning is something about the revision that doesn't fail the extraction, such
 as errors in files outside what it reads. It is a diagnostic like `first`,
@@ -393,41 +420,43 @@ rather than the table:
 
 <!-- generated: sdk-concepts -->
 <!-- prettier-ignore -->
-| Concept | TypeScript | Python | Rust | Go |
-|---|---|---|---|---|
-| Read the request | `readRequest()`, `request` | `read_request()`, `request` | `Context::read` | `ReadRequest` |
-| The project's directory | `Request.root` | `Request.root` | `Context::root` | `Request.Root` |
-| The repository's root | `Request.repositoryRoot` | `Request.repository_root` | `Context::repository_root` | `Request.RepositoryRoot` |
-| The project | `Request.project` | `Request.project` | `Context::project` | `Request.Project` |
-| The revision's files | `Request.files()` | `Request.files()` | `Context::files` | `Request.Files` |
-| The definition | `Request.definition` | `Request.definition` | `Context::definition` | `Request.Definition` |
-| Its inputs | `Request.inputs` | `Request.inputs` | `input` | `Request.Inputs`, `Request.DecodeInputs` |
-| Installed dependencies | `Request.checkout` | `Request.checkout` | `Context::checkout` | `Request.Checkout` |
-| The extractor's cache | `Request.cacheDirectory` | `Request.cache_directory` | `Context::cache_directory` | `Request.CacheDirectory` |
-| Trust | `Request.trusted` | `Request.trusted` | `Context::trusted` | `Request.Trusted` |
-| Upstream extractions | `Request.upstream` | `Request.upstream` | `Context::upstream` | `Request.Upstream` |
-| A subject anchor, a path | `Request.subjectExists()` | `Request.subject_exists()` | `Context::subject_exists` | `Request.SubjectExists` |
-| A subject anchor, a glob | `Request.subjectMatches()` | `Request.subject_matches()` | `Context::subject_matches` | `Request.SubjectMatches` |
-| Report the subject's presence | `extraction()` | `extraction()` | `Context::finish` | `Request.Finish` |
-| The extraction, checked and sorted | `extraction()` | `extraction()` | `extraction`, `normalize_extraction` | `Extraction`, `Normalize` |
-| Write it, once | `result()` | `result()` | `main` | `Result`, `Write` |
-| Run the extractor process | — a script reads `request` and calls `result()` | — a script reads `request` and calls `result()` | `main`, `serve` | `Main` |
-| The protocol's version | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `ProtocolVersion` |
-| The default schema | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DefaultSchema` |
-| A generated value's basis | `basis()` | — not yet: the module has no generated-value helpers | `Basis` | `NewBasis` |
-| Its digest | `basisDigest()` | — not yet | `basis_digest` | `BasisDigest` |
-| The generation store | `generations()` | — not yet | `Context::generations` | `LoadGenerations` |
-| Reuse or generate a value | `Generations.generate` | — not yet | `Generations::generate` | `Generate` |
-| Canonical JSON | `canonicalJson()` | — not yet | `stable` | `CanonicalJSON` |
-| The basis limits | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | — not yet | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MaxBasisParts`, `MaxBasisPartBytes` |
-| Report a warning | `warn()` | `warn()` | `Context::warn` | `Request.Warn` |
-| A located message | `Diagnostic` | — a dict with its fields, or a string for a message alone | `Diagnostic` | `Diagnostic` |
-| The most warnings kept | `MAX_WARNINGS` | `MAX_WARNINGS` | `MAX_WARNINGS` | `MaxWarnings` |
-| Report a failure | `fail()` | `fail()` | `fail` | `Fail` |
-| The failure, as an error | — `fail()` writes it and exits | — `fail()` writes it and exits | `Failed` | `Failed` |
-| Estimate tokens, with the definition's estimator | `Request.estimateTokens()` | `Request.estimate_tokens()` | `Context::estimate_tokens` | `Request.EstimateTokens` |
-| Estimate tokens, with a named estimator | `estimateTokens()` | `estimate_tokens()` | `estimate_tokens` | `EstimateTokens` |
-| The token estimator versions | `TOKEN_ESTIMATORS` | `TOKEN_ESTIMATORS` | `token_estimators` | `TokenEstimators` |
+| Concept | TypeScript | Python | Rust | Go | C# |
+|---|---|---|---|---|---|
+| Read the request | `readRequest()`, `request` | `read_request()`, `request` | `Context::read` | `ReadRequest` | `Request.ReadStdin()`, `Request.Read()` |
+| The project's directory | `Request.root` | `Request.root` | `Context::root` | `Request.Root` | `Request.Root` |
+| The repository's root | `Request.repositoryRoot` | `Request.repository_root` | `Context::repository_root` | `Request.RepositoryRoot` | `Request.RepositoryRoot` |
+| The project | `Request.project` | `Request.project` | `Context::project` | `Request.Project` | `Request.Project` |
+| The revision's files | `Request.files()` | `Request.files()` | `Context::files` | `Request.Files` | `Request.Files()` |
+| The definition | `Request.definition` | `Request.definition` | `Context::definition` | `Request.Definition` | `Request.Definition` |
+| Its inputs | `Request.inputs` | `Request.inputs` | `input` | `Request.Inputs`, `Request.DecodeInputs` | `Request.Inputs` |
+| Installed dependencies | `Request.checkout` | `Request.checkout` | `Context::checkout` | `Request.Checkout` | `Request.Checkout` |
+| The extractor's cache | `Request.cacheDirectory` | `Request.cache_directory` | `Context::cache_directory` | `Request.CacheDirectory` | `Request.CacheDirectory` |
+| Trust | `Request.trusted` | `Request.trusted` | `Context::trusted` | `Request.Trusted` | `Request.Trusted` |
+| Upstream extractions | `Request.upstream` | `Request.upstream` | `Context::upstream` | `Request.Upstream` | `Request.UpstreamExtractions` |
+| A subject anchor, a path | `Request.subjectExists()` | `Request.subject_exists()` | `Context::subject_exists` | `Request.SubjectExists` | `Request.SubjectExists()` |
+| A subject anchor, a glob | `Request.subjectMatches()` | `Request.subject_matches()` | `Context::subject_matches` | `Request.SubjectMatches` | `Request.SubjectMatches()` |
+| Report the subject's presence | `extraction()` | `extraction()` | `Context::finish` | `Request.Finish` | `Request.Finish()` |
+| The extraction, checked and sorted | `extraction()` | `extraction()` | `extraction`, `normalize_extraction` | `Extraction`, `Normalize` | `Request.Finish()` |
+| Write it, once | `result()` | `result()` | `main` | `Result`, `Write` | `Request.Write()` |
+| Run the extractor process | — a script reads `request` and calls `result()` | — a script reads `request` and calls `result()` | `main`, `serve` | `Main` | `Extractor.Main()`, `Extractor.MainAsync()` |
+| The protocol's version | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `ProtocolVersion` | `ProtocolVersion` |
+| The default schema | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DefaultSchema` | `DefaultSchema` |
+| A generated value's basis | `basis()` | — not yet: the module has no generated-value helpers | `Basis` | `NewBasis` | `Basis.Of()` |
+| Its digest | `basisDigest()` | — not yet | `basis_digest` | `BasisDigest` | `Basis.Digest()` |
+| The generation store | `generations()` | — not yet | `Context::generations` | `LoadGenerations` | `Generations.Read()` |
+| Reuse or generate a value | `Generations.generate` | — not yet | `Generations::generate` | `Generate` | `Generations.Generate()` |
+| Canonical JSON | `canonicalJson()` | `canonical_json()` | `canonical_json` | `CanonicalJSON` | `CanonicalJson.Write()` |
+| The basis limits | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | — not yet | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MaxBasisParts`, `MaxBasisPartBytes` | `MaxBasisParts`, `MaxBasisPartBytes` |
+| Compose passes | `Passes` | — not yet | `passes::Passes` | `passes.Passes` | `Passes` |
+| Check an extension preserves the built-in's items | `compose()` | — not yet | `testing::compose` | `passes.Preserve` | `Preservation.Compose()` |
+| Report a warning | `warn()` | `warn()` | `Context::warn` | `Request.Warn` | `Request.Warn()` |
+| A located message | `Diagnostic` | — a dict with its fields, or a string for a message alone | `Diagnostic` | `Diagnostic` | `Diagnostic` |
+| The most warnings kept | `MAX_WARNINGS` | `MAX_WARNINGS` | `MAX_WARNINGS` | `MaxWarnings` | `MaxWarnings` |
+| Report a failure | `fail()` | `fail()` | `fail` | `Fail` | `Extractor.Fail()` |
+| The failure, as an error | — `fail()` writes it and exits | — `fail()` writes it and exits | `Failed` | `Failed` | `ExtractorFailedException` |
+| Estimate tokens, with the definition's estimator | `Request.estimateTokens()` | `Request.estimate_tokens()` | `Context::estimate_tokens` | `Request.EstimateTokens` | `Request.EstimateTokens()` |
+| Estimate tokens, with a named estimator | `estimateTokens()` | `estimate_tokens()` | `estimate_tokens` | `EstimateTokens` | `Tokens.Estimate()` |
+| The token estimator versions | `TOKEN_ESTIMATORS` | `TOKEN_ESTIMATORS` | `token_estimators` | `TokenEstimators` | `Tokens.Estimators` |
 
 <!-- end generated: sdk-concepts -->
 
@@ -439,8 +468,12 @@ Where a name differs beyond case, the language requires it. In Go, `NewBasis`,
 `fail()` exits. `Generate` is a function because Go methods can't take type
 parameters. `Request.Finish` (Rust's `Context::finish`) is a separate step
 because Go keeps the subject checks on the request rather than in package state;
-`Main` applies it. A new SDK adds a column to the contract, a file to `.sdks/`
-and a conformance driver. Rust's token helpers are the reference estimator's own
+`Main` applies it. C# follows Go's split (`Request.Finish`, `Request.Write`,
+`Extractor.Main`); its `Extractor.Fail` returns the `ExtractorFailedException`
+an extractor throws, and `Request.UpstreamExtractions` is empty where the
+protocol's `Request.Upstream` is absent. A new SDK adds a column to the
+contract, a file to `.sdks/` and a conformance driver. Rust's token helpers are
+the reference estimator's own
 ([`projections-tokens`](../../packages/tokens/README.md)); the others port it,
 with every version's weight table, and must give its answers exactly.
 
@@ -459,7 +492,7 @@ lists both):
 | `paths-and-processes` | — none yet |
 | `generated-values` | — none yet |
 | `tokens` | `tokens` |
-| `decomposition` | — none yet |
+| `decomposition` | `composition`, `preservation` |
 | `redaction` | — none yet |
 
 <!-- end generated: sdk-tiers -->

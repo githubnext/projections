@@ -190,7 +190,7 @@ fn an_invalid_definition_is_swept_and_fails_with_its_error() {
             changes: Vec::new(),
             cache: &Cache::default(),
             concurrency: 1,
-            stop_early: false,
+            stop_early: super::StopEarly::Never,
             reuse: None,
             sampling: None,
         },
@@ -584,7 +584,6 @@ fn the_first_error_is_kept_though_stderr_is_cut_to_its_end() {
     );
     let exited = |timed_out| {
         anyhow::Error::from(crate::runtime::ProcessFailure::exited(
-            "projections",
             if timed_out {
                 "projections timed out after 30000 ms"
             } else {
@@ -686,7 +685,7 @@ fn a_projection_stops_once_it_fails_the_same_way_on_consecutive_revisions() {
             &json!({"error": "Extractor p exited with exit status: 1", "reason": reason}),
         );
     };
-    let stops = super::stops::Stops::new(true);
+    let stops = super::stops::Stops::new(super::StopEarly::OnRepeatedFailuresOrTimeouts);
     failed(&stops, 0, "no API");
     // Another reason, or a revision between that didn't fail, breaks a run.
     failed(&stops, 1, "TS2322");
@@ -702,11 +701,20 @@ fn a_projection_stops_once_it_fails_the_same_way_on_consecutive_revisions() {
     );
     assert!(stops.skip("other", "next").is_none());
     // Without a reason the runner's error is compared; a sweep that doesn't stop early never stops.
-    let stops = super::stops::Stops::new(false);
+    let stops = super::stops::Stops::new(super::StopEarly::Never);
     for index in 0..5 {
         failed(&stops, index, "no API");
     }
     assert!(stops.skip("p", "next").is_none());
+    // Adopt's sweep stops on repeated failures but not on timeouts, which it doesn't report as `timedOut`.
+    let stops = super::stops::Stops::new(super::StopEarly::OnRepeatedFailures);
+    let timeout = anyhow::Error::from(crate::runtime::ProcessFailure::timeout("/bin/sh"));
+    for index in 0..3 {
+        stops.failed("slow", index, &timeout, &json!({"error": "sh timed out"}));
+        failed(&stops, index, "no API");
+    }
+    assert!(stops.skip("slow", "next").is_none());
+    assert!(stops.skip("p", "next").is_some());
     assert_eq!(super::stops::same_reason(&json!({"error": "Not extracted"})), "Not extracted");
 }
 
@@ -726,10 +734,13 @@ fn a_change_with_a_skipped_side_is_skipped_whichever_side_failed_first() {
 
 #[test]
 fn only_an_extractor_running_past_its_own_timeout_counts_toward_stopping() {
-    let timeout = |program: &str| anyhow::Error::from(crate::runtime::ProcessFailure::timeout(program)).context("Extraction failed");
-    assert!(super::stops::extractor_timed_out(&timeout("/bin/sh")));
+    let timeout = |failure| anyhow::Error::from(failure).context("Extraction failed");
+    let program = crate::runtime::ProcessFailure::timeout;
+    assert!(super::stops::extractor_timed_out(&timeout(program("/bin/sh"))));
+    // An extractor whose executable is called `git` is an extractor.
+    assert!(super::stops::extractor_timed_out(&timeout(program("./git"))));
     // Git materializing the revision has its own deadline, which execution.timeoutMs doesn't change.
-    assert!(!super::stops::extractor_timed_out(&timeout("git")));
+    assert!(!super::stops::extractor_timed_out(&timeout(program("git").of_runner_git())));
     assert!(!super::stops::extractor_timed_out(&anyhow::anyhow!(
         "sh exited with exit status: 1"
     )));
@@ -1577,7 +1588,7 @@ fn counted_sweep(
             changes: changes.to_vec(),
             cache: &Cache::default(),
             concurrency: 2,
-            stop_early: false,
+            stop_early: super::StopEarly::Never,
             reuse: results,
             sampling: None,
         },
@@ -1588,6 +1599,95 @@ fn counted_sweep(
     let mut cells = cells.into_inner().unwrap();
     cells.sort_by_key(|cell| format!("{}|{}|{}", cell["projection"], cell["before"], cell["after"]));
     (cells, swept)
+}
+
+/// A kept cell's revisions keep their place among a projection's revisions: a change it reuses between failed ones
+/// breaks their run, so the failures on either side of it don't make 3 consecutive ones and skip nothing.
+#[test]
+#[cfg(unix)]
+fn a_reused_change_between_failures_breaks_their_run() {
+    let repository = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let root = repository.path();
+    let git = |args: &[&str]| {
+        let output = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"])
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    };
+    git(&["init", "-q", "-b", "main"]);
+    // It extracts the revisions whose file says ok, and fails the same way on the rest.
+    let extraction =
+        r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[]}"#;
+    // It reads the revision's root from its request.
+    let script = format!(
+        "root=$(tr -d '\\n' | sed -n 's/.*\"root\": *\"\\([^\"]*\\)\".*/\\1/p'); \
+         if grep -q ok \"$root/file.txt\"; then printf '%s' '{extraction}'; else echo 'error: no API here' >&2; exit 1; fi"
+    );
+    std::fs::create_dir_all(root.join(".projections")).unwrap();
+    std::fs::write(
+        root.join(".projections/a.json"),
+        json!({"id": "a", "title": "A", "renderer": "graph", "execution": {"determinism": "pure"},
+            "extractor": {"command": ["/bin/sh", "-c", script]}})
+        .to_string(),
+    )
+    .unwrap();
+    let revisions: Vec<String> = ["bad 1", "bad 2", "ok 3", "ok 4", "bad 5", "bad 6"]
+        .iter()
+        .map(|content| {
+            std::fs::write(root.join("file.txt"), content).unwrap();
+            git(&["add", "-A"]);
+            git(&["commit", "-q", "-m", content]);
+            git(&["rev-parse", "HEAD"])
+        })
+        .collect();
+    // Three changes apart, as a sample spread over a window picks them, newest first.
+    let change = |before: usize, after: usize| super::Change {
+        before: revisions[before].clone(),
+        after: revisions[after].clone(),
+        title: String::new(),
+        number: None,
+        kind: "commit",
+        date: String::new(),
+        author: None,
+        bot: false,
+    };
+    let changes = [change(4, 5), change(2, 3), change(0, 1)];
+    let runner = crate::runtime::Runner::new(root.to_path_buf(), true).with_cache_base(cache.path());
+    let sweep = |changes: &[super::Change], stop_early, reuse| {
+        let cells = std::sync::Mutex::new(Vec::new());
+        let swept = super::run(
+            &runner,
+            super::Request {
+                projections: vec!["a".to_owned()],
+                changes: changes.to_vec(),
+                cache: &Cache::default(),
+                concurrency: 1,
+                stop_early,
+                reuse,
+                sampling: None,
+            },
+            &|_| {},
+            &|cell| cells.lock().unwrap().push(cell.value),
+        )
+        .unwrap();
+        (cells.into_inner().unwrap(), swept)
+    };
+    let (kept, swept) = sweep(&changes[1..2], super::StopEarly::Never, None);
+    assert_eq!(kept[0]["status"], "unchanged", "{kept:?}");
+    let results = super::Results::new(&swept.digests, &kept);
+
+    let (cells, swept) = sweep(&changes, super::StopEarly::OnRepeatedFailures, Some(&results));
+    assert_eq!(cells.len(), 3, "{cells:?}");
+    assert!(cells.iter().all(|cell| cell.get("skipped").is_none()), "{cells:?}");
+    assert_eq!(cells.iter().filter(|cell| cell["status"] == "failed").count(), 2, "{cells:?}");
+    assert!(swept.notes.is_empty(), "{:?}", swept.notes);
 }
 
 #[test]
@@ -2671,7 +2771,7 @@ fn sweep_api(runner: &crate::runtime::Runner, changes: Vec<Change>, cache: &Cach
             changes,
             cache,
             concurrency: 1,
-            stop_early: false,
+            stop_early: super::StopEarly::Never,
             reuse: None,
             sampling: None,
         },
@@ -2736,7 +2836,6 @@ fn what_the_run_borrowed_is_said_once_after_the_reason() {
     let borrowed = "This commit's lockfiles differ from the working tree's (package-lock.json), and it used the working tree's packages.";
     let failed = |stderr: &str| {
         anyhow::Error::from(crate::runtime::ProcessFailure::exited(
-            "node",
             "node exited with exit status: 1",
             stderr,
             false,

@@ -33,7 +33,7 @@ pub use constants::{
     PASS_GRAPH, PASS_METADATA, PASS_PACKAGES, PREFIX, RESOLVE, SCHEMA, SOURCE, UNLOCKED,
 };
 pub use model::{Dependency, Kind, Model, Package, compatible_line, model, package_ids, source_identity, workspace_relative};
-pub use passes::{Pass, Passes, defaults};
+pub use passes::{DependenciesFamily, Pass, Passes, defaults};
 pub use resolve::{resolve, revision_lockfile};
 
 use anyhow::Result;

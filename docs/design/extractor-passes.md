@@ -34,11 +34,14 @@ built-in-specific state. `Default(options)` returns the ordered built-in passes.
 `Before`, `After`, `Replace`, and `Without` produce a new composition; they
 never modify the original. A missing target fails with the target and available
 pass names, no later than execution. Pass names are stable extension points.
-Duplicated names must be rejected, so a target is unambiguous. Run passes in
-order and stop at the first failure, identifying the failing pass; do not return
-a partial extraction as success. The Go pilot currently finds the first matching
-name; rejecting duplicates is a proposed tightening for new implementations, not
-a claim about the existing API.
+Duplicated names are rejected, so a target is unambiguous. Run passes in order
+and stop at the first failure, identifying the failing pass; do not return a
+partial extraction as success. The SDKs share these primitives and their words
+(the SDK contract's `passMissing` and `passDuplicate` messages): Rust's
+`projections_extractor_sdk::passes` and Go's `extractor/passes` record a missing
+target or a second pass with one name where the operation meets it and fail the
+composition with the first, when it is checked or run, before any pass runs;
+TypeScript's `Passes` throws when it is composed.
 
 An **entry** is a named starting point and the steps it runs. A pass adds it
 before the pass that reaches it; a late addition is an error. A **graph**
@@ -70,16 +73,19 @@ the extractor definition, and require `--trust` when executing repository code.
 ## Conformance
 
 Each public library supplies a harness that runs a fresh default analysis and
-composition, then a fresh additive extension twice on the same fixture. It
-normalizes and validates each extraction, checks unique IDs and that every
-relationship endpoint exists, and compares repeated extension output for
-determinism. Every default item must remain unchanged, including its kind,
-label, evidence, data, confidence, previous IDs and relationship endpoints. A
-built-in may document narrowly scoped, justified exceptions: the pilot allows a
-function's role and folds to change when a new entry makes it independently
-reachable. The harness returns both extractions and added IDs for the caller's
-own assertions. Tests should assert the house convention's behavior, not just
-invoke the harness.
+composition, then a fresh additive extension twice on the same fixture. The SDKs
+share its checks and words: `compose()` in TypeScript's
+`/decomposition-testing`, `testing::compose` in the Rust SDK's `testing` feature
+and `passes.Preserve` in Go, which a library's harness wraps with its fixture
+and documented exceptions. It normalizes and validates each extraction, checks
+unique IDs and that every relationship endpoint exists, and compares repeated
+extension output for determinism. Every default item must remain unchanged,
+including its kind, label, evidence, data, confidence, previous IDs and
+relationship endpoints. A built-in may document narrowly scoped, justified
+exceptions: the pilot allows a function's role and folds to change when a new
+entry makes it independently reachable. The harness returns both extractions and
+added IDs for the caller's own assertions. Tests should assert the house
+convention's behavior, not just invoke the harness.
 
 `Replace` and `Without` are supported composition operations, but their
 intentional changes may not pass additive preservation conformance. Their
@@ -103,10 +109,10 @@ host into every language.
 ## Family APIs
 
 Signatures below omit family-specific options, fact fields and error context for
-brevity. Go and TypeScript already have extractor SDKs to extend; the Rust, .NET
-and Python APIs describe additions to existing SDK/support surfaces. Each
-library documents concrete facts, entry steps, reserved prefixes and default
-pass names. Examples are sketches where the described API is not yet available.
+brevity. Go, TypeScript and .NET have extractor SDKs to extend; the Rust and
+Python APIs describe additions to existing SDK/support surfaces. Each library
+documents concrete facts, entry steps, reserved prefixes and default pass names.
+Examples are sketches where the described API is not yet available.
 
 ### Rust-native readers
 
@@ -202,31 +208,26 @@ the SDK, compiles its custom extractor and declares its command and sources. A
 await main(options => defaults(options).before(PASS_REACH, classifyWidgets()))
 ```
 
-### .NET helpers
+### .NET
 
-There is no standalone public .NET extractor SDK today. Keep the runner as a
-thin Rust entry and add any C# helper types to the existing
-`packages/extractors/dotnet-support/helper` library; do not introduce a new
-package. These signatures describe the intended typed surface if that helper
-becomes available to extensions.
-
-```csharp
-Task<Analysis> AnalyzeAsync(Subject subject, Options options);
-Passes<Analysis> Default(Options options);
-Task<Extraction> RunAsync(Analysis analysis, Options options, Passes<Analysis> passes);
-// Pass<TAnalysis>(string Name, Func<Flow<TAnalysis>, Task> Run)
-// passes.Before(name, pass), After, Replace, Without
-```
-
-A built-in's .NET helper is built and shipped through the existing
-`dotnet-support` tooling. Until that helper is a supported public extension
-surface, a third-party .NET extractor must implement the request protocol
-directly. A `ClassifyWidgets` pass in the helper reads registrations and adds
-widget entries before reach:
+The .NET extractor SDK (`packages/extractors/sdk-dotnet`,
+`GitHubNext.Projections.Extractor`) holds the pass primitives every C# library
+composes: a named `Pass<TState>`, an immutable `Passes<TState>` with `Before`,
+`After`, `Replace` and `Without`, and a `Graph` that keeps items once by ID. Its
+testing package holds the extension conformance harness
+(`Preservation.Compose`). A built-in's library reads the typed
+[facts](../contracts/facts.md) its prebuilt helper gathers, in its own process,
+and composes passes over them; the helper never runs an extension's code
+([the facts seam](proposals/extractor-sdks.md#the-facts-seam)).
 
 ```csharp
-await Reader.MainAsync(options => Reader.Default(options).Before(Reader.PassReach, ClassifyWidgets()));
+return DotnetServices.Main(DotnetServices.Defaults().After(DotnetServices.PassDependencies, ClassifyWidgets()));
+
+static Pass<Collection> ClassifyWidgets() => new("classify-widgets", collection => { /* … */ });
 ```
+
+The libraries (`DotnetServices`, `EfCore`, `PublicApi`) land with phase 1 of
+[the SDK plan](proposals/extractor-sdks.md#phase-1-the-net-sdk-and-its-libraries).
 
 ### Python helpers
 

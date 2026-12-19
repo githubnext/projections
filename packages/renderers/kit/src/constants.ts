@@ -33,7 +33,7 @@ export const proseDiffMaxTokens = 2000
 export const listPairComparisons = 4000
 
 /**
- * How much crossing work each routing pass may spend polishing its routes, in samples walked (`crossingWork.walked`:
+ * How much crossing work each routing pass may spend polishing its routes, in samples walked (its run's meter's `walked`:
  * both routes' samples for each pair whose bounds meet): a corridor between cards, tracks ordered to cross least,
  * converging routes untangled, trunks swapped and hidden lines moved off. Each weighs a route against the others it
  * may cross, so around hubs hundreds of long routes share (a module every example calls, a variable every resource

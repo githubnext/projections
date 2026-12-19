@@ -7,21 +7,43 @@ description: The .NET extractor SDK (net10.0, the base class library alone), its
 `GitHubNext.Projections.Extractor`, the extractor SDK for .NET, is being built
 in phases
 ([the plan](../../../docs/design/proposals/extractor-sdks.md#phase-1-the-net-sdk-and-its-libraries)).
-It targets `net10.0` and depends on the base class library alone; its tests use
-xUnit.
+It targets `net10.0` and depends on the base class library alone, and it passes
+every tier of the
+[conformance suite](../../../docs/contracts/extractors.md#conformance)
+(`.sdks/dotnet.yaml`; the cases its types rule out are declared in
+[`gaps.json`](../../schemas/fixtures/sdk/gaps.json)). Its packages aren't
+published yet.
 
-So far it holds what `tools/sdkgen` generates from the SDK contract
+```csharp
+using GitHubNext.Projections.Extractor;
+
+return Extractor.Main(request =>
+{
+    var entities = request.Files()
+        .Where(path => path.EndsWith(".csproj", StringComparison.Ordinal))
+        .Select(path => new Entity { Id = $"project:{path}", Kind = "project", Label = path })
+        .ToList();
+    return new Extraction { ProtocolVersion = 0, Schema = "graph/v0", Entities = entities, Relationships = [] };
+});
+```
+
+- `GitHubNext.Projections.Extractor`: the entry point (`Extractor.Main`,
+  `Extractor.Fail`); the request, its accessors, the revision's files and the
+  subject's anchors; warnings and failures; paths read inside the revision and
+  tools run with bounded output (`Request.ReadText`, `Request.Run`); canonical
+  JSON, generated values and token estimates; passes (`Passes<TState>`, `Graph`)
+  and [facts](../../../docs/contracts/facts.md).
+- `GitHubNext.Projections.Extractor.Testing`: the extension conformance harness
+  (`Preservation.Compose`).
+
+`tools/sdkgen` generates `GitHubNext.Projections.Extractor/Contract/` (the
+contract's constants, shared messages and token weights) and
+`GitHubNext.Projections.Extractor/Schema/` (the protocol's and domain schemas'
+types, and the facts envelope and kinds) from the SDK contract
 ([`contract.json`](../../schemas/fixtures/sdk/contract.json)) and the published
-schemas into `GitHubNext.Projections.Extractor/Contract/` and
-`GitHubNext.Projections.Extractor/Schema/` (don't edit them;
-`tools fix --only sdkgen` regenerates them):
-
-- the contract's constants (`Contract.MaxWarnings`) and shared messages;
-- the protocol's messages (`Request`, `Extraction`, `Entity`, …), which read a
-  newer runner's request and write back what they read, and per domain schema
-  each kind's data with a factory (`Database.Column(id, label, data)`);
-- the [facts](../../../docs/contracts/facts.md) envelope and the shared fact
-  kinds, which `Facts.Read` types, keeping every kind it doesn't know.
+schemas; don't edit them, `tools fix --only sdkgen` regenerates them. Everything
+else is written by hand. `conformance/` is the suite's driver, and `test/` the
+SDK's own tests.
 
 ## Building and testing
 
@@ -31,6 +53,7 @@ through the repository's `nuget.config`.
 ```sh
 tools test packages/extractors/sdk-dotnet       # dotnet test of GitHubNext.Projections.slnx
 tools check --only dotnet                       # dotnet format --verify-no-changes, and a build with warnings as errors
+tools test sdk-conformance                      # every SDK's conformance driver, this one's included
 tools fix --only dotnet-format                  # dotnet format
 ```
 

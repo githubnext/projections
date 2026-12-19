@@ -151,8 +151,8 @@ export function View(props: RendererProps) {
 
 Where two of a table's lines meet or cross, one is drawn on top. The kit makes
 every such decision in one place, the ordered lists in
-`packages/renderers/kit/src/table-layers.ts`, and derives every z-index in the
-table's CSS from them. To change which line wins, reorder a list and run
+`packages/renderers/kit/src/layers.ts`, and derives every z-index in the table's
+CSS from them. To change which line wins, reorder a list and run
 `npm run tools -- fix`. It regenerates the layers
 (`styles/table-layers.generated.css`) and the lists below, and a kit test fails
 on a z-index the lists don't name.
@@ -164,26 +164,34 @@ column's hairlines, a divider) cross a row's rules only where they rank above
 them. They are drawn inside their row, so they can't rank above a line another
 row or the frame draws; the generator refuses a list that asks for that.
 
-The heading's rule ranks above the rows because of
+The heading's rule ranks above the neutral rows because of
 [#71](https://github.com/githubnext/projections/pull/71). The rule under the
 heading took the color of whichever row the sort put there, so it rarely matched
 the frame around the heading.
+
+A change's hue ranks above every neutral line, the heading's rule and the
+frame's edges included, so a changed row is outlined on all four sides wherever
+the sort puts it. A row drawn neutral around its changed cells stays under the
+heading's rule. Where a hue fades at the diff's endpoints, its line under the
+heading and on the frame's foot fades to the frame's color, so the heading's
+rule still matches the frame there.
 
 <!-- table-layers:start -->
 
 **Where lines meet, which is on top**, top to bottom:
 
-| Layer             | Why                                                                                                                                       |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `frame-top`       | The frame's top edge and corners, drawn again over everything outside the scroll box, so the curve they follow isn't thinned by clipping. |
-| `ring`            | A ringed row (hovered, selected or focused): its ring is its edge while it shows, the heading's rule included.                            |
-| `heading-rule`    | The heading's rule is the frame's, so it is the frame's color whichever row the sort puts under it (githubnext/projections#71).           |
-| `change-hue`      | A changed row whose lines carry its hue (added, removed, renamed, or modified with no changed cells): a change's hue wins over gray.      |
-| `held-change`     | A row drawn around its changed cells: a modified one keeps its amber edge, under a neighbour drawn wholly in its hue.                     |
-| `frame-foot`      | The frame's bottom edge and corners, over the last row's bottom line, whichever row the sort puts there.                                  |
-| `divider`         | A column's divider (`divider`), where a tinted column's hairline would share its edge.                                                    |
-| `column-hairline` | A tinted column's hairlines (`tint`), unbroken over the quieter rules between rows.                                                       |
-| `row-rule`        | The rules between rows and an unchanged row's sides, the quietest lines.                                                                  |
+| Layer             | Why                                                                                                                                                                                          |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `frame-top`       | The frame's top edge and corners, drawn again over everything outside the scroll box, so the curve they follow isn't thinned by clipping.                                                    |
+| `ring`            | A ringed row (hovered, selected or focused): its ring is its edge while it shows, the heading's rule included.                                                                               |
+| `change-hue`      | A changed row whose lines carry its hue (added, removed, renamed, or modified with no changed cells): a change's hue wins over every neutral line, so the row is outlined on all four sides. |
+| `held-change`     | A modified row drawn around its changed cells keeps its amber edge on all four sides, under a neighbour drawn wholly in its hue.                                                             |
+| `heading-rule`    | The heading's rule is the frame's, so between neutral rows it is the frame's color whichever row the sort puts under it (githubnext/projections#71).                                         |
+| `held-neutral`    | A row drawn neutral around its changed cells (renamed, its new name a changed cell): gray, so the heading keeps its rule over it.                                                            |
+| `frame-foot`      | The frame's bottom edge and corners, over the last row's bottom line, whichever row the sort puts there.                                                                                     |
+| `divider`         | A column's divider (`divider`), where a tinted column's hairline would share its edge.                                                                                                       |
+| `column-hairline` | A tinted column's hairlines (`tint`), unbroken over the quieter rules between rows.                                                                                                          |
+| `row-rule`        | The rules between rows and an unchanged row's sides, the quietest lines.                                                                                                                     |
 
 **A row's parts**, top to bottom:
 

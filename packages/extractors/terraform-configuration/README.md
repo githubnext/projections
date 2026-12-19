@@ -63,9 +63,9 @@ and the `entities`, `relationships` and `metadata`. `defaults()` is, in order:
 | `graph`         | Draws each module and declaration, and the references between them.                                                  |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Set the secret rule before `configuration`; change the declarations read after
-it, or annotate the entities after `graph`.
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Set the secret rule before `configuration`;
+change the declarations read after it, or annotate the entities after `graph`.
 
 ## Extending
 

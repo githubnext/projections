@@ -70,9 +70,9 @@ conventions' hooks share. `defaults()` is, in order:
 | `entities`    | Draws each table, its columns, keys and indexes, and the foreign keys between them.           |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Rename tables, or change their columns, after `models`; change the entities
-after `entities`.
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Rename tables, or change their columns, after
+`models`; change the entities after `entities`.
 
 ## Conventions
 

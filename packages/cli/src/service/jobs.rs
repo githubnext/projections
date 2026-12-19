@@ -365,6 +365,6 @@ fn verified(input: &RunRequest, rules: Rules, document: &Value) -> Verification 
     match rules.and_then(|source| source.map(|source| verify(id, &source, document, Verify::default())).transpose()) {
         Ok(Some(verification)) => Verification::Enforced(verification),
         Ok(None) => Verification::None,
-        Err(error) => Verification::Failed(vec![crate::runtime::diagnostic(&error)]),
+        Err(error) => Verification::Failed(vec![crate::runtime::logged_diagnostic(&format!("{id}'s rules"), &error)]),
     }
 }

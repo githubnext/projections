@@ -74,9 +74,9 @@ the `graph`, and more `metadata`. `defaults()` is, in order:
 | `dependencies` | Draws each build project's dependencies, inside the module `inputs.projects` or its name places it.   |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Change `options` before `uses`; read the tables `beside` them, or annotate the
-source files and packages, after `uses`.
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Change `options` before `uses`; read the tables
+`beside` them, or annotate the source files and packages, after `uses`.
 
 ## Extending
 

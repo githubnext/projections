@@ -3,8 +3,12 @@
        base class library alone. -->
   <PropertyGroup>
     <RootNamespace>GitHubNext.Projections.Extractor</RootNamespace>
+    <!-- Paths/NoFollow.cs opens files without following a symlink, which the base class library can't. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="GitHubNext.Projections.Extractor.Tests" />
+    <InternalsVisibleTo Include="GitHubNext.Projections.Extractor.Testing" />
+    <InternalsVisibleTo Include="GitHubNext.Projections.Extractor.Conformance" />
   </ItemGroup>
 </Project>

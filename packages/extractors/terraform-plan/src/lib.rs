@@ -39,7 +39,7 @@ mod sensitive;
 pub use graph::infrastructure;
 pub use modules::{module_of, module_parent};
 pub use native::native;
-pub use passes::{PASS_GRAPH, PASS_PLAN, Pass, Passes, defaults};
+pub use passes::{Databases, PASS_GRAPH, PASS_PLAN, Pass, Passes, defaults};
 
 use anyhow::Result;
 use projections_extractor_sdk::{Context, input, read_json};

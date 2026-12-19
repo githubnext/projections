@@ -2,7 +2,7 @@
 // its state (each route's segments, the corridors found, crowding and the budget), which the passes change.
 import type {Point} from '../../edge-arrows.js'
 import {polylinesCross} from '../../routes/crossings.js'
-import {crossingWork} from '../../routes/crossing-work.js'
+import {crossingMeter, type CrossingMeter} from '../../routes/crossing-work.js'
 import {crossingSampleSpacing, positionTolerance, routePolishSamples, sharedEndRadius} from '../../constants.js'
 import {sampleSpline, type Spline} from '../../splines.js'
 import type {LayoutEdge} from '../model.js'
@@ -44,8 +44,8 @@ export {routeClearance}
 
 /**
  * What routing knows of the cards, built once from its input and never changed (frozen): the axis and distances along
- * and across it, each card's box, faces and port, the cards near a place, whether a route keeps clear of them, and the
- * runs and crossings of routes (pure functions of a route, kept while it lives).
+ * and across it, each card's box, faces and port, the cards near a place, whether a route keeps clear of them, and a
+ * route's runs (a pure function of it, kept while it lives).
  */
 export interface RoutingGeometry {
   readonly input: RoutingInput
@@ -67,8 +67,6 @@ export interface RoutingGeometry {
   readonly inFace: (id: string) => number
   /** Each route's straight runs across the layers. */
   readonly crossRuns: (route: Spline) => readonly CrossRun[]
-  /** Whether two routes cross, away from `ignore`, testing only routes whose bounds touch. */
-  readonly quickCross: (a: Spline, b: Spline, ignore: readonly Point[], radius: number) => boolean
   /** Whether a route keeps `routeClearance` from every card but its own. */
   readonly clear: (route: Spline, own: readonly string[]) => boolean
   /** The cards whose clearance boxes may meet a rectangle (left, right, top, bottom): every one that does, and a few more. */
@@ -88,7 +86,8 @@ export interface CrossRun {
 
 /**
  * What routing changes as it goes: the segments (their plans and drawn routes; the lists themselves never change), the
- * corridor routes found, crowding, and the polish budget of the pass running now.
+ * corridor routes found, crowding, the crossing work it has done (its meter) and the polish budget of the pass running
+ * now.
  */
 export interface RoutingState {
   /** Each relationship's segments. */
@@ -101,12 +100,16 @@ export interface RoutingState {
   readonly sharingAnEnd: (segment: Segment) => readonly Segment[]
   /** Corridor routes found, by segment, and the ports they were found for (see `corridorRoute`). */
   readonly corridors: Map<Segment, {memo: string; route: Spline | undefined}>
+  /** Whether two routes cross, away from `ignore`, testing only routes whose bounds touch: work counted on `meter`. */
+  readonly quickCross: (a: Spline, b: Spline, ignore: readonly Point[], radius: number) => boolean
   /** How many routes sharing an end with `segment` its route crosses: of those `counted` keeps, when given. */
   readonly crossingsOf: (segment: Segment, counted?: (other: Segment) => boolean) => number
   /** How much wider the layer gap must grow for parallel runs to keep full turns. */
   crowding: number
+  /** The crossing work this run has done: its budgets read it (see `CrossingMeter`). */
+  readonly meter: CrossingMeter
   /**
-   * The polish budget of the pass running now: from `crossingWork.walked` at `from`, `samples` more (see
+   * The polish budget of the pass running now: from the meter's `walked` at `from`, `samples` more (see
    * `passPolishSamples`). The pipeline gives each pass its own; outside it, routing has every pass's together
    * (`routePolishSamples`).
    */
@@ -118,7 +121,7 @@ export interface RoutingState {
   readonly polishing: () => boolean
 }
 
-/** Crossing work a pass may spend: from `crossingWork.walked` at `from`, `samples` more. */
+/** Crossing work a pass may spend: from its run's meter's `walked` at `from`, `samples` more. */
 export interface PolishBudget {
   readonly from: number
   readonly samples: number
@@ -159,19 +162,6 @@ export function routingGeometry(given: RoutingInput): RoutingGeometry {
   const outPort = (id: string) => at(along(box(id)) + depth(id) / 2, across(box(id)))
   const inFace = (id: string) => along(box(id)) - depth(id) / 2
 
-  // Each route's samples and bounds, kept while the route is unchanged: crossing tests skip routes that can't touch.
-  const sampledRoutes = new WeakMap<Spline, {points: Point[]; box: readonly [number, number, number, number]}>()
-  const sampled = (route: Spline) => {
-    let value = sampledRoutes.get(route)
-    if (!value) {
-      const points = sampleSpline(route, crossingSampleSpacing)
-      const xs = points.map(point => point.x),
-        ys = points.map(point => point.y)
-      value = {points, box: [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]}
-      sampledRoutes.set(route, value)
-    }
-    return value
-  }
   // Each route's straight runs across the layers, kept while the route is unchanged.
   const crossRunsOf = new WeakMap<Spline, CrossRun[]>()
   const crossRuns = (route: Spline) => {
@@ -187,12 +177,6 @@ export function routingGeometry(given: RoutingInput): RoutingGeometry {
       crossRunsOf.set(route, value)
     }
     return value
-  }
-  const quickCross = (a: Spline, b: Spline, ignore: readonly Point[], radius: number) => {
-    const p = sampled(a),
-      q = sampled(b)
-    if (p.box[1] < q.box[0] || q.box[1] < p.box[0] || p.box[3] < q.box[2] || q.box[3] < p.box[2]) return false
-    return polylinesCross(p.points, q.points, ignore, radius)
   }
   const {clear, cardsNear} = clearance(cards, box)
   // The ends each card's segments lead to (cards, or junctions): those of the relationships routed, part by part.
@@ -255,7 +239,6 @@ export function routingGeometry(given: RoutingInput): RoutingGeometry {
     outPort,
     inFace,
     crossRuns,
-    quickCross,
     clear,
     cardsNear,
     firstGap,
@@ -265,7 +248,8 @@ export function routingGeometry(given: RoutingInput): RoutingGeometry {
 
 /** A new routing state on `geometry`: every relationship's segments at their ports, none drawn yet. */
 export function routingState(geometry: RoutingGeometry): RoutingState {
-  const {input, cards, box, outPort, quickCross} = geometry
+  const {input, cards, box, outPort} = geometry
+  const meter = crossingMeter()
   const segments = new Map<string, Segment[]>()
   const incoming = new Map<string, Segment[]>()
   for (const edge of input.edges) {
@@ -299,6 +283,25 @@ export function routingState(geometry: RoutingGeometry): RoutingState {
   for (const segment of every) {
     if (cards.has(segment.from) && cards.has(segment.to) && leavers.get(segment.from) === 1) replan(segment, {slides: true})
   }
+  // Each route's samples and bounds, kept while the route is unchanged: crossing tests skip routes that can't touch.
+  const sampledRoutes = new WeakMap<Spline, {points: Point[]; box: readonly [number, number, number, number]}>()
+  const sampled = (route: Spline) => {
+    let value = sampledRoutes.get(route)
+    if (!value) {
+      const points = sampleSpline(route, crossingSampleSpacing)
+      const xs = points.map(point => point.x),
+        ys = points.map(point => point.y)
+      value = {points, box: [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]}
+      sampledRoutes.set(route, value)
+    }
+    return value
+  }
+  const quickCross = (a: Spline, b: Spline, ignore: readonly Point[], radius: number) => {
+    const p = sampled(a),
+      q = sampled(b)
+    if (p.box[1] < q.box[0] || q.box[1] < p.box[0] || p.box[3] < q.box[2] || q.box[3] < p.box[2]) return false
+    return polylinesCross(p.points, q.points, ignore, radius, meter)
+  }
   const crossingsOf = (segment: Segment, counted?: (other: Segment) => boolean) =>
     sharingAnEnd(segment).filter(
       other =>
@@ -318,10 +321,12 @@ export function routingState(geometry: RoutingGeometry): RoutingState {
     all,
     sharingAnEnd,
     corridors: new Map(),
+    quickCross,
     crossingsOf,
     crowding: 0,
-    budget: {from: crossingWork.walked, samples: routePolishSamples},
-    polishing: () => crossingWork.walked - state.budget.from < state.budget.samples,
+    meter,
+    budget: {from: 0, samples: routePolishSamples},
+    polishing: () => meter.walked - state.budget.from < state.budget.samples,
   }
   return state
 }

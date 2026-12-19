@@ -27,7 +27,7 @@ mod model;
 mod passes;
 
 pub use model::{Sources, api};
-pub use passes::{PASS_DECLARATIONS, PASS_GRAPHS, Pass, Passes, defaults};
+pub use passes::{Databases, PASS_DECLARATIONS, PASS_GRAPHS, Pass, Passes, defaults};
 
 use anyhow::{Context as _, Result, anyhow, bail};
 use projections_extractor_sdk::{Context, Failure, Scratch, canonical, execute, input, parse_json, path, read_file, run, slashed, strings};

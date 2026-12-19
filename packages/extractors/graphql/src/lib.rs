@@ -99,6 +99,7 @@ pub fn declares_schema(file: &str, source: &str) -> bool {
 /// A file that doesn't parse fails the extraction, naming it and the line. Files with only operations and fragments
 /// are skipped.
 pub fn extract(sources: &[Source], passes: Passes) -> Result<(Value, Vec<String>)> {
+    passes.check()?;
     let mut documents = vec![];
     let mut skipped = vec![];
     for source in sources {
@@ -193,8 +194,10 @@ fn sources(cx: &Context, options: &Options) -> Result<Vec<Source>> {
 /// examines: absent, without declarations, when the revision has none of them. What reading them left out is reported
 /// as diagnostics.
 pub fn collect(cx: &Context, compose: impl FnOnce() -> Passes) -> Result<Value> {
+    let passes = compose();
+    passes.check()?;
     let options = options(cx.definition())?;
-    let (extraction, notes) = extract(&sources(cx, &options)?, compose())?;
+    let (extraction, notes) = extract(&sources(cx, &options)?, passes)?;
     for note in notes {
         cx.diagnose(&note);
     }

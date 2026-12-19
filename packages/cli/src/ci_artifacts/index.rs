@@ -103,14 +103,7 @@ pub(super) fn extractions(directory: &Path, manifest: &Value, origin: &Origin) -
         if let (Some(commit), Some(id), Some(status @ ("not-produced" | "error"))) =
             (projected, entry["id"].as_str(), entry["status"].as_str())
         {
-            let reason = entry["diagnostics"]
-                .as_array()
-                .and_then(|diagnostics| diagnostics.first())
-                .map(|diagnostic| {
-                    let message: String = diagnostic["message"].as_str().unwrap_or_default().chars().take(300).collect();
-                    format!("{}: {message}", diagnostic["code"].as_str().unwrap_or("RUNNER_ERROR"))
-                })
-                .unwrap_or_else(|| status.to_owned());
+            let reason = unproduced_reason(entry, status);
             unproduced.push(Unproduced {
                 commit: commit.to_owned(),
                 id: id.to_owned(),
@@ -185,4 +178,37 @@ pub(super) fn extractions(directory: &Path, manifest: &Value, origin: &Origin) -
         }
     }
     Ok(Index { listed, held, unproduced })
+}
+
+/// Why CI didn't project the projection a manifest's `entry` lists with `status`: its first diagnostic's code and
+/// message, the message [`crate::runtime::shortened`] so a long one keeps its end, the envelope's first error and where
+/// the run's log is; else the status.
+fn unproduced_reason(entry: &Value, status: &str) -> String {
+    entry["diagnostics"]
+        .as_array()
+        .and_then(|diagnostics| diagnostics.first())
+        .map(|diagnostic| {
+            let message = diagnostic["message"].as_str().unwrap_or_default();
+            let message = crate::runtime::shortened(message, super::constants::MAX_UNPRODUCED_REASON_CHARS);
+            format!("{}: {message}", diagnostic["code"].as_str().unwrap_or("RUNNER_ERROR"))
+        })
+        .unwrap_or_else(|| status.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_long_diagnostic_s_reason_keeps_its_first_error_and_the_log_reference() {
+        let end = ". First: src/App.cs:12 CS0103. What the tool said is in the run's log \
+                   (https://github.com/example/shop/actions/runs/4242/attempts/2).";
+        let message = format!("{}…{end}", "x".repeat(500));
+        let entry = serde_json::json!({"diagnostics": [{"code": "RUNNER_ERROR", "message": message}]});
+        let reason = super::unproduced_reason(&entry, "error");
+        assert!(reason.starts_with("RUNNER_ERROR: xxx") && reason.ends_with(end), "{reason}");
+        assert_eq!(
+            reason.chars().count(),
+            "RUNNER_ERROR: ".len() + super::super::constants::MAX_UNPRODUCED_REASON_CHARS
+        );
+        assert_eq!(super::unproduced_reason(&serde_json::json!({}), "not-produced"), "not-produced");
+    }
 }

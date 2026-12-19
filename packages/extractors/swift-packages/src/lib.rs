@@ -38,7 +38,7 @@ pub use constants::{
 };
 pub use graph::{product_id, target_id};
 pub use packages::{Mode, Package, Read, dumped, join, limitations, local_dir, mode, read, statically};
-pub use passes::{Pass, Passes, defaults};
+pub use passes::{DependenciesFamily, Pass, Passes, defaults};
 pub use projections_extractor_swift_support::Pin;
 pub use projections_extractor_swift_support::manifest::{
     Condition, Dependency, DependencyKind, Manifest, Product, Requirement, Source, Target, TargetDependency,

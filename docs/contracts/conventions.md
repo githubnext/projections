@@ -2,21 +2,24 @@
 
 A team's conventions are what it means by its own code: an annotation that names
 an owner, a documentation tag that marks personal data, a prefix its ORM puts on
-every table. A built-in extractor reads them from its definition's
-`inputs.conventions`, in three tiers. A team uses the lowest one that can say
-what it means:
+every table. A built-in extractor that adopts them reads them from its
+definition's `inputs.conventions`, as options of its own:
 
-1. **Data** (tier 1): a table of what the convention is. No code, no `--trust`.
-2. **CEL hooks** (tier 2): an expression for what a table can't say, such as a
-   value computed from a tag or a name built from two others. No code, no
-   `--trust`.
-3. **A library** (tier 3): passes of the team's own in a custom extractor, on
-   top of the built-in's library, for what needs joins, other files or state. It
-   is code, and needs `--trust`. See
-   [decomposable built-ins](../design/decomposable-built-ins.md).
+- **Data**: a table of what the convention is. No code, no `--trust`.
+- **CEL hooks**, where the built-in offers them: an expression for what a table
+  can't say, such as a value computed from a tag or a name built from two
+  others. No code, no `--trust`.
 
-Tiers 1 and 2 are sugar over tier 3: each convention builds a named pass that
-the built-in's library also exports, and each built-in's conformance test checks
+Hooks are those built-ins' own options, not a tier of Projections: whether a
+built-in accepts an expression, and where, is its own design. A built-in that
+does uses CEL, through the Rust extractor SDK's optional `hooks` feature, as
+`prisma-schema` and `go-orm-schema` do. For what neither can say (joins, other
+files, state), a team writes code: passes of its own in a custom extractor, on
+top of the built-in's library, which needs `--trust`. See
+[decomposable built-ins](../design/decomposable-built-ins.md).
+
+Conventions are sugar over code: each convention builds a named pass that the
+built-in's library also exports, and each built-in's conformance test checks
 that a convention and the pass it stands for give the same extraction. A team
 that outgrows a convention moves it into code without changing what is drawn.
 
@@ -89,12 +92,12 @@ exactly one source gives its value:
 }
 ```
 
-- `tag` (tier 1): a documentation tag, written without its `@`. A documentation
+- `tag` (data): a documentation tag, written without its `@`. A documentation
   line that starts with `@` and the tag's name carries it: the field is `true`
   for the tag alone (`/// @pii`) and the tag's text when it has some
   (`/// @owner payments` is `"payments"`). Without the tag, the item has no such
   field. A tag written twice keeps its first.
-- `value` (tier 2): a CEL hook, which returns the field's value, or `null` to
+- `value` (a hook): a CEL hook, which returns the field's value, or `null` to
   leave it out. What it sees depends on the kind; see the built-in's page.
 
 A data key is a letter followed by letters, digits, `_`, `-` or `.`. It can't be
@@ -116,13 +119,13 @@ schema states, and after the ORM's own default:
 }
 ```
 
-A rule is either tier 1 or tier 2:
+A rule is data or a hook:
 
-- `prefix`, `suffix` and `case` (tier 1): the ORM's name, put in `case`
-  (`snake`, `camel` or `pascal`) if given, between the prefix and the suffix.
-  Words split at `_`, `-`, spaces and case changes, and a run of capitals is one
-  word (`HTTPServer` is `http_server` in snake case).
-- `name` (tier 2): a CEL hook that sees `logical`, the name in code, and `name`,
+- `prefix`, `suffix` and `case` (data): the ORM's name, put in `case` (`snake`,
+  `camel` or `pascal`) if given, between the prefix and the suffix. Words split
+  at `_`, `-`, spaces and case changes, and a run of capitals is one word
+  (`HTTPServer` is `http_server` in snake case).
+- `name` (a hook): a CEL hook that sees `logical`, the name in code, and `name`,
   the ORM's name, both strings, and returns the name, or `null` for the ORM's.
 
 ```json
@@ -161,8 +164,8 @@ use too, where comparators run it as `rules.wasm` in a WebAssembly sandbox; a
 test holds the two to the same results. A comparator is sandboxed because a pull
 request's base judges its head in the reviewer's process. A convention is the
 extracted commit's own configuration, read by the extractor that reads that
-commit, so it runs where the extractor does, and keeps working inside a tier 3
-library that composes the built-in's defaults.
+commit, so it runs where the extractor does, and keeps working inside a custom
+extractor that composes the built-in's defaults.
 
 - **When the definition loads**, each hook is type-checked against what each
   kind it runs on sees. A problem only some kinds have names them: a hook on

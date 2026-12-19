@@ -316,13 +316,13 @@ step—always ease first, then round for display.
 
 ## Graphs and components
 
-Companion pages cover the rest of the kit:
+Two companion pages cover the rest of the kit:
 
 - [Renderer kit: graph canvas and geometry](renderer-kit-graphs.md) covers
   `GraphCanvas`, ELK layout, edge routing, splines, and arrowheads.
 - [Renderer kit components](renderer-kit-components.md) covers presentation
-  helpers, item rings, layout primitives, and data tables, and
-  [scope switches](renderer-kit-scope-switches.md) cover `useScopeMorph`.
+  helpers, item rings, layout primitives, data tables and
+  [frames](renderer-kit-frames.md).
 
 ## Diff mode
 

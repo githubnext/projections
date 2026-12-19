@@ -58,10 +58,6 @@ const budgets = [
 const canvasBoundaries =
   "The graph canvas routes relationships round cards, not yet round its compound boundaries: some cross a module's heading or pass through a module that holds neither end."
 
-/** Why the large schemas fail `extraction-status`, until the database renderer drops its status cells outside a comparison. */
-const databaseStatusRoom =
-  "The database renderer's absolute layout measures a status glyph cell into every column row, and a status cell into each table's name bar, in an extraction too (see checks.spec.ts)."
-
 /** Why the large architecture fails `scope-switch`: the graph canvas's All-to-Changes jump (see checks.spec.ts). */
 const graphScopeJump =
   'Switching from All back to the Changes scope, the graph canvas draws some cards and relationships at their new places in one frame (from Changes to All they move); the cause in its view change (useViewChange) is not yet found.'
@@ -71,9 +67,7 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
   'large/architecture-now': {'link-craft': canvasBoundaries},
   'large/schema': {
     'highlight-scope': 'After step 1 of 8, the foreign key FK_Table004_Table002 is emphasized, though step 4 is the one that changes it.',
-    'extraction-status': databaseStatusRoom,
   },
-  'large/schema-now': {'extraction-status': databaseStatusRoom},
 }
 
 /**

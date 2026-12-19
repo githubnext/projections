@@ -120,6 +120,11 @@ export function replan(segment: Segment, change: Partial<RoutePlan>): void {
   setPlan(segment, {...segment.plan, ...change})
 }
 
+/** Puts back a plan a segment had before (a move undone; see `trial`). */
+export function resetPlan(segment: Segment, plan: RoutePlan): void {
+  setPlan(segment, plan)
+}
+
 /**
  * Keeps a segment's drawn route. Only `build.ts`, which draws routes from their plans, may call it (lint holds every
  * other module to that), so a drawn route is always one `draw` made.

@@ -6,6 +6,7 @@ import {artifactContract} from '../artifact-contract.generated.mjs'
 import {pageSize} from '../github.mjs'
 import {artifactManifest, commitSha, markdownText, snapshotNotes} from '../lib.mjs'
 import {compareTags} from '../release.mjs'
+import {shortened} from '../shortened.mjs'
 
 export {artifactManifest, compareTags}
 export {comparatorFile} from '../artifact.mjs'
@@ -40,6 +41,14 @@ export const maxDrawn = 20
 export const maxCliOutput = 4 * 1024 * 1024
 /** The most characters of one projection's change list the comment shows. */
 export const maxChangeText = 4000
+/** The most characters of why a projection failed the comment shows: its first diagnostic, `shortened`. */
+export const maxFailureText = 500
+
+/**
+ * Why a projection failed, as the comment says it: its first diagnostic's message, cut to `maxFailureText` keeping its
+ * end, where an extraction's failure names its first error and the run's log.
+ */
+export const failureText = diagnostics => shortened(String(diagnostics?.[0]?.message ?? ''), maxFailureText)
 /** The most bytes of one image the comment shows; a larger one stays in the artifact. */
 export const maxImageBytes = 10 * 1024 * 1024
 /**

@@ -43,7 +43,7 @@ mod passes;
 pub use extract::{column_id, database_type, enum_id, extraction, table_id};
 pub use model::{Enum, File, Index, IndexField, IndexKind, Kind, Model, ModelField, Relation, Schema, resolve};
 pub use parse::{Arg, Arity, Attribute, Block, BlockKind, EnumValue, Expr, Field, Span, TypeName, parse};
-pub use passes::{PASS_CONVENTIONS, PASS_ENTITIES, PASS_FILES, PASS_PARSE, PASS_RESOLVE, Pass, Passes, defaults};
+pub use passes::{Databases, PASS_CONVENTIONS, PASS_ENTITIES, PASS_FILES, PASS_PARSE, PASS_RESOLVE, Pass, Passes, defaults};
 
 use anyhow::{Result, ensure};
 use projections_extractor_sdk::{Context, database_extraction, pre_exported_schema, strings};

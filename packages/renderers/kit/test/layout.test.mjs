@@ -2466,12 +2466,16 @@ test('a corridor attempt the polish budget runs out on tests no more routes and 
     at: (along, across) => ({x: across, y: along}),
     clear: () => true,
     crossRuns: () => [],
-    quickCross: () => {
-      tested++
-      return false
-    },
     firstGap: () => 0,
-    state: {sharingAnEnd: () => others, all: () => [], polishing: () => polishing},
+    state: {
+      sharingAnEnd: () => others,
+      all: () => [],
+      polishing: () => polishing,
+      quickCross: () => {
+        tested++
+        return false
+      },
+    },
   }
   const attempt = corridorAttempt(ctx, segment, [], 200, 600, segment.start, segment.end)
   assert.equal(attempt.route(300, 200, 600), undefined)

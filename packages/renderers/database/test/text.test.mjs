@@ -8,6 +8,7 @@ import {
   segments,
   subsegments,
   textMetrics,
+  withoutStatus,
   wrapCut,
   wrapText,
 } from '../node_modules/.cache/test/text.js'
@@ -103,6 +104,23 @@ test("a card's edge, the host's border width, is counted inside its size: its he
   assert.equal(thin.height, textMetrics.header + 2 * textMetrics.rowPad + textMetrics.line + 1)
   assert.equal(thick.height, thin.height + 1)
   assert.equal(thick.width, thin.width + 2)
+})
+
+test("a single extraction's rows reserve no status glyph cell, nor the gap before it; a comparison's keep both", () => {
+  const sizer = chrome =>
+    createTextSizer(
+      () => [{label: 'id'}],
+      () => [{kind: 'column', name: 'organization_id', type: 'character varying(320)'}],
+      estimateText,
+      chrome,
+    )
+  const comparison = sizer(defaultChrome).cardNeed('card', ['column'])
+  const extraction = sizer(withoutStatus(defaultChrome)).cardNeed('card', ['column'])
+  assert.equal(comparison - extraction, defaultChrome.rowGap + defaultChrome.glyph)
+  // So a row that fits a single extraction's card on one line would wrap in a comparison's card as wide.
+  const line = 2 * textMetrics.rowPad + textMetrics.line
+  assert.equal(sizer(withoutStatus(defaultChrome)).row('column', extraction), line)
+  assert.ok(sizer(defaultChrome).row('column', extraction) > line)
 })
 
 test('a cut word keeps whole characters: a symbol outside the BMP is never split in two', () => {

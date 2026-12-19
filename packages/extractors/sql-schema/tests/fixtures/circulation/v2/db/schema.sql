@@ -3,6 +3,9 @@
 -- renewed, and a patron's checkouts go with them.
 CREATE SCHEMA circulation;
 
+CREATE TYPE public.book_format AS ENUM ('print', 'ebook', 'audio');
+CREATE TYPE circulation.checkout_state AS ENUM ('out', 'returned', 'lost');
+
 CREATE TABLE public.authors (
     id serial PRIMARY KEY,
     name text NOT NULL,
@@ -13,6 +16,7 @@ CREATE TABLE public.authors (
 CREATE TABLE public.books (
     id uuid PRIMARY KEY,
     title character varying(255) NOT NULL,
+    format public.book_format NOT NULL,
     list_price double precision,
     published_at timestamp with time zone,
     slug text
@@ -44,6 +48,7 @@ CREATE TABLE circulation.checkouts (
     id serial PRIMARY KEY,
     book_id uuid NOT NULL REFERENCES public.books (id),
     patron_id integer NOT NULL REFERENCES public.patrons (id) ON DELETE CASCADE,
+    state circulation.checkout_state NOT NULL DEFAULT 'out',
     due_at timestamp with time zone NOT NULL
 );
 

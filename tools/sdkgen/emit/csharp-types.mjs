@@ -75,7 +75,11 @@ const describe = (type, fallback) => type.description ?? fallback
 
 /** A named record: a class whose properties keep their JSON names, and whose unknown fields an open record keeps. */
 function record(type, indent, enums) {
-  const lines = [...summary(describe(type, `The ${type.name} record.`), indent), `${indent}public sealed class ${type.name}`, `${indent}{`]
+  const lines = [
+    ...summary(describe(type, `The ${type.name} record.`), indent),
+    `${indent}public sealed partial class ${type.name}`,
+    `${indent}{`,
+  ]
   for (const field of type.fields) {
     const name = pascal(field.name)
     if (name === type.name || name === UNKNOWN) throw new Error(`${type.name}.${field.name} would be named ${name}, which C# can't declare`)

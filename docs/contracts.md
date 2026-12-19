@@ -45,7 +45,7 @@ Register all referenced schemas together when validating.
 | `comparison` | `https://schemas.projections.githubnext.com/comparison/v0.json` | Comparator output |
 | `comparison-document` | `https://schemas.projections.githubnext.com/comparison-document/v0.json` | Saved comparison |
 | `scenarios` | `https://schemas.projections.githubnext.com/scenarios/v0.json` | Authored renderer scenarios (`scenarios.json`) |
-| `renderer-source` | `https://schemas.projections.githubnext.com/renderer-source/v0.json` | A renderer package's own `renderer.json`: its manifest and its build, as data ([declare a renderer's build as data](guides/renderer-source.md)) |
+| `renderer-source` | `https://schemas.projections.githubnext.com/renderer-source/v0.json` | A renderer package's own `renderer.json`: its manifest and where its output comes from ([say where a renderer's output comes from](guides/renderer-source.md)) |
 | `artifact` | `https://schemas.projections.githubnext.com/artifact/v2.json` (`v0.json` and `v1.json` still read) | [CI artifact](contracts/saved-documents.md#ci-artifacts) manifest, `projections.artifact.json` |
 | `rules` | `https://schemas.projections.githubnext.com/rules/v0.json` | [Structural rules](contracts/structural-rules.md), `<id>/rules.yaml` |
 | `rule-tests` | `https://schemas.projections.githubnext.com/rule-tests/v0.json` | [Rule tests](contracts/structural-rules.md#rule-tests), `<id>/rules.test.yaml` |
@@ -187,9 +187,9 @@ rules shared across all of them.
   work.
 - [Projection definitions](contracts/definitions.md) documents the definition
   file format.
-- [Conventions](contracts/conventions.md) specifies `inputs.conventions`, a
-  built-in's conventions as data and CEL hooks, and the extractor CEL
-  environment.
+- [Conventions](contracts/conventions.md) specifies `inputs.conventions`, the
+  convention options built-ins share: data and, where a built-in offers them,
+  CEL hooks, with the CEL environment those hooks see.
 - [Saved extractions and CI artifacts](contracts/saved-documents.md) covers
   saved extraction documents and CI artifact manifests.
 - [Comparisons](contracts/comparisons.md) specifies the comparison document, the

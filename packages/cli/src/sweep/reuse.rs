@@ -23,6 +23,8 @@ pub struct Swept {
 /// reused).
 pub(super) struct Plan {
     needed: Vec<Vec<bool>>,
+    /// Per prepared projection, whether it samples each change, swept or reused.
+    sampled: Vec<Vec<bool>>,
 }
 
 impl Plan {
@@ -81,7 +83,11 @@ impl Plan {
                 })
                 .collect()
         });
-        (Self { needed }, reuse)
+        let samples = prepared
+            .iter()
+            .map(|(id, _)| changes.iter().map(|change| sampled(id, change)).collect())
+            .collect();
+        (Self { needed, sampled: samples }, reuse)
     }
 
     /// The changes some projection still needs swept, in order.
@@ -91,6 +97,16 @@ impl Plan {
             .enumerate()
             .filter(|(index, _)| self.needed.iter().any(|mine| mine[*index]))
             .map(|(_, change)| change.clone())
+            .collect()
+    }
+
+    /// The changes of `changes` the projection at `projection` samples, in order, those it reuses included.
+    pub(super) fn sampled(&self, projection: usize, changes: &[Change]) -> Vec<Change> {
+        changes
+            .iter()
+            .zip(&self.sampled[projection])
+            .filter(|(_, sampled)| **sampled)
+            .map(|(change, _)| change.clone())
             .collect()
     }
 

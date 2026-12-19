@@ -20,11 +20,16 @@ import {
   rendererSourceOptions,
   type RendererSourceBuildOptions,
 } from './source-build.js'
-import type {RendererJsx} from './source.js'
 import {lintRendererStyles} from './style-lint.js'
 import {defaultKit, devEntryUrl, rendererEntryId, rendererEntryPlugin} from './vite-entry.js'
 import {devEntryScript, devProbeScript} from './vite-dev-probe.js'
 import {httpForbidden, shownWarnings, watchSettleMs} from './constants.js'
+
+/**
+ * How a renderer's JSX compiles: `importSource`, the package whose automatic JSX runtime it uses (`react`, `preact`,
+ * …), or `factory` and an optional `fragment`, the functions classic JSX calls (`h`, `Fragment`).
+ */
+export type RendererJsx = {importSource: string} | {factory: string; fragment?: string}
 
 /**
  * A renderer bundle's build. Give exactly one of `view` and `entry`:
@@ -85,7 +90,7 @@ export interface RendererBuildOptions {
    * `renderer.json`. Hosts supply a custom renderer only these; absent, it nests none.
    */
   nests?: readonly string[]
-  /** How to compile JSX (see `RendererJsx`); absent, Vite reads `tsconfig.json`. */
+  /** How to compile JSX; absent, Vite reads `tsconfig.json`. */
   jsx?: RendererJsx
   /** Plain CSS stylesheets to include besides those the renderer's modules import, relative to the package. */
   styles?: readonly string[]
@@ -405,9 +410,11 @@ export function rendererStyleLintPlugin(): Plugin {
  * The capabilities are declared here once: `renderer.json` and, with `view`,
  * the generated entry both take them from these options.
  *
- * Without build options, or with `{source}`, it reads them from the package's
- * source `renderer.json` instead (see `RendererSource`), the same data the CLI
- * builds from: `export default defineConfig(rendererConfig())`.
+ * With `{source}`, or without `name`, it reads the manifest's fields from the
+ * package's source `renderer.json` instead (see `RendererSource`), the file the
+ * CLI reads too, and takes the rest of the build from these options:
+ * `rendererConfig({view: 'src/view.tsx'})`. Its default output directory is the
+ * source's `build.output`.
  *
  * ```ts
  * // vite.config.ts
@@ -420,8 +427,8 @@ export function rendererStyleLintPlugin(): Plugin {
  */
 export function rendererConfig(options: RendererBuildOptions | RendererSourceBuildOptions = {}): UserConfig {
   if (!('name' in options)) {
-    const file = options.source ?? defaultRendererSource
-    return rendererConfig(rendererSourceOptions(readRendererSource(file), file, options.outDir))
+    const {source: file = defaultRendererSource, ...build} = options
+    return rendererConfig(rendererSourceOptions(readRendererSource(file), file, build))
   }
   if (!/^[a-z0-9][a-z0-9-]{0,63}$/u.test(options.name)) throw new Error('Renderer name must be a lowercase identifier')
   if (!options.view === !options.entry) {
@@ -481,4 +488,4 @@ export type {StyleLintResult} from './style-lint.js'
 export {parseRendererSource, rendererSourceBuildFields} from './source.js'
 export {defaultRendererSource, readRendererSource, rendererSourceOptions} from './source-build.js'
 export type {RendererSourceBuildOptions} from './source-build.js'
-export type {RendererJsx, RendererSource, RendererSourceCapabilities} from './source.js'
+export type {RendererSource, RendererSourceBuild} from './source.js'

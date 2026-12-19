@@ -92,7 +92,7 @@ func TestExtractChecksTheCompositionBeforeTheModuleLoads(t *testing.T) {
 	}
 	compose := func(options publicapi.Options) publicapi.Passes { return publicapi.Default(options).After("nope") }
 	_, err = publicapi.Extract(request, compose)
-	if err == nil || !strings.Contains(err.Error(), `a pass after "nope", which it doesn't have`) {
+	if err == nil || !strings.Contains(err.Error(), "a pass after `nope`, which it doesn't have") {
 		t.Errorf("got %v", err)
 	}
 }

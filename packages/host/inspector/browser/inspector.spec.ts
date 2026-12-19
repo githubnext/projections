@@ -607,12 +607,14 @@ test('the Before → After pair: swap, a tag or SHA by name, one revision, remem
 
 test('saving the projection re-extracts both sides; one side failing leaves the other shown with its failure', async ({page, app}) => {
   test.slow()
-  // An extractor that doesn't handle the old layout (HEAD~1 still has the legacy entity).
+  // An extractor that doesn't handle the old layout (HEAD~1 still has the legacy entity), and reports its failure with a
+  // summary, as an SDK's `fail` does; what else it writes goes to stderr.
   const picky = [
     "const fs = require('node:fs')",
     "const {repository} = JSON.parse(fs.readFileSync(0, 'utf8'))",
     "const state = fs.readFileSync(repository.root + '/state.json', 'utf8')",
-    "if (state.includes('\"legacy\"') && !state.includes('\"worker\"')) { process.stderr.write('Old layout not handled\\n'); process.exit(3) }",
+    "const failure = {protocolVersion: 0, failure: {summary: 'Old layout not handled'}}",
+    "if (state.includes('\"legacy\"') && !state.includes('\"worker\"')) { process.stdout.write(JSON.stringify(failure)); process.stderr.write('legacy has no worker\\n'); process.exit(3) }",
     'process.stdout.write(state)',
   ].join('\n')
   await writeFile(
@@ -630,10 +632,12 @@ test('saving the projection re-extracts both sides; one side failing leaves the 
   const failure = page.locator('.pi-failure[data-side="before"]')
   await expect(failure).toContainText("Before (HEAD~1) didn't extract")
   await expect(failure).toContainText('Showing after (HEAD) alone')
-  // What the extractor reported, once, without the path of the process that ran it; its stderr is in Raw output.
-  await expect(failure.locator('.pi-failure-diagnostics')).toContainText('Old layout not handled')
+  // What the extractor reported, once, without the path of the process that ran it; its stderr is in the run's log
+  // and Raw output, never in the failure.
+  await expect(failure.locator('.pi-failure-diagnostics')).toContainText("Old layout not handled. What the tool said is in the run's log")
   await expect(failure.locator('.pi-failure-stderr')).toHaveCount(0)
   expect((await failure.textContent())?.split('Old layout not handled').length).toBe(2)
+  await expect(failure).not.toContainText('legacy has no worker')
   await expect(failure).not.toContainText(process.execPath)
   // The After side is shown alone, not hidden.
   await expect(page.locator('.ph[data-mode="extraction"]')).toBeVisible()
@@ -786,14 +790,17 @@ test('extractor failures retain raw evidence, open diagnostics, and a supplied r
   await page.goto(app.url)
   await chooseProjection(page, 'Failing extractor')
   await trust(page)
-  // Each side's failure is reported in the view, with which ref failed, what failed and the extractor's stderr.
+  // Each side's failure is reported in the view, with which ref failed and what failed: how it exited, since it didn't
+  // report why, and where its stderr is, never what it wrote.
   const failure = page.locator('.pi-failure')
   await expect(failure).toHaveCount(2)
   await expect(failure.first()).toContainText("Before (HEAD~1) didn't extract")
   await expect(failure.last()).toContainText("After (HEAD) didn't extract")
   await expect(failure.first()).toContainText('RUNNER_ERROR')
-  await expect(failure.first().locator('.pi-failure-diagnostics')).toContainText('Deliberate extractor failure')
-  await expect(failure.first()).not.toContainText(' exited with ')
+  await expect(failure.first().locator('.pi-failure-diagnostics')).toContainText(
+    "sh exited with exit status: 2. It didn't report why: its stderr is in the run's log",
+  )
+  await expect(failure.first()).not.toContainText('Deliberate extractor failure')
   await expect(page.locator('.ph')).toHaveCount(0)
   // A revision outside the pair that fails is reported as an error, and the panel opens on Diagnostics.
   await sidebar(page)

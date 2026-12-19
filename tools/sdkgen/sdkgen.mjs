@@ -49,7 +49,7 @@ const outputs = Object.entries({
   ...rust(contract),
   ...rustTypes(protocol, domains),
   ...pythonTypes(protocol, domains),
-  ...csharp(contract),
+  ...csharp(contract, weights),
   ...csharpTypes(protocol, domains),
   ...csharpFacts(facts, factKindsModel, factKinds, kindSchema, id => schemas.get(id)),
 }).map(([path, lines]) => [path, lines.join('\n')])

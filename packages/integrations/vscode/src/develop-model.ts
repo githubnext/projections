@@ -1,4 +1,5 @@
 import {bookmarkStemLength, bookmarkTitleLength, shortCommitDigits} from './constants.ts'
+import {isFullCommit} from './commits.ts'
 /*
  * What the Viewing view's Bookmarks and Recent changes read and write: a run over the recent commits (`/api/sweep`)
  * as it lists them, the bookmarks file, and the renderers' scenarios the Definition view lists. Nothing here imports
@@ -14,7 +15,7 @@ export function jsonText(value: unknown, existing?: string): string {
   return `${JSON.stringify(value, null, indent ?? 2)}\n`
 }
 
-const short = (ref: string) => (/^[0-9a-f]{40}$/u.test(ref) ? ref.slice(0, shortCommitDigits) : ref)
+const short = (ref: string) => (isFullCommit(ref) ? ref.slice(0, shortCommitDigits) : ref)
 /**
  * The bookmarks file with a bookmark of a pair added (`.projections-bookmarks.json`, as `projections` reads it): an
  * ID from the projection and the pair, unique in the file; the file's other bookmarks kept, sorted by ID, and its

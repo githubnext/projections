@@ -2,12 +2,8 @@
 //! closing is stopped. The servers are one-line Node scripts.
 
 use projections_extractor_mcp::{Stdio, Stopped, Timeouts, list};
-use std::collections::BTreeMap;
+use projections_extractor_sdk::testing;
 use std::time::Duration;
-
-fn environment() -> BTreeMap<String, String> {
-    BTreeMap::from([("PATH".to_owned(), std::env::var("PATH").unwrap_or_default())])
-}
 
 fn timeouts() -> Timeouts {
     Timeouts {
@@ -19,7 +15,7 @@ fn timeouts() -> Timeouts {
 
 fn start(script: &str) -> Stdio {
     let argv = ["node".to_owned(), "-e".to_owned(), script.to_owned()];
-    Stdio::start(&argv, &std::env::temp_dir(), &environment(), 1024 * 1024, timeouts()).unwrap()
+    Stdio::start(&argv, &std::env::temp_dir(), &testing::tool_environment(), 1024 * 1024, timeouts()).unwrap()
 }
 
 #[test]

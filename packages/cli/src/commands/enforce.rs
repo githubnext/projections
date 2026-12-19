@@ -105,7 +105,7 @@ pub async fn enforce(directory: &Path, args: Enforce) -> Result<()> {
                     Err(unreadable) => runtime::UnreadableRules::path(unreadable).unwrap_or_default(),
                 };
                 documents
-                    .push(json!({"projection": id, "rules": {"path": path}, "enforcement": "fail", "error": runtime::diagnostic(&error)}));
+                    .push(json!({"projection": id, "rules": {"path": path}, "enforcement": "fail", "error": runtime::logged_diagnostic(id, &error)}));
                 enforced.push(None);
             }
         }

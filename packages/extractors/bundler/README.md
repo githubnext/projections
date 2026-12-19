@@ -69,11 +69,11 @@ and `Source` a locked gem's entity is drawn from. `defaults()` is, in order:
 | `graph` | Draws the project, each gem and what depends on what.                                                                      |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Change what was read before `graph`; annotate the gems after it. `extract` sorts
-the entities and relationships by ID, so a pass may add them in any order. A
-revision without a lockfile or a gemspec has no subject, and its extraction is
-absent.
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Change what was read before `graph`; annotate
+the gems after it. `extract` sorts the entities and relationships by ID, so a
+pass may add them in any order. A revision without a lockfile or a gemspec has
+no subject, and its extraction is absent.
 
 The built-in's IDs are `project-root`, `package:<name>` (or
 `package:<name>@<version>` for two versions of one name) and

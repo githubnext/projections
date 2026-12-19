@@ -192,12 +192,12 @@ fn an_extractor_that_times_out_in_a_partial_clone_is_told_to_fetch_first() {
     let definition = json!({"id": "typescript-public-api-sdk", "title": "SDK", "extractor": "typescript-public-api", "renderer": "api"});
     let timed_out = || {
         anyhow::Error::from(ProcessFailure {
-            program: "projections".into(),
             message: "projections timed out after 30000 ms".into(),
             stdout: Vec::new(),
             stderr: Vec::new(),
             timed_out: true,
             overflow: None,
+            runner_git: false,
         })
     };
     let message = format!("{:#}", Runner::new(root.clone(), false).timeout_advice(&definition, timed_out()));
@@ -227,14 +227,7 @@ fn an_extractor_that_times_out_in_a_partial_clone_is_told_to_fetch_first() {
 fn an_extractor_whose_fetch_failed_in_a_partial_clone_is_told_why() {
     let origin = origin();
     let (_parent, root) = clone(origin.path(), &["--filter=blob:none"]);
-    let failed = |stderr: &str| {
-        anyhow::Error::from(ProcessFailure::exited(
-            "projections",
-            "projections exited with exit status: 1",
-            stderr,
-            false,
-        ))
-    };
+    let failed = |stderr: &str| anyhow::Error::from(ProcessFailure::exited("projections exited with exit status: 1", stderr, false));
     let fetch = "fatal: could not fetch 0123456789abcdef0123456789abcdef01234567 from promisor remote";
     let runner = Runner::new(root, false);
     let advice = runner.lazy_fetch_failure(&failed(fetch)).unwrap();

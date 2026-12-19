@@ -25,7 +25,7 @@
 
 mod passes;
 
-pub use passes::{PASS_COUNTS, PASS_ENTITIES, PASS_FILES, PASS_LANGUAGES, PASS_OPTIONS, Pass, Passes, defaults};
+pub use passes::{PASS_COUNTS, PASS_ENTITIES, PASS_FILES, PASS_LANGUAGES, PASS_OPTIONS, Pass, Passes, StatisticsFamily, defaults};
 pub use tokei::LanguageType;
 
 use anyhow::{Result, ensure};

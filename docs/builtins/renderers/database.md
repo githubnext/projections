@@ -87,15 +87,29 @@ schema checks the typed fields it lists, such as a column's `data.type` and a
 key's `data.columns`; an enum's `data.values` isn't one of them, and is what
 this renderer reads as open `data`:
 
-| Item                                                                                                                                         | How the renderer reads it                                                                                                                                                                                                                                                                                                                                   |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A `table` (or `view`) entity                                                                                                                 | A card.                                                                                                                                                                                                                                                                                                                                                     |
-| A `column` entity                                                                                                                            | A row of the table with a relationship to it, any kind (`contains`). `data.type` is required; `databaseType`, `nullable` and `primaryKey` are optional.                                                                                                                                                                                                     |
-| A `foreign-key` relationship between two columns                                                                                             | A link from the dependent column to the column it references, and an `FK` marker on the dependent column. Prefer this for a key of one column.                                                                                                                                                                                                              |
-| A `foreign-key` relationship between two tables                                                                                              | A link for each pair of `data.columns` (the dependent table's columns, by label) and `data.principalColumns` (the referenced ones, in the same order). Use it for a key of several columns. Write one form per key, not both.                                                                                                                               |
-| A column's `data.primaryKey: true`                                                                                                           | Its table's primary key: a `PK` marker on the column, or, on several columns, a row under the columns.                                                                                                                                                                                                                                                      |
-| A key entity, `primary-key` or `constraint` with `data.type` (`primary-key`, `unique`, `index`, `check`), and `data.columns` (column labels) | A key of the table that has a relationship to it (`contains`), or that `data.table` names. A primary key of one column is that column's `PK` marker, so a column with `data.primaryKey: true` and a key entity of that one column draw one marker. Any other key is a row under the columns: `PK` for several columns, `UK` unique, `IX` index, `CK` check. |
-| An `enum` entity with `data.values` (strings)                                                                                                | A card with a row per value. A relationship from a column to the enum, any kind (`uses`), links them.                                                                                                                                                                                                                                                       |
+- **A `table` (or `view`) entity:** A card.
+- **A `column` entity:** A row of the table with a relationship to it, any kind
+  (`contains`). `data.type` is required; `databaseType`, `nullable` and
+  `primaryKey` are optional.
+- **A `foreign-key` relationship between two columns:** A link from the
+  dependent column to the column it references, and an `FK` marker on the
+  dependent column. Prefer this for a key of one column.
+- **A `foreign-key` relationship between two tables:** A link for each pair of
+  `data.columns` (the dependent table's columns, by label) and
+  `data.principalColumns` (the referenced ones, in the same order). Use it for a
+  key of several columns. Write one form per key, not both.
+- **A column's `data.primaryKey: true`:** Its table's primary key: a `PK` marker
+  on the column, or, on several columns, a row under the columns.
+- **A key entity, `primary-key` or `constraint` with `data.type` (`primary-key`,
+  `unique`, `index`, `check`), and `data.columns` (column labels):** A key of
+  the table that has a relationship to it (`contains`), or that `data.table`
+  names. A primary key of one column is that column's `PK` marker, so a column
+  with `data.primaryKey: true` and a key entity of that one column draw one
+  marker. Any other key is a row under the columns: `PK` for several columns,
+  `UK` unique, `IX` index, `CK` check.
+- **An `enum` entity with `data.values` (strings):** A card with a row per
+  value. A relationship from a column to the enum, any kind (`uses`), links
+  them.
 
 For example, a `users` table with a unique `email`, and a `posts` table whose
 `author_id` references it:

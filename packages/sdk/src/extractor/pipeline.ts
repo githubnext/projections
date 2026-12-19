@@ -3,25 +3,13 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {checkedJson, compareText, type Data} from './json.ts'
 import {say} from './messages.ts'
+import {Namespace, type StageName} from './names.ts'
 import {stageFailure} from './stage-failure.ts'
 
+export {Namespace, stageNames} from './names.ts'
+export type {StageName, StageNames} from './names.ts'
+
 export type {Data} from './json.ts'
-
-/** An extension's prefix; built-ins reserve their own prefixes. */
-export class Namespace {
-  readonly name: string
-
-  constructor(name: string, reserved: readonly string[]) {
-    if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(name)) throw new RangeError(`Invalid namespace ${JSON.stringify(name)}`)
-    if (reserved.includes(name)) throw new RangeError(`Namespace ${JSON.stringify(name)} is reserved by the built-in`)
-    this.name = name
-  }
-
-  id(key: string): string {
-    if (typeof key !== 'string' || !key) throw new RangeError(`Namespace ${this.name} needs a nonempty key`)
-    return `${this.name}:${key}`
-  }
-}
 
 /** A typed entity drawn by an extractor stage. */
 export interface Node<T extends object = Data> extends Pick<Entity, 'evidence' | 'confidence' | 'previousIds'> {
@@ -218,7 +206,7 @@ export class Context<Analysis, Step = never> {
 
 /** A named stage of a pipeline: an operation over the shared context, run in the pipeline's order. */
 export interface Stage<Analysis, Step = never> {
-  readonly name: string
+  readonly name: StageName
   readonly run: (context: Context<Analysis, Step>) => void | Promise<void>
 }
 
@@ -229,7 +217,9 @@ export class Pipeline<Analysis, Step = never> {
   constructor(stages: readonly Stage<Analysis, Step>[] = []) {
     const names = new Set<string>()
     for (const stage of stages) {
-      if (!stage.name) throw new Error('A stage needs a name')
+      // A JavaScript caller's stage may have no name, which the type rules out.
+      const name: unknown = stage.name
+      if (typeof name !== 'string' || !name) throw new Error('A stage needs a name')
       if (names.has(stage.name)) {
         throw new Error(say('stageDuplicate', {name: stage.name, stages: stages.map(each => each.name).join(', ')}))
       }
@@ -252,22 +242,22 @@ export class Pipeline<Analysis, Step = never> {
     return index
   }
 
-  before(name: string, ...add: Stage<Analysis, Step>[]): Pipeline<Analysis, Step> {
+  before(name: StageName, ...add: Stage<Analysis, Step>[]): Pipeline<Analysis, Step> {
     const index = this.index(name, 'before')
     return new Pipeline([...this.stages.slice(0, index), ...add, ...this.stages.slice(index)])
   }
 
-  after(name: string, ...add: Stage<Analysis, Step>[]): Pipeline<Analysis, Step> {
+  after(name: StageName, ...add: Stage<Analysis, Step>[]): Pipeline<Analysis, Step> {
     const index = this.index(name, 'after') + 1
     return new Pipeline([...this.stages.slice(0, index), ...add, ...this.stages.slice(index)])
   }
 
-  replace(name: string, stage: Stage<Analysis, Step>): Pipeline<Analysis, Step> {
+  replace(name: StageName, stage: Stage<Analysis, Step>): Pipeline<Analysis, Step> {
     const index = this.index(name, 'in place of')
     return new Pipeline([...this.stages.slice(0, index), stage, ...this.stages.slice(index + 1)])
   }
 
-  without(name: string): Pipeline<Analysis, Step> {
+  without(name: StageName): Pipeline<Analysis, Step> {
     const index = this.index(name, 'without')
     return new Pipeline([...this.stages.slice(0, index), ...this.stages.slice(index + 1)])
   }

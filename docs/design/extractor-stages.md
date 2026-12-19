@@ -29,20 +29,29 @@ an analysis that stages mutate serves only one run. Repeat analysis for a second
 run.
 
 An extractor is a **pipeline** of named **stages** sharing a **context**. Each
-stage either succeeds or fails. The context carries the analysis, options,
-graph, entry points and metadata, plus built-in-specific state.
-`Default(options)` returns the built-in pipeline. `Before`, `After`, `Replace`,
-and `Without` produce a new pipeline; they never modify the original. A missing
-target fails with the target and available stage names, no later than execution.
-Stage names are stable extension points. Duplicated names are rejected, so a
-target is unambiguous. Run stages in order and stop at the first failure,
-identifying the failing stage; do not return a partial extraction as success.
-The SDKs share these primitives and their words (the SDK contract's
-`stageMissing` and `stageDuplicate` messages): Rust's
-`projections_extractor_sdk::pipeline` and Go's `extractor/pipeline` record a
-missing target or a second stage with one name where the operation meets it and
-fail the pipeline with the first, when it is checked or run, before any stage
-runs; TypeScript's `Pipeline` throws when it is composed.
+stage either succeeds or fails. The context carries the data being processed
+(the analysis, graph, entry points and metadata, plus built-in-specific state),
+never settings. An extractor parses its options once, typed, before any stage
+runs, and a stage that needs them gets them from the factory that makes it
+(`tables({naming})`). `Default(options)` returns the built-in pipeline, made by
+those factories. `Before`, `After`, `Replace`, and `Without` produce a new
+pipeline; they never modify the original. A missing target fails with the target
+and available stage names, no later than execution. Stage names are stable
+extension points, public API under the extractor's version, and namespaced: the
+extractor's namespace, a slash and the stage's own name (`prisma/tables`), so
+two extractors composed together can't collide. An extractor exports each name
+as a constant rather than relying on a function's identity, which doesn't carry
+across languages. The set of names stays open, never a closed enum. TypeScript
+checks a name's form when it compiles (`StageName`) and makes an extractor's
+constants with `stageNames()`; the Rust, Go and .NET built-ins' names aren't
+namespaced yet. Duplicated names are rejected, so a target is unambiguous. Run
+stages in order and stop at the first failure, identifying the failing stage; do
+not return a partial extraction as success. The SDKs share these primitives and
+their words (the SDK contract's `stageMissing` and `stageDuplicate` messages):
+Rust's `projections_extractor_sdk::pipeline` and Go's `extractor/pipeline`
+record a missing target or a second stage with one name where the operation
+meets it and fail the pipeline with the first, when it is checked or run, before
+any stage runs; TypeScript's `Pipeline` throws when it is composed.
 
 An **entry** is a named starting point and the steps it runs. A stage adds it
 before the stage that reaches it; a late addition is an error. A **graph**

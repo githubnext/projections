@@ -157,9 +157,9 @@ pub fn restore(cx: &Context) -> Result<Restored> {
         // Why a restore failed is told from all it said; only then is its report abridged.
         let mut restore = dotnet.run_unabridged(cx, root, arguments(false), None);
         let windows = restore.as_ref().is_err_and(|error| {
-            projections_extractor_dotnet_support::said_in_full(error)
-                .lines()
-                .any(|line| line.contains("error") && line.contains(&format!("{WINDOWS_ONLY}: ")))
+            projections_extractor_dotnet_support::reported_errors(error)
+                .iter()
+                .any(|said| said.starts_with(&format!("{WINDOWS_ONLY}: ")))
         });
         if windows {
             let _ = std::fs::remove_dir_all(&output);
@@ -207,8 +207,8 @@ pub fn restore(cx: &Context) -> Result<Restored> {
 /// this installation lacks or a feed that can't be reached or refuses access.
 fn skip(project: &str, error: &anyhow::Error) -> Option<String> {
     let said = projections_extractor_dotnet_support::said_in_full(error);
-    let errors: Vec<&str> = said.lines().filter(|line| line.contains("error")).collect();
-    if let Some(workload) = errors.iter().find_map(|line| coded(line, &MISSING_WORKLOAD)) {
+    let errors = projections_extractor_dotnet_support::reported_errors(error);
+    if let Some(workload) = errors.iter().find_map(|said| coded(said, &MISSING_WORKLOAD)) {
         return Some(format!(
             "Skipped {project} ({workload}): it needs a .NET workload this installation lacks."
         ));
@@ -269,11 +269,7 @@ fn failed(project: &str, error: &anyhow::Error) -> String {
 /// the paths MSBuild puts around it: `NU1015: The following PackageReference item(s)
 /// do not have a version specified: Example`.
 fn first_error(error: &anyhow::Error) -> Option<String> {
-    projections_extractor_dotnet_support::said_in_full(error).lines().find_map(|line| {
-        let (_, said) = line.split_once(" error ").or_else(|| line.split_once("error "))?;
-        let said = message(said.trim_start_matches([':', ' ']));
-        (!said.is_empty()).then_some(said)
-    })
+    projections_extractor_dotnet_support::reported_errors(error).into_iter().next()
 }
 
 /// The first error a restore logged in its `assets`, as `code: message`.

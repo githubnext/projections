@@ -120,8 +120,9 @@ single renderer and comparator can work for all of them:
 - [State machines](guides/state-machines.md) explains how the hosts and
   integrations model lifecycles, along with the checks that enforce them.
 - [Design decisions](design/) explain why things are built the way they are,
-  along with each decision's status, while [proposals](design/proposals/) hold
-  open RFCs. You can also read the
+  along with each decision's status, while
+  [proposals](design/proposals/README.md) hold open RFCs, each starting from the
+  settled decisions it touches. You can also read the
   [engine evaluation](design/engine-evaluation.md) for measured Rust adoption,
   Worker responsiveness, and maximum-case qualifications, and
   [the Engine's verification](../packages/engine/VERIFICATION.md) to see what

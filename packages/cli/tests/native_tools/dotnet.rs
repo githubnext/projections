@@ -365,11 +365,13 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
         )
         .unwrap();
     }
+    // The packages in the folder: not the lock folder and HTTP cache extraction keeps beside them (`.projections-…`).
     let cached = || {
         let mut names = fs::read_dir(&packages)
             .unwrap()
+            .map(Result::unwrap)
+            .filter(|entry| !entry.file_name().to_string_lossy().starts_with(".projections-"))
             .flat_map(|entry| {
-                let entry = entry.unwrap();
                 fs::read_dir(entry.path()).into_iter().flatten().map(move |version| {
                     format!(
                         "{}/{}",

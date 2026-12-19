@@ -8,20 +8,17 @@ import test, {type TestContext} from 'node:test'
 import {fileURLToPath} from 'node:url'
 import {
   analyze,
+  type Api,
   defaults,
+  type Entity,
   exportId,
   extract,
-  failureOf,
-  STAGE_DECLARATIONS,
-  STAGE_ENTRIES,
-  STAGE_EXPORTS,
-  STAGE_MEMBERS,
-  run,
-  type Api,
-  type Entity,
   type Extraction,
   type ExtractorContext,
+  failureOf,
   type Pipeline,
+  run,
+  TYPESCRIPT_PUBLIC_API,
   type Warned,
 } from '@githubnext/projections-sdk/extractors/typescript-public-api'
 import {BETA, withConventions} from './typescript-public-api/conventions.ts'
@@ -84,26 +81,26 @@ test("the team's conventions hide generated, repeated and internal API and mark 
 test('the default composition names its stages, and extensions keep to their own namespaces', async () => {
   assert.deepEqual(
     defaults().stages.map(stage => stage.name),
-    [STAGE_ENTRIES, STAGE_EXPORTS, STAGE_DECLARATIONS, STAGE_MEMBERS],
+    [TYPESCRIPT_PUBLIC_API.ENTRIES, TYPESCRIPT_PUBLIC_API.EXPORTS, TYPESCRIPT_PUBLIC_API.DECLARATIONS, TYPESCRIPT_PUBLIC_API.MEMBERS],
   )
   assert.throws(
-    () => defaults().before('routes', {name: 'mine', run: () => undefined}),
-    /the pipeline was to run a stage before \x60routes\x60, which it doesn't have; its stages are entries, exports/u,
+    () => defaults().before('shop/routes', {name: 'shop/mine', run: () => undefined}),
+    /the pipeline was to run a stage before \x60shop\/routes\x60, which it doesn't have; its stages are typescript-public-api\/entries, typescript-public-api\/exports/u,
   )
-  const claims = defaults().after(STAGE_MEMBERS, {
-    name: 'claims',
+  const claims = defaults().after(TYPESCRIPT_PUBLIC_API.MEMBERS, {
+    name: 'shop/claims',
     run(context) {
       context.graph.draw({id: exportId(PACKAGE, '.', 'Mine'), kind: 'export', label: 'Mine'})
     },
   })
   await assert.rejects(extractWith(claims), (error: unknown) => {
-    assert.ok(error instanceof Error && error.message === 'Stage "claims" failed' && error.cause instanceof RangeError)
+    assert.ok(error instanceof Error && error.message === 'Stage "shop/claims" failed' && error.cause instanceof RangeError)
     assert.match(error.cause.message, /reserved/u)
     return true
   })
   const owned = await extractWith(
-    defaults().after(STAGE_MEMBERS, {
-      name: 'owners',
+    defaults().after(TYPESCRIPT_PUBLIC_API.MEMBERS, {
+      name: 'shop/owners',
       run(context) {
         context.graph.draw({id: 'owner:payments', kind: 'owner', label: 'payments'})
         context.graph.connect({kind: 'owns', from: 'owner:payments', to: exportId(PACKAGE, '.', 'Ledger')})
@@ -147,14 +144,14 @@ test('an export left out before its declaration is read neither fails the extrac
 
 test("an extension's failing stage fails the extraction as it threw, though the project has tolerated errors", async t => {
   const root = await brokenClient(t)
-  const failing = withConventions({}).after(STAGE_MEMBERS, {
-    name: 'owners',
+  const failing = withConventions({}).after(TYPESCRIPT_PUBLIC_API.MEMBERS, {
+    name: 'shop/owners',
     run() {
       throw new Error('No owner for Ledger')
     },
   })
   await assert.rejects(extractWith(failing, root), (error: unknown) => {
-    assert.ok(error instanceof Error && error.message === 'Stage "owners" failed')
+    assert.ok(error instanceof Error && error.message === 'Stage "shop/owners" failed')
     assert.equal(failureOf(error).summary, 'No owner for Ledger')
     return true
   })
@@ -162,14 +159,14 @@ test("an extension's failing stage fails the extraction as it threw, though the 
 
 test("a stage replacing a built-in stage under its name fails as an extension's, though the project has tolerated errors", async t => {
   const root = await brokenClient(t)
-  const replaced = withConventions({}).replace(STAGE_MEMBERS, {
-    name: STAGE_MEMBERS,
+  const replaced = withConventions({}).replace(TYPESCRIPT_PUBLIC_API.MEMBERS, {
+    name: TYPESCRIPT_PUBLIC_API.MEMBERS,
     run() {
       throw new Error('No members for Ledger')
     },
   })
   await assert.rejects(extractWith(replaced, root), (error: unknown) => {
-    assert.ok(error instanceof Error && error.message === `Stage "${STAGE_MEMBERS}" failed`)
+    assert.ok(error instanceof Error && error.message === `Stage "${TYPESCRIPT_PUBLIC_API.MEMBERS}" failed`)
     assert.equal(failureOf(error).summary, 'No members for Ledger')
     return true
   })
@@ -181,8 +178,8 @@ test('an export a wildcard subpath reaches is drawn under it once the subpath th
   const wildcard = exportId(PACKAGE, './ledger', 'Ledger')
   const built = byId(await extractWith(defaults(), root))
   assert.ok(built.has(barrel) && !built.has(wildcard), 'the barrel reports what it exports')
-  const withoutBarrel = defaults().after(STAGE_EXPORTS, {
-    name: 'without-barrel',
+  const withoutBarrel = defaults().after(TYPESCRIPT_PUBLIC_API.EXPORTS, {
+    name: 'shop/without-barrel',
     run(context) {
       context.analysis.exports = context.analysis.exports.filter(item => item.entry.subpath !== '.')
     },

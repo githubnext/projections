@@ -8,16 +8,14 @@ import test from 'node:test'
 import {fileURLToPath} from 'node:url'
 import {compose} from '@githubnext/projections-sdk/extractor/testing'
 import {
+  type Analysis,
   analyze,
   defaults,
   extract,
-  STAGE_DEPENDENCIES,
-  STAGE_MODULES,
-  STAGE_REGISTRATIONS,
-  run,
-  type Analysis,
   type ExtractorContext,
+  NESTJS_DI,
   type Pipeline,
+  run,
 } from '@githubnext/projections-sdk/extractors/nestjs-di'
 import {queues, withQueues} from './nestjs-di/queues.ts'
 
@@ -95,10 +93,10 @@ test('the shop convention adds its queues and keeps every item of the built-in',
 test('the default composition names its stages, and extensions keep to their own namespaces', async () => {
   assert.deepEqual(
     defaults().stages.map(stage => stage.name),
-    [STAGE_MODULES, STAGE_REGISTRATIONS, STAGE_DEPENDENCIES],
+    [NESTJS_DI.MODULES, NESTJS_DI.REGISTRATIONS, NESTJS_DI.DEPENDENCIES],
   )
-  const claims = defaults().after(STAGE_MODULES, {
-    name: 'claims',
+  const claims = defaults().after(NESTJS_DI.MODULES, {
+    name: 'shop/claims',
     run(context) {
       context.graph.draw({id: 'module:OrdersModule', kind: 'module', label: 'OrdersModule'})
     },
@@ -108,7 +106,7 @@ test('the default composition names its stages, and extensions keep to their own
     assert.match(error.cause.message, /reserved/u)
     return true
   })
-  assert.throws(() => withQueues({}).after(STAGE_DEPENDENCIES, queues), /the pipeline has two stages named/u)
+  assert.throws(() => withQueues({}).after(NESTJS_DI.DEPENDENCIES, queues), /the pipeline has two stages named/u)
 })
 
 test('loading the application needs a trusted run, checked before its inputs', async () => {
@@ -121,8 +119,8 @@ test('loading the application needs a trusted run, checked before its inputs', a
 test("extract runs the stages while the application is loaded, in the project's directory", async () => {
   const seen: string[] = []
   await extract(extractorContext(), options =>
-    defaults(options).after(STAGE_MODULES, {
-      name: 'directory',
+    defaults(options).after(NESTJS_DI.MODULES, {
+      name: 'shop/directory',
       run() {
         seen.push(process.cwd())
       },

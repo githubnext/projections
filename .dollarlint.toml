@@ -60,6 +60,9 @@ exclude = [
   # Renderer starter template: its {{name}} interpolation is replaced when the template is copied, so the unrendered
   # renderer name cannot satisfy the scenarios schema.
   "packages/cli/templates/renderer/scenarios.json",
+  # Its renderer.json is a package's source (renderer-source/v0.json, with `build`), not a built manifest, and its
+  # {{name}} interpolation is replaced when the template is copied; scaffold tests parse the copy.
+  "packages/cli/templates/renderer/renderer.json",
   # effect-di helper output goldens: their test-only status/stdout envelope has no published schema, and the tests
   # verify each complete helper result byte for byte.
   "packages/extractors/typescript-support/test/fixtures/effect-output/*.json",

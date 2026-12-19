@@ -113,8 +113,7 @@ jobs:
           npx eslint --quiet docs
           npm run --silent check:boundaries
           npm run --silent check:casing
-          npm run --silent check:readmes
-          npm run --silent check:links
+          npm run --silent tools -- check --only readmes,links,decisions
           npm run --silent check:changelog
   public-product:
     needs: changes

@@ -32,8 +32,16 @@ public class RequestTests
     }
 
     [Theory]
+    [InlineData("1e-400")]
+    [InlineData("0.5")]
+    public void ANumberThatIsNotZeroIsNotThisProtocolEvenWhereADoubleWouldRoundIt(string version) =>
+        Assert.Throws<FormatException>(() => Request.Read(RequestJson().Replace("\"protocolVersion\": 0", $"\"protocolVersion\": {version}", StringComparison.Ordinal)));
+
+    [Theory]
     [InlineData("0.0")]
     [InlineData("0e0")]
+    [InlineData("0e10")]
+    [InlineData("-0")]
     public void ProtocolZeroIsReadHoweverJsonWritesIt(string version)
     {
         var request = Request.Read(RequestJson().Replace("\"protocolVersion\": 0", $"\"protocolVersion\": {version}", StringComparison.Ordinal));
@@ -180,6 +188,23 @@ public class RequestTests
         // other whitespace tests take but Unicode's White_Space doesn't.
         var cut = $"{new string('a', 980)} https://user:ttt\uFEFF{new string('t', 100)}@example.test";
         Assert.Equal($"{new string('a', 980)}…", Extractor.Summary(new InvalidOperationException(cut)));
+    }
+
+    [Fact]
+    public void TheRequestIsKeptAsItWasReceived()
+    {
+        var json = RequestJson(", \"future\": [1]").Replace("\"protocolVersion\": 0", "\"protocolVersion\": 0.0", StringComparison.Ordinal);
+
+        Assert.Equal(System.Text.Encoding.UTF8.GetBytes(json), Request.Read(json, keepReceivedJson: true).ReceivedJson.ToArray());
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
+        Assert.Equal(System.Text.Encoding.UTF8.GetBytes(json), Request.Read(stream, keepReceivedJson: true).ReceivedJson.ToArray());
+
+        // Only a request read keeping it has it, which a request may be hundreds of mebibytes for.
+        foreach (var request in new[] { Request.Read(json), System.Text.Json.JsonSerializer.Deserialize<Request>(RequestJson())! })
+        {
+            var error = Assert.Throws<InvalidOperationException>(() => request.ReceivedJson);
+            Assert.Contains("Extractor.Main(extract, keepReceivedJson: true)", error.Message, StringComparison.Ordinal);
+        }
     }
 
     [Fact]

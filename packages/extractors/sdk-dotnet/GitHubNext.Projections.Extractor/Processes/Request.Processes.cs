@@ -116,7 +116,9 @@ public sealed partial class Request
     /// <see cref="MaxToolOutput" />.
     /// </summary>
     /// <returns>Its stdout, and the end of its stderr.</returns>
-    /// <exception cref="InvalidOperationException">The run isn't trusted, or the definition's grants are malformed.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The run isn't trusted, the definition's grants are malformed, or the command sets both stdins.
+    /// </exception>
     /// <exception cref="ToolNotStartedException">The tool didn't start.</exception>
     /// <exception cref="ToolFailedException">The tool exited with a status other than 0.</exception>
     /// <exception cref="ToolOutputTooLargeException">The tool wrote more to stdout than the extraction may read.</exception>
@@ -137,7 +139,7 @@ public sealed partial class Request
 
         var limit = Math.Min(command.MaxStdout ?? MaxToolOutput, MaxToolOutput);
         var directory = command.WorkingDirectory ?? System.IO.Path.Join(RevisionRoot(), ProjectOfRevision());
-        return ToolRunner.Run(command.Tool, command.Arguments, directory, command.Stdin, environment, limit);
+        return ToolRunner.Run(command.Tool, command.Arguments, directory, command.Input(), environment, limit);
     }
 
     /// <summary>Runs <paramref name="tool" /> with <paramref name="arguments" /> as <see cref="Run(ToolCommand, bool)" /> does, after checking trust.</summary>

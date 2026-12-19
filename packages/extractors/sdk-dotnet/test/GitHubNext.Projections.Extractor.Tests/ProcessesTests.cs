@@ -24,6 +24,19 @@ public sealed class ProcessesTests
     }
 
     [Fact]
+    public void AToolReadsStdinGivenAsBytesAsTheyAre()
+    {
+        var command = Shell(OperatingSystem.IsWindows() ? "findstr x" : "cat");
+        var bytes = "x marks the spot\n"u8.ToArray();
+
+        var output = new ToolCommand(command.Tool, command.Arguments) { StdinBytes = bytes }.Run();
+
+        Assert.Equal("x marks the spot", output.Stdout.TrimEnd());
+        var both = new ToolCommand(command.Tool, command.Arguments) { StdinBytes = bytes, Stdin = "x" };
+        Assert.Throws<InvalidOperationException>(both.Run);
+    }
+
+    [Fact]
     public void AToolOverItsLimitSaysHowMuchItWrote()
     {
         var command = Shell("echo " + new string('x', 3000));
@@ -77,6 +90,30 @@ public sealed class ProcessesTests
     [InlineData("""{"maxOutputBytes": 18446744073709551615}""", Contract.MaxStdout)]
     public void TheDefinitionBoundsAToolsOutput(string execution, int limit) =>
         Assert.Equal(limit, Request(trusted: true, execution).MaxToolOutput);
+
+    [Fact]
+    public void AFailedToolWhoseStderrKeptNoWholeLineSaysWhatItWroteToStdout()
+    {
+        var failed = new ToolFailedException(
+            "tool", 1, System.Text.Encoding.UTF8.GetBytes("why it failed\n"), System.Text.Encoding.UTF8.GetBytes(ToolRunner.Omitted));
+
+        Assert.Equal("why it failed\n", failed.Said);
+
+        // Nor when all it kept after the note is a blank line.
+        var blank = new ToolFailedException(
+            "tool", 1, System.Text.Encoding.UTF8.GetBytes("why it failed\n"), System.Text.Encoding.UTF8.GetBytes(ToolRunner.Omitted + "\n"));
+        Assert.Equal("why it failed\n", blank.Said);
+    }
+
+    [Theory]
+    // A line that starts right at the cut is kept whole.
+    [InlineData("aaaa\nbbbb\n", 5, "[earlier output omitted]\nbbbb\n")]
+    // A line the cut falls inside is left out: its end alone could be a URL's password without its `://`.
+    [InlineData("user:secret\nnext\n", 8, "[earlier output omitted]\nnext\n")]
+    [InlineData("aaaa\nbbbb\n", 4, "[earlier output omitted]\n")]
+    [InlineData("short", 8, "short")]
+    public void StderrKeepsItsEndFromTheStartOfALine(string written, int maximum, string kept) =>
+        Assert.Equal(kept, System.Text.Encoding.UTF8.GetString(ToolRunner.Tail(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(written)), maximum)));
 
     [Theory]
     [InlineData("short", 10, "short")]

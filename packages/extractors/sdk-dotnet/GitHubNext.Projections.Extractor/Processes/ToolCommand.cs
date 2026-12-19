@@ -36,8 +36,18 @@ public sealed class ToolCommand
     /// </summary>
     public string? WorkingDirectory { get; init; }
 
-    /// <summary>What the tool reads on stdin, as UTF-8; nothing when <see langword="null" />.</summary>
+    /// <summary>
+    /// What the tool reads on stdin, as UTF-8; nothing when <see langword="null" /> and <see cref="StdinBytes" /> is too.
+    /// Set this or <see cref="StdinBytes" />, not both.
+    /// </summary>
     public string? Stdin { get; init; }
+
+    /// <summary>
+    /// What the tool reads on stdin, as the UTF-8 bytes given, written as they are: for input the extractor already holds
+    /// as bytes (<see cref="Request.ReceivedJson" />), which <see cref="Stdin" /> would decode and encode again. Set this or
+    /// <see cref="Stdin" />, not both.
+    /// </summary>
+    public ReadOnlyMemory<byte>? StdinBytes { get; init; }
 
     /// <summary>
     /// The tool's environment variables: through the request, set over the base environment and the definition's
@@ -60,12 +70,27 @@ public sealed class ToolCommand
     /// <exception cref="ToolFailedException">The tool exited with a status other than 0.</exception>
     /// <exception cref="ToolOutputTooLargeException">The tool wrote more than <see cref="MaxStdout" /> to stdout.</exception>
     /// <exception cref="ToolException">The tool's stdout isn't UTF-8.</exception>
+    /// <exception cref="InvalidOperationException">Both <see cref="Stdin" /> and <see cref="StdinBytes" /> are set.</exception>
     public ToolOutput Run() =>
         ToolRunner.Run(
             Tool,
             Arguments,
             WorkingDirectory ?? Directory.GetCurrentDirectory(),
-            Stdin,
+            Input(),
             Environment,
             MaxStdout ?? Contract.DefaultStdout);
+
+    /// <summary>The UTF-8 bytes the tool reads on stdin: <see cref="StdinBytes" />, else <see cref="Stdin" /> encoded, else none.</summary>
+    /// <exception cref="InvalidOperationException">Both are set.</exception>
+    internal ReadOnlyMemory<byte> Input()
+    {
+        if (StdinBytes is { } bytes)
+        {
+            return Stdin is null
+                ? bytes
+                : throw new InvalidOperationException("A tool's stdin is Stdin or StdinBytes, not both");
+        }
+
+        return Stdin is null ? ReadOnlyMemory<byte>.Empty : System.Text.Encoding.UTF8.GetBytes(Stdin);
+    }
 }

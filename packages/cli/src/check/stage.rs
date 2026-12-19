@@ -205,7 +205,9 @@ fn open_stage(browser: &mut browser::Browser, session: &str, url: &str, deadline
 fn run_scenario(browser: &mut browser::Browser, sessions: &[&str], key: &str, options: &Value, budget: Budget) -> Result<ScenarioChecks> {
     let started = Instant::now();
     let count = sessions.len();
+    let mut part_started = Vec::with_capacity(count);
     for (index, session) in sessions.iter().enumerate() {
+        part_started.push(Instant::now());
         let mut part = options.clone();
         if count > 1 {
             part["part"] = json!({"index": index, "of": count});
@@ -230,9 +232,8 @@ fn run_scenario(browser: &mut browser::Browser, sessions: &[&str], key: &str, op
         Err(error) => Err(error),
     };
     let (checks, ran_out) = poll_parts(
-        count,
         budget,
-        started,
+        (started, &part_started),
         &Instant::now,
         &mut || thread::sleep(PROGRESS_POLL),
         &mut read,
@@ -244,17 +245,18 @@ fn run_scenario(browser: &mut browser::Browser, sessions: &[&str], key: &str, op
     })
 }
 
-/// Reads the progress of a check run's `count` parts with `read` (a part's progress, or none when its page didn't
-/// answer by the time given) every `wait`, until they have all finished or the `budget`, from `started` by `clock`, runs
-/// out: their results in order ([`merged`]), and, when it ran out, the check then running, if one was.
+/// Reads the progress of a check run's parts, started when `part_started` says, with `read` (a part's progress, or none
+/// when its page didn't answer by the time given) every `wait`, until they have all finished or the `budget`, from
+/// `started` by `clock`, runs out: their results in order ([`merged`]), and, when it ran out, the check running then,
+/// if one was.
 fn poll_parts(
-    count: usize,
     budget: Budget,
-    started: Instant,
+    (started, part_started): (Instant, &[Instant]),
     clock: &dyn Fn() -> Instant,
     wait: &mut dyn FnMut(),
     read: &mut dyn FnMut(usize, Instant) -> Result<Option<Value>>,
 ) -> Result<(Vec<Value>, Option<RanOut>)> {
+    let count = part_started.len();
     let mut last = vec![json!({"finished": []}); count];
     loop {
         wait();
@@ -286,8 +288,15 @@ fn poll_parts(
                     last[index] = progress;
                 }
             }
-            // The checks that finished before the first that didn't, as one page would have run them, and that one if it
-            // is running.
+            // Each part as it stood when the budget ran out, however late it was read; then the checks that finished before
+            // the first that didn't, as one page would have run them, and that one if it was running.
+            let end = started + budget.limit(measured);
+            let cut: Vec<Value> = last
+                .iter()
+                .zip(part_started)
+                .map(|(progress, &at)| at_cutoff(progress, end.saturating_duration_since(at)))
+                .collect();
+            let last = cut;
             let (checks, (part, position)) = merged(&last);
             let running = last[part]["running"]
                 .as_object()
@@ -302,6 +311,45 @@ fn poll_parts(
             return Ok((checks, Some(RanOut { budget, measured, running })));
         }
     }
+}
+
+/// A part's `progress` as it stood `cutoff` after the part started, by the times it records of its checks (`times`):
+/// the checks that had ended by then, and the one running then, with how long it had run. A check that ended later was
+/// still running then; the ones after it hadn't started.
+fn at_cutoff(progress: &Value, cutoff: Duration) -> Value {
+    let cutoff = u64::try_from(cutoff.as_millis()).unwrap_or(u64::MAX);
+    let finished = progress["finished"].as_array().map_or(&[][..], Vec::as_slice);
+    let times = progress["times"].as_array().map_or(&[][..], Vec::as_slice);
+    // Without a time for each finished check, what was read stands.
+    if times.len() != finished.len() {
+        return progress.clone();
+    }
+    let ended = times
+        .iter()
+        .take_while(|time| time["endMs"].as_u64().is_some_and(|end| end <= cutoff))
+        .count();
+    let running_from = |id: &Value, title: &Value, start: Option<u64>| {
+        start.filter(|start| *start <= cutoff).map_or(
+            Value::Null,
+            |start| json!({"id": id, "title": title, "elapsedMs": cutoff - start, "startMs": start}),
+        )
+    };
+    let running = match finished.get(ended) {
+        Some(late) => running_from(
+            &late["id"],
+            &late["title"],
+            times.get(ended).and_then(|time| time["startMs"].as_u64()),
+        ),
+        None => match progress["running"].as_object() {
+            Some(running) => running_from(&running["id"], &running["title"], running["startMs"].as_u64()),
+            None => Value::Null,
+        },
+    };
+    let mut cut = progress.clone();
+    cut["finished"] = json!(finished[..ended]);
+    cut["times"] = json!(times[..ended]);
+    cut["running"] = running;
+    cut
 }
 
 /// The parts' finished checks in the order one page runs them, taking each part's in turn, up to the first that hasn't
@@ -407,50 +455,92 @@ mod tests {
         assert_eq!(first, (1, 1));
     }
 
-    #[test]
-    fn a_page_that_stops_answering_doesnt_keep_the_others_finished_checks_from_counting() {
+    /// A part's progress: its finished checks, each with when it started and ended (seconds from the part's start), and
+    /// the one running since when.
+    fn progress(finished: &[(&str, f64, f64)], running: Option<(&str, f64)>, done: bool) -> Value {
+        let ms = |seconds: f64| (seconds * 1000.0).round() as u64;
+        json!({
+            "checks": 2,
+            "firstRenderMs": 100,
+            "finished": finished.iter().map(|(id, ..)| json!({"id": id, "title": id})).collect::<Vec<_>>(),
+            "times": finished.iter().map(|(_, start, end)| json!({"startMs": ms(*start), "endMs": ms(*end)})).collect::<Vec<_>>(),
+            "running": running.map(|(id, since)| json!({"id": id, "title": id, "elapsedMs": 0, "startMs": ms(since)})),
+            "done": done,
+        })
+    }
+
+    /// A page's answer to a progress read at a time on a clock it may move, by its part: its progress, or none.
+    type FakePage<'a> = dyn FnMut(&std::cell::Cell<Instant>, usize, Instant) -> Option<Value> + 'a;
+
+    /// Polls `parts` parts against a 10 s budget on a clock that each `wait` moves on a poll, with `read` given the clock.
+    fn poll(parts: usize, read: &mut FakePage<'_>) -> (Vec<Value>, Option<RanOut>) {
         use std::cell::Cell;
         let started = Instant::now();
         let now = Cell::new(started);
-        let at = |seconds: f64| started + Duration::from_secs_f64(seconds);
-        let progress = |finished: &[&str], running: &str| {
-            let mut value = part(finished, false);
-            value["checks"] = json!(2);
-            value["firstRenderMs"] = json!(100);
-            value["running"] = json!({"id": running, "title": running, "elapsedMs": 0});
-            value
-        };
-        // Three pages, a d on the first, b e on the second, c f on the third. The first finishes a and, from 2 s, stops
-        // answering, so each read of it takes all the time it is given; the second finishes b at 5 s and e at 6 s.
-        let mut read = |index: usize, by: Instant| -> Result<Option<Value>> {
-            if now.get() >= by {
-                return Ok(None);
-            }
-            Ok(Some(match index {
-                0 if now.get() >= at(2.0) => {
-                    now.set(by);
-                    return Ok(None);
-                }
-                0 => progress(&["a"], "d"),
-                1 if now.get() >= at(6.0) => progress(&["b", "e"], "f"),
-                1 if now.get() >= at(5.0) => progress(&["b"], "e"),
-                1 => progress(&[], "b"),
-                _ => progress(&["c"], "g"),
-            }))
-        };
+        let part_started = vec![started; parts];
         let mut wait = || now.set(now.get() + PROGRESS_POLL);
-        let (checks, ran_out) = poll_parts(
-            3,
+        let mut read = |index: usize, by: Instant| Ok(if now.get() >= by { None } else { read(&now, index, by) });
+        poll_parts(
             Budget::Given(Duration::from_secs(10)),
-            started,
+            (started, &part_started),
             &|| now.get(),
             &mut wait,
             &mut read,
         )
-        .unwrap();
+        .unwrap()
+    }
+
+    fn elapsed(now: &std::cell::Cell<Instant>, started: Instant) -> f64 {
+        now.get().duration_since(started).as_secs_f64()
+    }
+
+    #[test]
+    fn a_page_that_stops_answering_doesnt_keep_the_others_finished_checks_from_counting() {
+        let started = Instant::now();
+        // Three pages, a d on the first, b e on the second, c on the third. The first finishes a and, from 2 s, stops
+        // answering, so each read of it takes all the time it is given; the second finishes b at 5 s and e at 6 s.
+        let (checks, ran_out) = poll(3, &mut |now, index, by| {
+            let at = elapsed(now, started);
+            match index {
+                0 if at >= 2.0 => {
+                    now.set(by);
+                    None
+                }
+                0 => Some(progress(&[("a", 0.1, 1.0)], Some(("d", 1.0)), false)),
+                1 if at >= 6.0 => Some(progress(&[("b", 0.1, 5.0), ("e", 5.0, 6.0)], Some(("f", 6.0)), false)),
+                1 if at >= 5.0 => Some(progress(&[("b", 0.1, 5.0)], Some(("e", 5.0)), false)),
+                1 => Some(progress(&[], Some(("b", 0.1)), false)),
+                _ => Some(progress(&[("c", 0.1, 1.0)], None, true)),
+            }
+        });
         // Without a last read of the second page, its progress from before 2 s stands: b still running, and failed.
         assert_eq!(ids(&checks), ["a", "b", "c"]);
         assert_eq!(ran_out.unwrap().running.map(|(id, ..)| id).as_deref(), Some("d"));
+    }
+
+    #[test]
+    fn a_check_that_ends_after_the_budget_was_running_when_it_ran_out() {
+        let started = Instant::now();
+        // Two pages, a c on the first, b on the second. The first stops answering at 2 s with a running, and answers
+        // again at 10.5 s, a having ended at 10.3 s, after the 10 s budget.
+        let (checks, ran_out) = poll(2, &mut |now, index, by| {
+            let at = elapsed(now, started);
+            match index {
+                0 if at >= 2.0 && by > started + Duration::from_secs_f64(10.5) => {
+                    now.set(started + Duration::from_secs_f64(10.5));
+                    Some(progress(&[("a", 0.1, 10.3)], Some(("c", 10.3)), false))
+                }
+                0 if at >= 2.0 => {
+                    now.set(by);
+                    None
+                }
+                0 => Some(progress(&[], Some(("a", 0.1)), false)),
+                _ => Some(progress(&[("b", 0.1, 1.0)], None, true)),
+            }
+        });
+        assert_eq!(ids(&checks), Vec::<&str>::new());
+        let (id, _, ran) = ran_out.unwrap().running.unwrap();
+        assert_eq!((id.as_str(), ran), ("a", Duration::from_millis(9_900)));
     }
 
     #[test]

@@ -832,7 +832,13 @@ export interface CheckProgress {
   /** How long the subject's first load took, once it has (`CheckOptions.onLoaded`). */
   firstRenderMs: number | null
   finished: CheckResult[]
-  running: {id: CheckId; title: string; elapsedMs: number} | null
+  /**
+   * When each finished check (`finished`, in order) started and ended, in milliseconds from the run's start: a caller
+   * that holds the run to a time it reads late can tell what had finished by then.
+   */
+  times: {startMs: number; endMs: number}[]
+  /** The running check, how long it has run, and when it started, in milliseconds from the run's start. */
+  running: {id: CheckId; title: string; elapsedMs: number; startMs: number} | null
   done: boolean
   error: string | null
 }

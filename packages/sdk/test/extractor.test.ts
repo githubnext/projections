@@ -160,22 +160,14 @@ test('result names the item whose value JSON cannot hold', () => {
   }
 })
 
-test('a thrown value JSON has no text for has the shared summary', () => {
-  assert.equal(failureSummary({toJSON: () => undefined}), 'The extractor failed')
-  // A cause that can't be asked about could be anything, a failed child process too: only the shared words are safe.
+test('anything thrown but an error says only the shared words', () => {
   const revoked = Proxy.revocable({}, {})
   revoked.revoke()
-  assert.equal(failureSummary(new Error('outer', {cause: revoked.proxy})), 'The extractor failed')
-  const unsayable = Object.assign(() => undefined, {
-    toString: () => {
-      throw new Error('no text')
-    },
-  })
-  assert.equal(failureSummary(new Error('outer', {cause: unsayable})), 'outer')
-  assert.equal(failureSummary(revoked.proxy), 'The extractor failed')
-  // A function's own toString() can return anything: its text is what that converts to.
-  assert.equal(failureSummary(Object.assign(() => undefined, {toString: () => 42})), '42')
-  assert.equal(failureSummary(Object.assign(Object.create(null), {reason: 'gone'})), '{"reason":"gone"}')
+  const said = Object.assign(() => undefined, {toString: () => 'Authorization: Bearer s3cr3t'})
+  for (const thrown of [{toJSON: () => undefined}, revoked.proxy, 'Authorization: Bearer s3cr3t', 42, said, {reason: 's3cr3t'}]) {
+    assert.equal(failureSummary(thrown), 'The extractor failed')
+  }
+  assert.equal(failureSummary(new Error('Authorization: Bearer s3cr3t', {cause: revoked.proxy})), 'The extractor failed with Error')
 })
 
 test('an uncaught error after result leaves the whole extraction on stdout', () => {
@@ -201,27 +193,28 @@ test('an uncaught error after result leaves the whole extraction on stdout', () 
   )
 })
 
-test('an error from another realm says its message, and a long summary keeps whole words within a thousand characters', () => {
-  const foreign: unknown = runInNewContext("new Error('from a vm', {cause: new Error('its cause')})")
-  assert.equal(failureSummary(foreign), 'from a vm: its cause')
-  assert.equal(failureSummary(new Error('ééé '.repeat(300_000))), `${'ééé '.repeat(250).trimEnd()}…`)
-  const cut = `${'a'.repeat(980)} https://user:${'t'.repeat(100)}@example.test`
-  assert.equal(failureSummary(new Error(cut)), `${'a'.repeat(980)}…`)
-  // U+FEFF isn't whitespace to the runner's redaction: no cut keeps a password without its host.
-  const separated = `${'a'.repeat(980)} https://user:ttt\uFEFF${'t'.repeat(100)}@example.test`
-  assert.equal(failureSummary(new Error(separated)), `${'a'.repeat(980)}…`)
+test('an error says only its type, never its message, from another realm too', () => {
+  const foreign: unknown = runInNewContext("new TypeError('from a vm', {cause: new Error('its cause')})")
+  assert.equal(failureSummary(foreign), 'The extractor failed with TypeError')
+  const wrapped = new Error('Cannot read s3cr3t.yaml', {cause: new RangeError('Authorization: Bearer s3cr3t')})
+  assert.equal(failureSummary(wrapped), 'The extractor failed with Error')
+  // A name that isn't one, as an error's name can be anything, says only that it's an error.
+  assert.equal(failureSummary(Object.assign(new Error('x'), {name: 'Authorization: Bearer s3cr3t'})), 'The extractor failed with Error')
 })
 
-test('a failure report whose summary has a lone surrogate is still one the runner reads', () => {
+test("an uncaught error's message stays out of its report, in the log", () => {
   const report = new URL('../src/extractor/report.ts', import.meta.url).href
   const script = [
     `import {reportFailures} from ${JSON.stringify(report)}`,
     `reportFailures()`,
-    `setTimeout(() => { throw new Error('schema \\ud800 missing') })`,
+    `setTimeout(() => { throw new Error('schema \\ud800 missing s3cr3t') })`,
   ].join('\n')
   assert.throws(
     () => execFileSync(process.execPath, ['--input-type=module', '-e', script], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}),
-    (error: {stdout: string}) => error.stdout.includes('"summary":"schema \uFFFD missing"') && !error.stdout.includes('\\ud800'),
+    (error: {stdout: string; stderr: string}) =>
+      error.stdout.includes('"summary":"The extractor failed with Error"') &&
+      !error.stdout.includes('s3cr3t') &&
+      error.stderr.includes('s3cr3t'),
   )
 })
 
@@ -260,9 +253,8 @@ test('an uncaught error is logged whole, however deep its causes and long its st
   )
 })
 
-test('a failed child process held in an array is still found', () => {
+test('a failed child process the summary does not reach says nothing of it', () => {
   let failed: unknown
-  let said = ''
   try {
     execFileSync(process.execPath, ['-e', "console.error('Authorization: Bearer s3cr3t-held'); process.exit(3)"], {
       encoding: 'utf8',
@@ -270,31 +262,26 @@ test('a failed child process held in an array is still found', () => {
     })
   } catch (error) {
     failed = error
-    said = error instanceof Error && 'stderr' in error ? String(error.stderr) : ''
   }
-  assert.ok(said.includes('s3cr3t-held'))
-  for (const thrown of [[failed], new AggregateError([[failed]], said), new Error(said, {cause: [[failed]]})]) {
-    assert.equal(failureSummary(thrown), 'A command exited with exit code 3')
+  for (const thrown of [[failed], new AggregateError([failed], 'Authorization: Bearer s3cr3t-held')]) {
+    assert.ok(!failureSummary(thrown).includes('s3cr3t'))
   }
 })
 
-test("Node's refusal of a value it was given never repeats the value", () => {
+test('a value Node refused is never repeated', () => {
   let refused: unknown
   try {
     execFileSync(process.execPath, ['--token=s3cr3t-refused\0'])
   } catch (error) {
     refused = error
   }
-  assert.equal(
-    failureSummary(new Error(`Cannot fetch: ${String(refused)}`, {cause: refused})),
-    'Node refused a value it was given (ERR_INVALID_ARG_VALUE)',
-  )
+  assert.equal(failureSummary(new Error(`Cannot fetch: ${String(refused)}`, {cause: refused})), 'The extractor failed with Error')
 })
 
-test('an error whose message is not a string has the shared summary', () => {
+test('an error whose message is not a string says its type', () => {
   const error = new Error('replaced')
   Object.defineProperty(error, 'message', {value: null})
-  assert.equal(failureSummary(error), 'The extractor failed')
+  assert.equal(failureSummary(error), 'The extractor failed with Error')
 })
 
 test('a failure report is the only document even when an exit listener throws', () => {
@@ -354,22 +341,21 @@ test('fail() after result() leaves the whole extraction on stdout', () => {
   )
 })
 
-test('an error whose message or cause getter throws still has a summary', () => {
+test('an error whose name, message or cause getter throws still has a summary', () => {
   const guarded = new Error('The schema has no tables')
   Object.defineProperty(guarded, 'cause', {
     get() {
       throw new Error('no cause')
     },
   })
-  // A cause that can't be read could hide a failed child process: only the shared words are safe.
-  assert.equal(failureSummary(guarded), 'The extractor failed')
-  const silent = new Error('replaced')
-  Object.defineProperty(silent, 'message', {
+  assert.equal(failureSummary(guarded), 'The extractor failed with Error')
+  const nameless = new Error('replaced')
+  Object.defineProperty(nameless, 'name', {
     get() {
-      throw new Error('no message')
+      throw new Error('no name')
     },
   })
-  assert.equal(failureSummary(silent), 'The extractor failed')
+  assert.equal(failureSummary(nameless), 'The extractor failed')
 })
 
 test('a write to a full pipe waits for its reader rather than spinning', () => {
@@ -408,14 +394,10 @@ test("a child process's failure says how it ended, not what it was given or wrot
   assert.equal(failureSummary(new Error('Cannot read the schema', {cause: thrown})), 'A command exited with exit code 3')
 })
 
-test('an error that is its own cause keeps its message', () => {
+test('an error that is its own cause still says its type', () => {
   const looped = new Error('The schema has no tables')
   looped.cause = looped
-  assert.equal(failureSummary(looped), 'The schema has no tables')
-  const first = new Error('Cannot read the schema')
-  const second = new Error('Cannot read the schema', {cause: first})
-  first.cause = second
-  assert.equal(failureSummary(first), 'Cannot read the schema')
+  assert.equal(failureSummary(looped), 'The extractor failed with Error')
 })
 
 /** What a failed child process wrote to stderr, as its error holds it. */
@@ -457,7 +439,7 @@ test("a stage's failure says only which stage failed, whatever its message says 
   assert.equal(failureSummary(elsewhere), 'Stage "example/fetch" failed: A command exited with exit code 3')
 })
 
-test('a failed child process whose details or holder cannot be read still keeps what it wrote out', () => {
+test('a failed child process whose details cannot be read still keeps what it wrote out', () => {
   let thrown: unknown
   try {
     execFileSync(process.execPath, ['-e', 'console.error("Authorization: Bearer s3cr3t"); process.exit(3)'], {stdio: 'pipe'})
@@ -472,45 +454,9 @@ test('a failed child process whose details or holder cannot be read still keeps 
     },
   })
   assert.equal(failureSummary(new Error(`Cannot fetch: ${said}`, {cause: thrown})), 'A command exited with exit code 3')
-  const hiding = new AggregateError([], `Cannot fetch: ${said}`, {cause: thrown})
-  Object.defineProperty(hiding, 'errors', {
-    get() {
-      throw new Error('unreadable')
-    },
-  })
-  // Its own words are left out, whatever its errors hold; its readable cause names the process.
-  assert.equal(failureSummary(hiding), 'A command exited with exit code 3')
   // A spawn's error holds its arguments in spawnargs, never named as the program.
   const spawned = Object.assign(new Error('spawn ENOENT'), {code: 'ENOENT', spawnargs: ['--token=s3cr3t']})
   assert.equal(failureSummary(spawned), 'A command failed')
-  // A shape that can't be asked about, as a revoked proxy can't, is taken for a failed child process.
-  const revoked = Proxy.revocable([], {})
-  revoked.revoke()
-  const unasked = Object.assign(new Error(`Command failed: git --token=s3cr3t\n${said}`), {output: revoked.proxy, pid: 1, status: 2})
-  assert.equal(failureSummary(unasked), 'A command exited with exit code 2')
-  // A cause can be an array of errors.
-  assert.equal(failureSummary(new Error(`Cannot fetch: ${said}`, {cause: [thrown]})), 'A command exited with exit code 3')
-  // Errors that can't be read could hold one: its own words are left out.
-  const unread = new AggregateError([], `Cannot fetch: ${said}`)
-  Object.defineProperty(unread, 'errors', {
-    get() {
-      throw new Error('unreadable')
-    },
-  })
-  assert.equal(failureSummary(unread), 'The extractor failed')
-  // An endless iterator is read only as far as the bound.
-  const endless = new AggregateError([], `Cannot fetch: ${said}`)
-  Object.defineProperty(endless.errors, Symbol.iterator, {
-    *value() {
-      for (;;) yield new Error('padding')
-    },
-  })
-  assert.equal(failureSummary(endless), 'The extractor failed')
-  const many = new AggregateError(
-    Array.from({length: 500_000}, () => new Error('padding')),
-    `Cannot fetch: ${said}`,
-  )
-  assert.equal(failureSummary(many), 'The extractor failed')
 })
 
 test('a command line is never parsed for its program', () => {

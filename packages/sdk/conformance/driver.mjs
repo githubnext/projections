@@ -91,14 +91,14 @@ async function preservation(testCase) {
   return {value: {added}}
 }
 
-/** A failures case, run as an extractor runs: its failure report and exit status. */
+/** A failures case, run as an extractor runs: its failure report, exit status and stderr. */
 function failures(testCase) {
   const run = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), '--failure'], {
     input: JSON.stringify(testCase.stdin),
     encoding: 'utf8',
     env: {...process.env, PROJECTIONS_CONFORMANCE_CASE: JSON.stringify(testCase)},
   })
-  return {value: {exit: run.status, report: JSON.parse(run.stdout)}}
+  return {value: {exit: run.status, report: JSON.parse(run.stdout), stderr: run.stderr}}
 }
 
 /** The error a failures case's tool ends with, as Node raises a failed child process's. */

@@ -233,13 +233,10 @@ const MILLI_PER_TOKEN = 1e3
 const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
 /** What a failure's summary calls a failed child process: Projections names a program only from its own tool runner. */
 const A_COMMAND = 'A command'
-/**
- * The codes of Node's errors refusing a value it was given, a child process's argument among them, whose message
- * repeats the value (`Received '--token=…'`): a failure's summary says only the code.
- */
-const REFUSED_VALUE_CODES = /* @__PURE__ */ new Set(['ERR_INVALID_ARG_TYPE', 'ERR_INVALID_ARG_VALUE', 'ERR_OUT_OF_RANGE'])
-/** What a failure's summary says of Node's error refusing a value it was given, before its code. */
-const NODE_REFUSED = 'Node refused a value it was given'
+/** A signal's name as Node gives it (`SIGTERM`), which a failure's summary may say. */
+const SIGNAL_NAME = /^SIG[A-Z0-9]{1,16}$/u
+/** An error's type as a failure's summary may say it (`TypeError`): a name, never text. */
+const TYPE_NAME = /^[A-Za-z_$][\w$]{0,63}$/u
 /** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
 const MAX_SUMMARY_CHARS = 1e3
 /**
@@ -251,15 +248,6 @@ const WHITE_SPACE = /\p{White_Space}/u
 // src/extractor/errors.ts
 /** Whether `thrown` is an error, made in this realm or another, such as a `node:vm` context's. */
 const isError = thrown => isNativeError(thrown) || thrown instanceof Error
-/** An error's message, when it's a string: one built by hand can hold anything, or a getter that throws. */
-function errorMessage(error) {
-  try {
-    const message = error.message
-    return typeof message === 'string' ? message : ''
-  } catch {
-    return ''
-  }
-}
 // src/extractor/child-process.ts
 /** What reading a property gives when its getter throws. */
 const UNREADABLE = Symbol('unreadable')
@@ -289,88 +277,22 @@ function errorLike(value) {
 }
 /**
  * What a child process that failed (`execFileSync`, `execSync`, `spawnSync`'s or `execFile`'s error) says: how it ended,
- * never its program, its command line or what it wrote. Those can hold a token, and the summary is shared beyond the
- * run's log, which keeps the whole error. Its program isn't named either: Node's error doesn't say whether a shell ran
- * the command, so its command line can't be told from an argument list, and Projections never parses one
- * (.decisions/0033-no-shell-string-parsing.md). One whose shape can't be read whole is taken for a failed child process.
- * Node's error refusing a value it was given, before a child process starts or anywhere else, repeats the value, so it
- * says only its code. Undefined for any other value.
+ * in the SDK's own words, never its program, its command line or what it wrote. Its program isn't named: Node's error
+ * doesn't say whether a shell ran the command, so its command line can't be told from an argument list, and Projections
+ * never parses one (.decisions/0033-no-shell-string-parsing.md). Undefined for any other value, which a summary gives by
+ * its type alone.
  */
 function toolFailure(thrown) {
   if (errorLike(thrown) !== true || !isError(thrown)) return void 0
   const [output, pid, status, cmd, spawnargs, code, signal] = ['output', 'pid', 'status', 'cmd', 'spawnargs', 'code', 'signal'].map(key =>
     property(thrown, key),
   )
-  if (typeof code === 'string' && REFUSED_VALUE_CODES.has(code)) return `${NODE_REFUSED} (${code})`
   const [outputs, argv] = [output, spawnargs].map(list)
-  if (
-    ![output, pid, status, cmd, spawnargs, outputs, argv].includes(UNREADABLE) &&
-    !(outputs === true && pid !== void 0 && status !== void 0) &&
-    typeof cmd !== 'string' &&
-    argv !== true
-  )
-    return void 0
+  if (!(outputs === true && pid !== void 0 && status !== void 0) && typeof cmd !== 'string' && argv !== true) return void 0
   const ended = typeof status === 'number' ? status : code
-  if (typeof ended === 'number') return `${A_COMMAND} exited with exit code ${ended}`
-  if (typeof signal === 'string') return `${A_COMMAND} was stopped by ${signal}`
+  if (typeof ended === 'number' && Number.isSafeInteger(ended)) return `${A_COMMAND} exited with exit code ${ended}`
+  if (typeof signal === 'string' && SIGNAL_NAME.test(signal)) return `${A_COMMAND} was stopped by ${signal}`
   return `${A_COMMAND} failed`
-}
-/**
- * The first failed child process `error` holds, through causes (an array of them too) and an `AggregateError`'s errors, and whether the search
- * finished: one may be held unseen past `MAX_FAILURE_ERRORS` errors, or behind an `errors` or `cause` that can't be read.
- */
-function heldTool(error) {
-  const unfinished = {
-    tool: void 0,
-    complete: false,
-  }
-  const seen = /* @__PURE__ */ new Set()
-  const pending = [error]
-  const queue = held => {
-    if (seen.size + pending.length >= 256) return false
-    pending.push(held)
-    return true
-  }
-  while (pending.length > 0) {
-    const at = pending.shift()
-    if (at === void 0 || at === null || seen.has(at)) continue
-    seen.add(at)
-    if (toolFailure(at) !== void 0)
-      return {
-        tool: at,
-        complete: true,
-      }
-    const like = errorLike(at)
-    if (like === UNREADABLE) return unfinished
-    const array = like ? false : list(at)
-    if (array === UNREADABLE) return unfinished
-    if (array) {
-      try {
-        const items = Array.isArray(at) ? at : []
-        for (const each of items) if (!queue(each)) return unfinished
-      } catch {
-        return unfinished
-      }
-      continue
-    }
-    if (!like) continue
-    const errors = property(at, 'errors')
-    const cause = property(at, 'cause')
-    if (errors === UNREADABLE || cause === UNREADABLE) return unfinished
-    try {
-      if (list(errors) === UNREADABLE || list(cause) === UNREADABLE) return unfinished
-      const held = Array.isArray(errors) ? errors : []
-      const causes = Array.isArray(cause) ? cause : [cause]
-      for (const each of held) if (!queue(each)) return unfinished
-      for (const each of causes) if (each !== void 0 && !queue(each)) return unfinished
-    } catch {
-      return unfinished
-    }
-  }
-  return {
-    tool: void 0,
-    complete: true,
-  }
 }
 // src/extractor/stage-failure.ts
 /** The registry's key on `globalThis`. */
@@ -439,62 +361,38 @@ function causeOf(thrown) {
     return
   }
 }
-/**
- * What a thrown value says: an error's message, a string itself, a number or the like as written, anything else as JSON;
- * nothing for a value that can't be read, such as a revoked proxy or a function whose `toString()` throws, so the
- * messages before it still make the summary.
- */
-function messageOf(thrown) {
+/** The type an error says it is (`TypeError`), when its name is one, else `Error`; nothing for anything else thrown. */
+function typeOf(thrown) {
   try {
-    if (isError(thrown)) return errorMessage(thrown)
-    if (typeof thrown === 'string') return thrown
-    if (typeof thrown === 'number' || typeof thrown === 'boolean' || typeof thrown === 'bigint') return `${thrown}`
-    if (typeof thrown === 'symbol' || typeof thrown === 'function') return String(thrown)
-    return JSON.stringify(thrown) ?? ''
+    if (!isError(thrown)) return void 0
+    const name = Reflect.get(thrown, 'name')
+    return typeof name === 'string' && TYPE_NAME.test(name) ? name : 'Error'
   } catch {
-    return ''
+    return
   }
 }
-/** `message` without its cause's message when it repeats it, alone or after `: `: the chain says it next. */
-function ownWords(message, cause) {
-  const said = cause === void 0 || cause === null ? '' : messageOf(cause).trim()
-  if (!said) return message
-  if (message === said) return ''
-  return message.endsWith(`: ${said}`) ? message.slice(0, -`: ${said}`.length).trimEnd() : message
-}
 /**
- * A failure's summary: the error's message, then each of its causes' (`cause`), outermost first and joined with `: `,
- * as the Rust SDK joins an error's chain, cut as `bounded` cuts it; the shared words when they say nothing. A message
- * that repeats its cause's after `: ` says only its own words. An error that holds a failed child process, or may
- * (`heldTool`), says only the SDK's own words, since any other message could repeat what the process was given or
- * wrote: which stage failed (`stageWords`), then the process's program and how it ended (`toolFailure`).
+ * A failure's summary, in the SDK's words alone: which stages failed (`stageWords`), outermost first, then how a failed
+ * child process ended (`toolFailure`), else the error's type. Never a message: one could repeat what a tool was given or
+ * wrote, or a secret, and the summary is shared beyond the run's log, which keeps the whole error and which the runner's
+ * summary points to. Report a reason you want shared with `fail`.
  */
 function failureSummary(error) {
-  const held = heldTool(error)
-  const guarded = held.tool !== void 0 || !held.complete
-  const parts = []
-  const add = part => {
-    if (part && !parts.includes(part)) parts.push(part)
-  }
+  const stages = []
+  let type
   let at = error
-  let named = false
   const visited = /* @__PURE__ */ new Set()
-  for (let depth = 0; at !== void 0 && at !== null && depth < 16; depth++) {
+  for (let depth = 0; at !== void 0 && at !== null && depth < 16 && !visited.has(at); depth++) {
     visited.add(at)
     const tool = toolFailure(at)
-    if (tool !== void 0) {
-      add(tool)
-      named = true
-      break
-    }
-    const cause = causeOf(at)
-    const next = visited.has(cause) || depth + 1 >= 16 ? void 0 : cause
-    if (!guarded) add(ownWords(messageOf(at).trim(), next))
-    else add(stageWords(at) ?? '')
-    at = next
+    if (tool !== void 0) return bounded([...stages, tool].join(': '))
+    const stage = stageWords(at)
+    if (stage === void 0) type ??= typeOf(at)
+    else if (!stages.includes(stage)) stages.push(stage)
+    at = causeOf(at)
   }
-  if (!named && held.tool !== void 0) add(toolFailure(held.tool) ?? '')
-  return parts.length ? bounded(parts.join(': ')) : say('extractorFailed')
+  const failed = stages.pop() ?? say('extractorFailed')
+  return bounded([...stages, type === void 0 ? failed : `${failed} with ${type}`].join(': '))
 }
 // src/extractor/stdout.ts
 /** Whether `error` says the pipe is full for now and the write should be tried again. */
@@ -661,9 +559,9 @@ function shown(thrown) {
 /** Whether an uncaught error is ending the run: the first one's report stands. */
 let ending = false
 /**
- * Makes every error the extractor doesn't catch a failure report, as `fail()` writes one: its summary is the error's
- * messages (`failureSummary`), with the warnings reported so far, on stdout, and the error, its stack and causes on stderr, the
- * run's log; then the extractor exits with status 1. Reading the request from stdin calls it, so the runner never has
+ * Makes every error the extractor doesn't catch a failure report, as `fail()` writes one: its summary is only the SDK's
+ * words (`failureSummary`: never a message, so report a reason you want shared with `fail()`), with the warnings reported
+ * so far, on stdout, and the error, its stack and causes on stderr, the run's log, where the runner's summary points; then the extractor exits with status 1. Reading the request from stdin calls it, so the runner never has
  * to pick a line of stderr.
  */
 function reportFailures() {

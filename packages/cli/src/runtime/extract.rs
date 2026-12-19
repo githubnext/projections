@@ -326,6 +326,10 @@ impl Runner {
         // `node`, `@githubnext/projections-sdk/extractor`; built-ins run their own
         // helpers, beside code that may have a `projections` of its own.
         let custom = !definition["extractor"].is_string();
+        // Built-ins run toolchains that find their machine-wide configuration there.
+        if !custom && self.isolation.is_none() {
+            Self::add_windows_machine_locations(&mut environment);
+        }
         let python = custom.then(|| self.python_module()).flatten();
         let node = (custom && argv.first().is_some_and(|program| program == "node"))
             .then(|| self.node_module())

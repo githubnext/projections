@@ -24,6 +24,36 @@ pub const FIRST_RUN: [(&str, &str); 3] = [
     ("DOTNET_SKIP_WORKLOAD_INTEGRITY_CHECK", "true"),
 ];
 
+/// Windows' machine-wide locations, which the runner gives built-in extractors on Windows (its
+/// `WINDOWS_MACHINE_LOCATIONS`): NuGet on .NET reads its machine-wide configuration from under
+/// `%ProgramFiles(x86)%`, else `%ProgramFiles%`, and fails every restore with neither.
+pub const WINDOWS_MACHINE_LOCATIONS: [&str; 3] = ["ProgramFiles", "ProgramFiles(x86)", "ProgramData"];
+
+/// The per-user folders NuGet on .NET reads from the environment on Windows, and the directory each gets in an
+/// extraction's scratch space unless the definition grants it: NuGet fails a restore without `APPDATA`, where it
+/// reads the user's configuration, and keeps its HTTP and plugin caches under `LOCALAPPDATA`. Empty ones read no user
+/// configuration or credentials, as the private `DOTNET_CLI_HOME` holds NuGet's user configuration on Linux and macOS.
+pub const WINDOWS_USER_FOLDERS: [(&str, &str); 2] = [("APPDATA", "appdata"), ("LOCALAPPDATA", "localappdata")];
+
+/// What `dotnet` gets on Windows besides its own variables: the machine-wide locations the extractor received
+/// (`forwarded`), and each of [`WINDOWS_USER_FOLDERS`] the definition doesn't grant as a directory in `scratch`.
+pub fn windows_environment(
+    forwarded: &BTreeMap<String, String>,
+    granted: &BTreeMap<String, String>,
+    scratch: &Path,
+) -> BTreeMap<String, String> {
+    let mut environment: BTreeMap<String, String> = WINDOWS_MACHINE_LOCATIONS
+        .iter()
+        .filter_map(|name| Some((name.to_string(), forwarded.get(*name)?.clone())))
+        .collect();
+    for (name, directory) in WINDOWS_USER_FOLDERS {
+        if !granted.keys().any(|key| key.eq_ignore_ascii_case(name)) {
+            environment.insert(name.into(), scratch.join(directory).to_string_lossy().into_owned());
+        }
+    }
+    environment
+}
+
 /// The `dotnet` an extraction runs and the environment it runs it with.
 pub struct Dotnet {
     pub executable: String,
@@ -77,6 +107,15 @@ impl Dotnet {
         }
         if let Some(value) = granted.get("DOTNET_CLI_HOME") {
             env.insert("DOTNET_CLI_HOME".into(), value.clone());
+        }
+        if cfg!(windows) {
+            let forwarded = cx.environment(&WINDOWS_MACHINE_LOCATIONS.map(String::from));
+            for (name, value) in windows_environment(&forwarded, &granted, scratch) {
+                if WINDOWS_USER_FOLDERS.iter().any(|(folder, _)| *folder == name) {
+                    std::fs::create_dir_all(&value)?;
+                }
+                env.insert(name, value);
+            }
         }
         if Path::new(&executable).is_absolute() {
             env.insert(

@@ -1007,3 +1007,32 @@ mod first_run_on_windows {
         assert_eq!(after, before, "the extraction's dotnet changed the user's PATH");
     }
 }
+
+#[test]
+fn on_windows_dotnet_gets_the_machine_locations_and_empty_user_folders_unless_granted() {
+    let scratch = Path::new("scratch");
+    let forwarded = BTreeMap::from([
+        ("ProgramFiles".to_owned(), r"C:\Program Files".to_owned()),
+        ("ProgramFiles(x86)".to_owned(), r"C:\Program Files (x86)".to_owned()),
+        ("ProgramData".to_owned(), r"C:\ProgramData".to_owned()),
+        ("LANG".to_owned(), "C.UTF-8".to_owned()),
+    ]);
+    let private = crate::toolchain::windows_environment(&forwarded, &BTreeMap::new(), scratch);
+    assert_eq!(
+        private,
+        BTreeMap::from([
+            ("APPDATA".to_owned(), scratch.join("appdata").to_string_lossy().into_owned()),
+            (
+                "LOCALAPPDATA".to_owned(),
+                scratch.join("localappdata").to_string_lossy().into_owned()
+            ),
+            ("ProgramData".to_owned(), r"C:\ProgramData".to_owned()),
+            ("ProgramFiles".to_owned(), r"C:\Program Files".to_owned()),
+            ("ProgramFiles(x86)".to_owned(), r"C:\Program Files (x86)".to_owned()),
+        ])
+    );
+    // A granted folder, in any spelling Windows treats as its own, is the user's, which the granted environment passes.
+    let granted = BTreeMap::from([("AppData".to_owned(), r"C:\Users\me\AppData\Roaming".to_owned())]);
+    let user = crate::toolchain::windows_environment(&BTreeMap::new(), &granted, scratch);
+    assert_eq!(user.keys().collect::<Vec<_>>(), ["LOCALAPPDATA"]);
+}

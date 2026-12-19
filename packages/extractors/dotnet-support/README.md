@@ -111,7 +111,9 @@ reach the network, and use whatever credentials the granted environment and the
 application's own configuration provide. Trust is the control. Review the
 repository before trusting it, and do not run unreviewed application composition
 in privileged CI jobs. The helper independently checks `capabilities.trusted`,
-even when invoked directly rather than by the CLI.
+even when invoked directly rather than by the CLI. On Windows, `dotnet` also
+gets the machine-wide `ProgramFiles`, `ProgramFiles(x86)` and `ProgramData`, and
+empty `APPDATA` and `LOCALAPPDATA` unless the definition grants them.
 
 ### A build that fails
 

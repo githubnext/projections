@@ -122,11 +122,11 @@ extractors or mock `gh`/Git scripts are ignored on Windows, where
 `tests/windows.rs` covers Job Object supervision, output bounds, export, and
 validation instead.
 
-**Known gap:** on Windows, `dotnet` inside the stripped extractor environment
-(`PATH`, `SystemRoot`, and its own variables) fails with "An issue was
-encountered verifying workloads," so the installed proof runs the .NET helper
-only on Linux and macOS. Whether extractors should also inherit Windows machine
-locations (`ProgramData`, `ProgramFiles`) is still open.
+**Known gap:** the installed proof runs the .NET helper only on Linux and macOS.
+On Windows, built-in extractors now receive the machine-wide locations
+(`ProgramFiles`, `ProgramFiles(x86)`, `ProgramData`), and the .NET extractors
+give `dotnet` empty `APPDATA` and `LOCALAPPDATA` unless granted, which NuGet
+needs to restore; no Windows CI job runs them yet.
 
 ### The portability check
 

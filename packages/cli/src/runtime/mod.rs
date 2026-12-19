@@ -110,6 +110,15 @@ const MAX_BYTES: usize = 256 * 1024 * 1024;
 /// passed to Git, never to an extractor's own environment.
 pub const GIT_INSTALLATION: [&str; 2] = ["GIT_EXEC_PATH", "GIT_TEMPLATE_DIR"];
 
+/// Windows' machine-wide locations, which a built-in extractor receives on
+/// Windows as it receives `SystemRoot`. They name where programs and shared
+/// data are installed, not anything of the user's, and some toolchains read
+/// them from the environment rather than from the system: NuGet on .NET finds
+/// its machine-wide configuration under `%ProgramFiles(x86)%` (or
+/// `%ProgramFiles%`) and fails every restore without them. `ProgramFiles(x86)`
+/// is no name a definition can grant.
+pub const WINDOWS_MACHINE_LOCATIONS: [&str; 3] = ["ProgramFiles", "ProgramFiles(x86)", "ProgramData"];
+
 /// Receives progress events, such as prepare steps starting and finishing.
 pub type Listener = Arc<dyn Fn(&Value) + Send + Sync>;
 
@@ -505,6 +514,19 @@ impl Runner {
     /// does, because they belong to the Git that `PATH` finds.
     pub fn add_git_installation(environment: &mut BTreeMap<String, String>) {
         for name in GIT_INSTALLATION {
+            if let Ok(value) = std::env::var(name) {
+                environment.insert(name.into(), value);
+            }
+        }
+    }
+
+    /// Adds this process's values of [`WINDOWS_MACHINE_LOCATIONS`] to a built-in
+    /// extractor's `environment`, on Windows.
+    pub fn add_windows_machine_locations(environment: &mut BTreeMap<String, String>) {
+        if !cfg!(windows) {
+            return;
+        }
+        for name in WINDOWS_MACHINE_LOCATIONS {
             if let Ok(value) = std::env::var(name) {
                 environment.insert(name.into(), value);
             }

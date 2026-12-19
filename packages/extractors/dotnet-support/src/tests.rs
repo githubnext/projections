@@ -1062,6 +1062,21 @@ fn a_dotnet_without_the_programs_runtime_is_told_the_requirement() {
 }
 
 #[test]
+fn a_programs_error_is_its_failure_and_what_it_said_before_is_logged() {
+    let fixture = with_programs("error", "Projections.Program.dll");
+    let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    fake.failed_helper = Some("restoring\nerror: dotnet-di requires inputs.factoryType and inputs.factoryMethod together\n".into());
+    let definition = json!({"id":"api","extractor":"dotnet-public-api", "inputs":{"project":"App.csproj","dotnet":FAKE_DOTNET}});
+    let cx = fake.context(&fixture.0.join("repository"), definition);
+    let error = program(&cx, &CONTRACT, "Projections.Program.dll").unwrap_err();
+    assert_eq!(
+        format!("{error:#}"),
+        "dotnet-di requires inputs.factoryType and inputs.factoryMethod together"
+    );
+    assert_eq!(cx.diagnostics(), "restoring\n");
+}
+
+#[test]
 fn a_distribution_without_the_programs_fails_explicitly() {
     let fixture = installed("no-programs");
     let fake = Fake::new(Some(fixture.0.join("collectors")), false);

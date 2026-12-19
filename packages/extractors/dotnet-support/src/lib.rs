@@ -305,6 +305,9 @@ pub const PROGRAM_RUNTIME: u32 = 10;
 /// `GitHubNext.Projections.Extractors.Dotnet`): the one this Projections ships.
 const HELPER_VARIABLE: &str = "PROJECTIONS_DOTNET_HELPER";
 
+/// What starts the line an extractor process writes its error on, when it reports no failure: the last line of stderr.
+const PROGRAM_ERROR: &str = "error: ";
+
 /// What a .NET built-in whose library draws its extraction in C# produces: its program (`assembly`, published from
 /// `sdk-dotnet/cmd/<built-in>`) composing the library's `Defaults`, run with the repository's own `dotnet` and the
 /// request on stdin. It does what [`collect`] does, the build and the helper included, and draws the extraction from the
@@ -336,7 +339,6 @@ pub fn program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Valu
     let output = cx
         .run(cx.root(), &argv, Some(&request), &environment)
         .map_err(|error| program_failure(cx, contract.id, &executable, error))?;
-    cx.diagnose(&output.stderr);
     let mut value = parse_json(&output.stdout).with_context(|| format!("The {} program did not write an extraction", contract.id))?;
     if let Some(object) = value.as_object_mut() {
         for warning in take_warnings(object) {
@@ -349,8 +351,9 @@ pub fn program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Valu
 }
 
 /// Why a built-in's program failed, when it didn't report the failure itself (`cx.run` reads a failure report): a
-/// `dotnet` that can't run .NET [`PROGRAM_RUNTIME`], as the requirement it is; else the failure as `dotnet` gave it,
-/// never what the program wrote, which can quote a tool (`.decisions/0032`).
+/// `dotnet` that can't run .NET [`PROGRAM_RUNTIME`], as the requirement it is; else the error the program wrote last
+/// (`error: …`), as the runner reads an extractor's, with what it wrote before in the run's log; else the failure as
+/// `dotnet` gave it, never what the program wrote, which can quote a tool (`.decisions/0032`).
 fn program_failure(cx: &Context, id: &str, executable: &str, error: anyhow::Error) -> anyhow::Error {
     let Some(failure) = error.downcast_ref::<Failure>() else {
         return toolchain::sdk_not_found(toolchain::unavailable(error, executable));
@@ -361,6 +364,10 @@ fn program_failure(cx: &Context, id: &str, executable: &str, error: anyhow::Erro
         return anyhow!(
             "`{id}` needs the .NET {PROGRAM_RUNTIME} runtime, which `{executable}` doesn't have: install the .NET {PROGRAM_RUNTIME} runtime alongside your app's SDK where extraction runs (for example with actions/setup-dotnet, dotnet-version {PROGRAM_RUNTIME}.0.x), or set inputs.dotnet to a dotnet that has it"
         );
+    }
+    if let Some(at) = stderr.rfind(PROGRAM_ERROR).filter(|&at| at == 0 || stderr[..at].ends_with('\n')) {
+        cx.diagnose(&stderr[..at]);
+        return anyhow!("{}", stderr[at + PROGRAM_ERROR.len()..].trim_end());
     }
     error
 }

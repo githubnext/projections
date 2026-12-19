@@ -36,10 +36,11 @@ pub(super) fn arguments(profile: &Path, transport: Transport, width: u32, height
         "--password-store=basic".to_owned(),
         "--use-mock-keychain".to_owned(),
         "--mute-audio".to_owned(),
-        // Nothing beyond loopback: no proxy, and every other host fails to resolve.
+        // Nothing beyond loopback: no proxy, and every other host fails to resolve, an address too (a WebRTC TURN
+        // server's included).
         "--no-proxy-server".to_owned(),
         "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1".to_owned(),
-        // WebRTC sends UDP only through a proxy, and there is none: no content security policy directive governs it.
+        // WebRTC, which no content security policy directive governs, sends no UDP: its TCP goes only where hosts resolve.
         "--webrtc-ip-handling-policy=disable_non_proxied_udp".to_owned(),
         // Timers and painting are never throttled in the background.
         "--disable-background-timer-throttling".to_owned(),

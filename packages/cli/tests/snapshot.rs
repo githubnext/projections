@@ -1914,26 +1914,50 @@ fn a_card_grown_after_its_renderer_painted_shows_the_drawing_at_its_height() {
     );
 }
 
-/// A renderer that opens a WebRTC connection with a STUN server on loopback, as one sending data out would: the CLI's
-/// browser sends no STUN request, though no content security policy directive governs WebRTC.
+/// A renderer that opens WebRTC connections, as one sending data out would: through a STUN server on loopback (UDP),
+/// and a TURN server over TCP at an address other than `127.0.0.1`, the one host the browser reaches (IPv6's loopback,
+/// else this machine's own address). The CLI's browser sends neither, though no content security policy directive
+/// governs WebRTC.
 #[test]
-fn a_renderer_s_webrtc_sends_nothing_from_the_cli_s_browser() {
+fn a_renderer_s_webrtc_reaches_nothing_from_the_cli_s_browser() {
     if prerequisites("snapshot of a renderer using WebRTC").is_none() {
         return;
     }
-    let listener = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
-    let port = listener.local_addr().unwrap().port();
+    let udp = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let stun = udp.local_addr().unwrap().port();
+    let tcp = std::net::TcpListener::bind("[::1]:0").or_else(|_| {
+        // A connected UDP socket's local address is the one the machine routes from: no packet is sent.
+        let socket = std::net::UdpSocket::bind("0.0.0.0:0")?;
+        socket.connect("192.0.2.1:9")?;
+        std::net::TcpListener::bind((socket.local_addr()?.ip(), 0))
+    });
+    let turn = tcp
+        .as_ref()
+        .ok()
+        .and_then(|tcp| tcp.local_addr().ok())
+        .map(|address| format!("{{urls: 'turn:{address}?transport=tcp', username: 'u', credential: 'p'}}, "));
     let script = format!(
-        "(() => {{ const connection = new RTCPeerConnection({{iceServers: [{{urls: 'stun:127.0.0.1:{port}'}}]}}); \
+        "(() => {{ const connection = new RTCPeerConnection({{iceServers: [{}{{urls: 'stun:127.0.0.1:{stun}'}}]}}); \
          connection.createDataChannel('out'); connection.createOffer().then(offer => connection.setLocalDescription(offer)); \
-         window.kept = connection }})();"
+         window.kept = connection }})();",
+        turn.unwrap_or_default()
     );
     let (.., notes, status) = slow_graph_comparison(&[&script], &[]);
     assert!(status.success(), "{notes}");
-    listener.set_nonblocking(true).unwrap();
+    udp.set_nonblocking(true).unwrap();
     let mut buffer = [0u8; 1500];
-    let received = std::iter::from_fn(|| listener.recv(&mut buffer).ok()).count();
+    let received = std::iter::from_fn(|| udp.recv(&mut buffer).ok()).count();
     assert_eq!(received, 0, "the renderer's STUN requests reached the network: {notes}");
+    match tcp {
+        Ok(tcp) => {
+            tcp.set_nonblocking(true).unwrap();
+            assert!(
+                tcp.accept().is_err(),
+                "the renderer's TURN connection over TCP reached the network: {notes}"
+            );
+        }
+        Err(error) => eprintln!("not checking WebRTC over TCP: no address to listen on besides 127.0.0.1 ({error})"),
+    }
 }
 
 /// As above, but the renderer's frame hears of its resizes late (`LATE_RESIZE`), as on a busy machine: it acknowledges a

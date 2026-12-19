@@ -23,6 +23,14 @@ export const midway = 0.5
 
 /** Spacing of the points a route is sampled at, in layout units, to measure its turns and find its crossings. */
 export const sampleSpacing = 2
+/**
+ * How near another route's course a route's sample lies, in layout units, when the two run together there: two routes
+ * sampled each at its own spacing lie a fraction of a unit apart along a run they share, and routes drawn apart keep a
+ * track (10 units) apart.
+ */
+export const sharedRunTolerance = 1
+/** The cells, in layout units, a route's segments are filed in to find those near a sample of another route. */
+export const sharedRunCell = 8
 /** A route's course length is rounded to this many layout units, so a sub-pixel shift doesn't read as a change. */
 export const lengthStep = 10
 /** Opacities are recorded to this many decimal places: enough for edges-continuous's 0.999. */

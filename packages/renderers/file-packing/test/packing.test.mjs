@@ -400,14 +400,16 @@ test('folders with an emphasized change inside them, at any depth, hold changes:
 test('a scope switch moves and resizes each circle both packings draw, and fades in what only the new one draws', async () => {
   const {morphPacking} = await import('../node_modules/.cache/test/scope-morph.js')
   const circle = (id, x, y, r) => ({id, x, y, r, opacity: 1, depth: 1, filled: true, value: r, local: 1})
-  const view = scale => ({x: 0, y: 0, width: 500, height: 500, scale})
-  const from = {circles: [circle('src', 100, 100, 50)], view: view(1)}
-  const to = {circles: [circle('src', 200, 300, 100), circle('docs', 400, 400, 20)], view: view(0.5)}
+  // A 500 px stage: the old view takes in 500 units of the plane, the new one 1,000, drawn half as large.
+  const view = (width, scale) => ({x: 0, y: 0, width, height: width, scale})
+  const from = {circles: [circle('src', 100, 100, 50)], view: view(500, 1)}
+  const to = {circles: [circle('src', 200, 300, 100), circle('docs', 400, 400, 20)], view: view(1000, 0.5)}
   const half = morphPacking(from, to, 0.5)
   const src = half.circles.find(item => item.id === 'src')
   assert.deepEqual([src.x, src.y, src.r], [150, 200, 75])
   assert.ok(half.circles.find(item => item.id === 'docs').opacity < 1)
-  assert.equal(half.view.scale, 0.75)
+  // 750 units in view, drawn 500 px wide.
+  assert.ok(Math.abs(half.view.scale - 2 / 3) < 1e-9, `scale ${half.view.scale}`)
   assert.equal(morphPacking(from, to, 1).circles.find(item => item.id === 'docs').opacity, 1)
 })
 
@@ -451,4 +453,13 @@ test('across a scope switch, every circle stays inside its folder and moves on s
     ['x', 'y', 'r'].map(key => morphPacking(from, to, 1).circles.find(item => item.id === 'c')[key]),
     [340, 200, 20],
   )
+})
+
+test("a scope switch's travel is how far a circle moves on screen, its view's origin and scale counted", async () => {
+  const {packingTravel} = await import('../node_modules/.cache/test/scope-morph.js')
+  const circle = {id: 'src', x: 100, y: 100, r: 50, opacity: 1, depth: 1, filled: true, value: 50, local: 1}
+  // Placed alike in both packings, but the view moves 200 units across: it travels 200 px on screen.
+  const from = {circles: [circle], view: {x: 0, y: 0, width: 500, height: 500, scale: 1}}
+  const to = {circles: [circle], view: {x: 200, y: 0, width: 500, height: 500, scale: 1}}
+  assert.equal(packingTravel(from, to), 200)
 })

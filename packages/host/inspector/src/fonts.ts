@@ -2,6 +2,9 @@
 import sans from '@githubnext/projections-renderer-sdk/fonts/projector-sans.woff2?inline'
 import mono from '@githubnext/projections-renderer-sdk/fonts/projector-mono.woff2?inline'
 
+/** The bundled fonts as `data:` URLs, which an exported page's renderer documents name by placeholder (`export/fonts.ts`). */
+export const bundledFontUrls: readonly string[] = [sans, mono]
+
 /**
  * Adds Projector Sans and Projector Mono to `document` from their bytes, rather than by the SDK's `fonts.css`: on a
  * machine with no fonts installed, Chrome fails a data-URL face declared in a linked stylesheet (`mount.css`) or one

@@ -126,6 +126,29 @@ const subject = {
   },
 }
 
+test('still-controls draws a comparison static under Changes and All, and reports the controls left', async () => {
+  const run = async controls => {
+    const {driver, loads} = fakeDriver(['animated', 'diff'])
+    const measure = driver.measure
+    driver.measure = async call =>
+      call === 'stillControls' ? (loads.at(-1).filter?.changesOnly ? controls : []) : measure.call(driver, call)
+    const [result] = await runChecks(driver, subject, {checks: ['still-controls']})
+    return {result, still: loads.filter(load => load.medium === 'static')}
+  }
+  const {result, still} = await run(['button.fold "Show 3 unchanged fields"'])
+  assert.deepEqual(
+    still.map(load => [load.progress, load.comparisonMode, load.filter ? 'changes' : 'all']),
+    [
+      [1, 'diff', 'changes'],
+      [1, 'diff', 'all'],
+    ],
+  )
+  assert.equal(result.status, 'advice')
+  assert.equal(result.details.length, 1)
+  assert.match(result.details[0], /^In the Changes scope, a still image draws the control button\.fold "Show 3 unchanged fields"/u)
+  assert.equal((await run([])).result.status, 'pass')
+})
+
 test('checks share a presentation they only read, and load it again once one acts on it', async () => {
   const diffLoads = loads => loads.filter(load => load.comparisonMode === 'diff' && !load.width)
   const separately = []

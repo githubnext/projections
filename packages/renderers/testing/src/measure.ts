@@ -13,6 +13,7 @@ export {selectedEntities, hoveredEntities, clickEntity, clickBackground, settle}
 export {affordanceFailures} from './measure/affordances.js'
 export {focusFailures} from './measure/focus.js'
 export {focusableSelectControls, hoverPaint} from './measure/select-controls.js'
+export {stillControls} from './measure/still-controls.js'
 export {ringNeutral, ringFailures, ringFocusFailures} from './measure/rings.js'
 export {styleTokens, styleSystem} from './measure/styles.js'
 export {stageSurface} from './measure/stage-surface.js'

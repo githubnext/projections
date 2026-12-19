@@ -95,6 +95,12 @@ Build the bundle before the tests. The checks:
 - `selection`: Clicking an entity reports it; the host's selection is shown and
   can be cleared. An entity element that is its own action
   (`data-projections-action`, such as a fold) is passed by.
+- `still-controls` (advice): A still image (`medium: 'static'`) draws no
+  control: drawn static at the end, in the primary mode and diff, under the
+  Changes scope and All, no visible button, link, `role="button"`, form field,
+  `data-projections-control`, `data-projections-action`, `aria-expanded` or
+  `aria-haspopup` remains. An item drawn as its own button that opens nothing
+  passes. The built-in renderers' harness holds them to it.
 - `stable-layout`: Change status appears in reserved space: at 0, 0.25, 0.5,
   0.75 and 1 (animated; the endpoints for two-pane modes) and in the diff, every
   entity has the same box with highlighting on and off, or the same place in

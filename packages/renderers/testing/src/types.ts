@@ -62,6 +62,11 @@ export interface StageLoad {
   pane?: 'before' | 'after'
   /** `false` presents the frame in a view where nothing can be selected (`RendererEnvironment.selectable`). */
   selectable?: boolean
+  /**
+   * `static` presents the frame as a still image (`RendererEnvironment.medium`), where nothing can be pressed or
+   * selected, as the snapshot page behind `--png` does.
+   */
+  medium?: 'interactive' | 'static'
   /** Frame width in CSS pixels; the page width by default. */
   width?: number
   /**
@@ -167,6 +172,7 @@ export type ProbeCall =
   | 'samples'
   | 'entities'
   | 'selectable'
+  | 'stillControls'
   | 'affordances'
   | 'overflow'
   | 'legends'
@@ -781,6 +787,7 @@ export type CheckId =
   | 'stage-overflow'
   | 'selection'
   | 'read-only'
+  | 'still-controls'
   | 'identifiers'
   | 'stable-layout'
   | 'status-text'

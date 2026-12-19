@@ -2462,12 +2462,15 @@ function stageNames(namespace, keys) {
 }
 /** An extractor's prefix for the IDs it adds; built-ins reserve their own prefixes. */
 var Namespace = class {
+  /** The namespace: lowercase words joined by hyphens. */
   name
+  /** The namespace `name`; throws when it isn't lowercase words joined by hyphens, or is one of `reserved`. */
   constructor(name, reserved) {
     if (!NAME.test(name)) throw new RangeError(`Invalid namespace ${JSON.stringify(name)}`)
     if (reserved.includes(name)) throw new RangeError(`Namespace ${JSON.stringify(name)} is reserved by the built-in`)
     this.name = name
   }
+  /** The ID `<namespace>:<key>`; throws on an empty key. */
   id(key) {
     if (typeof key !== 'string' || !key) throw new RangeError(`Namespace ${this.name} needs a nonempty key`)
     return `${this.name}:${key}`
@@ -2482,23 +2485,26 @@ function relationshipId(kind, from, to) {
 var Graph = class {
   nodes = /* @__PURE__ */ new Map()
   edges = /* @__PURE__ */ new Map()
+  /** The namespaces only the extractor's own stages add items in: `draw` rejects them. */
   reserved
+  /** An empty graph whose `reserved` namespaces are the extractor's own. */
   constructor(reserved) {
     this.reserved = Object.freeze([...reserved])
   }
-  /** Draw an extension item in an unreserved namespace. */
+  /** Adds an entity in a namespace the extractor doesn't reserve, as a team's stage does; throws on a reserved one. */
   draw(node) {
     const colon = node.id.indexOf(':')
     if (colon < 0) throw new RangeError(`Node ${JSON.stringify(node.id)} needs a namespace`)
     new Namespace(node.id.slice(0, colon), this.reserved).id(node.id.slice(colon + 1))
     this.entity(node)
   }
-  /** Add a built-in item. Like the Go pilot's Entity, this is a low-level escape hatch. */
+  /** Adds an entity in any namespace, reserved ones included: what the extractor's own stages use. */
   entity(node) {
     checkNode(node)
     if (this.edges.has(node.id)) throw new Error(`Entity and relationship share ID ${JSON.stringify(node.id)}`)
     if (!this.nodes.has(node.id)) this.nodes.set(node.id, copyNode(node))
   }
+  /** Adds a relationship; its ID is `kind:from->to` unless the edge gives one. */
   connect(edge) {
     if ([edge.kind, edge.from, edge.to].some(value => typeof value !== 'string' || !value.trim()))
       throw new TypeError('An edge needs a kind and both endpoints')
@@ -2525,9 +2531,11 @@ var Graph = class {
         }),
       )
   }
+  /** Its entities, sorted by ID. */
   entities() {
     return [...this.nodes.values()].toSorted(compareId).map(node => structuredClone(node))
   }
+  /** Its relationships, sorted by ID. */
   relationships() {
     return [...this.edges.values()].toSorted(compareId).map(edge => structuredClone(edge))
   }
@@ -2565,15 +2573,23 @@ function compareId(left, right) {
 }
 /** The state the stages of one run share: the library's analysis, the graph and the entries. */
 var Context = class {
+  /** The model the extractor read the revision into, which its stages read. */
   analysis
+  /** The items the stages add: the extraction's entities and relationships. */
   graph
+  /** The extraction's metadata, which stages may add to. */
   metadata = {}
   startingPoints = /* @__PURE__ */ new Map()
   entriesSealed = false
+  /** A context for one run over `analysis`, with a graph whose `reserved` namespaces are the extractor's own. */
   constructor(analysis, reserved) {
     this.analysis = analysis
     this.graph = new Graph(reserved)
   }
+  /**
+   * Adds an entry point `namespace:key` that runs `steps`, as a team's stage does, in a namespace the extractor doesn't
+   * reserve. An entry added again keeps its first label and data and gains the new steps.
+   */
   addEntry(namespace, key, label, data, steps) {
     const id = new Namespace(namespace, this.graph.reserved).id(key)
     return this.entry(
@@ -2586,7 +2602,7 @@ var Context = class {
       steps,
     )
   }
-  /** Add a built-in entry, including one in a reserved namespace. */
+  /** Adds an entry point in any namespace, reserved ones included: what the extractor's own stages use. */
   entry(node, steps) {
     if (this.entriesSealed) throw new Error('Entries cannot be added after reach; put the stage before reach')
     checkNode(node)
@@ -2610,6 +2626,7 @@ var Context = class {
     this.startingPoints.set(node.id, entry)
     return entry
   }
+  /** The entries added so far. */
   entries() {
     return [...this.startingPoints.values()]
   }
@@ -2625,7 +2642,9 @@ var Context = class {
 }
 /** Immutable, ordered named stages. */
 var Pipeline = class Pipeline {
+  /** Its stages, in the order they run. */
   stages
+  /** A pipeline of `stages`, in order; throws when two have one name. */
   constructor(stages = []) {
     const names = /* @__PURE__ */ new Set()
     for (const stage of stages) {
@@ -2663,22 +2682,30 @@ var Pipeline = class Pipeline {
       )
     return index
   }
+  /** A new pipeline with `add` before the stage named `name`; throws when it has no such stage, or a name twice. */
   before(name, ...add) {
     const index = this.index(name, 'before')
     return new Pipeline([...this.stages.slice(0, index), ...add, ...this.stages.slice(index)])
   }
+  /** A new pipeline with `add` after the stage named `name`; throws when it has no such stage, or a name twice. */
   after(name, ...add) {
     const index = this.index(name, 'after') + 1
     return new Pipeline([...this.stages.slice(0, index), ...add, ...this.stages.slice(index)])
   }
+  /** A new pipeline with `stage` in place of the one named `name`; throws when it has no such stage. */
   replace(name, stage) {
     const index = this.index(name, 'in place of')
     return new Pipeline([...this.stages.slice(0, index), stage, ...this.stages.slice(index + 1)])
   }
+  /** A new pipeline without the stage named `name`; throws when it has no such stage. */
   without(name) {
     const index = this.index(name, 'without')
     return new Pipeline([...this.stages.slice(0, index), ...this.stages.slice(index + 1)])
   }
+  /**
+   * Runs each stage over `context`, in order, awaiting each, then draws the context's entries. A stage's failure
+   * rejects with `Stage "<name>" failed`, the stage's error as its `cause`.
+   */
   async run(context) {
     for (const stage of this.stages)
       try {

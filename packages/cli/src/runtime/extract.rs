@@ -73,7 +73,10 @@ impl Runner {
         let outside = super::executables::reads_outside_the_tree(definition, |path| examined.is_regular(path));
         // Nor is a run that skips its prepare steps, for want of --trust.
         let skips = self.skips_preparation(program, definition, files_only)?;
-        let key = (self.cache.is_some() && !observed && !outside && !skips && (files_only || examined.is_commit()))
+        // Nor one lent the working tree's installed packages, whatever its determinism: what it loads from them is
+        // nothing the key holds.
+        let cacheable = self.cache.is_some() && !observed && !outside && !skips && (files_only || examined.is_commit());
+        let key = (cacheable && !self.may_lend(examined, program, definition)?)
             .then(|| self.cache_key(examined, program, definition, &definition_digest, files_only))
             .transpose()?;
         // A commit's official extraction is the run its CI published: it comes

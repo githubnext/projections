@@ -1,0 +1,12 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    // In this repository the extractor is its source; a team's repository resolves the installed package instead.
+    "paths": {"@githubnext/projections-prisma": ["../../../packages/extractors/prisma-typescript/src/index.ts"]}
+  },
+  "include": [".github/projections/**/*.ts"]
+}

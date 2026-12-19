@@ -10,12 +10,6 @@ internal static class Limits
     internal const int MaxFailureCauses = 16;
 
     /// <summary>
-    /// How many exceptions, through inner exceptions and an <see cref="AggregateException"/>'s, a failure's summary
-    /// searches for failed tools whose messages it must not repeat.
-    /// </summary>
-    internal const int MaxFailureExceptions = 256;
-
-    /// <summary>
     /// The most characters a summary of an uncaught exception keeps, as the other SDKs': a reason is one line someone
     /// reads.
     /// </summary>

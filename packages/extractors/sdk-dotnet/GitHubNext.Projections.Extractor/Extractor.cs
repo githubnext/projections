@@ -12,6 +12,9 @@ namespace GitHubNext.Projections.Extractor;
 /// </summary>
 public static class Extractor
 {
+    /// <summary>The longest type name a failure's summary says.</summary>
+    private const int MaxTypeChars = 256;
+
     /// <summary>Runs <paramref name="extract"/> as the extractor and returns the process's exit code.</summary>
     /// <param name="extract">The extractor.</param>
     /// <param name="keepReceivedJson">
@@ -82,120 +85,62 @@ public static class Extractor
     }
 
     /// <summary>
-    /// A failure's summary for <paramref name="error"/>: its message, then each inner exception's, outermost first, each
-    /// once, joined with <c>: </c> as the other SDKs join an error's chain, and cut as <see cref="Bounded"/> cuts it; the
-    /// shared words when they say nothing. A wrapper that repeats its inner exception's message after <c>: </c> says only
-    /// its own words. An exception that holds a tool's error (<see cref="ToolException"/>: one that failed, didn't start or
-    /// wrote too much), or may, says only the SDK's own words: which stage failed (<see cref="StageFailedException"/>) and
-    /// which tool and how, as the Rust SDK's <c>Failure</c> does. Any other message in it, an <see cref="AggregateException"/>'s among them,
-    /// could repeat what the tool was given or wrote, and the summary is shared beyond the run's log, which keeps it.
+    /// A failure's summary for <paramref name="error"/>, in the SDK's words alone
+    /// (.decisions/0034-failure-summaries-are-the-sdks-words.md): which stages failed (<see cref="StageFailedException"/>),
+    /// outermost first, then which tool and how (<see cref="ToolException"/>: one that failed, didn't start or wrote too
+    /// much), else that the extractor failed, with the exception's type (<see cref="TypeOf"/>). Never a message: one could
+    /// repeat what a tool was given or wrote, or a secret, and the summary is shared beyond the run's log, which keeps the
+    /// whole error and which the runner's summary points to. Throw <see cref="Fail"/> to share a reason.
     /// </summary>
     internal static string Summary(Exception error)
     {
-        var (held, complete) = FailedToolIn(error);
-        var guarded = held is not null || !complete;
-        var parts = new List<string>();
-        var named = false;
-        var at = error;
-        for (var depth = 0; at is not null && depth < Limits.MaxFailureCauses; depth++, at = at.InnerException)
-        {
-            var message = at switch
-            {
-                ToolException tool => ToolSummary(tool),
-                StageFailedException stage => string.Create(CultureInfo.InvariantCulture, $"The stage `{stage.StageName}` failed"),
-                _ when guarded => "",
-                // Its message holds each of its exceptions': the chain ends with it.
-                AggregateException => MessageOf(at).Trim(),
-                _ => OwnWords(MessageOf(at).Trim(), at.InnerException),
-            };
-            if (message.Length > 0 && !parts.Contains(message, StringComparer.Ordinal))
-            {
-                parts.Add(message);
-            }
-
-            if (at is ToolException)
-            {
-                named = true;
-                break;
-            }
-
-            // Said, its message holds each of its exceptions'; held back, the chain goes on to a stage within it.
-            if (at is AggregateException && !guarded)
-            {
-                break;
-            }
-        }
-
-        if (!named && held is not null && !parts.Contains(ToolSummary(held), StringComparer.Ordinal))
-        {
-            parts.Add(ToolSummary(held));
-        }
-
-        return parts.Count == 0 ? Messages.ExtractorFailed : Bounded(WellFormed(string.Join(": ", parts)));
-    }
-
-    /// <summary>
-    /// The first failed tool <paramref name="error"/> holds, through its inner exceptions and an
-    /// <see cref="AggregateException"/>'s, and whether the search finished within <see cref="Limits.MaxFailureExceptions"/>
-    /// exceptions: past that, or behind inner exceptions that can't be read, one may be held unseen.
-    /// </summary>
-    private static (ToolException? Held, bool Complete) FailedToolIn(Exception error)
-    {
+        var stages = new List<string>();
+        string? type = null;
         var seen = new HashSet<Exception>(ReferenceEqualityComparer.Instance);
-        var pending = new Queue<Exception>([error]);
-        while (pending.TryDequeue(out var at))
+        var at = error;
+        for (var depth = 0; at is not null && depth < Limits.MaxFailureCauses && seen.Add(at); depth++, at = at.InnerException)
         {
-            if (!seen.Add(at))
+            switch (at)
             {
-                continue;
-            }
+                case ToolException tool:
+                    return Bounded(WellFormed(string.Join(": ", [.. stages, ToolSummary(tool)])));
+                case StageFailedException stage:
+                    var words = string.Create(CultureInfo.InvariantCulture, $"The stage `{stage.StageName}` failed");
+                    if (!stages.Contains(words, StringComparer.Ordinal))
+                    {
+                        stages.Add(words);
+                    }
 
-            if (seen.Count > Limits.MaxFailureExceptions)
-            {
-                return (null, false);
-            }
-
-            if (at is ToolException failed)
-            {
-                return (failed, true);
-            }
-
-            if (!InnerOf(at, pending))
-            {
-                return (null, false);
+                    break;
+                default:
+                    type ??= TypeOf(at);
+                    break;
             }
         }
 
-        return (null, true);
+        var failed = Messages.ExtractorFailed;
+        if (stages.Count > 0)
+        {
+            failed = stages[^1];
+            stages.RemoveAt(stages.Count - 1);
+        }
+
+        stages.Add(type is null ? failed : string.Create(CultureInfo.InvariantCulture, $"{failed} with {type}"));
+        return Bounded(WellFormed(string.Join(": ", stages)));
     }
 
     /// <summary>
-    /// Queues <paramref name="error"/>'s inner exceptions, an <see cref="AggregateException"/>'s each, else its one;
-    /// false when reading them throws, so what they hold can't be known.
+    /// The type <paramref name="error"/> is (<c>System.InvalidOperationException</c>), as a failure's summary may say it:
+    /// a name, never text; <see langword="null"/> for one with no such name.
     /// </summary>
-    private static bool InnerOf(Exception error, Queue<Exception> pending)
+    private static string? TypeOf(Exception error)
     {
-        try
-        {
-            if (error is AggregateException aggregate)
-            {
-                foreach (var inner in aggregate.InnerExceptions)
-                {
-                    pending.Enqueue(inner);
-                }
-            }
-            else if (error.InnerException is { } inner)
-            {
-                pending.Enqueue(inner);
-            }
-
-            return true;
-        }
-        catch (Exception unreadable) when (unreadable is not OutOfMemoryException)
-        {
-            return false;
-        }
+        var type = error.GetType();
+        return new[] { type.FullName, type.Name }.FirstOrDefault(name => name is { Length: > 0 and <= MaxTypeChars } && name.All(TypeNameChar));
     }
+
+    /// <summary>Whether <paramref name="c"/> can be in a type's name as a summary says it.</summary>
+    private static bool TypeNameChar(char c) => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '`' or '+';
 
     /// <summary>
     /// What a failed tool says in a summary: which tool it was and its exit code; that a tool failed, for one made
@@ -215,27 +160,6 @@ public static class Extractor
             _ when named => string.Create(CultureInfo.InvariantCulture, $"{tool} failed"),
             _ => ToolFailedException.Unnamed,
         };
-    }
-
-    /// <summary>
-    /// <paramref name="message"/> without <paramref name="inner"/>'s message when it repeats it, alone or after
-    /// <c>: </c>: the chain says it next.
-    /// </summary>
-    private static string OwnWords(string message, Exception? inner)
-    {
-        var said = inner is null ? "" : MessageOf(inner).Trim();
-        if (said.Length == 0)
-        {
-            return message;
-        }
-
-        if (string.Equals(message, said, StringComparison.Ordinal))
-        {
-            return "";
-        }
-
-        var repeated = ": " + said;
-        return message.EndsWith(repeated, StringComparison.Ordinal) ? message[..^repeated.Length].TrimEnd() : message;
     }
 
     /// <summary>

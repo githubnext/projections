@@ -27,6 +27,15 @@ return Extractor.Main(request =>
 });
 ```
 
+An exception the extractor doesn't catch is reported in the SDK's words alone: a
+pull request or CI artifact shows which stage failed, how a tool `Request.Run`
+ran ended, or the exception's type
+(`The extractor failed with System.InvalidOperationException`), and where the
+whole error is, never its message, which can hold a tool's output or a secret.
+**To share why, throw `Extractor.Fail` with a reason in your own words**,
+keeping tool output and secrets out of it:
+`throw Extractor.Fail("No App.csproj in the project: set inputs.project");`.
+
 - `GitHubNext.Projections.Extractor`: the entry point (`Extractor.Main`,
   `Extractor.Fail`); the request, its accessors, the revision's files and the
   subject's anchors; warnings and failures; paths read inside the revision and

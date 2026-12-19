@@ -23,7 +23,7 @@ internal static class FailuresFamily
                 stderr)
             .GetAwaiter()
             .GetResult();
-        return new JsonObject { ["exit"] = exit, ["report"] = JsonNode.Parse(stdout.ToArray()) };
+        return new JsonObject { ["exit"] = exit, ["report"] = JsonNode.Parse(stdout.ToArray()), ["stderr"] = stderr.ToString() };
     }
 
     private static Extraction Failing(Request request, JsonObject testCase)

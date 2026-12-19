@@ -260,22 +260,21 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         true
     }
 
-    /// MySQL's `CHANGE` and `MODIFY`: the column `names.0` defined again, as `names.1`, with its new type and options,
-    /// on `line`.
+    /// MySQL's `CHANGE` and `MODIFY`: the column `names.0` defined again, as `names.1`, with its new type and options.
     pub(super) fn redefine_column(
         &mut self,
         table: &str,
-        (from, to): (&str, &str),
-        line: usize,
+        (name, to): (&Ident, &str),
         data_type: &DataType,
         options: &[ColumnOption],
         position: Option<&MySQLColumnPosition>,
         item: Option<(usize, usize)>,
     ) -> bool {
+        let from = name.value.as_str();
         let Some(existing) = self.schema.table(table).and_then(|t| t.column(from)) else {
             return false;
         };
-        let retyped = Some(self.origin(line));
+        let retyped = Some(self.origin(line_of(name, self.tokens().line())));
         // MySQL's `MODIFY` and `CHANGE` define the column again; Oracle's `MODIFY` changes only what it names.
         let mut column = match self.dialect {
             Dialect::Oracle => Column {

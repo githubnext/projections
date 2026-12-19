@@ -117,7 +117,7 @@ enum Token<'a> {
 
 /// Adds `text`'s [`Token`]s to `found`, without its whitespace and its `--` and (nested) `/* */` comments. A string
 /// literal's text is read as SQL of its own, its tokens marked `literal`, so a comment marker in it ends with it. A
-/// dollar-quoted body (`$$ ... $$`) is read as the statements it usually holds.
+/// dollar-quoted body (`$$ ... $$`, `$fn$ ... $fn$`) is read on its own too, as the statements it usually holds.
 fn tokenize<'a>(text: &'a str, literal: bool, found: &mut Vec<Token<'a>>) {
     let bytes = text.as_bytes();
     let mut at = 0;
@@ -129,6 +129,12 @@ fn tokenize<'a>(text: &'a str, literal: bool, found: &mut Vec<Token<'a>>) {
             at = text[at..].find('\n').map_or(bytes.len(), |end| at + end);
         } else if text[at..].starts_with("/*") {
             at = comment_end(bytes, at);
+        } else if let Some(tag) = dollar_tag(text, at) {
+            // A dollar-quoted body is read on its own, so an apostrophe in it (`don't`) opens no literal past it.
+            let body = at + tag.len();
+            let close = text[body..].find(tag).map_or(bytes.len(), |end| body + end);
+            tokenize(&text[body..close], literal, found);
+            at = (close + tag.len()).min(bytes.len());
         } else if byte == b'\'' {
             // `E'...'` takes backslash escapes; every literal takes a doubled quote.
             let escapes = at > 0 && bytes[at - 1].eq_ignore_ascii_case(&b'e') && (at < 2 || !word_byte(bytes[at - 2]));
@@ -150,6 +156,18 @@ fn tokenize<'a>(text: &'a str, literal: bool, found: &mut Vec<Token<'a>>) {
             at += 1;
         }
     }
+}
+
+/// The dollar quote that opens at `at` (`$$`, `$body$`), if one does: not inside a name (`a$b`), and its tag a name.
+fn dollar_tag(text: &str, at: usize) -> Option<&str> {
+    let bytes = text.as_bytes();
+    if bytes[at] != b'$' || (at > 0 && word_byte(bytes[at - 1])) {
+        return None;
+    }
+    let close = at + 1 + text[at + 1..].find('$')?;
+    let tag = &text[at + 1..close];
+    let named = tag.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') && !tag.starts_with(|c: char| c.is_ascii_digit());
+    named.then(|| &text[at..=close])
 }
 
 /// Where the block comment opening at `start` ends, past its `*/`: comments nest, as PostgreSQL's do.
@@ -437,5 +455,14 @@ mod tests {
     fn postgis_types_are_known() {
         let sql = "CREATE EXTENSION postgis; CREATE TABLE t (a geometry_dump, b geography, c valid_detail);";
         assert_eq!(unknown_in(sql, Dialect::Postgres), Vec::<(String, String)>::new());
+    }
+
+    #[test]
+    fn an_apostrophe_in_a_dollar_quoted_body_hides_nothing_after_it() {
+        let sql = "CREATE FUNCTION f() RETURNS void AS $fn$ BEGIN RAISE NOTICE 'ok'; -- don't\n END $fn$ LANGUAGE plpgsql;\n\
+                   CREATE FUNCTION g() RETURNS text AS $$ SELECT 'it''s' $$ LANGUAGE sql;\n\
+                   COMMENT ON FUNCTION g IS $c$don't$c$;\n\
+                   CREATE DOMAIN email AS text; CREATE TABLE people (e email, f varchr(20));";
+        assert_eq!(unknown_in(sql, Dialect::Postgres), [("people.f".to_owned(), "varchr".to_owned())]);
     }
 }

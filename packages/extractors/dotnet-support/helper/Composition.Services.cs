@@ -163,12 +163,13 @@ internal static partial class Composition
                 Implementation = implementation,
                 Factory = factory,
             };
+            // Its service is described even when its key has no stable identity, so an extension can read the type.
+            Name(TypeId(serviceType), serviceType);
             if (key is null)
             {
                 facts.Add(Registration());
                 continue;
             }
-            Name(TypeId(serviceType), serviceType);
             var implementationType = (Type?)Read(keyed ? "KeyedImplementationType" : "ImplementationType");
             var instance = Read(keyed ? "KeyedImplementationInstance" : "ImplementationInstance");
             var factory = (Delegate?)Read(keyed ? "KeyedImplementationFactory" : "ImplementationFactory");

@@ -84,9 +84,32 @@ public sealed class ServicesContext
     /// <param name="id">The entity's ID.</param>
     public bool HasEntity(string id) => _drawn.Contains(id);
 
-    /// <summary>The entity <paramref name="id"/>, to change it, or null when it isn't drawn.</summary>
+    /// <summary>
+    /// A copy of the entity <paramref name="id"/>, or null when it isn't drawn: changing it changes nothing drawn, and
+    /// <see cref="Change"/> changes the drawn one.
+    /// </summary>
     /// <param name="id">The entity's ID.</param>
-    public Entity? Entity(string id) => _entities.FirstOrDefault(entity => entity.Id == id);
+    public Entity? Entity(string id) => _entities.FirstOrDefault(entity => entity.Id == id) is { } entity ? Copy(entity) : null;
+
+    /// <summary>
+    /// Changes the drawn entity <paramref name="id"/>'s label, its data, or both, keeping its ID, kind and everything
+    /// else, so the relationships to and from it still hold.
+    /// </summary>
+    /// <param name="id">The entity's ID.</param>
+    /// <param name="label">Its new label; unchanged when null.</param>
+    /// <param name="data">Its new data (a copy is kept); unchanged when null.</param>
+    /// <returns>Whether it is drawn, so changed.</returns>
+    public bool Change(string id, string? label = null, JsonObject? data = null)
+    {
+        if (_entities.FirstOrDefault(entity => entity.Id == id) is not { } entity)
+        {
+            return false;
+        }
+
+        entity.Label = label ?? entity.Label;
+        entity.Data = data is null ? entity.Data : (JsonObject)data.DeepClone();
+        return true;
+    }
 
     /// <summary>
     /// Draws an entity of <paramref name="kind"/> with the confidence of what the container holds, unless one with its

@@ -8,7 +8,7 @@
 //! conventions on top runs it. This crate only describes it and runs its prebuilt
 //! program. Shares the .NET helper in `../dotnet-support`.
 
-use anyhow::Result;
+use anyhow::{Result, anyhow, ensure};
 use projections_extractor_dotnet_support::Contract;
 use projections_extractor_sdk::{Context, Descriptor, Trust};
 use serde_json::{Value, json};
@@ -51,6 +51,31 @@ const HOST_SETTINGS: [&str; 15] = [
 /// Whether a configuration key is a host setting, which `inputs.appConfiguration` refuses.
 pub fn host_setting(key: &str) -> bool {
     HOST_SETTINGS.iter().any(|setting| setting.eq_ignore_ascii_case(key))
+}
+
+/// The input of placeholder configuration values.
+const APP_CONFIGURATION: &str = "appConfiguration";
+
+/// Checks `inputs.appConfiguration` as the library's `DotnetDi.CheckAppConfiguration` does, before anything is read,
+/// a snapshot included, which the bridge reads without the program: an object whose keys are configuration keys
+/// (`IdentityUrl`, `ConnectionStrings:Catalog`) other than host settings, each a string. Interim, with the bridge
+/// (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`).
+fn app_configuration(configuration: &Value) -> Result<()> {
+    let entries = configuration
+        .as_object()
+        .ok_or_else(|| anyhow!("inputs.{APP_CONFIGURATION} must be an object of configuration keys and string values"))?;
+    for (key, value) in entries {
+        ensure!(
+            !key.trim().is_empty() && !key.contains('='),
+            "inputs.{APP_CONFIGURATION} has an empty key or one with `=`: {key:?}"
+        );
+        ensure!(
+            !host_setting(key),
+            "inputs.{APP_CONFIGURATION}.{key} is a host setting, not the application's configuration; use inputs.environment for the environment"
+        );
+        ensure!(value.is_string(), "inputs.{APP_CONFIGURATION}.{key} must be a string");
+    }
+    Ok(())
 }
 
 pub fn descriptor() -> Descriptor {
@@ -112,7 +137,39 @@ const PROGRAM: &str = "Projections.DotnetDi.dll";
 
 /// The extraction its program draws, or a pre-exported snapshot as it is, each declaring the vocabulary.
 pub fn collect(cx: &Context) -> Result<Value> {
+    if let Some(configuration) = cx.definition()["inputs"].get(APP_CONFIGURATION) {
+        app_configuration(configuration)?;
+    }
     let mut extraction = projections_extractor_dotnet_support::program(cx, &CONTRACT, PROGRAM)?;
     extraction["vocabularies"] = json!([VOCABULARY]);
     Ok(extraction)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use projections_extractor_sdk::testing;
+
+    #[test]
+    fn app_configuration_is_checked_before_a_snapshot_is_read() {
+        let root = std::env::temp_dir().join(format!("dotnet-di-snapshot-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("di.json"),
+            r#"{"protocolVersion":0,"schema":"architecture/v0","entities":[],"relationships":[]}"#,
+        )
+        .unwrap();
+        let definition = |configuration: Value| json!({"id": "services", "extractor": ID, "inputs": {"snapshot": "di.json", APP_CONFIGURATION: configuration}});
+        let error = format!("{:#}", collect(&testing::context(&root, definition(json!([])))).unwrap_err());
+        assert_eq!(
+            error,
+            "inputs.appConfiguration must be an object of configuration keys and string values"
+        );
+        let error = format!(
+            "{:#}",
+            collect(&testing::context(&root, definition(json!({"urls": "x"})))).unwrap_err()
+        );
+        assert!(error.contains("is a host setting"), "{error}");
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 }

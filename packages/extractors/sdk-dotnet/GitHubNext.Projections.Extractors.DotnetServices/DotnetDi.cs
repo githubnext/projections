@@ -226,14 +226,14 @@ public static class DotnetDi
     /// <c>inputs.appConfiguration</c> (<see cref="CheckAppConfiguration"/>), builds the project with the repository's own
     /// <c>dotnet</c> and runs the prebuilt .NET helper on it, in its own process, which builds the application's host
     /// (or calls an explicit factory) without starting it and reads its complete service collection. A pre-exported
-    /// snapshot, a revision without what the inputs name, or a Windows-only project this machine can't build is an
-    /// extraction to give as it is, with no model.
+    /// snapshot, or a revision without what the inputs name, is an extraction to give as it is, with no model.
     /// </summary>
     /// <param name="request">The extractor request, read keeping its JSON as received (the helper reads it).</param>
     public static ServicesRead ReadModel(Request request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Projection.Definition["inputs"]?[AppConfiguration] is { } configuration)
+        // A present null is checked too: it isn't an object.
+        if (request.Inputs.TryGetPropertyValue(AppConfiguration, out var configuration))
         {
             CheckAppConfiguration(configuration);
         }
@@ -241,7 +241,7 @@ public static class DotnetDi
         var (helper, installed) = DotnetHelper.Locate();
         var read = DotnetHelper.Read(request, Contract, helper, facts: true, installed);
         return read.Kind == HelperReadKind.Extraction
-            ? new ServicesRead(null, read.Value.Deserialize<Extraction>()!)
+            ? new ServicesRead(null, DotnetValues.GivenExtraction(read.Value))
             : new ServicesRead(ServicesModel.Of(Facts.Read(read.Value!.ToJsonString(), DiFacts.Kinds)), null);
     }
 
@@ -270,9 +270,9 @@ public static class DotnetDi
     /// Checks <c>inputs.appConfiguration</c>: an object whose keys are configuration keys (<c>IdentityUrl</c>,
     /// <c>ConnectionStrings:Catalog</c>) other than host settings, each a string.
     /// </summary>
-    /// <param name="configuration">The input's value.</param>
+    /// <param name="configuration">The input's value: null when it is JSON null, which isn't an object either.</param>
     /// <exception cref="ExtractorFailedException">It isn't such an object.</exception>
-    public static void CheckAppConfiguration(JsonNode configuration)
+    public static void CheckAppConfiguration(JsonNode? configuration)
     {
         if (configuration is not JsonObject entries)
         {
@@ -319,7 +319,7 @@ public static class DotnetDi
 
 /// <summary>
 /// What <see cref="DotnetDi.ReadModel"/> read: the application's service collection, or an extraction to give as it is
-/// (a snapshot, a revision without what the inputs name, a project this machine can't build).
+/// (a snapshot, or a revision without what the inputs name).
 /// </summary>
 /// <param name="Model">The collection, when the helper read one.</param>
 /// <param name="Given">The extraction to give as it is, when there is no model.</param>

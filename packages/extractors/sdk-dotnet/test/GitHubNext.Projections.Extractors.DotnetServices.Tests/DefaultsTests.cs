@@ -101,10 +101,33 @@ public class DefaultsTests
     public void AppConfigurationIsStringValuesForTheApplicationsOwnKeys()
     {
         DotnetDi.CheckAppConfiguration(new JsonObject { ["IdentityUrl"] = "http://localhost", ["ConnectionStrings:Catalog"] = "Host=localhost" });
-        string Error(JsonNode configuration) => Assert.Throws<ExtractorFailedException>(() => DotnetDi.CheckAppConfiguration(configuration)).Message;
+        string Error(JsonNode? configuration) => Assert.Throws<ExtractorFailedException>(() => DotnetDi.CheckAppConfiguration(configuration)).Message;
         Assert.Contains("must be an object", Error(new JsonArray("IdentityUrl")), StringComparison.Ordinal);
+        Assert.Contains("must be an object", Error(null), StringComparison.Ordinal);
         Assert.Contains("Retries must be a string", Error(new JsonObject { ["Retries"] = 3 }), StringComparison.Ordinal);
         Assert.Contains("is a host setting", Error(new JsonObject { ["ENVIRONMENT"] = "Production" }), StringComparison.Ordinal);
         Assert.Contains("empty key", Error(new JsonObject { [""] = "x" }), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AStageChangesAnEntitysLabelOrDataButNeverItsId()
+    {
+        var clock = DotnetDi.ServiceId("A:A.IClock", DotnetDi.Unkeyed);
+        var annotate = new Stage<ServicesContext>("annotate", context =>
+        {
+            var copy = context.Entity(clock)!;
+            copy.Id = "renamed";
+            copy.Data!["module"] = "Time";
+            Assert.True(context.Change(clock, label: "The clock", data: copy.Data));
+            Assert.False(context.Change("missing", label: "x"));
+        });
+
+        var extraction = DotnetDi.Draw(Greeter(), DotnetDi.Defaults.After(DotnetDi.StageLimitations, annotate));
+
+        var drawn = Assert.Single(extraction.Entities, entity => entity.Id == clock);
+        Assert.Equal("The clock", drawn.Label);
+        Assert.Equal("Time", drawn.Data!["module"]!.GetValue<string>());
+        Assert.DoesNotContain(extraction.Entities, entity => entity.Id == "renamed");
+        Assert.Single(Relationships(extraction, DotnetDi.DependsOn));
     }
 }

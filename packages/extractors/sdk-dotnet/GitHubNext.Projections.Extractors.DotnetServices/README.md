@@ -28,11 +28,10 @@ already there, because it ran. It gives a `ServicesModel`:
   type a type registration binds, its public `Constructors` and what each
   `ConstructorParameter` asks for.
 
-A pre-exported snapshot, a revision without what the inputs name, or a
-Windows-only project this machine can't build is an extraction it gives as it
-is. How the helper hands the collection over is the extractor's own
-([facts](../../../../docs/contracts/facts.md)); the model's types are its public
-API.
+A pre-exported snapshot, or a revision without what the inputs name, is an
+extraction it gives as it is. How the helper hands the collection over is the
+extractor's own ([facts](../../../../docs/contracts/facts.md)); the model's
+types are its public API.
 
 `DotnetDi.Defaults` are the extractor's stages, in order:
 
@@ -47,7 +46,8 @@ Each reads the context's `Model` and draws through the `ServicesContext`, which
 draws as the built-in does, so an extension's items read alike:
 `Register(registration)` (`Registration.OfType`, `OfFactory`, `WithKey`),
 `Implementation(registration, type)`, `AddEntity`, `Link` and `Derive` (a
-relationship derived by the container's rules), `Entity(id)` to change one and
+relationship derived by the container's rules), `Entity(id)` for a copy of one,
+`Change(id, label, data)` to change its label or data (never its ID), and
 `Remove(id)` with its relationships. `Dependency(parameter)` and
 `Constructor(type)` resolve as the container does, over the services drawn so
 far: a registration a stage adds before `dotnet-di/dependencies` serves
@@ -116,11 +116,10 @@ var clients = new Stage<ServicesContext>("fernhollow-clients", context =>
 return DotnetDi.Main(DotnetDi.Defaults.After(DotnetDi.StageDependencies, modules, clients));
 ```
 
-Reading isn't a stage: `ReadModel` runs before the pipeline, because a snapshot,
-a revision without the project or a Windows-only project this machine can't
-build has no collection, and then the extraction is returned as it is, with no
-stage run. `Main` is only that composition, so a program that reads differently
-writes its own with the same parts:
+Reading isn't a stage: `ReadModel` runs before the pipeline, because a snapshot
+or a revision without the project has no collection, and then the extraction is
+returned as it is, with no stage run. `Main` is only that composition, so a
+program that reads differently writes its own with the same parts:
 
 ```csharp
 return Extractor.Main(request =>
@@ -137,7 +136,15 @@ return Extractor.Main(request =>
 ```
 
 The library carries the prebuilt .NET helper, which the build copies beside the
-program (`projections-dotnet-helper/`), where `ReadModel` runs it from.
+program (`projections-dotnet-helper/`), where `ReadModel` runs it from. Until
+the .NET packages publish to NuGet
+([0036](../../../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)),
+reference the library from a Projections checkout at the release you run
+(`<ProjectReference Include="…/packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.DotnetServices/GitHubNext.Projections.Extractors.DotnetServices.csproj" />`),
+and publish the helper there once first, with
+`node packages/extractors/dotnet-support/scripts/publish.mjs` (the .NET 10 SDK
+and NuGet access): the build copies what that publishes, and doesn't publish it
+itself.
 
 Built ahead of extraction by a prepare step, the program runs as a custom
 extractor with the repository's .NET 10

@@ -111,12 +111,16 @@ The scanner skips comments, and reads strings, template literals and regular
 expression literals as one token each, so a `@Get(` inside any of them is never
 a decorator. A substitution's code is read as code, its regular expressions
 included, and a `/` after a control statement's head (`if (…) /}/.test(x)`)
-starts a regular expression. Each bracket knows its closing bracket from
-tokenizing, so scanning stays linear. A file it can't tokenize (a string that
-never ends, or brackets and template literals nested deeper than 256) is skipped
-with a warning, and an `import` it can't read is left out with one. Controllers
-are read from `.ts`, `.mts` and `.cts` files; one named `*.controller.tsx` or
-`*.controller.js` (and the like) is reported as a warning rather than read.
+starts a regular expression (a member named `if`, as in `obj.if(4) / 2`, heads
+nothing), and a `/` whose regular expression wouldn't close on its line makes
+the rest of that line's slashes divisions, so a long line is read once. Each
+bracket knows its closing bracket from tokenizing, so scanning stays linear. A
+file it can't tokenize (a string that never ends, or brackets and template
+literals nested deeper than 256) is skipped with a warning, and an `import` it
+can't read is left out with one. Controllers are read from `.ts`, `.mts` and
+`.cts` files; one named `*.controller.tsx` or `*.controller.js` (and the like)
+is reported as a warning rather than read. A class may have `const`, `in` and
+`out` type parameters.
 
 ## What the extraction contains
 

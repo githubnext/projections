@@ -72,14 +72,17 @@ fn heritage(tokens: &[Token]) -> Option<String> {
 /// Words that begin another declaration, so a class header that reaches one has no body.
 const DECLARATIONS: [&str; 8] = ["class", "function", "import", "export", "const", "let", "var", "interface"];
 
-/// The index of the `{` that opens the class body, past its type parameters and heritage clauses; none when the header
-/// ends (a `;`, a `}`, a decorator or another declaration) first. Brackets are skipped whole, so each token is visited
+/// The index of the `{` that opens the class body, past its type parameters (`const`, `in` and `out` ones included)
+/// and heritage clauses; none when the header ends (a `;`, a `}`, a decorator or another declaration) first. Brackets are skipped whole, so each token is visited
 /// at most once.
 fn body(tokens: &[Token], from: usize) -> Option<usize> {
     let mut angle = 0usize;
     let mut index = from;
     while let Some(token) = tokens.get(index) {
-        if token.kind == Kind::Ident && DECLARATIONS.contains(&token.text.as_str()) {
+        // `const` (like `in` and `out`, which begin nothing) may modify a type parameter: `class C<const T>`.
+        let previous = index.checked_sub(1).and_then(|before| tokens.get(before));
+        let parameter = angle > 0 && token.is_word("const") && previous.is_some_and(|previous| previous.is("<") || previous.is(","));
+        if token.kind == Kind::Ident && DECLARATIONS.contains(&token.text.as_str()) && !parameter {
             return None;
         }
         match token.text.as_str() {

@@ -110,15 +110,18 @@ fn prefix(
 ) -> Setting<GlobalPrefix> {
     let setting = match overridden {
         Some(None) => return Setting::Absent,
+        // The input says the prefix; each call's exclusions still apply, read whether or not its prefix is computed.
         Some(Some(prefix)) => {
-            let read: Vec<GlobalPrefix> = prefixes
-                .iter()
-                .filter_map(|(_, call)| application::global_prefix(call).ok())
-                .collect();
+            let (mut exclude, mut unknown) = (Vec::new(), Vec::new());
+            for (_, call) in prefixes {
+                let (read, unread) = application::exclusions(call);
+                exclude.extend(read);
+                unknown.extend(unread);
+            }
             Setting::Known(GlobalPrefix {
                 prefix: prefix.clone(),
-                exclude: read.iter().flat_map(|prefix| prefix.exclude.clone()).collect(),
-                unread: read.into_iter().flat_map(|prefix| prefix.unread).collect(),
+                exclude,
+                unread: unknown,
             })
         }
         None => agreed(root, prefixes, application::global_prefix, "global prefixes", unread),

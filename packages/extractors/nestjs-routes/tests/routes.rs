@@ -305,3 +305,73 @@ fn the_api_renderer_scenario_is_this_extractor_s_output() {
         golden(&renderer.join(name), &extraction);
     }
 }
+
+#[test]
+fn exclusions_are_read_when_the_input_says_the_prefix() {
+    let health = "import { Controller, Get } from '@nestjs/common';\n@Controller('health')\nexport class HealthController {\n  @Get()\n  check() {}\n}\n";
+    let main = |options: &str| {
+        format!(
+            "import {{ NestFactory }} from '@nestjs/core';\nconst app = await NestFactory.create(AppModule);\napp.setGlobalPrefix(process.env.X ?? 'api', {options});\n"
+        )
+    };
+    let known = main("{ exclude: ['health'] }");
+    let files = [
+        ("src/main.ts", known.as_str()),
+        ("src/health.controller.ts", health),
+        ("src/orders.controller.ts", CONTROLLER),
+    ];
+    assert_eq!(
+        table(&extract_files(&files, json!({"globalPrefix": "api"}))),
+        ["GET /api/orders OrdersController.list", "GET /health HealthController.check"]
+    );
+    // Exclusions the source doesn't show may leave out any route: none is prefixed by a guess.
+    let unknown = main("{ exclude: unknown }");
+    let files = [
+        ("src/main.ts", unknown.as_str()),
+        ("src/health.controller.ts", health),
+        ("src/orders.controller.ts", CONTROLLER),
+    ];
+    let extraction = extract_files(&files, json!({"globalPrefix": "api"}));
+    assert!(table(&extraction).is_empty(), "{:?}", table(&extraction));
+    assert!(unresolved(&extraction).contains(&(
+        "unresolved:src/health.controller.ts:HealthController.check".to_owned(),
+        "an exclusion from the global prefix is computed".to_owned()
+    )));
+}
+
+#[test]
+fn a_controller_with_a_const_type_parameter_has_routes() {
+    let source = "import { Controller, Get } from '@nestjs/common';\n@Controller('items')\nexport class C<const T extends string> {\n  @Get()\n  list() {}\n}\n";
+    assert_eq!(
+        table(&extract_files(&[("src/c.controller.ts", source)], json!({}))),
+        ["GET /items C.list"]
+    );
+}
+
+#[test]
+fn inheriting_many_handlers_takes_linear_time() {
+    use projections_extractor_nestjs_routing::{STAGE_APPLICATIONS, STAGE_ENTITIES, STAGE_ROUTES, defaults, extract as compose};
+    let methods = 100_000;
+    let mut source = String::from(
+        "import { Controller, Get } from '@nestjs/common';\nabstract class Base {\n  @Get('base')\n  base() {}\n}\n@Controller('c')\nexport class C extends Base {\n",
+    );
+    for index in 0..methods {
+        source.push_str(&format!("  @Get('p{index}')\n  m{index}() {{}}\n"));
+    }
+    source.push_str("}\n");
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir_all(root.path().join("src")).unwrap();
+    fs::write(root.path().join("src/c.controller.ts"), source).unwrap();
+    let path = root.path().to_owned();
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        // Only reading the controllers, whose stage inherits handlers: building routes and entities isn't measured.
+        let pipeline = defaults().without(STAGE_APPLICATIONS).without(STAGE_ROUTES).without(STAGE_ENTITIES);
+        let definition = json!({"id": "routes", "extractor": "nestjs-routes", "inputs": {}});
+        let cx = testing::context(&path, definition).with_files(repository_files(&path).unwrap());
+        let extraction = testing::extract(&cx, |cx| compose(cx, pipeline)).unwrap();
+        let _ = sender.send(extraction["metadata"]["controllers"].as_array().unwrap().len());
+    });
+    let controllers = receiver.recv_timeout(std::time::Duration::from_secs(15)).expect("took over 15 s");
+    assert_eq!(controllers, 1);
+}

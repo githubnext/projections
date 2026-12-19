@@ -169,7 +169,16 @@ fn a_malformed_import_is_a_problem_not_a_panic() {
 #[test]
 fn many_uncalled_or_unclosed_decorators_and_declarations_scan_in_linear_time() {
     // Unclosed parentheses nest past the limit, so that file is an error, quickly too.
-    for unit in ["@D\n", "@D(\n", "x.create<\n", "class \n", "import \n", "class A extends B<\n"] {
+    for unit in [
+        "@D\n",
+        "@D(\n",
+        "x.create<\n",
+        "class \n",
+        "import \n",
+        "class A extends B<\n",
+        "class A<const \n",
+        "class A<\n",
+    ] {
         let source = format!("{}class C {{}}", unit.repeat(200_000));
         finishes_within(20, move || {
             let _ = scan(&source);
@@ -198,4 +207,18 @@ fn a_spread_may_set_any_property_it_comes_before() {
     assert_eq!(options[2].property("path"), Ok(Some(&Expr::Str("set".into()))));
     assert_eq!(options[2].property("version"), Err("...options".to_owned()));
     assert_eq!(Expr::Other("config".into()).property("path"), Err("config".to_owned()));
+}
+
+#[test]
+fn const_in_and_out_type_parameters_are_a_class_s_header() {
+    let source =
+        "class C<const T extends string> {\n  @Get() list() {}\n}\nclass D<in out T, const U> extends Base<T> {\n  @Get() one() {}\n}\n";
+    let scanned = scan(source).unwrap();
+    let methods: Vec<(&str, &str)> = scanned
+        .classes
+        .iter()
+        .flat_map(|class| class.methods.iter().map(move |method| (class.name.as_str(), method.name.as_str())))
+        .collect();
+    assert_eq!(methods, [("C", "list"), ("D", "one")]);
+    assert_eq!(scanned.classes[1].base(), Some("Base"));
 }

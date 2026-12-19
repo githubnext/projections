@@ -147,28 +147,35 @@ pub fn global_prefix(call: &Call) -> Result<GlobalPrefix, String> {
     let Some(Expr::Str(prefix)) = call.arguments.first() else {
         return Err("the global prefix is computed".to_owned());
     };
-    let mut global = GlobalPrefix {
+    let (exclude, unread) = exclusions(call);
+    Ok(GlobalPrefix {
         prefix: prefix.clone(),
-        exclude: Vec::new(),
-        unread: Vec::new(),
-    };
+        exclude,
+        unread,
+    })
+}
+
+/// The routes a `setGlobalPrefix` call's options leave out, whatever its prefix (which `inputs.globalPrefix` may
+/// supply), and those that can't be read, as written.
+pub fn exclusions(call: &Call) -> (Vec<Exclusion>, Vec<String>) {
+    let (mut exclude, mut unread) = (Vec::new(), Vec::new());
     let Some(options) = call.arguments.get(1) else {
-        return Ok(global);
+        return (exclude, unread);
     };
     match options.property("exclude") {
         Ok(Some(Expr::Array(items))) => {
             for item in items {
                 match exclusion(item) {
-                    Some(exclusion) => global.exclude.push(exclusion),
-                    None => global.unread.push(item.written()),
+                    Some(exclusion) => exclude.push(exclusion),
+                    None => unread.push(item.written()),
                 }
             }
         }
-        Ok(Some(other)) => global.unread.push(other.written()),
+        Ok(Some(other)) => unread.push(other.written()),
         Ok(None) => {}
-        Err(text) => global.unread.push(text),
+        Err(text) => unread.push(text),
     }
-    Ok(global)
+    (exclude, unread)
 }
 
 /// An `exclude` entry: a path, or `{path, method: RequestMethod.X}`.

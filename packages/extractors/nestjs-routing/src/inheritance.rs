@@ -7,41 +7,37 @@ use crate::controllers::{Controller, Nest, handler};
 use crate::scan::Class;
 use crate::{Routing, SourceFile};
 use projections_extractor_sdk::Diagnostic;
-use std::collections::BTreeMap;
-
-/// The classes named `name` among `files`, with the file each is in.
-fn classes<'f>(files: &'f [SourceFile], name: &str) -> Vec<(&'f SourceFile, &'f Class)> {
-    files
-        .iter()
-        .flat_map(|file| file.scanned.classes.iter().map(move |class| (file, class)))
-        .filter(|(_, class)| class.name == name)
-        .collect()
-}
+use std::collections::{BTreeMap, BTreeSet};
 
 impl Routing<'_> {
     /// Adds to each controller the handlers of the classes it extends, the nearest first, those it overrides left out;
     /// a base class that isn't among the files read, or that several share the name of, is a warning.
     pub fn inherit(&mut self) {
+        // Every class by name, once, so finding a controller's class and each ancestor never searches every file.
+        let mut index: BTreeMap<&str, Vec<(&SourceFile, &Class)>> = BTreeMap::new();
+        for file in &self.files {
+            for class in &file.scanned.classes {
+                index.entry(class.name.as_str()).or_default().push((file, class));
+            }
+        }
         let mut controllers = std::mem::take(&mut self.controllers);
         for controller in &mut controllers {
-            let Some(class) = classes(&self.files, &controller.class)
-                .into_iter()
-                .find(|(file, _)| file.path == controller.file)
-                .map(|(_, class)| class)
-            else {
+            let own = index.get(controller.class.as_str()).into_iter().flatten();
+            let Some((_, class)) = own.into_iter().find(|(file, _)| file.path == controller.file) else {
                 continue;
             };
-            self.extend(controller, class);
+            self.extend(controller, class, &index);
         }
         self.controllers = controllers;
     }
 
-    fn extend(&self, controller: &mut Controller, class: &Class) {
+    fn extend(&self, controller: &mut Controller, class: &Class, index: &BTreeMap<&str, Vec<(&SourceFile, &Class)>>) {
         // Each member name met so far, nearest class first: `None` once a handler decides it, else the undecorated
         // method that overrides whatever an ancestor declares under it, which NestJS reads and finds no route on.
         let mut members: BTreeMap<String, Option<String>> = BTreeMap::new();
+        let handlers: BTreeSet<&str> = controller.handlers.iter().map(|handler| handler.name.as_str()).collect();
         for method in class.methods.iter().filter(|method| !method.is_static) {
-            let decided = controller.handlers.iter().any(|handler| handler.name == method.name);
+            let decided = handlers.contains(method.name.as_str());
             let shadow = (!decided).then(|| format!("{}.{}", class.name, method.name));
             members.entry(method.name.clone()).or_insert(shadow);
         }
@@ -57,8 +53,8 @@ impl Routing<'_> {
                 warn(format!("{} extends {text}, whose handlers aren't read", controller.class));
                 return;
             };
-            let found = classes(&self.files, &name);
-            let [(file, parent)] = found.as_slice() else {
+            let found = index.get(name.as_str()).map(Vec::as_slice).unwrap_or_default();
+            let [(file, parent)] = found else {
                 let reason = if found.is_empty() {
                     "isn't among the files read"
                 } else {

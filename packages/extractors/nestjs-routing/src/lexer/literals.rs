@@ -107,13 +107,16 @@ impl Lexer {
     }
 
     /// Reads the regular expression literal at the `/`, with its flags; false, reading nothing, when no `/` closes it
-    /// on its line, so the `/` is a division after all.
+    /// on its line, so the `/` is a division after all, as is every other `/` on the rest of that line.
     pub(super) fn regex(&mut self) -> bool {
         let mut at = self.at + 1;
         let mut class = false;
         loop {
             match self.chars.get(at) {
-                None | Some('\n') => return false,
+                None | Some('\n') => {
+                    self.no_regex_until = at;
+                    return false;
+                }
                 Some('\\') => at += 1,
                 Some('[') => class = true,
                 Some(']') => class = false,

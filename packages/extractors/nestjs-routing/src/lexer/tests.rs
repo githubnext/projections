@@ -110,3 +110,27 @@ fn each_opening_bracket_knows_its_closer() {
     assert_eq!((closers[1], closers[4], closers[7]), (Some(10), Some(6), Some(2)));
     assert_eq!(closers[12], None, "an unclosed bracket has no closer");
 }
+
+#[test]
+fn a_keyword_after_a_member_access_is_no_control_head() {
+    let tokens = tokenize("@Get() a() { obj.if(4) / 2; obj?.while(1) / 3; } @Get('/later') b() {}").unwrap();
+    assert!(!tokens.iter().any(|token| token.kind == Kind::Regex), "{tokens:?}");
+    assert_eq!(tokens.iter().filter(|token| token.is("@")).count(), 2);
+}
+
+#[test]
+fn slashes_that_open_no_regular_expression_on_a_long_line_tokenize_in_linear_time() {
+    // Each `/` may start a regular expression, and none closes on the line.
+    for unit in ["obj.if(4) / '['.length + ", "x = ( / 1 + "] {
+        let source = unit.repeat(100_000);
+        let (sender, receiver) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tokenize(&source);
+            let _ = sender.send(());
+        });
+        assert!(
+            receiver.recv_timeout(std::time::Duration::from_secs(20)).is_ok(),
+            "{unit}: took over 20 s"
+        );
+    }
+}

@@ -91,6 +91,7 @@ pub fn tokenize(source: &str) -> Result<Vec<Token>> {
         tokens: Vec::new(),
         spaced: false,
         open: Vec::new(),
+        no_regex_until: 0,
         control: false,
         outer: 0,
     };
@@ -111,6 +112,9 @@ pub(crate) struct Lexer {
     control: bool,
     /// How deep the enclosing template substitutions and their brackets nest.
     outer: usize,
+    /// Where a `/` may start a regular expression again: past the end of the line on which one that might didn't
+    /// close, so a long line of such slashes is read once, not once per slash.
+    no_regex_until: usize,
 }
 
 fn ident_start(c: char) -> bool {
@@ -174,7 +178,7 @@ impl Lexer {
                     if self.outer + self.open.len() >= MAX_NESTING {
                         bail!("line {}: brackets nest deeper than {MAX_NESTING}", token.line);
                     }
-                    let control = token.text == "(" && self.tokens.last().is_some_and(|last| CONTROL.iter().any(|word| last.is_word(word)));
+                    let control = token.text == "(" && self.control_head();
                     self.open.push((index, control));
                 }
                 ")" | "]" | "}" => {
@@ -188,6 +192,15 @@ impl Lexer {
         }
         self.tokens.push(token);
         Ok(())
+    }
+
+    /// Whether a `(` here opens a control statement's head: the last token is `if`, `while`, `for` or `with`, and not a
+    /// member's name (`obj.if(4)`).
+    fn control_head(&self) -> bool {
+        let [.., before, last] = self.tokens.as_slice() else {
+            return self.tokens.last().is_some_and(|last| CONTROL.iter().any(|word| last.is_word(word)));
+        };
+        CONTROL.iter().any(|word| last.is_word(word)) && !(before.is(".") || before.is("?."))
     }
 
     /// Reads a template literal's `${…}` substitution, past the `}` that closes it, as code of its own whose tokens
@@ -261,7 +274,7 @@ impl Lexer {
         Ok(match c {
             '\'' | '"' => (Kind::Str, Some(self.string(c)?)),
             '`' => self.template()?,
-            '/' if self.regex_allowed() && self.regex() => (Kind::Regex, None),
+            '/' if self.at >= self.no_regex_until && self.regex_allowed() && self.regex() => (Kind::Regex, None),
             c if c.is_ascii_digit() || (c == '.' && next.is_some_and(|n| n.is_ascii_digit())) => {
                 self.number();
                 (Kind::Number, None)

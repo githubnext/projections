@@ -71,17 +71,18 @@ Each part is public and typed, and usable without the others:
 - **Types**: `types::unknown(schema, dialect, declared)` lists the columns whose
   type PostgreSQL or MySQL doesn't have and nothing declares, most often a typo
   that still parses (`ADD COLUM oops` adds a column `colum` of type `oops`).
-  `types::declarations(sources)` names the types and extensions the files' text
-  creates (`CREATE TYPE`, `CREATE DOMAIN` and `CREATE EXTENSION`, in a `DO`
-  block too). A column changed to a new type is reported where its type was last
-  set (`Column::type_origin`). Enums, tables and views count as declared, and so
-  do the column types of widely used extensions (`citext`, `hstore`, PostGIS,
-  pgvector and others: `types::POSTGRES_EXTENSION_TYPES`), whether or not the
-  files create them. A schema-qualified or quoted type is taken as declared
-  elsewhere. The check stays off when the dialect is assumed rather than chosen
-  or shown by the files' syntax, for SQLite (which takes any name as a type),
-  SQL Server and Oracle, and when a file creates an extension whose types it
-  doesn't know.
+  `types::declarations(sources)` names the types, tables and extensions the
+  files' text creates (`CREATE TYPE`, `CREATE DOMAIN`, `CREATE TABLE`,
+  `CREATE VIEW` and `CREATE EXTENSION`, in a `DO` block too), past comments and
+  without taking a string literal's text for an extension. A column changed to a
+  new type is reported where its type was last set (`Column::type_origin`).
+  Enums, tables and views count as declared, and so do the column types of
+  widely used extensions (`citext`, `hstore`, PostGIS, pgvector and others:
+  `types::POSTGRES_EXTENSION_TYPES`), whether or not the files create them. A
+  schema-qualified or quoted type is taken as declared elsewhere. The check
+  stays off when the dialect is assumed rather than chosen or shown by the
+  files' syntax, for SQLite (which takes any name as a type), SQL Server and
+  Oracle, and when a file creates an extension whose types it doesn't know.
 - **Model**: `model::draw(schema, evidence, emitter)` draws the schema with the
   SDK's [`Emitter`](../sdk/README.md); `table_id`, `enum_id`, `shown_type`,
   `column_data`, `table_data`, `constraint` and `foreign_key_data` are each

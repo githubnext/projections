@@ -5,7 +5,7 @@ use super::{Applier, constraint_item};
 use crate::dialect::Dialect;
 use crate::schema::{Constraint, Origin, Table, same};
 use crate::script::Comment;
-use crate::values::object;
+use crate::values::{line_of, object};
 use serde_json::{Map, Value, json};
 use sqlparser::ast::{
     AlterTable, AlterTableOperation, CommentDef, CreateTable, CreateTableOptions, Expr, RenameTableNameKind, SqlOption, SqliteTableOption,
@@ -273,6 +273,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
                 } => self.redefine_column(
                     &table,
                     (&old_name.value, &new_name.value),
+                    line_of(old_name, self.tokens().line()),
                     data_type,
                     options,
                     column_position.as_ref(),
@@ -286,6 +287,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
                 } => self.redefine_column(
                     &table,
                     (&col_name.value, &col_name.value),
+                    line_of(col_name, self.tokens().line()),
                     data_type,
                     options,
                     column_position.as_ref(),

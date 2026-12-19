@@ -42,32 +42,54 @@ pub struct Unknown {
     pub line: usize,
 }
 
-/// What the files' text declares, wherever it is (a `DO` block's or a function's body included): the types `CREATE
-/// [OR REPLACE] TYPE` and `CREATE DOMAIN` name, and the extensions `CREATE EXTENSION` names, with or without `IF NOT
-/// EXISTS`, lower-cased and without their schema. Comments are passed over.
+/// What the files' text declares, wherever it is (a `DO` block's or a function's body included), lower-cased and
+/// without their schema, with or without `OR REPLACE` and `IF NOT EXISTS`: the types `CREATE TYPE` and `CREATE DOMAIN`
+/// name, the tables and views `CREATE TABLE` and `CREATE VIEW` name (PostgreSQL's row types, also of tables the
+/// extraction leaves out), and the extensions `CREATE EXTENSION` names. Comments are passed over. A string literal's
+/// text is read for types, as dynamic SQL (`EXECUTE 'CREATE TYPE ...'`) may create one, but not for extensions.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Declarations {
     pub types: BTreeSet<String>,
+    pub relations: BTreeSet<String>,
     pub extensions: BTreeSet<String>,
 }
+
+/// Words between `CREATE` and `TABLE` or `VIEW`: `CREATE TEMPORARY TABLE`, `CREATE MATERIALIZED VIEW`.
+const RELATION_MODIFIERS: [&str; 8] = [
+    "temp",
+    "temporary",
+    "unlogged",
+    "materialized",
+    "global",
+    "local",
+    "recursive",
+    "foreign",
+];
 
 /// The [`Declarations`] in `sources`' text.
 pub fn declarations<'a>(sources: impl IntoIterator<Item = &'a str>) -> Declarations {
     let mut found = Declarations::default();
     for source in sources {
-        let tokens = tokens(source);
-        let keyword = |at: usize, word: &str| matches!(tokens.get(at), Some(Token::Word(w)) if w.eq_ignore_ascii_case(word));
+        let mut tokens = Vec::new();
+        tokenize(source, false, &mut tokens);
+        let keyword = |at: usize, word: &str| matches!(tokens.get(at), Some(Token::Word(w, _)) if w.eq_ignore_ascii_case(word));
         for at in 0..tokens.len() {
             if !keyword(at, "create") {
                 continue;
             }
+            let literal = matches!(tokens[at], Token::Word(_, true));
             let mut next = at + 1;
             if keyword(next, "or") && keyword(next + 1, "replace") {
                 next += 2;
             }
+            while RELATION_MODIFIERS.iter().any(|modifier| keyword(next, modifier)) {
+                next += 1;
+            }
             let into = if keyword(next, "type") || keyword(next, "domain") {
                 &mut found.types
-            } else if keyword(next, "extension") {
+            } else if keyword(next, "table") || keyword(next, "view") {
+                &mut found.relations
+            } else if keyword(next, "extension") && !literal {
                 &mut found.extensions
             } else {
                 continue;
@@ -84,19 +106,20 @@ pub fn declarations<'a>(sources: impl IntoIterator<Item = &'a str>) -> Declarati
     found
 }
 
-/// A token of SQL text as [`declarations`] reads it: a name (a quoted one without its quotes), a `.`, or anything else.
+/// A token of SQL text as [`declarations`] reads it: a name (a quoted one without its quotes) and whether it is in a
+/// string literal, a `.`, or anything else.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Token<'a> {
-    Word(&'a str),
+    Word(&'a str, bool),
     Dot,
     Other,
 }
 
-/// `text` as [`Token`]s, without its whitespace and its `--` and `/* */` comments. Strings aren't told apart, so a
-/// procedural body's statements are read as any other.
-fn tokens(text: &str) -> Vec<Token<'_>> {
+/// Adds `text`'s [`Token`]s to `found`, without its whitespace and its `--` and (nested) `/* */` comments. A string
+/// literal's text is read as SQL of its own, its tokens marked `literal`, so a comment marker in it ends with it. A
+/// dollar-quoted body (`$$ ... $$`) is read as the statements it usually holds.
+fn tokenize<'a>(text: &'a str, literal: bool, found: &mut Vec<Token<'a>>) {
     let bytes = text.as_bytes();
-    let mut found = Vec::new();
     let mut at = 0;
     while at < bytes.len() {
         let byte = bytes[at];
@@ -105,23 +128,63 @@ fn tokens(text: &str) -> Vec<Token<'_>> {
         } else if text[at..].starts_with("--") {
             at = text[at..].find('\n').map_or(bytes.len(), |end| at + end);
         } else if text[at..].starts_with("/*") {
-            at = text[at + 2..].find("*/").map_or(bytes.len(), |end| at + 2 + end + 2);
+            at = comment_end(bytes, at);
+        } else if byte == b'\'' {
+            // `E'...'` takes backslash escapes; every literal takes a doubled quote.
+            let escapes = at > 0 && bytes[at - 1].eq_ignore_ascii_case(&b'e') && (at < 2 || !word_byte(bytes[at - 2]));
+            let close = literal_end(bytes, at + 1, escapes);
+            tokenize(&text[at + 1..close], true, found);
+            at = (close + 1).min(bytes.len());
         } else if byte == b'"' || byte == b'`' {
             let close = text[at + 1..].find(char::from(byte)).map_or(bytes.len(), |end| at + 1 + end);
-            found.push(Token::Word(&text[at + 1..close]));
+            found.push(Token::Word(&text[at + 1..close], literal));
             at = (close + 1).min(bytes.len());
         } else if word_byte(byte) {
             let start = at;
             while at < bytes.len() && word_byte(bytes[at]) {
                 at += 1;
             }
-            found.push(Token::Word(&text[start..at]));
+            found.push(Token::Word(&text[start..at], literal));
         } else {
             found.push(if byte == b'.' { Token::Dot } else { Token::Other });
             at += 1;
         }
     }
-    found
+}
+
+/// Where the block comment opening at `start` ends, past its `*/`: comments nest, as PostgreSQL's do.
+fn comment_end(bytes: &[u8], start: usize) -> usize {
+    let (mut depth, mut at) = (0_usize, start);
+    while at < bytes.len() {
+        if bytes[at..].starts_with(b"/*") {
+            depth += 1;
+            at += 2;
+        } else if bytes[at..].starts_with(b"*/") {
+            depth -= 1;
+            at += 2;
+            if depth == 0 {
+                return at;
+            }
+        } else {
+            at += 1;
+        }
+    }
+    bytes.len()
+}
+
+/// Where the string literal whose text starts at `start` closes: its next quote that isn't doubled (or, with
+/// `escapes`, after a backslash).
+fn literal_end(bytes: &[u8], start: usize, escapes: bool) -> usize {
+    let mut at = start;
+    while at < bytes.len() {
+        match bytes[at] {
+            b'\\' if escapes => at += 2,
+            b'\'' if bytes.get(at + 1) == Some(&b'\'') => at += 2,
+            b'\'' => return at,
+            _ => at += 1,
+        }
+    }
+    bytes.len()
 }
 
 fn word_byte(byte: u8) -> bool {
@@ -130,10 +193,10 @@ fn word_byte(byte: u8) -> bool {
 
 /// The last part of the qualified name at `tokens[at]` (`billing . cents` is `cents`), if one is there.
 fn qualified_last<'a>(tokens: &[Token<'a>], mut at: usize) -> Option<&'a str> {
-    let Some(Token::Word(mut last)) = tokens.get(at).copied() else {
+    let Some(Token::Word(mut last, _)) = tokens.get(at).copied() else {
         return None;
     };
-    while let (Some(Token::Dot), Some(Token::Word(part))) = (tokens.get(at + 1), tokens.get(at + 2)) {
+    while let (Some(Token::Dot), Some(Token::Word(part, _))) = (tokens.get(at + 1), tokens.get(at + 2)) {
         last = part;
         at += 2;
     }
@@ -195,6 +258,7 @@ pub fn unknown(schema: &Schema, dialect: Dialect, declared: &Declarations) -> Ve
     if postgres {
         known.extend(POSTGRES_EXTENSION_TYPES.iter().map(|name| (*name).to_owned()));
         known.extend(schema.tables.iter().map(|table| last(&table.name)));
+        known.extend(declared.relations.iter().cloned());
     }
     known.extend(schema.enums.iter().map(|item| last(&item.name)));
     known.extend(declared.types.iter().cloned());
@@ -332,7 +396,10 @@ mod tests {
                 "001.sql".to_owned(),
                 "CREATE TABLE orders (id int AUTO_INCREMENT PRIMARY KEY, notes text);".to_owned(),
             ),
-            ("002.sql".to_owned(), "\n\nALTER TABLE orders MODIFY notes varchr(20);".to_owned()),
+            (
+                "002.sql".to_owned(),
+                "\n\nALTER TABLE orders\n  MODIFY id int,\n  MODIFY notes varchr(20);".to_owned(),
+            ),
         ];
         let schema = read(&mysql, Dialect::Mysql, &Rules::default());
         let found = unknown(&schema, Dialect::Mysql, &Declarations::default());
@@ -341,7 +408,34 @@ mod tests {
                 .iter()
                 .map(|u| (u.source.as_str(), u.line, u.type_name.as_str()))
                 .collect::<Vec<_>>(),
-            [("002.sql", 3, "varchr")]
+            [("002.sql", 5, "varchr")]
         );
+    }
+
+    #[test]
+    fn string_literals_and_nested_comments_neither_declare_nor_hide_declarations() {
+        // A literal's comment marker ends with it; a commented-out declaration, nested comments included, declares nothing.
+        let sql = "CREATE TABLE notes (a text DEFAULT '/*', b text DEFAULT '--', c text DEFAULT E'it\\'s /*');\n\
+                   CREATE DOMAIN email AS text;\n\
+                   /* outer /* inner */ CREATE DOMAIN varchr AS text; */\n\
+                   INSERT INTO logs VALUES ('CREATE EXTENSION imaginary');\n\
+                   DO $$ BEGIN EXECUTE 'CREATE TYPE dynamic AS ENUM (''a'')'; END $$;\n\
+                   CREATE TABLE people (e email, f varchr(20), g dynamic);";
+        assert_eq!(unknown_in(sql, Dialect::Postgres), [("people.f".to_owned(), "varchr".to_owned())]);
+    }
+
+    #[test]
+    fn a_table_left_out_is_still_a_row_type() {
+        let sql = "CREATE UNLOGGED TABLE cache_row (id int); CREATE TABLE events (id bigint, snapshot cache_row);";
+        let rules = Rules::default().excluding(|table| table == "cache_row");
+        let schema = read(&[("schema.sql".to_owned(), sql.to_owned())], Dialect::Postgres, &rules);
+        assert!(schema.table("cache_row").is_none());
+        assert_eq!(unknown(&schema, Dialect::Postgres, &declarations([sql])), Vec::new());
+    }
+
+    #[test]
+    fn postgis_types_are_known() {
+        let sql = "CREATE EXTENSION postgis; CREATE TABLE t (a geometry_dump, b geography, c valid_detail);";
+        assert_eq!(unknown_in(sql, Dialect::Postgres), Vec::<(String, String)>::new());
     }
 }

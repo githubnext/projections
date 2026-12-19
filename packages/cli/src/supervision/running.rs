@@ -104,7 +104,7 @@ pub(crate) fn reclaim(directory: &Path) -> Result<()> {
             let recorded = Some(fs::read_to_string(&path)?.trim().to_owned()).filter(|recorded| whole && !recorded.is_empty());
             match (started(pid), recorded) {
                 // Its leader, started when the record says: the group a run left.
-                (Some(now), Some(then)) if now == then => drain_group(pid).with_context(|| {
+                (Some(now), Some(then)) if now == then => stop(pid).with_context(|| {
                     format!(
                         "Cannot stop process group {pid}, which an interrupted run left running in the workspace {}",
                         workspace(directory)
@@ -138,6 +138,32 @@ pub(crate) fn reclaim(directory: &Path) -> Result<()> {
 #[cfg(not(unix))]
 pub(crate) fn reclaim(_directory: &std::path::Path) -> anyhow::Result<()> {
     Ok(())
+}
+
+/// Stops the group `pid`. One whose members have all exited, left unreaped by a parent that never reaps (a container's
+/// first process, say), is stopped: nothing in it runs.
+#[cfg(unix)]
+fn stop(pid: u32) -> Result<()> {
+    drain_group(pid).or_else(|error| if exited(pid) { Ok(()) } else { Err(error) })
+}
+
+/// Whether every process in the group `pid` has exited and only awaits reaping.
+#[cfg(target_os = "linux")]
+fn exited(pid: u32) -> bool {
+    let Ok(entries) = fs::read_dir("/proc") else { return false };
+    entries.flatten().all(|entry| {
+        let Ok(stat) = fs::read_to_string(entry.path().join("stat")) else {
+            return true;
+        };
+        // After the command: the state, the parent and the group.
+        let fields: Vec<&str> = stat[stat.rfind(')').map_or(0, |end| end + 1)..].split_whitespace().collect();
+        fields.get(2) != Some(&pid.to_string().as_str()) || fields.first() == Some(&"Z")
+    })
+}
+
+#[cfg(all(unix, not(target_os = "linux")))]
+fn exited(_pid: u32) -> bool {
+    false
 }
 
 /// The workspace whose slot holds the records in `directory`.
@@ -244,5 +270,26 @@ mod tests {
         assert!(other.try_wait().unwrap().is_none());
         other.kill().unwrap();
         other.wait().unwrap();
+    }
+
+    /// Linux keeps an exited group's leader, and so its group, until its parent reaps it: here, never.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_group_left_unreaped_is_stopped() {
+        use std::os::unix::process::CommandExt;
+        let mut exited = Command::new("true").process_group(0).spawn().unwrap();
+        let pid = exited.id();
+        let slot = tempfile::tempdir().unwrap();
+        let directory = slot.path().join("running");
+        fs::create_dir_all(&directory).unwrap();
+        let start = Instant::now();
+        while fs::read_to_string(format!("/proc/{pid}/stat")).is_ok_and(|stat| !stat.contains(") Z ")) {
+            assert!(start.elapsed() < Duration::from_secs(10), "it never exited");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        fs::write(directory.join(pid.to_string()), started(pid).unwrap()).unwrap();
+        reclaim(&directory).unwrap();
+        assert_eq!(fs::read_dir(&directory).unwrap().count(), 0);
+        exited.wait().unwrap();
     }
 }

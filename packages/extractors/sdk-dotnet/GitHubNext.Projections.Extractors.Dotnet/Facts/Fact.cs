@@ -96,6 +96,18 @@ internal abstract class Fact
         }
     }
 
+    /// <summary>
+    /// <paramref name="value"/>, the field <paramref name="field"/>, a JSON object, has each of <paramref name="names"/>,
+    /// when it is there.
+    /// </summary>
+    protected static void CheckRequired(string field, JsonObject? value, params string[] names)
+    {
+        if (value is not null && names.FirstOrDefault(name => !value.ContainsKey(name)) is { } missing)
+        {
+            throw new ArgumentException($"its {field} must have {missing}");
+        }
+    }
+
     /// <summary><paramref name="value"/>, the field <paramref name="field"/>, is one of <paramref name="values"/>, when it is there.</summary>
     protected static void CheckEnum(string field, string? value, params string[] values)
     {

@@ -28,7 +28,8 @@ around one flat array of facts:
   "factsVersion": 0,
   "gatherer": {"name": "dotnet-helper", "version": "0.8.0"},
   "facts": [
-    {"kind": "efcore.entity", "id": "entity:Billing.Invoice", "clrType": "Billing.Invoice", "table": "invoices"},
+    {"kind": "efcore.table", "id": "table:[null,\"invoices\"]", "name": "invoices"},
+    {"kind": "efcore.entity", "id": "entity:Billing.Invoice", "clrType": "Billing.Invoice", "name": "Billing.Invoice", "tables": ["table:[null,\"invoices\"]"]},
     {"kind": "source.location", "of": "entity:Billing.Invoice", "path": "src/Billing/Invoice.cs", "line": 12}
   ]
 }

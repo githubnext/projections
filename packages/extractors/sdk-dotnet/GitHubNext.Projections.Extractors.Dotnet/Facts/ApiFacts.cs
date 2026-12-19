@@ -99,6 +99,7 @@ internal sealed class ApiSymbol : Fact
         CheckMinLength("name", Name, 1);
         CheckMinLength("parent", Parent, 1);
         CheckMinLength("signature", Signature, 1);
+        CheckRequired("contract", Contract, "declaration", "term", "visibility");
     }
 }
 

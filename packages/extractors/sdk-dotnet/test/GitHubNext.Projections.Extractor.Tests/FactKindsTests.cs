@@ -129,6 +129,10 @@ public class FactKindsTests
         {"kind": "di.type", "id": "A:A.T", "label": "A.T", "name": "T", "assembly": "A", "openGeneric": false, "baseTypes": [],
          "interfaces": [], "attributes": [{"type": "A:A.X", "arguments": [], "named": {"Name": null}}]}
         """, "Fact 0, a di.type, isn't one: its attributes[0].named[Name] is null, which its schema doesn't allow")]
+    [InlineData("""
+        {"kind": "api.symbol", "id": "api:A:T:A.T", "symbol": "type", "name": "T", "parent": "api:A", "signature": "public class A.T",
+         "contract": {"declaration": "class", "term": "A.T"}}
+        """, "Fact 0, a api.symbol, isn't one: its contract must have visibility")]
     public void AKindsConstraintsAreCheckedThroughEveryRecordListAndMapItHolds(string fact, string message)
     {
         var kinds = DiFacts.Kinds.With(EfCoreFacts.Kinds).With(ApiFacts.Kinds);

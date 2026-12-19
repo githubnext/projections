@@ -87,6 +87,12 @@ const member = (value, field) =>
 const presence = (type, expression, path, indent) =>
   type.nullable || type.kind === 'json' ? [] : [`${indent}CheckPresent(${pathLiteral(path)}, ${expression});`]
 
+/** The check that the JSON object `expression` has each field `schema` requires, when it requires any. */
+const requiredChecks = (schema, expression, path, indent) =>
+  schema.required?.length
+    ? [`${indent}CheckRequired(${pathLiteral(path)}, ${expression}, ${schema.required.map(name => JSON.stringify(name)).join(', ')});`]
+    : []
+
 /**
  * The checks of the value `expression` (C#), of the model's `type` and the schema `node`, at the field path `path`: a
  * line per constraint on it beyond its type and, through a record's fields, a list's items and a map's values, each one
@@ -102,7 +108,10 @@ function valueChecks(type, node, document, context, expression, path, indent, de
   // A named enum is a string, checked as one; a named record's checks are its fields'.
   const named = type.kind === 'named' ? types.get(type.name) : undefined
   const record = named?.kind === 'enum' ? undefined : named
-  if (type.kind === 'json' || type.kind === 'opaque' || (type.kind === 'map' && type.values.kind === 'json')) return []
+  // A record the model keeps as JSON (a domain schema's, which the drawn item's data holds as it is) is checked only for
+  // the fields its schema requires; anything else JSON is unchecked.
+  if (type.kind === 'opaque') return requiredChecks(schema, expression, path, indent)
+  if (type.kind === 'json' || (type.kind === 'map' && type.values.kind === 'json')) return []
   const lines = record
     ? []
     : checks
@@ -224,6 +233,11 @@ function kindDeclaration(kind, type, schema, schemaAt, types) {
 /** An extractor's file: the records its kinds hold, its kinds' classes, and the kinds its reader types. */
 function libraryFile(library, kinds, schemas, model, schemaAt) {
   const {holder, description, with: shared} = libraries[library]
+  for (const kind of kinds) {
+    const named = schemas(kind)?.properties?.kind?.const
+    if (named !== kind)
+      throw new Error(`The schema of ${kind} names its kind ${JSON.stringify(named)}; the reader and the helper would write ${kind}`)
+  }
   const declared = kinds.map(kind => ({
     kind,
     ...kindDeclaration(kind, model.types.get(kindClass(kind)), schemas(kind), schemaAt, model.types),

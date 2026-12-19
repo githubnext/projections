@@ -215,3 +215,42 @@ test('a comment straight after an identifier is no evidence, and a qualified nam
     [],
   )
 })
+
+test('project items are read in any attribute order and quotes, and an expression body ends past its block lambda', () => {
+  const included = run({
+    [`${sdk}/cmd/shop/Shop.Program.csproj`]:
+      '<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup>\n    <ProjectReference Include=\'../../GitHubNext.Projections.Extractors.Shop/GitHubNext.Projections.Extractors.Shop.csproj\' />\n    <Compile Link="Helpers.cs" Include=\'../shared/Helpers.cs\' />\n  </ItemGroup>\n</Project>\n',
+    [`${sdk}/cmd/shared/Helpers.cs`]: 'internal static class Helpers { }\n',
+  })
+  assert.ok(included.some(problem => problem.includes('cmd/shared/Helpers.cs is compiled into the entry')))
+  const lambda = run({
+    [`${tests}/ExtendTests.cs`]:
+      'using GitHubNext.Projections.Extractors.Shop;\n\nnamespace Shop.Tests;\n\npublic class T\n{\n    [Fact]\n    public void A() => Run(() => { var model = 1; Assert.Equal(0, Shop.Defaults); });\n\n    private static void Run(Action run) => run();\n}\n',
+  })
+  assert.deepEqual(lambda, [])
+})
+
+test('an alias of the library or of its composition type names the composition', () => {
+  const aliased = using =>
+    `${using}\n\nnamespace Shop.Tests;\n\npublic class T\n{\n    [Fact]\n    public void A() => Assert.Equal(0, USE);\n}\n`
+  assert.deepEqual(
+    run({
+      [`${tests}/ExtendTests.cs`]: aliased('using Library = GitHubNext.Projections.Extractors.Shop;').replace(
+        'USE',
+        'Library.Shop.Defaults',
+      ),
+    }),
+    [],
+  )
+  assert.deepEqual(
+    run({
+      [`${tests}/ExtendTests.cs`]: aliased('using Built = GitHubNext.Projections.Extractors.Shop.Shop;').replace('USE', 'Built.Defaults'),
+    }),
+    [],
+  )
+  assert.ok(
+    run({[`${tests}/ExtendTests.cs`]: aliased('using Library = Other.Namespace;').replace('USE', 'Library.Shop.Defaults')}).some(problem =>
+      problem.includes('has no test case that uses'),
+    ),
+  )
+})

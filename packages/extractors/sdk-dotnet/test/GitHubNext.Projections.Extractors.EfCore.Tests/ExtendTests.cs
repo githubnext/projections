@@ -22,7 +22,7 @@ public class ExtendTests
             {
                 var finding = context.Graph.Draw(new Entity
                 {
-                    Id = conventions.Id($"no-primary-key:{table.Name}"),
+                    Id = conventions.Id($"no-primary-key:{table.Id}"),
                     Kind = "finding",
                     Label = $"{table.Name} has no primary key",
                 });
@@ -36,6 +36,15 @@ public class ExtendTests
             () => EfCoreSchema.Draw(unkeyed),
             () => EfCoreSchema.Draw(unkeyed, stages));
 
-        Assert.Equal(["conventions:no-primary-key:customers", "flags:conventions:no-primary-key:customers->table:[null,\"customers\"]"], composition.Added);
+        Assert.Equal(
+            ["conventions:no-primary-key:table:[null,\"customers\"]", "flags:conventions:no-primary-key:table:[null,\"customers\"]->table:[null,\"customers\"]"],
+            composition.Added);
+
+        // Two tables of one name in two schemas are two findings.
+        var archived = new SchemaModel
+        {
+            Tables = [new("table:[\"archive\",\"orders\"]", "orders", "archive"), new("table:[\"sales\",\"orders\"]", "orders", "sales")],
+        };
+        Assert.Equal(2, EfCoreSchema.Draw(archived, stages).Entities.Count(entity => entity.Kind == "finding"));
     }
 }

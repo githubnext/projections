@@ -4,13 +4,14 @@
 import {reachable} from '../bodies.mjs'
 import {
   compiledSources,
+  csharpAliases,
   csharpCode,
   csharpMethods,
   csharpNamespace,
   csharpShadows,
   csharpUsings,
   isTest,
-  memberUse,
+  qualifiedUse,
   projectIn,
   projectItems,
   projectOf,
@@ -111,15 +112,21 @@ export const csharp = {
     const live = reachable(methods, tests, csharpShadows)
     const [type, member] = composition.replace(/\(\)$/u, '').split('.').slice(-2)
     const usings = csharpUsings(code)
+    const aliases = csharpAliases(code)
     const uses = libraries.some(library => {
       const space = rootNamespace(repo, library)
       if (!space || !member) return false
       const imported = usings.includes(space) || within(csharpNamespace(code) ?? '', space)
-      const pattern = memberUse(type, member, space)
-      return live.some(({body}) => {
-        const found = pattern.exec(body)
-        return found && (imported || found[0].replaceAll(/\s/gu, '').startsWith(`${space}.`))
-      })
+      // What names the composition's type: itself (imported), qualified by its namespace, or by an alias of either.
+      const names = [
+        ...(imported ? [type] : []),
+        `${space}.${type}`,
+        ...[...aliases].flatMap(([alias, target]) => {
+          if (target === space) return [`${alias}.${type}`]
+          return target === `${space}.${type}` ? [alias] : []
+        }),
+      ]
+      return live.some(({body}) => names.some(name => qualifiedUse(name, member).test(body)))
     })
     return {test: tests.length > 0, uses}
   },

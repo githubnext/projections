@@ -45,7 +45,7 @@ var keyed = new Stage<SchemaContext>("tables-have-primary-keys", context =>
     {
         var finding = context.Graph.Draw(new Entity
         {
-            Id = conventions.Id($"no-primary-key:{table.Name}"),
+            Id = conventions.Id($"no-primary-key:{table.Id}"),
             Kind = "finding",
             Label = $"{table.Name} has no primary key",
         });

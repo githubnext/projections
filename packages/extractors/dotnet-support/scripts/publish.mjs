@@ -200,6 +200,8 @@ export function publishPrograms({
     log(
       `\n${'*'.repeat(78)}\nWARNING: ${message}\nOmitting them: efcore-schema will report that this distribution was built without them.\n${'*'.repeat(78)}\n`,
     )
+    // An earlier publish's programs would otherwise be embedded as if they were this checkout's.
+    rmSync(programsDirectory, {recursive: true, force: true})
     return null
   }
   const staging = mkdtempSync(path.join(tmpdir(), 'projections-dotnet-programs-'))

@@ -81,6 +81,10 @@ export function csharpCode(source) {
   return code
 }
 
+/** Each alias `code`'s `using` directives declare (`using Library = A.B;`), by its name: what it stands for. */
+export const csharpAliases = code =>
+  new Map([...code.matchAll(/^\s*(?:global\s+)?using\s+(\w+)\s*=\s*([\w.]+)\s*;/gmu)].map(([, alias, target]) => [alias, target]))
+
 /** The namespaces `code`'s `using` directives import, a `using static`'s type included, aliases' targets too. */
 export const csharpUsings = code =>
   [...code.matchAll(/^\s*(?:global\s+)?using\s+(?:static\s+)?(?:\w+\s*=\s*)?([\w.]+)\s*;/gmu)].map(([, name]) => name)
@@ -93,9 +97,10 @@ export const within = (name, space) => name === space || name.startsWith(`${spac
 
 /** An MSBuild project file's `Include`s of items of `type` (`ProjectReference`, `PackageReference`), as written. */
 export const projectItems = (project, type) =>
-  [...project.replaceAll(/<!--[\s\S]*?-->/gu, '').matchAll(new RegExp(`<${type}\\s+Include\\s*=\\s*"([^"]+)"`, 'gu'))].map(
-    ([, include]) => include,
-  )
+  [...project.replaceAll(/<!--[\s\S]*?-->/gu, '').matchAll(new RegExp(`<${type}\\b([^>]*)>`, 'gu'))]
+    .map(([, attributes]) => /\bInclude\s*=\s*(?:"([^"]*)"|'([^']*)')/u.exec(attributes))
+    .filter(Boolean)
+    .map(([, double, single]) => double ?? single)
 
 /** An MSBuild property's value in a project file, if it sets it. */
 export const projectProperty = (project, name) =>
@@ -166,11 +171,20 @@ export function rootNamespace(repo, library) {
 
 const keywords = new Set(['if', 'for', 'foreach', 'while', 'switch', 'using', 'lock', 'return', 'catch', 'nameof', 'typeof', 'new', 'when'])
 
+/** The index past the `;` that ends an expression body starting at `from`, brackets (a block lambda's) skipped. */
+function expressionEnd(code, from) {
+  for (let at = from; at < code.length; at++) {
+    if ('([{'.includes(code[at])) at = closing(code, at) - 1
+    else if (code[at] === ';') return at + 1
+  }
+  return code.length
+}
+
 /** The index past the body of a method whose signature continues at `from`: a block, or an expression body's `;`. */
 function methodEnd(code, from) {
   for (let at = from; at < code.length; at++) {
     if (code[at] === '{') return [at, closing(code, at)]
-    if (code.startsWith('=>', at)) return [at, until(code, ';', at, 1)]
+    if (code.startsWith('=>', at)) return [at, expressionEnd(code, at)]
     if ('(['.includes(code[at])) at = closing(code, at) - 1
     if (code[at] === ';') return [at, at]
   }
@@ -196,8 +210,8 @@ export const isTest = attributes =>
 /** Whether a method declares `name` itself, as a local or a parameter, so a use of it there isn't the outer one. */
 export const csharpShadows = (text, name) => new RegExp(`(?:\\bvar|[\\w>\\]?])\\s+${escape(name)}\\s*(?:[=;,)]|\\bin\\b)`, 'u').test(text)
 
-/** A use of the member `member` of `type` in `body`: `Type.Member`, qualified by `namespace` or not. */
-export const memberUse = (type, member, space) =>
-  new RegExp(`(?<![\\w.])(?:${escape(space)}\\s*\\.\\s*)?${escape(type)}\\s*\\.\\s*${escape(member)}(?!\\w)`, 'u')
+/** A use of `member` through `name` (`Shop`, `A.B.Shop` or an alias), with any spacing around each dot. */
+export const qualifiedUse = (name, member) =>
+  new RegExp(`(?<![\\w.])${[...name.split('.'), member].map(escape).join('\\s*\\.\\s*')}(?!\\w)`, 'u')
 
 export {bare}

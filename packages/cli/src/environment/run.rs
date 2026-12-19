@@ -91,6 +91,15 @@ impl Records {
         if marked { self.save(&records) } else { Ok(()) }
     }
 
+    /// Forgets every recorded run, so each step is due again: what they prepared was removed.
+    pub fn forget(&self) -> Result<()> {
+        if self.file().exists() {
+            self.save(&json!({"steps": {}}))
+        } else {
+            Ok(())
+        }
+    }
+
     fn save(&self, records: &Value) -> Result<()> {
         crate::cache::private_directory(&self.directory)?;
         let staged = self.directory.join(".prepare.json.staging");

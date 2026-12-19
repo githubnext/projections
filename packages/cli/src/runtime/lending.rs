@@ -9,7 +9,8 @@
 //!
 //! The packages are the working tree's own, not copies. No step the runner manages (a prepare step, an install, a
 //! workspace's checkout, copying build outputs) runs while they're lent: nothing is lent where the copy already has a
-//! `node_modules` (one a commit's own install put there, which wins), only inside the copy's own directories and only
+//! `node_modules` (one a commit's own install put there, which wins; a leased workspace keeps another run's only when
+//! it was installed from the same lockfile, [`retained`]), only inside the copy's own directories and only
 //! from a `node_modules` inside the repository; and a leased workspace, which keeps ignored files between runs and
 //! may later install a commit's own packages, never keeps one. The directories lent are recorded, removed when the run
 //! ends ([`Lent`]'s drop) only once established as the ones lending made and reached through real directories, never
@@ -325,6 +326,7 @@ fn link_entry(target: &Path, link: &Path) -> std::io::Result<()> {
 mod cleanup;
 mod lockfile;
 mod predict;
+pub(super) mod retained;
 
 use cleanup::Made;
 pub(crate) use cleanup::reclaim;

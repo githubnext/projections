@@ -74,6 +74,28 @@ impl Install {
             .join("; ")
     }
 
+    /// What a workspace records of these installs once they succeed ([`super::lending::retained`]): each step's
+    /// directory, with the lockfile and the blob `examined` holds of it.
+    pub(super) fn recorded(&self, examined: &Revision) -> Vec<super::lending::retained::Install> {
+        self.environment
+            .prepare
+            .iter()
+            .zip(&self.lockfiles)
+            .filter_map(|(step, lockfile)| {
+                let (_, blob) = examined.entries.get(lockfile)?;
+                Some(super::lending::retained::Install {
+                    directory: if step.directory == "." {
+                        String::new()
+                    } else {
+                        step.directory.clone()
+                    },
+                    lockfile: lockfile.clone(),
+                    blob: blob.clone()?,
+                })
+            })
+            .collect()
+    }
+
     /// The first package manager a step runs that isn't on `path` (the search path installs run with): what is
     /// missing and how to get it, said the same way wherever it is missing.
     /// Only a step that will run needs its package manager: the first due one (whose last run in `records` isn't

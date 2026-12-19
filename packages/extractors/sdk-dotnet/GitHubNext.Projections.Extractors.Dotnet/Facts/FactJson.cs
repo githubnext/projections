@@ -1,8 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
+using GitHubNext.Projections.Extractor;
 
-namespace GitHubNext.Projections.Extractor;
+namespace GitHubNext.Projections.Extractors.Dotnet;
 
 /// <summary>
 /// How facts are read: a field set to null fails unless its schema allows null, which a typed class can't say once

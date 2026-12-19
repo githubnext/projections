@@ -1,9 +1,16 @@
-// The .NET SDK's facts types (docs/contracts/facts.md): the envelope, `FactsDocument`, whose facts stay JSON objects,
-// and, per library, a class for each kind it reads, deriving from the hand-written `Fact`, with the kinds a reader
-// types (`SharedFacts.Kinds`). A kind whose schema says it is experimental is `[Experimental]`, so code that reads it
-// says so. Written as `dotnet format` writes it, which CI's .NET job holds it to.
+// The .NET extractors' facts types (docs/contracts/facts.md), their private format, `internal` source the extractors
+// compile in: the envelope, `FactsDocument`, whose facts stay JSON objects, and, per extractor, a class for each kind
+// it reads, deriving from the hand-written `Fact`, with the kinds a reader types (`SharedFacts.Kinds`). Written as
+// `dotnet format` writes it, which CI's .NET job holds it to.
 import {capitalized, pascal} from '../contract.mjs'
-import {declarations, generatedFile, namespace, property, root, summary} from './csharp-types.mjs'
+import {declarations, generatedFile, property, summary} from './csharp-types.mjs'
+import {dotnetFactsDirectory, dotnetFactsSchemas} from '../selection.mjs'
+
+/** The namespace of the .NET extractors' shared internal source, which the facts types are part of. */
+const namespace = 'GitHubNext.Projections.Extractors.Dotnet'
+
+/** What the facts types are generated from, in their header. */
+const from = `${dotnetFactsSchemas}/`
 
 /** Words a kind's namespace is written with in C#, where capitalizing it isn't how .NET writes it. */
 const spelled = new Map([['efcore', 'EfCore']])
@@ -15,12 +22,9 @@ export const kindClass = kind =>
     .map(word => spelled.get(word) ?? capitalized(word))
     .join('')
 
-/** The diagnostic code an experimental kind's `[Experimental]` reports. */
-const EXPERIMENTAL = 'PROJECTIONS0001'
-
 /** Each library's classes: its directory, namespace and the class holding its kinds. */
 const libraries = {
-  shared: {directory: root, namespace, holder: 'SharedFacts', description: 'The fact kinds every library reads.'},
+  shared: {directory: dotnetFactsDirectory, namespace, holder: 'SharedFacts', description: 'The fact kinds every extractor reads.'},
 }
 
 /** The checks a field's schema asks for beyond its type, by keyword: `Fact`'s helper and the value it takes. */
@@ -62,18 +66,9 @@ function checkLines(schema, schemaAt) {
 /** A kind's class: its fields beside `kind` and `id`, which `Fact` holds with the fields this release doesn't know. */
 function kindDeclaration(kind, type, schema, schemaAt) {
   const name = kindClass(kind)
-  const experimental = schema.stability === 'experimental'
   const lines = [
-    ...summary(
-      `${type.description ?? `A \`${kind}\` fact.`}${experimental ? ' Experimental: it may change or go in any release.' : ''}`,
-      '',
-    ),
-    ...(experimental
-      ? [
-          `[Experimental(${JSON.stringify(EXPERIMENTAL)}, UrlFormat = "https://github.com/githubnext/projections/blob/main/docs/contracts/facts.md#experimental-kinds")]`,
-        ]
-      : []),
-    `public sealed class ${name} : Fact`,
+    ...summary(type.description ?? `A \`${kind}\` fact.`, ''),
+    `internal sealed class ${name} : Fact`,
     '{',
     ...summary(`The kind, \`${kind}\`.`, '    '),
     `    public const string KindName = ${JSON.stringify(kind)};`,
@@ -112,35 +107,36 @@ function kindDeclaration(kind, type, schema, schemaAt) {
     )
   }
   lines.push('}')
-  return {lines, experimental, requiresId: type.fields.some(field => field.name === 'id' && field.required)}
+  return {lines, requiresId: type.fields.some(field => field.name === 'id' && field.required)}
 }
 
 /** A library's file: its kinds' classes, and the kinds its reader types. */
 function libraryFile(library, kinds, schemas, model, schemaAt) {
   const {namespace: space, holder, description} = libraries[library]
   const declared = kinds.map(kind => ({kind, ...kindDeclaration(kind, model.types.get(kindClass(kind)), schemas(kind), schemaAt)}))
-  const anyExperimental = declared.some(({experimental}) => experimental)
   const registered = declared.map(
     ({kind, requiresId}) => `.With<${kindClass(kind)}>(${kindClass(kind)}.KindName, requiresId: ${requiresId})`,
   )
-  return generatedFile(space, [
-    ...declared.flatMap(({lines}) => [...lines, '']),
-    ...summary(description, ''),
-    `public static class ${holder}`,
-    '{',
-    ...summary('The kinds a reader types; it reads every other kind as an `UnknownFact`.', '    '),
-    ...(anyExperimental ? [`#pragma warning disable ${EXPERIMENTAL} // The registry names experimental kinds too.`] : []),
-    `    public static FactKinds Kinds { get; } = FactKinds.Empty`,
-    ...registered.map((line, index) => `        ${line}${index === registered.length - 1 ? ';' : ''}`),
-    ...(anyExperimental ? [`#pragma warning restore ${EXPERIMENTAL}`] : []),
-    '}',
-  ])
+  return generatedFile(
+    space,
+    [
+      ...declared.flatMap(({lines}) => [...lines, '']),
+      ...summary(description, ''),
+      `internal static class ${holder}`,
+      '{',
+      ...summary('The kinds a reader types; it reads every other kind as an `UnknownFact`.', '    '),
+      `    public static FactKinds Kinds { get; } = FactKinds.Empty`,
+      ...registered.map((line, index) => `        ${line}${index === registered.length - 1 ? ';' : ''}`),
+      '}',
+    ],
+    from,
+  )
 }
 
-/** The envelope's file, and each library's. */
+/** The envelope's file, and each extractor's. */
 export function csharpFacts(envelope, kindsModel, factKinds, schemaOf, schemaAt) {
   return {
-    [`${root}/Facts.cs`]: generatedFile(namespace, declarations(envelope, '')),
+    [`${dotnetFactsDirectory}/FactsDocument.cs`]: generatedFile(namespace, declarations(envelope, '', 'internal'), from),
     ...Object.fromEntries(
       Object.entries(factKinds).map(([library, kinds]) => [
         `${libraries[library].directory}/${libraries[library].holder}.cs`,

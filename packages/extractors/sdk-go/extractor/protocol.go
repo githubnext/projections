@@ -56,6 +56,11 @@ type Repository struct {
 	// Scope is the enforced scope, repository-relative (the definition's own, resolved from its project): files outside it
 	// are not listed and reads fail.
 	Scope []string `json:"scope,omitempty"`
+	// DeclaredScope is the scope as the definition declares it (or its built-in's inputs imply it), repository-relative,
+	// with its globs as written rather than resolved against this revision: `scope` names only the paths a glob matches
+	// here. Present only when it holds a glob; otherwise it is `scope`. The SDKs check a subject anchor against both, so
+	// one a glob declares is absent at a revision without it rather than outside the scope.
+	DeclaredScope []string `json:"declaredScope,omitempty"`
 	// BuildOutputs is files under `root` that the definition's `execution.buildOutputs` matched, repository-relative:
 	// build output the revision doesn't track (Git may ignore them), which the extractor lists and reads with the
 	// revision's own files. Absent when the definition declares none.

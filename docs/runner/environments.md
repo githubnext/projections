@@ -194,6 +194,19 @@ workspace. If Git stops mid-switch because of a timeout or cancellation,
 Projections clears any `index.lock` left behind. If a later run still finds a
 stale lock, it deletes it and adds a note to the comparison's limitations.
 
+A run's extractor can outlive it: on Unix, killing `projections` with `SIGKILL`
+releases its slot's lock but not the extractor's process group. So a run records
+the extractor's group in its slot while it runs, with when its leader started
+and in which boot, and the next run to take the slot, or
+`projections workspace clean`, stops it if it's still running before it changes
+the slot. Prepare steps and Git aren't recorded. If Projections can't confirm a
+recorded group is the one that run started (its leader has exited, for example),
+or the run was killed while starting its extractor, it stops nothing: the run
+fails, saying which record to remove once you've checked nothing that run
+started is still running, and `workspace clean` keeps the slot and says why.
+Records from before the machine restarted are dropped. On Windows, the extractor
+ends with `projections` itself.
+
 ### Which projections run prepare steps
 
 A projection runs the environment's prepare steps only when it reads another
@@ -258,14 +271,25 @@ steps a revision doesn't declare); a custom extractor that declares
 Each install is a prepare step (`node-install`, or `node-install-<directory>`
 for a nested lockfile) recorded in the workspace like a declared one, so it runs
 again only when its lockfile changes, appears in
-`provenance.execution.prepared`, and is named in a limitation. Installs use the
-package manager's own cache in your home directory, and also receive the
-registry, cache and certificate settings `NPM_CONFIG_REGISTRY`,
-`NPM_CONFIG_USERCONFIG`, `NPM_CONFIG_CACHE` (and their lowercase forms),
-`YARN_REGISTRY`, `YARN_NPM_REGISTRY_SERVER`, `YARN_CACHE_FOLDER`, `PNPM_HOME`,
-`BUN_INSTALL`, `BUN_INSTALL_CACHE_DIR`, `COREPACK_HOME` and
-`NODE_EXTRA_CA_CERTS`, so repeated installs are cheap. They time out after
-fifteen minutes. The package manager must be on `PATH`.
+`provenance.execution.prepared`, and is named in a limitation. A persistent
+workspace also records the lockfile its latest install used, until any other
+prepare step runs there. When a later run there borrows your installation
+instead, it keeps the `node_modules` in an install's own directory only if that
+lockfile is the same in the commit and your working tree (and says so in a
+limitation). It removes any other `node_modules` where the extractor's imports
+would resolve (another commit's, a workspace package's, one no install explains)
+before lending yours, without following links, so the extractor loads the
+packages its provenance names. From a `node_modules` the commit tracks files in,
+it removes only what earlier runs left beside them, and lends nothing into it.
+Everything prepared in that workspace is then due again: the next commit that
+needs its own packages installs them. Installs use the package manager's own
+cache in your home directory, and also receive the registry, cache and
+certificate settings `NPM_CONFIG_REGISTRY`, `NPM_CONFIG_USERCONFIG`,
+`NPM_CONFIG_CACHE` (and their lowercase forms), `YARN_REGISTRY`,
+`YARN_NPM_REGISTRY_SERVER`, `YARN_CACHE_FOLDER`, `PNPM_HOME`, `BUN_INSTALL`,
+`BUN_INSTALL_CACHE_DIR`, `COREPACK_HOME` and `NODE_EXTRA_CA_CERTS`, so repeated
+installs are cheap. They time out after fifteen minutes. The package manager
+must be on `PATH`.
 
 If an install fails (the package manager is missing, the registry is
 unreachable, the lockfile is out of date), the extraction still runs: it borrows

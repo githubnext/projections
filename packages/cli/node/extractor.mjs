@@ -124,6 +124,317 @@ function described(value) {
   const made = value.constructor
   return made === Object || !made ? 'an object' : article(made.name)
 }
+// src/extractor/scope-glob-token.ts
+/** Thrown for a glob the runner's matcher doesn't compile, which then matches nothing. */
+var Unparsed = class extends Error {}
+/** `items`' last, which the parser always has: a glob it can't read otherwise doesn't compile. */
+function last(items) {
+  const item = items.at(-1)
+  if (item === void 0) throw new Unparsed()
+  return item
+}
+// src/extractor/scope-glob-parts.ts
+/** Sets `range`'s end to `end`, which mustn't come before its start. */
+function extend(range, end) {
+  range[1] = end
+  if ((end.codePointAt(0) ?? 0) < (range[0].codePointAt(0) ?? 0)) throw new Unparsed()
+}
+/** The class after a `[`, read with the parser's `bump` and `peek`. */
+function characterClass(bump, peek) {
+  const ranges = []
+  let negated = false
+  if (peek() === '!' || peek() === '^') {
+    bump()
+    negated = true
+  }
+  let first = true
+  let inRange = false
+  for (;;) {
+    const character = bump()
+    if (character === void 0) throw new Unparsed()
+    if (character === ']') {
+      if (!first) break
+      ranges.push([']', ']'])
+    } else if (character === '-') {
+      if (first) ranges.push(['-', '-'])
+      else if (inRange) {
+        extend(last(ranges), '-')
+        inRange = false
+      } else inRange = true
+    } else {
+      if (inRange) extend(last(ranges), character)
+      else ranges.push([character, character])
+      inRange = false
+    }
+    first = false
+  }
+  if (inRange) ranges.push(['-', '-'])
+  return {
+    kind: 'class',
+    negated,
+    ranges,
+  }
+}
+/** The tokens of a star the parser just read: `*`, or `**`, a recursive one where it stands for whole folders. */
+function star(parser) {
+  const before = parser.previous()
+  const push = token => parser.branch().push(token)
+  const pair = () => {
+    push({kind: 'zeroOrMore'})
+    push({kind: 'zeroOrMore'})
+  }
+  if (parser.peek() !== '*') {
+    push({kind: 'zeroOrMore'})
+    return
+  }
+  parser.bump()
+  if (parser.branch().length === 0) {
+    if (parser.peek() !== void 0 && parser.peek() !== '/') pair()
+    else {
+      push({kind: 'recursivePrefix'})
+      parser.bump()
+    }
+    return
+  }
+  if (before !== '/' && (parser.depth() <= 1 || (before !== ',' && before !== '{'))) {
+    pair()
+    return
+  }
+  let suffix
+  const next = parser.peek()
+  if (next === void 0) {
+    parser.bump()
+    suffix = true
+  } else if ((next === ',' || next === '}') && parser.depth() >= 2) suffix = true
+  else if (next === '/') {
+    parser.bump()
+    suffix = false
+  } else {
+    pair()
+    return
+  }
+  const popped = parser.branch().pop()
+  if (popped === void 0) throw new Unparsed()
+  if (popped.kind === 'recursivePrefix' || popped.kind === 'recursiveSuffix') push(popped)
+  else push({kind: suffix ? 'recursiveSuffix' : 'recursiveZeroOrMore'})
+}
+// src/extractor/scope-glob-parse.ts
+/** `glob`'s tokens, as globset parses them. */
+function parse(glob) {
+  const characters = Array.from(glob)
+  let index = 0
+  let previous
+  let current
+  const branches = [[]]
+  const alternates = []
+  const bump = () => {
+    previous = current
+    current = characters[index++]
+    return current
+  }
+  const peek = () => characters[index]
+  const branch = () => last(branches)
+  const push = token => branch().push(token)
+  const parser = {
+    bump,
+    peek,
+    previous: () => previous,
+    branch,
+    depth: () => branches.length,
+  }
+  for (let character = bump(); character !== void 0; character = bump())
+    if (character === '?') push({kind: 'any'})
+    else if (character === '*') star(parser)
+    else if (character === '[') push(characterClass(bump, peek))
+    else if (character === '{') {
+      alternates.push(branches.length)
+      branches.push([])
+    } else if (character === '}') {
+      const start = alternates.pop()
+      if (start === void 0) throw new Unparsed()
+      push({
+        kind: 'alternates',
+        branches: branches.splice(start),
+      })
+    } else if (character === ',' && alternates.length > 0) branches.push([])
+    else if (character === '\\') {
+      const escaped = bump()
+      if (escaped === void 0) throw new Unparsed()
+      push({
+        kind: 'literal',
+        character: escaped,
+      })
+    } else
+      push({
+        kind: 'literal',
+        character,
+      })
+  if (branches.length > 1) throw new Unparsed()
+  return last(branches)
+}
+// src/extractor/constants.ts
+/** Token estimates' costs are thousandths of a token, and their ranges per mille of the estimate. */
+const MILLI_PER_TOKEN = 1e3
+/**
+ * A UTF-16 surrogate that isn't half of a pair: in a `u` pattern a pair is one character outside this range. JSON writes
+ * one as an escape the runner's reader refuses.
+ */
+const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
+/** What a failure's summary calls a failed child process: Projections names a program only from its own tool runner. */
+const A_COMMAND = 'A command'
+/** A signal's name as Node gives it (`SIGTERM`), which a failure's summary may say. */
+const SIGNAL_NAME = /^SIG[A-Z0-9]{1,16}$/u
+/** An error's type as a failure's summary may say it (`TypeError`): a name, never text. */
+const TYPE_NAME = /^[A-Za-z_$][\w$]{0,63}$/u
+/** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
+const MAX_SUMMARY_CHARS = 1e3
+/**
+ * Unicode's White_Space characters, where a summary may be cut: what ends a URL in running text for the runner's
+ * credential redaction (Rust's `char::is_whitespace`). JavaScript's `\s` also takes U+FEFF, which can be inside a URL's
+ * password.
+ */
+const WHITE_SPACE = /\p{White_Space}/u
+// src/extractor/scope-glob-nfa.ts
+/** The byte `/`. */
+const SEPARATOR = '/'.charCodeAt(0)
+const ACCEPT = 0
+const isSeparator = byte => byte === SEPARATOR
+const notSeparator = byte => byte !== SEPARATOR
+const anyByte = () => true
+/**
+ * The bytes a class holds, as globset writes it in a byte regular expression: each member's UTF-8 bytes, and a range
+ * from the last byte of its start to the first of its end, with the bytes around those as members of their own.
+ */
+function classBytes(ranges) {
+  const held = Array.from({length: 256}, () => false)
+  for (const [from, to] of ranges) {
+    const start = [...Buffer.from(from)]
+    const end = [...Buffer.from(to)]
+    if (from === to) {
+      for (const byte of start) held[byte] = true
+      continue
+    }
+    for (const byte of [...start.slice(0, -1), ...end.slice(1)]) held[byte] = true
+    for (let byte = start.at(-1) ?? 0; byte <= (end[0] ?? -1); byte++) held[byte] = true
+  }
+  return held
+}
+/** Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out. */
+function empty(tokens) {
+  return tokens.every(token => token.kind === 'alternates' && token.branches.every(empty))
+}
+/** The states of a glob's automaton, with [`ACCEPT`] the state past its end. */
+var Automaton = class {
+  states = [{next: []}]
+  add(state) {
+    this.states.push(state)
+    return this.states.length - 1
+  }
+  byte(test, next) {
+    return this.add({
+      test,
+      next: [next],
+    })
+  }
+  either(next) {
+    return this.add({next})
+  }
+  /** Any number of bytes `test` accepts, then `next`. */
+  repeated(test, next) {
+    const loop = this.either([])
+    const body = this.byte(test, loop)
+    this.states[loop] = {next: [body, next]}
+    return loop
+  }
+  /** `tokens`, then `next`. */
+  sequence(tokens, next) {
+    return tokens.reduceRight((after, token) => this.token(token, after), next)
+  }
+  token(token, next) {
+    if (token.kind === 'literal')
+      return [...Buffer.from(token.character)].reduceRight((after, value) => this.byte(byte => byte === value, after), next)
+    if (token.kind === 'class') {
+      const held = classBytes(token.ranges)
+      return this.byte(byte => held[byte] !== token.negated, next)
+    }
+    if (token.kind === 'alternates') {
+      const branches = token.branches.filter(branch => !empty(branch))
+      return branches.length ? this.either(branches.map(branch => this.sequence(branch, next))) : next
+    }
+    if (token.kind === 'any') return this.byte(notSeparator, next)
+    if (token.kind === 'zeroOrMore') return this.repeated(notSeparator, next)
+    if (token.kind === 'recursiveSuffix') return this.byte(isSeparator, this.repeated(anyByte, next))
+    const slash = this.byte(isSeparator, next)
+    const across = this.repeated(anyByte, this.byte(isSeparator, next))
+    if (token.kind === 'recursivePrefix') return this.either([slash, next, across])
+    return this.either([slash, this.byte(isSeparator, across)])
+  }
+  /** `states` and every state they move to without consuming a byte. */
+  closure(states) {
+    const reached = /* @__PURE__ */ new Set()
+    const pending = [...states]
+    for (let state = pending.pop(); state !== void 0; state = pending.pop()) {
+      if (reached.has(state)) continue
+      reached.add(state)
+      if (!this.states[state]?.test) pending.push(...(this.states[state]?.next ?? []))
+    }
+    return reached
+  }
+  /** Whether `bytes` lead from `start` to [`ACCEPT`]. */
+  matches(start, bytes) {
+    let current = this.closure([start])
+    for (const byte of bytes) {
+      const next = []
+      for (const state of current) {
+        const {test, next: to} = this.states[state] ?? {next: []}
+        if (test?.(byte)) next.push(...to)
+      }
+      current = this.closure(next)
+      if (current.size === 0) return false
+    }
+    return current.has(ACCEPT)
+  }
+}
+/** `tokens` as a matcher of a path's bytes, as globset matches them. */
+function automaton(tokens) {
+  if (tokens.length === 1 && tokens[0]?.kind === 'recursivePrefix') return () => true
+  const states = new Automaton()
+  const start = states.sequence(tokens, ACCEPT)
+  return bytes => states.matches(start, bytes)
+}
+// src/extractor/scope-glob.ts
+/** The characters that make a scope's path a glob rather than a file or directory, as the runner reads them. */
+const GLOB_CHARACTERS = /[*?[{]/u
+/** `glob` as a matcher of a path, or `undefined` when the runner's matcher doesn't compile it. */
+function matcher(glob) {
+  let tokens
+  try {
+    tokens = parse(glob)
+  } catch (error) {
+    if (error instanceof Unparsed) return void 0
+    throw error
+  }
+  const matches = automaton(tokens)
+  return path => matches(Buffer.from(path))
+}
+/** Whether `path` is `entry` or inside it, both taken as the paths they name. */
+function inside(entry, path) {
+  return entry === '' || path === entry || path.startsWith(`${entry}/`)
+}
+/**
+ * Whether `path` (repository-relative) is within `scope` as the runner reads a declared one: it is, or is inside, one
+ * of its files or directories, or it or a directory holding it matches one of its globs.
+ */
+function withinDeclared(scope, path) {
+  return scope.some(entry => {
+    if (inside(entry, path)) return true
+    const matches = GLOB_CHARACTERS.test(entry) ? matcher(entry) : void 0
+    if (!matches) return false
+    if (matches(path)) return true
+    for (let at = path.indexOf('/'); at >= 0; at = path.indexOf('/', at + 1)) if (matches(path.slice(0, at))) return true
+    return false
+  })
+}
 // src/extractor/subject.ts
 /** Whether `value` is an array of strings, as `missingInputs` is: anything else is left for the runner to report. */
 function isStrings(value) {
@@ -162,21 +473,22 @@ function anchorName(anchor, {glob = false} = {}) {
   return name
 }
 /**
- * Fails when the anchor `name` of the project `project` is outside `scope`, when one is declared: an error, not
- * absence, since the revision's files there aren't listed. A pattern (`glob`) with a wildcard is matched within the
- * listed scope instead: the runner expands the scope's own globs against each revision, so one whose files the revision
- * lacks is no longer named, and the scope can't tell such a pattern from one outside it.
+ * Fails when the anchor `name` of the project `project` is outside the request's scope, when one is declared: an error,
+ * not absence, since the revision's files there aren't listed. The anchor is in it when `scope` or `declaredScope`
+ * holds it, the latter matched as the runner matches its globs, so an anchor a glob declares is absent at a revision
+ * that lacks it. A pattern (`glob`) with a wildcard is matched within the listed scope instead.
  */
-function requireInScope(name, project, scope, {glob = false} = {}) {
+function requireInScope(name, project, {scope, declaredScope}, {glob = false} = {}) {
   if (!name || !scope || (glob && /[*?]/u.test(name))) return
   const repositoryPath = project ? `${project}/${name}` : name
-  if (!scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`)))
-    throw new RangeError(
-      say('anchorOutsideScope', {
-        anchor: quoted(repositoryPath),
-        scope: scope.join(', '),
-      }),
-    )
+  if (scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`))) return
+  if (declaredScope && withinDeclared(declaredScope, repositoryPath)) return
+  throw new RangeError(
+    say('anchorOutsideScope', {
+      anchor: quoted(repositoryPath),
+      scope: (declaredScope ?? scope).join(', '),
+    }),
+  )
 }
 /** Records that the anchor `name` of the subject exists, or doesn't. */
 function recordAnchor(name, exists) {
@@ -223,31 +535,18 @@ function withSubject(document) {
   }
   return document
 }
-// src/extractor/constants.ts
-/** Token estimates' costs are thousandths of a token, and their ranges per mille of the estimate. */
-const MILLI_PER_TOKEN = 1e3
-/**
- * A UTF-16 surrogate that isn't half of a pair: in a `u` pattern a pair is one character outside this range. JSON writes
- * one as an escape the runner's reader refuses.
- */
-const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
-/** What a failure's summary calls a failed child process: Projections names a program only from its own tool runner. */
-const A_COMMAND = 'A command'
-/** A signal's name as Node gives it (`SIGTERM`), which a failure's summary may say. */
-const SIGNAL_NAME = /^SIG[A-Z0-9]{1,16}$/u
-/** An error's type as a failure's summary may say it (`TypeError`): a name, never text. */
-const TYPE_NAME = /^[A-Za-z_$][\w$]{0,63}$/u
-/** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
-const MAX_SUMMARY_CHARS = 1e3
-/**
- * Unicode's White_Space characters, where a summary may be cut: what ends a URL in running text for the runner's
- * credential redaction (Rust's `char::is_whitespace`). JavaScript's `\s` also takes U+FEFF, which can be inside a URL's
- * password.
- */
-const WHITE_SPACE = /\p{White_Space}/u
 // src/extractor/errors.ts
 /** Whether `thrown` is an error, made in this realm or another, such as a `node:vm` context's. */
 const isError = thrown => isNativeError(thrown) || thrown instanceof Error
+/** An error's message, when it's a string: one built by hand can hold anything, or a getter that throws. */
+function errorMessage(error) {
+  try {
+    const message = error.message
+    return typeof message === 'string' ? message : ''
+  } catch {
+    return ''
+  }
+}
 // src/extractor/child-process.ts
 /** What reading a property gives when its getter throws. */
 const UNREADABLE = Symbol('unreadable')
@@ -371,14 +670,44 @@ function typeOf(thrown) {
     return
   }
 }
+let summaries = 'sdk'
+/** Makes a failure report's summary share what `chosen` says ({@link Summaries}): call it before reading the request. */
+function setSummaries(chosen) {
+  if (!['sdk', 'messages'].includes(chosen)) throw new TypeError(`Summaries are 'sdk' or 'messages', not ${JSON.stringify(chosen)}`)
+  summaries = chosen
+}
+/**
+ * What a thrown value says, for `'messages'` summaries: an error's message, a string itself, a number or the like as
+ * written, anything else as JSON; nothing for a value that can't be read.
+ */
+function messageOf(thrown) {
+  try {
+    if (isError(thrown)) return errorMessage(thrown)
+    if (typeof thrown === 'string') return thrown
+    if (typeof thrown === 'number' || typeof thrown === 'boolean' || typeof thrown === 'bigint') return `${thrown}`
+    if (typeof thrown === 'symbol' || typeof thrown === 'function') return String(thrown)
+    const text = JSON.stringify(thrown)
+    return typeof text === 'string' ? text : ''
+  } catch {
+    return ''
+  }
+}
+/** `message` without its cause's message when it repeats it, alone or after `: `: the chain says it next. */
+function ownWords(message, cause) {
+  const said = cause === void 0 || cause === null ? '' : messageOf(cause).trim()
+  if (!said) return message
+  if (message === said) return ''
+  return message.endsWith(`: ${said}`) ? message.slice(0, -`: ${said}`.length).trimEnd() : message
+}
 /**
  * A failure's summary, in the SDK's words alone: which stages failed (`stageWords`), outermost first, then how a failed
  * child process ended (`toolFailure`), else the error's type. Never a message: one could repeat what a tool was given or
  * wrote, or a secret, and the summary is shared beyond the run's log, which keeps the whole error and which the runner's
  * summary points to. Report a reason you want shared with `fail`.
  */
-function failureSummary(error) {
+function failureSummary(error, chosen = summaries) {
   const stages = []
+  const said = []
   let type
   let at = error
   const visited = /* @__PURE__ */ new Set()
@@ -387,10 +716,14 @@ function failureSummary(error) {
     const tool = toolFailure(at)
     if (tool !== void 0) return bounded([...stages, tool].join(': '))
     const stage = stageWords(at)
+    const cause = causeOf(at)
     if (stage === void 0) type ??= typeOf(at)
     else if (!stages.includes(stage)) stages.push(stage)
-    at = causeOf(at)
+    const words = stage ?? ownWords(messageOf(at).trim(), visited.has(cause) ? void 0 : cause)
+    if (words && !said.includes(words)) said.push(words)
+    at = cause
   }
+  if (chosen === 'messages') return said.length ? bounded(said.join(': ')) : say('extractorFailed')
   const failed = stages.pop() ?? say('extractorFailed')
   return bounded([...stages, type === void 0 ? failed : `${failed} with ${type}`].join(': '))
 }
@@ -2178,7 +2511,7 @@ var Request = class {
    */
   subjectExists(path) {
     const name = anchorName(path)
-    requireInScope(name, this.project, this.repository.scope)
+    requireInScope(name, this.project, this.repository)
     const files = this.#listing()
     const exists = !name || files.some(file => file === name || file.startsWith(`${name}/`))
     recordAnchor(name, exists)
@@ -2192,7 +2525,7 @@ var Request = class {
    */
   subjectMatches(pattern) {
     const name = anchorName(pattern, {glob: true})
-    requireInScope(name, this.project, this.repository.scope, {glob: true})
+    requireInScope(name, this.project, this.repository, {glob: true})
     const files = this.#listing()
     const expression = globExpression(name)
     const matches = files.some(file => expression.test(file))
@@ -2701,6 +3034,7 @@ export {
   relationshipId,
   request,
   result,
+  setSummaries,
   sha256,
   stageNames,
   warn,

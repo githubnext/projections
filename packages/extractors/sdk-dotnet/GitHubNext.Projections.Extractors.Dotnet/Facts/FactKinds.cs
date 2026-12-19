@@ -1,13 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace GitHubNext.Projections.Extractor;
+namespace GitHubNext.Projections.Extractors.Dotnet;
 
 /// <summary>
 /// The fact kinds a reader types, each as its class: a library's are its generated <c>Kinds</c> with the shared ones
 /// (<see cref="SharedFacts.Kinds"/>). Composing kinds returns a new set.
 /// </summary>
-public sealed class FactKinds
+internal sealed class FactKinds
 {
     private readonly Dictionary<string, Kind> _kinds;
 

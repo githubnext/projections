@@ -11,7 +11,7 @@ type Stage = pipeline::Stage<Plain<Vec<String>>>;
 /// How many characters of what a failed tool wrote a failures case's `quote` keeps.
 const QUOTED_CHARS: usize = 60;
 type Pipeline = pipeline::Pipeline<Plain<Vec<String>>>;
-use projections_extractor_sdk::{Context, Diagnostic, contract, fail, schema, serve, testing};
+use projections_extractor_sdk::{Context, Diagnostic, Summaries, contract, fail, schema, serve, serve_with, testing};
 use serde_json::{Map, Value, json};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -25,7 +25,11 @@ const CASE: &str = "PROJECTIONS_CONFORMANCE_CASE";
 fn main() -> ExitCode {
     if std::env::args().any(|argument| argument == "--failure") {
         let case: Value = serde_json::from_str(&std::env::var(CASE).unwrap_or_default()).unwrap_or_default();
-        return serve(Context::read("conformance"), |cx| failing(cx, &case));
+        let summaries = match case["summaries"].as_str() {
+            Some("messages") => Summaries::Messages,
+            _ => Summaries::Sdk,
+        };
+        return serve_with(summaries, Context::read("conformance"), |cx| failing(cx, &case));
     }
     if std::env::args().any(|argument| argument == "--extract") {
         let case: Value = serde_json::from_str(&std::env::var(CASE).unwrap_or_default()).unwrap_or_default();
@@ -48,7 +52,7 @@ fn answer(input: &str) -> Result<Value> {
     let given: Value = serde_json::from_str(input)?;
     let case = &given["case"];
     match given["family"].as_str().unwrap_or_default() {
-        "protocol" => protocol(case),
+        "protocol" | "scope-globs" => protocol(case),
         "round-trip" => round_trip(case),
         "failures" => failures(case),
         "composition" => composition(case),

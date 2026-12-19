@@ -40,12 +40,14 @@ summary is only words the SDK chose: for a failed tool, the program (named only
 by the SDK's own tool runner, else `A command`) and how it ended; which of the
 SDK's pipeline stages failed; otherwise that the extractor failed, with the
 error's type where the language has one. Never an error's message. An extractor
-that wants its own words in the summary reports its failure with `fail`, and a
-Rust extractor can opt into sharing its errors' messages
-(`Summaries::Messages`), taking on keeping tool output and secrets out of them.
-Every summary is followed by where the whole error is: in a pull request
-comment, a job summary or annotations, the run's log, linked; locally, the file
-the CLI wrote it to.
+that wants its own words in the summary reports its failure with `fail`, and any
+extractor can opt into sharing its errors' messages instead, through a public
+option in every SDK (Rust's `Summaries::Messages`, Go's `SummariesMessages`,
+.NET's `Summaries.Messages`, TypeScript's `setSummaries('messages')`, Python's
+`set_summaries("messages")`), taking on keeping tool output and secrets out of
+them; a failed tool still says only the SDK's words. Every summary is followed
+by where the whole error is: in a pull request comment, a job summary or
+annotations, the run's log, linked; locally, the file the CLI wrote it to.
 
 ## Why
 
@@ -68,9 +70,9 @@ whole error is, and `fail` shares a reason.
   `What the tool said is in the run's log (…).` when the extractor wrote to
   stderr. Locally, the CLI keeps the whole stderr reachable and names where.
 - Each SDK's guide shows `fail` as the way to share why an extractor failed.
-- The built-ins opt into sharing their messages, which are Projections' own;
-  turning their user-facing errors into `fail` summaries is gradual work per
-  built-in.
+- The built-ins (Rust, the Go helpers and the C# .NET built-ins) opt into
+  sharing their messages, which are Projections' own; turning their user-facing
+  errors into `fail` summaries is gradual work per built-in.
 
 ## Rejected alternatives
 

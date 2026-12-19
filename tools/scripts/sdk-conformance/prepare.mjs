@@ -94,7 +94,7 @@ function preparedFailures(testCase) {
 
 /** A case ready for a driver: with what its family needs on disk, and how to remove it. */
 export function prepared(family, testCase) {
-  if (family === 'protocol' && testCase.stdin?.repository) return preparedProtocol(testCase)
+  if ((family === 'protocol' || family === 'scope-globs') && testCase.stdin?.repository) return preparedProtocol(testCase)
   if (family === 'failures') return preparedFailures(testCase)
   return {testCase}
 }

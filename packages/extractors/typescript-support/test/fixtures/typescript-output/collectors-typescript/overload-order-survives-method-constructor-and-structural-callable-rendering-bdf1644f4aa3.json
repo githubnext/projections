@@ -237,7 +237,7 @@
                   "text": "{ (x: any): \"wide\"; (x: string): \"narrow\" }",
                   "union": [
                     {
-                      "text": "Callback"
+                      "text": "{ (x: any): \"wide\"; (x: string): \"narrow\" }"
                     }
                   ]
                 }
@@ -271,7 +271,7 @@
                   "text": "((x: any) => \"wide\") & ((x: string) => \"narrow\")",
                   "union": [
                     {
-                      "text": "Composite"
+                      "text": "((x: any) => \"wide\") & ((x: string) => \"narrow\")"
                     }
                   ]
                 }
@@ -809,7 +809,7 @@
                   "text": "{ (x: string): \"narrow\"; (x: any): \"wide\" }",
                   "union": [
                     {
-                      "text": "Callback"
+                      "text": "{ (x: string): \"narrow\"; (x: any): \"wide\" }"
                     }
                   ]
                 }
@@ -843,7 +843,7 @@
                   "text": "((x: string) => \"narrow\") & ((x: any) => \"wide\")",
                   "union": [
                     {
-                      "text": "Composite"
+                      "text": "((x: string) => \"narrow\") & ((x: any) => \"wide\")"
                     }
                   ]
                 }

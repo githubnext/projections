@@ -23,7 +23,7 @@
                   "text": "(name: string) => void",
                   "union": [
                     {
-                      "text": "Hook"
+                      "text": "(name: string) => void"
                     }
                   ]
                 }
@@ -57,7 +57,7 @@
                   "text": "{ afterResponse?: Array<Hook> | undefined; beforeRequest?: Array<Hook> | undefined }",
                   "union": [
                     {
-                      "text": "Hooks"
+                      "text": "{ afterResponse?: Array<Hook> | undefined; beforeRequest?: Array<Hook> | undefined }"
                     }
                   ]
                 }
@@ -152,7 +152,8 @@
                   "text": "Array<number>",
                   "union": [
                     {
-                      "text": "Array<number>"
+                      "text": "Array<number>",
+                      "array": "mutable"
                     }
                   ]
                 }
@@ -191,7 +192,8 @@
                           "text": "Array<string>",
                           "union": [
                             {
-                              "text": "Array<string>"
+                              "text": "Array<string>",
+                              "array": "mutable"
                             }
                           ]
                         },
@@ -204,7 +206,8 @@
                       "text": "Array<string>",
                       "union": [
                         {
-                          "text": "Array<string>"
+                          "text": "Array<string>",
+                          "array": "mutable"
                         }
                       ]
                     }
@@ -272,7 +275,7 @@
                   "text": "(name: string) => void",
                   "union": [
                     {
-                      "text": "Hook"
+                      "text": "(name: string) => void"
                     }
                   ]
                 }
@@ -306,7 +309,7 @@
                   "text": "{ afterResponse?: ReadonlyArray<Hook> | undefined; beforeRequest?: ReadonlyArray<Hook> | undefined }",
                   "union": [
                     {
-                      "text": "Hooks"
+                      "text": "{ afterResponse?: ReadonlyArray<Hook> | undefined; beforeRequest?: ReadonlyArray<Hook> | undefined }"
                     }
                   ]
                 }
@@ -401,7 +404,8 @@
                   "text": "ReadonlyArray<number>",
                   "union": [
                     {
-                      "text": "ReadonlyArray<number>"
+                      "text": "ReadonlyArray<number>",
+                      "array": "readonly"
                     }
                   ]
                 }
@@ -440,7 +444,8 @@
                           "text": "ReadonlyArray<string>",
                           "union": [
                             {
-                              "text": "ReadonlyArray<string>"
+                              "text": "ReadonlyArray<string>",
+                              "array": "readonly"
                             }
                           ]
                         },
@@ -453,7 +458,8 @@
                       "text": "ReadonlyArray<string>",
                       "union": [
                         {
-                          "text": "ReadonlyArray<string>"
+                          "text": "ReadonlyArray<string>",
+                          "array": "readonly"
                         }
                       ]
                     }
@@ -488,6 +494,114 @@
             "to": "ts-api:%40example%2Fapp:.:Options:instance:statusCodes"
           }
         ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:ReadonlyArray",
+            "kind": "type",
+            "label": "ReadonlyArray",
+            "data": {
+              "signature": "type ReadonlyArray<T> = { right: T }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "{ right: T }",
+                  "union": [
+                    {
+                      "text": "{ right: T }"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:take",
+            "kind": "export",
+            "label": "take",
+            "data": {
+              "signature": "take(items: ReadonlyArray<string>): void",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "items",
+                        "type": {
+                          "text": "ReadonlyArray<string>",
+                          "union": [
+                            {
+                              "text": "ReadonlyArray<string>"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "void",
+                      "union": [
+                        {
+                          "text": "void",
+                          "primitive": "void"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [],
         "metadata": {
           "ecosystem": "typescript",
           "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",

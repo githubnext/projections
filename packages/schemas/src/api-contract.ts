@@ -58,6 +58,12 @@ const apiType = {
             type: 'string',
             description: 'The primitive it is, or a literal of it widens to, such as `string` or `undefined`; absent for other types.',
           },
+          array: {
+            type: 'enum',
+            values: ['mutable', 'readonly'],
+            description:
+              "The language's own array it is, as the compiler recognizes it: `mutable` (TypeScript's `T[]`) or `readonly` (`readonly T[]`); absent for other types, including a type of the project's that has an array's name.",
+          },
         },
       },
       description: 'Each constituent of the type, a single one when it is no union; absent when the extractor resolves no unions.',

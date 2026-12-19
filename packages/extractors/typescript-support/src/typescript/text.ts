@@ -7,6 +7,7 @@ import {annotation, writtenOf} from './written.js'
 import {canonicalTypeText, enumValue, parameterName, propertyKey, textOrder, withoutOptionality} from './printing.js'
 import {enumsOf} from './enums.js'
 import {namedConstituents, parametersOf, withoutDefaults} from './aliases.js'
+import {ARRAY_NAMES, arrayKind} from './arrays.js'
 import type {UntypedModule} from './untyped.js'
 import {EXPANSION_BUDGET, MAX_TYPE_DEPTH} from '../constants.js'
 
@@ -339,12 +340,10 @@ export function typeText(
     if (value.flags & ts.TypeFlags.StringLiteral) return JSON.stringify((value as ts.StringLiteralType).value)
     if (value.flags & ts.TypeFlags.NumberLiteral) return String((value as ts.NumberLiteralType).value)
     if (checker.isTupleType(value)) return tuple(value, next)
-    if (checker.isArrayType(value)) {
-      const generic = value as ts.TypeReference
-      // `readonly T[]` is a `ReadonlyArray<T>`, which can't be written to: a different type from `Array<T>`.
-      const array = generic.target.symbol.name === 'ReadonlyArray' ? 'ReadonlyArray' : 'Array'
-      return `${array}<${checker
-        .getTypeArguments(generic)
+    const array = arrayKind(checker, value)
+    if (array) {
+      return `${ARRAY_NAMES[array]}<${checker
+        .getTypeArguments(value as ts.TypeReference)
         .map(item => type(item, next))
         .join(', ')}>`
     }

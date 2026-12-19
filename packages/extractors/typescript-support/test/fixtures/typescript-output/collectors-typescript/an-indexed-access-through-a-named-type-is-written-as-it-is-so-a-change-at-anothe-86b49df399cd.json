@@ -87,7 +87,8 @@
                       "text": "Array<T>",
                       "union": [
                         {
-                          "text": "Array<T>"
+                          "text": "Array<T>",
+                          "array": "mutable"
                         }
                       ]
                     }
@@ -147,7 +148,8 @@
                   "text": "Array<T>",
                   "union": [
                     {
-                      "text": "Array<T>"
+                      "text": "Array<T>",
+                      "array": "mutable"
                     }
                   ]
                 }
@@ -251,7 +253,8 @@
                       "text": "Array<string>",
                       "union": [
                         {
-                          "text": "Array<string>"
+                          "text": "Array<string>",
+                          "array": "mutable"
                         }
                       ]
                     }
@@ -928,7 +931,8 @@
                       "text": "Array<T>",
                       "union": [
                         {
-                          "text": "Array<T>"
+                          "text": "Array<T>",
+                          "array": "mutable"
                         }
                       ]
                     }
@@ -988,7 +992,8 @@
                   "text": "Array<T>",
                   "union": [
                     {
-                      "text": "Array<T>"
+                      "text": "Array<T>",
+                      "array": "mutable"
                     }
                   ]
                 }
@@ -1092,7 +1097,8 @@
                       "text": "Array<string>",
                       "union": [
                         {
-                          "text": "Array<string>"
+                          "text": "Array<string>",
+                          "array": "mutable"
                         }
                       ]
                     }

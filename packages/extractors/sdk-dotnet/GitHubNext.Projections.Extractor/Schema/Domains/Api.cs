@@ -246,6 +246,15 @@ public static class Api
         [JsonPropertyName("primitive")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Primitive { get; set; }
+
+        /// <summary>
+        /// The language's own array it is, as the compiler recognizes it: <c>mutable</c> (TypeScript's <c>T[]</c>) or
+        /// <c>readonly</c> (<c>readonly T[]</c>); absent for other types, including a type of the project's that has an
+        /// array's name.
+        /// </summary>
+        [JsonPropertyName("array")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Array { get; set; }
     }
 
     /// <summary>

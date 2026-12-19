@@ -29,6 +29,7 @@ One member of a union type.
 |---|---|---|---|
 | `text` | string | Yes | The constituent as the language writes it, such as `"low"`. |
 | `primitive` | string |  | The primitive it is, or a literal of it widens to, such as `string` or `undefined`; absent for other types. |
+| `array` | `"mutable"` or `"readonly"` |  | The language's own array it is, as the compiler recognizes it: `mutable` (TypeScript's `T[]`) or `readonly` (`readonly T[]`); absent for other types, including a type of the project's that has an array's name. |
 
 No other properties are allowed.
 

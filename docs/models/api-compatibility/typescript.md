@@ -27,21 +27,25 @@ Contract (`typescript`):
 | `native.nominalBrand`, `native.staticNominalBrand` | classes | It has private instance (static) members, so TypeScript compares it nominally |
 | `native.members` | namespaces of types | Its exported members' declaration text, so changing one is a contract change no rule explains (`unknown`) |
 
-Every type is shaped as `{text, union: [{text, primitive?}]}` — the checker's
-canonical text plus its union constituents (a single entry for non-unions), with
-literal constituents recording the primitive they widen to.
+Every type is shaped as `{text, union: [{text, primitive?, array?}]}` — the
+checker's canonical text plus its union constituents (a single entry for
+non-unions), with literal constituents recording the primitive they widen to,
+and the language's own arrays, as the checker recognizes them, recording whether
+they are `mutable` (`T[]`, written `Array<T>`) or `readonly` (`readonly T[]`,
+written `ReadonlyArray<T>`). A project's own type with an array's name records
+nothing. A type alias's constituent is the type it names, written out, so a
+change to it changes its constituent too.
 
 Assignability (`S ⊑ T`) holds when the texts match, `T` contains `any` or
 `unknown`, `S` is `never`, or every constituent of `S` either matches a
-constituent of `T`, is a literal of a primitive in `T`, or is an array
-(`Array<E>`) whose readonly array (`ReadonlyArray<E>`, which `readonly E[]` is
-written as) is in `T`. It fails **provably** when a constituent of `S` is a
-primitive or literal and every constituent of `T` is too, with none accepting
-it, or when a constituent of `S` is a readonly array and every constituent of
-`T` is a primitive, a literal or a mutable array, which has methods that write
-(`push`) a readonly array lacks. So a parameter may become readonly, but not
-stop being readonly, and a return type or a written property may not become
-readonly. Everything else stays undecided.
+constituent of `T`, is a literal of a primitive in `T`, or is a mutable array
+whose readonly array of the same elements is in `T`. It fails **provably** when
+a constituent of `S` is a primitive or literal and every constituent of `T` is
+too, with none accepting it, or when a constituent of `S` is a readonly array
+and every constituent of `T` is a primitive, a literal or a mutable array, which
+has methods that write (`push`) a readonly array lacks. So a parameter may
+become readonly, but not stop being readonly, and a return type or a written
+property may not become readonly. Everything else stays undecided.
 
 <!-- prettier-ignore -->
 | Rule | Change | Level |

@@ -1729,37 +1729,24 @@ functions:
   # TypeScript: assignability over the checker's types.
   typescriptConstituents:
     description: >-
-      `{t: text, p: primitive or null}` per union constituent; a type without constituents is
-      one opaque constituent.
+      `{t: text, p: primitive or null, a: array kind or null}` per union constituent; a type
+      without constituents is one opaque constituent.
     params: ['t']
     body: |-
-      t != null && size(t.?union.orValue([])) > 0 ? t.union.map(item, {'t': item.text, 'p': item.?primitive.orValue(null)})
-      : [{'t': textOf(t), 'p': null}]
+      t != null && size(t.?union.orValue([])) > 0 ? t.union.map(item, {'t': item.text,
+          'p': item.?primitive.orValue(null), 'a': item.?array.orValue(null)})
+      : [{'t': textOf(t), 'p': null, 'a': null}]
   typescriptAccepts:
     description: >-
       Whether a target constituent accepts the source constituent: the same text, a literal
       widening to its primitive, `undefined` to `void`, or an array to a readonly array of the
-      same elements (`Array<T>` to `ReadonlyArray<T>`).
+      same elements (`Array<T>` to `ReadonlyArray<T>`), as the extractor marks the language's
+      own arrays (`array`).
     params: ['targets', 'c']
     body: |-
       targets.exists(t, t.t == c.t || (c.p != null && t.p == t.t
           && c.p == t.t) || (c.t == 'undefined' && t.t == 'void')
-          || (typescriptArray(c.t) && t.t == 'Readonly' + c.t))
-  typescriptArray:
-    description: A mutable array type as the extractor writes one, `Array<T>`.
-    params: ['text']
-    body: "text.startsWith('Array<') && text.endsWith('>') && typescriptOneType(text)"
-  typescriptReadonlyArray:
-    description: A readonly array type as the extractor writes one, `ReadonlyArray<T>`.
-    params: ['text']
-    body: "text.startsWith('ReadonlyArray<') && text.endsWith('>') && typescriptOneType(text)"
-  typescriptOneType:
-    description: >-
-      Whether a constituent's text can only be one generic type: an intersection
-      (`Array<A> & B<C>`) or a conditional type starts and ends the same way, so text holding
-      either decides nothing.
-    params: ['text']
-    body: "!text.contains(' & ') && !text.contains(' extends ')"
+          || (c.a == 'mutable' && t.a == 'readonly' && t.t == 'Readonly' + c.t))
   typescriptRejected:
     description: >-
       The verdict from the source constituents no target accepts: only closed sets of
@@ -1770,7 +1757,7 @@ functions:
       cond({
         size(rejected) == 0: 'yes',
         rejected.exists(c, c.p != null) && targets.all(t, t.p != null): 'no',
-        rejected.exists(c, typescriptReadonlyArray(c.t)) && targets.all(t, t.p != null || typescriptArray(t.t)): 'no',
+        rejected.exists(c, c.a == 'readonly') && targets.all(t, t.p != null || t.a == 'mutable'): 'no',
       }, 'undecided')
   typescriptVerdict:
     params: ['sourceText', 'sources', 'targets']

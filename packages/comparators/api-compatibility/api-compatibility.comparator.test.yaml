@@ -199,7 +199,7 @@ cases:
     expect:
       metadata:
         compatibility:
-          counts: {breaking: 3, additive: 1, compatible: 0, unknown: 0}
+          counts: {breaking: 3, additive: 1, compatible: 0, unknown: 3}
       changes:
         - id: accept
           summary: 'Additive: Parameter `urls` now also accepts `ReadonlyArray<string>`.'
@@ -209,6 +209,16 @@ cases:
           summary: 'Breaking: Returns `ReadonlyArray<string>` instead of `Array<string>`.'
         - id: Options:statusCodes
           summary: 'Breaking: Its type changed from `Array<number>` to `ReadonlyArray<number>`; it is both read and written, so it must stay the same.'
+        # The alias's own type, written out: its arrays changed, which the rules can't decide.
+        - id: Hooks
+          summary: 'Unknown: Its type changed from `{ afterResponse?: Array<Hook> | undefined; beforeRequest?: Array<Hook> | undefined }` to `{ afterResponse?: ReadonlyArray<Hook> | undefined; beforeRequest?: ReadonlyArray<Hook> | undefined }`.'
+        # Not marked as the language's arrays (a project's own `ReadonlyArray`, a type without
+        # its constituents): nothing is decided from their names.
+        - id: own
+          summary: 'Unknown: Parameter `items` changed from `Array<string>` to `ReadonlyArray<string>`.'
+        - id: either
+          summary: 'Unknown: Parameter `items` changed from `ReadonlyArray<string>` to `Array<string> | ReadonlyArray<string>`.'
+    snapshot: snapshots/typescript-readonly-arrays.json
 
   - name: Rust parameter names
     # Rust has no named arguments: a rename alone is compatible, as in TypeScript and Go.

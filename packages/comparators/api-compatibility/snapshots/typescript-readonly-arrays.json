@@ -1,0 +1,217 @@
+{
+  "changes": [
+    {
+      "after": [
+        "Hooks"
+      ],
+      "before": [
+        "Hooks"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Hooks",
+      "status": "modified",
+      "summary": "Unknown: Its type changed from `{ afterResponse?: Array<Hook> | undefined; beforeRequest?: Array<Hook> | undefined }` to `{ afterResponse?: ReadonlyArray<Hook> | undefined; beforeRequest?: ReadonlyArray<Hook> | undefined }`."
+    },
+    {
+      "after": [
+        "Options:statusCodes"
+      ],
+      "before": [
+        "Options:statusCodes"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "Options",
+          "contains:Options>Options:statusCodes"
+        ],
+        "before": [
+          "Options",
+          "contains:Options>Options:statusCodes"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "Options:statusCodes",
+      "status": "modified",
+      "summary": "Breaking: Its type changed from `Array<number>` to `ReadonlyArray<number>`; it is both read and written, so it must stay the same."
+    },
+    {
+      "after": [
+        "accept"
+      ],
+      "before": [
+        "accept"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "accept",
+      "status": "modified",
+      "summary": "Additive: Parameter `urls` now also accepts `ReadonlyArray<string>`."
+    },
+    {
+      "after": [
+        "either"
+      ],
+      "before": [
+        "either"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "either",
+      "status": "modified",
+      "summary": "Unknown: Parameter `items` changed from `ReadonlyArray<string>` to `Array<string> | ReadonlyArray<string>`."
+    },
+    {
+      "after": [
+        "filter"
+      ],
+      "before": [
+        "filter"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "filter",
+      "status": "modified",
+      "summary": "Breaking: Parameter `urls` no longer accepts `ReadonlyArray<string>` (now `Array<string>`)."
+    },
+    {
+      "after": [
+        "list"
+      ],
+      "before": [
+        "list"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "list",
+      "status": "modified",
+      "summary": "Breaking: Returns `ReadonlyArray<string>` instead of `Array<string>`."
+    },
+    {
+      "after": [
+        "own"
+      ],
+      "before": [
+        "own"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "own",
+      "status": "modified",
+      "summary": "Unknown: Parameter `items` changed from `Array<string>` to `ReadonlyArray<string>`."
+    }
+  ],
+  "groups": [],
+  "metadata": {
+    "compatibility": {
+      "changes": {
+        "Hooks": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Its type changed from `{ afterResponse?: Array<Hook> | undefined; beforeRequest?: Array<Hook> | undefined }` to `{ afterResponse?: ReadonlyArray<Hook> | undefined; beforeRequest?: ReadonlyArray<Hook> | undefined }`",
+              "rule": "alias"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Its type changed from `{ afterResponse?: Array<Hook> | undefined; beforeRequest?: Array<Hook> | undefined }` to `{ afterResponse?: ReadonlyArray<Hook> | undefined; beforeRequest?: ReadonlyArray<Hook> | undefined }`"
+        },
+        "Options:statusCodes": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Its type changed from `Array<number>` to `ReadonlyArray<number>`; it is both read and written, so it must stay the same",
+              "rule": "property-type"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Its type changed from `Array<number>` to `ReadonlyArray<number>`; it is both read and written, so it must stay the same"
+        },
+        "accept": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Parameter `urls` now also accepts `ReadonlyArray<string>`",
+              "rule": "parameter-widened"
+            }
+          ],
+          "level": "additive",
+          "reason": "Parameter `urls` now also accepts `ReadonlyArray<string>`"
+        },
+        "either": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Parameter `items` changed from `ReadonlyArray<string>` to `Array<string> | ReadonlyArray<string>`",
+              "rule": "parameter-type"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Parameter `items` changed from `ReadonlyArray<string>` to `Array<string> | ReadonlyArray<string>`"
+        },
+        "filter": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Parameter `urls` no longer accepts `ReadonlyArray<string>` (now `Array<string>`)",
+              "rule": "parameter-narrowed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Parameter `urls` no longer accepts `ReadonlyArray<string>` (now `Array<string>`)"
+        },
+        "list": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Returns `ReadonlyArray<string>` instead of `Array<string>`",
+              "rule": "return-widened"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Returns `ReadonlyArray<string>` instead of `Array<string>`"
+        },
+        "own": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Parameter `items` changed from `Array<string>` to `ReadonlyArray<string>`",
+              "rule": "parameter-type"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Parameter `items` changed from `Array<string>` to `ReadonlyArray<string>`"
+        }
+      },
+      "counts": {
+        "additive": 1,
+        "breaking": 3,
+        "compatible": 0,
+        "unknown": 3
+      },
+      "ecosystem": "typescript",
+      "notices": [],
+      "rules": "TypeScript assignability over the checker's types",
+      "version": 0
+    }
+  },
+  "order": {
+    "reverse": "mirror"
+  },
+  "protocolVersion": 0,
+  "steps": [
+    {
+      "changes": [
+        "Hooks",
+        "Options:statusCodes",
+        "accept",
+        "either",
+        "filter",
+        "list",
+        "own"
+      ],
+      "kind": "restructure"
+    }
+  ]
+}

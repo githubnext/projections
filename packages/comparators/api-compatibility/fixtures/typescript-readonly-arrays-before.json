@@ -27,7 +27,8 @@
                     "text": "Array<string>",
                     "union": [
                       {
-                        "text": "Array<string>"
+                        "text": "Array<string>",
+                        "array": "mutable"
                       }
                     ]
                   }
@@ -68,7 +69,8 @@
                     "text": "ReadonlyArray<string>",
                     "union": [
                       {
-                        "text": "ReadonlyArray<string>"
+                        "text": "ReadonlyArray<string>",
+                        "array": "readonly"
                       }
                     ]
                   }
@@ -104,7 +106,8 @@
                 "text": "Array<string>",
                 "union": [
                   {
-                    "text": "Array<string>"
+                    "text": "Array<string>",
+                    "array": "mutable"
                   }
                 ]
               }
@@ -140,10 +143,111 @@
             "text": "Array<number>",
             "union": [
               {
-                "text": "Array<number>"
+                "text": "Array<number>",
+                "array": "mutable"
               }
             ]
           }
+        }
+      }
+    },
+    {
+      "id": "Hooks",
+      "kind": "type",
+      "label": "Hooks",
+      "data": {
+        "signature": "type Hooks = { afterResponse?: Array<Hook> | undefined; beforeRequest?: Array<Hook> | undefined }",
+        "contract": {
+          "declaration": "alias",
+          "term": "alias",
+          "visibility": "public",
+          "type": {
+            "text": "{ afterResponse?: Array<Hook> | undefined; beforeRequest?: Array<Hook> | undefined }",
+            "union": [
+              {
+                "text": "{ afterResponse?: Array<Hook> | undefined; beforeRequest?: Array<Hook> | undefined }"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "own",
+      "kind": "export",
+      "label": "own",
+      "data": {
+        "signature": "own(items: Array<string>): void",
+        "contract": {
+          "declaration": "function",
+          "term": "function",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "items",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "Array<string>",
+                    "union": [
+                      {
+                        "text": "Array<string>"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "void",
+                "union": [
+                  {
+                    "text": "void",
+                    "primitive": "void"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "either",
+      "kind": "export",
+      "label": "either",
+      "data": {
+        "signature": "either(items: ReadonlyArray<string>): void",
+        "contract": {
+          "declaration": "function",
+          "term": "function",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "items",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "ReadonlyArray<string>"
+                  }
+                }
+              ],
+              "returns": {
+                "text": "void",
+                "union": [
+                  {
+                    "text": "void",
+                    "primitive": "void"
+                  }
+                ]
+              }
+            }
+          ]
         }
       }
     }

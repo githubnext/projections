@@ -1,5 +1,6 @@
 import ts from 'typescript'
 import type {Json} from '../types.js'
+import {arrayKind, type ArrayKind} from './arrays.js'
 import {signatureDeclaration, typeText, type TypeText} from './text.js'
 import type {UntypedModule} from './untyped.js'
 import {annotation, unwrap} from './written.js'
@@ -53,6 +54,12 @@ function primitive(value: ts.Type): string | undefined {
 /** Types and signatures as the api/v0 contract facts compatibility compares. */
 export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
   const {type, returns} = text
+  /** One constituent: its text, the primitive it is or widens to, and the language's own array it is. */
+  const constituent = (value: ts.Type, expand?: ts.Symbol): {text: string; primitive?: string; array?: ArrayKind} => {
+    const kind = primitive(value)
+    const array = arrayKind(checker, value)
+    return {text: type(value, new Set(), expand), ...(kind ? {primitive: kind} : {}), ...(array ? {array} : {})}
+  }
   /** A type a declaration writes by reference (`ClientOptions['options']`), as its signature writes it, and its members. */
   const writtenFact = (node: ts.TypeNode): Json | undefined => {
     const written = text.written(node, new Set())
@@ -63,9 +70,7 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
       .map(member => {
         const reference = text.written(member, new Set())
         if (reference !== undefined) return {text: reference}
-        const value = checker.getTypeFromTypeNode(member)
-        const kind = primitive(value)
-        return {text: type(value), ...(kind ? {primitive: kind} : {})}
+        return constituent(checker.getTypeFromTypeNode(member))
       })
       .toSorted((a, b) => textOrder(a.text, b.text))
     return {text: written, union}
@@ -79,12 +84,9 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
     if (written !== undefined) return written
     // As signatures write them: an enum spelled by name is one constituent, so a member added to it changes it alone.
     const constituents = value.isUnion() ? text.constituents(value.types) : [value]
-    const union = constituents
-      .map(item => {
-        const kind = primitive(item)
-        return {text: type(item), ...(kind ? {primitive: kind} : {})}
-      })
-      .toSorted((a, b) => textOrder(a.text, b.text))
+    // A type alias's one constituent is the type it names, written out as its text is, not by the alias's name.
+    const alias = !value.isUnion() && expand !== undefined && (expand.flags & ts.SymbolFlags.TypeAlias) !== 0
+    const union = constituents.map(item => constituent(item, alias ? expand : undefined)).toSorted((a, b) => textOrder(a.text, b.text))
     return {text: type(value, new Set(), expand), union}
   }
   const textFact = (written: string): Json => ({text: written, union: [{text: written}]})

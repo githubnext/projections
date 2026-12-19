@@ -691,9 +691,36 @@ test('a readonly array is written as one, so making an array readonly or writabl
     declaration: 'property',
     term: 'property',
     visibility: 'public',
-    type: {text: 'ReadonlyArray<number>', union: [{text: 'ReadonlyArray<number>'}]},
+    type: {text: 'ReadonlyArray<number>', union: [{text: 'ReadonlyArray<number>', array: 'readonly'}]},
   })
   assert.deepEqual(modifiedLabels(await compareExtractions(before, after), after), new Set(['Hooks', 'send', 'statusCodes']))
+  // A project's own type named like one is no array: compatibility mustn't judge it as one.
+  const own = await collectTypeScript(
+    await fixture(
+      t,
+      {'index.ts': 'export type ReadonlyArray<T> = { right: T };\nexport function take(items: ReadonlyArray<string>): void {}'},
+      'typescript-public-api',
+    ),
+  )
+  assert.deepEqual(own.entities.find(node => node.label === 'take')?.data?.contract, {
+    declaration: 'function',
+    term: 'function',
+    visibility: 'public',
+    signatures: [
+      {
+        parameters: [
+          {
+            name: 'items',
+            optional: false,
+            variadic: false,
+            passing: 'value',
+            type: {text: 'ReadonlyArray<string>', union: [{text: 'ReadonlyArray<string>'}]},
+          },
+        ],
+        returns: {text: 'void', union: [{text: 'void', primitive: 'void'}]},
+      },
+    ],
+  })
 })
 test("another package's declared types are named, and unexported ones expand only while short", async t => {
   const options = '"GET" | "POST"; headers: Record<string, string>; timeout: number; retries: number; credentials: "omit" | "include"'

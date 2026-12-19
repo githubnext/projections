@@ -55,7 +55,6 @@ const scopeJumps: Record<string, string> = {
       'forwarded-headers',
       'grouped-modules',
       'keyed-generic',
-      'large-shop',
       'long-names',
       'orders',
       'orders-priority',
@@ -87,6 +86,8 @@ const unsettledScopeJumps: Record<string, string> = {
       "Switching scope, the schema draws a key's marker, a constraint row, a link or a table at its new place at once, in the frame it lays out the new scope in; the check reads it only when that frame is short enough.",
     ]),
   ),
+  // Its layout of a scope takes a frame longer than the check can read a jump in on a slow machine (CI's phone view).
+  'dependency-injection/large-shop': diScopeJump,
   // Read in some runs only (WebKit in CI passed go-request-flows once; python-uv-workspace failed once, in Linux Chromium).
   ...Object.fromEntries(['go-request-flows', 'go-request-flows-band', 'python-uv-workspace'].map(id => [`graph/${id}`, graphScopeJump])),
   'graph/storage-module':

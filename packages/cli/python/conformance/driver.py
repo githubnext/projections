@@ -81,10 +81,46 @@ def _tokens(case):
     return {"value": {"expected": expected, "pieces": _token_pieces(case["text"], case["estimator"])}}
 
 
-FAMILIES = {"protocol": _protocol, "round-trip": _round_trip, "contract": _contract, "tokens": _tokens}
+def _failures(case):
+    run = subprocess.run(
+        [sys.executable, __file__, "--failure"],
+        input=json.dumps(case["stdin"]).encode("utf-8"),
+        capture_output=True,
+        env={**os.environ, CASE: json.dumps(case), "PYTHONIOENCODING": "utf8"},
+        check=False,
+    )
+    return {"value": {"exit": run.returncode, "report": json.loads(run.stdout.decode("utf-8"))}}
+
+
+def _failing(case):
+    import projections
+
+    projections.request.root  # noqa: B018 - reading the request is the point
+    for warning in case.get("warnings", []):
+        projections.warn(warning)
+    if "fail" in case:
+        projections.fail(*case["fail"])
+    # Each message caused by the next, as Python chains exceptions.
+    error = None
+    for message in reversed(case["raise"]):
+        raised = RuntimeError(message)
+        raised.__cause__ = error
+        error = raised
+    raise error
+
+
+FAMILIES = {
+    "protocol": _protocol,
+    "round-trip": _round_trip,
+    "failures": _failures,
+    "contract": _contract,
+    "tokens": _tokens,
+}
 
 if __name__ == "__main__":
-    if "--extract" in sys.argv:
+    if "--failure" in sys.argv:
+        _failing(json.loads(os.environ[CASE]))
+    elif "--extract" in sys.argv:
         try:
             _extract(json.loads(os.environ[CASE]))
         except Exception as error:  # noqa: BLE001 - every error is the case's message

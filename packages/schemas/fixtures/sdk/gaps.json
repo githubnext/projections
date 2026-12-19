@@ -1,7 +1,7 @@
 {
   "version": 0,
   "description": "Per SDK, each conformance case it does not run (<family>/<case>) and why: a case about values its types rule out, or behaviour it does not implement yet. The runner (tools/scripts/sdk-conformance.mjs) fails a gap for a case that no longer exists. ceiling is how many there are: a gap can only be removed, lowering it.",
-  "ceiling": 65,
+  "ceiling": 58,
   "gaps": {
     "go": {
       "protocol/items-that-are-a-string": "Extraction.Entities is a slice",
@@ -66,15 +66,6 @@
       "failures/the-warnings-before-an-error": "The .NET SDK reports only Extractor.Fail; reporting every error is a later change",
       "failures/a-failure-the-extractor-said": "The .NET SDK reports only Extractor.Fail; reporting every error is a later change",
       "failures/a-failure-the-extractor-said-after-warnings": "The .NET SDK reports only Extractor.Fail; reporting every error is a later change"
-    },
-    "python": {
-      "failures/an-error": "The Python SDK reports only fail(); reporting every error is a later change",
-      "failures/an-error-and-its-cause": "The Python SDK reports only fail(); reporting every error is a later change",
-      "failures/an-error-in-three-layers": "The Python SDK reports only fail(); reporting every error is a later change",
-      "failures/an-error-that-says-nothing": "The Python SDK reports only fail(); reporting every error is a later change",
-      "failures/the-warnings-before-an-error": "The Python SDK reports only fail(); reporting every error is a later change",
-      "failures/a-failure-the-extractor-said": "The Python SDK reports only fail(); reporting every error is a later change",
-      "failures/a-failure-the-extractor-said-after-warnings": "The Python SDK reports only fail(); reporting every error is a later change"
     }
   }
 }

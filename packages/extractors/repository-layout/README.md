@@ -57,12 +57,12 @@ its `size` in bytes, whether it's a `symlink`, its `lines` and more `data` for
 its entity), the `entities`, `relationships` and `metadata` drawn, and the error
 the files `stopped` at, if any. `defaults()` is, in order:
 
-| Stage     | What it does                                                                                                                                              |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `options` | Lists the revision's files, then reads the definition's inputs and entity limit.                                                                          |
-| `files`   | Selects the files to map, in the revision's order, each with its size; they stop at a path that leaves the repository.                                    |
-| `lines`   | When `inputs.lines` asks, counts each file's lines, but a symlink's, up to the file that passes the entity limit; they stop at a file that can't be read. |
-| `tree`    | Draws the root, each directory some file is in and each file, inside its parent; fails past the entity limit, else where the files stopped.               |
+| Stage                    | What it does                                                                                                                                              |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repository-map/options` | Lists the revision's files, then reads the definition's inputs and entity limit.                                                                          |
+| `repository-map/files`   | Selects the files to map, in the revision's order, each with its size; they stop at a path that leaves the repository.                                    |
+| `repository-map/lines`   | When `inputs.lines` asks, counts each file's lines, but a symlink's, up to the file that passes the entity limit; they stop at a file that can't be read. |
+| `repository-map/tree`    | Draws the root, each directory some file is in and each file, inside its parent; fails past the entity limit, else where the files stopped.               |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

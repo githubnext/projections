@@ -79,7 +79,7 @@ fn a_composition_naming_a_missing_stage_fails_listing_its_stages() {
     let error = build(facts(json!([model("shop.Order", "orders")])), &pipeline).unwrap_err();
     assert_eq!(
         format!("{error:#}"),
-        "the pipeline was to run a stage after `views`, which it doesn't have; its stages are tables, constraints, relations, metadata"
+        "the pipeline was to run a stage after `views`, which it doesn't have; its stages are django-schema/tables, django-schema/constraints, django-schema/relations, django-schema/metadata"
     );
 }
 

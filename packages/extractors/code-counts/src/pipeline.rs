@@ -6,15 +6,15 @@ use crate::Statistics;
 use projections_extractor_sdk::pipeline;
 
 /// Reads the definition's inputs ([`Statistics::options`]).
-pub const STAGE_OPTIONS: &str = "options";
+pub const STAGE_OPTIONS: &str = "code-statistics/options";
 /// Selects the files to count, each with its language and whether it's a test ([`Statistics::files`]).
-pub const STAGE_FILES: &str = "files";
+pub const STAGE_FILES: &str = "code-statistics/files";
 /// Reads and counts each file, skipping those it can't ([`Statistics::counted`]).
-pub const STAGE_COUNTS: &str = "counts";
+pub const STAGE_COUNTS: &str = "code-statistics/counts";
 /// Adds each file's counts to its language's ([`Statistics::languages`]).
-pub const STAGE_LANGUAGES: &str = "languages";
+pub const STAGE_LANGUAGES: &str = "code-statistics/languages";
 /// Draws an entity for each language ([`Statistics::entities`]).
-pub const STAGE_ENTITIES: &str = "entities";
+pub const STAGE_ENTITIES: &str = "code-statistics/entities";
 
 /// The family of [`Statistics`] states, whatever context they borrow.
 pub enum StatisticsFamily {}

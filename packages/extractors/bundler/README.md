@@ -62,11 +62,11 @@ its path), the `lockfile` or `gemspec` read, the `gems` drawn, and the
 `entities`, `relationships` and `metadata`. `database.locked(id)` is the `Spec`
 and `Source` a locked gem's entity is drawn from. `defaults()` is, in order:
 
-| Stage   | What it does                                                                                                               |
-| ------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `files` | Chooses the subject: `inputs.lockfile`, the default lockfile, or the gemspec of a gem that tracks none (`inputs.gemspec`). |
-| `read`  | Reads the subject's lockfile or gemspec.                                                                                   |
-| `graph` | Draws the project, each gem and what depends on what.                                                                      |
+| Stage                        | What it does                                                                                                               |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `bundler-dependencies/files` | Chooses the subject: `inputs.lockfile`, the default lockfile, or the gemspec of a gem that tracks none (`inputs.gemspec`). |
+| `bundler-dependencies/read`  | Reads the subject's lockfile or gemspec.                                                                                   |
+| `bundler-dependencies/graph` | Draws the project, each gem and what depends on what.                                                                      |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

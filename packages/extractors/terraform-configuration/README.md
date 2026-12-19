@@ -56,11 +56,11 @@ A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the `.tf` `files`, the `secret` rule, the `configuration` read,
 and the `entities`, `relationships` and `metadata`. `defaults()` is, in order:
 
-| Stage           | What it does                                                                                                         |
-| --------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `files`         | Selects the `.tf` files `inputs.include` and `inputs.exclude` choose, never under `.terraform`.                      |
-| `configuration` | Reads them into modules and declarations, with the values of names that hold a secret (`Database::secret`) replaced. |
-| `graph`         | Draws each module and declaration, and the references between them.                                                  |
+| Stage                             | What it does                                                                                                         |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `terraform-modules/files`         | Selects the `.tf` files `inputs.include` and `inputs.exclude` choose, never under `.terraform`.                      |
+| `terraform-modules/configuration` | Reads them into modules and declarations, with the values of names that hold a secret (`Database::secret`) replaced. |
+| `terraform-modules/graph`         | Draws each module and declaration, and the references between them.                                                  |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

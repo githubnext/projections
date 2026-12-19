@@ -66,11 +66,11 @@ directory), the `skipped` manifests, the `locks`, the `project_ids` and
 `database.locked(id)` the `Lock` and `Locked` package a package's entity is.
 `defaults()` is, in order:
 
-| Stage       | What it does                                                                                                |
-| ----------- | ----------------------------------------------------------------------------------------------------------- |
-| `projects`  | Finds every `composer.json` under `inputs.root` that isn't excluded or installed, and reads it.             |
-| `lockfiles` | Reads the `composer.lock` beside each project.                                                              |
-| `graph`     | Resolves each requirement and draws the projects, the packages and what depends on what, with the metadata. |
+| Stage                             | What it does                                                                                                |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `composer-dependencies/projects`  | Finds every `composer.json` under `inputs.root` that isn't excluded or installed, and reads it.             |
+| `composer-dependencies/lockfiles` | Reads the `composer.lock` beside each project.                                                              |
+| `composer-dependencies/graph`     | Resolves each requirement and draws the projects, the packages and what depends on what, with the metadata. |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

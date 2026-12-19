@@ -9,15 +9,15 @@ use std::collections::BTreeSet;
 
 /// Keeps the `x-` extensions `inputs.extensions` names as attributes: sugar over [`Document::keep_extensions`], so it
 /// runs before the stages that read declarations.
-pub const STAGE_EXTENSIONS: &str = "extensions";
+pub const STAGE_EXTENSIONS: &str = "openapi-spec/extensions";
 /// Reads each operation and webhook, and the members it declares in place.
-pub const STAGE_OPERATIONS: &str = "operations";
+pub const STAGE_OPERATIONS: &str = "openapi-spec/operations";
 /// Reads each shared parameter, request body and response.
-pub const STAGE_SHARED: &str = "shared";
+pub const STAGE_SHARED: &str = "openapi-spec/shared";
 /// Reads each named schema, its properties and an enum's values.
-pub const STAGE_SCHEMAS: &str = "schemas";
+pub const STAGE_SCHEMAS: &str = "openapi-spec/schemas";
 /// Reads each security scheme.
-pub const STAGE_SECURITY: &str = "security";
+pub const STAGE_SECURITY: &str = "openapi-spec/security";
 
 /// One declaration of the API, an `api/v0` entity, and the object of the document it was read from, when it has one
 /// of its own: an operation, a parameter, a property's schema, a shared component or a security scheme. An extension

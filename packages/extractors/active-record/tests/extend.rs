@@ -152,7 +152,7 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("tables", [authors()])).unwrap_err().to_string();
     assert!(
-        error.contains("a stage after `tables`") && error.contains("files, schemas, entities"),
+        error.contains("a stage after `tables`") && error.contains("rails-schema/files, rails-schema/schemas, rails-schema/entities"),
         "{error}"
     );
 }
@@ -165,7 +165,10 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = extract(
         &cx,
         defaults()
-            .before("files", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "rails-schema/files",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("tables", [authors()]),
     )
     .unwrap_err()

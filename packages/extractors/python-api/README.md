@@ -74,11 +74,11 @@ files hold on Python 3.9 and 3.14 alike).
 
 `defaults()` runs these stages over an `Api`, in order:
 
-| Stage                         | What it does                                                                                                                                                                                                                      |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages` (`STAGE_PACKAGES`) | Reads `inputs.root`, `inputs.packages` and `pyproject.toml`, and finds the packages (`layout::locate`). A revision without the manifest, or without every package `inputs.packages` names, is absent, and later stages do nothing |
-| `modules` (`STAGE_MODULES`)   | Lists each package's modules (`modules::modules`) and reads their sources into `Api::modules`                                                                                                                                     |
-| `parse` (`STAGE_PARSE`)       | Has the helper parse the modules into the public declarations (`Api::entities`) and the `contains` relationships between them (`Api::relationships`); a module it can't parse fails, naming its line                              |
+| Stage                                           | What it does                                                                                                                                                                                                                      |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `python-public-api/packages` (`STAGE_PACKAGES`) | Reads `inputs.root`, `inputs.packages` and `pyproject.toml`, and finds the packages (`layout::locate`). A revision without the manifest, or without every package `inputs.packages` names, is absent, and later stages do nothing |
+| `python-public-api/modules` (`STAGE_MODULES`)   | Lists each package's modules (`modules::modules`) and reads their sources into `Api::modules`                                                                                                                                     |
+| `python-public-api/parse` (`STAGE_PARSE`)       | Has the helper parse the modules into the public declarations (`Api::entities`) and the `contains` relationships between them (`Api::relationships`); a module it can't parse fails, naming its line                              |
 
 `Pipeline` puts a stage of a team's own `before` or `after` a named one,
 `replace`s one or runs `without` one; a composition naming a stage it lacks, or

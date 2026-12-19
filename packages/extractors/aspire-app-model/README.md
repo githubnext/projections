@@ -32,7 +32,8 @@ There is no C# parser in the repository, and Roslyn would need the .NET SDK, so
 the extractor reads the subset of C# AppHosts are written in, tolerantly. The
 parts are the modules of its library, [`aspire`](../aspire/README.md) (under
 `aspire/src`), and `src/lib.rs` here is the descriptor and the library's default
-composition of stages (`hosts`, `evaluate`, `graph`):
+composition of stages (`aspire-app-model/hosts`, `aspire-app-model/evaluate`,
+`aspire-app-model/graph`):
 
 1. **`lexer`** splits the source into identifiers, strings, numbers and
    punctuation. Comments, preprocessor lines and file-based apps' `#:`

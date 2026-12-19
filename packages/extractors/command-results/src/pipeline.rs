@@ -6,11 +6,11 @@ use crate::Results;
 use projections_extractor_sdk::pipeline;
 
 /// Reads the commands the definition names ([`Results::commands`]).
-pub const STAGE_COMMANDS: &str = "commands";
+pub const STAGE_COMMANDS: &str = "command-output/commands";
 /// Runs each command in order, once trusted, capturing and checking its stdout ([`Results::captured`]).
-pub const STAGE_RUN: &str = "run";
+pub const STAGE_RUN: &str = "command-output/run";
 /// Draws an entity for each output ([`Results::entities`]).
-pub const STAGE_ENTITIES: &str = "entities";
+pub const STAGE_ENTITIES: &str = "command-output/entities";
 
 /// The family of [`Results`] states, whatever context they borrow.
 pub enum ResultsFamily {}

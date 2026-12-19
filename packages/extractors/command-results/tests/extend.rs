@@ -118,7 +118,8 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
             .unwrap_err()
             .to_string();
         assert!(
-            error.contains("a stage after `stamps`") && error.contains("commands, run, entities"),
+            error.contains("a stage after `stamps`")
+                && error.contains("command-output/commands, command-output/run, command-output/entities"),
             "{error}"
         );
     }

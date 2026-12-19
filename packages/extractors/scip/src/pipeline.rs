@@ -5,15 +5,15 @@ use crate::Database;
 use projections_extractor_sdk::pipeline;
 
 /// Reads the index `inputs.index` names, or runs `inputs.indexer` (with trust).
-pub const STAGE_INDEX: &str = "index";
+pub const STAGE_INDEX: &str = "scip-file-references/index";
 /// Keeps each document of a file the revision has, by its repository-relative path.
-pub const STAGE_DOCUMENTS: &str = "documents";
+pub const STAGE_DOCUMENTS: &str = "scip-file-references/documents";
 /// Finds the files that define each symbol.
-pub const STAGE_DEFINITIONS: &str = "definitions";
+pub const STAGE_DEFINITIONS: &str = "scip-file-references/definitions";
 /// Connects each file to the files whose definitions it refers to.
-pub const STAGE_REFERENCES: &str = "references";
+pub const STAGE_REFERENCES: &str = "scip-file-references/references";
 /// Draws the connected files and their references.
-pub const STAGE_GRAPH: &str = "graph";
+pub const STAGE_GRAPH: &str = "scip-file-references/graph";
 
 /// The family of [`Database`]s, whatever context they borrow.
 pub enum Databases {}

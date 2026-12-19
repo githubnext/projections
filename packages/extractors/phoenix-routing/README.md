@@ -71,11 +71,11 @@ context (`cx`), the `dsl`, each router file (`files`), the router modules they
 define with their files (`routers`), the `entities` and more `metadata`.
 `defaults()` is, in order:
 
-| Stage      | What it does                                                                                     |
-| ---------- | ------------------------------------------------------------------------------------------------ |
-| `files`    | Finds each router file (`inputs.router`, else every `lib/*_web/router.ex` outside test folders). |
-| `evaluate` | Evaluates the router modules each file defines with `Routing::dsl`.                              |
-| `entities` | Draws each router's routes, pipelines, live sessions and unresolved declarations.                |
+| Stage                     | What it does                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------ |
+| `phoenix-routes/files`    | Finds each router file (`inputs.router`, else every `lib/*_web/router.ex` outside test folders). |
+| `phoenix-routes/evaluate` | Evaluates the router modules each file defines with `Routing::dsl`.                              |
+| `phoenix-routes/entities` | Draws each router's routes, pipelines, live sessions and unresolved declarations.                |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

@@ -12,7 +12,7 @@ import (
 )
 
 // StageBoundaryReach is BoundaryReach's name. Put it after StageReach, which it reads the entry points' steps from.
-const StageBoundaryReach = "boundary-reach"
+const StageBoundaryReach = "go-request-flows/boundary-reach"
 
 // Boundary is a kind of boundary: a system flows leave the module for (or a part of the module a convention treats as
 // one) and whether reaching it writes.

@@ -6,11 +6,11 @@ use crate::Database;
 use projections_extractor_sdk::pipeline;
 
 /// Selects the naming `inputs.naming` names, and reads and parses the selected Java and Kotlin sources.
-pub const STAGE_FILES: &str = "files";
+pub const STAGE_FILES: &str = "jpa-schema/files";
 /// Maps the sources' JPA annotations to tables, columns, keys and enums, with the naming strategy's physical names.
-pub const STAGE_SCHEMA: &str = "schema";
+pub const STAGE_SCHEMA: &str = "jpa-schema/schema";
 /// Draws each table, its columns, keys and indexes, the foreign keys between them and the enums, as entities.
-pub const STAGE_ENTITIES: &str = "entities";
+pub const STAGE_ENTITIES: &str = "jpa-schema/entities";
 
 /// The family of [`Database`]s, whatever context they borrow.
 pub enum Databases {}

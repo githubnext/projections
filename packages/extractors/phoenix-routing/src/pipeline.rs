@@ -5,11 +5,11 @@ use crate::Routing;
 use projections_extractor_sdk::pipeline;
 
 /// Finds each router file and reads it.
-pub const STAGE_FILES: &str = "files";
+pub const STAGE_FILES: &str = "phoenix-routes/files";
 /// Evaluates the router modules each file defines with the router DSL ([`Routing::dsl`]).
-pub const STAGE_EVALUATE: &str = "evaluate";
+pub const STAGE_EVALUATE: &str = "phoenix-routes/evaluate";
 /// Draws each router's routes, pipelines, live sessions and unresolved declarations as entities.
-pub const STAGE_ENTITIES: &str = "entities";
+pub const STAGE_ENTITIES: &str = "phoenix-routes/entities";
 
 /// The family of [`Routing`]s, whatever context they borrow.
 pub enum Routings {}

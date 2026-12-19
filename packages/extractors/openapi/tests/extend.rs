@@ -144,7 +144,10 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("a stage before `paths`") && error.contains("extensions, operations, shared, schemas, security"),
+        error.contains("a stage before `paths`")
+            && error.contains(
+                "openapi-spec/extensions, openapi-spec/operations, openapi-spec/shared, openapi-spec/schemas, openapi-spec/security"
+            ),
         "{error}"
     );
 }
@@ -155,7 +158,10 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
         "openapi.json",
         &document(),
         defaults(&[])
-            .before("extensions", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "openapi-spec/extensions",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .before("paths", [conventions()]),
     )
     .unwrap_err()

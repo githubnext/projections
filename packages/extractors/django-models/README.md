@@ -94,12 +94,12 @@ A `Stage` is a named step over the `Schema` stages share: the `facts`, the
 `graph` drawn so far (`entities` and `relationships`, by ID) and the `metadata`.
 `defaults()` is, in order:
 
-| Stage                               | What it does                                                                                                     |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `tables` (`STAGE_TABLES`)           | Draws each model's table, its columns, and each column's own primary key, unique key or index                    |
-| `constraints` (`STAGE_CONSTRAINTS`) | Draws each model's composite primary key, `unique_together` and `index_together` groups, indexes and constraints |
-| `relations` (`STAGE_RELATIONS`)     | Draws each foreign key (`foreign-key`, or `relation` without `db_constraint`) and what it references             |
-| `metadata` (`STAGE_METADATA`)       | Writes the framework, its versions, the settings, the backend and the limitations                                |
+| Stage                                             | What it does                                                                                                     |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `django-schema/tables` (`STAGE_TABLES`)           | Draws each model's table, its columns, and each column's own primary key, unique key or index                    |
+| `django-schema/constraints` (`STAGE_CONSTRAINTS`) | Draws each model's composite primary key, `unique_together` and `index_together` groups, indexes and constraints |
+| `django-schema/relations` (`STAGE_RELATIONS`)     | Draws each foreign key (`foreign-key`, or `relation` without `db_constraint`) and what it references             |
+| `django-schema/metadata` (`STAGE_METADATA`)       | Writes the framework, its versions, the settings, the backend and the limitations                                |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

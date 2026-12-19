@@ -9,11 +9,11 @@ use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 
 /// Reads the schema's root operation types, as the `schema` declaration.
-pub const STAGE_SCHEMA: &str = "schema";
+pub const STAGE_SCHEMA: &str = "graphql-schema/schema";
 /// Reads each named type, and the fields, input fields and enum values it declares, which it contains.
-pub const STAGE_TYPES: &str = "types";
+pub const STAGE_TYPES: &str = "graphql-schema/types";
 /// Reads each directive definition.
-pub const STAGE_DIRECTIVES: &str = "directives";
+pub const STAGE_DIRECTIVES: &str = "graphql-schema/directives";
 
 /// One declaration of the schema, an `api/v0` entity, with the directives applied to it and its description, as the
 /// documents write them, so a stage reads a convention kept there (an `@internal` directive, an owner in a

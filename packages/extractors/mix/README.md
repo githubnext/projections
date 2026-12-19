@@ -63,11 +63,11 @@ context (`cx`), whether the revision is `present`, the `root`, the `projects`
 `database.locked(id)` the `Locked` package behind a package's entity.
 `defaults()` is, in order:
 
-| Stage      | What it does                                                                          |
-| ---------- | ------------------------------------------------------------------------------------- |
-| `projects` | Reads the root's `mix.exs` in `inputs.root` and, for an umbrella, each application's. |
-| `lockfile` | Reads `mix.lock` beside the root's `mix.exs`.                                         |
-| `graph`    | Draws the projects, the packages and what depends on what, with the metadata.         |
+| Stage                       | What it does                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------- |
+| `mix-dependencies/projects` | Reads the root's `mix.exs` in `inputs.root` and, for an umbrella, each application's. |
+| `mix-dependencies/lockfile` | Reads `mix.lock` beside the root's `mix.exs`.                                         |
+| `mix-dependencies/graph`    | Draws the projects, the packages and what depends on what, with the metadata.         |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

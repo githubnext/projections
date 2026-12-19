@@ -82,15 +82,15 @@ A `Stage` is a named step that draws part of the extraction into the `Context`:
 its `Graph`, its entry points (`Entries`, `AddEntry`) and its metadata.
 `Default(options)` is, in order:
 
-| Stage          | What it does                                                                                                    |
-| -------------- | --------------------------------------------------------------------------------------------------------------- |
-| `flag-checks`  | Marks the functions `inputs.flagChecks` names as flag checks (sugar over `Analysis.MarkFlagCheck`).             |
-| `flags`        | Follows flag keys through the module's own wrappers.                                                            |
-| `routes`       | Adds each route as an entry point.                                                                              |
-| `reach`        | Draws each entry point, the functions it reaches (one with a single caller in its package folded in) and calls. |
-| `capabilities` | Draws what each drawn function reads, writes and calls, and the flags it checks.                                |
-| `route-groups` | Groups routes that share their leading path segments, a route alone under its prefix in a group of its own.     |
-| `detail`       | Draws each package as one component when `inputs.detail` is `packages`.                                         |
+| Stage                           | What it does                                                                                                    |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `go-request-flows/flag-checks`  | Marks the functions `inputs.flagChecks` names as flag checks (sugar over `Analysis.MarkFlagCheck`).             |
+| `go-request-flows/flags`        | Follows flag keys through the module's own wrappers.                                                            |
+| `go-request-flows/routes`       | Adds each route as an entry point.                                                                              |
+| `go-request-flows/reach`        | Draws each entry point, the functions it reaches (one with a single caller in its package folded in) and calls. |
+| `go-request-flows/capabilities` | Draws what each drawn function reads, writes and calls, and the flags it checks.                                |
+| `go-request-flows/route-groups` | Groups routes that share their leading path segments, a route alone under its prefix in a group of its own.     |
+| `go-request-flows/detail`       | Draws each package as one component when `inputs.detail` is `packages`.                                         |
 
 `Context.Component` adds `data.implementationDigest` to each declared function
 it draws, including handlers and middleware. It's the lowercase hexadecimal
@@ -106,8 +106,10 @@ Conventions most teams have are a stage each:
 
 - `Dispatch(ns, subject)` adds an entry point for each constant a dispatcher
   compares a subject against: `ByField("internal/rpc.Request", "Method")` for a
-  field, or `Matching(rule)` for a rule of your own.
-- `Background(ns)` adds an entry point for each goroutine the module starts.
+  field, or `Matching(rule)` for a rule of your own. Its stage is named
+  `<ns>/dispatch`.
+- `Background(ns)` adds an entry point for each goroutine the module starts. Its
+  stage is named `<ns>/background`.
 - `BoundaryReach(classify)` (opt-in, after `reach`) draws, for each entry point,
   a `reaches` relationship to each kind of boundary it reaches through any chain
   of calls: a `Boundary` (a system, and whether it writes) your `Classify`

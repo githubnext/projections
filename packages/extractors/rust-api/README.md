@@ -59,10 +59,10 @@ with is public:
 
 `defaults()` runs these stages over an `Api`, in order:
 
-| Stage                                 | What it does                                                                                                                                                                                                                                                                   |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `rustdoc` (`STAGE_RUSTDOC`)           | Imports `inputs.rustdocJson`, or runs `cargo rustdoc` for the package's library, then for each crate its glob re-exports, or named re-exports of a workspace crate, read from. A revision without the manifest, the file or the package is absent, and later stages do nothing |
-| `declarations` (`STAGE_DECLARATIONS`) | Converts the rustdoc JSON into the crate's public declarations and the `contains` relationships between them, with what couldn't be documented among its limitations                                                                                                           |
+| Stage                                                 | What it does                                                                                                                                                                                                                                                                   |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `rust-public-api/rustdoc` (`STAGE_RUSTDOC`)           | Imports `inputs.rustdocJson`, or runs `cargo rustdoc` for the package's library, then for each crate its glob re-exports, or named re-exports of a workspace crate, read from. A revision without the manifest, the file or the package is absent, and later stages do nothing |
+| `rust-public-api/declarations` (`STAGE_DECLARATIONS`) | Converts the rustdoc JSON into the crate's public declarations and the `contains` relationships between them, with what couldn't be documented among its limitations                                                                                                           |
 
 `Pipeline` puts a stage of a team's own `before` or `after` a named one,
 `replace`s one or runs `without` one; a composition naming a stage it lacks, or

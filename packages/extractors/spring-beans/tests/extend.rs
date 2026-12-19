@@ -220,7 +220,8 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("a stage after `beans`") && error.contains("select, registrations, dependencies, metadata"),
+        error.contains("a stage after `beans`")
+            && error.contains("spring-di/select, spring-di/registrations, spring-di/dependencies, spring-di/metadata"),
         "{error}"
     );
     let without = items(&defaults().without(STAGE_DEPENDENCIES));
@@ -233,7 +234,10 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
         model(),
         Options::default(),
         &defaults()
-            .before("select", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "spring-di/select",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("beans", [contexts()]),
     )
     .unwrap_err()

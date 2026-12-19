@@ -98,7 +98,7 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("resources", [owners()])).unwrap_err().to_string();
     assert!(
-        error.contains("a stage after `resources`") && error.contains("plan, graph"),
+        error.contains("a stage after `resources`") && error.contains("terraform-infrastructure/plan, terraform-infrastructure/graph"),
         "{error}"
     );
 }
@@ -111,7 +111,10 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = extract(
         &cx,
         defaults()
-            .before("plan", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "terraform-infrastructure/plan",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("resources", [owners()]),
     )
     .unwrap_err()

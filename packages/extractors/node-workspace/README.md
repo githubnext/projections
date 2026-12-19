@@ -55,11 +55,11 @@ sources and the model. What a stage works with is public:
 
 `defaults()` runs these stages over `Dependencies`, in order:
 
-| Stage                           | What it does                                                                                                                                                                                                                             |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `workspace` (`STAGE_WORKSPACE`) | Reads `inputs.root` and the root `package.json`, finds the package manager and the lockfile it reads, and reads the workspace's packages as it selects them. A revision without the root manifest is absent, and later stages do nothing |
-| `lockfile` (`STAGE_LOCKFILE`)   | Parses the lockfile, with the registries the repository's configuration names                                                                                                                                                            |
-| `graph` (`STAGE_GRAPH`)         | Draws each workspace package, what each declares as the lockfile resolves it, and what the lockfile installs for them, transitively                                                                                                      |
+| Stage                                                  | What it does                                                                                                                                                                                                                             |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workspace-dependencies/workspace` (`STAGE_WORKSPACE`) | Reads `inputs.root` and the root `package.json`, finds the package manager and the lockfile it reads, and reads the workspace's packages as it selects them. A revision without the root manifest is absent, and later stages do nothing |
+| `workspace-dependencies/lockfile` (`STAGE_LOCKFILE`)   | Parses the lockfile, with the registries the repository's configuration names                                                                                                                                                            |
+| `workspace-dependencies/graph` (`STAGE_GRAPH`)         | Draws each workspace package, what each declares as the lockfile resolves it, and what the lockfile installs for them, transitively                                                                                                      |
 
 `Pipeline` puts a stage of a team's own `before` or `after` a named one,
 `replace`s one or runs `without` one; a composition naming a stage it lacks, or

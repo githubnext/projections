@@ -70,12 +70,12 @@ definition's `inputs` (so a stage reads inputs of its own), the `registered`
 registrations drawn so far, and the extraction's `entities`, `relationships` and
 `metadata`. `defaults()` is, in order:
 
-| Stage             | What it draws                                                                                                                                                                           |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `registrations`   | Each registration, the service it registers (the first time) and the service's `registration` link to it, whose `ordinal` is its place among the service's registrations.               |
-| `implementations` | The implementation type each type or instance registration binds its service to, and the registration's `implements` link to it.                                                        |
-| `dependencies`    | Each dependency of a constructed implementation (`dependsOn`, derived): the container's own constructor selection over the services drawn so far, and those it can't construct, listed. |
-| `limitations`     | `metadata.limitations`: what the extraction always leaves out.                                                                                                                          |
+| Stage                       | What it draws                                                                                                                                                                           |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dotnet-di/registrations`   | Each registration, the service it registers (the first time) and the service's `registration` link to it, whose `ordinal` is its place among the service's registrations.               |
+| `dotnet-di/implementations` | The implementation type each type or instance registration binds its service to, and the registration's `implements` link to it.                                                        |
+| `dotnet-di/dependencies`    | Each dependency of a constructed implementation (`dependsOn`, derived): the container's own constructor selection over the services drawn so far, and those it can't construct, listed. |
+| `dotnet-di/limitations`     | `metadata.limitations`: what the extraction always leaves out.                                                                                                                          |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

@@ -45,12 +45,14 @@ Shared input, path and trust rules for native ecosystem extractors are in
 ## Extending
 
 The built-in is composable: it is the default composition of the
-[`cargo-packages`](../cargo-packages/README.md) library's stages, `metadata`,
-`packages` and `graph`. A team's conventions Cargo doesn't know about (crates it
-doesn't ship, a registry of its own, which team owns a crate) are stages of its
-own before or after one of them. The extension is a custom extractor: a small
-Rust program that runs the library's `main` with the default composition and
-your stages. It draws every other item the built-in draws, under the same IDs:
+[`cargo-packages`](../cargo-packages/README.md) library's stages,
+`cargo-dependencies/metadata`, `cargo-dependencies/packages` and
+`cargo-dependencies/graph`. A team's conventions Cargo doesn't know about
+(crates it doesn't ship, a registry of its own, which team owns a crate) are
+stages of its own before or after one of them. The extension is a custom
+extractor: a small Rust program that runs the library's `main` with the default
+composition and your stages. It draws every other item the built-in draws, under
+the same IDs:
 
 ```rust
 use projections_extractor_cargo_packages::{STAGE_GRAPH, Stage, defaults};

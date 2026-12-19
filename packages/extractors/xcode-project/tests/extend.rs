@@ -148,7 +148,10 @@ fn leaving_out_a_target_another_depends_on_leaves_out_what_points_to_it() {
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let error = collect(defaults().after("schemes", [ours()])).unwrap_err().to_string();
     assert!(
-        error.contains("a stage after `schemes`") && error.contains("projects, targets, pins, graph, limitations"),
+        error.contains("a stage after `schemes`")
+            && error.contains(
+                "xcode-modules/projects, xcode-modules/targets, xcode-modules/pins, xcode-modules/graph, xcode-modules/limitations"
+            ),
         "{error}"
     );
 }
@@ -157,7 +160,10 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
         defaults()
-            .before("projects", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "xcode-modules/projects",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("schemes", [ours()]),
     )
     .unwrap_err()

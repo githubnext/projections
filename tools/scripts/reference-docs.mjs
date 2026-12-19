@@ -28,6 +28,7 @@ import {rustApi} from './reference-docs/rust-sdk.mjs'
 import {schemas} from './reference-docs/schemas.mjs'
 import {GenerationError, fail, generator, nightly, outDir, root} from './reference-docs/shared.mjs'
 import {tokens} from './reference-docs/tokens.mjs'
+import {typescriptSdk} from './reference-docs/typescript-sdk.mjs'
 import {publicApiDocs} from './reference-docs/tsdoc.mjs'
 
 const generators = {
@@ -39,6 +40,7 @@ const generators = {
   renderers,
   extractors,
   'renderer-sdk': rendererSdk,
+  'typescript-sdk': typescriptSdk,
   'rust-sdk': rustApi,
   'go-sdk': goApi,
   builtins,

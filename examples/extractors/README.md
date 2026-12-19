@@ -23,6 +23,11 @@ required.
 | [`redux-slices`](redux-slices/README.md) | Redux Toolkit slices, actions, selectors and slice dependencies | `architecture` |
 | [`class-summaries`](class-summaries/README.md) | Classes, each with a summary a model wrote, declared as [generated values](../../docs/design/generated-values.md) | `architecture` |
 
+[`prisma-soft-delete`](prisma-soft-delete/README.md) is a different kind of
+sample: a team's extractor that imports an installed extractor package,
+[`@githubnext/projections-prisma`](../../packages/extractors/prisma-typescript/README.md),
+and adds one stage of its own to the package's `database` build.
+
 These were built-in extractors. They became samples because each encodes one
 team's conventions (which API registers a route, which function checks a flag),
 which is what custom extractors are for. They emit `architecture/v0`, which the

@@ -1,0 +1,22 @@
+// @githubnext/projections-prisma/schema: the Prisma 5–7 reader, beside the Prisma 8 contract reader (`@githubnext/projections-prisma`). It
+// reads `.prisma` files with the project's own installed Prisma (its schema engine), and builds the same `database/v0`
+// items, with the same IDs, as the built-in prisma-schema, through the same named stages as the contract reader.
+export {Context, Graph, Pipeline} from '@githubnext/projections-sdk/extractor'
+export type {Edge, Node, Stage} from '@githubnext/projections-sdk/extractor'
+export {PRISMA, SCHEMA} from '../pipeline.ts'
+export {add, connect, evidence, isColumn, RESERVED} from './items.ts'
+export {columnId, columnName, databaseType, enumId, isView, modelNamespace, tableId} from './ids.ts'
+export {addEnums, addTables} from './tables.ts'
+export {addKeys} from './keys.ts'
+export {addForeignKeys, addManyToMany} from './relations.ts'
+export type {SchemaContext} from './items.ts'
+export type {Datamodel, DmmfEnum, DmmfField, DmmfIndex, DmmfIndexField, DmmfJson, DmmfModel} from './dmmf.ts'
+export {loadEngine, locatePrisma, SUPPORTED_PRISMA} from './engine.ts'
+export type {SchemaEngine, SchemaFiles} from './engine.ts'
+export {DISCOVERED, read, SCHEMA_OPTIONS, schemaFiles, schemaOptions, schemaRequest} from './read.ts'
+export type {SchemaAnalysis, SchemaOptions, SchemaRequest} from './read.ts'
+export {modelBlock, scan} from './spans.ts'
+export type {BlockAttribute, Location, ScannedBlock, ScannedField, Spans} from './spans.ts'
+export {buildSchema, extractSchema, SCHEMA_LIMITATIONS, schemaDefaults} from './pipeline.ts'
+export type {SchemaStage} from './pipeline.ts'
+export {mainSchema} from './main.ts'

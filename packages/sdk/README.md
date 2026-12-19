@@ -76,6 +76,11 @@ and the
 
 ## Composing extractor libraries
 
+[Write an extractor in TypeScript](https://github.com/githubnext/projections/blob/main/docs/guides/write-an-extractor.md)
+walks through one from the start, and the
+[TypeScript extractor SDK API](https://github.com/githubnext/projections/blob/main/docs/reference/typescript-extractor-sdk.md)
+lists every export.
+
 An extractor is a pipeline of named stages sharing a context. A library exposes
 its typed facts and its stages. Each library supplies its own analysis, default
 stages, reserved namespaces and runner. `/extractors/effect-di`,

@@ -8,6 +8,8 @@ definitions into [`packages/schemas/schemas/database/v0.json`](../../../packages
 An extraction in this schema is an [extraction](extraction.md) whose `schema` is `database/v0`; the extraction schema applies this one
 to it.
 
+The [`database` renderer](../../builtins/renderers/database.md#the-extraction-it-reads) draws it, and shows the items it reads with an example.
+
 ## Typed data
 
 The engine checks every typed field, and reports a violation at its path. Other `data` fields are open JSON.

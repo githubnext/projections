@@ -1,0 +1,31 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// A customer of the shop.
+/// @audited
+model Customer {
+  id    Int    @id @default(autoincrement())
+  /// @pii
+  email String @unique // login
+  /// Where orders ship.
+  address String?
+  orders Order[]
+}
+
+/// @audited
+model Order {
+  id         Int      @id @default(autoincrement())
+  customer   Customer @relation(fields: [customerId], references: [id])
+  customerId Int
+  /// @deprecated use placedAt
+  created    DateTime @default(now())
+}
+
+/// Order states.
+enum Status {
+  /// Not yet paid.
+  OPEN
+  PAID
+}

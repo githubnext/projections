@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::imports::{environment_file, specifiers};
-use super::install::install_command;
+use super::install::{install_command, workspace_root};
 use super::tsconfig;
 
 /// Source files followed from the entry points at most.
@@ -130,12 +130,15 @@ const GENERATING_SCRIPTS: [&str; 4] = ["generate", "prisma:generate", "codegen",
 struct Generator {
     /// What the need calls it.
     name: &'static str,
-    /// The packages that bring it, any one of them a dependency of the package's.
-    packages: &'static [&'static str],
+    /// The package that brings its command, a dependency of the package's: a client library alone (`@prisma/client`)
+    /// doesn't bring it.
+    package: &'static str,
     /// The manifest field (`prisma.schema`) that names the file it generates from, instead of [`Generator::files`].
     field: Option<[&'static str; 2]>,
-    /// The files (or directories) it generates from by default, relative to the package; any one of them is enough.
+    /// The files it generates from by default, relative to the package; any one of them is enough.
     files: &'static [&'static str],
+    /// Whether the file found, which its command reads, configures something to generate.
+    configures: fn(&Path) -> bool,
     /// The arguments of its command that generates the code, after the program that runs a package's binary.
     run: &'static [&'static str],
 }
@@ -144,14 +147,16 @@ struct Generator {
 const GENERATORS: [Generator; 3] = [
     Generator {
         name: "Prisma",
-        packages: &["prisma", "@prisma/client"],
+        package: "prisma",
         field: Some(["prisma", "schema"]),
-        files: &["prisma/schema.prisma", "prisma/schema", "schema.prisma"],
+        // A schema directory (`prisma/schema`) is found only where `prisma.schema` names it.
+        files: &["prisma/schema.prisma", "schema.prisma"],
+        configures: |_| true,
         run: &["prisma", "generate"],
     },
     Generator {
         name: "GraphQL Code Generator",
-        packages: &["@graphql-codegen/cli"],
+        package: "@graphql-codegen/cli",
         field: None,
         files: &[
             "codegen.ts",
@@ -164,16 +169,32 @@ const GENERATORS: [Generator; 3] = [
             "codegen.yml",
             "codegen.yaml",
         ],
+        configures: |_| true,
         run: &["graphql-codegen"],
     },
     Generator {
         name: "OpenAPI Generator",
-        packages: &["@openapitools/openapi-generator-cli"],
+        package: "@openapitools/openapi-generator-cli",
         field: None,
         files: &["openapitools.json"],
+        configures: configures_openapi,
         run: &["openapi-generator-cli", "generate"],
     },
 ];
+
+/// Whether `openapitools.json` (`file`) lists a generator that isn't `disabled` under `generator-cli.generators`:
+/// without one, `openapi-generator-cli generate` has nothing to generate.
+fn configures_openapi(file: &Path) -> bool {
+    let Some(config) = std::fs::read_to_string(file)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(projections_extractor_sdk::without_bom(&text)).ok())
+    else {
+        return false;
+    };
+    config["generator-cli"]["generators"]
+        .as_object()
+        .is_some_and(|generators| generators.values().any(|generator| generator["disabled"] != true))
+}
 
 /// A prepare step that may generate a package's code: the argument list it runs and the project-relative directory it
 /// runs in.
@@ -181,14 +202,14 @@ const GENERATORS: [Generator; 3] = [
 struct Step {
     run: Vec<String>,
     directory: String,
-    /// What it runs: a script of the package's or the root's, by name, or a generator's command.
+    /// What it runs: a script of the package's or its workspace root's, by name, or a generator's command.
     from: Source,
 }
 
 #[derive(Debug, PartialEq)]
 enum Source {
     Script(String),
-    RootScript(String),
+    WorkspaceScript(String),
     Generator(&'static str),
 }
 
@@ -217,16 +238,19 @@ fn script(project: &Path, directory: &str, manifest: &Value) -> Option<(Vec<Stri
 /// `devDependencies`) and has the files of, with the program that runs a package's binary (`npx prisma generate`), and
 /// its name.
 fn generator(project: &Path, directory: &str, manifest: &Value) -> Option<(Vec<String>, &'static str)> {
-    let depends = |package: &&str| {
+    let depends = |package: &str| {
         ["dependencies", "devDependencies"]
             .iter()
-            .any(|field| manifest[field].get(*package).is_some())
+            .any(|field| manifest[field].get(package).is_some())
     };
     let folder = project.join(directory);
-    let has = |file: &str| Path::new(file).is_relative() && folder.join(file).exists();
     let found = GENERATORS.iter().find(|generator| {
+        let has = |file: &str| {
+            let path = folder.join(file);
+            Path::new(file).is_relative() && path.exists() && (generator.configures)(&path)
+        };
         let configured = generator.field.and_then(|[section, key]| manifest[section][key].as_str());
-        generator.packages.iter().any(depends)
+        depends(generator.package)
             && match configured {
                 Some(file) => has(file),
                 None => generator.files.iter().any(|file| has(file)),
@@ -244,11 +268,15 @@ fn generator(project: &Path, directory: &str, manifest: &Value) -> Option<(Vec<S
 
 /// The step that generates the code of the package in `directory` (its manifest `manifest`): its own script named for
 /// generating ([`GENERATING_SCRIPTS`]), else the command of the generator its dependencies and files show
-/// ([`GENERATORS`]); for a workspace member without either, the root's.
+/// ([`GENERATORS`]); for a workspace member without either, its workspace root's, run there.
 fn step(project: &Path, directory: &str, manifest: &Value) -> Option<Step> {
     let found = |manifest: &Value, directory: &str, root: bool| {
         let script = script(project, directory, manifest).map(|(run, name)| {
-            let from = if root { Source::RootScript(name) } else { Source::Script(name) };
+            let from = if root {
+                Source::WorkspaceScript(name)
+            } else {
+                Source::Script(name)
+            };
             (run, from)
         });
         script
@@ -260,13 +288,11 @@ fn step(project: &Path, directory: &str, manifest: &Value) -> Option<Step> {
             })
     };
     found(manifest, directory, false).or_else(|| {
-        if directory.is_empty() {
-            return None;
-        }
-        let root: Value = std::fs::read_to_string(project.join("package.json"))
+        let root = workspace_root(project, directory)?;
+        let manifest: Value = std::fs::read_to_string(project.join(root).join("package.json"))
             .ok()
             .and_then(|text| serde_json::from_str(projections_extractor_sdk::without_bom(&text)).ok())?;
-        found(&root, "", true)
+        found(&manifest, root, true)
     })
 }
 
@@ -276,7 +302,7 @@ fn need(project: &Path, directory: &str, manifest: &Value, path: &str, file: &st
         Some(step) => {
             let from = match &step.from {
                 Source::Script(name) => format!("its {name} script"),
-                Source::RootScript(name) => format!("the root's {name} script"),
+                Source::WorkspaceScript(name) => format!("its workspace root's {name} script"),
                 Source::Generator(name) => format!("{name}'s command"),
             };
             let at = match step.directory.as_str() {
@@ -355,10 +381,15 @@ mod tests {
             text.contains(r#"(Prisma's command, `run: ["npx","prisma","generate"]`, `directory: packages/db`)"#),
             "{text}"
         );
-        // `prisma.schema` names the schema instead of the default.
-        let moved = json!({"dependencies": {"@prisma/client": "6.0.0"}, "prisma": {"schema": "db/schema.prisma"}});
+        // The client library alone doesn't bring the command.
+        assert_eq!(
+            step(project, "packages/db", &json!({"dependencies": {"@prisma/client": "6.0.0"}})),
+            None
+        );
+        // `prisma.schema` names the schema (here a directory) instead of the default.
+        let moved = json!({"devDependencies": {"prisma": "6.0.0"}, "prisma": {"schema": "db/schema"}});
         assert_eq!(step(project, "packages/db", &moved), None);
-        write(project, "packages/db/db/schema.prisma", "generator client {}");
+        write(project, "packages/db/db/schema/models.prisma", "model User {}");
         assert_eq!(
             step(project, "packages/db", &moved).map(|step| step.run),
             Some(["npx", "prisma", "generate"].map(str::to_owned).to_vec())
@@ -372,6 +403,29 @@ mod tests {
             step(project, "packages/db", &codegen).map(|step| step.run),
             Some(["npx", "graphql-codegen"].map(str::to_owned).to_vec())
         );
+        // OpenAPI Generator's configuration needs a generator that isn't disabled.
+        let openapi = json!({"devDependencies": {"@openapitools/openapi-generator-cli": "2.0.0"}});
+        write(
+            project,
+            "packages/db/openapitools.json",
+            r#"{"generator-cli": {"version": "7.0.0"}}"#,
+        );
+        assert_eq!(step(project, "packages/db", &openapi), None);
+        write(
+            project,
+            "packages/db/openapitools.json",
+            r#"{"generator-cli": {"generators": {"api": {"disabled": true}}}}"#,
+        );
+        assert_eq!(step(project, "packages/db", &openapi), None);
+        write(
+            project,
+            "packages/db/openapitools.json",
+            r#"{"generator-cli": {"generators": {"api": {"generatorName": "typescript-fetch"}}}}"#,
+        );
+        assert_eq!(
+            step(project, "packages/db", &openapi).map(|step| step.run),
+            Some(["npx", "openapi-generator-cli", "generate"].map(str::to_owned).to_vec())
+        );
     }
 
     #[test]
@@ -379,7 +433,7 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         let project = project.path();
         // Scripts that run `prisma generate` or a code generator, without the dependency or the schema, name no step;
-        // nor do the root's, whatever they run, unless one is named for generating.
+        // nor do its workspace root's, whatever they run, unless one is named for generating.
         write(
             project,
             "package.json",
@@ -414,18 +468,32 @@ mod tests {
                 "{file}: {text}"
             );
         }
-        // Without one of its own, the root's, run from the root.
+        // Without one of its own, its workspace root's, run there; a package of no workspace gets none.
         let project = tempfile::tempdir().unwrap();
         let project = project.path();
+        write(project, "package.json", r#"{"scripts": {"generate": "x"}}"#);
+        write(project, "yarn.lock", "");
+        assert_eq!(step(project, "packages/db", &json!({"name": "@acme/db"})), None);
         write(
             project,
             "package.json",
             r#"{"workspaces": ["packages/*"], "scripts": {"generate": "x"}}"#,
         );
-        write(project, "yarn.lock", "");
         let text = message(project, &json!({"name": "@acme/db"}));
         assert!(
-            text.contains(r#"(the root's generate script, `run: ["yarn","run","generate"]`) in "#),
+            text.contains(r#"(its workspace root's generate script, `run: ["yarn","run","generate"]`) in "#),
+            "{text}"
+        );
+        // A nested workspace's root, not the project's.
+        write(project, "package.json", r#"{"scripts": {"generate": "x"}}"#);
+        write(
+            project,
+            "packages/package.json",
+            r#"{"workspaces": ["db"], "scripts": {"codegen": "y"}}"#,
+        );
+        let text = message(project, &json!({"name": "@acme/db"}));
+        assert!(
+            text.contains(r#"(its workspace root's codegen script, `run: ["yarn","run","codegen"]`, `directory: packages`) in "#),
             "{text}"
         );
     }

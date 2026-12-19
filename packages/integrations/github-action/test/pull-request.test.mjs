@@ -769,6 +769,33 @@ const comparison = (projections, extra = {}) => ({
 })
 const image = (id, theme) => ({theme, path: `${id}.${theme}.png`, sha256: sha('f').slice(0, 32).repeat(2)})
 
+test('an incomplete comparison keeps its comment and identifies the missing side', () => {
+  const extracted = {status: 'extracted'}
+  const notProduced = {status: 'not-produced'}
+  const stable = {id: 'stable', status: 'unchanged', notable: false}
+  const missingHead = {id: 'missing-head', ...projectionPlan(extracted, notProduced)}
+  const missingBase = {id: 'missing-base', ...projectionPlan(notProduced, extracted)}
+  const changed = {id: 'changed', status: 'changed', notable: true}
+
+  assert.equal(notable(comparison([stable])), false)
+  for (const [missing, outcome] of [
+    [missingHead, 'not produced at the head'],
+    [missingBase, 'not extracted at the base'],
+  ]) {
+    const index = checkIndex(comparison([stable, missing]))
+    assert.equal(notable(index), true, missing.id)
+    const comment = comparisonComment(index)
+    assert.match(comment, /changes none of the projections it could be compared in/u)
+    assert.ok(comment.includes(`| \`${missing.id}\` | ${outcome} |`))
+    assert.doesNotMatch(comment, /changes no projection/u)
+
+    const mixed = comparisonComment(checkIndex(comparison([changed, missing])))
+    assert.match(mixed, /affects 1 projection/u)
+    assert.match(mixed, /Some projections could not be compared/u)
+    assert.ok(mixed.includes(`| \`${missing.id}\` | ${outcome} |`))
+  }
+})
+
 test('the comment shows each changed projection, theme-aware, with its changes, and escapes repository text', () => {
   const index = checkIndex(
     comparison([

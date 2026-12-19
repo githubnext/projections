@@ -78,7 +78,9 @@ only the permissions it needs:
 2. **comment** (`pull-requests: write`, `actions: read` to read the compared
    run, and `contents: read` to load the workflow's own actions) creates or
    updates the one sticky comment, linking the comparison artifact, or deletes
-   it when the pull request changes no projection.
+   it when the pull request changes no projection. If an extraction is
+   unavailable at the base or not produced at the head, the comment lists
+   that result even when the projections it could compare are unchanged.
 
 So the workflow that runs the Action must run on `push` to the base branch as
 well as on `pull_request`, as [the step](ci.md#the-step) does. When the base

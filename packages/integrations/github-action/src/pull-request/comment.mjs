@@ -4,7 +4,18 @@ import {commentLimit, commitSha, htmlText, markdownCode, markdownText, projectio
 import {baseState, invalidBaseField} from './base-state.mjs'
 import {invalidPrArtifact} from './artifacts.mjs'
 import {picture} from './picture.mjs'
-import {animationName, htmlName, imageName, listsImages, maxChangeText, maxNoteText, maxNotes, maxNotices, maxNoticeText} from './lib.mjs'
+import {
+  animationName,
+  htmlName,
+  imageName,
+  incompleteProjection,
+  listsImages,
+  maxChangeText,
+  maxNoteText,
+  maxNotes,
+  maxNotices,
+  maxNoticeText,
+} from './lib.mjs'
 
 /** Starts the sticky comment, so a later run finds and updates it. */
 export const comparisonMarker = '<!-- projections:pull-request-comparison -->'
@@ -156,6 +167,7 @@ export function comparisonComment(
   const run = id => (id ? ` ([run](${server}/${index.repository}/actions/runs/${id}))` : '')
   const shown = index.projections.filter(projection => projection.notable)
   const rest = index.projections.filter(projection => !projection.notable)
+  const incomplete = rest.some(incompleteProjection)
   const head = [comparisonMarker, comparisonState(index), ...(identity ? [identity] : []), '### Projections', '']
   if (index.base.missing) {
     const lead = index.base.moved ? "This pull request's comparison is out of date" : "This pull request can't be compared yet"
@@ -166,7 +178,8 @@ export function comparisonComment(
     head.push(
       `This pull request affects ${plural(shown.length, 'projection', 'projections')}: ${shown.map(projection => markdownCode(projection.id)).join(', ')}.`,
     )
-  } else if (rest.some(projection => projection.status === 'withheld')) {
+    if (incomplete) head.push('', 'Some projections could not be compared. See their results below.')
+  } else if (incomplete) {
     head.push('This pull request changes none of the projections it could be compared in.')
   } else head.push('This pull request changes no projection.')
   const withImages = shown.filter(projection => projection.images?.length)

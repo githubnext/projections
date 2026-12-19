@@ -199,7 +199,7 @@ pub(super) fn installed(repository: &Path, files: &[String]) -> Result<Vec<(Stri
                 && target.starts_with(&canonical)
                 && target.is_dir()
             {
-                found.push((modules.to_string_lossy().replace('\\', "/"), target));
+                found.push((slashed(&modules), target));
             }
         }
     }
@@ -284,6 +284,16 @@ pub(super) fn workspace_source(repository: &Path, from: &Path) -> Option<String>
     }
     let resolved = fs::canonicalize(from).ok()?;
     relative_to(repository, &resolved).filter(|path| !path.split('/').any(|part| part == "node_modules"))
+}
+
+/// `relative` with `/` between its components. Joined component by component: on Unix a backslash is part of a name,
+/// not a separator.
+fn slashed(relative: &Path) -> String {
+    relative
+        .components()
+        .map(|component| component.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
 /// Whether `relative` is a plain relative path: only named components.

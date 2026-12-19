@@ -243,17 +243,28 @@ fn a_workspace_keeps_only_an_install_from_the_runs_lockfile() {
     assert!(fs::symlink_metadata(copy.path().join("packages/a/node_modules")).is_err());
 }
 
-/// On Unix a backslash is part of a directory's name: what is removed is the `node_modules` in that directory, never
-/// the one a path read with `/` in its place would name.
+/// On Unix a backslash is part of a directory's name: what is removed, and then lent, is the `node_modules` in that
+/// directory, never the one a path read with `/` in its place would name.
 #[test]
-fn a_backslash_in_a_name_never_redirects_removal() {
-    let copy = tempfile::tempdir().unwrap();
+fn a_backslash_in_a_name_never_redirects_removal_or_lending() {
+    let (repository, _, copy) = installed();
     let slot = tempfile::tempdir().unwrap();
     let records = crate::environment::Records::new(slot.path().to_path_buf());
-    fs::create_dir_all(copy.path().join("a\\b").join("node_modules")).unwrap();
+    let named = Path::new("a\\b").join("node_modules");
+    fs::create_dir_all(repository.path().join(&named).join("left-pad")).unwrap();
+    fs::create_dir_all(copy.path().join(&named).join("stale")).unwrap();
     let other = copy.path().join("a").join("b").join("node_modules").join("keep");
     fs::create_dir_all(&other).unwrap();
-    retained::settle(copy.path(), &["a\\b/index.js".to_owned()], &records, |_, _| false).unwrap();
-    assert!(fs::symlink_metadata(copy.path().join("a\\b").join("node_modules")).is_err());
+    let files = ["a\\b/index.js".to_owned()];
+    retained::settle(copy.path(), &files, &records, |_, _| false).unwrap();
+    assert!(fs::symlink_metadata(copy.path().join(&named)).is_err());
     assert!(other.is_dir());
+    let lent = lend(repository.path(), copy.path(), &files, None).unwrap();
+    assert!(
+        fs::symlink_metadata(copy.path().join(&named).join("left-pad"))
+            .unwrap()
+            .is_symlink()
+    );
+    assert!(fs::symlink_metadata(copy.path().join("a").join("b").join("node_modules").join("left-pad")).is_err());
+    drop(lent);
 }

@@ -133,12 +133,7 @@ fn sort(root: &Path, files: &[String], installs: &[Install], matches: impl Fn(&s
             if !super::within(root, at) {
                 continue;
             }
-            // Joined component by component: on Unix a backslash is part of a name, not a separator.
-            let relative = at
-                .components()
-                .map(|component| component.as_os_str().to_string_lossy())
-                .collect::<Vec<_>>()
-                .join("/");
+            let relative = super::slashed(at);
             let modules = if relative.is_empty() {
                 "node_modules".to_owned()
             } else {

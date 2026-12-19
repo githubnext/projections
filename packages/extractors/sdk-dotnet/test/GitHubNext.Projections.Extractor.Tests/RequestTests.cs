@@ -178,6 +178,18 @@ public class RequestTests
     }
 
     [Fact]
+    public async Task AFailureWhoseReportCannotBeWrittenStillExitsWithStatus1AndLogsIt()
+    {
+        using var stdout = new Gone();
+        using var stderr = new StringWriter();
+
+        var exit = await Extractor.RunAsync(_ => throw new InvalidOperationException("Cannot read the schema"), () => Request.Read(RequestJson()), stdout, stderr);
+
+        Assert.Equal(1, exit);
+        Assert.Contains("Cannot read the schema", stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AWrapperThatRepeatsItsInnerMessageSaysItOnce()
     {
         Assert.Equal("The stage `read` failed: boom", Extractor.Summary(new StageFailedException("read", new InvalidOperationException("boom"))));
@@ -321,5 +333,13 @@ public class RequestTests
     private sealed class NullMessage(Exception inner) : Exception("", inner)
     {
         public override string Message => null!;
+    }
+
+    /// <summary>A stdout whose reader has gone: every write fails.</summary>
+    private sealed class Gone : MemoryStream
+    {
+        public override void Write(byte[] buffer, int offset, int count) => throw new IOException("Broken pipe");
+
+        public override void Write(ReadOnlySpan<byte> buffer) => throw new IOException("Broken pipe");
     }
 }

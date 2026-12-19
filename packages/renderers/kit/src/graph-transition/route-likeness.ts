@@ -32,16 +32,16 @@ export function samePorts(a: RoutePorts | undefined, b: RoutePorts | undefined):
 }
 
 /**
- * Whether two routes run one course but for a track: point for point, none farther from the other than `trackSpacing`
- * either way, as two drawings of one route whose run or jog took a neighbouring track do.
+ * Whether two routes run one course but for a track: point for point, none farther from the other than `trackSpacing`,
+ * as two drawings of one route whose run or jog took a neighbouring track are (a run moves across itself, so its points
+ * move one way only).
  */
 export function withinATrack(a: Spline, b: Spline): boolean {
-  const near = (x: number, y: number) => Math.abs(x - y) <= trackSpacing + pixelTolerance
   return (
     a.length === b.length &&
     a.every((point, index) => {
       const other = b[index]
-      return other !== undefined && near(point.x, other.x) && near(point.y, other.y)
+      return other !== undefined && Math.hypot(point.x - other.x, point.y - other.y) <= trackSpacing + pixelTolerance
     })
   )
 }

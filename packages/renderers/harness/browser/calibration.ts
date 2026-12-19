@@ -72,9 +72,10 @@ export async function referenceMs(page: Page): Promise<number> {
 /**
  * The reference's time on a typical CI runner, the speed today's CI budgets were set at: on CI's performance jobs, the
  * reference's time against how long the timed checks took there, as a share of their typical times (main's medians of
- * December 2026: 221 s, 80 s and 90 s).
+ * December 2026: 221 s, 80 s and 90 s). Six performance jobs on different runners (December 2026, runner speeds 0.72
+ * to 1.10 of typical) put it at 1,111 to 1,190 ms; this is their median.
  */
-export const typicalReferenceMs = 1_200
+export const typicalReferenceMs = 1_130
 
 /**
  * The factor a runner's speed scales CI's budgets by, held between these: a fast runner tightens them so far at most, and

@@ -51,11 +51,14 @@ npm install --save-dev @githubnext/projections-prisma @githubnext/projections-sd
 | `config`     | With `emit`, the Prisma config to emit with; Prisma's default is `prisma.config.ts`.                                                                                                                                                                                                                                                                          |
 | `namespaces` | `"all"`: name the default database schema in IDs too (`table:public/User`), as `prisma-schema` does for a Prisma 7 model that declares `@@schema("public")`. The contract can't tell that from the default, so a project moving from a multi-schema Prisma 7 schema sets it to keep its items' history. Otherwise (`"named"`) the default schema is left out. |
 
-A revision without the contract gives an absent extraction, so a comparison can
-add or remove one. A contract whose `formatVersion` is newer than the extractor
-reads fails before anything else is read, naming the version. `emit` without the
-project's `@prisma/orm-toolchain` installed fails with what to install. The
-extractor installs and downloads nothing.
+The extractor parses its inputs once, against `CONTRACT_OPTIONS` (JSON Schema,
+written with TypeBox): an unknown input, or one of the wrong type, fails naming
+it (`inputs.emit must be boolean`). A revision without the contract gives an
+absent extraction, so a comparison can add or remove one. A contract whose
+`formatVersion` is newer than the extractor reads fails before anything else is
+read, naming the version. `emit` without the project's `@prisma/orm-toolchain`
+installed fails with what to install. The extractor installs and downloads
+nothing.
 
 It gives items the IDs `prisma-schema` gives the same tables, columns, enums and
 constraints, so a project moving from Prisma 7 keeps them. A column's
@@ -74,15 +77,20 @@ imports it and adds its conventions, without forking it:
   `parseContract(text, source)` checks and types one, naming `source` (its path)
   in what it reports. `tables(contract)` lists each table with its namespace.
 - **The default build.** `defaults(options)` is a pipeline of the named stages
-  `enums`, `tables`, `keys`, `foreign-keys` and `many-to-many` (`STAGE_ENUMS`
-  and the rest), whose bodies are `addEnums(context)`, `addTables(context)` and
-  so on. `build(analysis, pipeline)` runs a pipeline over a contract. Put a
-  stage of your own before or after one of them, or replace or remove one, with
-  `before`, `after`, `replace` and `without`. `tableId`, `columnId` and `enumId`
-  give the IDs the default build uses, so your stage can link to what it built.
+  `prisma/enums`, `prisma/tables`, `prisma/keys`, `prisma/foreign-keys` and
+  `prisma/many-to-many` (`PRISMA.ENUMS` and the rest), whose bodies are
+  `addEnums(context)`, `addTables(context)` and so on.
+  `build(analysis, pipeline)` runs a pipeline over a contract. Put a stage of
+  your own before or after one of them, or replace or remove one, with `before`,
+  `after`, `replace` and `without`, and name it in a namespace of your own
+  (`shop/soft-delete`): a stage's name is its namespace, a slash and its own
+  name. `tableId`, `columnId` and `enumId` give the IDs the default build uses,
+  so your stage can link to what it built.
 - **The default entry point.** `extract(request, compose?)` reads and builds an
-  extraction, by default with `defaults`. `main(compose?)` runs it as an
-  extractor process: the request on stdin and the extraction on stdout.
+  extraction, by default with `defaults`; `compose` gets the parsed options.
+  `contractRequest(request)` turns the SDK's `Request` (from stdin, or
+  `fixtureRequest` in a test) into what the reader reads. `main(compose?)` runs
+  it as an extractor process: the request on stdin and the extraction on stdout.
 
 The default build's IDs start with `table:`, `column:`, `constraint:` and
 `enum:`. Add your items in a namespace of your own with `context.graph.draw`,
@@ -95,10 +103,10 @@ is a team's repository whose tables with a `deleted_at` column are soft-deleted.
 Its extractor is one file that imports this package and adds one stage:
 
 ```ts
-import {defaults, main, STAGE_TABLES, tableId, tables, type ContractStage} from '@githubnext/projections-prisma'
+import {defaults, main, PRISMA, tableId, tables, type ContractStage} from '@githubnext/projections-prisma'
 
 const softDelete: ContractStage = {
-  name: 'soft-delete',
+  name: 'shop/soft-delete',
   run(context) {
     const {contract} = context.analysis
     for (const [namespace, name, table] of tables(contract)) {
@@ -110,7 +118,7 @@ const softDelete: ContractStage = {
   },
 }
 
-await main(options => defaults(options).after(STAGE_TABLES, softDelete))
+await main(options => defaults(options).after(PRISMA.TABLES, softDelete))
 ```
 
 Its definition runs that file instead of the default extractor. Its extraction
@@ -140,10 +148,13 @@ same schema: same IDs, same data, same evidence lines.
 ```
 
 `schema` names a schema file or a folder of them, and `schemas` several. With
-neither, the reader reads every `.prisma` file, as `prisma-schema` does. A
-revision without schema files gives an absent extraction. An invalid schema
-fails with Prisma's own message. Without the project's `prisma` installed, it
-fails with what to install; it installs and downloads nothing.
+neither, the reader reads every `.prisma` file, as `prisma-schema` does. The
+reader parses its inputs once, against `SCHEMA_OPTIONS`; any other input fails,
+naming it, including `prisma-schema`'s `snapshot` and `conventions`, which this
+reader doesn't support. A revision without schema files gives an absent
+extraction. An invalid schema fails with Prisma's own message. Without the
+project's `prisma` installed, it fails with what to install; it installs and
+downloads nothing.
 
 - **The reader.** `read(request)` returns Prisma's data model (DMMF, typed as
   `Datamodel`), the datasource's provider, the schema's files and their `spans`.
@@ -152,21 +163,21 @@ fails with what to install; it installs and downloads nothing.
   are views, an enum's `@@schema`, and, for Prisma 5, `@db.*` native types and
   `onUpdate`.
 - **The default build.** `schemaDefaults()` is a pipeline of the same named
-  stages as the Prisma 8 reader's (`STAGE_ENUMS`, `STAGE_TABLES`, `STAGE_KEYS`,
-  `STAGE_FOREIGN_KEYS`, `STAGE_MANY_TO_MANY`); `tableId`, `columnId` and
-  `enumId` give their IDs.
+  stages as the Prisma 8 reader's (`PRISMA.ENUMS`, `PRISMA.TABLES` and the
+  rest); `tableId`, `columnId` and `enumId` give their IDs.
 - **The default entry point.** `extractSchema(request, compose?)` reads and
-  builds; `mainSchema(compose?)` runs it as an extractor process.
+  builds, giving `compose` the parsed options (`schemaRequest` turns a `Request`
+  into what it reads); `mainSchema(compose?)` runs it as an extractor process.
 
 DMMF keeps each model's, field's and enum value's `///` documentation comments,
 so a team's stage reads its conventions there. This one marks each column whose
 field's comment says `@pii`:
 
 ```ts
-import {columnId, mainSchema, STAGE_TABLES, schemaDefaults, type SchemaStage} from '@githubnext/projections-prisma/schema'
+import {columnId, mainSchema, PRISMA, schemaDefaults, type SchemaStage} from '@githubnext/projections-prisma/schema'
 
 const pii: SchemaStage = {
-  name: 'pii',
+  name: 'team/pii',
   run(context) {
     for (const model of context.analysis.datamodel.models) {
       for (const field of model.fields) {
@@ -179,7 +190,7 @@ const pii: SchemaStage = {
   },
 }
 
-await mainSchema(() => schemaDefaults().after(STAGE_TABLES, pii))
+await mainSchema(options => schemaDefaults(options).after(PRISMA.TABLES, pii))
 ```
 
 [`schema.test.ts`](test/schema.test.ts) checks the reader against every fixture

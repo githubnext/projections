@@ -4,7 +4,7 @@
 import {fail, readRequest, result, type Pipeline} from '@githubnext/projections-sdk/extractor'
 import type {Analysis} from './items.ts'
 import {defaults, extract} from './pipeline.ts'
-import type {Options} from './read.ts'
+import {contractRequest, type Options} from './read.ts'
 
 /**
  * Run a build as an extractor process: read the request on stdin, read (or, with `inputs.emit`, emit) the revision's
@@ -13,11 +13,8 @@ import type {Options} from './read.ts'
  */
 export async function main(compose: (options: Options) => Pipeline<Analysis> = defaults): Promise<void> {
   try {
-    const request = readRequest()
-    const {protocolVersion: _version, ...fields} = await extract(
-      {root: request.root, files: request.files(), inputs: request.inputs, trusted: request.trusted, checkout: request.checkout},
-      compose,
-    )
+    // The CLIs released before protocolVersion was a field result() takes reject it, so it's left to result().
+    const {protocolVersion: _version, ...fields} = await extract(contractRequest(readRequest()), compose)
     result(fields)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)

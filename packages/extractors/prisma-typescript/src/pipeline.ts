@@ -1,4 +1,4 @@
-import {Context, Pipeline, type Stage} from '@githubnext/projections-sdk/extractor'
+import {Context, Pipeline, stageNames, type Stage, type StageName} from '@githubnext/projections-sdk/extractor'
 import type {Extraction as Document} from '@githubnext/projections-sdk/schemas'
 import {RESERVED, type Analysis, type ContractContext} from './items.ts'
 import {addKeys} from './keys.ts'
@@ -11,16 +11,19 @@ import {contractOptions, read, type ContractRequest, type Options} from './read.
 /** A named stage of the package's build. */
 export type ContractStage = Stage<Analysis>
 
-/** Adds each enum: database enum types and value sets. */
-export const STAGE_ENUMS = 'enums'
-/** Adds each table and its columns. A stage that reads every column goes after it. */
-export const STAGE_TABLES = 'tables'
-/** Adds each primary key, unique constraint and index. */
-export const STAGE_KEYS = 'keys'
-/** Adds each foreign key. */
-export const STAGE_FOREIGN_KEYS = 'foreign-keys'
-/** Adds each many-to-many relation between two tables. */
-export const STAGE_MANY_TO_MANY = 'many-to-many'
+/** The package's stage names, each `prisma/` and the stage's own name. Both readers' default builds use them. */
+export const PRISMA = stageNames('prisma', {
+  /** Adds each enum: database enum types and value sets. */
+  ENUMS: 'enums',
+  /** Adds each table and its columns. A stage that reads every column goes after it. */
+  TABLES: 'tables',
+  /** Adds each primary key, unique constraint and index. */
+  KEYS: 'keys',
+  /** Adds each foreign key. */
+  FOREIGN_KEYS: 'foreign-keys',
+  /** Adds each many-to-many relation between two tables. */
+  MANY_TO_MANY: 'many-to-many',
+})
 
 /** The extraction's schema. */
 export const SCHEMA = 'database/v0'
@@ -33,16 +36,16 @@ export const LIMITATIONS: readonly string[] = [
   'A join table is a table, as the database has it; documentation comments are not in the contract.',
 ]
 
-const stage = (name: string, run: (context: ContractContext) => void): ContractStage => ({name, run})
+const stage = (name: StageName, run: (context: ContractContext) => void): ContractStage => ({name, run})
 
 /** The default build: the package's stages in order. No input changes them yet; `options` keeps the shape a build takes. */
 export function defaults(_options: Options = {}): Pipeline<Analysis> {
   return new Pipeline([
-    stage(STAGE_ENUMS, addEnums),
-    stage(STAGE_TABLES, addTables),
-    stage(STAGE_KEYS, addKeys),
-    stage(STAGE_FOREIGN_KEYS, addForeignKeys),
-    stage(STAGE_MANY_TO_MANY, addManyToMany),
+    stage(PRISMA.ENUMS, addEnums),
+    stage(PRISMA.TABLES, addTables),
+    stage(PRISMA.KEYS, addKeys),
+    stage(PRISMA.FOREIGN_KEYS, addForeignKeys),
+    stage(PRISMA.MANY_TO_MANY, addManyToMany),
   ])
 }
 

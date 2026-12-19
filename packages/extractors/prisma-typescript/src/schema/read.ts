@@ -2,6 +2,9 @@
 // project's own Prisma, as prisma-schema selects them, with the spans the scanner finds in them.
 import {lstatSync, readFileSync} from 'node:fs'
 import path from 'node:path'
+import type {Request} from '@githubnext/projections-sdk/extractor'
+import {parseOptions} from '@githubnext/projections-sdk/extractor/options'
+import {Type, type Static} from 'typebox'
 import {MAX_CONTRACT_BYTES} from '../constants.ts'
 import {parseDatamodel, type Datamodel} from './dmmf.ts'
 import {loadEngine, type SchemaEngine, type SchemaFiles} from './engine.ts'
@@ -28,6 +31,32 @@ export interface SchemaAnalysis {
   readonly timings: {readonly load: number; readonly read: number}
 }
 
+/** What the reader reads of an extractor request: from stdin, or from `fixtureRequest` in a test. */
+export function schemaRequest(request: Request): SchemaRequest {
+  return {root: request.root, files: request.files(), inputs: request.inputs, checkout: request.checkout}
+}
+
+/** The Prisma 5–7 reader's options, the definition's `inputs`, as JSON Schema (TypeBox). */
+export const SCHEMA_OPTIONS = Type.Object(
+  {
+    /** A schema file, or a folder of them; otherwise every `.prisma` file. */
+    schema: Type.Optional(Type.String({minLength: 1, description: 'Prisma schema file or folder; otherwise every .prisma file'})),
+    /** Several schema files or folders, read together. */
+    schemas: Type.Optional(
+      Type.Array(Type.String({minLength: 1}), {minItems: 1, description: 'Several schema files or folders, read together'}),
+    ),
+  },
+  {additionalProperties: false},
+)
+
+/** The Prisma 5–7 reader's options, read. */
+export type SchemaOptions = Static<typeof SCHEMA_OPTIONS>
+
+/** The definition's options, parsed once against `SCHEMA_OPTIONS`; an `OptionsError` names each problem. */
+export function schemaOptions(request: SchemaRequest): SchemaOptions {
+  return parseOptions(SCHEMA_OPTIONS, request.inputs)
+}
+
 /** The schema files discovered without `inputs.schema` or `inputs.schemas`. */
 export const DISCOVERED = '**/*.prisma'
 
@@ -42,22 +71,13 @@ function inside(relative: string): string {
   return segments.join('/')
 }
 
-function selected(inputs: Readonly<Record<string, unknown>>): string[] | undefined {
-  const value = inputs.schemas ?? inputs.schema
-  if (value === undefined) return undefined
-  const list = typeof value === 'string' ? [value] : value
-  if (!Array.isArray(list) || !list.every(item => typeof item === 'string')) throw new Error('Prisma schemas must be paths')
-  if (!list.length) throw new Error('Prisma requires inputs.schema, inputs.schemas, or repository .prisma files')
-  return list
-}
-
 /**
  * The revision's schema files, as prisma-schema selects them: each named file, each named folder's `.prisma` files
  * (nested ones included), or, with neither input, every `.prisma` file. A named path the revision lacks is left out,
  * and listed in `missing`.
  */
-export function schemaFiles(request: SchemaRequest): {files: string[]; missing: string[]} {
-  const named = selected(request.inputs)
+export function schemaFiles(request: SchemaRequest, options: SchemaOptions = schemaOptions(request)): {files: string[]; missing: string[]} {
+  const named = options.schemas ?? (options.schema === undefined ? undefined : [options.schema])
   if (named === undefined) return {files: request.files.filter(file => file.endsWith('.prisma')).toSorted(), missing: [DISCOVERED]}
   const files: string[] = []
   const missing: string[] = []
@@ -108,8 +128,12 @@ function provider(engine: SchemaEngine, files: SchemaFiles, spans: Spans): strin
 }
 
 /** The reader: the revision's schema, read by the project's Prisma, or `undefined` when it has no schema files. */
-export function read(request: SchemaRequest, given?: SchemaEngine): SchemaAnalysis | undefined {
-  const {files: names} = schemaFiles(request)
+export function read(
+  request: SchemaRequest,
+  options: SchemaOptions = schemaOptions(request),
+  given?: SchemaEngine,
+): SchemaAnalysis | undefined {
+  const {files: names} = schemaFiles(request, options)
   if (!names.length) return undefined
   const engine = given ?? loadEngine(request.checkout ?? request.root)
   const started = performance.now()

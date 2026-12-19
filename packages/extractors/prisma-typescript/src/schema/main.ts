@@ -2,20 +2,18 @@
 // custom extractor protocol.
 import {fail, readRequest, result, type Pipeline} from '@githubnext/projections-sdk/extractor'
 import {extractSchema, schemaDefaults} from './pipeline.ts'
-import type {SchemaAnalysis} from './read.ts'
+import {schemaRequest, type SchemaAnalysis, type SchemaOptions} from './read.ts'
 
 /**
  * Run a build of the Prisma 5–7 reader as an extractor process: read the request on stdin, read the revision's schema
  * with the project's own Prisma, and write the extraction to stdout. A failure exits nonzero, its first line on
- * stdout's failure report and all of it on stderr. `compose` returns the stages; by default, the reader's.
+ * stdout's failure report and all of it on stderr. `compose` gets the definition's options and returns the pipeline;
+ * by default, the reader's.
  */
-export async function mainSchema(compose: () => Pipeline<SchemaAnalysis> = schemaDefaults): Promise<void> {
+export async function mainSchema(compose: (options: SchemaOptions) => Pipeline<SchemaAnalysis> = schemaDefaults): Promise<void> {
   try {
-    const request = readRequest()
-    const {protocolVersion: _version, ...fields} = await extractSchema(
-      {root: request.root, files: request.files(), inputs: request.inputs, checkout: request.checkout},
-      compose,
-    )
+    // The CLIs released before protocolVersion was a field result() takes reject it, so it's left to result().
+    const {protocolVersion: _version, ...fields} = await extractSchema(schemaRequest(readRequest()), compose)
     result(fields)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)

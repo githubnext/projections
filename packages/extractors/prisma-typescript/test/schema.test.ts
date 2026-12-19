@@ -2,11 +2,12 @@
 // own Prisma (here, the workspace's installed Prisma 6.19.3) gives the built-in's items, with the same IDs, data and
 // evidence lines.
 import assert from 'node:assert/strict'
-import {mkdtemp, mkdir, readdir, readFile, rm, stat, writeFile} from 'node:fs/promises'
+import {mkdtemp, mkdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import {fileURLToPath} from 'node:url'
+import {fixtureRequest, type FixtureOptions} from '@githubnext/projections-sdk/extractor/testing'
 import {
   columnId,
   extractSchema,
@@ -14,7 +15,9 @@ import {
   scan,
   schemaDefaults,
   schemaFiles,
-  STAGE_TABLES,
+  schemaOptions,
+  schemaRequest,
+  PRISMA,
   tableId,
   type SchemaStage,
 } from '../src/schema/index.ts'
@@ -24,27 +27,16 @@ const checkout = fileURLToPath(new URL('..', import.meta.url))
 const fixtures = fileURLToPath(new URL('../../../extractors/prisma-schema/tests/fixtures/', import.meta.url))
 const goldens = path.join(fixtures, 'goldens')
 
-async function walk(root: string, directory = ''): Promise<string[]> {
-  const names = await readdir(path.join(root, directory))
-  const files = await Promise.all(
-    names.map(async name => {
-      const relative = directory ? `${directory}/${name}` : name
-      return (await stat(path.join(root, relative))).isDirectory() ? walk(root, relative) : [relative]
-    }),
-  )
-  return files.flat().filter(file => !file.startsWith('goldens/') && !file.startsWith('expected/'))
-}
+/** A definition's inputs, as a fixture's request carries them. */
+type Inputs = NonNullable<FixtureOptions['inputs']>
 
 /** The fixtures prisma-schema's output test pins as JSON, with the inputs it gives each. */
-const cases: [string, Record<string, unknown>][] = [
+const cases: [string, Inputs][] = [
   ['schema', {schema: 'schema.prisma'}],
   ...['composite', 'compound', 'defaults', 'mysql-options', 'relations', 'self-relations', 'sqlserver-options', 'views'].map(
-    (name): [string, Record<string, unknown>] => [name, {schema: `cases/${name}.prisma`}],
+    (name): [string, Inputs] => [name, {schema: `cases/${name}.prisma`}],
   ),
-  ...['mysql', 'postgresql', 'sqlserver'].map((name): [string, Record<string, unknown>] => [
-    `providers-${name}`,
-    {schema: `providers/${name}.prisma`},
-  ]),
+  ...['mysql', 'postgresql', 'sqlserver'].map((name): [string, Inputs] => [`providers-${name}`, {schema: `providers/${name}.prisma`}]),
   ['folder', {schema: 'cases/folder'}],
   ['folder-listed', {schemas: ['cases/folder/', 'cases/folder/post.prisma']}],
 ]
@@ -73,9 +65,8 @@ function itemsOf(value: unknown): string {
 }
 
 test("every fixture gives the built-in prisma-schema's items, with the same IDs, data and evidence lines", async () => {
-  const files = await walk(fixtures)
   for (const [name, inputs] of cases) {
-    const extraction = await extractSchema({root: fixtures, files, inputs, checkout})
+    const extraction = await extractSchema({...schemaRequest(fixtureRequest(fixtures, {inputs})), checkout})
     const golden: unknown = JSON.parse(await readFile(path.join(goldens, `${name}.json`), 'utf8'))
     assert.equal(itemsOf(extraction), itemsOf(golden), name)
   }
@@ -116,7 +107,7 @@ test("an invalid schema fails with Prisma's own message", async () => {
 
 // A team's convention, as prisma-schema's README writes it in Rust: `/// @pii` above a field marks its column.
 const pii: SchemaStage = {
-  name: 'pii',
+  name: 'team/pii',
   run(context) {
     const {analysis} = context
     for (const model of analysis.datamodel.models) {
@@ -134,7 +125,7 @@ test("a team's stage reads documentation comments and keeps every item of the de
   const root = fileURLToPath(new URL('fixtures/documented', import.meta.url))
   const request = {root, files: ['prisma/schema.prisma'], inputs: {}, checkout}
   const built = await extractSchema(request)
-  const extended = await extractSchema(request, () => schemaDefaults().after(STAGE_TABLES, pii))
+  const extended = await extractSchema(request, () => schemaDefaults().after(PRISMA.TABLES, pii))
   const ids = (items: readonly {id: string}[]) => items.map(item => item.id)
   const all = new Set([...ids(extended.entities), ...ids(extended.relationships)])
   assert.ok([...ids(built.entities), ...ids(built.relationships)].every(id => all.has(id)))
@@ -149,6 +140,13 @@ test('the project root selects every schema file, and reading none needs no Pris
   assert.deepEqual(schemaFiles({root: '.', files, inputs: {schema: '.'}}).files, ['other.prisma', 'prisma/schema.prisma'])
   // No checkout with Prisma installed: the reader returns before it loads one.
   assert.equal(read({root: tmpdir(), files: ['README.md'], inputs: {}}), undefined)
+})
+
+test("inputs are parsed once against the reader's options, naming each problem", () => {
+  const options = (inputs: Record<string, unknown>) => () => schemaOptions({root: '.', files: [], inputs})
+  assert.deepEqual(options({schemas: ['a.prisma', 'b']})(), {schemas: ['a.prisma', 'b']})
+  assert.throws(options({schemas: []}), /inputs\.schemas must/u)
+  assert.throws(options({conventions: {}}), /inputs\.conventions isn't an option of this extractor/u)
 })
 
 test('two one-to-many relations that share a name are not a many-to-many relation', async () => {

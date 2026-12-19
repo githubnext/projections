@@ -45,6 +45,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json && tsc -p ../../../examples/extractors/prisma-soft-delete/tsconfig.json",
     "test": "node --test test/*.test.ts"
   },
+  "dependencies": {
+    "typebox": "^1.4.3"
+  },
   "peerDependencies": {
     "@githubnext/projections-sdk": "0.9.0"
   },

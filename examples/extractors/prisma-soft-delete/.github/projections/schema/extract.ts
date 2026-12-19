@@ -1,10 +1,10 @@
 // A team's own extractor, built on @githubnext/projections-prisma: its tables with a `deleted_at` column are soft-deleted, and the
 // projection shows each one's convention beside the tables @githubnext/projections-prisma builds. Everything else is the
 // package's default build, unchanged.
-import {defaults, main, STAGE_TABLES, tableId, tables, type ContractStage} from '@githubnext/projections-prisma'
+import {defaults, main, PRISMA, tableId, tables, type ContractStage} from '@githubnext/projections-prisma'
 
 const softDelete: ContractStage = {
-  name: 'soft-delete',
+  name: 'shop/soft-delete',
   run(context) {
     const {contract} = context.analysis
     for (const [namespace, name, table] of tables(contract)) {
@@ -16,4 +16,4 @@ const softDelete: ContractStage = {
   },
 }
 
-await main(options => defaults(options).after(STAGE_TABLES, softDelete))
+await main(options => defaults(options).after(PRISMA.TABLES, softDelete))

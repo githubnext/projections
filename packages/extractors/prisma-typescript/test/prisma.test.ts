@@ -4,7 +4,17 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import {fileURLToPath} from 'node:url'
-import {build, defaults, extract, NEWEST_FORMAT_VERSION, parseContract, type ContractRequest, type Extraction} from '../src/index.ts'
+import {fixtureRequest, matchGolden} from '@githubnext/projections-sdk/extractor/testing'
+import {
+  build,
+  contractRequest,
+  defaults,
+  extract,
+  NEWEST_FORMAT_VERSION,
+  parseContract,
+  type ContractRequest,
+  type Extraction,
+} from '../src/index.ts'
 
 const fixtures = fileURLToPath(new URL('fixtures/', import.meta.url))
 // prisma-schema's golden extraction of the Prisma 7 schema the prisma7 fixture's contract was emitted from.
@@ -17,7 +27,8 @@ const request = (fixture: string, files: string[], inputs: Record<string, unknow
   trusted,
 })
 
-const shop = () => request('shop', ['prisma.config.ts', 'prisma/contract.json', 'prisma/contract.prisma'])
+/** The shop fixture as the runner would send it: every file of the revision. */
+const shop = () => contractRequest(fixtureRequest(path.join(fixtures, 'shop')))
 const ids = (extraction: Pick<Extraction, 'entities' | 'relationships'>) =>
   [...extraction.entities, ...extraction.relationships].map(item => item.id)
 const entity = (extraction: Extraction, id: string) => extraction.entities.find(item => item.id === id)
@@ -71,6 +82,7 @@ test('the shop contract adds its tables, columns, keys, foreign keys and enum', 
     onUpdate: 'NoAction',
   })
   assert.deepEqual(extraction.metadata?.sources, ['prisma/contract.json'])
+  matchGolden(path.join(fixtures, 'shop/expected.json'), extraction)
 })
 
 test('a contract emitted from a Prisma 7 schema keeps every item prisma-schema gives that schema', async () => {
@@ -184,5 +196,10 @@ test('inputs.namespaces "all" keeps the default database schema in IDs', async (
   const named = await extract(request('shop', files, {namespaces: 'all'}))
   assert.equal(entity(named, 'table:public/customers')?.data?.namespace, 'public')
   assert.ok(entity(await extract(shop()), 'table:/customers'))
-  await assert.rejects(extract(request('shop', files, {namespaces: 'some'})), /inputs\.namespaces must be "all" or "named"/u)
+  await assert.rejects(extract(request('shop', files, {namespaces: 'some'})), /inputs\.namespaces must be one of "all", "named"/u)
+  await assert.rejects(extract(request('shop', files, {snapshot: 'x'})), /inputs\.snapshot isn't an option of this extractor/u)
+  await assert.rejects(
+    extract(request('shop', [], {contract: 'c.json', emit: true})),
+    /inputs\.emit is an alternative to inputs\.contract/u,
+  )
 })

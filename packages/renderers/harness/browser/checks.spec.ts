@@ -21,13 +21,6 @@ const filePackingCells =
   "The file-packing renderer sizes each cell by its data, so a label can't grow its cell, and cuts a file or folder's name to one line even in a cell tall enough to hold it on two or three."
 
 /**
- * Why the dependency-injection renderer fails `scope-switch`, until it moves its own picture: it lays out its SVG cards
- * for each scope and draws the new layout at once, rather than with the kit's `useScopeMorph`.
- */
-const diScopeJump =
-  "The dependency-injection renderer lays out its own SVG cards and arrows for each scope and draws the new scope's layout at once when the host switches between Changes and All, rather than moving its cards there with the kit's useScopeMorph."
-
-/**
  * A known failure of a scoped part of a check: only the failure details `waives` accepts are waived, so any other
  * failure of that check (a tint, a status word, another endpoint) still fails.
  */
@@ -47,24 +40,6 @@ const graphScopeJump =
  * why, until its renderer moves it. Merged into `knownIssues`.
  */
 const scopeJumps: Record<string, string> = {
-  ...Object.fromEntries(
-    [
-      'captive-fixed',
-      'captive-introduced',
-      'cycle',
-      'forwarded-headers',
-      'grouped-modules',
-      'keyed-generic',
-      'long-names',
-      'orders',
-      'orders-priority',
-      'scoring',
-      'scoring-priority',
-      'several-registrations',
-      'spring-orders',
-      'wide',
-    ].map(id => [`dependency-injection/${id}`, diScopeJump]),
-  ),
   ...Object.fromEntries(['aspire-ordering', 'long-identifiers'].map(id => [`graph/${id}`, graphScopeJump])),
   'graph/large-workspace':
     "Past the graph canvas's entity limit, switching scope draws some cards and relationships at their new places for a frame before the move draws them back where they were; not yet investigated.",
@@ -86,8 +61,6 @@ const unsettledScopeJumps: Record<string, string> = {
       "Switching scope, the schema draws a key's marker, a constraint row, a link or a table at its new place at once, in the frame it lays out the new scope in; the check reads it only when that frame is short enough.",
     ]),
   ),
-  // Its layout of a scope takes a frame longer than the check can read a jump in on a slow machine (CI's phone view).
-  'dependency-injection/large-shop': diScopeJump,
   // Read in some runs only (WebKit in CI passed go-request-flows once; python-uv-workspace failed once, in Linux Chromium).
   ...Object.fromEntries(['go-request-flows', 'go-request-flows-band', 'python-uv-workspace'].map(id => [`graph/${id}`, graphScopeJump])),
   'graph/storage-module':

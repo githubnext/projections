@@ -1892,7 +1892,7 @@
   },
   "packages/renderers/dependency-injection/src/diff.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 1
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 3

@@ -9,5 +9,5 @@ export class ConsoleModule {}
 @Module({ controllers: [UsersController] })
 export class UsersModule {}
 
-@Module({ controllers: [AuditController, ...extraControllers] })
+@Module({ controllers: [AuditController] })
 export class AuditModule {}

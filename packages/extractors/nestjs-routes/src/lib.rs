@@ -29,7 +29,14 @@ pub fn descriptor() -> Descriptor {
         }),
         template_inputs: None,
         template_execution: None,
-        detects: &["*.controller.ts", "**/*.controller.ts"],
+        detects: &[
+            "*.controller.ts",
+            "**/*.controller.ts",
+            "*.controller.mts",
+            "**/*.controller.mts",
+            "*.controller.cts",
+            "**/*.controller.cts",
+        ],
     }
 }
 

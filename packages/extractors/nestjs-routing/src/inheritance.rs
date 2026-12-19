@@ -1,10 +1,13 @@
 //! Handlers a controller inherits: NestJS registers the handlers of the classes a controller extends, under the
-//! controller's path, unless the controller overrides the method. A base class is found by name among the files read.
+//! controller's path, reading each method as the nearest class declares it. A handler that a nearer class (the
+//! controller or one between) overrides without a request method decorator is kept, marked as shadowed, so it is
+//! listed as unresolved. A base class is found by name among the files read.
 
 use crate::controllers::{Controller, Nest, handler};
 use crate::scan::Class;
 use crate::{Routing, SourceFile};
 use projections_extractor_sdk::Diagnostic;
+use std::collections::BTreeMap;
 
 /// The classes named `name` among `files`, with the file each is in.
 fn classes<'f>(files: &'f [SourceFile], name: &str) -> Vec<(&'f SourceFile, &'f Class)> {
@@ -34,6 +37,14 @@ impl Routing<'_> {
     }
 
     fn extend(&self, controller: &mut Controller, class: &Class) {
+        // Each member name met so far, nearest class first: `None` once a handler decides it, else the undecorated
+        // method that overrides whatever an ancestor declares under it, which NestJS reads and finds no route on.
+        let mut members: BTreeMap<String, Option<String>> = BTreeMap::new();
+        for method in class.methods.iter().filter(|method| !method.is_static) {
+            let decided = controller.handlers.iter().any(|handler| handler.name == method.name);
+            let shadow = (!decided).then(|| format!("{}.{}", class.name, method.name));
+            members.entry(method.name.clone()).or_insert(shadow);
+        }
         let mut seen = vec![class.name.clone()];
         let mut extends = class.extends.clone();
         let mut base = class.base().map(str::to_owned);
@@ -64,16 +75,21 @@ impl Routing<'_> {
             }
             seen.push(parent.name.clone());
             let nest = Nest::of(&file.scanned.imports, &self.packages);
-            for method in &parent.methods {
-                let overridden = controller.handlers.iter().any(|handler| handler.name == method.name);
-                let declared = class.methods.iter().any(|own| own.name == method.name);
-                if overridden || declared {
+            for method in parent.methods.iter().filter(|method| !method.is_static) {
+                let shadow = match members.get(&method.name) {
+                    Some(None) => continue,
+                    Some(Some(shadow)) => Some(shadow.clone()),
+                    None => None,
+                };
+                let Some(mut inherited) = handler(method, &nest) else {
+                    let own = format!("{}.{}", parent.name, method.name);
+                    members.entry(method.name.clone()).or_insert(Some(own));
                     continue;
-                }
-                if let Some(mut inherited) = handler(method, &nest) {
-                    inherited.inherited = Some((parent.name.clone(), file.path.clone()));
-                    controller.handlers.push(inherited);
-                }
+                };
+                inherited.inherited = Some((parent.name.clone(), file.path.clone()));
+                inherited.shadowed = shadow;
+                controller.handlers.push(inherited);
+                members.insert(method.name.clone(), None);
             }
             extends = parent.extends.clone();
             base = parent.base().map(str::to_owned);

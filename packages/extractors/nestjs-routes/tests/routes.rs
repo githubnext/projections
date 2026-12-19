@@ -108,19 +108,26 @@ fn edge_cases_are_read_as_nest_reads_them_or_listed_as_unresolved() {
         "GET /store/products/docs CatalogController.docs",
         "GET /store/products/by-slug/:slug CatalogController.show",
         "GET /store/catalog/plain-template CatalogController.plain",
-        // RouterModule children, URI versioning with VERSION_NEUTRAL, and a namespace import.
-        "GET /console/users/accounts/:id UsersController.show",
-        "GET /v1/console/users/accounts/:id UsersController.show",
-        "GET /console/status ConsoleController.status",
-        "GET /console/audit/recent AuditController.recent",
-        "GET /ping PingController.ping",
+        // RouterModule children and URI versioning with VERSION_NEUTRAL, under the global prefix.
+        "GET /admin/console/users/accounts/:id UsersController.show",
+        "GET /admin/v1/console/users/accounts/:id UsersController.show",
+        "GET /admin/console/status ConsoleController.status",
+        "GET /admin/console/audit/recent AuditController.recent",
         // Handlers inherited from the class a controller extends, unless it overrides them.
-        "GET /tenants TenantsController.list",
-        "DELETE /tenants/:id TenantsController.remove",
-        "GET /tenants/:id TenantsController.one",
+        "GET /admin/tenants TenantsController.list",
+        "DELETE /admin/tenants/:id TenantsController.remove",
+        "GET /admin/tenants/:id TenantsController.one",
     ] {
         assert!(table.contains(&expected.to_owned()), "{expected}: {table:#?}");
     }
+    // An application whose global prefix the source doesn't show has no guessed routes, and nor does a library's
+    // controller, which an application the source doesn't name mounts.
+    assert!(
+        !table
+            .iter()
+            .any(|row| row.contains("DailyController") || row.contains("PingController")),
+        "{table:#?}"
+    );
     // The first request method decorator wins; widgets and other frameworks' controllers aren't routes.
     assert!(
         !table
@@ -139,18 +146,136 @@ fn edge_cases_are_read_as_nest_reads_them_or_listed_as_unresolved() {
         "the controller's path is computed",
         "the version is computed",
         "the global prefix is computed",
-        "the routes are computed",
-        "it is outside every application's directory",
+        "it is outside every application's directory, so which application's global prefix and versioning apply can't be told",
     ] {
         assert!(reasons.contains(&reason), "{reason}: {reasons:?}");
     }
-    let inherited = entity(&extraction, "route:apps/admin:/tenants/:id DELETE");
+    let inherited = entity(&extraction, "route:apps/admin:/admin/tenants/:id DELETE");
     assert_eq!(inherited["data"]["inheritedFrom"], "CrudController");
     assert_eq!(inherited["evidence"][0]["source"], "apps/admin/src/crud.controller.ts");
-    assert!(entity(&extraction, "route:apps/admin:/tenants/:id GET")["data"]["inheritedFrom"].is_null());
+    assert!(entity(&extraction, "route:apps/admin:/admin/tenants/:id GET")["data"]["inheritedFrom"].is_null());
     let docs = &entity(&extraction, "route:apps/storefront:/store/products/docs GET version 1")["data"];
     assert_eq!(docs["redirect"], json!({"url": "https://docs.example.com/catalog", "status": 301}));
-    assert_eq!(extraction["metadata"]["unresolved"], 8);
+    assert_eq!(extraction["metadata"]["unresolved"], 7);
+}
+
+/// The extraction of a repository holding `files`, with `inputs`.
+fn extract_files(files: &[(&str, &str)], inputs: Value) -> Value {
+    let root = tempfile::tempdir().unwrap();
+    for (path, text) in files {
+        let path = root.path().join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    extract(root.path(), inputs)
+}
+
+/// Each unresolved entity's ID and reason.
+fn unresolved(extraction: &Value) -> Vec<(String, String)> {
+    extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["kind"] == "unresolved")
+        .map(|entity| {
+            (
+                entity["id"].as_str().unwrap().to_owned(),
+                entity["data"]["reason"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect()
+}
+
+const CONTROLLER: &str =
+    "import { Controller, Get } from '@nestjs/common';\n@Controller('orders')\nexport class OrdersController {\n  @Get()\n  list() {}\n}\n";
+
+#[test]
+fn configuration_the_source_doesn_t_show_leaves_routes_unresolved_until_an_input_says_it() {
+    let main = "import { NestFactory } from '@nestjs/core';\nconst app = await NestFactory.create(AppModule);\napp.setGlobalPrefix(process.env.PREFIX ?? 'api');\n";
+    let files = [("src/main.ts", main), ("src/orders.controller.ts", CONTROLLER)];
+    let extraction = extract_files(&files, json!({}));
+    assert!(table(&extraction).is_empty(), "no guessed, unprefixed route");
+    assert!(unresolved(&extraction).contains(&(
+        "unresolved:src/orders.controller.ts:OrdersController.list".to_owned(),
+        "the global prefix is computed".to_owned()
+    )));
+    assert_eq!(
+        table(&extract_files(&files, json!({"globalPrefix": "api"}))),
+        ["GET /api/orders OrdersController.list"]
+    );
+    // Versioning, two calls that disagree, and module paths are no different.
+    for main in [
+        "import { NestFactory } from '@nestjs/core';\nconst app = await NestFactory.create(AppModule);\napp.enableVersioning(options);\n",
+        "import { NestFactory } from '@nestjs/core';\nconst app = await NestFactory.create(AppModule);\napp.setGlobalPrefix('a');\napp.setGlobalPrefix('b');\n",
+        "import { NestFactory, RouterModule } from '@nestjs/core';\nconst app = await NestFactory.create(AppModule);\nRouterModule.register(routes);\n",
+        "import { NestFactory } from '@nestjs/core';\nconst app = await NestFactory.create(AppModule);\napp.setGlobalPrefix('api', { exclude: excluded });\n",
+    ] {
+        let extraction = extract_files(&[("src/main.ts", main), ("src/orders.controller.ts", CONTROLLER)], json!({}));
+        assert!(table(&extraction).is_empty(), "{main}: {:?}", table(&extraction));
+    }
+}
+
+#[test]
+fn configuration_is_read_from_helpers_and_through_aliases() {
+    let main = "import { NestFactory as Factory, RouterModule as Router } from '@nestjs/core';\nimport { Module } from '@nestjs/common';\nconst app = await Factory.create(AppModule);\nconfigure(app);\n@Module({ imports: [Router.register([{ path: 'shop', module: ShopModule }])] })\nclass AppModule {}\n@Module({ controllers: [OrdersController] })\nclass ShopModule {}\n";
+    let setup = "export function configure(app) {\n  app.setGlobalPrefix('api');\n}\n";
+    let extraction = extract_files(
+        &[
+            ("src/main.ts", main),
+            ("src/setup.ts", setup),
+            ("src/orders.controller.ts", CONTROLLER),
+        ],
+        json!({}),
+    );
+    assert_eq!(table(&extraction), ["GET /api/shop/orders OrdersController.list"]);
+    assert_eq!(extraction["metadata"]["applications"][0]["bootstraps"], json!(["src/main.ts"]));
+}
+
+#[test]
+fn options_a_spread_may_set_and_handlers_an_ancestor_overrides_are_unresolved() {
+    let source = "import { Controller, Get } from '@nestjs/common';\n@Controller({ ...options })\nexport class A {\n  @Get()\n  a() {}\n}\n@Controller({ path: 'safe', ...options })\nexport class B {\n  @Get()\n  b() {}\n}\nabstract class Base {\n  @Get('x')\n  foo() {}\n  @Get('y')\n  bar() {}\n}\nclass Middle extends Base {\n  foo() {}\n}\n@Controller('c')\nexport class C extends Middle {}\n";
+    let extraction = extract_files(&[("src/c.controller.ts", source)], json!({}));
+    assert_eq!(table(&extraction), ["GET /c/y C.bar"]);
+    assert_eq!(
+        unresolved(&extraction),
+        [
+            (
+                "unresolved:src/c.controller.ts:A.a".to_owned(),
+                "the controller's path is computed".to_owned()
+            ),
+            (
+                "unresolved:src/c.controller.ts:B.b".to_owned(),
+                "the controller's path is computed".to_owned()
+            ),
+            (
+                "unresolved:src/c.controller.ts:C.foo".to_owned(),
+                "Middle.foo overrides it without a request method decorator".to_owned()
+            ),
+        ]
+    );
+}
+
+#[test]
+fn controllers_in_unsupported_languages_are_reported_and_the_supported_extensions_are_detected() {
+    let files = [("src/page.controller.tsx", CONTROLLER), ("src/orders.controller.mts", CONTROLLER)];
+    let root = tempfile::tempdir().unwrap();
+    for (path, text) in files {
+        fs::create_dir_all(root.path().join("src")).unwrap();
+        fs::write(root.path().join(path), text).unwrap();
+    }
+    let definition = json!({"id": "routes", "extractor": "nestjs-routes", "inputs": {}});
+    let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
+    let extraction = testing::extract(&cx, collect).unwrap();
+    assert_eq!(table(&extraction), ["GET /orders OrdersController.list"]);
+    assert!(
+        cx.diagnostics()
+            .contains("src/page.controller.tsx: not read: nestjs-routes reads TypeScript controllers (.ts, .mts, .cts), not .tsx"),
+        "{}",
+        cx.diagnostics()
+    );
+    for pattern in ["**/*.controller.mts", "**/*.controller.cts"] {
+        assert!(descriptor().detects.contains(&pattern), "{pattern}");
+    }
 }
 
 #[test]

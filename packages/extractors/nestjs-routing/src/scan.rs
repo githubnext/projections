@@ -107,23 +107,38 @@ impl Call {
     pub fn method(&self) -> &str {
         self.callee.rsplit('.').next().unwrap_or(&self.callee)
     }
+
+    /// What it is called on: the callee without its last name (`app`, `core.RouterModule`).
+    pub fn receiver(&self) -> &str {
+        self.callee.rsplit_once('.').map_or("", |(receiver, _)| receiver)
+    }
 }
 
-/// What a file declares.
+/// Something in a file the scanner couldn't read, at its line.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Problem {
+    pub line: usize,
+    pub message: String,
+}
+
+/// What a file declares, and what in it couldn't be read.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Scanned {
     pub imports: Vec<Import>,
     pub classes: Vec<Class>,
     pub calls: Vec<Call>,
+    pub problems: Vec<Problem>,
 }
 
 /// What `source` declares; an error when it can't be tokenized (a string or comment that never ends).
 pub fn scan(source: &str) -> Result<Scanned> {
     let tokens = tokenize(source)?;
+    let (imports, problems) = imports(&tokens);
     Ok(Scanned {
-        imports: imports(&tokens),
+        imports,
         classes: classes(&tokens),
         calls: calls(&tokens),
+        problems,
     })
 }
 
@@ -144,15 +159,14 @@ pub fn decorator(tokens: &[Token], at: usize) -> Option<(Decorator, usize)> {
         name.push_str(&part.text);
         end += 2;
     }
+    // Only a called decorator has arguments to read; the tokenizer matched its parentheses, so this never searches.
     let called = tokens.get(end).is_some_and(|token| token.is("("));
-    let arguments = match (called, closing(tokens, end)) {
-        (true, Some(close)) => {
-            let arguments = crate::syntax::arguments(&tokens[end + 1..close]);
-            end = close + 1;
-            Some(arguments)
-        }
-        _ => None,
-    };
+    let close = if called { closing(tokens, end) } else { None };
+    let arguments = close.map(|close| {
+        let arguments = crate::syntax::arguments(&tokens[end + 1..close]);
+        end = close + 1;
+        arguments
+    });
     let decorator = Decorator {
         name,
         arguments,

@@ -54,38 +54,44 @@ pub(super) fn class(tokens: &[Token], at: usize, decorators: Vec<Decorator>) -> 
 /// The `extends` clause among a class's heritage clauses, as written.
 fn heritage(tokens: &[Token]) -> Option<String> {
     let start = tokens.iter().position(|token| token.is_word("extends"))? + 1;
-    let mut depth = 0usize;
-    let mut end = tokens.len();
-    for (index, token) in tokens.iter().enumerate().skip(start) {
+    let mut angle = 0usize;
+    let mut index = start;
+    while let Some(token) = tokens.get(index) {
         match token.text.as_str() {
-            "(" | "[" | "{" | "<" if token.kind == Kind::Punct => depth += 1,
-            ")" | "]" | "}" | ">" if token.kind == Kind::Punct => depth = depth.saturating_sub(1),
-            "implements" if depth == 0 && token.kind == Kind::Ident => {
-                end = index;
-                break;
-            }
+            "(" | "[" | "{" if token.kind == Kind::Punct => index = closing(tokens, index).unwrap_or(tokens.len()),
+            "<" if token.kind == Kind::Punct => angle += 1,
+            ">" if token.kind == Kind::Punct => angle = angle.saturating_sub(1),
+            "implements" if angle == 0 && token.kind == Kind::Ident => break,
             _ => {}
         }
+        index += 1;
     }
-    Some(written(&tokens[start..end]))
+    Some(written(&tokens[start..index.min(tokens.len())]))
 }
 
-/// The index of the `{` that opens the class body, past its type parameters and heritage clauses.
+/// Words that begin another declaration, so a class header that reaches one has no body.
+const DECLARATIONS: [&str; 8] = ["class", "function", "import", "export", "const", "let", "var", "interface"];
+
+/// The index of the `{` that opens the class body, past its type parameters and heritage clauses; none when the header
+/// ends (a `;`, a `}`, a decorator or another declaration) first. Brackets are skipped whole, so each token is visited
+/// at most once.
 fn body(tokens: &[Token], from: usize) -> Option<usize> {
-    let (mut depth, mut angle) = (0usize, 0usize);
-    for (index, token) in tokens.iter().enumerate().skip(from) {
-        if token.kind != Kind::Punct {
-            continue;
+    let mut angle = 0usize;
+    let mut index = from;
+    while let Some(token) = tokens.get(index) {
+        if token.kind == Kind::Ident && DECLARATIONS.contains(&token.text.as_str()) {
+            return None;
         }
         match token.text.as_str() {
-            "{" if depth == 0 && angle == 0 => return Some(index),
-            "(" | "[" | "{" => depth += 1,
-            ")" | "]" | "}" => depth = depth.checked_sub(1)?,
+            _ if token.kind != Kind::Punct => {}
+            "{" if angle == 0 => return Some(index),
+            "(" | "[" | "{" => index = closing(tokens, index)?,
             "<" => angle += 1,
             ">" => angle = angle.saturating_sub(1),
-            ";" if depth == 0 => return None,
+            ";" | "}" | ")" | "]" | "@" => return None,
             _ => {}
         }
+        index += 1;
     }
     None
 }

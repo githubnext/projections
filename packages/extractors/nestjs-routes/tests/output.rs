@@ -66,6 +66,67 @@ fn check(name: &str, root: &Path, inputs: Value) {
     }
 }
 
+const HELPERS: [(&str, &str); 6] = [
+    (
+        "src/main.ts",
+        "import { NestFactory as Factory } from '@nestjs/core';\nimport { configure } from './setup';\n\nconst app = await Factory.create(AppModule);\nconfigure(app);\n",
+    ),
+    (
+        "src/setup.ts",
+        "export function configure(app) {\n  app.setGlobalPrefix('api');\n  app.enableVersioning();\n}\n",
+    ),
+    (
+        "src/app.module.ts",
+        "import { Module } from '@nestjs/common';\nimport * as core from '@nestjs/core';\nimport { RouterModule as Router } from '@nestjs/core';\n\n@Module({ imports: [Router.register([{ path: 'admin', module: AdminModule }]), core.RouterModule.register([{ path: 'ops', module: OpsModule }])] })\nexport class AppModule {}\n\n@Module({ controllers: [UsersController] })\nexport class AdminModule {}\n\n@Module({ controllers: [HealthController] })\nexport class OpsModule {}\n",
+    ),
+    (
+        "src/users.controller.ts",
+        "import {} {x} from '@nestjs/common';\nimport { Controller, Get } from '@nestjs/common';\n\n@Controller('users')\nexport class UsersController {\n  @Get()\n  list() {\n    if (true) /}/.test('x');\n  }\n\n  @Get(':id')\n  one() {}\n}\n\n@Controller('health')\nexport class HealthController {\n  @Get()\n  check() {\n    return `${/`/.test('x')}`;\n  }\n}\n",
+    ),
+    (
+        "src/options.controller.ts",
+        "import { Controller, Get } from '@nestjs/common';\nimport { options } from './options';\n\n@Controller({ ...options })\nexport class SpreadController {\n  @Get()\n  a() {}\n}\n\n@Controller({ path: 'safe', ...options })\nexport class SafeController {\n  @Get()\n  b() {}\n}\n\nabstract class Base {\n  @Get('x')\n  foo() {}\n\n  @Get('y')\n  bar() {}\n}\n\nclass Middle extends Base {\n  foo() {}\n}\n\n@Controller('c')\nexport class LeafController extends Middle {}\n",
+    ),
+    (
+        "src/page.controller.tsx",
+        "import { Controller, Get } from '@nestjs/common';\n\n@Controller('page')\nexport class PageController {\n  @Get()\n  render() {\n    return <main />;\n  }\n}\n",
+    ),
+];
+
+const COMPUTED: [(&str, &str); 2] = [
+    (
+        "src/main.ts",
+        "import { NestFactory } from '@nestjs/core';\n\nconst app = await NestFactory.create(AppModule);\napp.setGlobalPrefix(process.env.PREFIX ?? 'api');\n",
+    ),
+    (
+        "src/orders.controller.ts",
+        "import { Controller, Get } from '@nestjs/common';\n\n@Controller('orders')\nexport class OrdersController {\n  @Get()\n  list() {}\n}\n",
+    ),
+];
+
+const OUTSIDE: [(&str, &str); 5] = [
+    (
+        "apps/api/src/main.ts",
+        "import { NestFactory } from '@nestjs/core';\nconst app = await NestFactory.create(ApiModule);\n",
+    ),
+    (
+        "apps/api/src/orders.controller.ts",
+        "import { Controller, Get } from '@nestjs/common';\n@Controller('orders')\nexport class OrdersController {\n  @Get()\n  list() {}\n}\n",
+    ),
+    (
+        "apps/admin/src/main.ts",
+        "import { NestFactory } from '@nestjs/core';\nconst app = await NestFactory.create(AdminModule);\napp.setGlobalPrefix('admin');\n",
+    ),
+    (
+        "apps/admin/src/users.controller.ts",
+        "import { Controller, Get } from '@nestjs/common';\n@Controller('users')\nexport class UsersController {\n  @Get()\n  list() {}\n}\n",
+    ),
+    (
+        "libs/shared/src/setup.ts",
+        "export function configure(app) {\n  app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });\n}\n",
+    ),
+];
+
 #[test]
 fn nestjs_routes_output_is_pinned() {
     let scratch = tempfile::tempdir().unwrap();
@@ -94,6 +155,7 @@ fn nestjs_routes_output_is_pinned() {
         "import { Controller } from '@nestjs/common';\n@Controller('dependency')\nexport class DependencyController {}\n",
     );
     check("monorepo", &monorepo, json!({}));
+    check("monorepo-prefix-input", &monorepo, json!({"globalPrefix": "edge"}));
     check(
         "selected",
         &monorepo,
@@ -102,6 +164,36 @@ fn nestjs_routes_output_is_pinned() {
     check("selected-missing", &monorepo, json!({"sources": "apps/missing"}));
     check("selected-none", &monorepo, json!({"sources": []}));
     check("selected-not-typescript", &monorepo, json!({"sources": "package.json"}));
+
+    // Configuration in a helper without NestJS's name in it, read through aliases; options a spread may set; a handler
+    // an intermediate class overrides without a decorator; a regular expression after a control head; a malformed
+    // import; a controller in TSX.
+    let helpers = root("helpers");
+    for (path, text) in HELPERS {
+        write(&helpers, path, text);
+    }
+    check("helpers", &helpers, json!({}));
+
+    // Configuration the source doesn't show: every route depending on it is unresolved, until an input says it.
+    let computed = root("computed");
+    for (path, text) in COMPUTED {
+        write(&computed, path, text);
+    }
+    check("computed", &computed, json!({}));
+    check("computed-input", &computed, json!({"globalPrefix": "api"}));
+    write(
+        &computed,
+        "src/app.module.ts",
+        "import { Module } from '@nestjs/common';\nimport { RouterModule } from '@nestjs/core';\n@Module({ imports: [RouterModule.register(routes)], controllers: [OrdersController] })\nexport class AppModule {}\n",
+    );
+    check("computed-modules", &computed, json!({"globalPrefix": "api"}));
+
+    // A configuration call outside every application's directory may configure any of them.
+    let outside = root("outside");
+    for (path, text) in OUTSIDE {
+        write(&outside, path, text);
+    }
+    check("outside", &outside, json!({}));
 
     let empty = root("empty");
     write(&empty, "README.md", "No application yet\n");

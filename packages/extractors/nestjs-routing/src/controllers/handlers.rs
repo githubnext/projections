@@ -58,6 +58,9 @@ pub struct Handler {
     pub overridden: Vec<String>,
     /// The class it is declared in and that class's file, when the controller inherits it.
     pub inherited: Option<(String, String)>,
+    /// The method that overrides it without a request method decorator (`OrdersBase.list`), when one in the controller
+    /// or a class between it and the controller does: NestJS then reads that method, which declares no route.
+    pub shadowed: Option<String>,
 }
 
 /// A string argument's value, or the argument as written.
@@ -99,6 +102,7 @@ pub fn handler(method: &Method, nest: &Nest) -> Option<Handler> {
         returns: method.returns.clone(),
         overridden: Vec::new(),
         inherited: None,
+        shadowed: None,
     };
     for (other, found) in method.decorators.iter().enumerate().filter(|(other, _)| *other != index) {
         let export = nest.export(&found.name);

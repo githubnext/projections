@@ -61,3 +61,52 @@ fn what_never_ends_is_an_error_naming_its_line() {
         assert!(error.contains(message), "{source}: {error}");
     }
 }
+
+/// Runs `read` on a thread with the 2 MiB stack Rust's test threads get, so unbounded recursion overflows it.
+fn on_small_stack<T: Send + 'static>(read: impl FnOnce() -> T + Send + 'static) -> T {
+    std::thread::Builder::new()
+        .stack_size(2 * 1024 * 1024)
+        .spawn(read)
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+#[test]
+fn nesting_past_the_limit_is_an_error_not_a_stack_overflow() {
+    let templates = format!("{}0{}", "`${".repeat(20_000), "}`".repeat(20_000));
+    let error = on_small_stack(move || tokenize(&templates).map(|_| ()).unwrap_err().to_string());
+    assert!(error.contains("nest deeper than 256"), "{error}");
+    let arrays = format!("@Get({}{})", "[".repeat(20_000), "]".repeat(20_000));
+    let error = on_small_stack(move || tokenize(&arrays).map(|_| ()).unwrap_err().to_string());
+    assert!(error.contains("line 1: brackets nest deeper than 256"), "{error}");
+    // Nesting within the limit reads.
+    let nested = format!("@Get({}'a'{})", "[".repeat(200), "]".repeat(200));
+    assert_eq!(on_small_stack(move || tokenize(&nested).map(|tokens| tokens.len()).unwrap()), 405);
+}
+
+#[test]
+fn a_slash_after_a_control_head_or_in_a_substitution_starts_a_regular_expression() {
+    let tokens = tokenize("if (true) /}/.test('x'); while (a) /b/g; f(x) / 2").unwrap();
+    let regexes: Vec<&str> = tokens
+        .iter()
+        .filter(|token| token.kind == Kind::Regex)
+        .map(|token| token.text.as_str())
+        .collect();
+    assert_eq!(regexes, ["/}/", "/b/g"]);
+    assert!(
+        tokens.iter().any(|token| token.is("/")),
+        "a call's `)` is still followed by a division"
+    );
+    let tokens = tokenize("const t = `${/`/.test('x')}`; @Get() x").unwrap();
+    assert_eq!(tokens.iter().filter(|token| token.kind == Kind::Template).count(), 1);
+    assert!(tokens.iter().any(|token| token.is("@")));
+}
+
+#[test]
+fn each_opening_bracket_knows_its_closer() {
+    let tokens = tokenize("f(a, [b, {c}]) (").unwrap();
+    let closers: Vec<Option<usize>> = tokens.iter().map(|token| token.closer).collect();
+    assert_eq!((closers[1], closers[4], closers[7]), (Some(10), Some(6), Some(2)));
+    assert_eq!(closers[12], None, "an unclosed bracket has no closer");
+}

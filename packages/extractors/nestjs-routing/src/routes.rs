@@ -2,7 +2,7 @@
 //! version, the module's `RouterModule` path, the controller's path and the handler's, joined with single slashes. A
 //! path, or a URI version, that isn't a literal makes the handler unresolved rather than guessed.
 
-use crate::application::{Application, excluded};
+use crate::application::{Application, Unread, excluded};
 use crate::controllers::{Controller, Enhancers, Handler, Paths, Version, Versions};
 
 /// A route a handler serves.
@@ -72,7 +72,7 @@ type Served = (Option<String>, Vec<String>);
 /// The versions a handler's routes serve, each one route when the version is in the path; an error is the version
 /// as written, when it is computed and in the path.
 fn served(controller: &Controller, handler: &Handler, application: Option<&Application>) -> Result<Vec<Served>, String> {
-    let Some(versioning) = application.and_then(|application| application.versioning.as_ref()) else {
+    let Some(versioning) = application.and_then(|application| application.versioning.known()) else {
         return Ok(vec![(None, Vec::new())]);
     };
     let declared = handler
@@ -99,8 +99,14 @@ fn served(controller: &Controller, handler: &Handler, application: Option<&Appli
 }
 
 /// The routes `controller` declares in `application` (none when it is in none), under each of `module_paths`, and the
-/// handlers whose paths can't be told.
-pub fn routes(controller: &Controller, application: Option<&Application>, module_paths: &[String]) -> (Vec<Route>, Vec<Unresolved>) {
+/// handlers whose paths can't be told: a handler an ancestor class overrides without a request method decorator, every
+/// handler when the application's configuration or the controller's module paths can't be told, and a handler whose
+/// path or URI version is computed.
+pub fn routes(
+    controller: &Controller,
+    application: Option<&Application>,
+    module_paths: Result<Vec<String>, Unread>,
+) -> (Vec<Route>, Vec<Unresolved>) {
     let root = application.map(|application| application.root.clone()).unwrap_or_default();
     let (mut routes, mut unresolved) = (Vec::new(), Vec::new());
     let unread = |handler: &Handler, text: &str, reason: &str| Unresolved {
@@ -113,7 +119,21 @@ pub fn routes(controller: &Controller, application: Option<&Application>, module
         handler: Some(handler.name.clone()),
         method: Some(handler.method.clone()),
     };
+    let blocked = match &module_paths {
+        Err(unread) => Some(unread),
+        Ok(_) => application.and_then(Application::unknown),
+    };
+    let module_paths = module_paths.as_deref().unwrap_or_default();
     for handler in &controller.handlers {
+        if let Some(shadow) = &handler.shadowed {
+            let reason = format!("{shadow} overrides it without a request method decorator");
+            unresolved.push(unread(handler, &format!("{shadow}()"), &reason));
+            continue;
+        }
+        if let Some(Unread { reason, text }) = blocked {
+            unresolved.push(unread(handler, text, reason));
+            continue;
+        }
         let paths = match (&controller.paths, &handler.paths) {
             (Paths::Computed(text), _) => {
                 unresolved.push(unread(handler, text, "the controller's path is computed"));
@@ -138,7 +158,7 @@ pub fn routes(controller: &Controller, application: Option<&Application>, module
             path,
             versions,
             versioning: application
-                .and_then(|application| application.versioning.as_ref())
+                .and_then(|application| application.versioning.known())
                 .map(|versioning| versioning.kind.clone()),
             controller: controller.class.clone(),
             file: controller.file.clone(),
@@ -146,7 +166,7 @@ pub fn routes(controller: &Controller, application: Option<&Application>, module
             enhancers: controller.enhancers.then(&handler.enhancers),
             handler: handler.clone(),
         };
-        let prefix = application.and_then(|application| application.prefix.as_ref());
+        let prefix = application.and_then(|application| application.prefix.known());
         for module in module_paths {
             for base in paths.0 {
                 for path in paths.1 {

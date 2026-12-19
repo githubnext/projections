@@ -40,8 +40,8 @@ pub fn modules(file: &str, scanned: &Scanned, nest: &Nest) -> Vec<Module> {
             unread: Vec::new(),
         };
         let metadata = decorator.arguments.as_ref().and_then(|arguments| arguments.first());
-        match metadata.and_then(|metadata| metadata.get("controllers")) {
-            Some(Expr::Array(items)) => {
+        match metadata.map(|metadata| metadata.property("controllers")) {
+            Some(Ok(Some(Expr::Array(items)))) => {
                 for item in items {
                     match item {
                         Expr::Other(name) if identifier(name) => module.controllers.push(name.clone()),
@@ -49,8 +49,9 @@ pub fn modules(file: &str, scanned: &Scanned, nest: &Nest) -> Vec<Module> {
                     }
                 }
             }
-            Some(other) => module.unread.push(other.written()),
-            None => {}
+            Some(Ok(Some(other))) => module.unread.push(other.written()),
+            Some(Err(text)) => module.unread.push(text),
+            Some(Ok(None)) | None => {}
         }
         found.push(module);
     }
@@ -61,9 +62,11 @@ fn identifier(text: &str) -> bool {
     !text.is_empty() && text.chars().all(|c| c == '_' || c == '$' || c.is_alphanumeric())
 }
 
-/// Whether `call` registers routes for modules.
-pub fn registers(call: &Call) -> bool {
-    call.callee == "RouterModule.register" || call.callee.ends_with(".RouterModule.register")
+/// Whether `call` registers routes for modules: `register` on what `core`, its file's names for `@nestjs/core`'s
+/// exports, says is `RouterModule` (`RouterModule.register`, `R.register` after `RouterModule as R`,
+/// `core.RouterModule.register`).
+pub fn registers(call: &Call, core: &Nest) -> bool {
+    call.method() == "register" && core.export(call.receiver()) == Some("RouterModule")
 }
 
 /// The paths a `RouterModule.register` call gives modules, as NestJS flattens its routes: a route's children are
@@ -99,18 +102,20 @@ fn flatten(routes: &[Expr], parent: &str, paths: &mut Vec<(String, String)>) -> 
         let Expr::Object(_) = route else {
             return Err(format!("a route isn't an object literal: {}", route.written()));
         };
-        let path = match route.get("path") {
-            Some(Expr::Str(path)) => join(parent, path),
-            Some(other) => return Err(format!("a route's path is computed: {}", other.written())),
-            None => parent.to_owned(),
+        let path = match route.property("path") {
+            Ok(Some(Expr::Str(path))) => join(parent, path),
+            Ok(Some(other)) => return Err(format!("a route's path is computed: {}", other.written())),
+            Err(text) => return Err(format!("a route's path is computed: {text}")),
+            Ok(None) => parent.to_owned(),
         };
-        match route.get("module") {
-            Some(Expr::Other(module)) if identifier(module) => paths.push((module.clone(), path.clone())),
-            Some(other) => return Err(format!("a route's module isn't a class name: {}", other.written())),
-            None => {}
+        match route.property("module") {
+            Ok(Some(Expr::Other(module))) if identifier(module) => paths.push((module.clone(), path.clone())),
+            Ok(Some(other)) => return Err(format!("a route's module isn't a class name: {}", other.written())),
+            Err(text) => return Err(format!("a route's module is computed: {text}")),
+            Ok(None) => {}
         }
-        match route.get("children") {
-            Some(Expr::Array(children)) => {
+        match route.property("children") {
+            Ok(Some(Expr::Array(children))) => {
                 for child in children {
                     match child {
                         Expr::Other(module) if identifier(module) => paths.push((module.clone(), path.clone())),
@@ -118,8 +123,9 @@ fn flatten(routes: &[Expr], parent: &str, paths: &mut Vec<(String, String)>) -> 
                     }
                 }
             }
-            Some(other) => return Err(format!("a route's children are computed: {}", other.written())),
-            None => {}
+            Ok(Some(other)) => return Err(format!("a route's children are computed: {}", other.written())),
+            Err(text) => return Err(format!("a route's children are computed: {text}")),
+            Ok(None) => {}
         }
     }
     Ok(())

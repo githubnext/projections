@@ -55,44 +55,6 @@ impl Lexer {
         }
     }
 
-    /// Skips a template literal's `${…}` substitution, past the `}` that closes it, with the strings, templates and
-    /// comments in it.
-    fn substitution(&mut self) -> Result<()> {
-        let line = self.line;
-        let mut depth = 0usize;
-        loop {
-            match (self.peek(0), self.peek(1)) {
-                (None, _) => bail!("line {line}: a template literal's substitution never ends"),
-                (Some('}'), _) if depth == 0 => {
-                    self.at += 1;
-                    return Ok(());
-                }
-                (Some('}'), _) => {
-                    depth -= 1;
-                    self.at += 1;
-                }
-                (Some('{'), _) => {
-                    depth += 1;
-                    self.at += 1;
-                }
-                (Some(quote @ ('\'' | '"')), _) => {
-                    self.string(quote)?;
-                }
-                (Some('`'), _) => {
-                    self.template()?;
-                }
-                (Some('/'), Some('/')) => self.skip_line_comment(),
-                (Some('/'), Some('*')) => self.skip_block_comment()?,
-                (Some(c), _) => {
-                    if c == '\n' {
-                        self.line += 1;
-                    }
-                    self.at += 1;
-                }
-            }
-        }
-    }
-
     /// Reads the escape sequence at the backslash, returning the character it stands for (none for a line
     /// continuation). Only what a path or name could hold matters, so an unknown escape stands for its character.
     fn escape(&mut self) -> Option<char> {

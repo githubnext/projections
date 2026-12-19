@@ -1,6 +1,7 @@
 //! Expressions as a decorator or call takes them: literals the reader can use (strings, numbers, arrays and objects of
 //! them) and everything else kept as written, never evaluated.
 
+use crate::constants::MAX_TYPE_ARGUMENT_TOKENS;
 use crate::lexer::{Kind, Token};
 
 /// An argument or a value in one.
@@ -27,12 +28,23 @@ impl Expr {
         }
     }
 
-    /// The value of the object property `key`, if it is an object with one.
-    pub fn get(&self, key: &str) -> Option<&Expr> {
-        match self {
-            Expr::Object(properties) => properties.iter().find(|(name, _)| name == key).map(|(_, value)| value),
-            _ => None,
+    /// The value of the object property `key`: `Ok(None)` when the object literal has none, and an error, the spread
+    /// (`...options`) or the expression as written, when it can't be told. JavaScript keeps a key's last value, so a
+    /// spread after the key, or anywhere when the literal doesn't name the key, may set it; and an expression that
+    /// isn't an object literal may have any property.
+    pub fn property(&self, key: &str) -> Result<Option<&Expr>, String> {
+        let Expr::Object(properties) = self else {
+            return Err(self.written());
+        };
+        let mut found = Ok(None);
+        for (name, value) in properties {
+            if name == key {
+                found = Ok(Some(value));
+            } else if name == "..." {
+                found = Err(format!("...{}", value.written()));
+            }
         }
+        found
     }
 
     /// It as written, with strings in single quotes and one space where the source had any.
@@ -71,34 +83,23 @@ pub fn written(tokens: &[Token]) -> String {
     text
 }
 
-/// The index of the token that closes the bracket opened at `open` (`(`, `[` or `{`), counting only brackets.
+/// The index of the token that closes the bracket opened at `open` (`(`, `[` or `{`), when it is in `tokens`: the
+/// tokenizer matched the brackets, so this never searches.
 pub fn closing(tokens: &[Token], open: usize) -> Option<usize> {
-    let mut depth = 0usize;
-    for (index, token) in tokens.iter().enumerate().skip(open) {
-        if token.kind != Kind::Punct {
-            continue;
-        }
-        match token.text.as_str() {
-            "(" | "[" | "{" => depth += 1,
-            ")" | "]" | "}" => {
-                depth = depth.saturating_sub(1);
-                if depth == 0 {
-                    return Some(index);
-                }
-            }
-            _ => {}
-        }
-    }
-    None
+    let close = open + tokens.get(open)?.closer?;
+    (close < tokens.len()).then_some(close)
 }
 
-/// The index past the type arguments `<…>` at `open`, or `open` when there are none there.
+/// The index past the type arguments `<…>` at `open`, or `open` when there are none there: a `<` that nothing closes
+/// within [`MAX_TYPE_ARGUMENT_TOKENS`] tokens, or before a `;`, is a comparison.
 pub fn skip_angles(tokens: &[Token], open: usize) -> usize {
     if !tokens.get(open).is_some_and(|token| token.is("<")) {
         return open;
     }
     let mut depth = 0usize;
-    for (index, token) in tokens.iter().enumerate().skip(open) {
+    let mut index = open;
+    while index < tokens.len().min(open + MAX_TYPE_ARGUMENT_TOKENS) {
+        let token = &tokens[index];
         if token.is("<") {
             depth += 1;
         } else if token.is(">") {
@@ -106,7 +107,12 @@ pub fn skip_angles(tokens: &[Token], open: usize) -> usize {
             if depth == 0 {
                 return index + 1;
             }
+        } else if token.is(";") {
+            return open;
+        } else if let Some(close) = closing(tokens, index) {
+            index = close;
         }
+        index += 1;
     }
     open
 }

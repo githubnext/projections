@@ -14,7 +14,9 @@ behind different guards?
 - Drawn by default with: [`api`](../renderers/api.md)
 - Needs `--trust`: No (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
-- Suggested when the repository has: `*.controller.ts`, `**/*.controller.ts`
+- Suggested when the repository has: `*.controller.ts`, `**/*.controller.ts`,
+  `*.controller.mts`, `**/*.controller.mts`, `*.controller.cts`,
+  `**/*.controller.cts`
 
 <!-- end generated: facts -->
 
@@ -52,17 +54,18 @@ shows the drift.
 By default, the extractor reads every `.ts`, `.mts` and `.cts` file outside
 `node_modules/`, build output (`dist/`, `build/`, `out/`), tests (`test/`,
 `*.spec.ts`, `*.e2e-spec.ts`) and the like. You can point it at specific files,
-folders or globs with `sources`.
+folders or globs with `sources`. A controller in a `.tsx` or JavaScript file
+(`orders.controller.js`) isn't read; the extraction warns about each one.
 
 A **controller** is a class decorated with `@Controller` imported from
 `@nestjs/common` (by name, under another name, or through a namespace import).
 Each method decorated with `@Get`, `@Post`, `@Put`, `@Patch`, `@Delete`,
 `@Options`, `@Head`, `@All`, `@Search`, `@Sse` or one of the WebDAV decorators
 is a **handler**, and so is each handler a controller inherits from a class it
-extends (found by name among the files read) and doesn't override. Decorators in
-comments, strings, template literals and regular expressions are skipped, and so
-are classes another framework's `@Controller` decorates and methods of classes
-that aren't controllers.
+extends (found by name among the files read). Decorators in comments, strings,
+template literals and regular expressions are skipped, and so are classes
+another framework's `@Controller` decorates and methods of classes that aren't
+controllers.
 
 Each handler's routes are built the way NestJS's router builds them, joining:
 
@@ -82,8 +85,10 @@ Each handler's routes are built the way NestJS's router builds them, joining:
 
 An application is a file that calls `NestFactory.create`; the `setGlobalPrefix`
 and `enableVersioning` calls in its directory (its `src` folder's parent)
-configure its controllers. In a monorepo with several applications, each route's
-ID names its application's directory.
+configure its controllers, including calls in a helper such as `configure(app)`.
+`NestFactory` and `RouterModule` are found through each file's imports, under
+any name. In a monorepo with several applications, each route's ID names its
+application's directory.
 
 Each route becomes a `route` entity labeled with its method and path
 (`GET /api/orders/:id`). Its signature names the controller and handler, then
@@ -102,11 +107,20 @@ reason:
 - **Computed paths**: a path in a constant (`@Get(ROUTES.featured)`), a template
   string with substitutions, or a call. The handler is listed as unresolved; the
   extractor never evaluates the expression.
-- **Computed versions** under URI versioning, and **computed configuration**: a
-  global prefix from an environment variable or configuration service, a
-  `RouterModule.register(routes)` whose routes are a variable, or a module whose
-  controllers aren't class names. Routes are still listed, without what couldn't
-  be read. Set `globalPrefix` when the prefix comes from configuration.
+- **Computed options**: a controller option a spread may set
+  (`@Controller({ path: 'safe', ...options })`), or a computed version under URI
+  versioning. Each affected handler is unresolved.
+- **Configuration the source doesn't show**: a global prefix from an environment
+  variable or configuration service, versioning options in a variable, a
+  `RouterModule.register(routes)` whose routes are a variable, an exclusion that
+  can't be read, two calls that disagree, or a call in a shared library outside
+  every application's directory. It isn't treated as absent: every route that
+  depends on it is unresolved, with the call that couldn't be read. Set
+  `globalPrefix` when the prefix comes from configuration.
+- **Overridden handlers**: a handler that a class between it and the controller
+  (or the controller itself) overrides without a request method decorator. The
+  reason names the override, such as
+  `Middle.foo overrides it without a request method decorator`.
 - **Routes outside controllers**: middleware, the HTTP adapter's own routes, and
   a document `@nestjs/swagger` serves. GraphQL resolvers, microservice message
   patterns and WebSocket gateways aren't HTTP routes and aren't listed.
@@ -172,6 +186,9 @@ a resource stay grouped together.
   imports it. `RouterModule` paths apply to the controllers of the modules they
   name, matched by class name, so two modules sharing a name in one repository
   are confused.
+- A controller in a shared library, outside every application's directory, is
+  unresolved when any application sets a global prefix or versioning, since
+  which application mounts it can't be told.
 - A base class is found by name among the files read. One in a package, several
   sharing its name, or a mixin (`extends Auditable(Base)`) is reported as a
   warning, and the handlers it would add aren't listed.

@@ -2,7 +2,7 @@
 //! `NestFactory.create` is an application's bootstrap file, and the `setGlobalPrefix` and `enableVersioning` calls in
 //! its directory give every route of its controllers its global prefix and versioning.
 
-use crate::controllers::Versions;
+use crate::controllers::{Nest, Versions};
 use crate::scan::Call;
 use crate::syntax::Expr;
 
@@ -41,15 +41,52 @@ impl Versioning {
     }
 }
 
-/// An application: its directory, its bootstrap files and the global prefix and versioning they set.
+/// Why some configuration can't be told, and what in the source says so, as written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unread {
+    pub reason: String,
+    pub text: String,
+}
+
+/// A setting of an application: absent (NestJS's default), read, or set by something the source doesn't show, which a
+/// route depending on it can't be told without.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Setting<T> {
+    Absent,
+    Known(T),
+    Unknown(Unread),
+}
+
+impl<T> Setting<T> {
+    /// The setting, when it is read.
+    pub fn known(&self) -> Option<&T> {
+        match self {
+            Setting::Known(value) => Some(value),
+            _ => None,
+        }
+    }
+
+    /// Why it can't be told, when it can't.
+    pub fn unknown(&self) -> Option<&Unread> {
+        match self {
+            Setting::Unknown(unread) => Some(unread),
+            _ => None,
+        }
+    }
+}
+
+/// An application: its directory, its bootstrap files, the global prefix and versioning they set, and whether the
+/// paths `RouterModule` gives its modules can all be told.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Application {
     /// Its directory: its bootstrap file's, without a trailing `src` (empty at the project's root).
     pub root: String,
     /// The files that call `NestFactory.create` in it; none for the one application of a project without any.
     pub bootstraps: Vec<String>,
-    pub prefix: Option<GlobalPrefix>,
-    pub versioning: Option<Versioning>,
+    pub prefix: Setting<GlobalPrefix>,
+    pub versioning: Setting<Versioning>,
+    /// Why the paths `RouterModule.register` gives its modules can't all be told, when they can't.
+    pub modules: Option<Unread>,
 }
 
 impl Application {
@@ -57,9 +94,15 @@ impl Application {
         Application {
             root: root.to_owned(),
             bootstraps: Vec::new(),
-            prefix: None,
-            versioning: None,
+            prefix: Setting::Absent,
+            versioning: Setting::Absent,
+            modules: None,
         }
+    }
+
+    /// Why its routes can't be told, when its global prefix, versioning or module paths can't.
+    pub fn unknown(&self) -> Option<&Unread> {
+        self.prefix.unknown().or(self.versioning.unknown()).or(self.modules.as_ref())
     }
 
     /// Whether `file` is in its directory.
@@ -88,9 +131,10 @@ pub fn owner(applications: &[Application], file: &str) -> Option<usize> {
         .map(|(index, _)| index)
 }
 
-/// Whether `call` bootstraps an application.
-pub fn bootstraps(call: &Call) -> bool {
-    call.callee == "NestFactory.create" || call.callee.ends_with(".NestFactory.create")
+/// Whether `call` bootstraps an application: `create` on what `core`, its file's names for `@nestjs/core`'s exports,
+/// says is `NestFactory`.
+pub fn bootstraps(call: &Call, core: &Nest) -> bool {
+    call.method() == "create" && core.export(call.receiver()) == Some("NestFactory")
 }
 
 /// The last name of a member written as `VersioningType.URI` or `RequestMethod.GET`.
@@ -108,12 +152,11 @@ pub fn global_prefix(call: &Call) -> Result<GlobalPrefix, String> {
         exclude: Vec::new(),
         unread: Vec::new(),
     };
-    let exclude = match call.arguments.get(1) {
-        None => return Ok(global),
-        Some(options) => options.get("exclude"),
+    let Some(options) = call.arguments.get(1) else {
+        return Ok(global);
     };
-    match exclude {
-        Some(Expr::Array(items)) => {
+    match options.property("exclude") {
+        Ok(Some(Expr::Array(items))) => {
             for item in items {
                 match exclusion(item) {
                     Some(exclusion) => global.exclude.push(exclusion),
@@ -121,9 +164,9 @@ pub fn global_prefix(call: &Call) -> Result<GlobalPrefix, String> {
                 }
             }
         }
-        Some(other) => global.unread.push(other.written()),
-        None if matches!(call.arguments.get(1), Some(Expr::Object(_))) => {}
-        None => global.unread.extend(call.arguments.get(1).map(Expr::written)),
+        Ok(Some(other)) => global.unread.push(other.written()),
+        Ok(None) => {}
+        Err(text) => global.unread.push(text),
     }
     Ok(global)
 }
@@ -136,8 +179,8 @@ fn exclusion(item: &Expr) -> Option<Exclusion> {
             method: None,
         });
     }
-    let path = item.get("path")?.as_str()?.to_owned();
-    let method = match item.get("method") {
+    let path = item.property("path").ok()??.as_str()?.to_owned();
+    let method = match item.property("method").ok()? {
         None => None,
         Some(Expr::Other(text)) if member(text) == "ALL" => None,
         Some(Expr::Other(text)) if text.contains("RequestMethod.") => Some(member(text).to_owned()),
@@ -156,22 +199,31 @@ pub fn versioning(call: &Call) -> Result<Versioning, String> {
             carrier: None,
         });
     };
-    let kind = match options.get("type") {
-        Some(Expr::Other(text)) if ["URI", "HEADER", "MEDIA_TYPE", "CUSTOM"].contains(&member(text)) => member(text).to_owned(),
+    let kind = match options.property("type") {
+        Ok(Some(Expr::Other(text))) if ["URI", "HEADER", "MEDIA_TYPE", "CUSTOM"].contains(&member(text)) => member(text).to_owned(),
         _ => return Err("the versioning type is computed".to_owned()),
     };
-    let prefix = match options.get("prefix") {
-        None => "v".to_owned(),
-        Some(Expr::Bool(false)) => String::new(),
-        Some(Expr::Str(prefix)) => prefix.clone(),
-        Some(_) => return Err("the version prefix is computed".to_owned()),
+    let prefix = match options.property("prefix") {
+        Ok(None) => "v".to_owned(),
+        Ok(Some(Expr::Bool(false))) => String::new(),
+        Ok(Some(Expr::Str(prefix))) => prefix.clone(),
+        _ => return Err("the version prefix is computed".to_owned()),
     };
-    let carrier = options.get("header").or_else(|| options.get("key"));
+    let default = match options.property("defaultVersion") {
+        Ok(default) => default.map(Versions::of),
+        Err(_) => return Err("the default version is computed".to_owned()),
+    };
+    let text = |carrier: &Expr| carrier.as_str().map_or_else(|| carrier.written(), str::to_owned);
+    let carrier = match (options.property("header"), options.property("key")) {
+        (Ok(Some(carrier)), _) | (_, Ok(Some(carrier))) => Some(text(carrier)),
+        (Err(spread), _) | (_, Err(spread)) => Some(spread),
+        _ => None,
+    };
     Ok(Versioning {
         kind,
         prefix,
-        default: options.get("defaultVersion").map(Versions::of),
-        carrier: carrier.map(|carrier| carrier.as_str().map_or_else(|| carrier.written(), str::to_owned)),
+        default,
+        carrier,
     })
 }
 

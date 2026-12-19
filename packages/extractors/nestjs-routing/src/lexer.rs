@@ -1,9 +1,13 @@
 //! A TypeScript tokenizer, enough to find decorators, classes and calls without the TypeScript compiler: it skips
 //! comments, and reads strings, template literals (with their substitutions) and regular expression literals as one
-//! token each, so a `@Get(` inside any of them is never read as a decorator.
+//! token each, so a `@Get(` inside any of them is never read as a decorator. A template literal's substitutions are
+//! read as code (their regular expressions included) and discarded. Each opening bracket records where its closing one
+//! is, so the scanner never searches for it, and nesting deeper than [`MAX_NESTING`] is an error rather than a stack
+//! overflow.
 
 mod literals;
 
+use crate::constants::MAX_NESTING;
 use anyhow::{Result, bail};
 
 /// What a token is.
@@ -34,6 +38,9 @@ pub struct Token {
     pub line: usize,
     /// Whether whitespace or a comment comes before it.
     pub spaced: bool,
+    /// For an opening bracket (`(`, `[` or `{`), how many tokens after it the bracket that closes it is; `None` when
+    /// nothing closes it.
+    pub closer: Option<usize>,
 }
 
 impl Token {
@@ -71,7 +78,11 @@ const BEFORE_EXPRESSION: [&str; 14] = [
     "await",
 ];
 
-/// The tokens of `source`; an error names the line of a string, template literal or comment that never ends.
+/// Keywords whose parenthesized head a statement follows, so a `/` after its `)` starts a regular expression.
+const CONTROL: [&str; 4] = ["if", "while", "for", "with"];
+
+/// The tokens of `source`; an error names the line of a string, template literal or comment that never ends, or of
+/// brackets and substitutions nested deeper than [`MAX_NESTING`].
 pub fn tokenize(source: &str) -> Result<Vec<Token>> {
     let mut lexer = Lexer {
         chars: source.chars().collect(),
@@ -79,9 +90,12 @@ pub fn tokenize(source: &str) -> Result<Vec<Token>> {
         line: 1,
         tokens: Vec::new(),
         spaced: false,
+        open: Vec::new(),
+        control: false,
+        outer: 0,
     };
     lexer.skip_shebang();
-    lexer.run()?;
+    lexer.run(false)?;
     Ok(lexer.tokens)
 }
 
@@ -91,6 +105,12 @@ pub(crate) struct Lexer {
     line: usize,
     tokens: Vec<Token>,
     spaced: bool,
+    /// The brackets open in [`Lexer::tokens`]: each one's index, and whether it opens a control statement's head.
+    open: Vec<(usize, bool)>,
+    /// Whether the last token is the `)` that closes a control statement's head.
+    control: bool,
+    /// How deep the enclosing template substitutions and their brackets nest.
+    outer: usize,
 }
 
 fn ident_start(c: char) -> bool {
@@ -114,22 +134,76 @@ impl Lexer {
         }
     }
 
-    fn run(&mut self) -> Result<()> {
+    /// Reads tokens to the end, or, for a substitution (`substitution`), past the `}` that closes it.
+    fn run(&mut self, substitution: bool) -> Result<()> {
+        let line = self.line;
         while let Some(c) = self.peek(0) {
             if self.skip_space(c)? {
                 continue;
             }
+            if substitution && c == '}' && self.open.is_empty() {
+                self.at += 1;
+                return Ok(());
+            }
             let (start, line) = (self.at, self.line);
+            let spaced = std::mem::take(&mut self.spaced);
             let (kind, value) = self.token(c)?;
-            self.tokens.push(Token {
+            let text = self.chars[start..self.at].iter().collect();
+            self.push(Token {
                 kind,
-                text: self.chars[start..self.at].iter().collect(),
+                text,
                 value,
                 line,
-                spaced: std::mem::take(&mut self.spaced),
-            });
+                spaced,
+                closer: None,
+            })?;
+        }
+        if substitution {
+            bail!("line {line}: a template literal's substitution never ends");
         }
         Ok(())
+    }
+
+    /// Adds `token`, matching brackets as they close.
+    fn push(&mut self, token: Token) -> Result<()> {
+        let index = self.tokens.len();
+        self.control = false;
+        if token.kind == Kind::Punct {
+            match token.text.as_str() {
+                "(" | "[" | "{" => {
+                    if self.outer + self.open.len() >= MAX_NESTING {
+                        bail!("line {}: brackets nest deeper than {MAX_NESTING}", token.line);
+                    }
+                    let control = token.text == "(" && self.tokens.last().is_some_and(|last| CONTROL.iter().any(|word| last.is_word(word)));
+                    self.open.push((index, control));
+                }
+                ")" | "]" | "}" => {
+                    if let Some((opener, control)) = self.open.pop() {
+                        self.tokens[opener].closer = Some(index - opener);
+                        self.control = control && token.text == ")";
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.tokens.push(token);
+        Ok(())
+    }
+
+    /// Reads a template literal's `${…}` substitution, past the `}` that closes it, as code of its own whose tokens
+    /// are discarded.
+    pub(super) fn substitution(&mut self) -> Result<()> {
+        let depth = self.outer + self.open.len() + 1;
+        if depth >= MAX_NESTING {
+            bail!("line {}: template literals nest deeper than {MAX_NESTING}", self.line);
+        }
+        let tokens = std::mem::take(&mut self.tokens);
+        let open = std::mem::take(&mut self.open);
+        let (control, spaced, outer) = (self.control, self.spaced, self.outer);
+        (self.control, self.spaced, self.outer) = (false, false, depth);
+        let read = self.run(true);
+        (self.tokens, self.open, self.control, self.spaced, self.outer) = (tokens, open, control, spaced, outer);
+        read
     }
 
     /// Skips the whitespace or comment at `c`, if it is one.
@@ -213,6 +287,7 @@ impl Lexer {
             return true;
         };
         match last.kind {
+            Kind::Punct if last.text == ")" => self.control,
             Kind::Punct => !matches!(last.text.as_str(), ")" | "]" | "}" | "++" | "--"),
             Kind::Ident => BEFORE_EXPRESSION.contains(&last.text.as_str()),
             _ => false,

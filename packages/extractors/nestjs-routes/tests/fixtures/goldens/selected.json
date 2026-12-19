@@ -16,7 +16,7 @@
         "interceptors": [],
         "parameters": [],
         "params": [],
-        "path": "/console/audit/recent",
+        "path": "/admin/console/audit/recent",
         "pipes": [],
         "redirect": null,
         "render": null,
@@ -38,9 +38,9 @@
           "source": "apps/admin/src/audit.controller.ts"
         }
       ],
-      "id": "route:/console/audit/recent GET",
+      "id": "route:/admin/console/audit/recent GET",
       "kind": "route",
-      "label": "GET /console/audit/recent"
+      "label": "GET /admin/console/audit/recent"
     },
     {
       "confidence": "authoritative",
@@ -58,7 +58,7 @@
         "interceptors": [],
         "parameters": [],
         "params": [],
-        "path": "/console/status",
+        "path": "/admin/console/status",
         "pipes": [],
         "redirect": null,
         "render": null,
@@ -82,9 +82,9 @@
           "source": "apps/admin/src/console.controller.ts"
         }
       ],
-      "id": "route:/console/status GET",
+      "id": "route:/admin/console/status GET",
       "kind": "route",
-      "label": "GET /console/status"
+      "label": "GET /admin/console/status"
     },
     {
       "confidence": "authoritative",
@@ -108,7 +108,7 @@
         "params": [
           "id"
         ],
-        "path": "/console/users/accounts/:id",
+        "path": "/admin/console/users/accounts/:id",
         "pipes": [],
         "redirect": null,
         "render": "account",
@@ -132,51 +132,9 @@
           "source": "apps/admin/src/users.controller.ts"
         }
       ],
-      "id": "route:/console/users/accounts/:id GET",
+      "id": "route:/admin/console/users/accounts/:id GET",
       "kind": "route",
-      "label": "GET /console/users/accounts/:id"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "application": "",
-        "controller": "PingController",
-        "decorator": "Get",
-        "decorators": [],
-        "filters": [],
-        "guards": [],
-        "handler": "ping",
-        "headers": [],
-        "hosts": [],
-        "inheritedFrom": null,
-        "interceptors": [],
-        "parameters": [],
-        "params": [],
-        "path": "/ping",
-        "pipes": [],
-        "redirect": null,
-        "render": null,
-        "returns": "string",
-        "signature": "PingController.ping",
-        "status": null,
-        "verbs": [
-          "GET"
-        ],
-        "versioning": null,
-        "versions": []
-      },
-      "evidence": [
-        {
-          "kind": "nestjs-routes",
-          "location": {
-            "line": 6
-          },
-          "source": "libs/shared/src/ping.controller.ts"
-        }
-      ],
-      "id": "route:/ping GET",
-      "kind": "route",
-      "label": "GET /ping"
+      "label": "GET /admin/console/users/accounts/:id"
     },
     {
       "confidence": "authoritative",
@@ -194,7 +152,7 @@
         "interceptors": [],
         "parameters": [],
         "params": [],
-        "path": "/settings",
+        "path": "/admin/settings",
         "pipes": [],
         "redirect": null,
         "render": null,
@@ -216,9 +174,9 @@
           "source": "apps/admin/src/tenants.controller.ts"
         }
       ],
-      "id": "route:/settings GET",
+      "id": "route:/admin/settings GET",
       "kind": "route",
-      "label": "GET /settings"
+      "label": "GET /admin/settings"
     },
     {
       "confidence": "authoritative",
@@ -236,7 +194,7 @@
         "interceptors": [],
         "parameters": [],
         "params": [],
-        "path": "/tenants",
+        "path": "/admin/tenants",
         "pipes": [],
         "redirect": null,
         "render": null,
@@ -258,9 +216,9 @@
           "source": "apps/admin/src/crud.controller.ts"
         }
       ],
-      "id": "route:/tenants GET",
+      "id": "route:/admin/tenants GET",
       "kind": "route",
-      "label": "GET /tenants"
+      "label": "GET /admin/tenants"
     },
     {
       "confidence": "authoritative",
@@ -282,7 +240,7 @@
         "params": [
           "id"
         ],
-        "path": "/tenants/:id",
+        "path": "/admin/tenants/:id",
         "pipes": [],
         "redirect": null,
         "render": null,
@@ -304,9 +262,9 @@
           "source": "apps/admin/src/crud.controller.ts"
         }
       ],
-      "id": "route:/tenants/:id DELETE",
+      "id": "route:/admin/tenants/:id DELETE",
       "kind": "route",
-      "label": "DELETE /tenants/:id"
+      "label": "DELETE /admin/tenants/:id"
     },
     {
       "confidence": "authoritative",
@@ -328,7 +286,7 @@
         "params": [
           "id"
         ],
-        "path": "/tenants/:id",
+        "path": "/admin/tenants/:id",
         "pipes": [],
         "redirect": null,
         "render": null,
@@ -350,9 +308,9 @@
           "source": "apps/admin/src/tenants.controller.ts"
         }
       ],
-      "id": "route:/tenants/:id GET",
+      "id": "route:/admin/tenants/:id GET",
       "kind": "route",
-      "label": "GET /tenants/:id"
+      "label": "GET /admin/tenants/:id"
     },
     {
       "confidence": "authoritative",
@@ -376,7 +334,7 @@
         "params": [
           "id"
         ],
-        "path": "/v1/console/users/accounts/:id",
+        "path": "/admin/v1/console/users/accounts/:id",
         "pipes": [],
         "redirect": null,
         "render": "account",
@@ -400,33 +358,9 @@
           "source": "apps/admin/src/users.controller.ts"
         }
       ],
-      "id": "route:/v1/console/users/accounts/:id GET",
+      "id": "route:/admin/v1/console/users/accounts/:id GET",
       "kind": "route",
-      "label": "GET /v1/console/users/accounts/:id"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "application": "apps/admin",
-        "controller": null,
-        "handler": null,
-        "reason": "the routes are computed",
-        "signature": "the routes are computed: RouterModule.register(routes)",
-        "text": "RouterModule.register(routes)",
-        "verbs": []
-      },
-      "evidence": [
-        {
-          "kind": "nestjs-routes",
-          "location": {
-            "line": 16
-          },
-          "source": "apps/admin/src/admin.module.ts"
-        }
-      ],
-      "id": "unresolved:apps/admin/src/admin.module.ts:RouterModule.register(routes)",
-      "kind": "unresolved",
-      "label": "RouterModule.register(routes)"
+      "label": "GET /admin/v1/console/users/accounts/:id"
     },
     {
       "confidence": "authoritative",
@@ -457,13 +391,15 @@
     {
       "confidence": "authoritative",
       "data": {
-        "application": "apps/admin",
-        "controller": null,
-        "handler": null,
-        "reason": "the global prefix is computed",
-        "signature": "the global prefix is computed: app.setGlobalPrefix(process.env.ADMIN_PREFIX ?? 'admin')",
-        "text": "app.setGlobalPrefix(process.env.ADMIN_PREFIX ?? 'admin')",
-        "verbs": []
+        "application": "",
+        "controller": "PingController",
+        "handler": "ping",
+        "reason": "it is outside every application's directory, so which application's global prefix and versioning apply can't be told",
+        "signature": "it is outside every application's directory, so which application's global prefix and versioning apply can't be told: libs/shared/src/ping.controller.ts",
+        "text": "libs/shared/src/ping.controller.ts",
+        "verbs": [
+          "GET"
+        ]
       },
       "evidence": [
         {
@@ -471,36 +407,12 @@
           "location": {
             "line": 6
           },
-          "source": "apps/admin/src/main.ts"
+          "source": "libs/shared/src/ping.controller.ts"
         }
       ],
-      "id": "unresolved:apps/admin/src/main.ts:app.setGlobalPrefix(process.env.ADMIN_PREFIX ?? 'admin')",
+      "id": "unresolved:libs/shared/src/ping.controller.ts:PingController.ping",
       "kind": "unresolved",
-      "label": "app.setGlobalPrefix(process.env.ADMIN_PREFIX ?? 'admin')"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "application": "apps/admin",
-        "controller": null,
-        "handler": null,
-        "reason": "a controller of AuditModule, which RouterModule gives a path, isn't a class name",
-        "signature": "a controller of AuditModule, which RouterModule gives a path, isn't a class name: ...extraControllers",
-        "text": "...extraControllers",
-        "verbs": []
-      },
-      "evidence": [
-        {
-          "kind": "nestjs-routes",
-          "location": {
-            "line": 13
-          },
-          "source": "apps/admin/src/modules.ts"
-        }
-      ],
-      "id": "unresolved:apps/admin/src/modules.ts:...extraControllers",
-      "kind": "unresolved",
-      "label": "...extraControllers"
+      "label": "PingController.ping"
     }
   ],
   "metadata": {
@@ -509,7 +421,11 @@
         "bootstraps": [
           "apps/admin/src/main.ts"
         ],
-        "globalPrefix": null,
+        "globalPrefix": {
+          "exclude": [],
+          "prefix": "admin"
+        },
+        "modulePaths": null,
         "root": "apps/admin",
         "versioning": {
           "carrier": null,
@@ -548,14 +464,16 @@
     ],
     "framework": "nestjs",
     "limitations": [
-      "The routes the controllers' decorators declare, read statically: a path, version or global prefix given as a constant, a template string with substitutions, a call or a configuration value isn't evaluated; a handler whose path depends on one, and the call that sets it, are listed as unresolved.",
-      "A controller is a class decorated with @Controller imported from @nestjs/common, with the handlers of the classes it extends, found by name among the files read (a base class elsewhere, or a mixin, is a warning).",
+      "The routes the controllers' decorators declare, read statically: a path, version or option given as a constant, a template string with substitutions, a call or a spread isn't evaluated; a handler whose path depends on one is listed as unresolved.",
+      "Every route of an application whose global prefix, versioning or RouterModule paths the source doesn't show (a computed argument, calls that disagree, a call outside every application's directory) is unresolved, never given NestJS's default; inputs.globalPrefix supplies a prefix.",
+      "A controller is a class decorated with @Controller imported from @nestjs/common, with the handlers of the classes it extends, found by name among the files read (a base class elsewhere, or a mixin, is a warning); a handler a nearer class overrides without a decorator is unresolved.",
       "Every controller read is listed, whether or not a module the application boots imports it; RouterModule.register paths apply to the controllers of the modules they name, matched by class name.",
       "Each application is a file that calls NestFactory.create; the setGlobalPrefix and enableVersioning calls in its directory configure its controllers' routes. A global prefix's exclusions match `:param` segments and a trailing wildcard, as path-to-regexp does, and no other patterns.",
+      "Controllers are read from TypeScript (.ts, .mts, .cts); one in .tsx or JavaScript is a warning, not read. A file nesting brackets or template literals deeper than 256 is skipped, with a warning.",
       "Routes added outside controllers (middleware, the HTTP adapter's own routes, a document @nestjs/swagger serves) and GraphQL resolvers, microservice message patterns and WebSocket gateways aren't listed.",
       "Routes are listed by path, not in the order NestJS registers them; of several request method decorators on one method, the first (outermost) is read, as NestJS applies it last."
     ],
-    "unresolved": 4
+    "unresolved": 2
   },
   "missingInputs": [
     "apps/missing"

@@ -39,6 +39,7 @@
 
 pub mod application;
 mod build;
+mod configuration;
 pub mod constants;
 pub mod controllers;
 mod inheritance;
@@ -51,15 +52,15 @@ pub mod sources;
 mod stages;
 pub mod syntax;
 
-pub use application::{Application, Exclusion, GlobalPrefix, Versioning};
+pub use application::{Application, Exclusion, GlobalPrefix, Setting, Unread, Versioning};
 pub use build::{entities, signature};
-pub use controllers::{Controller, Enhancers, Handler, METHODS, NEST_COMMON, Nest, Paths, Redirect, Status, Version, Versions};
+pub use controllers::{Controller, Enhancers, Handler, METHODS, NEST_COMMON, NEST_CORE, Nest, Paths, Redirect, Status, Version, Versions};
 pub use modules::{Module, ModulePath};
 pub use pipeline::{
     Pipeline, Routings, STAGE_APPLICATIONS, STAGE_CONTROLLERS, STAGE_ENTITIES, STAGE_FILES, STAGE_ROUTES, STAGE_SCAN, Stage, defaults,
 };
 pub use routes::{Route, Unresolved};
-pub use scan::{Call, Class, Decorator, Import, Method, Parameter, Scanned, scan};
+pub use scan::{Call, Class, Decorator, Import, Method, Parameter, Problem, Scanned, scan};
 pub use syntax::Expr;
 
 use anyhow::Result;
@@ -71,11 +72,13 @@ use std::process::ExitCode;
 pub const EXTRACTOR: &str = "nestjs-routes";
 
 /// What the reader always leaves out, listed in `metadata.limitations`.
-pub const LIMITATIONS: [&str; 6] = [
-    "The routes the controllers' decorators declare, read statically: a path, version or global prefix given as a constant, a template string with substitutions, a call or a configuration value isn't evaluated; a handler whose path depends on one, and the call that sets it, are listed as unresolved.",
-    "A controller is a class decorated with @Controller imported from @nestjs/common, with the handlers of the classes it extends, found by name among the files read (a base class elsewhere, or a mixin, is a warning).",
+pub const LIMITATIONS: [&str; 8] = [
+    "The routes the controllers' decorators declare, read statically: a path, version or option given as a constant, a template string with substitutions, a call or a spread isn't evaluated; a handler whose path depends on one is listed as unresolved.",
+    "Every route of an application whose global prefix, versioning or RouterModule paths the source doesn't show (a computed argument, calls that disagree, a call outside every application's directory) is unresolved, never given NestJS's default; inputs.globalPrefix supplies a prefix.",
+    "A controller is a class decorated with @Controller imported from @nestjs/common, with the handlers of the classes it extends, found by name among the files read (a base class elsewhere, or a mixin, is a warning); a handler a nearer class overrides without a decorator is unresolved.",
     "Every controller read is listed, whether or not a module the application boots imports it; RouterModule.register paths apply to the controllers of the modules they name, matched by class name.",
     "Each application is a file that calls NestFactory.create; the setGlobalPrefix and enableVersioning calls in its directory configure its controllers' routes. A global prefix's exclusions match `:param` segments and a trailing wildcard, as path-to-regexp does, and no other patterns.",
+    "Controllers are read from TypeScript (.ts, .mts, .cts); one in .tsx or JavaScript is a warning, not read. A file nesting brackets or template literals deeper than 256 is skipped, with a warning.",
     "Routes added outside controllers (middleware, the HTTP adapter's own routes, a document @nestjs/swagger serves) and GraphQL resolvers, microservice message patterns and WebSocket gateways aren't listed.",
     "Routes are listed by path, not in the order NestJS registers them; of several request method decorators on one method, the first (outermost) is read, as NestJS applies it last.",
 ];
@@ -137,7 +140,13 @@ impl<'c> Routing<'c> {
 
     /// The files stage: each TypeScript file `inputs.sources` selects, or discovery finds, and its source.
     pub fn read_files(&mut self) -> Result<()> {
-        for path in sources::select(self.cx, &self.cx.definition()["inputs"])? {
+        let (paths, skipped) = sources::select(self.cx, &self.cx.definition()["inputs"])?;
+        for path in skipped {
+            let extension = path.rsplit_once('.').map_or("", |(_, extension)| extension);
+            let message = format!("not read: nestjs-routes reads TypeScript controllers (.ts, .mts, .cts), not .{extension}");
+            self.cx.warn(Diagnostic::new(message).at(&path, None));
+        }
+        for path in paths {
             let source = self.cx.read_source(&path)?;
             self.files.push(SourceFile {
                 path,
@@ -148,25 +157,20 @@ impl<'c> Routing<'c> {
         Ok(())
     }
 
-    /// Whether `source` may declare anything the reader reads: it names NestJS's packages or one of
-    /// [`Routing::packages`].
-    fn mentions_nest(&self, source: &str) -> bool {
-        source.contains("@nestjs/") || self.packages.iter().any(|package| source.contains(package.as_str()))
-    }
-
-    /// The scan stage: what each file that mentions NestJS declares; a file that can't be tokenized is skipped, with a
-    /// warning.
+    /// The scan stage: what each file declares. Every file is scanned, whether or not it names NestJS: a helper that
+    /// configures the application (`configure(app)`) or a base class a controller extends needn't. A file that can't be
+    /// tokenized is skipped, and an import that can't be read is left out, each with a warning.
     pub fn scan(&mut self) -> Result<()> {
-        for index in 0..self.files.len() {
-            if !self.mentions_nest(&self.files[index].source) {
-                continue;
-            }
-            let file = &mut self.files[index];
+        for file in &mut self.files {
             match scan::scan(&file.source) {
                 Ok(scanned) => file.scanned = scanned,
                 Err(error) => self
                     .cx
                     .warn(Diagnostic::new(format!("skipped, as it can't be tokenized: {error}")).at(&file.path, None)),
+            }
+            for problem in &file.scanned.problems {
+                self.cx
+                    .warn(Diagnostic::new(problem.message.clone()).at(&file.path, Some(problem.line as u64)));
             }
         }
         Ok(())

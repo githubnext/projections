@@ -14,6 +14,9 @@ use std::collections::{BTreeMap, BTreeSet};
 /// The package whose exports NestJS's decorators are.
 pub const NEST_COMMON: &str = "@nestjs/common";
 
+/// The package whose exports `NestFactory` and `RouterModule` are.
+pub const NEST_CORE: &str = "@nestjs/core";
+
 /// The request method decorators and the method each declares (`@Sse` declares a `GET` that streams events).
 pub const METHODS: [(&str, &str); 17] = [
     ("Get", "GET"),
@@ -220,13 +223,18 @@ impl Controller {
             enhancers: Enhancers::default(),
             handlers: Vec::new(),
         };
+        // A spread may set any option, so an option a spread may set is computed, never its default.
         if let Some(options @ Expr::Object(_)) = argument {
-            controller.paths = Paths::of(options.get("path"));
-            controller.versions = options.get("version").map(Versions::of);
-            controller.hosts = match options.get("host") {
-                Some(Expr::Array(hosts)) => hosts.iter().map(host).collect(),
-                Some(one) => vec![host(one)],
-                None => Vec::new(),
+            controller.paths = options.property("path").map_or_else(Paths::Computed, Paths::of);
+            controller.versions = match options.property("version") {
+                Ok(version) => version.map(Versions::of),
+                Err(text) => Some(Versions::Computed(text)),
+            };
+            controller.hosts = match options.property("host") {
+                Ok(Some(Expr::Array(hosts))) => hosts.iter().map(host).collect(),
+                Ok(Some(one)) => vec![host(one)],
+                Ok(None) => Vec::new(),
+                Err(text) => vec![text],
             };
         }
         for other in class.decorators.iter().filter(|other| !std::ptr::eq(*other, decorator)) {

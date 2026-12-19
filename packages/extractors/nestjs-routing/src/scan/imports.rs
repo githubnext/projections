@@ -1,90 +1,103 @@
 //! A file's `import` declarations, and its calls to the methods that configure a NestJS application.
 
-use super::{Call, Import, call_arguments};
+use super::{Call, Import, Problem, call_arguments};
 use crate::lexer::{Kind, Token};
-use crate::syntax::{skip_angles, written};
+use crate::syntax::{closing, skip_angles, written};
 
 /// The methods whose calls [`calls`] records: `NestFactory.create`, `app.setGlobalPrefix`, `app.enableVersioning` and
 /// `RouterModule.register`.
 pub const CALLS: [&str; 4] = ["create", "setGlobalPrefix", "enableVersioning", "register"];
 
-/// The names each `import … from '…'` binds; side-effect imports, dynamic imports and `import x = require()` bind
-/// none.
-pub fn imports(tokens: &[Token]) -> Vec<Import> {
-    let mut found = Vec::new();
+/// The names each `import … from '…'` declaration binds, and a problem for each declaration that isn't one TypeScript
+/// accepts; side-effect imports, dynamic imports, `import.meta` and `import x = require()` bind none.
+pub fn imports(tokens: &[Token]) -> (Vec<Import>, Vec<Problem>) {
+    let (mut found, mut problems) = (Vec::new(), Vec::new());
     for (at, token) in tokens.iter().enumerate() {
-        let member = at > 0 && tokens[at - 1].is(".");
+        let member = at > 0 && (tokens[at - 1].is(".") || tokens[at - 1].is("?."));
         if !token.is_word("import") || member {
             continue;
         }
-        let Some(from) = tokens[at + 1..]
-            .iter()
-            .position(|token| token.is_word("from") || token.is(";") || token.kind == Kind::Str)
-            .map(|offset| at + 1 + offset)
-        else {
-            continue;
-        };
-        let source = match tokens.get(from + 1) {
-            Some(source) if tokens[from].is_word("from") && source.kind == Kind::Str => source.value.clone().unwrap_or_default(),
-            _ => continue,
-        };
-        found.extend(clause(&tokens[at + 1..from], &source));
-    }
-    found
-}
-
-/// The names an import clause (`Nest, { Get, Post as P, type X }`, `* as common`) binds from `source`.
-fn clause(tokens: &[Token], source: &str) -> Vec<Import> {
-    let bind = |local: &Token, imported: &str| Import {
-        local: local.text.clone(),
-        imported: imported.to_owned(),
-        source: source.to_owned(),
-    };
-    let tokens = match tokens {
-        [kind, rest @ ..] if kind.is_word("type") && rest.first().is_some_and(|next| !next.is(",")) => rest,
-        tokens => tokens,
-    };
-    let mut found = Vec::new();
-    let mut at = 0;
-    while at < tokens.len() {
-        match &tokens[at..] {
-            [star, alias, local, ..] if star.is("*") && alias.is_word("as") => {
-                found.push(bind(local, "*"));
-                at += 3;
-            }
-            [open, ..] if open.is("{") => {
-                let close = tokens.iter().position(|token| token.is("}")).unwrap_or(tokens.len());
-                found.extend(
-                    named(&tokens[at + 1..close])
-                        .into_iter()
-                        .map(|(local, imported)| bind(local, &imported)),
-                );
-                at = close + 1;
-            }
-            [local, ..] if local.kind == Kind::Ident => {
-                found.push(bind(local, "default"));
-                at += 1;
-            }
-            _ => at += 1,
+        match declaration(tokens, at) {
+            Ok(bindings) => found.extend(bindings),
+            Err(reason) => problems.push(Problem {
+                line: token.line,
+                message: format!("an import declaration isn't read, as {reason}"),
+            }),
         }
     }
-    found
+    (found, problems)
+}
+
+/// The names the `import` declaration at `at` binds.
+fn declaration(tokens: &[Token], at: usize) -> Result<Vec<Import>, String> {
+    let token = |index: usize| tokens.get(index);
+    let mut index = at + 1;
+    let first = token(index).ok_or("it ends after `import`")?;
+    let not_declaration = first.kind == Kind::Str || first.is("(") || first.is(".");
+    let equals = first.kind == Kind::Ident && token(index + 1).is_some_and(|next| next.is("="));
+    if not_declaration || equals {
+        return Ok(Vec::new());
+    }
+    let from = |index: usize| {
+        token(index).is_some_and(|word| word.is_word("from")) && token(index + 1).is_some_and(|source| source.kind == Kind::Str)
+    };
+    if first.is_word("type") && !token(index + 1).is_some_and(|next| next.is(",")) && !from(index + 1) {
+        index += 1;
+    }
+    let mut bound: Vec<(&Token, String)> = Vec::new();
+    if token(index).is_some_and(|name| name.kind == Kind::Ident) && !from(index) {
+        bound.push((&tokens[index], "default".to_owned()));
+        index += 1;
+        if token(index).is_some_and(|comma| comma.is(",")) {
+            index += 1;
+        } else if !from(index) {
+            return Err("a default import isn't followed by `,` or `from`".to_owned());
+        }
+    }
+    match (token(index), token(index + 1), token(index + 2)) {
+        (Some(star), Some(alias), Some(local)) if star.is("*") && alias.is_word("as") && local.kind == Kind::Ident => {
+            bound.push((local, "*".to_owned()));
+            index += 3;
+        }
+        (Some(open), ..) if open.is("{") => {
+            let close = closing(tokens, index).ok_or("its `{` is never closed")?;
+            bound.extend(named(&tokens[index + 1..close])?);
+            index = close + 1;
+        }
+        _ if !bound.is_empty() && from(index) => {}
+        _ => return Err("its bindings aren't a name, `* as name` or `{ … }`".to_owned()),
+    }
+    if !from(index) {
+        return Err("its bindings aren't followed by `from '…'`".to_owned());
+    }
+    let source = tokens[index + 1].value.clone().unwrap_or_default();
+    Ok(bound
+        .into_iter()
+        .map(|(local, imported)| Import {
+            local: local.text.clone(),
+            imported,
+            source: source.clone(),
+        })
+        .collect())
 }
 
 /// The `{ … }` of an import: each binding's local name and the name it imports.
-fn named(tokens: &[Token]) -> Vec<(&Token, String)> {
+fn named(tokens: &[Token]) -> Result<Vec<(&Token, String)>, String> {
     crate::syntax::split(tokens, false)
         .into_iter()
-        .filter_map(|part| {
+        .map(|part| {
             let part = match part {
                 [kind, rest @ ..] if kind.is_word("type") && !rest.is_empty() => rest,
                 part => part,
             };
+            let name = |token: &Token| matches!(token.kind, Kind::Ident | Kind::Str);
             let imported = |token: &Token| token.value.clone().unwrap_or_else(|| token.text.clone());
             match part {
-                [name] => Some((name, imported(name))),
-                [name, alias, local] if alias.is_word("as") => Some((local, imported(name))),
-                _ => None,
+                [local] if local.kind == Kind::Ident => Ok((local, imported(local))),
+                [imported_name, alias, local] if name(imported_name) && alias.is_word("as") && local.kind == Kind::Ident => {
+                    Ok((local, imported(imported_name)))
+                }
+                part => Err(format!("`{}` isn't a binding", written(part))),
             }
         })
         .collect()

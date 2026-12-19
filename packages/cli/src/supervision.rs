@@ -56,9 +56,9 @@ impl Group {
     /// slot now, before it starts.
     pub(crate) fn record_in(&mut self, directory: &Path) -> Result<()> {
         running::prepare(directory)?;
-        running::starting(directory)?;
+        // Set first, so a mark only partly written is removed with the group.
         self.recording = Some(directory.to_path_buf());
-        Ok(())
+        running::starting(directory)
     }
 
     pub(crate) fn prepare(&self, command: &mut Command) {

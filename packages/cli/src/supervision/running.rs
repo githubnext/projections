@@ -36,8 +36,8 @@ fn trusted(directory: &Path) -> Result<()> {
     let metadata = fs::symlink_metadata(directory)?;
     if !metadata.is_dir() || metadata.uid() != unsafe { libc::geteuid() } || metadata.mode() & 0o077 != 0 {
         bail!(
-            "{} isn't a directory only you can use, so the process records in it can't be trusted; remove it and run \
-             again",
+            "{} isn't a directory only you can use, so the process records in it can't be trusted. Once you've checked \
+             nothing an interrupted run started is still running in that workspace, remove it and run again.",
             directory.display()
         );
     }
@@ -162,7 +162,7 @@ fn settle(directory: &Path, path: &Path, pid: u32, recorded: &Recorded<'_>) -> R
             unsafe { libc::kill(-(pid as i32), libc::SIGSTOP) };
             if started(pid).as_deref() != Some(then) {
                 unsafe { libc::kill(-(pid as i32), libc::SIGCONT) };
-                return if ended(pid) { Ok(()) } else { Err(unconfirmed()) };
+                return if gone(pid) { Ok(()) } else { Err(unconfirmed()) };
             }
             stop(pid).with_context(|| {
                 format!(
@@ -173,9 +173,16 @@ fn settle(directory: &Path, path: &Path, pid: u32, recorded: &Recorded<'_>) -> R
         }
         // Another process has the leader's ID, which is never reused while its group exists: the group ended.
         (Some(_), Some(_)) => Ok(()),
-        _ if ended(pid) => Ok(()),
+        _ if gone(pid) => Ok(()),
         _ => Err(unconfirmed()),
     }
+}
+
+/// Whether nothing in the group `pid` runs any longer: it ended, or all its members exited, left unreaped. Never signals
+/// it.
+#[cfg(unix)]
+fn gone(pid: u32) -> bool {
+    ended(pid) || exited(pid)
 }
 
 /// Fails for the group this CLI is in, which it never signals.

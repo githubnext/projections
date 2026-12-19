@@ -4,16 +4,17 @@
 //! and those of the project's modules it loads from `repository.root`, resolve as they do in place, whatever runs the
 //! extractor (`node`, `npx tsx`). An entry that is the repository's own source (an npm workspace package, linked to
 //! `packages/model`) is linked to the copy's instead, when the copy holds it, so the examined revision's source is
-//! what it loads, not the working tree's.
+//! what it loads, not the working tree's. What it loads from them is nothing a cache key holds, so a run that may be
+//! lent them is never read from or written to the cache ([`predict`]).
 //!
 //! The packages are the working tree's own, not copies. No step the runner manages (a prepare step, an install, a
 //! workspace's checkout, copying build outputs) runs while they're lent: nothing is lent where the copy already has a
 //! `node_modules` (one a commit's own install put there, which wins), only inside the copy's own directories and only
 //! from a `node_modules` inside the repository; and a leased workspace, which keeps ignored files between runs and
-//! may later install a commit's own packages, never keeps one. The directories lent are recorded before they're made,
-//! removed (never following a link) when the run ends ([`Lent`]'s drop), and those that remain (an interrupted run,
-//! one that couldn't be removed) are removed when the slot is next leased, which fails rather than go ahead when one
-//! can't be ([`reclaim`]).
+//! may later install a commit's own packages, never keeps one. The directories lent are recorded, removed when the run
+//! ends ([`Lent`]'s drop) only once established as the ones lending made and reached through real directories, never
+//! following a link ([`cleanup`]), and those that remain are removed when the slot is next leased, which fails rather
+//! than go ahead when one can't be ([`reclaim`]).
 
 use std::{
     collections::BTreeSet,
@@ -22,33 +23,43 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-use anyhow::{Context, Result, bail};
-use serde_json::{Value, json};
+use anyhow::{Context, Result};
 
 /// How many links that couldn't be made a limitation names.
 const NAMED_FAILURES: usize = 3;
 
 /// What one run lent a copy: the `node_modules` directories it made there, removed when it is dropped, before the copy
 /// or workspace that holds them is released; the record a leased workspace keeps of them until then; the links that
-/// couldn't be made; and the packages linked to the working tree's source because the copy doesn't hold it.
+/// couldn't be made; and the workspace packages that may load the working tree's source.
 #[must_use = "what was lent is removed when it is dropped"]
 pub(super) struct Lent {
-    made: Vec<PathBuf>,
+    made: Vec<Made>,
     /// Each link that couldn't be made, repository-relative, and why.
     failed: Vec<String>,
     /// Each package linked to the repository's own source that the copy doesn't hold: `(name, path)`.
     unheld: Vec<(String, String)>,
     /// The workspace packages linked to the copy's source that an installed package, linked to the working tree's,
-    /// may import: Node resolves that import from the working tree, where the installed package really is.
-    transitive: Vec<String>,
+    /// may import, `(name, path)`: Node resolves that import from the working tree, where the installed package is.
+    transitive: Vec<(String, String)>,
+    /// The workspace packages beside a lent `.bin`, whose executables are the working tree's.
+    executables: Vec<String>,
     record: Option<PathBuf>,
 }
 
 impl Lent {
-    /// What the run's limitations say about what was lent: links that couldn't be made (Windows without the privilege
-    /// to make them), whose imports don't resolve, and packages that load the working tree's source.
+    /// Whether it lent anything: such a run isn't cached.
+    pub(super) fn lent(&self) -> bool {
+        !self.made.is_empty()
+    }
+
+    /// What the run's limitations say about what was lent: that the run isn't cached, links that couldn't be made
+    /// (Windows without the privilege to make them), whose imports don't resolve, and what may load the working
+    /// tree's source.
     pub(super) fn limitations(&self) -> Vec<String> {
         let mut limitations = Vec::new();
+        if self.lent() {
+            limitations.push("Not cached: it borrowed the working tree's installed packages, which its cache key doesn't hold.".to_owned());
+        }
         if !self.failed.is_empty() {
             let more = self.failed.len().saturating_sub(NAMED_FAILURES);
             let mut named = self.failed[..self.failed.len().min(NAMED_FAILURES)].join(", ");
@@ -60,28 +71,38 @@ impl Lent {
             ));
         }
         if !self.transitive.is_empty() {
+            let names: Vec<&str> = self.transitive.iter().map(|(name, _)| name.as_str()).collect();
             limitations.push(format!(
                 "Installed packages that import the repository's own workspace packages ({}) resolve them from the working tree, where they are installed, so those imports may load the working tree's source rather than this revision's.",
-                self.transitive.join(", ")
+                names.join(", ")
             ));
         }
         if !self.unheld.is_empty() {
+            let named: Vec<String> = self.unheld.iter().map(named).collect();
             limitations.push(format!(
                 "Installed packages that are the repository's own source the copy doesn't hold load the working tree's: {}.",
-                self.linked_source(|_| false).join(", ")
+                named.join(", ")
+            ));
+        }
+        if !self.executables.is_empty() {
+            limitations.push(format!(
+                "Executables run through node_modules/.bin are the working tree's, so one a workspace package provides ({}) runs the working tree's source.",
+                self.executables.join(", ")
             ));
         }
         limitations
     }
 
-    /// The packages lent that load the repository's own source from the working tree, because the copy doesn't hold
-    /// it, which `allowed` doesn't admit (repository-relative), as `name → path`.
+    /// The workspace packages that may load the repository's own source from the working tree (the copy doesn't
+    /// hold it, or an installed package imports it), which `allowed` doesn't admit (repository-relative), as
+    /// `name → path`.
     pub(super) fn linked_source(&self, allowed: impl Fn(&str) -> bool) -> Vec<String> {
         let mut found: Vec<String> = self
             .unheld
             .iter()
+            .chain(&self.transitive)
             .filter(|(_, path)| !allowed(path))
-            .map(|(name, path)| format!("{name} → {}", if path.is_empty() { "." } else { path }))
+            .map(named)
             .collect();
         found.sort();
         found.dedup();
@@ -90,9 +111,9 @@ impl Lent {
 
     /// Links the entries of the working tree's `node_modules` at `source` (canonical, inside `repository`) into
     /// `directory`, the copy's, `relative` to the repository: each `@scope` directory's one level deeper. Returns the
-    /// workspace packages it linked to the copy's source.
-    fn fill(&mut self, repository: &Path, copy: &Path, relative: &str, source: &Path, directory: &Path) -> Vec<String> {
-        let mut remapped = Vec::new();
+    /// workspace packages it linked to the copy's source, `(name, path)`, and whether it linked a `.bin`.
+    fn fill(&mut self, repository: &Path, copy: &Path, relative: &str, source: &Path, directory: &Path) -> (Vec<(String, String)>, bool) {
+        let (mut remapped, mut bin) = (Vec::new(), false);
         for (name, from) in entries(source) {
             let to = directory.join(&name);
             if let Some((scope, _)) = name.split_once('/')
@@ -102,10 +123,12 @@ impl Lent {
                 self.failed.push(format!("{relative}/{scope} ({error})"));
                 continue;
             }
+            bin |= name == ".bin";
             let target = match workspace_source(repository, &from) {
                 Some(path) if within(copy, Path::new(&path)) => {
-                    remapped.push(name.clone());
-                    copy.join(&path)
+                    let target = copy.join(&path);
+                    remapped.push((name.clone(), path));
+                    target
                 }
                 Some(path) => {
                     self.unheld.push((name.clone(), path));
@@ -117,22 +140,28 @@ impl Lent {
                 self.failed.push(format!("{relative}/{name} ({error})"));
             }
         }
-        remapped
+        (remapped, bin)
     }
 }
 
 impl Drop for Lent {
     fn drop(&mut self) {
-        let remaining: Vec<&Path> = self.made.iter().map(PathBuf::as_path).filter(|made| !remove(made)).collect();
+        // One whose ownership can't be established is left alone: in a temporary copy it goes with the copy, which is
+        // removed without following links; a leased workspace keeps it recorded, and isn't used until it's gone.
+        let remaining: Vec<&Made> = self.made.iter().filter(|made| !made.remove()).collect();
         if let Some(record) = &self.record {
             if remaining.is_empty() {
                 let _ = fs::remove_file(record);
             } else {
-                // Kept, so the next lease removes them before anything installs there, or refuses to go ahead.
-                let _ = write_record(record, remaining.into_iter());
+                let _ = cleanup::write_record(record, &remaining);
             }
         }
     }
+}
+
+/// A workspace package, `(name, path)`, as `name → path`.
+fn named((name, path): &(String, String)) -> String {
+    format!("{name} → {}", if path.is_empty() { "." } else { path })
 }
 
 /// The working tree's `node_modules` a copy holding `files` (repository-relative) borrows: each in a directory that
@@ -177,30 +206,42 @@ pub(super) fn lend(repository: &Path, copy: &Path, files: &[String], record: Opt
         let parent = Path::new(&relative).parent().unwrap_or(Path::new(""));
         let free = fs::symlink_metadata(&directory).is_err_and(|error| error.kind() == ErrorKind::NotFound);
         if free && within(copy, parent) {
-            planned.push((relative, source, directory));
+            planned.push((relative, source, Made::planned(copy, directory)));
         }
     }
     if let Some(record) = record.filter(|_| !planned.is_empty()) {
-        write_record(record, planned.iter().map(|(_, _, directory)| directory.as_path()))?;
+        cleanup::write_record(record, &planned.iter().map(|(_, _, made)| made).collect::<Vec<_>>())?;
     }
     let mut lent = Lent {
         made: Vec::new(),
         failed: Vec::new(),
         unheld: Vec::new(),
         transitive: Vec::new(),
+        executables: Vec::new(),
         record: record.map(Path::to_path_buf),
     };
-    for (relative, source, directory) in planned {
-        match fs::create_dir(&directory) {
-            Ok(()) => {
-                lent.made.push(directory.clone());
-                let remapped = lent.fill(&canonical, copy, &relative, &source, &directory);
-                if !remapped.is_empty() && super::lent_key::depended_on(repository, &relative, &remapped) {
-                    lent.transitive.extend(remapped);
-                }
-            }
-            Err(error) => lent.failed.push(format!("{relative} ({error})")),
+    for (relative, source, mut made) in planned {
+        if let Err(error) = fs::create_dir(&made.directory) {
+            lent.failed.push(format!("{relative} ({error})"));
+            continue;
         }
+        made.made();
+        let directory = made.directory.clone();
+        lent.made.push(made);
+        let unheld = lent.unheld.len();
+        let (remapped, bin) = lent.fill(&canonical, copy, &relative, &source, &directory);
+        if bin {
+            let workspaces = remapped.iter().chain(&lent.unheld[unheld..]).map(|(name, _)| name.clone());
+            lent.executables.extend(workspaces);
+        }
+        let names: Vec<String> = remapped.iter().map(|(name, _)| name.clone()).collect();
+        if !names.is_empty() && lockfile::depended_on(repository, &relative, &names) {
+            lent.transitive.extend(remapped);
+        }
+    }
+    // The directories' identities, now they're made, so cleanup removes only those.
+    if let Some(record) = record.filter(|_| lent.lent()) {
+        cleanup::write_record(record, &lent.made.iter().collect::<Vec<_>>())?;
     }
     Ok(lent)
 }
@@ -230,65 +271,6 @@ pub(super) fn workspace_source(repository: &Path, from: &Path) -> Option<String>
     }
     let resolved = fs::canonicalize(from).ok()?;
     relative_to(repository, &resolved).filter(|path| !path.split('/').any(|part| part == "node_modules"))
-}
-
-/// Removes the `node_modules` directories recorded at `record` that a run lent a leased workspace and didn't remove,
-/// never following a link, then the record. When one can't be removed (or the record can't be read), it stays
-/// recorded and this fails: nothing may check out, install or prepare there while links into the working tree's
-/// packages may remain.
-pub(crate) fn reclaim(record: &Path) -> Result<()> {
-    let bytes = match fs::read(record) {
-        Ok(bytes) => bytes,
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(error).with_context(|| unresolved(record, "its record of them can't be read")),
-    };
-    let listed: Vec<Value> = serde_json::from_slice(&bytes).with_context(|| unresolved(record, "its record of them can't be read"))?;
-    let mut remaining = Vec::new();
-    for entry in &listed {
-        let Some(made) = entry["directory"].as_str() else {
-            bail!(unresolved(record, "its record of them can't be read"));
-        };
-        if !remove(Path::new(made)) {
-            remaining.push(PathBuf::from(made));
-        }
-    }
-    if remaining.is_empty() {
-        return match fs::remove_file(record) {
-            Err(error) if error.kind() != ErrorKind::NotFound => Err(error.into()),
-            _ => Ok(()),
-        };
-    }
-    write_record(record, remaining.iter().map(PathBuf::as_path))?;
-    let made: Vec<String> = remaining.iter().map(|made| made.display().to_string()).collect();
-    bail!(unresolved(record, &format!("these couldn't be removed: {}", made.join(", "))))
-}
-
-/// Why a leased workspace can't be used: links into the working tree's packages may remain in it.
-fn unresolved(record: &Path, why: &str) -> String {
-    format!(
-        "A workspace may still hold links into the working tree's node_modules that an earlier run lent it ({why}; recorded in {}), so nothing runs there until they're gone. Run `projections workspace clean`, which removes the workspace without following them, or remove each of those node_modules directories itself (not what its links point to)",
-        record.display()
-    )
-}
-
-/// Writes the record of the `node_modules` directories made, whole or not at all.
-fn write_record<'a>(record: &Path, made: impl Iterator<Item = &'a Path>) -> Result<()> {
-    let listed: Vec<Value> = made.map(|directory| json!({"directory": directory})).collect();
-    let partial = record.with_extension("json.partial");
-    fs::write(&partial, serde_json::to_vec(&listed)?)?;
-    fs::rename(&partial, record)?;
-    Ok(())
-}
-
-/// Removes the directory `made` and the links in it, never what they point to. Whether it is gone: removed, never
-/// there, or not a directory any more (a link someone put there instead, which isn't followed).
-fn remove(made: &Path) -> bool {
-    match fs::symlink_metadata(made) {
-        Err(error) => error.kind() == ErrorKind::NotFound,
-        Ok(metadata) if metadata.is_symlink() || !metadata.is_dir() => true,
-        // Removing a directory removes the links in it, not their targets.
-        Ok(_) => fs::remove_dir_all(made).is_ok(),
-    }
 }
 
 /// Whether `relative` is a plain relative path: only named components.
@@ -327,6 +309,13 @@ fn link_entry(target: &Path, link: &Path) -> std::io::Result<()> {
         std::os::windows::fs::symlink_file(target, link)
     }
 }
+
+mod cleanup;
+mod lockfile;
+mod predict;
+
+use cleanup::Made;
+pub(crate) use cleanup::reclaim;
 
 #[cfg(all(test, unix))]
 mod tests;

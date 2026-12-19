@@ -79,9 +79,8 @@ impl Runner {
     /// The persistent cache key of an extraction (see [`super::cache_key::KeyParts`]):
     /// who makes it, the definition digest (and a nested definition's project), the
     /// examined tree (and the definition revision's, when it differs), the access
-    /// mode, the environment the extractor receives (the working tree's packages
-    /// lent to it among it) and the executables it runs from absolute paths.
-    /// `None` when what it is lent can't be identified, so it isn't cached.
+    /// mode, the environment the extractor receives and the executables it runs
+    /// from absolute paths.
     pub(super) fn cache_key(
         &self,
         examined: &Revision,
@@ -89,24 +88,15 @@ impl Runner {
         definition: &Value,
         digest: &str,
         files_only: bool,
-    ) -> Result<Option<String>> {
+    ) -> Result<String> {
         // A pure extraction is a function of the files; an environmental one
         // also of the environment it ran in.
         let environment = match determinism(definition) {
             projections_extractor_sdk::Determinism::Pure => None,
-            _ => {
-                let Some(lent) = self.lent_identity(examined, program, definition)? else {
-                    return Ok(None);
-                };
-                let mut parts = vec![
-                    json!(self.fingerprint(definition)?),
-                    self.dependencies(examined, program, definition, files_only)?,
-                ];
-                if !lent.is_empty() {
-                    parts.push(json!({"lent": lent}));
-                }
-                Some(Value::Array(parts))
-            }
+            _ => Some(json!([
+                self.fingerprint(definition)?,
+                self.dependencies(examined, program, definition, files_only)?
+            ])),
         };
         // A custom program from another revision may read files it doesn't declare.
         let program_tree = if program.repository == examined.repository || definition["extractor"].is_string() {
@@ -127,7 +117,6 @@ impl Runner {
             project: crate::project::prefix(),
             executables,
         })
-        .map(Some)
     }
 
     /// What a toolchain extraction of `examined` would use as dependencies, for

@@ -2408,9 +2408,9 @@ fn says_transitive(document: &Value) -> bool {
 
 /// Node resolves an installed package's imports from the working tree, where it is, so one that imports a workspace
 /// package loads the working tree's source even when the copy holds that revision's. The lockfile says whether any
-/// does: when one may, the run says so and isn't cached; when none does, it is.
+/// does: when one may, the run says so. Either way, being lent packages, it isn't cached.
 #[test]
-fn a_workspace_package_an_installed_package_imports_is_said_and_not_cached() {
+fn a_workspace_package_an_installed_package_imports_is_said() {
     let root = items_with_a_workspace_package(Value::Null);
     let cache = tempfile::tempdir().unwrap();
     // Each time, the commit examined holds the workspace package and the working tree's lockfile.
@@ -2438,11 +2438,11 @@ fn a_workspace_package_an_installed_package_imports_is_said_and_not_cached() {
     lockfile(Some(false));
     let (hits, document) = show_items(root.path(), cache.path(), "HEAD~1", None);
     assert!(!says_transitive(&document), "{document}");
-    assert_eq!((hits, show_items(root.path(), cache.path(), "HEAD~1", None).0), (0, 1));
+    assert_eq!((hits, show_items(root.path(), cache.path(), "HEAD~1", None).0), (0, 0));
 }
 
 /// A workspace package whose source the workspace doesn't hold (outside a sparse workspace's scope) loads the working
-/// tree's, which the cache key can't tell, so the run says so and isn't cached.
+/// tree's, which the run says; being lent packages, it isn't cached.
 #[test]
 fn a_run_loading_the_working_trees_workspace_source_is_not_cached() {
     let root = items_with_a_workspace_package(json!({"scope": ["data", "tools"]}));
@@ -2623,34 +2623,31 @@ fn check_does_not_verify_a_scope_whose_lent_packages_link_to_source_outside_it()
     assert!(ok, "{report}");
 }
 
-/// The working tree's packages lent to a run are part of its cache key: the
-/// lockfile nearest each `node_modules` lent, so a run lent other packages
-/// isn't served another's extraction, and a run lent packages no lockfile
-/// identifies isn't cached at all.
+/// A run lent the working tree's installed packages is never read from or
+/// written to the cache, whatever its determinism or lockfile: what it loads
+/// from them is nothing its key holds. It says so.
 #[test]
-fn a_run_lent_installed_packages_is_keyed_by_their_lockfile() {
+fn a_run_lent_installed_packages_is_never_cached() {
     let root = items_importing_installed_packages(Value::Null);
     let definition = root.path().join(".projections/items.json");
     let mut items: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
     items["extractor"]["access"] = json!("files");
+    items["execution"] = json!({"determinism": "pure"});
     fs::write(&definition, serde_json::to_vec(&items).unwrap()).unwrap();
+    fs::write(root.path().join("package-lock.json"), r#"{"lockfileVersion":3}"#).unwrap();
     commit(root.path());
     fs::write(root.path().join("data/items.json"), r#"["a"]"#).unwrap();
     commit(root.path());
     let cache = tempfile::tempdir().unwrap();
-    let hits = || {
-        let runner = Runner::new(root.path().into(), true)
-            .with_executable(env!("CARGO_BIN_EXE_projections"))
-            .with_cache_in(cache.path())
-            .unwrap();
-        runner.show("items", "HEAD~1", None).unwrap();
-        runner.cache_hits()
-    };
-    assert_eq!((hits(), hits()), (0, 0), "no lockfile identifies what was lent");
-    fs::write(root.path().join("package-lock.json"), r#"{"lockfileVersion":3}"#).unwrap();
-    assert_eq!((hits(), hits()), (0, 1));
-    fs::write(root.path().join("package-lock.json"), r#"{"lockfileVersion":3,"packages":{}}"#).unwrap();
-    assert_eq!(hits(), 0, "other packages were lent");
+    let (hits, document) = show_items(root.path(), cache.path(), "HEAD~1", None);
+    assert!(
+        document["provenance"]["limitations"].as_array().unwrap().iter().any(|text| text
+            .as_str()
+            .unwrap()
+            .starts_with("Not cached: it borrowed the working tree's installed packages")),
+        "{document}"
+    );
+    assert_eq!((hits, show_items(root.path(), cache.path(), "HEAD~1", None).0), (0, 0));
 }
 
 /// A relative command Git ignores, such as a virtual environment's

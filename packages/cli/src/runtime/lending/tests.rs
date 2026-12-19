@@ -107,13 +107,58 @@ fn a_workspace_package_loads_the_copys_source_when_it_holds_it() {
     );
     assert_eq!(fs::read_link(lent_modules.join("other")).unwrap(), modules.join("other"));
     assert_eq!(fs::read_link(lent_modules.join(".bin")).unwrap(), modules.join(".bin"));
-    assert_eq!(lent.linked_source(|_| false), ["other → packages/other"]);
-    assert!(lent.linked_source(|path| path == "packages/other").is_empty());
-    assert!(lent.limitations().iter().any(|text| text.contains("other → packages/other")));
-    // No lockfile says whether an installed package imports the workspace package, so the run says one may.
-    assert!(
-        lent.limitations()
-            .iter()
-            .any(|text| text.contains("workspace packages (@repo/model)"))
+    // No lockfile says whether an installed package imports @repo/model, so one may, loading the working tree's: it
+    // counts as linked source, as the package the copy doesn't hold does.
+    assert_eq!(
+        lent.linked_source(|_| false),
+        ["@repo/model → packages/model", "other → packages/other"]
     );
+    assert_eq!(
+        lent.linked_source(|path| path == "packages/other"),
+        ["@repo/model → packages/model"]
+    );
+    let limitations = lent.limitations();
+    let says = |text: &str| limitations.iter().any(|limitation| limitation.contains(text));
+    assert!(says("Not cached") && says("other → packages/other") && says("workspace packages (@repo/model)"));
+    assert!(says("node_modules/.bin") && says("(@repo/model, other)"), "{limitations:?}");
+}
+
+/// Cleanup never follows a link: when a directory on the way to what it made, or that directory itself, isn't what
+/// lending made, it is left alone, and a leased workspace keeps it recorded and isn't used.
+#[test]
+fn cleanup_never_follows_a_changed_ancestor() {
+    let (repository, _, copy) = installed();
+    fs::create_dir_all(repository.path().join("a").join("node_modules").join("left-pad")).unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let kept = elsewhere.path().join("node_modules").join("keep");
+    fs::create_dir_all(&kept).unwrap();
+    let slot = tempfile::tempdir().unwrap();
+    let record = slot.path().join("lent.json");
+    for recorded in [Some(record.as_path()), None] {
+        fs::create_dir_all(copy.path().join("a")).unwrap();
+        let lent = lend(repository.path(), copy.path(), &["a/index.js".to_owned()], recorded).unwrap();
+        assert!(fs::symlink_metadata(copy.path().join("a").join("node_modules")).unwrap().is_dir());
+        // The directory holding what it made is swapped for a link to one with a real node_modules.
+        fs::rename(copy.path().join("a"), copy.path().join("moved")).unwrap();
+        symlink(elsewhere.path(), copy.path().join("a")).unwrap();
+        drop(lent);
+        assert!(kept.is_dir(), "followed the link into another node_modules");
+        if recorded.is_some() {
+            let error = reclaim(&record).unwrap_err();
+            assert!(format!("{error:#}").contains("projections workspace clean"), "{error:#}");
+            assert!(kept.is_dir() && record.exists());
+            fs::remove_file(&record).unwrap();
+        }
+        fs::remove_file(copy.path().join("a")).unwrap();
+        fs::remove_dir_all(copy.path().join("moved")).unwrap();
+    }
+    // Nor does it remove a directory that replaced the one it made.
+    fs::create_dir_all(copy.path().join("a")).unwrap();
+    let lent = lend(repository.path(), copy.path(), &["a/index.js".to_owned()], Some(&record)).unwrap();
+    let made = copy.path().join("a").join("node_modules");
+    fs::rename(&made, copy.path().join("made")).unwrap();
+    fs::create_dir_all(made.join("keep")).unwrap();
+    drop(lent);
+    assert!(made.join("keep").is_dir());
+    assert!(reclaim(&record).is_err());
 }

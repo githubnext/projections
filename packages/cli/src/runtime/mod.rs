@@ -29,7 +29,6 @@ mod in_place;
 mod install;
 mod install_report;
 pub(crate) mod lending;
-mod lent_key;
 pub mod limits;
 mod listing;
 mod output;

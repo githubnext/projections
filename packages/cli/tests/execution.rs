@@ -2193,6 +2193,34 @@ fn check_warns_when_an_extractor_reads_files_beside_it_rather_than_through_the_r
     assert!(ok, "{report}");
 }
 
+/// An extractor that imports a package installed beside it (its own
+/// `node_modules`, which Git ignores) passes: run from the copy of the
+/// definition's own files, it finds the working tree's installed packages,
+/// as it does in place.
+#[test]
+fn check_lends_an_extractor_the_packages_installed_beside_it() {
+    let root = items_repository(false, Value::Null);
+    fs::write(root.path().join(".gitignore"), "node_modules/\n").unwrap();
+    let package = root.path().join("tools/node_modules/items-helper");
+    fs::create_dir_all(&package).unwrap();
+    fs::write(
+        package.join("package.json"),
+        r#"{"name":"items-helper","type":"module","main":"index.js"}"#,
+    )
+    .unwrap();
+    fs::write(package.join("index.js"), "export const kind = 'item'\n").unwrap();
+    let script = root.path().join("tools/extract.mjs");
+    let text = fs::read_to_string(&script).unwrap();
+    fs::write(
+        &script,
+        format!("import {{kind}} from 'items-helper'\n{}", text.replace("kind: 'item'", "kind")),
+    )
+    .unwrap();
+    let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
+    assert_eq!(own_files_step(&report)["status"], "pass", "{report}");
+    assert!(ok, "{report}");
+}
+
 /// A relative command Git ignores, such as a virtual environment's
 /// interpreter, runs in the working tree but not from the definition's
 /// revision: check says it couldn't start rather than blaming what it reads,

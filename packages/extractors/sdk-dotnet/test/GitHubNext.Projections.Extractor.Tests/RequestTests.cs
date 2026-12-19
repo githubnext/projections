@@ -163,6 +163,19 @@ public class RequestTests
     }
 
     [Fact]
+    public void EveryToolErrorSaysOnlyTheSdksWords()
+    {
+        // A wrapper around any error from running a tool could repeat what it was given or wrote.
+        static string Wrapped(Exception tool) => Extractor.Summary(new InvalidOperationException("Token s3cr3t-wrapper failed", tool));
+
+        Assert.Equal("Could not start sh", Wrapped(new ToolNotStartedException("Could not start sh --token=s3cr3t", "sh", null)));
+        Assert.StartsWith("sh wrote 2 bytes", Wrapped(new ToolOutputTooLargeException("sh", 1, 2)), StringComparison.Ordinal);
+        Assert.Equal("sh failed", Wrapped(new ToolException("sh said s3cr3t-own-words", "sh")));
+        Assert.Equal("A tool failed", Wrapped(new ToolException("Authorization: Bearer s3cr3t-unnamed")));
+        Assert.Equal("A tool could not start", Wrapped(new ToolNotStartedException("Could not start s3cr3t-unnamed")));
+    }
+
+    [Fact]
     public void AnExceptionWhoseMessageIsNullStillHasASummary()
     {
         Assert.Equal("Cannot read the schema", Extractor.Summary(new NullMessage(new InvalidOperationException("Cannot read the schema"))));

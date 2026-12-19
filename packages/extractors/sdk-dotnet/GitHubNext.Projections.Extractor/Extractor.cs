@@ -85,9 +85,9 @@ public static class Extractor
     /// A failure's summary for <paramref name="error"/>: its message, then each inner exception's, outermost first, each
     /// once, joined with <c>: </c> as the other SDKs join an error's chain, and cut as <see cref="Bounded"/> cuts it; the
     /// shared words when they say nothing. A wrapper that repeats its inner exception's message after <c>: </c> says only
-    /// its own words. An exception that holds a failed tool (<see cref="ToolFailedException"/>), or may, says only the
-    /// SDK's own words: which stage failed (<see cref="StageFailedException"/>) and which tool failed and its exit code,
-    /// as the Rust SDK's <c>Failure</c> does. Any other message in it, an <see cref="AggregateException"/>'s among them,
+    /// its own words. An exception that holds a tool's error (<see cref="ToolException"/>: one that failed, didn't start or
+    /// wrote too much), or may, says only the SDK's own words: which stage failed (<see cref="StageFailedException"/>) and
+    /// which tool and how, as the Rust SDK's <c>Failure</c> does. Any other message in it, an <see cref="AggregateException"/>'s among them,
     /// could repeat what the tool was given or wrote, and the summary is shared beyond the run's log, which keeps it.
     /// </summary>
     internal static string Summary(Exception error)
@@ -101,7 +101,7 @@ public static class Extractor
         {
             var message = at switch
             {
-                ToolFailedException failed => ToolSummary(failed),
+                ToolException tool => ToolSummary(tool),
                 StageFailedException stage => string.Create(CultureInfo.InvariantCulture, $"The stage `{stage.StageName}` failed"),
                 _ when guarded => "",
                 // Its message holds each of its exceptions': the chain ends with it.
@@ -113,7 +113,7 @@ public static class Extractor
                 parts.Add(message);
             }
 
-            if (at is ToolFailedException)
+            if (at is ToolException)
             {
                 named = true;
                 break;
@@ -139,7 +139,7 @@ public static class Extractor
     /// <see cref="AggregateException"/>'s, and whether the search finished within <see cref="Limits.MaxFailureExceptions"/>
     /// exceptions: past that, or behind inner exceptions that can't be read, one may be held unseen.
     /// </summary>
-    private static (ToolFailedException? Held, bool Complete) FailedToolIn(Exception error)
+    private static (ToolException? Held, bool Complete) FailedToolIn(Exception error)
     {
         var seen = new HashSet<Exception>(ReferenceEqualityComparer.Instance);
         var pending = new Queue<Exception>([error]);
@@ -155,7 +155,7 @@ public static class Extractor
                 return (null, false);
             }
 
-            if (at is ToolFailedException failed)
+            if (at is ToolException failed)
             {
                 return (failed, true);
             }
@@ -201,10 +201,21 @@ public static class Extractor
     /// What a failed tool says in a summary: which tool it was and its exit code; that a tool failed, for one made
     /// without them.
     /// </summary>
-    private static string ToolSummary(ToolFailedException failed) =>
-        string.IsNullOrEmpty(failed.Tool)
-            ? ToolFailedException.Unnamed
-            : string.Create(CultureInfo.InvariantCulture, $"{failed.Tool} exited with exit code {failed.ExitCode}");
+    private static string ToolSummary(ToolException failed)
+    {
+        var tool = failed.Tool;
+        var named = !string.IsNullOrEmpty(tool);
+        return failed switch
+        {
+            ToolFailedException exited when named => string.Create(CultureInfo.InvariantCulture, $"{tool} exited with exit code {exited.ExitCode}"),
+            ToolOutputTooLargeException over when named => ToolOutputTooLargeException.Described(tool!, over.Limit, over.Written),
+            ToolOutputTooLargeException => ToolOutputTooLargeException.Unnamed,
+            ToolNotStartedException when named => string.Create(CultureInfo.InvariantCulture, $"Could not start {tool}"),
+            ToolNotStartedException => ToolNotStartedException.Unnamed,
+            _ when named => string.Create(CultureInfo.InvariantCulture, $"{tool} failed"),
+            _ => ToolFailedException.Unnamed,
+        };
+    }
 
     /// <summary>
     /// <paramref name="message"/> without <paramref name="inner"/>'s message when it repeats it, alone or after

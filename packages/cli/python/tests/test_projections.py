@@ -488,8 +488,9 @@ class FailureTest(unittest.TestCase):
 
     def test_an_error_naming_a_path_never_names_it(self):
         # subprocess and os.posix_spawn name the command they couldn't start as the error's file, whole when it is one
-        # string; a path can't be told from a command, however the error got here.
-        command = "curl -H 'Authorization: Bearer s3cr3t' https://example.invalid"
+        # string; a path can't be told from a command, however the error got here. A program no system has, so that
+        # Windows, which starts a string's first word, can't start it either.
+        command = "projections-no-such-program -H 'Authorization: Bearer s3cr3t' https://example.invalid"
         errors = []
         try:
             subprocess.run(command, check=True)

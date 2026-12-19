@@ -53,9 +53,11 @@ function property(value: unknown, key: string): unknown {
 /** What one thrown value says for the log: its stack, else its message, else its text. */
 function textOf(value: unknown): string {
   const stack = property(value, 'stack')
-  if (typeof stack === 'string' && stack) return stack
   const message = property(value, 'message')
-  if (typeof message === 'string' && message) return message
+  const read = typeof message === 'string' ? message : ''
+  // A stack is written once: a message set since is not in it.
+  if (typeof stack === 'string' && stack) return stack.includes(read) ? stack : `${read}\n${stack}`
+  if (read) return read
   try {
     return String(value)
   } catch {

@@ -387,12 +387,12 @@ A route prefers to turn in the gap immediately after its source (its band to the
 next layer) so edges leaving the same card in the same direction share a single
 trunk before fanning out straight to their targets. If that band is blocked, it
 tries the full span or uses `gappedBend` in the widest gap between
-rows—whichever clears every card by at least 8 units. Its horizontal run stays
-centered in the band, shifted only for track separation and only as far as both
-turns keep their full radius. Only when no single S can reach the target does a
-route fall back to ELK's orthogonal path around cards, drawn the same way
-(`smoothRoute`); ELK keeps jogs spaced a full turn plus the arrowhead lead-in
-from each layer so those turns keep the full radius as well.
+rows—whichever clears every card by at least 8 units. Its run stays centered in
+the band, shifted only for tracks and only as far as both turns keep their full
+radius. Only when no single S can reach the target does a route fall back to
+ELK's orthogonal path around cards (`smoothRoute`). It crosses a boundary only
+to leave its source's or enter its target's, never along an outline or over a
+heading, else goes round on the grid (`boundaryRoute`).
 
 Outgoing edges from a card share a single centered port on the exit face—unless
 the card has just one outgoing edge whose target port sits directly across on

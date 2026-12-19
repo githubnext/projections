@@ -4,9 +4,12 @@ import {checkScenario, type CheckId} from '@githubnext/projections-renderer-test
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
 import {everyScenario, stress} from './scenarios.js'
 
-/** Why the graph canvas's compound scenarios fail `link-craft`, until its router keeps to boundaries. */
-const canvasBoundaries =
-  "The graph canvas routes relationships round cards, not yet round its compound boundaries: some run along a boundary's outline, over its heading or through a boundary that holds neither end. routeBoxEdge keeps to boundaries; the canvas's router doesn't use them yet."
+/**
+ * Why two graphs still fail `link-craft`: a card stands so nearly under its boundary's heading that the routes into it
+ * from outside cross the heading.
+ */
+const headingOverCard =
+  "A card stands right under its boundary's heading, with too little of its top beside the heading for the arrowheads into it, so those routes cross the heading: the layout leaves no room for them."
 
 /**
  * Why the dependency-injection renderer fails `wrap-before-cut`, until its cards wrap: it draws its own SVG cards at a
@@ -75,15 +78,8 @@ const heldAdvice: ReadonlySet<CheckId> = new Set(['link-shape'])
  * must still fail, so fixing the renderer means removing its entry here.
  */
 const knownIssues: Record<string, Partial<Record<CheckId, string | ScopedIssue>>> = {
-  'graph/bicep-private-endpoint': {'link-craft': canvasBoundaries},
-  'graph/boundary-transports': {'link-craft': canvasBoundaries},
-  'graph/go-request-flows': {'link-craft': canvasBoundaries},
-  'graph/go-request-flows-band': {'link-craft': canvasBoundaries},
-  'graph/module-architecture-now': {'link-craft': canvasBoundaries},
-  'graph/openrewrite-junit5-migration': {'link-craft': canvasBoundaries},
-  'graph/terraform-database-replacement': {'link-craft': canvasBoundaries},
-  'graph/terraform-modules-nat-per-az': {'link-craft': canvasBoundaries},
-  'graph/terraform-plan-snapshot': {'link-craft': canvasBoundaries},
+  'graph/go-request-flows': {'link-craft': headingOverCard},
+  'graph/module-architecture-now': {'link-craft': headingOverCard},
   'dependency-injection/forwarded-headers': {'wrap-before-cut': diFixedCards},
   'dependency-injection/keyed-generic': {'wrap-before-cut': diFixedCards},
   'dependency-injection/long-names': {'wrap-before-cut': diFixedCards},

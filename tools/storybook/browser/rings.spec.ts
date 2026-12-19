@@ -58,7 +58,9 @@ async function ringOnCard(frame: Frame, id: string) {
   }, id)
 }
 
-/** In the page's pixels: along a line from outside the card inwards, where the ring color first appears. */
+/**
+ * In the page's pixels: along a line from outside the card inwards across each side, where the ring color first appears.
+ */
 async function ringStarts(page: Page, frame: Frame, box: {left: number; top: number; right: number; bottom: number}, stroke: string) {
   const offset = (await page.locator('iframe.ph-frame').first().boundingBox())!
   const shot = await page.screenshot({scale: 'device'})
@@ -96,10 +98,20 @@ async function ringStarts(page: Page, frame: Frame, box: {left: number; top: num
         ['top', mid.x, cardBox.top + frameOffset.y - 8, 0, 1],
         ['bottom', mid.x, cardBox.bottom + frameOffset.y + 8, 0, -1],
       ]
+      // Read across each side at its middle, else a quarter of the side either way: a route leaving or entering the
+      // card meets its edge at a port, where its own stroke covers the ring.
+      const half = {x: (cardBox.right - cardBox.left) / 2, y: (cardBox.bottom - cardBox.top) / 2}
+      const across = (x: number, y: number, dx: number, dy: number) => {
+        for (const share of [0, -0.5, 0.5]) {
+          const start = along(x + Math.abs(dy) * half.x * share, y + Math.abs(dx) * half.y * share, dx, dy)
+          if (start !== null) return start
+        }
+        return null
+      }
       return Object.fromEntries(
         sides
           .filter(([, x, y, dx, dy]) => shown(x, y) && shown(x + dx * 16, y + dy * 16) && shown(mid.x, mid.y))
-          .map(([side, x, y, dx, dy]) => [side, along(x, y, dx, dy)]),
+          .map(([side, x, y, dx, dy]) => [side, across(x, y, dx, dy)]),
       )
     },
     [`data:image/png;base64,${shot.toString('base64')}`, box, offset, stroke] as const,

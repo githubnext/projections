@@ -356,9 +356,6 @@
       "references:aws_route_table_association.public:var.public_subnets": {
         "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
       },
-      "references:aws_subnet.private:local.tags": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
       "references:aws_subnet.private:var.name": {
         "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
       },

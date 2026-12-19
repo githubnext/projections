@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {comparisonModel, createGraphTransition, scheduleSteps} from '../dist/index.js'
 import {heldUnion} from '../dist/graph-transition/held-union.js'
 import {heldCrossings, heldRoutesCross, heldRoutesOverlap, heldSamples} from '../dist/graph-transition/held-crossings.js'
-import {heldLinesClash, heldLinesDrawn} from '../dist/graph-transition/held-routes.js'
+import {heldLinesClash, heldLinesDrawn, heldRoutes} from '../dist/graph-transition/held-routes.js'
 import {linesTravel} from '../dist/graph-transition/held-lines.js'
 import {sampleSpline} from '../dist/splines.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
@@ -467,4 +467,21 @@ test('the held union, standing still, may run a held route along another only wh
   assert.deepEqual([...heldLinesClash(held, new Set(['kept']), looks, drawing, new Map([['kept', new Set(['other'])]]))], [])
   // Not drawn while the union is held: nothing to hide.
   assert.deepEqual([...heldLinesClash(held, new Set(['kept']), looks, {...drawing, routes: new Set(['kept'])})], [])
+})
+
+test('the held union keeps a route its two ends draw alike but for a track, on the first end’s course, and no farther apart', () => {
+  // Its run across, on a neighbouring track at the end (y 110 against 100): held, it moves that track once, on the last step.
+  const route = y => [
+    {x: 0, y: 25},
+    {x: 0, y},
+    {x: 200, y},
+    {x: 200, y: 175},
+  ]
+  const places = {from: {x: 0, y: 0}, to: {x: 200, y: 200}}
+  const ends = new Map([['link', {from: 'from', to: 'to'}]])
+  const with_ = y => ({...layout(places), routes: new Map([['link', route(y)]]), ports: new Map()})
+  const [before, union] = [with_(100), with_(140)]
+  assert.deepEqual(heldRoutes(union, before, with_(110), ends).routes.get('link'), route(100))
+  // Two tracks apart, they are two drawings: the union's own is kept.
+  assert.equal(heldRoutes(union, before, with_(121), ends), union)
 })

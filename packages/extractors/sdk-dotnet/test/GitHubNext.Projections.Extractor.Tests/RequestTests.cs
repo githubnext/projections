@@ -169,6 +169,15 @@ public class RequestTests
     }
 
     [Fact]
+    public void AnAggregateWithoutAFailedToolSaysItsOwnMessageAndEachOfItsExceptions()
+    {
+        Assert.Equal("Cannot read the schema", Extractor.Summary(new AggregateException("Cannot read the schema")));
+        Assert.Equal(
+            "Cannot read the schema (the file is empty) (the folder is missing)",
+            Extractor.Summary(new AggregateException("Cannot read the schema", new IOException("the file is empty"), new IOException("the folder is missing"))));
+    }
+
+    [Fact]
     public void AWrapperThatRepeatsItsInnerMessageSaysItOnce()
     {
         Assert.Equal("The stage `read` failed: boom", Extractor.Summary(new StageFailedException("read", new InvalidOperationException("boom"))));

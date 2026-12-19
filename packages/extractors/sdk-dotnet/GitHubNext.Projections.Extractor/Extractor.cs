@@ -89,7 +89,8 @@ public static class Extractor
                 ToolFailedException failed => ToolSummary(failed),
                 StageFailedException stage => string.Create(CultureInfo.InvariantCulture, $"The stage `{stage.StageName}` failed"),
                 _ when guarded => "",
-                AggregateException => "",
+                // Its message holds each of its exceptions': the chain ends with it.
+                AggregateException => MessageOf(at).Trim(),
                 _ => OwnWords(MessageOf(at).Trim(), at.InnerException),
             };
             if (message.Length > 0 && !parts.Contains(message, StringComparer.Ordinal))
@@ -100,6 +101,11 @@ public static class Extractor
             if (at is ToolFailedException)
             {
                 named = true;
+                break;
+            }
+
+            if (at is AggregateException)
+            {
                 break;
             }
         }

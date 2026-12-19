@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import builtins
 import json
 import os
 import subprocess
@@ -406,6 +407,47 @@ class FailureTest(unittest.TestCase):
             self.assertEqual(summary(subprocess.CalledProcessError(2, command)), "A command exited with exit code 2")
         self.assertEqual(summary(subprocess.CalledProcessError(-9, ["make"])), "A command was stopped by signal 9")
         self.assertEqual(summary(subprocess.TimeoutExpired(["curl", "-H", "Authorization: Bearer s3cr3t"], 5)), "A command timed out")
+
+    def test_a_command_that_never_started_says_only_that_it_failed(self):
+        # The OSError subprocess raises names the whole command, given as one string, as its file.
+        try:
+            subprocess.run("curl -H 'Authorization: Bearer s3cr3t' https://example.invalid", check=True)
+        except OSError as missing:
+            try:
+                raise RuntimeError("Cannot fetch") from missing
+            except RuntimeError as error:
+                summary = projections._report._failure_summary(error)
+        self.assertEqual(summary, "A command failed")
+        # Any other file error is the extractor's own and says what it is.
+        unread = FileNotFoundError(2, "No such file or directory", "config/flags.yaml")
+        self.assertIn("config/flags.yaml", projections._report._failure_summary(unread))
+
+    @unittest.skipUnless(hasattr(builtins, "ExceptionGroup"), "exception groups are Python 3.11's")
+    def test_a_group_whose_members_are_not_a_tuple_says_nothing_of_them(self):
+        held = subprocess.CalledProcessError(2, ["curl", "--token=s3cr3t"])
+
+        class Listed(builtins.ExceptionGroup):
+            @property
+            def exceptions(self):
+                return list(super().exceptions)
+
+        class Odd(builtins.ExceptionGroup):
+            @property
+            def exceptions(self):
+                return iter(super().exceptions)
+
+        self.assertEqual(projections._report._failure_summary(Listed(f"Cannot fetch: {held}", [held])), "A command exited with exit code 2")
+        self.assertNotIn("s3cr3t", projections._report._failure_summary(Odd(f"Cannot fetch: {held}", [held])))
+
+    def test_an_exit_code_that_is_not_an_int_says_only_that_a_command_failed(self):
+        class Status(int):
+            def __str__(self):
+                return "Authorization: Bearer s3cr3t"
+
+            def __lt__(self, other):
+                raise RuntimeError("no order")
+
+        self.assertEqual(projections._report._failure_summary(subprocess.CalledProcessError(Status(2), ["curl"])), "A command failed")
 
     def test_a_message_with_an_undecodable_byte_is_escaped(self):
         summary = projections._report._failure_summary(RuntimeError("schema \udcff missing"))

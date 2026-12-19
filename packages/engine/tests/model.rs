@@ -3,8 +3,8 @@
 
 use projections_engine::model::lookup;
 use projections_engine::{
-    Change, Collection, Comparison, Correspondence, Datum, Extraction, Fields, Number, Reverse, Status, Step, StepKind, check_comparison,
-    normalize,
+    Change, Collection, Comparison, Correspondence, Datum, Extraction, Fields, Group, Number, Reverse, Status, Step, StepKind,
+    check_comparison, normalize,
 };
 use serde_json::{Value, json};
 
@@ -87,6 +87,7 @@ fn typed_comparisons_write_the_protocols_json() {
         order: Some(Reverse::Explicit),
         reverse_steps: Some(vec![step.clone()]),
         variation: None,
+        groups: None,
         metadata: Some([("by".to_owned(), Datum::String("test".to_owned()))].into()),
     };
     let step_json = json!({"changes": ["a"], "kind": "restructure", "summary": "Relabel"});
@@ -104,6 +105,59 @@ fn typed_comparisons_write_the_protocols_json() {
     let empty = json!({"protocolVersion": 0, "changes": [], "steps": []});
     assert_eq!(check_comparison(&before, &after, &empty).unwrap_err()[0].code, "hidden-change");
     assert_eq!(after.entities()[0].view().to_json(), after.to_json()["entities"][0]);
+}
+
+#[test]
+fn typed_groups_write_the_protocols_json_and_none_writes_an_empty_list() {
+    let read = |label: &str| {
+        let entities: Vec<Value> = ["a", "b"].iter().map(|id| json!({"id": id, "kind": "k", "label": label})).collect();
+        Extraction::from_json(
+            &json!({"protocolVersion": 0, "schema": "graph/v0", "entities": entities, "relationships": []}),
+            "",
+        )
+        .unwrap()
+    };
+    let (before, after) = (read("A"), read("B"));
+    let change = |id: &str| Change {
+        id: id.to_owned(),
+        collection: Collection::Entities,
+        before: vec![id.to_owned()],
+        after: vec![id.to_owned()],
+        status: Status::Modified,
+        correspondence: Correspondence::Exact,
+        varied: Vec::new(),
+        summary: None,
+        context: None,
+    };
+    let group = Group {
+        id: "a".to_owned(),
+        changes: vec!["a".to_owned(), "b".to_owned()],
+        summary: Some("Relabelled B".to_owned()),
+    };
+    let mut comparison = Comparison {
+        changes: vec![change("a"), change("b")],
+        steps: vec![Step {
+            changes: vec!["a".to_owned(), "b".to_owned()],
+            kind: None,
+            summary: None,
+        }],
+        order: None,
+        reverse_steps: None,
+        variation: None,
+        groups: Some(vec![group]),
+        metadata: None,
+    };
+    let json = comparison.to_json();
+    assert_eq!(
+        json["groups"],
+        json!([{"id": "a", "changes": ["a", "b"], "summary": "Relabelled B"}])
+    );
+    check_comparison(&before, &after, &json).unwrap();
+    comparison.groups = Some(Vec::new());
+    assert_eq!(comparison.to_json()["groups"], json!([]));
+    check_comparison(&before, &after, &comparison.to_json()).unwrap();
+    comparison.groups = None;
+    assert!(comparison.to_json().get("groups").is_none());
 }
 
 #[test]

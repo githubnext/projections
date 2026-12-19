@@ -88,10 +88,12 @@ pub fn fields(name: &str) -> Option<Vec<(&'static str, Ty)>> {
             ("because", ids()),
         ],
         "Step" => vec![("changes", ids()), ("kind", Ty::String), ("summary", Ty::String)],
+        "Group" => vec![("id", Ty::String), ("changes", ids()), ("summary", Ty::String)],
         "Comparison" => vec![
             ("protocolVersion", Ty::Int),
             ("changes", list(object("Change"))),
             ("steps", list(object("Step"))),
+            ("groups", list(object("Group"))),
             ("order", data()),
             ("metadata", data()),
         ],
@@ -126,7 +128,7 @@ pub fn field(name: &str, field: &str) -> Option<Ty> {
 }
 
 /// Object types an author can name in a function signature.
-pub const OBJECTS: [&str; 13] = [
+pub const OBJECTS: [&str; 14] = [
     "Extraction",
     "Entity",
     "Relationship",
@@ -134,6 +136,7 @@ pub const OBJECTS: [&str; 13] = [
     "Change",
     "Varied",
     "Step",
+    "Group",
     "Comparison",
     "Side",
     "Lookup",

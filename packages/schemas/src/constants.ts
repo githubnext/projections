@@ -159,6 +159,7 @@ export const rendererCapabilityFlags = [
   'filter',
   'changesScope',
   'context',
+  'groups',
   'annotations',
   'annotationShapes',
   'properties',
@@ -249,6 +250,11 @@ export const maxVariedValues = 60_000
 export const maxContextIds = 1_000
 /** The most changes a comparison lists, and so the most a step or a comparison's steps hold. */
 export const maxComparisonChanges = 120_000
+/**
+ * The most groups a comparison lists: each holds two or more changes and a change is in at most one, so half of
+ * `maxComparisonChanges`.
+ */
+export const maxComparisonGroups = maxComparisonChanges / 2
 
 // Saved documents and CI artifacts
 

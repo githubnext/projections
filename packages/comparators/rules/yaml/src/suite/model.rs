@@ -55,11 +55,12 @@ pub struct ChangeExpectation {
     pub fields: Map<String, Value>,
 }
 
+/// A step's expectation, or a group's (which has no `kind`).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct StepExpectation {
     pub kind: Option<Value>,
     pub summary: Option<Value>,
-    /// Change IDs or item IDs; together they must name exactly the step's changes.
+    /// Change IDs or item IDs; together they must name exactly the step's (or group's) changes.
     pub changes: Option<Vec<String>>,
 }
 
@@ -67,9 +68,11 @@ pub struct StepExpectation {
 pub struct Expectations {
     pub order: Option<Vec<String>>,
     pub steps: Option<Vec<StepExpectation>>,
+    pub groups: Option<Vec<StepExpectation>>,
     pub changes: Vec<ChangeExpectation>,
     pub count_changes: Option<u64>,
     pub count_steps: Option<u64>,
+    pub count_groups: Option<u64>,
     pub metadata: Option<Value>,
     pub error: Option<String>,
 }

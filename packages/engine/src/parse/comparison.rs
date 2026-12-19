@@ -25,6 +25,7 @@ pub(crate) fn check(before: &Extraction, after: &Extraction, comparison: &Value)
             "order",
             "reverseSteps",
             "variation",
+            "groups",
             "metadata",
         ],
         path,
@@ -56,6 +57,7 @@ pub(crate) fn check(before: &Extraction, after: &Extraction, comparison: &Value)
     if reverse_steps(reverse, comparison.get("reverseSteps").is_some(), &reverse_path)? {
         steps(&integrity, &comparison["reverseSteps"], &reverse_path)?;
     }
+    optional(comparison, "groups", path, |value, path| groups(&integrity, value, path))?;
     optional(comparison, "metadata", path, |metadata, path| object(metadata, path).map(|_| ()))?;
     Ok(())
 }
@@ -313,4 +315,26 @@ fn steps(integrity: &Integrity, value: &Value, path: &str) -> Result<(), Failure
         optional(step, "summary", &path, name)?;
     }
     coverage.complete(path)
+}
+
+/// Every group has a unique ID and two or more changes whose status changed,
+/// of one collection and one status, sorted; a change is in at most one.
+fn groups(integrity: &Integrity, value: &Value, path: &str) -> Result<(), Failure> {
+    let mut grouping = integrity.grouping();
+    for (position, group) in array(value, path)?.iter().enumerate() {
+        let path = pointer(path, &position.to_string());
+        fields(group, &["id", "changes", "summary"], &path)?;
+        let id_path = pointer(&path, "id");
+        grouping.id(&name(&group["id"], &id_path)?, &id_path)?;
+        let members_path = pointer(&path, "changes");
+        let member_path = |member: usize| pointer(&members_path, &member.to_string());
+        let members = array(&group["changes"], &members_path)?
+            .iter()
+            .enumerate()
+            .map(|(member, id)| text(id, &member_path(member), true))
+            .collect::<Result<Vec<&str>, Failure>>()?;
+        grouping.members(&members, &members_path, member_path)?;
+        optional(group, "summary", &path, name)?;
+    }
+    Ok(())
 }

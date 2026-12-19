@@ -221,6 +221,21 @@ The same pattern works for telling a database migration in its safe rollout
 order (add column, backfill, then drop the old one) or walking through a service
 deployment sequence.
 
+## Groups: drawing repetition as one
+
+When a pull request adds the same middleware call to 40 routes, the comparison
+says so in its `groups`: the default comparator puts genuinely identical changes
+(the same status, kind, and before and after values) into one group, which
+viewers draw as one card that counts them and opens in place, while a call to
+another middleware stays a change of its own. A comparator file can only tighten
+this with a `groups` section: keep some changes apart (`where`), split a group
+by what your domain knows (`key`), and say what a group shares (`summary`). It
+can never join changes that differ. Grouping draws repetition compactly, and it
+is no substitute for modeling the root change in the extractor: one shared
+helper gaining a caller is one changed relationship, not a change on every path
+through it. See [Groups](../design/declarative-comparators.md#groups) for the
+section.
+
 ## When to write a comparator
 
 Each component in a projection answers a different question:

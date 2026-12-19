@@ -7,7 +7,7 @@ import {
 } from '@githubnext/projections-renderer-sdk/presentation'
 import type {InitPayload} from '@githubnext/projections-renderer-sdk/protocol'
 
-import type {ChangeGroup} from './change-groups/model.js'
+import {identicalGroupPrefix, type ChangeGroup} from './change-groups/model.js'
 
 export type {StepKind} from '@githubnext/projections-renderer-sdk/presentation'
 
@@ -47,8 +47,9 @@ export interface ComparisonModel<X extends Extraction = Extraction> {
    */
   changeRows?: ReadonlyMap<string, readonly string[]>
   /**
-   * Changes a person reads as one, when the comparison says which (see `ChangeGroup`); without them, the kit's own rule
-   * finds them (`identicalChangeGroups`).
+   * Changes a person reads as one, when the comparison says which (its `groups`, by their rows, each ID with
+   * `identicalGroupPrefix`; see `ChangeGroup`); without them, as in a comparison written before groups, the kit's own
+   * rule finds them (`identicalChangeGroups`).
    */
   groups?: readonly ChangeGroup[]
 }
@@ -119,6 +120,13 @@ export function comparisonModel<X extends Extraction>(before: X, after: X, compa
     ]
     changeRows.set(change.id, [...new Set(ids.filter((id): id is string => id !== undefined))])
   }
+  // A group's members are changes, and the model draws a change as its rows: the change's own, and a split's or merge's
+  // further parts.
+  const groups = comparison.groups?.map(group => ({
+    id: `${identicalGroupPrefix}${group.id}`,
+    changes: group.changes.flatMap(id => changeRows.get(id) ?? [id]),
+    ...(group.summary === undefined ? {} : {summary: group.summary}),
+  }))
   return {
     mode: 'comparison',
     schema: after.schema,
@@ -131,5 +139,6 @@ export function comparisonModel<X extends Extraction>(before: X, after: X, compa
     reverse: presented.reverse ?? 'mirror',
     ...(presented.reverseSteps ? {reverseSteps: presented.reverseSteps} : {}),
     ...(changeRows.size ? {changeRows} : {}),
+    ...(groups ? {groups} : {}),
   }
 }

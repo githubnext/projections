@@ -40,6 +40,7 @@
       "summary": "Breaking: Changed from `int32` to `int64`, which can't hold every value."
     }
   ],
+  "groups": [],
   "metadata": {
     "compatibility": {
       "changes": {

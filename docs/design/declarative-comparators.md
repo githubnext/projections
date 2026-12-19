@@ -131,6 +131,7 @@ Here are the sections in evaluation order:
 | `classify` | Per change: `where`, `variables`, `summary` (a string: a sentence ending with its period, which viewers never double) and `annotation` (any JSON value, readable afterwards as `annotations[id]`) | per selected change |
 | `context` | Named rules: `name`, `description`, `where`, `variables`, and `before` and `after`, each a `list<string>` of item IDs added to the change's [context](#context-rules) | per selected change, after `classify` |
 | `steps` | Declarative [step operations](#step-operations) with `variables`, or `value`, one CEL expression for the whole list | once |
+| `groups` | Tightens the default [groups of identical changes](#groups): `variables`, `where` and `key` per change, `summary` per group | per change that could group, then per group |
 | `metadata` | `values`, comparison metadata keys merged over the baseline's, with `variables` | once |
 
 The default comparator always runs first: its exact-ID and `previousIds`
@@ -210,6 +211,50 @@ rule contributed each ID) so viewers and agents can explain why an item is
 shown, capped at 1,000 context IDs per revision per change (`context-limit`).
 Comparator tests can assert context via
 `changes: [{id, context: {before?, after?, rules?}}]`.
+
+## Groups
+
+A comparison's `groups` are the changes a person reads as one, such as one
+middleware call added to 40 routes (see
+[Comparisons](../contracts/comparisons.md)). The default comparator's rule is
+conservative and structural: changes group only when they are identical, with
+the same status, kind and delta, entities in the same container, relationships
+sharing one end while their other ends are items of one kind, four or more of
+them. Without a `groups` section, a comparator file's groups are that rule's
+over its changes. A `groups` section can only tighten it:
+
+```yaml
+groups:
+  variables: [...]                    # evaluated once
+  where: <per change: bool>           # false: the change groups with none
+  key: <per change: any JSON value>   # changes group only when it is equal too
+  summary: <per group, with `members`: string or null>
+```
+
+`where` and `key` run for each change that could group, after `classify`, with
+what `classify` sees (`change`, `origin`, `item`, `beforeItem`, `afterItem`,
+`befores`, `afters`, `changes`, `pairs`, `changeOf`), `annotations` and the
+change's `annotation`. `key` is compared as canonical JSON, on top of the
+default rule's own key, so it splits groups and never joins changes the default
+rule keeps apart: every group a file makes is one of identical changes. Changes
+`where` leaves out group with none; `where: 'false'` turns grouping off.
+`summary` runs once per group with `members`, its changes, and says what they
+share; null leaves the group without one. For example, to group only changes
+`classify` annotated alike, and say so:
+
+```yaml
+classify:
+  annotation: "item.kind == 'route' ? 'route' : 'other'"
+groups:
+  key: annotation
+  summary: "'%d %s changes'.format([size(members), annotations[members[0].id]])"
+```
+
+Grouping draws repetition compactly; it is not a substitute for modeling. When
+one shared helper gains a caller, an extractor should model that one changed
+relationship, not a derived change on every path through the helper, and no
+`groups` section makes up for it. Comparator tests can assert groups with
+`groups: [{changes?, summary?}]` and `count: {groups}`.
 
 ## Variables
 
@@ -526,10 +571,10 @@ the embedded section because they only execute the `rules.wasm` they ship.
 Comparator files have data-driven sibling tests: `comparator.test.yaml` next to
 `comparator.yaml`, or `X.comparator.test.yaml` next to `X.comparator.yaml`. Each
 test case supplies two extractions (fixtures, inline, or revisions) and asserts
-the expected comparison — either partially (step order, steps, changes, counts,
-metadata, or an expected error) or as a full snapshot. `projections check` runs
-them in the same sandbox as every host and fails CI on any mismatch, with zero
-npm or Rust dependencies required for consumers. See
+the expected comparison — either partially (step order, steps, groups, changes,
+counts, metadata, or an expected error) or as a full snapshot.
+`projections check` runs them in the same sandbox as every host and fails CI on
+any mismatch, with zero npm or Rust dependencies required for consumers. See
 [the contracts](../contracts/comparisons.md#comparator-tests) for the format and
 [the runner](../runner/stdio-backend.md#comparator-tests) for the `check` step
 and editor API.

@@ -2,7 +2,7 @@
 //! stage in the real host frame of a headless browser.
 
 use super::budget::{Budget, Measured, RanOut};
-use super::constants::{CHECK_PAGES, CHECKS_TIMEOUT, PROGRESS_POLL, PROGRESS_RESPONSE};
+use super::constants::{CHECK_PAGES, CHECKS_TIMEOUT, FINAL_READ, PROGRESS_POLL, PROGRESS_RESPONSE};
 use crate::{
     assets, browser,
     headless::{self, Host},
@@ -217,39 +217,78 @@ fn run_scenario(browser: &mut browser::Browser, sessions: &[&str], key: &str, op
             &format!("window.projectionsStage.startChecks({}, {})", serde_json::to_string(key)?, part),
         )?;
     }
+    let mut read = |index: usize, by: Instant| match evaluate(
+        browser,
+        sessions[index],
+        by,
+        "JSON.stringify(window.projectionsStage.checkProgress())",
+    ) {
+        Ok(read) => Ok(Some(serde_json::from_str(read.as_str().unwrap_or("{}"))?)),
+        // A page too busy to answer in time is still running its checks. Anything else (a cancellation, a browser that
+        // went away) ends the run.
+        Err(_) if Instant::now() >= by => Ok(None),
+        Err(error) => Err(error),
+    };
+    let (checks, ran_out) = poll_parts(
+        count,
+        budget,
+        started,
+        &Instant::now,
+        &mut || thread::sleep(PROGRESS_POLL),
+        &mut read,
+    )?;
+    Ok(ScenarioChecks {
+        key: key.to_owned(),
+        checks: Value::Array(checks),
+        ran_out,
+    })
+}
+
+/// Reads the progress of a check run's `count` parts with `read` (a part's progress, or none when its page didn't
+/// answer by the time given) every `wait`, until they have all finished or the `budget`, from `started` by `clock`, runs
+/// out: their results in order ([`merged`]), and, when it ran out, the check then running, if one was.
+fn poll_parts(
+    count: usize,
+    budget: Budget,
+    started: Instant,
+    clock: &dyn Fn() -> Instant,
+    wait: &mut dyn FnMut(),
+    read: &mut dyn FnMut(usize, Instant) -> Result<Option<Value>>,
+) -> Result<(Vec<Value>, Option<RanOut>)> {
     let mut last = vec![json!({"finished": []}); count];
     loop {
-        thread::sleep(PROGRESS_POLL);
-        for (index, session) in sessions.iter().enumerate() {
+        wait();
+        let mut unanswered = vec![false; count];
+        for index in 0..count {
             if last[index]["done"] == true {
                 continue;
             }
             // Each read ends by the budget's end, so a run that finishes after it never passes.
-            let read_by = (Instant::now() + PROGRESS_RESPONSE).min(started + budget.limit(measured(&last)));
-            match evaluate(browser, session, read_by, "JSON.stringify(window.projectionsStage.checkProgress())") {
-                Ok(read) => last[index] = serde_json::from_str(read.as_str().unwrap_or("{}"))?,
-                // A page too busy to answer in time is still running its checks; the last progress read stands. Anything
-                // else (a cancellation, a browser that went away) ends the run.
-                Err(_) if Instant::now() >= read_by => {}
-                Err(error) => return Err(error),
+            let read_by = (clock() + PROGRESS_RESPONSE).min(started + budget.limit(measured(&last)));
+            match read(index, read_by)? {
+                Some(progress) => last[index] = progress,
+                // The last progress read stands.
+                None => unanswered[index] = true,
             }
         }
         if let Some(error) = last.iter().find(|part| part["done"] == true && part["error"].is_string()) {
             bail!("{}", error["error"].as_str().unwrap_or_default());
         }
         if last.iter().all(|part| part["done"] == true) {
-            return Ok(ScenarioChecks {
-                key: key.to_owned(),
-                checks: Value::Array(merged(&last).0),
-                ran_out: None,
-            });
+            return Ok((merged(&last).0, None));
         }
         let measured = measured(&last);
-        if started.elapsed() >= budget.limit(measured) {
+        if clock() >= started + budget.limit(measured) {
+            // A page that stopped answering took the rest of the budget, and the pages read after it were read too late:
+            // each that didn't answer gets one more brief read, so what the others finished counts. The run still ran out.
+            for index in (0..count).filter(|&index| unanswered[index]) {
+                if let Some(progress) = read(index, clock() + FINAL_READ)? {
+                    last[index] = progress;
+                }
+            }
             // The checks that finished before the first that didn't, as one page would have run them, and that one if it
             // is running.
-            let (checks, first) = merged(&last);
-            let (part, position) = first;
+            let (checks, (part, position)) = merged(&last);
             let running = last[part]["running"]
                 .as_object()
                 .filter(|_| last[part]["finished"].as_array().map_or(0, Vec::len) == position)
@@ -260,11 +299,7 @@ fn run_scenario(browser: &mut browser::Browser, sessions: &[&str], key: &str, op
                         Duration::from_millis(running["elapsedMs"].as_u64().unwrap_or(0)),
                     )
                 });
-            return Ok(ScenarioChecks {
-                key: key.to_owned(),
-                checks: Value::Array(checks),
-                ran_out: Some(RanOut { budget, measured, running }),
-            });
+            return Ok((checks, Some(RanOut { budget, measured, running })));
         }
     }
 }
@@ -370,6 +405,52 @@ mod tests {
         let (checks, first) = merged(&parts);
         assert_eq!(ids(&checks), ["a", "b", "c", "d"]);
         assert_eq!(first, (1, 1));
+    }
+
+    #[test]
+    fn a_page_that_stops_answering_doesnt_keep_the_others_finished_checks_from_counting() {
+        use std::cell::Cell;
+        let started = Instant::now();
+        let now = Cell::new(started);
+        let at = |seconds: f64| started + Duration::from_secs_f64(seconds);
+        let progress = |finished: &[&str], running: &str| {
+            let mut value = part(finished, false);
+            value["checks"] = json!(2);
+            value["firstRenderMs"] = json!(100);
+            value["running"] = json!({"id": running, "title": running, "elapsedMs": 0});
+            value
+        };
+        // Three pages, a d on the first, b e on the second, c f on the third. The first finishes a and, from 2 s, stops
+        // answering, so each read of it takes all the time it is given; the second finishes b at 5 s and e at 6 s.
+        let mut read = |index: usize, by: Instant| -> Result<Option<Value>> {
+            if now.get() >= by {
+                return Ok(None);
+            }
+            Ok(Some(match index {
+                0 if now.get() >= at(2.0) => {
+                    now.set(by);
+                    return Ok(None);
+                }
+                0 => progress(&["a"], "d"),
+                1 if now.get() >= at(6.0) => progress(&["b", "e"], "f"),
+                1 if now.get() >= at(5.0) => progress(&["b"], "e"),
+                1 => progress(&[], "b"),
+                _ => progress(&["c"], "g"),
+            }))
+        };
+        let mut wait = || now.set(now.get() + PROGRESS_POLL);
+        let (checks, ran_out) = poll_parts(
+            3,
+            Budget::Given(Duration::from_secs(10)),
+            started,
+            &|| now.get(),
+            &mut wait,
+            &mut read,
+        )
+        .unwrap();
+        // Without a last read of the second page, its progress from before 2 s stands: b still running, and failed.
+        assert_eq!(ids(&checks), ["a", "b", "c"]);
+        assert_eq!(ran_out.unwrap().running.map(|(id, ..)| id).as_deref(), Some("d"));
     }
 
     #[test]

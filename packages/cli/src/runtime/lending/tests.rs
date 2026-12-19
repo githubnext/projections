@@ -403,3 +403,28 @@ fn a_kept_install_inside_a_tracked_package_stays() {
     let kept: Vec<&str> = settled.kept.iter().map(|(modules, _)| modules.as_str()).collect();
     assert_eq!(kept, ["vendor/node_modules/pkg/node_modules"]);
 }
+
+/// A kept install is told by identity, not spelling: on a case-insensitive file system, a tracked package's install
+/// found as `node_modules` and listed as `Node_Modules` is the same, and stays.
+#[test]
+fn a_kept_install_spelled_another_way_stays() {
+    let copy = tempfile::tempdir().unwrap();
+    let slot = tempfile::tempdir().unwrap();
+    let records = crate::environment::Records::new(slot.path().to_path_buf());
+    let package = copy.path().join("vendor/node_modules/pkg");
+    fs::create_dir_all(package.join("Node_Modules/dep")).unwrap();
+    if !package.join("node_modules").exists() {
+        return;
+    }
+    fs::write(package.join("index.js"), "").unwrap();
+    let install = retained::Install {
+        directory: "vendor/node_modules/pkg".to_owned(),
+        lockfile: "vendor/node_modules/pkg/package-lock.json".to_owned(),
+        blob: "same".to_owned(),
+    };
+    retained::installed(Some(&records), &[install]).unwrap();
+    let files = ["vendor/node_modules/pkg/index.js".to_owned()];
+    let settled = retained::settle(copy.path(), &files, &records, |_, blob| blob == "same").unwrap();
+    assert!(package.join("Node_Modules/dep").is_dir());
+    assert_eq!(settled.kept.len(), 1);
+}

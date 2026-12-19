@@ -186,8 +186,17 @@ fn sort(root: &Path, files: &[String], installs: &[Install], matches: impl Fn(&s
             }
         }
     }
-    // A kept install inside a node_modules the revision tracks files in (a package's own) isn't what earlier runs left.
-    stale.retain(|(path, _)| !keeping.iter().any(|kept| path.starts_with(kept)));
+    // What is inside a kept node_modules is that install's, its packages' own node_modules included (where npm nests
+    // their dependencies), not what earlier runs left: told by identity, as a case-insensitive file system may spell
+    // the same directory two ways.
+    let identity = |path: &Path| fs::symlink_metadata(path).ok().as_ref().and_then(super::cleanup::identity);
+    let keeping: Vec<_> = keeping.iter().filter_map(|path| identity(path)).collect();
+    stale.retain(|(path, _)| {
+        !path
+            .ancestors()
+            .take_while(|ancestor| ancestor.starts_with(root) && *ancestor != root)
+            .any(|ancestor| identity(ancestor).is_some_and(|found| keeping.contains(&found)))
+    });
     kept.sort();
     cleared.sort();
     Ok((kept, stale, cleared))

@@ -237,7 +237,8 @@ export function stageApi(stage: Stage, store: FixturesStore, context: FixturesCo
       store.catalog.scenarios.map(item => ({key: item.key, id: item.id, title: item.title, ...(item.error ? {error: item.error} : {})})),
     runChecks: (name, {shareLayouts = true, ...options} = {}) =>
       checkScenario(stage, store, context, store.scenario(name), {...options, ...(shareLayouts ? {layouts} : {})}),
-    startChecks(name, {shareLayouts = true, ...options} = {}) {
+    startChecks(name, {shareLayouts = true, part, ...given} = {}) {
+      const options = part ? {...given, checks: selectedChecks(given).filter((_, index) => index % part.of === part.index)} : given
       const run = progress.start(selectedChecks(options).length)
       const {end, ...callbacks} = run
       checkScenario(stage, store, context, store.scenario(name), {...options, ...callbacks, ...(shareLayouts ? {layouts} : {})}).then(

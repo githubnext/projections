@@ -295,15 +295,8 @@ impl Runner {
         let mut lending = copy.files.clone();
         lending.extend(build_outputs.iter().filter_map(|output| output["path"].as_str().map(str::to_owned)));
         let lent = super::lending::lend(&repository, copy.root(), &lending, None)?;
-        let own = super::placement::program_paths(&definition);
-        let definitions = super::definition_directories();
-        let linked = lent.linked_source(|path| {
-            let holds = |inner: &String| inner == path || inner.starts_with(&format!("{path}/"));
-            super::scope::within(&held, path)
-                || super::scope::within(&own, path)
-                // A package holding the extractor's declared sources is its own code.
-                || (!path.is_empty() && own.iter().filter(|inner| !definitions.contains(inner)).any(holds))
-        });
+        let own = super::own_files::extractor_code(&definition);
+        let linked = lent.linked_source(|path| super::scope::within(&held, path) || super::own_files::is_own(&own, path));
         let placement = Placement {
             mode: "materialized",
             root: Some(copy.root().to_path_buf()),
@@ -339,7 +332,9 @@ impl Runner {
         let extraction = self.run_request(&definition, &argv, request, &placement)?;
         let scoped = self.extraction_document(&copy, &working, &definition, digest, extraction, Origin::Ran(&placement))?;
         let variation = crate::determinism::variation(&full, &scoped)?;
-        if variation.reproducible() && linked.is_empty() {
+        let verified = variation.reproducible() && linked.is_empty();
+        // Rejected for loading source outside it, an earlier verification no longer stands, so the cache stops using it.
+        if verified || !linked.is_empty() {
             let file = self.scopes_file()?;
             crate::cache::private_directory(file.parent().context("scopes directory")?)?;
             let mut recorded: Value = fs::read(&file)
@@ -347,7 +342,11 @@ impl Runner {
                 .and_then(|bytes| serde_json::from_slice(&bytes).ok())
                 .filter(Value::is_object)
                 .unwrap_or_else(|| json!({}));
-            recorded[&key] = json!({"scope": scope, "at": utc_now()});
+            if verified {
+                recorded[&key] = json!({"scope": scope, "at": utc_now()});
+            } else if let Some(recorded) = recorded.as_object_mut() {
+                recorded.remove(&key);
+            }
             fs::write(&file, crate::json_text::pretty(&recorded)?)?;
         }
         Ok(Some((scope, variation, linked)))

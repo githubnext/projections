@@ -3,7 +3,10 @@
 
 #![cfg(unix)]
 
-use projections_cli::runtime::{Accepted, Runner};
+use projections_cli::{
+    runtime::{Accepted, Runner},
+    workspaces::Strategy,
+};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs, path::Path, process::Command};
 
@@ -2354,15 +2357,151 @@ fn check_verifies_a_scope_whose_modules_import_installed_packages() {
 /// to, committed.
 fn items_with_a_workspace_package(execution: Value) -> tempfile::TempDir {
     let root = items_importing_installed_packages(execution);
-    let package = root.path().join("lib/items-label");
-    fs::create_dir_all(&package).unwrap();
-    for file in ["package.json", "index.js"] {
-        fs::rename(root.path().join("node_modules/items-label").join(file), package.join(file)).unwrap();
-    }
-    fs::remove_dir(root.path().join("node_modules/items-label")).unwrap();
-    std::os::unix::fs::symlink("../lib/items-label", root.path().join("node_modules/items-label")).unwrap();
+    make_items_label_a_workspace_package(root.path());
     commit(root.path());
     root
+}
+
+/// Moves the installed `items-label` to the repository's `lib/items-label`, which `node_modules` links to.
+fn make_items_label_a_workspace_package(root: &Path) {
+    let package = root.join("lib/items-label");
+    fs::create_dir_all(&package).unwrap();
+    for file in ["package.json", "index.js"] {
+        fs::rename(root.join("node_modules/items-label").join(file), package.join(file)).unwrap();
+    }
+    fs::remove_dir(root.join("node_modules/items-label")).unwrap();
+    std::os::unix::fs::symlink("../lib/items-label", root.join("node_modules/items-label")).unwrap();
+}
+
+/// A lockfile of `items`: `items-label` a workspace package, linked, and `items-kind` installed, depending on it when
+/// `dependent`.
+fn items_lockfile(root: &Path, dependent: bool) {
+    let dependencies = if dependent { json!({"items-label": "*"}) } else { json!({}) };
+    let lockfile = json!({"lockfileVersion": 3, "packages": {
+        "": {"name": "items"},
+        "lib/items-label": {"name": "items-label"},
+        "node_modules/items-label": {"resolved": "lib/items-label", "link": true},
+        "node_modules/items-kind": {"version": "1.0.0", "dependencies": dependencies}}});
+    fs::write(root.join("package-lock.json"), serde_json::to_vec(&lockfile).unwrap()).unwrap();
+}
+
+/// How many cache hits `show`ing `revision` of `items` has with the cache in `cache` (and a workspace of `strategy`),
+/// and the extraction.
+fn show_items(root: &Path, cache: &Path, revision: &str, strategy: Option<Strategy>) -> (usize, Value) {
+    let runner = Runner::new(root.into(), true)
+        .with_executable(env!("CARGO_BIN_EXE_projections"))
+        .with_workspace(strategy)
+        .with_cache_in(cache)
+        .unwrap();
+    let document = runner.show("items", revision, None).unwrap();
+    (runner.cache_hits(), document)
+}
+
+/// Whether an extraction's limitations say an installed package may load the working tree's workspace source.
+fn says_transitive(document: &Value) -> bool {
+    document["provenance"]["limitations"].as_array().unwrap().iter().any(|text| {
+        text.as_str()
+            .unwrap()
+            .contains("import the repository's own workspace packages (items-label)")
+    })
+}
+
+/// Node resolves an installed package's imports from the working tree, where it is, so one that imports a workspace
+/// package loads the working tree's source even when the copy holds that revision's. The lockfile says whether any
+/// does: when one may, the run says so and isn't cached; when none does, it is.
+#[test]
+fn a_workspace_package_an_installed_package_imports_is_said_and_not_cached() {
+    let root = items_with_a_workspace_package(Value::Null);
+    let cache = tempfile::tempdir().unwrap();
+    // Each time, the commit examined holds the workspace package and the working tree's lockfile.
+    let mut added = 0;
+    let mut lockfile = |dependent: Option<bool>| {
+        if let Some(dependent) = dependent {
+            items_lockfile(root.path(), dependent);
+            commit(root.path());
+        }
+        added += 1;
+        let items = fs::read_to_string(root.path().join("data/items.json")).unwrap();
+        fs::write(root.path().join("data/items.json"), items.replace(']', &format!(r#","x{added}"]"#))).unwrap();
+        commit(root.path());
+    };
+    // No lockfile says, so one may.
+    lockfile(None);
+    let (hits, document) = show_items(root.path(), cache.path(), "HEAD~1", None);
+    assert!(says_transitive(&document), "{document}");
+    assert_eq!((hits, show_items(root.path(), cache.path(), "HEAD~1", None).0), (0, 0));
+    lockfile(Some(true));
+    let (hits, document) = show_items(root.path(), cache.path(), "HEAD~1", None);
+    assert!(says_transitive(&document), "{document}");
+    assert_eq!((hits, show_items(root.path(), cache.path(), "HEAD~1", None).0), (0, 0));
+    // None does.
+    lockfile(Some(false));
+    let (hits, document) = show_items(root.path(), cache.path(), "HEAD~1", None);
+    assert!(!says_transitive(&document), "{document}");
+    assert_eq!((hits, show_items(root.path(), cache.path(), "HEAD~1", None).0), (0, 1));
+}
+
+/// A workspace package whose source the workspace doesn't hold (outside a sparse workspace's scope) loads the working
+/// tree's, which the cache key can't tell, so the run says so and isn't cached.
+#[test]
+fn a_run_loading_the_working_trees_workspace_source_is_not_cached() {
+    let root = items_with_a_workspace_package(json!({"scope": ["data", "tools"]}));
+    items_lockfile(root.path(), false);
+    commit(root.path());
+    fs::write(root.path().join("data/items.json"), r#"["a"]"#).unwrap();
+    commit(root.path());
+    let cache = tempfile::tempdir().unwrap();
+    let sparse = Some(Strategy::Sparse);
+    let (hits, document) = show_items(root.path(), cache.path(), "HEAD~1", sparse);
+    assert!(
+        document["provenance"]["limitations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|text| text.as_str().unwrap().contains("items-label → lib/items-label")),
+        "{document}"
+    );
+    assert_eq!((hits, show_items(root.path(), cache.path(), "HEAD~1", sparse).0), (0, 0));
+}
+
+/// check's "Reads through repository.root" step warns when an installed package the extractor may load is the
+/// repository's own source outside the extractor's own code, and passes once it is the extractor's.
+#[test]
+fn check_warns_when_lent_packages_load_source_outside_the_extractors_own() {
+    let root = items_with_a_workspace_package(Value::Null);
+    let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
+    let step = own_files_step(&report);
+    assert_eq!(step["status"], "warn", "{report}");
+    assert!(
+        step["message"].as_str().unwrap().contains("items-label → lib/items-label"),
+        "{report}"
+    );
+    assert!(ok, "{report}");
+    let definition = root.path().join(".projections/items.json");
+    let mut items: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
+    items["extractor"]["sources"] = json!(["tools/extract.mjs", "lib/items-label"]);
+    fs::write(&definition, serde_json::to_vec(&items).unwrap()).unwrap();
+    let (report, _) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
+    assert_eq!(own_files_step(&report)["status"], "pass", "{report}");
+}
+
+/// A scope verified before a workspace package outside it was linked is no longer verified once check finds it.
+#[test]
+fn a_scope_rejected_for_linked_source_is_no_longer_verified() {
+    let root = items_importing_installed_packages(json!({"scope": ["data"]}));
+    let cache = tempfile::tempdir().unwrap();
+    let runner = || {
+        Runner::new(root.path().into(), true)
+            .with_executable(env!("CARGO_BIN_EXE_projections"))
+            .with_cache_base(cache.path())
+    };
+    let (_, variation, linked) = runner().verify_scope("items").unwrap().unwrap();
+    assert!(variation.reproducible() && linked.is_empty());
+    assert_eq!(runner().working_identity("items").unwrap()["scopeVerified"], true);
+    make_items_label_a_workspace_package(root.path());
+    let (_, _, linked) = runner().verify_scope("items").unwrap().unwrap();
+    assert_eq!(linked, ["items-label → lib/items-label"]);
+    assert_eq!(runner().working_identity("items").unwrap()["scopeVerified"], false);
 }
 
 /// A workspace package the examined commit holds loads that commit's source,

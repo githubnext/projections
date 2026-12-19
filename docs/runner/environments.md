@@ -117,19 +117,23 @@ modules it loads from `request.repository.root`, resolve them as they would in
 place, whatever runs it (`node`, `npx tsx`). A package that is the repository's
 own source, such as an npm workspace package linked to `packages/model`, links
 to that path in the copy instead, so it loads the examined revision's source;
-when the copy doesn't hold it, it loads your working tree's, and the run's
-limitations say so. A copy of the definition's own files from another revision,
-and a copy for `extractor.access: "files"`, get the same links. The linked
-packages are your working tree's own, not copies, so an extractor must not
-install or write there. Nothing is lent where the copy has a `node_modules`
-already (one a commit's own install put there), nor from a `node_modules`
-outside the repository, and a workspace keeps none after the run: no prepare
-step, install or checkout runs while one is there, and when one can't be
-removed, the next run refuses that workspace until `projections workspace clean`
-removes it. Where links can't be made (Windows without Developer Mode or the
-privilege to create them), the run says so in its limitations. The run's cache
-key includes the lockfile nearest each lent `node_modules`, and a run lent one
-that no lockfile pins isn't cached.
+when the copy doesn't hold it, it loads your working tree's, the run's
+limitations say so, and the run isn't cached. An installed package that imports
+a workspace package resolves it from your working tree, where the installed
+package is, so it loads your working tree's source: unless the npm lockfile
+shows no installed package depends on one, the run's limitations say so and it
+isn't cached. A copy of the definition's own files from another revision, and a
+copy for `extractor.access: "files"`, get the same links. The linked packages
+are your working tree's own, not copies, so an extractor must not install or
+write there. Nothing is lent where the copy has a `node_modules` already (one a
+commit's own install put there), nor from a `node_modules` outside the
+repository, and a workspace keeps none after the run: no prepare step, install
+or checkout runs while one is there, and when one can't be removed, the next run
+refuses that workspace until `projections workspace clean` removes it. Where
+links can't be made (Windows without Developer Mode or the privilege to create
+them), the run says so in its limitations. The run's cache key includes the
+lockfile nearest each lent `node_modules`, and a run lent one that no lockfile
+pins isn't cached.
 
 Extractors that read the project's Node packages install a commit's own instead,
 when you pass `--trust` (see

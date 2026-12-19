@@ -156,7 +156,7 @@ pub(super) fn own_files_step(runner: &Runner, id: &str, first: &Value) -> Option
             own.join(", ")
         }
     };
-    let (own, variation) = match runner.verify_own_files(id, first) {
+    let (own, variation, linked) = match runner.verify_own_files(id, first) {
         Ok(None) => return None,
         Ok(Some(verified)) => verified,
         Err(error) if changed_during_capture(&error) => return Some(rerun("own-files", TITLE, &error)),
@@ -167,6 +167,16 @@ pub(super) fn own_files_step(runner: &Runner, id: &str, first: &Value) -> Option
         }
     };
     Some(match variation {
+        Ok(variation) if variation.reproducible() && !linked.is_empty() => step(
+            "own-files",
+            TITLE,
+            "warn",
+            format!(
+                "Run from a copy holding only the definition's own files ({}), the extractor gives the same extraction, but installed packages it may load are the repository's own source outside the extractor's code ({}), which the run loads from the working tree, not the examined revision. Read it through request.repository.root, or list it in extractor.sources if it's the extractor's own",
+                held(&own),
+                linked.join(", ")
+            ),
+        ),
         Ok(variation) if variation.reproducible() => step(
             "own-files",
             TITLE,

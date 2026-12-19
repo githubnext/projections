@@ -38,6 +38,9 @@ pub(super) struct Lent {
     failed: Vec<String>,
     /// Each package linked to the repository's own source that the copy doesn't hold: `(name, path)`.
     unheld: Vec<(String, String)>,
+    /// The workspace packages linked to the copy's source that an installed package, linked to the working tree's,
+    /// may import: Node resolves that import from the working tree, where the installed package really is.
+    transitive: Vec<String>,
     record: Option<PathBuf>,
 }
 
@@ -54,6 +57,12 @@ impl Lent {
             }
             limitations.push(format!(
                 "The working tree's installed packages couldn't all be linked into the copy ({named}), so a Node extractor's imports of those don't resolve. On Windows, turn on Developer Mode or grant the privilege to create symbolic links."
+            ));
+        }
+        if !self.transitive.is_empty() {
+            limitations.push(format!(
+                "Installed packages that import the repository's own workspace packages ({}) resolve them from the working tree, where they are installed, so those imports may load the working tree's source rather than this revision's.",
+                self.transitive.join(", ")
             ));
         }
         if !self.unheld.is_empty() {
@@ -80,53 +89,35 @@ impl Lent {
     }
 
     /// Links the entries of the working tree's `node_modules` at `source` (canonical, inside `repository`) into
-    /// `directory`, the copy's, `relative` to the repository: each `@scope` directory's one level deeper.
-    fn fill(&mut self, repository: &Path, copy: &Path, relative: &str, source: &Path, directory: &Path) {
-        for entry in fs::read_dir(source).into_iter().flatten().flatten() {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            let (from, to) = (source.join(&name), directory.join(&name));
-            if name.starts_with('@') && entry.file_type().is_ok_and(|kind| kind.is_dir()) {
-                if let Err(error) = fs::create_dir(&to) {
-                    self.failed.push(format!("{relative}/{name} ({error})"));
-                    continue;
+    /// `directory`, the copy's, `relative` to the repository: each `@scope` directory's one level deeper. Returns the
+    /// workspace packages it linked to the copy's source.
+    fn fill(&mut self, repository: &Path, copy: &Path, relative: &str, source: &Path, directory: &Path) -> Vec<String> {
+        let mut remapped = Vec::new();
+        for (name, from) in entries(source) {
+            let to = directory.join(&name);
+            if let Some((scope, _)) = name.split_once('/')
+                && fs::symlink_metadata(directory.join(scope)).is_err()
+                && let Err(error) = fs::create_dir(directory.join(scope))
+            {
+                self.failed.push(format!("{relative}/{scope} ({error})"));
+                continue;
+            }
+            let target = match workspace_source(repository, &from) {
+                Some(path) if within(copy, Path::new(&path)) => {
+                    remapped.push(name.clone());
+                    copy.join(&path)
                 }
-                for scoped in fs::read_dir(&from).into_iter().flatten().flatten() {
-                    let inner = scoped.file_name().to_string_lossy().into_owned();
-                    self.link(
-                        repository,
-                        copy,
-                        &format!("{relative}/{name}/{inner}"),
-                        &from.join(&inner),
-                        &to.join(&inner),
-                    );
+                Some(path) => {
+                    self.unheld.push((name.clone(), path));
+                    from
                 }
-            } else {
-                self.link(repository, copy, &format!("{relative}/{name}"), &from, &to);
+                None => from,
+            };
+            if let Err(error) = link_entry(&target, &to) {
+                self.failed.push(format!("{relative}/{name} ({error})"));
             }
         }
-    }
-
-    /// Links `to` to the working tree's entry `from` (`relative` to the repository), or, when `from` is a link to the
-    /// repository's own source that the copy holds, to the copy's.
-    fn link(&mut self, repository: &Path, copy: &Path, relative: &str, from: &Path, to: &Path) {
-        let source = fs::symlink_metadata(from)
-            .is_ok_and(|metadata| metadata.is_symlink())
-            .then(|| fs::canonicalize(from).ok())
-            .flatten()
-            .and_then(|resolved| relative_to(repository, &resolved))
-            .filter(|path| !path.split('/').any(|part| part == "node_modules"));
-        let target = match source {
-            Some(path) if within(copy, Path::new(&path)) => copy.join(&path),
-            Some(path) => {
-                let name = relative.rsplit_once("node_modules/").map_or(relative, |(_, name)| name);
-                self.unheld.push((name.to_owned(), path));
-                from.to_path_buf()
-            }
-            None => from.to_path_buf(),
-        };
-        if let Err(error) = link_entry(&target, to) {
-            self.failed.push(format!("{relative} ({error})"));
-        }
+        remapped
     }
 }
 
@@ -196,18 +187,49 @@ pub(super) fn lend(repository: &Path, copy: &Path, files: &[String], record: Opt
         made: Vec::new(),
         failed: Vec::new(),
         unheld: Vec::new(),
+        transitive: Vec::new(),
         record: record.map(Path::to_path_buf),
     };
     for (relative, source, directory) in planned {
         match fs::create_dir(&directory) {
             Ok(()) => {
                 lent.made.push(directory.clone());
-                lent.fill(&canonical, copy, &relative, &source, &directory);
+                let remapped = lent.fill(&canonical, copy, &relative, &source, &directory);
+                if !remapped.is_empty() && super::lent_key::depended_on(repository, &relative, &remapped) {
+                    lent.transitive.extend(remapped);
+                }
             }
             Err(error) => lent.failed.push(format!("{relative} ({error})")),
         }
     }
     Ok(lent)
+}
+
+/// The entries of the working tree's `node_modules` at `source`, by name: each `@scope` directory's one level deeper,
+/// as `@scope/name`.
+pub(super) fn entries(source: &Path) -> Vec<(String, PathBuf)> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir(source).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with('@') && entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            for scoped in fs::read_dir(entry.path()).into_iter().flatten().flatten() {
+                found.push((format!("{name}/{}", scoped.file_name().to_string_lossy()), scoped.path()));
+            }
+        } else {
+            found.push((name, entry.path()));
+        }
+    }
+    found
+}
+
+/// The repository's own source an installed package `from` is (an npm workspace package), repository-relative: a link
+/// that resolves inside `repository` (canonical), outside any `node_modules`.
+pub(super) fn workspace_source(repository: &Path, from: &Path) -> Option<String> {
+    if !fs::symlink_metadata(from).is_ok_and(|metadata| metadata.is_symlink()) {
+        return None;
+    }
+    let resolved = fs::canonicalize(from).ok()?;
+    relative_to(repository, &resolved).filter(|path| !path.split('/').any(|part| part == "node_modules"))
 }
 
 /// Removes the `node_modules` directories recorded at `record` that a run lent a leased workspace and didn't remove,

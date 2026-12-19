@@ -109,5 +109,11 @@ fn a_workspace_package_loads_the_copys_source_when_it_holds_it() {
     assert_eq!(fs::read_link(lent_modules.join(".bin")).unwrap(), modules.join(".bin"));
     assert_eq!(lent.linked_source(|_| false), ["other → packages/other"]);
     assert!(lent.linked_source(|path| path == "packages/other").is_empty());
-    assert!(lent.limitations()[0].contains("other → packages/other"));
+    assert!(lent.limitations().iter().any(|text| text.contains("other → packages/other")));
+    // No lockfile says whether an installed package imports the workspace package, so the run says one may.
+    assert!(
+        lent.limitations()
+            .iter()
+            .any(|text| text.contains("workspace packages (@repo/model)"))
+    );
 }

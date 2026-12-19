@@ -1542,9 +1542,9 @@ before any stage runs, with the first such failure: so an earlier stage's error 
 
 | Member | Signature | Description |
 |---|---|---|
-| `Pipeline` | `pub struct Pipeline<S: State>(pub Vec<Stage<S>>)` | An ordered composition. Its stages are public, so a library can build one from a list; `Pipeline::check` still finds two stages with one name among them. |
+| `Pipeline` | `pub struct Pipeline<S: State>(pub Vec<Stage<S>>)` | An ordered list of stages that share a context. Its stages are public; `Pipeline::check` still finds two stages with one name among them. |
 | `Plain` | `pub struct Plain<T>(_)` | The family of a state that borrows nothing: `T` itself. |
-| `Stage` | `pub struct Stage<S: State> { .. }` | One named step of a composition. |
+| `Stage` | `pub struct Stage<S: State> { .. }` | One named step of a pipeline. |
 | `State` | `pub trait State` | The states a composition's stages run over: one type for each lifetime its state borrows for (`At<'c>`), so a stage written once runs over the state of any run. |
 
 ### `PROTOCOL_VERSION`
@@ -2129,7 +2129,7 @@ Captured output of a completed tool process.
 pub struct Pipeline<S: State>(pub Vec<Stage<S>>)
 ```
 
-An ordered composition. Its stages are public, so a library can build one from a list; `Pipeline::check` still
+An ordered list of stages that share a context. Its stages are public; `Pipeline::check` still
 finds two stages with one name among them.
 
 | Member | Signature | Description |
@@ -2157,7 +2157,7 @@ The family of a state that borrows nothing: `T` itself.
 pub struct Stage<S: State> { .. }
 ```
 
-One named step of a composition.
+One named step of a pipeline.
 
 | Member | Signature | Description |
 |---|---|---|

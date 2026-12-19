@@ -131,8 +131,8 @@ contract:
 ## Where conventions go
 
 Teams customize a built-in with the first of these that can say what they mean.
-[Decomposable built-ins](../design/decomposable-built-ins.md) is the rule, and
-the
+[Built-ins from public parts](../design/built-ins-from-public-parts.md) is the
+rule, and the
 [extractor SDKs proposal](../design/proposals/extractor-sdks.md#conventions-in-three-tiers)
 plans the tiers in full:
 
@@ -140,7 +140,7 @@ plans the tiers in full:
 | Level | What a team writes | Needs `--trust` | Today |
 |---|---|---|---|
 | 1. Configuration | The built-in's `inputs` in a projection definition (the configuration that runs the extractor), such as `openapi-spec`'s `extensions`. A built-in may take expressions as its own design, as `prisma-schema`'s and `go-orm-schema`'s [CEL hooks](../contracts/conventions.md) do | No | Available. Each built-in declares its own inputs |
-| 2. Code | A custom extractor that composes the built-in's public library with a named pass of its own (see [passes](#the-library-and-its-passes)) | Yes | Available for every decomposed built-in |
+| 2. Code | A custom extractor that composes the built-in's public library with a named stage of its own (see [stages](#the-library-and-its-stages)) | Yes | Available for every built-in with public parts |
 
 For a contributor, that means:
 

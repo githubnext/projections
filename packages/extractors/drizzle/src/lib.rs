@@ -1,13 +1,13 @@
 //! Read PostgreSQL, MySQL and SQLite schemas from drizzle-kit migration snapshots.
 //!
-//! To customize [`defaults`], add a pass after [`PASS_SCHEMA`] to change the model
-//! or after [`PASS_ENTITIES`] to annotate the output.
+//! To customize [`defaults`], add a stage after [`STAGE_SCHEMA`] to change the model
+//! or after [`STAGE_ENTITIES`] to annotate the output.
 //!
 //! ```no_run
-//! use projections_extractor_drizzle::{PASS_ENTITIES, Pass, defaults, table_id};
+//! use projections_extractor_drizzle::{STAGE_ENTITIES, Stage, defaults, table_id};
 //!
 //! fn main() -> std::process::ExitCode {
-//!     let soft_delete = Pass::new("soft-delete", |database| {
+//!     let soft_delete = Stage::new("soft-delete", |database| {
 //!         let marked: Vec<String> = database
 //!             .schema
 //!             .tables
@@ -20,7 +20,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_drizzle::main(defaults().after(PASS_ENTITIES, [soft_delete]))
+//!     projections_extractor_drizzle::main(defaults().after(STAGE_ENTITIES, [soft_delete]))
 //! }
 //! ```
 
@@ -29,14 +29,14 @@ pub mod folders;
 pub mod journal;
 pub mod locate;
 pub mod model;
-mod passes;
+mod pipeline;
 
 pub use build::{EVIDENCE, column_id, enum_id, extraction, table_id, view_id};
 pub use locate::{Folder, Format};
 pub use model::{
     At, Check, Column, Dialect, Enum, ForeignKey, Index, IndexColumn, PrimaryKey, Row, Schema, Table, Unique, View, schema_of,
 };
-pub use passes::{PASS_ENTITIES, PASS_FILES, PASS_ROWS, PASS_SCHEMA, Pass, Passes, defaults};
+pub use pipeline::{Pipeline, STAGE_ENTITIES, STAGE_FILES, STAGE_ROWS, STAGE_SCHEMA, Stage, defaults};
 
 use anyhow::{Context as _, Result, bail};
 use projections_extractor_sdk::{Context, Diagnostic, KeyLines, basename, database_extraction, parse_json, without_bom};
@@ -62,7 +62,7 @@ pub struct Snapshot {
     pub lines: KeyLines,
 }
 
-/// Shared state for the passes in one extraction.
+/// Shared state for the stages in one extraction.
 pub struct Database<'c> {
     pub cx: &'c Context,
     /// `None` if no migration folder was found.
@@ -76,7 +76,7 @@ pub struct Database<'c> {
     pub schema: Schema,
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
-    /// Extra metadata supplied by custom passes.
+    /// Extra metadata supplied by custom stages.
     pub metadata: Map<String, Value>,
 }
 
@@ -221,7 +221,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// Append to any entities and relationships that earlier passes supplied.
+    /// Append to any entities and relationships that earlier stages supplied.
     pub fn draw(&mut self) -> Result<()> {
         let sources: Vec<String> = self.snapshots.iter().map(|snapshot| snapshot.path.clone()).collect();
         let (entities, relationships) = extraction(&self.schema, &sources);
@@ -269,17 +269,17 @@ fn read_snapshot(cx: &Context, path: &str, migration: &str) -> Result<Snapshot> 
     })
 }
 
-/// Run the supplied passes in order. The built-in uses [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// Run the supplied stages in order. The built-in uses [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut database = Database::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut database)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut database)?;
     }
     database.extraction()
 }
 
 /// Run a custom Drizzle extractor over stdin and stdout.
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }

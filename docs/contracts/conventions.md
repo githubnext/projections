@@ -14,13 +14,13 @@ Hooks are those built-ins' own options, not a tier of Projections: whether a
 built-in accepts an expression, and where, is its own design. A built-in that
 does uses CEL, through the Rust extractor SDK's optional `hooks` feature, as
 `prisma-schema` and `go-orm-schema` do. For what neither can say (joins, other
-files, state), a team writes code: passes of its own in a custom extractor, on
+files, state), a team writes code: stages of its own in a custom extractor, on
 top of the built-in's library, which needs `--trust`. See
-[decomposable built-ins](../design/decomposable-built-ins.md).
+[built-ins from public parts](../design/built-ins-from-public-parts.md).
 
-Conventions are sugar over code: each convention builds a named pass that the
+Conventions are sugar over code: each convention builds a named stage that the
 built-in's library also exports, and each built-in's conformance test checks
-that a convention and the pass it stands for give the same extraction. A team
+that a convention and the stage it stands for give the same extraction. A team
 that outgrows a convention moves it into code without changing what is drawn.
 
 Built-ins adopt conventions one at a time. These read them:

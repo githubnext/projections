@@ -259,22 +259,22 @@ Each install is a prepare step (`node-install`, or `node-install-<directory>`
 for a nested lockfile) recorded in the workspace like a declared one, so it runs
 again only when its lockfile changes, appears in
 `provenance.execution.prepared`, and is named in a limitation. A persistent
-workspace also records the lockfile each install used, until any prepare step
-runs there again. When a later run there borrows your installation instead, it
-keeps the `node_modules` in an install's own directory only if that lockfile is
-the same in the commit and your working tree (and says so in a limitation). It
-removes any other `node_modules` where the extractor's imports would resolve
-(another commit's, a workspace package's, one no install explains) before
-lending yours, without following links, so the extractor loads the packages its
-provenance names. Everything prepared in that workspace is then due again: the
-next commit that needs its own packages installs them. Installs use the package
-manager's own cache in your home directory, and also receive the registry, cache
-and certificate settings `NPM_CONFIG_REGISTRY`, `NPM_CONFIG_USERCONFIG`,
-`NPM_CONFIG_CACHE` (and their lowercase forms), `YARN_REGISTRY`,
-`YARN_NPM_REGISTRY_SERVER`, `YARN_CACHE_FOLDER`, `PNPM_HOME`, `BUN_INSTALL`,
-`BUN_INSTALL_CACHE_DIR`, `COREPACK_HOME` and `NODE_EXTRA_CA_CERTS`, so repeated
-installs are cheap. They time out after fifteen minutes. The package manager
-must be on `PATH`.
+workspace also records the lockfile its latest install used, until any other
+prepare step runs there. When a later run there borrows your installation
+instead, it keeps the `node_modules` in an install's own directory only if that
+lockfile is the same in the commit and your working tree (and says so in a
+limitation). It removes any other `node_modules` where the extractor's imports
+would resolve (another commit's, a workspace package's, one no install explains)
+before lending yours, without following links, so the extractor loads the
+packages its provenance names. Everything prepared in that workspace is then due
+again: the next commit that needs its own packages installs them. Installs use
+the package manager's own cache in your home directory, and also receive the
+registry, cache and certificate settings `NPM_CONFIG_REGISTRY`,
+`NPM_CONFIG_USERCONFIG`, `NPM_CONFIG_CACHE` (and their lowercase forms),
+`YARN_REGISTRY`, `YARN_NPM_REGISTRY_SERVER`, `YARN_CACHE_FOLDER`, `PNPM_HOME`,
+`BUN_INSTALL`, `BUN_INSTALL_CACHE_DIR`, `COREPACK_HOME` and
+`NODE_EXTRA_CA_CERTS`, so repeated installs are cheap. They time out after
+fifteen minutes. The package manager must be on `PATH`.
 
 If an install fails (the package manager is missing, the registry is
 unreachable, the lockfile is out of date), the extraction still runs: it borrows

@@ -74,42 +74,37 @@ impl Install {
             .join("; ")
     }
 
-    /// Records the installs that ran (their `outcomes` say so) in the leased workspace whose prepare runs `records`
-    /// holds, once they all succeeded ([`super::lending::retained`]).
+    /// Records the last install that ran (its `outcomes` say so) in the leased workspace whose prepare runs `records`
+    /// holds, once they all succeeded ([`super::lending::retained`]). Only the last: one that ran after another may
+    /// have rewritten what the earlier installed (a root workspace install, a nested package's `node_modules`), as
+    /// running any step forgets what was recorded before it.
     pub(super) fn record(
         &self,
         examined: &Revision,
         outcomes: &[Value],
         records: Option<&crate::environment::Records>,
     ) -> anyhow::Result<()> {
-        super::lending::retained::installed(records, &self.recorded(examined, outcomes))
+        super::lending::retained::installed(records, self.recorded(examined, outcomes).as_slice())
     }
 
-    /// The directory of each step that ran, with the lockfile and the blob `examined` holds of it.
-    fn recorded(&self, examined: &Revision, outcomes: &[Value]) -> Vec<super::lending::retained::Install> {
+    /// The directory of the last step that ran, with the lockfile and the blob `examined` holds of it.
+    fn recorded(&self, examined: &Revision, outcomes: &[Value]) -> Option<super::lending::retained::Install> {
         let ran = |step: &Step| {
             outcomes
                 .iter()
                 .any(|outcome| outcome["id"] == step.id.as_str() && outcome["status"] == "succeeded")
         };
-        self.environment
-            .prepare
-            .iter()
-            .zip(&self.lockfiles)
-            .filter(|(step, _)| ran(step))
-            .filter_map(|(step, lockfile)| {
-                let (_, blob) = examined.entries.get(lockfile)?;
-                Some(super::lending::retained::Install {
-                    directory: if step.directory == "." {
-                        String::new()
-                    } else {
-                        step.directory.clone()
-                    },
-                    lockfile: lockfile.clone(),
-                    blob: blob.clone()?,
-                })
-            })
-            .collect()
+        let (step, lockfile) = self.environment.prepare.iter().zip(&self.lockfiles).rfind(|(step, _)| ran(step))?;
+        let (_, blob) = examined.entries.get(lockfile)?;
+        Some(super::lending::retained::Install {
+            directory: if step.directory == "." {
+                String::new()
+            } else {
+                step.directory.clone()
+            },
+            lockfile: lockfile.clone(),
+            blob: blob.clone()?,
+        })
     }
 
     /// The first package manager a step runs that isn't on `path` (the search path installs run with): what is
@@ -527,6 +522,47 @@ mod tests {
         assert!(missing.contains("yarn"), "{missing}");
         std::fs::write(bin.path().join("yarn"), "").unwrap();
         assert_eq!(install.unavailable(Some(bin.path().as_os_str()), &keys, &records), None);
+    }
+
+    /// A root workspace install that runs after a nested one may rewrite the nested `node_modules`: only the last
+    /// install that ran is recorded.
+    #[test]
+    fn only_the_last_install_that_ran_is_recorded() {
+        let files = [
+            ("package-lock.json", "{}"),
+            ("apps/web/package-lock.json", "{}"),
+            ("apps/web/index.ts", ""),
+        ];
+        let definition = json!({"extractor": "typescript-public-api", "inputs": {"entrypoints": ["apps/web/index.ts"]}});
+        let mut examined = revision(&files);
+        for (path, _) in files {
+            examined
+                .entries
+                .insert(path.to_owned(), ("100644".to_owned(), Some(format!("blob {path}"))));
+        }
+        let differing = ["package-lock.json".to_owned(), "apps/web/package-lock.json".to_owned()];
+        let found = Runner::new(std::env::temp_dir(), true)
+            .node_install(&examined, &definition, &differing)
+            .unwrap();
+        let outcome = |step: &Step, status: &str| json!({"id": step.id, "status": status});
+        let [nested, root] = [&found.environment.prepare[0], &found.environment.prepare[1]];
+        assert_eq!((nested.directory.as_str(), root.directory.as_str()), ("apps/web", "."));
+        let recorded = found
+            .recorded(&examined, &[outcome(nested, "succeeded"), outcome(root, "succeeded")])
+            .unwrap();
+        assert_eq!(
+            (recorded.directory.as_str(), recorded.blob.as_str()),
+            ("", "blob package-lock.json")
+        );
+        let recorded = found
+            .recorded(&examined, &[outcome(nested, "succeeded"), outcome(root, "current")])
+            .unwrap();
+        assert_eq!(recorded.directory, "apps/web");
+        assert!(
+            found
+                .recorded(&examined, &[outcome(nested, "current"), outcome(root, "current")])
+                .is_none()
+        );
     }
 
     #[test]

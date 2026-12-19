@@ -37,6 +37,14 @@ architectureIcon(kind: string, icons?: ReadonlyMap<string, string>): CardIconNam
 
 The same kind gets the same glyph in headings and in the band.
 
+### `arrivalPresence`
+
+```ts
+arrivalPresence(mix: number, opens: boolean): number
+```
+
+How present a block that arrives is, `mix` of the way through the change: out of its fold, or where it goes.
+
 ### `ArrowBoundary`
 
 ```ts
@@ -2434,6 +2442,15 @@ fadeOut(progress: number, center: number, radius: number): number
 Presence of something fading out over the window: eased in, so it leaves
 softly. The exact mirror of `fadeIn`, so a reversed comparison draws the same frames.
 
+### `farthestTravel`
+
+```ts
+farthestTravel(from: GraphFrame, to: GraphFrame, folds: ReadonlyMap<string, string>, scale: number): number
+```
+
+How far the farthest card travels from `from` to `to` (see `morphFrames`), in CSS px at `scale`: a card both draw
+from place to place, one opening out of a fold from the fold's card, one folding into it to the fold's card.
+
 ### `FieldChange`
 
 ```ts
@@ -2890,6 +2907,87 @@ gatherChanges(steps: Array<{ op: ProseRun["op"]; part: ProsePart }>): Array<{ op
 
 The aligned tokens as runs, each stretch of changes gathered into one removed run then one added run: spaces kept
 between two changes join both sides, so `the old way` → `a new path` reads as one change, not three interleaved ones.
+
+### `GlideBox`
+
+```ts
+interface GlideBox
+```
+
+An element's border box on screen, CSS px.
+
+| Member | Signature | Description |
+|---|---|---|
+| `height` | `height: number` | Its height. |
+| `width` | `width: number` | Its width. |
+| `x` | `x: number` | Its left edge. |
+| `y` | `y: number` | Its top edge. |
+
+### `glideFrame`
+
+```ts
+glideFrame<K>(step: GlideStep<K>, mix: number): { offset: Point; opacity: number }
+```
+
+A step's frame `mix` (0 to 1) of the way: how far from its place it is drawn, and how present.
+
+### `glideFrames`
+
+```ts
+glideFrames<K>(step: GlideStep<K>, duration: number, opacity?: number): Array<{ offset: number; opacity: number; x: number; y: number }>
+```
+
+A step's frames over its plan's duration, evenly spaced in time (`glideKeyframes` of them), each eased on the view
+change clock (`viewChangeMix`): for a player that interpolates linearly between them, such as the Web Animations API.
+`opacity` is the block's own opacity once it has arrived.
+
+### `GlideItem`
+
+```ts
+interface GlideItem<K>
+```
+
+One block of the page across a view change, in document order: a block after the block it sits in.
+
+| Member | Signature | Description |
+|---|---|---|
+| `from` | `from?: GlideBox \| undefined` | For a block only the new view draws, the box of the fold that stood for it in the old view, which it opens out of. |
+| `key` | `key: K` | The block: what its step names. |
+| `now` | `now: GlideBox` | Its box in the new view. |
+| `own` | `own?: boolean \| undefined` | Whether it moves itself across a view change (the SDK's `ownViewChange`): it is carried as far as the block it sits in moves, and no further, its own move left to it. |
+| `parent` | `parent?: K \| undefined` | The nearest block it sits in, which carries it. |
+| `was` | `was?: GlideBox \| undefined` | Its box in the old view; absent when only the new view draws it. |
+
+### `GlidePlan`
+
+```ts
+interface GlidePlan<K>
+```
+
+What a view change of a page plays: each block that moves or arrives, and how long it takes, ms.
+
+| Member | Signature | Description |
+|---|---|---|
+| `duration` | `duration: number` | Longer the farther its farthest block travels (`viewChangeDuration`). |
+| `steps` | `steps: Array<GlideStep<K>>` | Each block that moves or arrives, in document order. |
+| `travel` | `travel: number` | How far its farthest block travels, CSS px. |
+
+### `GlideStep`
+
+```ts
+interface GlideStep<K>
+```
+
+How one block moves: it starts `offset` CSS px from where the new view puts it, relative to the block it sits in (which
+carries it the rest of the way), and eases to it; `arrives` when only the new view draws it, which fades it in where
+it goes, or, when `opens`, out of the fold that stood for it as it moves out of the fold's place.
+
+| Member | Signature | Description |
+|---|---|---|
+| `arrives` | `arrives: boolean` | Whether only the new view draws it, so it fades in. |
+| `key` | `key: K` | The block that moves. |
+| `offset` | `offset: Point` | Where it starts, CSS px from where the new view puts it, relative to the block it sits in. |
+| `opens` | `opens: boolean` | Whether it arrives out of the fold that stood for it. |
 
 ### `GlyphDisc`
 
@@ -4621,6 +4719,19 @@ plainProse(text: string): string
 ```
 
 Prose as plain text, without code markers: for titles, labels and assistive text.
+
+### `planGlide`
+
+```ts
+planGlide<K>(items: Iterable<GlideItem<K>>): GlidePlan<K>
+```
+
+How a page moves from one view to the next: each block both views draw from where it was (`was`) to where it is
+(`now`), and each block only the new view draws fading in, from the fold that stood for it (`from`) where there was
+one. A block moves with the block it sits in, so only what moves within its parent gets a step of its own: an item
+shown above a list moves the list's later items, and each carries what it holds. A block that moves itself (`own`)
+is only carried. A block that moves less than
+`glideLeastMovePx` doesn't move. The plan takes as long as its farthest block's travel needs.
 
 ### `Point`
 
@@ -6687,6 +6798,27 @@ many parts change, so the last still ends in time), the run centred in the step.
 opens, and for those it loses closes, over the whole run at once (`room`), so the slide is concurrent with the roll
 and never pushes a part one way and then back.
 
+### `viewChangeDuration`
+
+```ts
+viewChangeDuration(travel: number): number
+```
+
+How long a view change takes, ms, when its farthest card travels `travel` CSS px (see `farthestTravel`): longer the
+farther, by the square root of the distance, so a short hop stays brisk and a whole graph rearranging doesn't fly
+past, between `viewChangeShortestMs` and `viewChangeLongestMs`. It is fixed as the change starts: one clock.
+
+### `viewChangeMix`
+
+```ts
+viewChangeMix(elapsed: number, duration: number): number
+```
+
+How far a view change is (0 to 1, the `mix` `morphFrames` draws), `elapsed` ms after its first frame of `duration`
+(see `viewChangeDuration`): eased by `settle`, so the cards leave at once and slow to a stop where they land rather
+than arriving at full speed. Every part of the move (places, sizes, routes and fades) reads this one value. Never
+exactly 0: the first frame is under way.
+
 ### `Window`
 
 ```ts
@@ -6877,6 +7009,14 @@ break is its own break opportunity, with none drawn after it (`endsInLineBreak`)
 collapses white space and still ends the line where text keeps it.
 A `title` names what the text stands for when it shows less (a name without the prefix its list shows once): a long
 segment's title has it rather than the text, so hovering it says what hovering what holds it says.
+
+### `captureGlide`
+
+```ts
+captureGlide(root: Element): GlideCapture | undefined
+```
+
+Measures the page under `root` as drawn now, mid-glide included, for the glide to the next view (`playGlide`).
 
 ### `CardChangeMarks`
 
@@ -7476,6 +7616,20 @@ A generated field: its name, the Generated mark and its value, in the form its c
 Toggling never shifts layout: both forms share one grid cell. `bases` lets a moved model read with its old and
 new IDs.
 
+### `GlideCapture`
+
+```ts
+interface GlideCapture
+```
+
+The page's blocks as the old view drew them: each element's box, its item, and what each closed fold presented.
+
+| Member | Signature | Description |
+|---|---|---|
+| `boxes` | `boxes: ReadonlyMap<Element, GlideBox>` | Each element's box. |
+| `folds` | `folds: ReadonlyMap<string, GlideBox>` | The box of the closed fold that presented each item (`data-entity-aliases`), which the item opens out of. |
+| `ids` | `ids: ReadonlyMap<Element, null \| string>` | Each element's `data-entity-id`: an element drawn for another item since is another block. |
+
 ### `GraphAnchor`
 
 ```ts
@@ -8038,6 +8192,17 @@ dashed, and its gaps show the card's surface, so the plain border fades out as t
 showing between its dashes. Other changes draw a solid edge over it, and keep it. An attribute, not a style, so a
 card that stops fading leaves no trace in its markup.
 
+### `playGlide`
+
+```ts
+playGlide(root: Element, captured: GlideCapture): void
+```
+
+Moves the page under `root` from the view `captured` measured to the one drawn now: each block both draw from its old
+box to its new one, and each block only the new view draws fading in where it goes, or out of the fold that presented
+it (`planGlide`), all on the view change clock. A block keeps its own translate, transform and opacity: the glide adds
+its offset to its translate (before its transform, so the block's own scale doesn't scale it) and ends on its opacity. The animations carry `viewChangeAnimationId`, so a check can wait for them.
+
 ### `Prose`
 
 ```ts
@@ -8293,6 +8458,14 @@ type StepSlotsOf = (steps: Array<PresentedStep>, context: { controls: Record<str
 How many step slots of playback each step takes in a renderer (`MountOptions.stepSlots`), in the order given: `steps`
 are the forward steps (`travel` 1) or an explicit reverse order's (`travel` -1), `model` the model the renderer
 presents and `controls` the value of every declared control. An entry left out keeps the step at one slot.
+
+### `stopGlide`
+
+```ts
+stopGlide(root: Element): void
+```
+
+Cancels the glide under `root`, if one plays: its blocks drawn where the view puts them. A renderer's own moves play on.
 
 ### `SvgChangeStatus`
 
@@ -8743,6 +8916,28 @@ drawn from), so the host doesn't count them hidden. Only while the scope shows: 
 list drew in the Changes scope stays reported until it unmounts. The kit's `DataTable` and `useFolds` report theirs; a
 renderer folding with `foldList` itself calls it.
 
+### `useScopeLanding`
+
+```ts
+useScopeLanding(pending: boolean): void
+```
+
+Tells the shell this part of the picture is still drawing the scope the host switched to (`pending`), as while its
+layout of the new scope is computed in the background: the page's glide to the new scope waits until it has drawn it,
+so the glide starts from the old view and ends on the new one rather than on the old one drawn again. A renderer
+whose new scope is drawn in the render the switch makes needs none.
+
+### `useScopeMorph`
+
+```ts
+useScopeMorph<F>(frame: F, props: Pick<RendererProps, "model" | "reducedMotion" | "scope">, morph: ViewMorph<F>, travel?: (from: F, to: F) => number): { frame: F; moving: boolean }
+```
+
+`useViewMorph` keyed on the host's scope: a renderer that lays out its own picture moves it from the Changes scope's
+view to All's and back, rather than drawing the new scope at once. Pass the frame laid out for the scope `props`
+carries; a renderer whose layout of a new scope arrives later passes the scope it was laid out for to `useViewMorph`
+instead.
+
 ### `useScrollAnchor`
 
 ```ts
@@ -8915,6 +9110,22 @@ own step of the comparison's `schedule`), emphasis, selection, locale and Change
 heading's activation sets through the host, so the host remembers it, shows it in its settings and lets agents read
 and set it. Spread them: `<DataTable {...useTableProps(props)} label columns rows />`.
 
+### `useViewMorph`
+
+```ts
+useViewMorph<F>(frame: F, view: unknown, morph: ViewMorph<F>, options: ViewMorphOptions<F>): { frame: F; moving: boolean }
+```
+
+The frame to draw of a picture the renderer lays out itself: `frame`, or, after `view` changes (a new scope, a fold
+opened), a frame `morph` draws between the one drawn last, mid-change included, and `frame`, every frame on the view
+change clock (`viewChangeMix`), as long as `travel` says the change needs (`viewChangeDuration`). Each step is drawn
+in its own animation frame, and a slow frame advances the change by at most its `viewMorphLeastFrames`th, so it
+still moves over several painted frames. A new `document`, a change before the page is first painted (a host's scope
+replayed just after its first message), and every change under reduced motion, draws `frame` at
+once; so does a change of `frame` alone (scrubbing, a resize), which moves on to it while a change is under way.
+`moving` is true while a change is under way. Mark the picture's root with the SDK's `ownViewChange`, so the page's
+own glide leaves what is inside it alone.
+
 ### `ValueChange`
 
 ```ts
@@ -9026,6 +9237,28 @@ status. It is neutral, in the text color rather than a change color,
 and named for assistive technology ("Volatile field changed beyond
 tolerance"). It fades with the status it accompanies. Draws nothing for any
 other change, so an item that varied only within tolerance stays unchanged.
+
+### `ViewMorph`
+
+```ts
+type ViewMorph<F> = (from: F, to: F, mix: number) => F
+```
+
+How a renderer moves its own picture: the frame `mix` (0 to 1) of the way from one view to the next.
+
+### `ViewMorphOptions`
+
+```ts
+interface ViewMorphOptions<F>
+```
+
+What `useViewMorph` needs besides the frame.
+
+| Member | Signature | Description |
+|---|---|---|
+| `document` | `document?: unknown` | The document the views are of: a new document is drawn at once rather than moved to, as another comparison is no view change. |
+| `reducedMotion` | `reducedMotion: boolean` | Draws every view at once, as under the host's reduced motion. |
+| `travel` | `travel?: ((from: F, to: F) => number) \| undefined` | How far the farthest thing drawn travels from `from` to `to`, CSS px, which sets how long the change takes (`viewChangeDuration`); without it, the shortest a view change takes. |
 
 ### `ViewOptions`
 

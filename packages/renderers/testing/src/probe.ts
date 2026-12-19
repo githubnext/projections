@@ -66,6 +66,10 @@ import {
   stageSurface,
   styleSystem,
   visibleEntities,
+  motionStart,
+  motionRead,
+  motionFrames,
+  motionStill,
 } from './measure.js'
 import type {EntityLabels, ProbeCall, ProbeLayoutAnswer, ProbeLayoutRequest, SharedLayouts} from './types.js'
 import {alertLength} from './constants.js'
@@ -140,6 +144,10 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   changedValues: args => changedValues(Array.isArray(args) ? args.filter((id): id is string => typeof id === 'string') : []),
   labelLines: () => labelLines(),
   textCuts: () => textCuts(),
+  motionStart: () => motionStart(),
+  motionRead: () => motionRead(),
+  motionFrames: () => motionFrames(),
+  motionStill: () => motionStill(),
 }
 
 /**

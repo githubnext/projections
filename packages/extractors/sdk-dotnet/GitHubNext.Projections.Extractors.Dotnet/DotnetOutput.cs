@@ -65,14 +65,14 @@ internal static class DotnetOutput
     internal static Exception HelperFailure(Exception error, TextWriter diagnostics)
     {
         var shown = Chains.Failure(error) is { } failure ? SummaryFirst(StderrOf(failure)) : null;
+        var first = shown is null ? null : Text.Lines(shown).FirstOrDefault(line => line.Trim().Length > 0);
         var said = Redacted(HelperSummaryFirst(error));
-        if (shown is null)
+        if (first is null)
         {
             return said;
         }
 
         DotnetHelper.Diagnose(diagnostics, said.Message);
-        var first = Text.Lines(shown).First();
         return Extractor.Extractor.Fail(HelperFailed(first), new Diagnostic { Message = first });
     }
 
@@ -84,13 +84,34 @@ internal static class DotnetOutput
     {
         var separator = first.IndexOf(": ", StringComparison.Ordinal);
         var type = separator < 0 ? "" : first[..separator];
-        if (type.Length == 0 || !type.All(c => char.IsLetterOrDigit(c) || TypeNameMarks.Contains(c, StringComparison.Ordinal)))
+        if (type.Length == 0 || !type.EnumerateRunes().All(TypeNameRune))
         {
             return HelperFailedSummary;
         }
 
         return $"{HelperFailedSummary} with {type}";
     }
+
+    /// <summary>
+    /// Whether <paramref name="rune" /> can be in an exception's type name as a failure names it: a letter or a number,
+    /// as Rust's <c>char::is_alphanumeric</c> counts them, a combining mark (which a type name can have), or one of
+    /// <see cref="TypeNameMarks" />.
+    /// </summary>
+    private static bool TypeNameRune(Rune rune) =>
+        Rune.GetUnicodeCategory(rune) switch
+        {
+            UnicodeCategory.UppercaseLetter
+            or UnicodeCategory.LowercaseLetter
+            or UnicodeCategory.TitlecaseLetter
+            or UnicodeCategory.ModifierLetter
+            or UnicodeCategory.OtherLetter
+            or UnicodeCategory.LetterNumber
+            or UnicodeCategory.DecimalDigitNumber
+            or UnicodeCategory.OtherNumber
+            or UnicodeCategory.NonSpacingMark
+            or UnicodeCategory.SpacingCombiningMark => true,
+            _ => rune.IsAscii && TypeNameMarks.Contains((char)rune.Value, StringComparison.Ordinal),
+        };
 
     /// <summary>
     /// The helper's failure summary (each exception's type and message, and the assembly and version a failed load

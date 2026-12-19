@@ -588,10 +588,23 @@ public sealed class DotnetHelperTests
     [Theory]
     [InlineData("System.InvalidOperationException: More than one DbContext was found", "The .NET helper failed with System.InvalidOperationException")]
     [InlineData("Outer+Nested`1: it failed", "The .NET helper failed with Outer+Nested`1")]
+    [InlineData("\u2160Exception: a letter number", "The .NET helper failed with \u2160Exception")]
+    [InlineData("\U00010400Exception: a letter past the basic plane", "The .NET helper failed with \U00010400Exception")]
     [InlineData("Login failed for user 'sa': the password was wrong", "The .NET helper failed")]
     [InlineData(": no type", "The .NET helper failed")]
     [InlineData("no separator at all", "The .NET helper failed")]
     public void AHelpersFailureNamesOnlyAnExceptionType(string first, string summary) => Assert.Equal(summary, DotnetOutput.HelperFailed(first));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void AHelperWhoseSummaryHasNoLineKeepsItsFailure(string summary)
+    {
+        using var fake = new FakeDotnet("helper-empty");
+        fake.FailedHelper = $"{DotnetOutput.FailureMarker}\n{summary}\n";
+
+        Assert.IsType<ToolFailedException>(Assert.ThrowsAny<Exception>(() => fake.Collect(Api)));
+    }
 
     [Fact]
     public void AnErrorWithAnApplicationsOwnCodeIsAnError()

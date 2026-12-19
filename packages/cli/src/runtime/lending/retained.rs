@@ -135,6 +135,7 @@ fn sort(root: &Path, files: &[String], installs: &[Install], matches: impl Fn(&s
     let listed = Tracked::of(files);
     let tracked = |modules: &str| listed.holds(modules);
     let (mut kept, mut stale, mut cleared) = (Vec::new(), Vec::new(), Vec::new());
+    let mut keeping: Vec<PathBuf> = Vec::new();
     let mut seen = BTreeSet::new();
     for path in files {
         let mut directory = Path::new(path).parent();
@@ -166,7 +167,10 @@ fn sort(root: &Path, files: &[String], installs: &[Install], matches: impl Fn(&s
             let real = metadata.is_dir() && !metadata.is_symlink();
             let install = installs.iter().find(|install| install.directory == relative).filter(|_| real);
             match install {
-                Some(install) if matches(&install.lockfile, &install.blob) => kept.push((modules, install.lockfile.clone())),
+                Some(install) if matches(&install.lockfile, &install.blob) => {
+                    keeping.push(path);
+                    kept.push((modules, install.lockfile.clone()));
+                }
                 // The revision's own node_modules stays, but not what earlier runs left in it beside its files.
                 _ if tracked(&modules) => {
                     if real {
@@ -182,6 +186,8 @@ fn sort(root: &Path, files: &[String], installs: &[Install], matches: impl Fn(&s
             }
         }
     }
+    // A kept install inside a node_modules the revision tracks files in (a package's own) isn't what earlier runs left.
+    stale.retain(|(path, _)| !keeping.iter().any(|kept| path.starts_with(kept)));
     kept.sort();
     cleared.sort();
     Ok((kept, stale, cleared))

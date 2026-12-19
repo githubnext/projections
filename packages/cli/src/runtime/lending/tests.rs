@@ -378,3 +378,28 @@ fn a_node_modules_through_a_linked_ancestor_is_left_alone() {
     assert!(outside.path().join("node_modules").join("keep").is_dir());
     assert!(fs::symlink_metadata(copy.path().join("a")).unwrap().is_symlink());
 }
+
+/// A matching install inside a package of a `node_modules` the revision tracks files in is kept, not cleared with what
+/// earlier runs left there.
+#[test]
+fn a_kept_install_inside_a_tracked_package_stays() {
+    let copy = tempfile::tempdir().unwrap();
+    let slot = tempfile::tempdir().unwrap();
+    let records = crate::environment::Records::new(slot.path().to_path_buf());
+    let package = copy.path().join("vendor/node_modules/pkg");
+    fs::create_dir_all(package.join("node_modules/dep")).unwrap();
+    fs::create_dir_all(copy.path().join("vendor/node_modules/stale")).unwrap();
+    fs::write(package.join("index.js"), "").unwrap();
+    let install = retained::Install {
+        directory: "vendor/node_modules/pkg".to_owned(),
+        lockfile: "vendor/node_modules/pkg/package-lock.json".to_owned(),
+        blob: "same".to_owned(),
+    };
+    retained::installed(Some(&records), &[install]).unwrap();
+    let files = ["vendor/node_modules/pkg/index.js".to_owned()];
+    let settled = retained::settle(copy.path(), &files, &records, |_, blob| blob == "same").unwrap();
+    assert!(package.join("node_modules/dep").is_dir() && package.join("index.js").is_file());
+    assert!(!copy.path().join("vendor/node_modules/stale").exists());
+    let kept: Vec<&str> = settled.kept.iter().map(|(modules, _)| modules.as_str()).collect();
+    assert_eq!(kept, ["vendor/node_modules/pkg/node_modules"]);
+}

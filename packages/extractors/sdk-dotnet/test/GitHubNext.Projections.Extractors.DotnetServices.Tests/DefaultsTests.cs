@@ -1,0 +1,110 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using GitHubNext.Projections.Extractor;
+using GitHubNext.Projections.Extractors.DotnetServices;
+
+namespace GitHubNext.Projections.Extractors.Tests.DotnetServices;
+
+public class DefaultsTests
+{
+    private const string Retry = "Fernhollow:Fernhollow.Platform.RetryAttribute";
+
+    [Fact]
+    public void TheDefaultsDrawWhatDotnetDiDrawsFromTheHelpersFacts()
+    {
+        var drawn = JsonSerializer.SerializeToNode(DotnetDi.Draw(Gathered.Fernhollow()));
+        var pinned = JsonNode.Parse(File.ReadAllText(Gathered.Fixture("fernhollow.json")))!.AsObject();
+        // The extractor's entry says it is present when it writes the extraction, after the stages draw it.
+        pinned.Remove("presence");
+
+        Assert.True(JsonNode.DeepEquals(pinned, drawn), drawn!.ToJsonString());
+    }
+
+    [Fact]
+    public void AnAttributesArgumentsAreTypedConstants()
+    {
+        var retry = Gathered.Fernhollow().Types.Values.Select(type => type.Attribute(Retry)).Single(attribute => attribute is not null)!;
+
+        Assert.Equal("System.Private.CoreLib:System.Single", retry.Named["Ceiling"].Type);
+        Assert.Equal("Infinity", retry.Named["Ceiling"].Text);
+        var delays = retry.Arguments[1];
+        Assert.Equal("System.Private.CoreLib:System.Double[]", delays.Type);
+        Assert.Null(delays.Text);
+        Assert.Equal("-Infinity", delays.Value!.AsArray()[^1]!["value"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void ARelationshipsEndsAreWrittenAsDotnetWritesAJsonArray()
+    {
+        Assert.Equal(
+            """edge:dependsOn:["implementation:A:A.Greeter","service:A:A.IRepository\u00601:unkeyed","repository"]""",
+            DotnetDi.EdgeId("dependsOn", "implementation:A:A.Greeter", "service:A:A.IRepository`1:unkeyed", "repository"));
+        Assert.Equal(
+            """edge:implements:["k{\u0022a\u0022:1}\u002B\u003Cb\u003E\u0026\u0027c\u0027\\d\n\u0001\u00E9\uD83D\uDE00","x"]""",
+            DotnetDi.EdgeId("implements", "k{\"a\":1}+<b>&'c'\\d\n\u0001é😀", "x"));
+    }
+
+    /// <summary>A <c>Greeter</c> that a constructor asks an <c>IClock</c> of, each registered by its type.</summary>
+    private static ServicesModel Greeter()
+    {
+        DescribedType Type(string name, IReadOnlyList<IReadOnlyList<ConstructorParameter>>? constructors) =>
+            new($"A.{name}", name, "A") { Namespace = "A", Constructors = constructors };
+        var clock = new ConstructorParameter("clock", 0, Optional: false, DotnetDi.Unkeyed, "A:A.IClock", Definition: null, Collection: false);
+        return new ServicesModel
+        {
+            Registrations = [Registration.OfType("A:A.IClock", "Singleton", "A:A.Clock"), Registration.OfType("A:A.IGreeter", "Scoped", "A:A.Greeter")],
+            Types = new Dictionary<string, DescribedType>(StringComparer.Ordinal)
+            {
+                ["A:A.IClock"] = Type("IClock", null),
+                ["A:A.Clock"] = Type("Clock", [[]]),
+                ["A:A.IGreeter"] = Type("IGreeter", null),
+                ["A:A.Greeter"] = Type("Greeter", [[clock]]),
+            },
+        };
+    }
+
+    /// <summary>The IDs of <paramref name="extraction"/>'s relationships of <paramref name="kind"/>, after checking each one's ends are drawn.</summary>
+    private static List<string> Relationships(Extraction extraction, string kind)
+    {
+        var entities = extraction.Entities.Select(entity => entity.Id).ToHashSet(StringComparer.Ordinal);
+        Assert.All(extraction.Relationships, relationship => Assert.True(entities.Contains(relationship.From) && entities.Contains(relationship.To), relationship.Id));
+        return [.. extraction.Relationships.Where(relationship => relationship.Kind == kind).Select(relationship => relationship.Id)];
+    }
+
+    [Fact]
+    public void WhatAStageRemovesServesAndDrawsNothingAfterIt()
+    {
+        var clock = DotnetDi.ServiceId("A:A.IClock", DotnetDi.Unkeyed);
+        Assert.Single(Relationships(DotnetDi.Draw(Greeter()), DotnetDi.DependsOn));
+
+        // A service a stage removes serves no constructor, so the one that asks for it can't be called.
+        var withoutClock = DotnetDi.Defaults.Before(DotnetDi.StageDependencies, new Stage<ServicesContext>("no-clock", context => context.Remove(clock)));
+        var extraction = DotnetDi.Draw(Greeter(), withoutClock);
+        Assert.Empty(Relationships(extraction, DotnetDi.DependsOn));
+        Assert.Equal("""["A:A.Greeter"]""", extraction.Metadata![DotnetDi.UnconstructableImplementations]!.ToJsonString());
+
+        // Registered again, it is drawn again, and serves again.
+        var again = DotnetDi.Defaults.Before(DotnetDi.StageImplementations, new Stage<ServicesContext>("clock-again", context =>
+        {
+            context.Remove(clock);
+            context.Register(Registration.OfType("A:A.IClock", "Singleton", "A:A.Clock"));
+        }));
+        extraction = DotnetDi.Draw(Greeter(), again);
+        Assert.Single(Relationships(extraction, DotnetDi.DependsOn));
+        Assert.Contains(extraction.Entities, entity => entity.Id == clock);
+
+        // Without the implementations it would draw them from, it draws no dependencies.
+        Assert.Empty(Relationships(DotnetDi.Draw(Greeter(), DotnetDi.Defaults.Without(DotnetDi.StageImplementations)), DotnetDi.DependsOn));
+    }
+
+    [Fact]
+    public void AppConfigurationIsStringValuesForTheApplicationsOwnKeys()
+    {
+        DotnetDi.CheckAppConfiguration(new JsonObject { ["IdentityUrl"] = "http://localhost", ["ConnectionStrings:Catalog"] = "Host=localhost" });
+        string Error(JsonNode configuration) => Assert.Throws<ExtractorFailedException>(() => DotnetDi.CheckAppConfiguration(configuration)).Message;
+        Assert.Contains("must be an object", Error(new JsonArray("IdentityUrl")), StringComparison.Ordinal);
+        Assert.Contains("Retries must be a string", Error(new JsonObject { ["Retries"] = 3 }), StringComparison.Ordinal);
+        Assert.Contains("is a host setting", Error(new JsonObject { ["ENVIRONMENT"] = "Production" }), StringComparison.Ordinal);
+        Assert.Contains("empty key", Error(new JsonObject { [""] = "x" }), StringComparison.Ordinal);
+    }
+}

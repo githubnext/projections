@@ -2,19 +2,56 @@
 //! read from the application's host or an explicit factory.
 //!
 //! The built-in is composable (see docs/design/built-ins-from-public-parts.md):
-//! everything it extracts is the public `projections-extractor-dotnet-services`
-//! library, and its extraction is that library's default composition,
-//! `collect(cx, defaults())`, as a custom extractor that composes its own
-//! conventions on top runs it. This crate only describes it.
+//! everything it extracts is the public `GitHubNext.Projections.Extractors.DotnetServices`
+//! library (`packages/extractors/sdk-dotnet`), and its extraction is that library's
+//! default composition, `DotnetDi.Main()`, as a custom extractor that composes its own
+//! conventions on top runs it. This crate only describes it and runs its prebuilt
+//! program. Shares the .NET helper in `../dotnet-support`.
 
 use anyhow::Result;
-use projections_extractor_dotnet_services::{SCHEMA, collect as compose, defaults};
+use projections_extractor_dotnet_support::Contract;
 use projections_extractor_sdk::{Context, Descriptor, Trust};
 use serde_json::{Value, json};
 
-pub use projections_extractor_dotnet_services::{VOCABULARY, host_setting};
-
 pub const ID: &str = "dotnet-di";
+
+/// The schema of its extraction.
+const SCHEMA: &str = "architecture/v0";
+
+/// The vocabulary every extraction declares, defined in `docs/models/dependency-injection-model.md`.
+pub const VOCABULARY: &str = "dependency-injection/v0";
+
+const CONTRACT: Contract = Contract {
+    id: ID,
+    schema: SCHEMA,
+    composition: true,
+    validate: |_| Ok(()),
+};
+
+/// Host settings a configuration key of the same name would change (case-insensitively), which `inputs.appConfiguration`
+/// refuses: the library's `DotnetDi.HostSettings`, which explore needs before any program runs.
+const HOST_SETTINGS: [&str; 15] = [
+    "applicationName",
+    "captureStartupErrors",
+    "contentRoot",
+    "detailedErrors",
+    "environment",
+    "hostingStartupAssemblies",
+    "hostingStartupExcludeAssemblies",
+    "http_ports",
+    "https_ports",
+    "preventHostingStartup",
+    "shutdownTimeoutSeconds",
+    "startupAssembly",
+    "suppressStatusMessages",
+    "urls",
+    "webroot",
+];
+
+/// Whether a configuration key is a host setting, which `inputs.appConfiguration` refuses.
+pub fn host_setting(key: &str) -> bool {
+    HOST_SETTINGS.iter().any(|setting| setting.eq_ignore_ascii_case(key))
+}
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -43,7 +80,7 @@ pub fn descriptor() -> Descriptor {
 }
 
 pub fn requires_trust(inputs: &Value) -> bool {
-    projections_extractor_dotnet_services::requires_trust(inputs)
+    projections_extractor_dotnet_support::requires_trust(inputs)
 }
 
 /// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
@@ -68,7 +105,14 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     hints
 }
 
-/// The default pipeline of the `dotnet-services` library's stages.
+/// The built-in's program (`packages/extractors/sdk-dotnet/cmd/dotnet-di`), which composes
+/// `GitHubNext.Projections.Extractors.DotnetServices`'s `DotnetDi.Defaults`. Interim, as the bridge that runs it is
+/// (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`).
+const PROGRAM: &str = "Projections.DotnetDi.dll";
+
+/// The extraction its program draws, or a pre-exported snapshot as it is, each declaring the vocabulary.
 pub fn collect(cx: &Context) -> Result<Value> {
-    compose(cx, defaults())
+    let mut extraction = projections_extractor_dotnet_support::program(cx, &CONTRACT, PROGRAM)?;
+    extraction["vocabularies"] = json!([VOCABULARY]);
+    Ok(extraction)
 }

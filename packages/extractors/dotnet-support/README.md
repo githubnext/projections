@@ -55,13 +55,13 @@ never restores, builds or downloads anything for the helper. The helper consumes
 one complete protocol-v0 `ExtractorRequest` JSON document on stdin and writes
 one `Extraction` on stdout; for `dotnet-di`, it writes the facts of the service
 collection instead, which the public
-[`dotnet-services`](../dotnet-services/README.md) library draws the extraction
-from, so a team composes its own conventions on top. The extractor names what
-the helper reads in `PROJECTIONS_DOTNET_EXTRACTOR`, since an extension that
-composes the library is a custom extractor with an ID of its own. Application
-console output and diagnostics go to stderr. Failures exit nonzero; failed
-builds, failed source generators or incomplete Roslyn compilations never produce
-partial graphs.
+[`DotnetServices`](../sdk-dotnet/GitHubNext.Projections.Extractors.DotnetServices/README.md)
+library draws the extraction from, so a team composes its own conventions on
+top. The extractor names what the helper reads in
+`PROJECTIONS_DOTNET_EXTRACTOR`, since an extension that composes the library is
+a custom extractor with an ID of its own. Application console output and
+diagnostics go to stderr. Failures exit nonzero; failed builds, failed source
+generators or incomplete Roslyn compilations never produce partial graphs.
 
 A failed `dotnet build`, `restore` or `publish` is reported by its errors first:
 its distinct error lines (`error CS0103: …`, `error NETSDK1147: …`,

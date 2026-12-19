@@ -17,7 +17,7 @@ const MAX_PROJECTS: usize = 64;
 
 /// The .NET built-ins whose extraction a prebuilt C# program draws, and the .NET major version it runs on, or any later
 /// one. Interim, while the CLI bundles them (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`).
-const PROGRAMS: [&str; 1] = ["efcore-schema"];
+const PROGRAMS: [&str; 2] = ["dotnet-di", "efcore-schema"];
 const PROGRAM_RUNTIME: u64 = 10;
 
 /// What `installed` has instead of a .NET runtime the C# programs run on (`PROGRAM_RUNTIME` or later), when it lacks one.
@@ -284,8 +284,13 @@ mod tests {
             None
         );
         assert_eq!(need("efcore-schema", &["Microsoft.NETCore.App 11.0.0"], "eleven"), None);
+        assert!(
+            need("dotnet-di", &["Microsoft.NETCore.App 8.0.12"], "di")
+                .unwrap()
+                .starts_with("dotnet-di runs on the .NET 10 runtime, but ")
+        );
         // The built-ins the helper alone draws need only the SDK.
-        assert_eq!(need("dotnet-di", &["Microsoft.NETCore.App 8.0.12"], "helper"), None);
+        assert_eq!(need("dotnet-public-api", &["Microsoft.NETCore.App 8.0.12"], "helper"), None);
     }
 
     #[cfg(unix)]

@@ -1,0 +1,1 @@
+error: inputs.appConfiguration must be an object of configuration keys and string values

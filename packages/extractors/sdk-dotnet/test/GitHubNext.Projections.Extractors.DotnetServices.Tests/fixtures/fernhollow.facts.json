@@ -1,74 +1,81 @@
 {
-  "registrations": [
+  "facts": [
     {
-      "factory": null,
+      "binding": "type",
+      "id": "registration:0",
       "implementation": "Fernhollow:Fernhollow.Platform.Channel",
+      "index": 0,
       "key": "unkeyed",
-      "keyLabel": null,
-      "keyType": null,
       "keyed": false,
-      "kind": "type",
+      "kind": "di.registration",
       "lifetime": "Singleton",
       "service": "Fernhollow:Fernhollow.Platform.IChannel"
     },
     {
-      "factory": null,
+      "binding": "type",
+      "id": "registration:1",
       "implementation": "Fernhollow:Fernhollow.Billing.InvoiceHandler",
+      "index": 1,
       "key": "unkeyed",
-      "keyLabel": null,
-      "keyType": null,
       "keyed": false,
-      "kind": "type",
+      "kind": "di.registration",
       "lifetime": "Scoped",
       "service": "Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Billing.InvoiceIssued]"
     },
     {
-      "factory": null,
+      "binding": "type",
+      "id": "registration:2",
       "implementation": "Fernhollow:Fernhollow.Shipping.ParcelHandler",
+      "index": 2,
       "key": "unkeyed",
-      "keyLabel": null,
-      "keyType": null,
       "keyed": false,
-      "kind": "type",
+      "kind": "di.registration",
       "lifetime": "Scoped",
       "service": "Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Shipping.ParcelDispatched]"
     },
     {
+      "binding": "factory",
       "factory": {
         "binds": "Fernhollow:Fernhollow.Platform.FernhollowServiceCollectionExtensions::AddFernhollowClient<Fernhollow:Fernhollow.Shipping.LedgerClient>:lambda",
         "shown": "lambda in FernhollowServiceCollectionExtensions.AddFernhollowClient<LedgerClient>"
       },
-      "implementation": null,
+      "id": "registration:3",
+      "index": 3,
       "key": "unkeyed",
-      "keyLabel": null,
-      "keyType": null,
       "keyed": false,
-      "kind": "factory",
+      "kind": "di.registration",
       "lifetime": "Singleton",
       "service": "Fernhollow:Fernhollow.Shipping.LedgerClient"
-    }
-  ],
-  "types": {
-    "Fernhollow:Fernhollow.Billing.InvoiceHandler": {
+    },
+    {
       "assembly": "Fernhollow",
       "attributes": [
         {
           "arguments": [
-            1
+            {
+              "type": "System.Private.CoreLib:System.Byte",
+              "value": 1
+            }
           ],
           "named": {},
           "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableContextAttribute"
         },
         {
           "arguments": [
-            0
+            {
+              "type": "System.Private.CoreLib:System.Byte",
+              "value": 0
+            }
           ],
           "named": {},
           "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableAttribute"
         },
         {
           "arguments": [
-            "Billing"
+            {
+              "type": "System.Private.CoreLib:System.String",
+              "value": "Billing"
+            }
           ],
           "named": {},
           "type": "Fernhollow:Fernhollow.Platform.ModuleAttribute"
@@ -79,7 +86,6 @@
         [
           {
             "collection": false,
-            "definition": null,
             "key": "unkeyed",
             "name": "channel",
             "optional": false,
@@ -88,27 +94,44 @@
           }
         ]
       ],
+      "id": "Fernhollow:Fernhollow.Billing.InvoiceHandler",
       "interfaces": [
         "Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Billing.InvoiceIssued]"
       ],
+      "kind": "di.type",
       "label": "Fernhollow.Billing.InvoiceHandler",
       "name": "InvoiceHandler",
       "namespace": "Fernhollow.Billing",
       "openGeneric": false
     },
-    "Fernhollow:Fernhollow.Platform.Channel": {
+    {
       "assembly": "Fernhollow",
       "attributes": [
         {
           "arguments": [
-            "double.NaN",
-            [
-              1.5,
-              "double.NegativeInfinity"
-            ]
+            {
+              "type": "System.Private.CoreLib:System.Double",
+              "value": "NaN"
+            },
+            {
+              "type": "System.Private.CoreLib:System.Double[]",
+              "value": [
+                {
+                  "type": "System.Private.CoreLib:System.Double",
+                  "value": 1.5
+                },
+                {
+                  "type": "System.Private.CoreLib:System.Double",
+                  "value": "-Infinity"
+                }
+              ]
+            }
           ],
           "named": {
-            "Ceiling": "float.PositiveInfinity"
+            "Ceiling": {
+              "type": "System.Private.CoreLib:System.Single",
+              "value": "Infinity"
+            }
           },
           "type": "Fernhollow:Fernhollow.Platform.RetryAttribute"
         }
@@ -117,109 +140,136 @@
       "constructors": [
         []
       ],
+      "id": "Fernhollow:Fernhollow.Platform.Channel",
       "interfaces": [
         "Fernhollow:Fernhollow.Platform.IChannel"
       ],
+      "kind": "di.type",
       "label": "Fernhollow.Platform.Channel",
       "name": "Channel",
       "namespace": "Fernhollow.Platform",
       "openGeneric": false
     },
-    "Fernhollow:Fernhollow.Platform.IChannel": {
+    {
       "assembly": "Fernhollow",
       "attributes": [],
       "baseTypes": [],
-      "constructors": null,
+      "id": "Fernhollow:Fernhollow.Platform.IChannel",
       "interfaces": [],
+      "kind": "di.type",
       "label": "Fernhollow.Platform.IChannel",
       "name": "IChannel",
       "namespace": "Fernhollow.Platform",
       "openGeneric": false
     },
-    "Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Billing.InvoiceIssued]": {
+    {
       "assembly": "Fernhollow",
       "attributes": [
         {
           "arguments": [
-            2
+            {
+              "type": "System.Private.CoreLib:System.Byte",
+              "value": 2
+            }
           ],
           "named": {},
           "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableContextAttribute"
         }
       ],
       "baseTypes": [],
-      "constructors": null,
+      "id": "Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Billing.InvoiceIssued]",
       "interfaces": [],
+      "kind": "di.type",
       "label": "Fernhollow.Platform.IMessageHandler`1[Fernhollow.Billing.InvoiceIssued]",
       "name": "IMessageHandler`1",
       "namespace": "Fernhollow.Platform",
       "openGeneric": false
     },
-    "Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Shipping.ParcelDispatched]": {
+    {
       "assembly": "Fernhollow",
       "attributes": [
         {
           "arguments": [
-            2
+            {
+              "type": "System.Private.CoreLib:System.Byte",
+              "value": 2
+            }
           ],
           "named": {},
           "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableContextAttribute"
         }
       ],
       "baseTypes": [],
-      "constructors": null,
+      "id": "Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Shipping.ParcelDispatched]",
       "interfaces": [],
+      "kind": "di.type",
       "label": "Fernhollow.Platform.IMessageHandler`1[Fernhollow.Shipping.ParcelDispatched]",
       "name": "IMessageHandler`1",
       "namespace": "Fernhollow.Platform",
       "openGeneric": false
     },
-    "Fernhollow:Fernhollow.Shipping.LedgerClient": {
+    {
       "assembly": "Fernhollow",
       "attributes": [
         {
           "arguments": [
-            1
+            {
+              "type": "System.Private.CoreLib:System.Byte",
+              "value": 1
+            }
           ],
           "named": {},
           "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableContextAttribute"
         },
         {
           "arguments": [
-            0
+            {
+              "type": "System.Private.CoreLib:System.Byte",
+              "value": 0
+            }
           ],
           "named": {},
           "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableAttribute"
         }
       ],
       "baseTypes": [],
-      "constructors": null,
+      "id": "Fernhollow:Fernhollow.Shipping.LedgerClient",
       "interfaces": [],
+      "kind": "di.type",
       "label": "Fernhollow.Shipping.LedgerClient",
       "name": "LedgerClient",
       "namespace": "Fernhollow.Shipping",
       "openGeneric": false
     },
-    "Fernhollow:Fernhollow.Shipping.ParcelHandler": {
+    {
       "assembly": "Fernhollow",
       "attributes": [
         {
           "arguments": [
-            1
+            {
+              "type": "System.Private.CoreLib:System.Byte",
+              "value": 1
+            }
           ],
           "named": {},
           "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableContextAttribute"
         },
         {
           "arguments": [
-            0
+            {
+              "type": "System.Private.CoreLib:System.Byte",
+              "value": 0
+            }
           ],
           "named": {},
           "type": "System.Private.CoreLib:System.Runtime.CompilerServices.NullableAttribute"
         },
         {
           "arguments": [
-            "Shipping"
+            {
+              "type": "System.Private.CoreLib:System.String",
+              "value": "Shipping"
+            }
           ],
           "named": {},
           "type": "Fernhollow:Fernhollow.Platform.ModuleAttribute"
@@ -230,7 +280,6 @@
         [
           {
             "collection": false,
-            "definition": null,
             "key": "unkeyed",
             "name": "channel",
             "optional": false,
@@ -241,7 +290,6 @@
         [
           {
             "collection": false,
-            "definition": null,
             "key": "unkeyed",
             "name": "channel",
             "optional": false,
@@ -250,7 +298,6 @@
           },
           {
             "collection": false,
-            "definition": null,
             "key": "unkeyed",
             "name": "clock",
             "optional": false,
@@ -259,13 +306,20 @@
           }
         ]
       ],
+      "id": "Fernhollow:Fernhollow.Shipping.ParcelHandler",
       "interfaces": [
         "Fernhollow:Fernhollow.Platform.IMessageHandler`1[Fernhollow:Fernhollow.Shipping.ParcelDispatched]"
       ],
+      "kind": "di.type",
       "label": "Fernhollow.Shipping.ParcelHandler",
       "name": "ParcelHandler",
       "namespace": "Fernhollow.Shipping",
       "openGeneric": false
     }
+  ],
+  "factsVersion": 0,
+  "gatherer": {
+    "name": "dotnet-helper",
+    "version": "unknown"
   }
 }

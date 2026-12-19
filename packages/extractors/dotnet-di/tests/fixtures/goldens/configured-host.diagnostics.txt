@@ -1,0 +1,3 @@
+<dotnet> exited with exit code 1: System.InvalidOperationException: IdentityUrl is required
+System.InvalidOperationException: IdentityUrl is required
+error: The .NET helper failed with System.InvalidOperationException. First: System.InvalidOperationException: IdentityUrl is required

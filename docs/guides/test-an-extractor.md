@@ -77,6 +77,16 @@ npm test
 npm run typecheck
 ```
 
+## Run it by hand
+
+To run the process outside a test while you debug, give it a request on stdin
+with the module Projections preloads:
+
+```sh
+echo '{"protocolVersion":0,"projection":{"id":"turbo-tasks","definition":{"id":"turbo-tasks","inputs":{}}},"repository":{"root":"'"$PWD"'","mode":"in-place"},"capabilities":{"trusted":true,"network":false}}' \
+  | node --require "$(projections __node-require)" tools/turbo-extractor/src/main.ts
+```
+
 ## See also
 
 - [Write an extractor in TypeScript](write-an-extractor.md), the extractor these

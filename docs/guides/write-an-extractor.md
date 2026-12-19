@@ -40,14 +40,8 @@ tools/turbo-extractor/
   test/fixtures/
 ```
 
-Add it to the root `package.json`'s workspaces (beside any your repository
-already has), and give it its own `package.json`:
-
-```json
-{
-  "workspaces": ["tools/turbo-extractor"]
-}
-```
+Add `"tools/turbo-extractor"` to the root `package.json`'s `workspaces` (beside
+any your repository already has), and give it its own `package.json`:
 
 ```json
 {
@@ -492,15 +486,8 @@ revision's, by default; `--definition head` or
 `--definition-revision working-tree` picks another) and shows what changed. A
 revision without `turbo.json` shows its tasks as all added or all removed,
 because the extraction is `absent` there. A comparison's image may open on just
-the changes, hiding unchanged items; `--focus all` keeps them.
-
-To run the process by hand while you debug, give it a request on stdin with the
-module Projections preloads:
-
-```sh
-echo '{"protocolVersion":0,"projection":{"id":"turbo-tasks","definition":{"id":"turbo-tasks","inputs":{}}},"repository":{"root":"'"$PWD"'","mode":"in-place"},"capabilities":{"trusted":true,"network":false}}' \
-  | node --require "$(projections __node-require)" tools/turbo-extractor/src/main.ts
-```
+the changes, hiding unchanged items; `--focus all` keeps them. To debug,
+[run it by hand](test-an-extractor.md#run-it-by-hand).
 
 ## 7. Add your own stages on top
 

@@ -35,6 +35,11 @@ return Extractor.Main(request =>
   (`Pipeline<TContext>`, `Stage<TContext>`, `Graph`).
 - `GitHubNext.Projections.Extractor.Testing`: the extension conformance harness
   (`Preservation.Compose`).
+- [`GitHubNext.Projections.Extractors.Dotnet/`](GitHubNext.Projections.Extractors.Dotnet/README.md):
+  the orchestration the .NET built-ins' libraries will share around the prebuilt
+  helper (the project's build, the helper in its own process and failure
+  reporting), ported from `dotnet-support`. It is internal source, compiled into
+  each library that uses it, and into its tests.
 
 `GitHubNext.Projections.Extractors.Dotnet/Facts/` isn't a package: it is the
 .NET extractors' private [facts](../../../docs/contracts/facts.md) format, the

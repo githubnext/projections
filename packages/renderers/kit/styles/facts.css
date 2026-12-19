@@ -153,6 +153,12 @@
 .pk .pk-value-sign[data-paint='false'] {
   color: var(--muted);
 }
+/* A passage diff's rewrite (`PassageDiff`): the old sentences struck through, then the new ones, each on its own lines. */
+.pk .pk-passage-rewrite {
+  display: flex;
+  flex-direction: column;
+  gap: var(--projections-space-1);
+}
 /*
  * A sign that grows on the progress clock (`ValueItem.sign`, `stepSigns`, as a `Chip`'s): the item is the growing mark
  * (`data-projections-grows`, its growth in `--projections-grow`, which the stable-layout check sets to 1). Its sign takes

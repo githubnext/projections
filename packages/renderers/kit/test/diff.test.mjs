@@ -32,7 +32,7 @@ import {
   wrapText,
   sameValue,
 } from '../dist/index.js'
-import {ChangePills, ProseDiff, SvgValueChange, ValueChange, ValueList} from '../dist/react.js'
+import {ChangePills, HeldPane, PassageDiff, ProseDiff, SvgValueChange, ValueChange, ValueList} from '../dist/react.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
 import {plain} from './markup.mjs'
 
@@ -873,6 +873,76 @@ test('ValueList lines draw a reworded item as a word diff with its sign, its lin
   assert.match(lines, /<code class="pk-code" data-projections-identifier="">/u)
   assert.doesNotMatch(lines, /pk-value-separator/u)
   assert.equal(renderToStaticMarkup(createElement(ProseDiff, {after: 'Same `code`'})), plainProse('Same `code`'))
+})
+
+test('PassageDiff draws a long passage where it changed, counting the unchanged sentences around it', () => {
+  const sentences = edits => Array.from({length: 8}, (_, index) => edits[index] ?? `Step ${index} runs as planned.`).join(' ')
+  const light = renderToStaticMarkup(createElement(PassageDiff, {before: sentences({}), after: sentences({4: 'Step 4 runs as written.'})}))
+  // One sentence of context on each side, in one word diff with the change; the rest counted, never cut to an ellipsis.
+  assert.match(light, />3 earlier sentences unchanged</u)
+  assert.match(light, />2 more sentences unchanged</u)
+  assert.match(light, /data-projections-context=""/u)
+  assert.match(light, /Step 3 runs as planned\. Step 4 runs as <del class="pk-value-mark"/u)
+  assert.doesNotMatch(light, /Step 2 runs/u)
+  assert.doesNotMatch(light, /…/u)
+  // A sentence removed after an unchanged one keeps the space between them in Before.
+  const removed = plain(renderToStaticMarkup(createElement(PassageDiff, {before: 'One. Two.', after: 'One.'})))
+  assert.equal(removed.replace('Removed: ', ''), 'One. Two.')
+  // A rewrite: the old sentence struck through whole, then the new one, with the context around them as it is.
+  const rewrite = renderToStaticMarkup(
+    createElement(PassageDiff, {before: sentences({}), after: sentences({4: 'Every region scales its own workers.'})}),
+  )
+  assert.match(rewrite, /class="pk-passage-rewrite" data-projections-changed-value=""/u)
+  assert.match(rewrite, /<del class="pk-value-mark"[^>]*><span class="sr-only">Removed: <\/span>Step 4 runs as planned\.<\/del>/u)
+  assert.match(
+    rewrite,
+    /<ins class="pk-value-mark"[^>]*><span class="sr-only">Added: <\/span>Every region scales its own workers\.<\/ins>/u,
+  )
+  // In a held pane a light edit is still one row of text, its marked words inline in it.
+  const editPane = renderToStaticMarkup(
+    createElement(
+      HeldPane.Provider,
+      {value: 'after'},
+      createElement(PassageDiff, {before: sentences({}), after: sentences({4: 'Step 4 runs as written.'})}),
+    ),
+  )
+  assert.match(editPane, /<span class="pk-passage-words">Step 3 runs as planned\. Step 4 runs as <span class="pk-value-mark"/u)
+  // A held pane draws only its own side of a rewrite.
+  const pane = renderToStaticMarkup(
+    createElement(
+      HeldPane.Provider,
+      {value: 'before'},
+      createElement(PassageDiff, {before: sentences({}), after: sentences({4: 'Every region scales its own workers.'})}),
+    ),
+  )
+  assert.match(pane, /Step 4 runs as planned\./u)
+  assert.doesNotMatch(pane, /Every region/u)
+  // Unchanged, it is the passage.
+  assert.equal(renderToStaticMarkup(createElement(PassageDiff, {after: 'Same `code`'})), plainProse('Same `code`'))
+  // Only the edit is compared: an edit its word diff would rewrite is struck through and replaced on its own, inline,
+  // and the unchanged sentences around it are never marked.
+  const identifier = renderToStaticMarkup(
+    createElement(PassageDiff, {
+      before: 'Start. Use old_very_very_long_identifier. End.',
+      after: 'Start. Use new_very_very_long_identifier. End.',
+    }),
+  )
+  assert.match(identifier, /<span class="pk-passage-words"><span class="pk-prose-diff"[^>]*>Start\. <del/u)
+  assert.match(identifier, /<\/ins> End\.<\/span><\/span>/u)
+  assert.doesNotMatch(identifier, /<del[^>]*>(?:(?!<\/del>).)*Start/u)
+  // Long context around a small edit stays words, not a rewrite of the whole row.
+  const long = Array.from({length: 400}, (_, index) => `word${String(index)}`).join(' ')
+  const around = plain(
+    renderToStaticMarkup(
+      createElement(PassageDiff, {before: `${long}. Step one runs. ${long}.`, after: `${long}. Step two runs. ${long}.`, context: 1}),
+    ),
+  )
+  assert.match(around, /Removed: one/u)
+  assert.doesNotMatch(around, /Removed: word0/u)
+  // However long the unchanged sentences around an edit, they are drawn.
+  const huge = Array.from({length: 200_000}, (_, index) => `w${String(index)}`).join(' ')
+  const vast = renderToStaticMarkup(createElement(PassageDiff, {before: `Step one runs. ${huge}.`, after: `Step two runs. ${huge}.`}))
+  assert.match(vast, /w199999\./u)
 })
 
 /** What `Prose` draws for text with one code span at its end. */

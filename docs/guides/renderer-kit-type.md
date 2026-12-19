@@ -195,6 +195,37 @@ draws it as a word diff: `<ProseDiff before={was} after={now} />`.
 with a stable `key`, its `op`, its balanced `text` and whether it is `spaced`)
 or a rewrite, for drawing in SVG or elsewhere.
 
+A long passage (a page of instructions, a policy) that changed in a place or two
+is a `PassageDiff`: `<PassageDiff before={was} after={now} />`. It compares the
+passages sentence by sentence and draws only where they changed:
+
+- **Changed sentences whole.** Each run of changed sentences is drawn whole,
+  with one unchanged sentence of context on each side (`context` sets how many).
+- **Counts, not ellipses.** The unchanged sentences around them are counted: "4
+  earlier sentences unchanged", "1 sentence unchanged", "2 more sentences
+  unchanged". A sentence never ends inside inline code.
+- **Light edits and rewrites.** A light edit reads with its context as one
+  passage, word by word (`ProseDiff`). A rewrite, where under half of the words
+  survive, reads as the old sentences struck through, then the new ones.
+
+`passageDiff(before, after)` returns the same as structured hunks (context,
+changes, a `rewrite` flag and the unchanged counts) for drawing elsewhere.
+
+To split prose into sentences, use `sentenceTokens(text)`, not a regular
+expression of your own. It ends a sentence at a line break, or at `.`, `!` or
+`?` followed by a space, and never inside a backtick code span, so `` `a.b c` ``
+or `` `.config/` `` stays whole. Its pieces rejoin into the text exactly. A
+splitter that cuts inside a code span leaves an odd backtick, and `Prose` then
+sets the rest of the passage as code.
+
+Don't write a diff of your own. The kit's main entry (and the renderer SDK's
+`presentation` entry) has one alignment that every text diff here uses,
+`alignSequences(before, after, key)` (Myers' algorithm, with work limits), its
+tokenizers (`splitLines`, `wordTokens`, `sentenceTokens`), `keptShare` (how much
+of a wording survives), and the diffs built on them: `lineDiff`, `wordDiff`,
+`proseWordDiff` and `passageDiff`. A refinement to any of them reaches every
+renderer that uses it.
+
 A list of prose items (the cases a rule covers, a checklist) is
 `ValueList layout="lines"`. Each item is a passage that wraps across the list's
 whole width, with its backtick spans set as code. An added or removed line is

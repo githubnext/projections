@@ -217,6 +217,18 @@ test('an exit listener that throws still lets a failed extractor exit', () => {
   assert.equal(outcome.status, 1, outcome.stderr)
 })
 
+test('a second uncaught error still lets the exit listeners clean up', () => {
+  const outcome = ranModule([
+    `import {reportFailures} from ${source('report.ts')}`,
+    `reportFailures()`,
+    `process.on('exit', () => { process.stderr.write('CLEANUP-RAN') })`,
+    `Promise.reject(new Error('first'))`,
+    `Promise.reject(new Error('second'))`,
+  ])
+  assert.equal(outcome.status, 1, outcome.stderr)
+  assert.ok(outcome.stderr.includes('CLEANUP-RAN'), outcome.stderr)
+})
+
 test("one copy's choice to share messages is every copy's", () => {
   const outcome = ranModule([
     `const installed = await import(${source('failure.ts', '?installed')})`,
@@ -237,6 +249,19 @@ test("an error's own inspector can't take its diagnosis out of the log", () => {
     `setTimeout(() => { throw error })`,
   ])
   assert.ok(outcome.stderr.includes('root-diagnosis'), outcome.stderr)
+})
+
+test("an error inspection can't render still has its diagnosis and its cause's in the log", () => {
+  const outcome = ranModule([
+    `import {reportFailures} from ${source('report.ts')}`,
+    `reportFailures()`,
+    `const error = new Error('root-diagnosis', {cause: new Error('inner-diagnosis')})`,
+    `Object.defineProperty(error, 'name', {get() { throw new Error('no') }})`,
+    `error[Symbol.for('nodejs.util.inspect.custom')] = () => 'hidden'`,
+    `setTimeout(() => { throw error })`,
+  ])
+  assert.equal(outcome.status, 1, outcome.stderr)
+  assert.ok(outcome.stderr.includes('root-diagnosis') && outcome.stderr.includes('inner-diagnosis'), outcome.stderr)
 })
 
 test('anything thrown but an error says only the shared words', () => {

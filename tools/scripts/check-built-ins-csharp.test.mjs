@@ -9,10 +9,17 @@ function repository(files) {
     read: path => files[path],
     list: directory => {
       const names = Object.keys(files)
-        .filter(path => path.startsWith(`${directory}/`) && !path.slice(directory.length + 1).includes('/'))
+        .filter(path => files[path] !== undefined && path.startsWith(`${directory}/`) && !path.slice(directory.length + 1).includes('/'))
         .map(path => path.slice(directory.length + 1))
       return names.length ? names : undefined
     },
+    directories: directory => [
+      ...new Set(
+        Object.keys(files)
+          .filter(path => files[path] !== undefined && path.startsWith(`${directory}/`) && path.slice(directory.length + 1).includes('/'))
+          .map(path => path.slice(directory.length + 1).split('/')[0]),
+      ),
+    ],
   }
 }
 
@@ -39,6 +46,7 @@ const files = {
     '[package]\nname = "projections-extractor-shop"\n\n[dependencies]\nprojections-extractor-dotnet-support = { path = "../dotnet-support" }\nprojections-extractor-sdk = { path = "../sdk" }\n',
   'packages/extractors/shop/src/lib.rs': '//! Shop.\npub fn collect() {}\n',
   'packages/extractors/shop/README.md': '# Shop\n\n## Extending\n\nCompose Shop.Defaults.\n',
+  'tools/cli/src/lib/dotnet.ts': "const references = ['node', 'tools/scripts/check-built-ins/dotnet-references.mjs']\n",
 }
 
 const declaration = {
@@ -99,7 +107,7 @@ test('a C# entry uses only public namespaces, references only its library and th
     problems.some(problem => problem.includes('references packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet')),
   )
   assert.ok(problems.some(problem => problem.includes('references the package Newtonsoft.Json')))
-  assert.ok(problems.some(problem => problem.includes('cmd/shop/Helpers.cs is in the entry')))
+  assert.ok(problems.some(problem => problem.includes('cmd/shop/Helpers.cs is compiled into the entry')))
 })
 
 test('the C# conformance test uses the composition in code a test case runs, through the library, as an extension', () => {
@@ -161,5 +169,49 @@ test('C# source readers find code, not comments, strings or characters', () => {
       ['A', '{ if (x) { B(); } }'],
       ['B', '=> 1;'],
     ],
+  )
+})
+
+test("a C# project's whole compiled source set is read: subdirectories, Compile includes and friends in AssemblyInfo", () => {
+  const entry = run({
+    [`${sdk}/cmd/shop/Private/Helpers.cs`]: 'internal static class Helpers { }\n',
+    [`${sdk}/cmd/shop/obj/Generated.cs`]: '// build output\n',
+  })
+  assert.ok(entry.some(problem => problem.includes('cmd/shop/Private/Helpers.cs is compiled into the entry')))
+  assert.ok(!entry.some(problem => problem.includes('obj/Generated.cs')))
+  const friend = run({
+    [`${library}/Properties/AssemblyInfo.cs`]: '[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Shop.Tests")]\n',
+  })
+  assert.ok(friend.some(problem => problem.includes('gives another assembly its internals')))
+  const nested = run({
+    [`${library}/Shop.cs`]: undefined,
+    [`${library}/Api/Shop.cs`]:
+      'namespace GitHubNext.Projections.Extractors.Shop;\n\npublic static class Shop\n{\n    public static int Defaults { get; } = 0;\n}\n',
+  })
+  assert.deepEqual(nested, [])
+  const unread = run({
+    [`${sdk}/cmd/shop/Shop.Program.csproj`]:
+      '<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup>\n    <ProjectReference Include="../../GitHubNext.Projections.Extractors.Shop/GitHubNext.Projections.Extractors.Shop.csproj" />\n    <Compile Include="../shared/**/Extra*.cs" />\n  </ItemGroup>\n</Project>\n',
+  })
+  assert.ok(unread.some(problem => problem.includes("a pattern the check can't follow")))
+})
+
+test('a C# entry needs the .NET gate to check the references MSBuild evaluates', () => {
+  const problems = run({'tools/cli/src/lib/dotnet.ts': 'export const nothing = 0\n'})
+  assert.ok(problems.some(problem => problem.includes("doesn't run tools/scripts/check-built-ins/dotnet-references.mjs")))
+})
+
+test('a comment straight after an identifier is no evidence, and a qualified name needs no using', () => {
+  const extend = body => run({[`${tests}/ExtendTests.cs`]: `namespace Shop.Tests;\n\n${body}`})
+  assert.ok(
+    extend(
+      'public class T\n{\n    [Fact]\n    public void A() { var b = true/* GitHubNext.Projections.Extractors.Shop.Shop.Defaults */; Assert.True(b); }\n}\n',
+    ).some(problem => problem.includes('has no test case that uses')),
+  )
+  assert.deepEqual(
+    extend(
+      'public class T\n{\n    [Fact]\n    public void A() => Assert.Equal(0, GitHubNext.Projections.Extractors.Shop.Shop.Defaults);\n}\n',
+    ),
+    [],
   )
 })

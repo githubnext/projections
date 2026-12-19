@@ -70,6 +70,9 @@ return Extractor.Main(request =>
 }, keepReceivedJson: true);
 ```
 
+The library carries the prebuilt .NET helper, which the build copies beside the
+program (`projections-dotnet-helper/`), where `ReadModel` runs it from.
+
 Built ahead of extraction by a prepare step, the program runs as a custom
 extractor with the repository's .NET 10
 (`"command": ["dotnet", "tools/Shop.Projections/bin/Release/net10.0/Shop.Projections.dll"]`),

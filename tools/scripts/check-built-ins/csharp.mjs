@@ -3,7 +3,7 @@
 // and a project's references. MSBuild can add references through Directory.Build.props, targets and imports, so a
 // project file alone isn't the reference set: the .NET job checks the references MSBuild evaluates too.
 import {bare, closing, escape} from './bodies.mjs'
-import {parent} from './paths.mjs'
+import {normalize, parent} from './paths.mjs'
 
 /** The index of `needle` in `text` from `from`, plus `past`, or the text's end when it isn't there. */
 function until(text, needle, from, past = 0) {
@@ -44,11 +44,16 @@ function quotedEnd(source, at) {
   return source.length
 }
 
-/** Where the literal or comment at `at` ends, and whether it is code: undefined when `at` starts neither. */
-function skipped(source, at) {
+/** Where the comment at `at` ends: undefined when `at` starts none. */
+function comment(source, at) {
   const two = source.slice(at, at + 2)
   if (two === '//') return until(source, '\n', at)
   if (two === '/*') return until(source, '*/', at + 2, 2)
+  return undefined
+}
+
+/** Where the literal at `at` ends: undefined when `at` starts none. */
+function literal(source, at) {
   // A string's prefixes: `$` (interpolated, its holes removed with it) and `@` (verbatim), in either order.
   const prefix = /^[$@]*/u.exec(source.slice(at, at + 4))[0]
   const quote = at + prefix.length
@@ -64,7 +69,8 @@ function skipped(source, at) {
 export function csharpCode(source) {
   let code = ''
   for (let at = 0; at < source.length;) {
-    const end = /\w/u.test(source[at - 1] ?? '') ? undefined : skipped(source, at)
+    // A comment starts anywhere; a literal not right after an identifier, which no quote or prefix continues.
+    const end = comment(source, at) ?? (/\w/u.test(source[at - 1] ?? '') ? undefined : literal(source, at))
     if (end === undefined) {
       code += source[at++]
       continue
@@ -109,6 +115,40 @@ export function projectOf(repo, file) {
     if (!directory.includes('/')) return undefined
   }
   return undefined
+}
+
+/** Directories a project's build writes, never its sources. */
+const outputDirectories = new Set(['bin', 'obj'])
+
+/** The `.cs` files under `directory`, its subdirectories but the build's output included, as repository paths. */
+export function sourcesUnder(repo, directory) {
+  const files = (repo.list(directory) ?? []).filter(name => name.endsWith('.cs')).map(name => `${directory}/${name}`)
+  const nested = (repo.directories?.(directory) ?? [])
+    .filter(name => !outputDirectories.has(name))
+    .flatMap(name => sourcesUnder(repo, `${directory}/${name}`))
+  return [...files, ...nested]
+}
+
+/**
+ * What a project compiles: the `.cs` files under its directory, and those its `Compile Include`s name (a file, or a
+ * directory's `*.cs`, or every `.cs` below it). `unread` lists the includes it can't follow, such as a pattern of another shape.
+ */
+export function compiledSources(repo, project) {
+  const directory = parent(project.path)
+  const included = projectItems(project.text, 'Compile').map(include => normalize(`${directory}/${include.replaceAll('\\', '/')}`))
+  const unread = []
+  const files = included.flatMap(path => {
+    if (path.endsWith('/**/*.cs')) return sourcesUnder(repo, path.slice(0, -'/**/*.cs'.length))
+    if (path.endsWith('/*.cs')) {
+      return (repo.list(path.slice(0, -'/*.cs'.length)) ?? [])
+        .filter(name => name.endsWith('.cs'))
+        .map(name => `${path.slice(0, -'*.cs'.length)}${name}`)
+    }
+    if (!path.includes('*') && repo.read(path) !== undefined) return [path]
+    unread.push(path)
+    return []
+  })
+  return {own: sourcesUnder(repo, directory), included: files, unread}
 }
 
 /** A library's root namespace: its project's `RootNamespace`, else its project file's name. */

@@ -3,6 +3,7 @@
 // imports), so the .NET job also checks the references MSBuild evaluates for each entry project.
 import {reachable} from '../bodies.mjs'
 import {
+  compiledSources,
   csharpCode,
   csharpMethods,
   csharpNamespace,
@@ -20,8 +21,12 @@ import {
 import {dotnetSdk, dotnetSdkNamespace, languages} from '../names.mjs'
 import {normalize, parent} from '../paths.mjs'
 
-/** The .cs files of a project's directory, its subdirectories aside. */
-const sourcesOf = (repo, directory) => (repo.list(directory) ?? []).filter(name => name.endsWith(languages.csharp))
+/**
+ * The check of the references MSBuild evaluates for each C# entry project (Directory.Build.props, targets and imports
+ * included), which the .NET gate runs (tools/cli/src/lib/dotnet.ts): this adapter reads project files alone.
+ */
+export const evaluatedReferences = 'tools/scripts/check-built-ins/dotnet-references.mjs'
+const dotnetGate = 'tools/cli/src/lib/dotnet.ts'
 
 /** Whether a namespace is public API to an entry: the BCL's, the SDK's, or one of its libraries'. */
 const publicNamespace = (name, libraries) =>
@@ -51,9 +56,11 @@ export const csharp = {
       problems.push(`${project.path} isn't packable, so the SDK doesn't publish it`)
     }
     if (repo.read(`${library}/README.md`) === undefined) problems.push(`${library} has no README.md: a public library says what it offers`)
-    const sources = sourcesOf(repo, library).map(name => csharpCode(repo.read(`${library}/${name}`) ?? ''))
+    const {own, included, unread} = compiledSources(repo, project)
+    problems.push(...unread.map(path => `${project.path} compiles ${path}, a pattern the check can't follow`))
+    const sources = [...own, ...included, project.path].map(path => csharpCode(repo.read(path) ?? ''))
     if (!sources.some(code => publicType.test(code))) problems.push(`${library} exports nothing: it declares no public type`)
-    if (/\bInternalsVisibleTo\b/u.test(project.text) || sources.some(code => /\bInternalsVisibleTo\b/u.test(code))) {
+    if (sources.some(code => /\bInternalsVisibleTo\b/u.test(code))) {
       problems.push(`${library} gives another assembly its internals (InternalsVisibleTo): a built-in uses only public API`)
     }
     return problems
@@ -83,10 +90,15 @@ export const csharp = {
     for (const reference of projectItems(project.text, 'PackageReference')) {
       problems.push(`${project.path} references the package ${reference}: an entry composes its library, and the library holds the rest`)
     }
-    for (const name of sourcesOf(repo, directory)) {
-      if (!declaration.entry.includes(`${directory}/${name}`)) {
-        problems.push(`${directory}/${name} is in the entry's project but not its entry: private code of the entry`)
+    const {own, included, unread} = compiledSources(repo, project)
+    problems.push(...unread.map(path => `${project.path} compiles ${path}, a pattern the check can't follow`))
+    for (const path of [...own, ...included]) {
+      if (!declaration.entry.includes(path)) {
+        problems.push(`${path} is compiled into the entry's project but isn't its entry: private code of the entry`)
       }
+    }
+    if (!(repo.read(dotnetGate) ?? '').includes(evaluatedReferences)) {
+      problems.push(`${dotnetGate} doesn't run ${evaluatedReferences}, which checks the references MSBuild evaluates for ${project.path}`)
     }
     return problems
   },
@@ -112,7 +124,10 @@ export const csharp = {
     return {test: tests.length > 0, uses}
   },
 
-  /** A test in a project of its own that references the library, outside its namespace, as an extension is. */
+  /**
+   * A test in a project of its own that references the library, outside its namespace, as an extension is; how it names
+   * the composition (a `using` or a qualified name) is `conformanceEvidence`'s to read.
+   */
   testsThroughLibrary(repo, file, source, library) {
     const project = projectOf(repo, file)
     const space = rootNamespace(repo, library)
@@ -121,6 +136,6 @@ export const csharp = {
       parent(normalize(`${parent(project.path)}/${reference}`)),
     )
     const code = csharpCode(source)
-    return references.includes(library) && !within(csharpNamespace(code) ?? '', space) && csharpUsings(code).includes(space)
+    return references.includes(library) && !within(csharpNamespace(code) ?? '', space)
   },
 }

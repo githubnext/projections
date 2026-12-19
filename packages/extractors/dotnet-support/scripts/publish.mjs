@@ -223,6 +223,8 @@ export function publishPrograms({
           '-p:UseSharedCompilation=false',
           '-p:DebugType=embedded',
           '-p:PublishDocumentationFiles=false',
+          // The CLI runs its programs with the helper it ships beside them, not a copy of their own.
+          '-p:ProjectionsHelperBeside=false',
         ],
         {cwd: sdkDirectory, env, stdio: 'inherit'},
       )

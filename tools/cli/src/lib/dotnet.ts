@@ -66,7 +66,7 @@ const dotnetUnits = (context: GateContext) =>
 
 /**
  * Each .NET solution built with its lock files enforced and warnings as errors (its Directory.Build.props), then held to
- * `dotnet format`; without the .NET SDK its global.json pins, a problem in CI and a skip elsewhere.
+ * `dotnet format`, and each C# built-in entry's evaluated references held to its library and the SDK; without the .NET SDK its global.json pins, a problem in CI and a skip elsewhere.
  */
 export function dotnetPlan(context: GateContext): Plan {
   const units = dotnetUnits(context)
@@ -78,12 +78,16 @@ export function dotnetPlan(context: GateContext): Plan {
     return {internal: () => [{file: `${unit.path}/global.json`, line: undefined, message: `${sdk.wanted} is not installed`}]}
   }
   return {
-    commands: units.flatMap(unit => {
-      const solution = solutionIn(context.root, unit.path)
-      return [
-        {argv: ['dotnet', 'build', solution, '-p:RestoreLockedMode=true', '--nologo'], cwd: unit.path},
-        {argv: ['dotnet', 'format', solution, '--verify-no-changes', '--no-restore'], cwd: unit.path},
-      ]
-    }),
+    commands: [
+      ...units.flatMap(unit => {
+        const solution = solutionIn(context.root, unit.path)
+        return [
+          {argv: ['dotnet', 'build', solution, '-p:RestoreLockedMode=true', '--nologo'], cwd: unit.path},
+          {argv: ['dotnet', 'format', solution, '--verify-no-changes', '--no-restore'], cwd: unit.path},
+        ]
+      }),
+      // The references MSBuild evaluates for each C# built-in entry, which the built-ins check can't read from source.
+      {argv: ['node', 'tools/scripts/check-built-ins/dotnet-references.mjs']},
+    ],
   }
 }

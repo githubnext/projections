@@ -112,7 +112,7 @@ impl Row<'_> {
 struct Revision<'a> {
     items: HashMap<(Collection, &'a str), ItemRef<'a>>,
     parents: HashMap<&'a str, &'a str>,
-    /// The change that lists each entity, by its ID.
+    /// The one-to-one change that lists each entity, by its ID.
     rows: HashMap<&'a str, &'a str>,
 }
 
@@ -131,9 +131,12 @@ impl<'a> Revision<'a> {
             .flat_map(|collection| extraction.items(collection))
             .map(|item| ((item.collection, item.id), item))
             .collect();
+        // Only a one-to-one change stands for its items: a split's parts, or a
+        // merge's sources, are different items, with ends and containers of
+        // their own.
         let rows = changes
             .iter()
-            .filter(|change| change.collection == Collection::Entities)
+            .filter(|change| change.collection == Collection::Entities && change.before.len() <= 1 && change.after.len() <= 1)
             .flat_map(|change| change.side(side).iter().map(|id| (id.as_str(), change.id.as_str())))
             .collect();
         Revision { items, parents, rows }
@@ -315,4 +318,52 @@ fn largest_first(buckets: &BTreeMap<String, Vec<&str>>, minimum: usize) -> Vec<G
         });
     }
     groups
+}
+
+#[cfg(test)]
+mod tests {
+    use super::largest_first;
+    use std::collections::BTreeMap;
+
+    /// The groups `largest_first` makes of `buckets` with a minimum of two, each as its members.
+    fn grouped(buckets: &[(&str, &[&'static str])]) -> Vec<Vec<String>> {
+        let buckets: BTreeMap<String, Vec<&str>> = buckets.iter().map(|(key, changes)| ((*key).to_owned(), changes.to_vec())).collect();
+        largest_first(&buckets, 2).into_iter().map(|group| group.changes).collect()
+    }
+
+    #[test]
+    fn the_largest_bucket_groups_first_whatever_its_key() {
+        assert_eq!(
+            grouped(&[("a", &["1", "2"]), ("b", &["1", "2", "3", "4", "5"])]),
+            [["1", "2", "3", "4", "5"]]
+        );
+    }
+
+    #[test]
+    fn equal_buckets_group_in_key_order() {
+        assert_eq!(
+            grouped(&[("b", &["1", "2", "3"]), ("a", &["3", "4", "5"])]),
+            [vec!["3", "4", "5"], vec!["1", "2"]]
+        );
+    }
+
+    #[test]
+    fn a_bucket_that_lost_members_waits_its_turn_at_its_new_size() {
+        // `a` takes 1 to 6; `b` keeps 7 and 8, so `c`, now larger, groups before it, and `b` is left with nothing;
+        // `d` keeps 11, 12 and 13 and still groups.
+        let found = grouped(&[
+            ("a", &["1", "2", "3", "4", "5", "6"]),
+            ("b", &["1", "2", "3", "7", "8"]),
+            ("c", &["7", "8", "9", "10"]),
+            ("d", &["4", "11", "12", "13"]),
+        ]);
+        assert_eq!(
+            found,
+            [
+                vec!["1", "2", "3", "4", "5", "6"],
+                vec!["7", "8", "9", "10"],
+                vec!["11", "12", "13"]
+            ]
+        );
+    }
 }

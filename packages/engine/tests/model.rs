@@ -134,6 +134,8 @@ fn typed_groups_write_the_protocols_json_and_none_writes_an_empty_list() {
         changes: vec!["a".to_owned(), "b".to_owned()],
         summary: Some("Relabelled B".to_owned()),
     };
+    // A group alone encodes as it does in the comparison.
+    let encoded = group.to_json();
     let mut comparison = Comparison {
         changes: vec![change("a"), change("b")],
         steps: vec![Step {
@@ -152,6 +154,7 @@ fn typed_groups_write_the_protocols_json_and_none_writes_an_empty_list() {
         json["groups"],
         json!([{"id": "a", "changes": ["a", "b"], "summary": "Relabelled B"}])
     );
+    assert_eq!(encoded, json["groups"][0]);
     check_comparison(&before, &after, &json).unwrap();
     comparison.groups = Some(Vec::new());
     assert_eq!(comparison.to_json()["groups"], json!([]));

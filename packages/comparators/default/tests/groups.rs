@@ -247,3 +247,48 @@ fn identical_additions_group_while_provenance_never_tells_them_apart() {
         ]
     );
 }
+
+#[test]
+fn added_entities_that_differ_never_group() {
+    let before = workflow(&[]);
+    let after = workflow(&[
+        ("job:a", "workflow:ci", json!({"timeoutMinutes": 10})),
+        ("job:b", "workflow:ci", json!({"timeoutMinutes": 20})),
+        ("job:c", "workflow:ci", json!({"timeoutMinutes": 30})),
+        ("job:d", "workflow:ci", json!({"timeoutMinutes": 40})),
+    ]);
+    // Each job holds something the others don't, so only their identical `contains` relationships group.
+    let found = groups(&before, &after);
+    assert_eq!(found, [["contains:job:a", "contains:job:b", "contains:job:c", "contains:job:d"]]);
+}
+
+#[test]
+fn the_parts_of_a_split_are_items_of_their_own() {
+    let mut entities = routes(4);
+    entities.push(entity("middleware:auth", "middleware", json!({})));
+    let before = graph(entities, Vec::new());
+    let mut entities = routes(4);
+    for part in ["middleware:auth-session", "middleware:auth-token"] {
+        let mut split = entity(part, "middleware", json!({}));
+        split["previousIds"] = json!(["middleware:auth"]);
+        entities.push(split);
+    }
+    // Two routes call each part: four calls, but no two pairs share an end.
+    let calls = vec![
+        call(0, "middleware:auth-session", json!({})),
+        call(1, "middleware:auth-session", json!({})),
+        call(2, "middleware:auth-token", json!({})),
+        call(3, "middleware:auth-token", json!({})),
+    ];
+    let after = graph(entities, calls);
+    let comparison = compare(&before, &after, &json!({})).unwrap();
+    assert!(
+        comparison["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|change| change["correspondence"] == "split"),
+        "the middleware is split"
+    );
+    assert_eq!(groups(&before, &after), Vec::<Vec<String>>::new());
+}

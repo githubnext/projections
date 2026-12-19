@@ -103,6 +103,16 @@ fn a_summary_says_what_a_groups_members_share() {
 }
 
 #[test]
+fn a_null_summary_leaves_a_group_without_one() {
+    let rules = "groups:\n  key: change.id.split(':')[1]\n  summary: \"members[0].id.contains('admin') ? 'Admin routes' : null\"\n";
+    let comparison = compare(rules, &every_route_calls()).unwrap();
+    assert_eq!(
+        groups(&comparison),
+        [(calls("admin"), Some("Admin routes".to_owned())), (calls("public"), None)]
+    );
+}
+
+#[test]
 fn a_key_never_groups_changes_the_default_rule_keeps_apart() {
     // Four calls, each with its own timeout: alike only to a key that ignores what changed.
     let calls: Vec<(String, Value)> = (0..4).map(|index| (format!("public:{index}"), json!({"ms": index}))).collect();

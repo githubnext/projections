@@ -1,6 +1,8 @@
 // The checks of selection, hover and keyboard focus.
 import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol'
 import {Skip, primaryMode, limit, until, type Checks} from './support.js'
+import type {CheckDriver} from './catalog.js'
+import {untilTimeoutMs} from '../constants.js'
 
 export const interactionChecks: Pick<Checks, 'affordances' | 'rings' | 'selection' | 'read-only'> = {
   async affordances(driver, subject, {maxEntities, modes}) {
@@ -69,8 +71,7 @@ export const interactionChecks: Pick<Checks, 'affordances' | 'rings' | 'selectio
         failures.push(...(await driver.measure<string[]>('ringFocus', id)).map(at('Keyboard focus', where)))
         await driver.measure('ringNeutral', id)
         await driver.select(id)
-        // The selection reaches the renderer on its own channel, later than any frame count on a busy machine.
-        await driver.measure('hostSelected', id)
+        await selectionArrived(driver, id)
         failures.push(...(await driver.measure<string[]>('rings', {id, state: 'selected'})).map(at('Selection', where)))
         await driver.select(null)
         if (failures.length >= limit) break
@@ -156,4 +157,17 @@ export const interactionChecks: Pick<Checks, 'affordances' | 'rings' | 'selectio
     if (!drawn) throw new Skip('The renderer draws no entities (elements with data-entity-id).')
     return failures.slice(0, limit)
   },
+}
+
+/**
+ * Waits until the host's selection of `id` has reached the renderer and been drawn (`hostSelected`): it travels on its
+ * own channel, later than any count of frames on a busy machine. A renderer that never draws it shows no selected
+ * ring, which the check then reports, so the wait gives up after `untilTimeoutMs`.
+ */
+async function selectionArrived(driver: CheckDriver, id: string): Promise<void> {
+  const arrived = driver.measure('hostSelected', id).then(
+    () => true,
+    () => false,
+  )
+  await Promise.race([arrived, driver.sleep(untilTimeoutMs).then(() => false)])
 }

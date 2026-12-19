@@ -2328,19 +2328,46 @@ test('link-shape advises on links that are not straight runs joined by standard 
   assert.equal(none.status, 'skip')
 })
 
-test('rings measures a selection only once the host has sent it and the renderer has drawn it', async () => {
+/** Resolves after `ms` milliseconds. */
+const delay = ms =>
+  new Promise(resolve => {
+    setTimeout(resolve, ms)
+  })
+/** A promise that never settles: a call the renderer never answers. */
+const never = new Promise(() => {
+  // Never resolved.
+})
+
+/** The rings check on `drawn` items, recording its selections and when the host's selection is waited for and measured. */
+async function ringsCalls(hostSelected) {
   const {driver} = fakeDriver(['diff'], {drawn: ['a', 'b']})
   const calls = []
   const measure = driver.measure
   driver.select = id => calls.push(`select ${id}`)
+  driver.sleep = delay
   driver.measure = (call, args) => {
-    if (call === 'hostSelected') calls.push(`hostSelected ${args}`)
+    if (call === 'hostSelected') return hostSelected(args, calls)
     if (call === 'rings' && args.state === 'selected') calls.push(`rings ${args.id}`)
     return measure.call(driver, call, args)
   }
-  await runChecks(driver, subject, {checks: ['rings']})
+  const [result] = await runChecks(driver, subject, {checks: ['rings']})
+  return {result, calls: calls.filter(call => call !== 'select null')}
+}
+
+test('rings measures a selection only once the host has sent it and the renderer has drawn it', async () => {
   // The selection reaches the renderer on its own channel, after the probe's frames when the machine is busy: measured
   // before it arrives, the item shows no ring yet, or the SDK's pulse (a drop shadow) only starts once it is measured.
-  const selected = calls.filter(call => !call.startsWith('select null'))
-  assert.deepEqual(selected.slice(0, 6), ['select a', 'hostSelected a', 'rings a', 'select b', 'hostSelected b', 'rings b'])
+  const {calls} = await ringsCalls(async (id, recorded) => {
+    await delay(5)
+    recorded.push(`drawn ${id}`)
+  })
+  assert.deepEqual(calls.slice(0, 6), ['select a', 'drawn a', 'rings a', 'select b', 'drawn b', 'rings b'])
+})
+
+test('rings measures a selection the renderer never draws once it has waited long enough, and fails it', async () => {
+  // A renderer that says what it shows selected but never draws the host's selection: the wait gives up, and the
+  // missing ring is the check's to report, not a probe call left unanswered.
+  const {result, calls} = await ringsCalls(() => never)
+  assert.deepEqual(calls.slice(0, 4), ['select a', 'rings a', 'select b', 'rings b'])
+  assert.notEqual(result.status, 'inconclusive')
 })

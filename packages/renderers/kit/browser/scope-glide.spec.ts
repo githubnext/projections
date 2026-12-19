@@ -51,6 +51,17 @@ async function playing(page: Page, id: string): Promise<number> {
 
 test.beforeEach(async ({page}) => {
   await page.setContent(await glidePage())
+  // Painted, as a page is before the person switches its scope.
+  await page.evaluate(
+    () =>
+      new Promise<void>(resolve => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve()
+          })
+        })
+      }),
+  )
 })
 
 test('the glide waits for a part that starts drawing the new scope as another finishes', async ({page}) => {
@@ -84,4 +95,14 @@ test("the glide leaves a drawing's own move playing", async ({page}) => {
   await page.evaluate(() => globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}}))
   expect(await playing(page, 'block'), 'the page glides').toBe(1)
   expect(await playing(page, 'own'), 'the drawing moves its own view').toBe(1)
+})
+
+test('a scope that arrives before the page is first painted lands at once', async ({page}) => {
+  // In one task, as a host replays its scope just after its first message: mounted, then switched, nothing painted.
+  await page.evaluate(() => {
+    globalThis.scopeGlide.remount({scoped: false, reducedMotion: false, pending: {a: false, b: false}})
+    globalThis.scopeGlide.send({type: 'filter', query: '', changesOnly: true, ids: null, scope: null})
+    globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}})
+  })
+  expect(await playing(page, 'block'), 'lands at once').toBe(0)
 })

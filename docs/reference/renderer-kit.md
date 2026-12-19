@@ -9129,7 +9129,8 @@ The frame to draw of a picture the renderer lays out itself: `frame`, or, after 
 opened), a frame `morph` draws between the one drawn last, mid-change included, and `frame`, every frame on the view
 change clock (`viewChangeMix`), as long as `travel` says the change needs (`viewChangeDuration`). Each step is drawn
 in its own animation frame, and a slow frame advances the change by at most its `viewMorphLeastFrames`th, so it
-still moves over several painted frames. A new `document`, and every change under reduced motion, draws `frame` at
+still moves over several painted frames. A new `document`, a change before the page is first painted (a host's scope
+replayed just after its first message), and every change under reduced motion, draws `frame` at
 once; so does a change of `frame` alone (scrubbing, a resize), which moves on to it while a change is under way.
 `moving` is true while a change is under way. Mark the picture's root with the SDK's `ownViewChange`, so the page's
 own glide leaves what is inside it alone.

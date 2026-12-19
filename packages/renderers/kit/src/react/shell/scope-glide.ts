@@ -3,6 +3,7 @@
 import {createContext, use, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, type RefObject} from 'react'
 import type {RendererClient} from '@githubnext/projections-renderer-sdk/client'
 import {captureGlide, playGlide, stopGlide, type GlideCapture} from '../scope-glide.js'
+import {usePainted} from '../painted.js'
 
 /** Takes whether a part of the picture is still drawing the new scope (`useScopeLanding`). */
 export type ScopeLandingReporter = (part: string, pending: boolean) => void
@@ -30,6 +31,8 @@ export function useScopeGlide(
   const captured = useRef<GlideCapture>(undefined)
   const waiting = useRef<GlideCapture>(undefined)
   const pending = useRef(new Set<string>())
+  // A scope that arrives before the page is first painted (replayed after the host's first message) lands at once.
+  const painted = usePainted()
   useLayoutEffect(() => {
     motion.current = !reducedMotion
     if (!reducedMotion) return
@@ -41,10 +44,12 @@ export function useScopeGlide(
   useEffect(
     () =>
       client?.subscribe(message => {
-        if (message.type !== 'filter' || message.changesOnly === shown.current || !motion.current || !root.current) return
+        if (message.type !== 'filter' || message.changesOnly === shown.current || !motion.current || !painted.current || !root.current) {
+          return
+        }
         captured.current = captureGlide(root.current)
       }),
-    [client, root],
+    [client, root, painted],
   )
   const play = useCallback(() => {
     const capture = waiting.current

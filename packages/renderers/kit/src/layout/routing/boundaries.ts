@@ -15,6 +15,7 @@ import {
   entryInset,
   routeBoundarySampleSpacing,
 } from '../../edge-arrows/constants.js'
+import {crossesSquare} from './square-crossings.js'
 import {hubPortSpacing, positionTolerance} from '../../constants.js'
 import type {LayoutEdge, LayoutNode} from '../model.js'
 import {routingWork} from '../routing-work.js'
@@ -26,8 +27,8 @@ export type RouteBoundaries = ReadonlyMap<string, ArrowBoundary>
 /**
  * Each boundary of a layout (`groups`, by ID, centred at `points` and sized by `sizes`) as routes see it: its outline,
  * and its heading's box where `GroupNode` draws it, set in `boundaryHeadingInset` from its left, `boundaryHeadingTop`
- * down from its top, as wide as its node's `heading` and never wider than the outline holds. A boundary whose node
- * gives no heading width has none: routes keep only to its outline.
+ * down from its top, as wide as its node's `heading` (whole: `GroupNode` draws a heading whole, past the outline if it
+ * is wider). A boundary whose node gives no heading width has none: routes keep only to its outline.
  */
 export function layoutBoundaries(
   groups: ReadonlyMap<string, readonly string[]>,
@@ -44,7 +45,7 @@ export function layoutBoundaries(
     const x = point.x - size.width / 2,
       y = point.y - size.height / 2
     const heading = byId.get(id)?.heading
-    const width = heading === undefined ? undefined : Math.max(0, Math.min(size.width - 2 * boundaryHeadingInset, heading))
+    const width = heading === undefined ? undefined : Math.max(0, heading)
     result.set(id, {
       x,
       y,
@@ -70,9 +71,13 @@ export function ownBoundaries(boundaries: RouteBoundaries, ends: readonly ArrowB
   return own
 }
 
-/** Whether a route keeps to the boundaries (see `respectsBoundaries`), its own being `own`. */
+/**
+ * Whether a route keeps to the boundaries (see `respectsBoundaries`), its own being `own`, and crosses each outline
+ * square to it (`crossesSquare`).
+ */
 export function keepsTo(route: Spline, boundaries: readonly ArrowBoundary[], own: ReadonlySet<ArrowBoundary>): boolean {
-  return respectsBoundaries(sampleSpline(route, routeBoundarySampleSpacing), boundaries, own)
+  const samples = sampleSpline(route, routeBoundarySampleSpacing)
+  return respectsBoundaries(samples, boundaries, own) && boundaries.every(boundary => crossesSquare(samples, boundary))
 }
 
 /**
@@ -237,7 +242,9 @@ export function routeBoundaries(
     for (const edge of input.edges) {
       const ends = [edge.from, edge.to].filter(id => input.boxes.has(id))
       const own = ownBoundaries(byId, ends.map(cornerBox), [edge.from, edge.to])
-      for (const key of input.parts.get(edge.id) ?? []) owns.set(key, own)
+      // A stretch shared by several relationships (through a shared-prerequisite junction) is each one's: it may run
+      // inside any boundary that holds one of their ends.
+      for (const key of input.parts.get(edge.id) ?? []) owns.set(key, new Set([...(owns.get(key) ?? []), ...own]))
     }
   }
   const none: ReadonlySet<ArrowBoundary> = new Set()

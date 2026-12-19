@@ -47,7 +47,7 @@ import {
   straightSegments,
 } from './quality.mjs'
 import {cardWidths, compare, sizedNodes} from './engine.mjs'
-import {keepsTo, layoutBoundaries, ownBoundaries} from '../dist/layout/routing/boundaries.js'
+import {keepsTo, layoutBoundaries, ownBoundaries, routeBoundaries} from '../dist/layout/routing/boundaries.js'
 
 const fixture = async name => JSON.parse(await readFile(new URL(`../../graph/fixtures/${name}.json`, import.meta.url), 'utf8'))
 const infrastructure = {compound: ['module', 'resource-group', 'resource']}
@@ -1101,4 +1101,51 @@ test("routes enter a card beside its boundary's heading, never across it", async
   )
   own.add(boundaries.get('module.network'))
   assert.ok(keepsTo(route, [...boundaries.values()], own), 'crosses the heading')
+})
+
+test('a route keeps to a boundary only crossing its outline square, and a heading is as wide as it is drawn', () => {
+  const groups = new Map([['zone', ['inner']]])
+  const points = new Map([['zone', {x: 100, y: 100}]])
+  const sizes = new Map([['zone', {width: 120, height: 120}]])
+  // A heading wider than the outline is drawn whole, past it: routes keep off all of it.
+  const zone = layoutBoundaries(groups, points, sizes, [{id: 'zone', heading: 200}]).get('zone')
+  assert.equal(zone.heading.width, 200)
+  const own = new Set([zone])
+  // Into its own boundary through the bottom, straight up: square.
+  assert.ok(keepsTo(lineSpline({x: 100, y: 200}, {x: 100, y: 120}), [zone], own))
+  // The same, slanting through the outline: not square.
+  assert.ok(!keepsTo(lineSpline({x: 60, y: 200}, {x: 100, y: 120}), [zone], own))
+})
+
+test('a stretch several relationships share through a junction may run inside the boundaries of each', () => {
+  const box = (x, y) => ({x, y, width: 40, height: 40})
+  const boundaries = new Map([
+    ['left', {x: 0, y: 0, width: 100, height: 100}],
+    ['right', {x: 200, y: 0, width: 100, height: 100}],
+  ])
+  const input = {
+    boundaries,
+    edges: [
+      {id: 'a', from: 'p', to: 'q'},
+      {id: 'b', from: 'p', to: 'r'},
+    ],
+    parts: new Map([
+      ['a', ['shared', 'a2']],
+      ['b', ['shared', 'b2']],
+    ]),
+    boxes: new Map([
+      ['q', box(30, 30)],
+      ['r', box(230, 30)],
+    ]),
+  }
+  const corner = id => input.boxes.get(id)
+  const {ownOf} = routeBoundaries(input, corner, {x: 0, y: 1}, [])
+  assert.deepEqual(
+    [...ownOf({key: 'shared'})].map(boundary => boundary.x).toSorted((x, y) => x - y),
+    [0, 200],
+  )
+  assert.deepEqual(
+    [...ownOf({key: 'a2'})].map(boundary => boundary.x),
+    [0],
+  )
 })

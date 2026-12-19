@@ -55,3 +55,8 @@ export const boundaryHeadingHeight = 22
 export const entryInset = 8
 /** How far apart a layout's route is sampled when it is tested against the boundaries, in layout units. */
 export const routeBoundarySampleSpacing = 3
+/**
+ * How far a layout's route may move along an outline's side for each unit it moves across it while it crosses the
+ * outline (a tangent within about six degrees of square), between two samples: square to it, as a straight run is.
+ */
+export const squareCrossingSlope = 0.1

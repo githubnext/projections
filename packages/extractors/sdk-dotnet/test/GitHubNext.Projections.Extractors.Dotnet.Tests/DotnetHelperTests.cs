@@ -566,6 +566,20 @@ public sealed class DotnetHelperTests
     }
 
     [Fact]
+    public void AnErrorWithAnApplicationsOwnCodeIsAnError()
+    {
+        var error = new ToolFailedException(
+            "dotnet",
+            1,
+            Encoding.UTF8.GetBytes(
+                "/r/App.csproj : error MissingVersion: Example has no version. [/r/App.csproj]\n"
+                + "/r/App.csproj : error ERR_CONFIG: The configuration is broken. [/r/App.csproj]\n"),
+            ReadOnlyMemory<byte>.Empty);
+
+        Assert.Equal(["MissingVersion: Example has no version.", "ERR_CONFIG: The configuration is broken."], BuildFailure.ReportedErrors(error));
+    }
+
+    [Fact]
     public void AWarningThatSaysErrorIsNoError()
     {
         static Exception Failed(string stdout) => new ToolFailedException("dotnet", 1, Encoding.UTF8.GetBytes(stdout), ReadOnlyMemory<byte>.Empty);

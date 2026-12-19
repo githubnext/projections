@@ -234,7 +234,8 @@ internal static class DotnetOutput
 
     /// <summary>
     /// Where <paramref name="word" /> marks a diagnostic in <paramref name="line" />: at its start or after a <c>:</c>,
-    /// then an optional code (<c>CS0103</c>, <c>NU1301</c>, <c>MSB4018</c>) and a <c>:</c>.
+    /// then an optional code (<c>CS0103</c>, <c>NU1301</c>, <c>MSB4018</c>, or an application's own, such as
+    /// <c>MissingVersion</c> or <c>ERR_CONFIG</c>: a capital, then letters, digits and underscores) and a <c>:</c>.
     /// </summary>
     internal static int? Marker(string line, string word)
     {
@@ -257,13 +258,13 @@ internal static class DotnetOutput
 
             var rest = line.AsSpan(from).TrimStart();
             var length = 0;
-            while (length < rest.Length && char.IsAsciiLetterOrDigit(rest[length]))
+            while (length < rest.Length && (char.IsAsciiLetterOrDigit(rest[length]) || rest[length] == '_'))
             {
                 length++;
             }
 
             var code = rest[..length];
-            var coded = code.IsEmpty || (char.IsAsciiLetterUpper(code[0]) && char.IsAsciiDigit(code[^1]));
+            var coded = code.IsEmpty || char.IsAsciiLetterUpper(code[0]);
             if (coded && rest[length..].TrimStart() is [':', ..])
             {
                 return at;

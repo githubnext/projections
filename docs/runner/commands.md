@@ -175,8 +175,8 @@ projections validate /tmp/services.extraction.json
   runs any comparator tests beside a custom comparator file
   (`comparator.test.yaml`, with `--update` to rewrite snapshots and `--coverage`
   to report exercised functions, expressions, and branches—see
-  [Comparator tests](stdio-backend.md#comparator-tests)), checks that a custom
-  renderer's bundle is built and newer than its sources, and runs the standard
+  [Comparator tests](stdio-backend.md#comparator-tests)), checks a custom
+  renderer's output is current (`--trust` builds it), and runs the standard
   renderer checks in a headless browser against the working tree, the comparison
   (formatted per the definition's `presentation`), and a custom renderer
   package's `scenarios.json`. Each check reports `pass`, `fail`, `warn`, or
@@ -193,7 +193,7 @@ projections validate /tmp/services.extraction.json
   missing tools), the active workspace strategy and why it was chosen, each
   extractor's program and files, variables that locate its toolchain (such as
   `RUSTUP_HOME` or `JAVA_HOME`) that are set in your shell but not granted in
-  `execution.environment`, custom renderer bundles (and running dev servers),
+  `execution.environment`, custom renderers (and running dev servers),
   comparator files, tracked paths this platform can't write to disk (naming each
   one; see [Execution](execution.md)), the agent skill, and an available browser
   for images and checks, what `explore` says an adopted proposal still needs,

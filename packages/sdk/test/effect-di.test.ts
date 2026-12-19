@@ -8,15 +8,13 @@ import test from 'node:test'
 import {fileURLToPath} from 'node:url'
 import {compose} from '@githubnext/projections-sdk/extractor/testing'
 import {
+  type Analysis,
   analyze,
   defaults,
-  STAGE_LAYERS,
-  STAGE_PROVISIONS,
-  STAGE_SERVICES,
-  run,
-  type Analysis,
+  EFFECT_DI,
   type ExtractorContext,
   type Pipeline,
+  run,
 } from '@githubnext/projections-sdk/extractors/effect-di'
 import {stores, withStores} from './effect-di/stores.ts'
 
@@ -76,10 +74,10 @@ test('the shop convention adds its stores and keeps every item of the built-in',
 test('the default composition names its stages, and extensions keep to their own namespaces', async () => {
   assert.deepEqual(
     defaults().stages.map(stage => stage.name),
-    [STAGE_SERVICES, STAGE_PROVISIONS, STAGE_LAYERS],
+    [EFFECT_DI.SERVICES, EFFECT_DI.PROVISIONS, EFFECT_DI.LAYERS],
   )
-  const claims = defaults().after(STAGE_SERVICES, {
-    name: 'claims',
+  const claims = defaults().after(EFFECT_DI.SERVICES, {
+    name: 'shop/claims',
     run(context) {
       context.graph.draw({id: 'service:shop%2FOrders', kind: 'service', label: 'Orders'})
     },
@@ -89,7 +87,7 @@ test('the default composition names its stages, and extensions keep to their own
     assert.match(error.cause.message, /reserved/u)
     return true
   })
-  assert.throws(() => withStores({}).after(STAGE_LAYERS, stores), /the pipeline has two stages named/u)
+  assert.throws(() => withStores({}).after(EFFECT_DI.LAYERS, stores), /the pipeline has two stages named/u)
 })
 
 // The runner's preload for an extractor it runs with `node`, which maps `@githubnext/projections-sdk/extractor` to its own.
@@ -116,9 +114,9 @@ const entityIds = (output: object): unknown[] =>
 
 test("main runs the extension as a custom extractor, sharing the runner's extractor module", () => {
   const {status, stderr, output} = runExtractor(`import {warn} from '@githubnext/projections-sdk/extractor'
-import {main, STAGE_SERVICES} from '@githubnext/projections-sdk/extractors/effect-di'
+import {EFFECT_DI, main} from '@githubnext/projections-sdk/extractors/effect-di'
 import {withStores} from ${storesModule}
-await main(options => withStores(options).after(STAGE_SERVICES, {name: 'noted', run: () => warn('noted by the shop')}))`)
+await main(options => withStores(options).after(EFFECT_DI.SERVICES, {name: 'noted', run: () => warn('noted by the shop')}))`)
   assert.equal(status, 0, stderr)
   assert.ok('schema' in output && output.schema === 'architecture/v0')
   assert.ok(entityIds(output).includes('store:stores'))
@@ -158,8 +156,8 @@ await main()`,
 
 test('main preserves a throwing stage diagnostic and its stage name', () => {
   const {status, stderr, output} =
-    runExtractor(`import {main, defaults, ExtractorFailure, STAGE_SERVICES} from '@githubnext/projections-sdk/extractors/effect-di'
-await main(options => defaults(options).after(STAGE_SERVICES, {
+    runExtractor(`import {defaults, EFFECT_DI, ExtractorFailure, main} from '@githubnext/projections-sdk/extractors/effect-di'
+await main(options => defaults(options).after(EFFECT_DI.SERVICES, {
   name: 'house-rules',
   run() {
     throw new ExtractorFailure('A service needs an owner', {message: 'Missing owner', path: 'shop.ts', line: 1}, 'Add an owner to the service')
@@ -179,8 +177,8 @@ await main(options => defaults(options).after(STAGE_SERVICES, {
 
 test('main flushes a complete long explanation to piped stderr before failing', () => {
   const {status, stderr} =
-    runExtractor(`import {main, defaults, ExtractorFailure, STAGE_SERVICES} from '@githubnext/projections-sdk/extractors/effect-di'
-await main(options => defaults(options).after(STAGE_SERVICES, {
+    runExtractor(`import {defaults, EFFECT_DI, ExtractorFailure, main} from '@githubnext/projections-sdk/extractors/effect-di'
+await main(options => defaults(options).after(EFFECT_DI.SERVICES, {
   name: 'house-rules',
   run() {
     throw new ExtractorFailure('A service needs an owner', undefined, 'Add an owner to the service\\n'.repeat(8192))
@@ -256,8 +254,8 @@ module.exports = {
     const analysis = await analyze(item, {tsconfig: `${name}/tsconfig.${name}.json`})
     const extraction = await run(
       analysis,
-      defaults().after(STAGE_SERVICES, {
-        name: 'compiler',
+      defaults().after(EFFECT_DI.SERVICES, {
+        name: 'shop/compiler',
         run(context) {
           context.graph.draw({id: `compiler:${name}`, kind: 'compiler', label: context.analysis.compiler.version})
         },

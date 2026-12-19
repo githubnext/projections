@@ -3,6 +3,8 @@ import test from 'node:test'
 import {
   browserDiagnosis,
   kernelDeaths,
+  largestProcesses,
+  macMemory,
   lowestMemory,
   memorySamples,
   webkitTerminations,
@@ -86,4 +88,32 @@ test('browserDiagnosis says when nothing died, and lists only so many lines of e
   })
   const many = browserDiagnosis({kernel: [oom, segfault, trap].join('\n'), journal: '', memory: ''}, 1)
   assert.deepEqual(many.lines.slice(0, 3), ['The kernel killed or stopped processes:', `  ${oom}`, '  … and 2 more (in the artifact)'])
+})
+
+test("macMemory reads macOS's vm_stat: free, inactive and speculative pages are available", () => {
+  const vmStat = [
+    'Mach Virtual Memory Statistics: (page size of 16384 bytes)',
+    'Pages free:                                    83701.',
+    'Pages active:                                1714447.',
+    'Pages inactive:                              1711528.',
+    'Pages speculative:                               982.',
+    'Pages wired down:                             368508.',
+    '"Translation faults":                    11531099502.',
+  ].join('\n')
+  // (83701 + 1711528 + 982) pages of 16 KiB.
+  assert.deepEqual(macMemory(vmStat, 7 * 1024 ** 3), {availableMb: 28066, totalMb: 7168})
+  assert.deepEqual(macMemory('', 1024 ** 3), {availableMb: 0, totalMb: 1024})
+})
+
+test('largestProcesses reads ps -axo pid=,rss=,comm=, largest first, by name', () => {
+  const ps = [
+    '    1  28672 /sbin/launchd',
+    '  342  96496 /usr/libexec/logd',
+    ' 9001 2097152 /Applications/Playwright/WebKit.app/Contents/MacOS/WebKitWebProcess',
+    'garbage',
+  ]
+  assert.deepEqual(largestProcesses(ps.join('\n'), 2), [
+    {pid: 9001, name: 'WebKitWebProcess', rssMb: 2048},
+    {pid: 342, name: 'logd', rssMb: 94},
+  ])
 })

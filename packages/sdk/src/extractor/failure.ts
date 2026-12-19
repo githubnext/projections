@@ -4,7 +4,7 @@ import {heldTool, toolFailure} from './child-process.ts'
 import {MAX_FAILURE_CAUSES, MAX_SUMMARY_CHARS, WHITE_SPACE} from './constants.ts'
 import {errorMessage, isError} from './errors.ts'
 import {say} from './messages.ts'
-import {isStageFailure} from './stage-failure.ts'
+import {stageWords} from './stage-failure.ts'
 
 /**
  * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
@@ -63,7 +63,7 @@ function ownWords(message: string, cause: unknown): string {
  * as the Rust SDK joins an error's chain, cut as `bounded` cuts it; the shared words when they say nothing. A message
  * that repeats its cause's after `: ` says only its own words. An error that holds a failed child process, or may
  * (`heldTool`), says only the SDK's own words, since any other message could repeat what the process was given or
- * wrote: which stage failed (`isStageFailure`), then the process's program and how it ended (`toolFailure`).
+ * wrote: which stage failed (`stageWords`), then the process's program and how it ended (`toolFailure`).
  */
 export function failureSummary(error: unknown): string {
   const held = heldTool(error)
@@ -83,7 +83,7 @@ export function failureSummary(error: unknown): string {
     }
     const cause = causeOf(at)
     if (!guarded) add(ownWords(messageOf(at).trim(), cause))
-    else if (isStageFailure(at)) add(messageOf(at).trim())
+    else add(stageWords(at) ?? '')
     at = cause
   }
   if (!named && held.tool !== undefined) add(toolFailure(held.tool) ?? '')

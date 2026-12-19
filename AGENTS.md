@@ -7,10 +7,21 @@ This repository must build and run from a fresh clone, without credentials,
 private repositories or files outside it; `npm run check:boundaries` enforces
 it.
 
+## Decisions
+
+Settled decisions, invariants and principles are records in
+[`.decisions/`](.decisions/README.md). Before feature work or a bug fix, run
+`tools decisions --changed` (and `tools decisions <topic>` for the area), and
+follow what it returns. When a decision changes, add a record that supersedes it
+in the same pull request. A design proposal cites the records it touches and
+never reopens one silently ([proposals](docs/design/proposals/README.md)).
+
 ## Invariants
 
-All of them are in [CONTRIBUTING.md](CONTRIBUTING.md#invariants), and
-`tools context` prints them. This one shapes every CI design, so it's here too:
+Each is a decision record, listed in
+[CONTRIBUTING.md](CONTRIBUTING.md#invariants), and `tools context` prints them.
+This one ([0003](.decisions/0003-ci-job-projects-own-commit.md)) shapes every CI
+design, so it's here too:
 
 **A CI job projects only the commit it checked out.**
 
@@ -52,8 +63,7 @@ that runs the same commands from anywhere, using the checkout you are in.
   root README prose. That must be human authored. If root README changes are
   needed, ask the human user to provide verbatim content or edit the file.
 - Start every session with `tools context`: purpose, areas, toolchains, git
-  state, changed packages and the invariants (kept in
-  CONTRIBUTING.md#invariants).
+  state, changed packages and the invariants (kept in `.decisions/`).
 - Find your way with `tools map`, `tools explain <path>` and
   `tools docs search <words>`.
 - Everything that ships, or that something shipped depends on, lives in
@@ -120,6 +130,8 @@ that runs the same commands from anywhere, using the checkout you are in.
   [linting](docs/maintainers/linting.md#rules-of-our-own)).
 - Browser suites run only as `tools test <workspace> --browser <project>`: one
   project at a time, never in parallel.
+- Format with `npm run format` (oxfmt), never `npx prettier`, which applies its
+  own defaults and rewrites whole files.
 - Never edit generated files by hand: `tools explain` says whether a file is
   generated, `tools generated` lists them and `tools fix` regenerates them.
 - Renderer changes keep the standing design rules in the projections skill

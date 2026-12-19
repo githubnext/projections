@@ -8,19 +8,22 @@ import {
   type Registration,
   type Relationship,
 } from '@githubnext/projections-typescript-support/nestjs'
-import {Context, Pipeline, type Stage, type Relationship as GraphRelationship} from '../../extractor/pipeline.ts'
+import {Context, Pipeline, type Stage, type Relationship as GraphRelationship, stageNames} from '../../extractor/pipeline.ts'
 import {nestOptions, withAnalysis, type Analysis, type Options} from './analysis.ts'
 import {dependencyOf, drawModule, register, RESERVED, type NestContext} from './registry.ts'
 
 /** A named step of nestjs-di's composition. */
 export type NestStage = Stage<Analysis>
 
-/** Draws each module the extraction keeps, and its declared imports of the others. */
-export const STAGE_MODULES = 'modules'
-/** Draws each kept registration: its service, the registration and its implementation. */
-export const STAGE_REGISTRATIONS = 'registrations'
-/** Draws the injections between kept registrations: what each implementation depends on, and what each alias aliases. */
-export const STAGE_DEPENDENCIES = 'dependencies'
+/** nestjs-di's stage names, each `nestjs-di/` and the stage's own name. */
+export const NESTJS_DI = stageNames('nestjs-di', {
+  /** Draws each module the extraction keeps, and its declared imports of the others. */
+  MODULES: 'modules',
+  /** Draws each kept registration: its service, the registration and its implementation. */
+  REGISTRATIONS: 'registrations',
+  /** Draws the injections between kept registrations: what each implementation depends on, and what each alias aliases. */
+  DEPENDENCIES: 'dependencies',
+})
 
 /** The extraction's schema. */
 export const SCHEMA = 'architecture/v0'
@@ -28,14 +31,14 @@ export const SCHEMA = 'architecture/v0'
 export const VOCABULARY = 'dependency-injection/v0'
 
 const modules: NestStage = {
-  name: STAGE_MODULES,
+  name: NESTJS_DI.MODULES,
   run(context: NestContext) {
     for (const module of context.analysis.modules) if (context.analysis.kept.modules.has(module)) drawModule(context, module)
   },
 }
 
 const registrations: NestStage = {
-  name: STAGE_REGISTRATIONS,
+  name: NESTJS_DI.REGISTRATIONS,
   run(context: NestContext) {
     for (const registration of drawnRegistrations(context.analysis)) register(context, registration)
   },
@@ -52,7 +55,7 @@ function drawnRegistrations(analysis: Analysis): Iterable<Registration> {
 }
 
 const dependencies: NestStage = {
-  name: STAGE_DEPENDENCIES,
+  name: NESTJS_DI.DEPENDENCIES,
   run(context: NestContext) {
     for (const relationship of drawnDependencies(context.analysis)) context.graph.connect(relationship)
   },

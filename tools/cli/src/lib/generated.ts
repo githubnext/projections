@@ -289,6 +289,24 @@ export const generators: Generator[] = [
     fix: true,
   },
   {
+    name: 'decisions-invariants',
+    description:
+      'The invariants list in .decisions/README.md (its generated region), from the kind: invariant decision records beside it; the rest of the file is written by hand',
+    outputs: ['.decisions/README.md'],
+    inputs: [
+      '.decisions/*.md',
+      'tools/cli/src/lib/decision-body.ts',
+      'tools/cli/src/lib/decision-format.ts',
+      'tools/cli/src/lib/decision-records.ts',
+      'tools/cli/src/lib/decisions.ts',
+      'tools/scripts/decisions.mjs',
+    ],
+    generate: [node('tools/scripts/decisions.mjs')],
+    check: {mode: 'script', commands: [node('tools/scripts/decisions.mjs', '--check')]},
+    needs: [],
+    fix: true,
+  },
+  {
     name: 'ci-table',
     description: "docs/maintainers/ci-plan.md: what CI runs for each case of the CI planner's table, by the rules",
     outputs: ['docs/maintainers/ci-plan.md'],

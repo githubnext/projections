@@ -161,6 +161,23 @@ function anchorName(anchor, {glob = false} = {}) {
   }
   return name
 }
+/**
+ * Fails when the anchor `name` of the project `project` is outside `scope`, when one is declared: an error, not
+ * absence, since the revision's files there aren't listed. A pattern (`glob`) with a wildcard is matched within the
+ * listed scope instead: the runner expands the scope's own globs against each revision, so one whose files the revision
+ * lacks is no longer named, and the scope can't tell such a pattern from one outside it.
+ */
+function requireInScope(name, project, scope, {glob = false} = {}) {
+  if (!name || !scope || (glob && /[*?]/u.test(name))) return
+  const repositoryPath = project ? `${project}/${name}` : name
+  if (!scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`)))
+    throw new RangeError(
+      say('anchorOutsideScope', {
+        anchor: quoted(repositoryPath),
+        scope: scope.join(', '),
+      }),
+    )
+}
 /** Records that the anchor `name` of the subject exists, or doesn't. */
 function recordAnchor(name, exists) {
   const subject = currentSubject()
@@ -334,16 +351,20 @@ function heldTool(error) {
   }
 }
 // src/extractor/stage-failure.ts
-/** The errors a pipeline raised for a stage that failed. */
-const raised = /* @__PURE__ */ new WeakSet()
+/** The errors a pipeline raised for a stage that failed, each with the words it raised it with. */
+const raised = /* @__PURE__ */ new WeakMap()
 /** The error a pipeline raises when the stage `name` fails with `cause`. */
 function stageFailure(name, cause) {
-  const failure = new Error(`Stage ${JSON.stringify(name)} failed`, {cause})
-  raised.add(failure)
+  const words = `Stage ${JSON.stringify(name)} failed`
+  const failure = new Error(words, {cause})
+  raised.set(failure, words)
   return failure
 }
-/** Whether `value` is an error a pipeline raised for a stage that failed. */
-const isStageFailure = value => typeof value === 'object' && value !== null && raised.has(value)
+/**
+ * The words a pipeline raised `value` with, for a stage that failed, whatever its `message` says since: undefined for
+ * any other value.
+ */
+const stageWords = value => (typeof value === 'object' && value !== null ? raised.get(value) : void 0)
 // src/extractor/failure.ts
 /**
  * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
@@ -394,7 +415,7 @@ function ownWords(message, cause) {
  * as the Rust SDK joins an error's chain, cut as `bounded` cuts it; the shared words when they say nothing. A message
  * that repeats its cause's after `: ` says only its own words. An error that holds a failed child process, or may
  * (`heldTool`), says only the SDK's own words, since any other message could repeat what the process was given or
- * wrote: which stage failed (`isStageFailure`), then the process's program and how it ended (`toolFailure`).
+ * wrote: which stage failed (`stageWords`), then the process's program and how it ended (`toolFailure`).
  */
 function failureSummary(error) {
   const held = heldTool(error)
@@ -414,7 +435,7 @@ function failureSummary(error) {
     }
     const cause = causeOf(at)
     if (!guarded) add(ownWords(messageOf(at).trim(), cause))
-    else if (isStageFailure(at)) add(messageOf(at).trim())
+    else add(stageWords(at) ?? '')
     at = cause
   }
   if (!named && held.tool !== void 0) add(toolFailure(held.tool) ?? '')
@@ -726,7 +747,14 @@ function sortedItems(entities, relationships) {
  * exists, which fails if there are items, else `present`.
  */
 function extraction(fields = {}) {
-  const {schema = DEFAULT_SCHEMA, entities = [], relationships = [], ...optional} = fields
+  const {protocolVersion = 0, schema = DEFAULT_SCHEMA, entities = [], relationships = [], ...optional} = fields
+  if (protocolVersion !== 0)
+    throw new TypeError(
+      say('extractionUnknownField', {
+        field: quoted('protocolVersion'),
+        fields: [...optionalFields].join(', '),
+      }),
+    )
   if (typeof schema !== 'string' || !schema.includes('/'))
     throw new RangeError(
       say('schemaNotDomain', {
@@ -753,7 +781,8 @@ function extraction(fields = {}) {
 }
 let written = false
 /**
- * Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON, with the warnings `warn()` reported
+ * Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON (so an extraction `extraction()` built
+ * is written as it is), with the warnings `warn()` reported
  * beside it. Call it once, with everything. A value
  * JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
  */
@@ -2196,15 +2225,7 @@ var Request = class {
    */
   subjectExists(path) {
     const name = anchorName(path)
-    const scope = this.repository.scope
-    const repositoryPath = this.project ? `${this.project}/${name}` : name
-    if (name && scope && !scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`)))
-      throw new RangeError(
-        say('anchorOutsideScope', {
-          anchor: quoted(repositoryPath),
-          scope: scope.join(', '),
-        }),
-      )
+    requireInScope(name, this.project, this.repository.scope)
     const files = this.#listing()
     const exists = !name || files.some(file => file === name || file.startsWith(`${name}/`))
     recordAnchor(name, exists)
@@ -2212,10 +2233,13 @@ var Request = class {
   }
   /**
    * `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
-   * character) matches one of the project's `files()`. One that matches none is recorded as a missing input.
+   * character) matches one of the project's `files()`. One that matches none is recorded as a missing input. Like a
+   * path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched
+   * within the scope.
    */
   subjectMatches(pattern) {
     const name = anchorName(pattern, {glob: true})
+    requireInScope(name, this.project, this.repository.scope, {glob: true})
     const files = this.#listing()
     const expression = globExpression(name)
     const matches = files.some(file => expression.test(file))
@@ -2339,12 +2363,29 @@ function compareText(left, right) {
   if (left > right) return 1
   return 0
 }
-// src/extractor/pipeline.ts
-/** An extension's prefix; built-ins reserve their own prefixes. */
+// src/extractor/names.ts
+/** A namespace or a stage's own name: lowercase words joined by hyphens, starting with a letter (`soft-delete`). */
+const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u
+/**
+ * An extractor's stage names, to export as constants: each of `keys` under `namespace`, so
+ * `stageNames('prisma', {TABLES: 'tables'})` is `{TABLES: 'prisma/tables'}`, typed as written. Fails on a namespace or
+ * key that isn't lowercase words joined by hyphens.
+ */
+function stageNames(namespace, keys) {
+  if (!NAME.test(namespace)) throw new RangeError(`Invalid stage namespace ${JSON.stringify(namespace)}`)
+  const names = Object.fromEntries(
+    Object.entries(keys).map(([constant, key]) => {
+      if (!NAME.test(key)) throw new RangeError(`Invalid stage name ${JSON.stringify(key)} for ${constant}`)
+      return [constant, `${namespace}/${key}`]
+    }),
+  )
+  return Object.freeze(names)
+}
+/** An extractor's prefix for the IDs it adds; built-ins reserve their own prefixes. */
 var Namespace = class {
   name
   constructor(name, reserved) {
-    if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(name)) throw new RangeError(`Invalid namespace ${JSON.stringify(name)}`)
+    if (!NAME.test(name)) throw new RangeError(`Invalid namespace ${JSON.stringify(name)}`)
     if (reserved.includes(name)) throw new RangeError(`Namespace ${JSON.stringify(name)} is reserved by the built-in`)
     this.name = name
   }
@@ -2353,6 +2394,7 @@ var Namespace = class {
     return `${this.name}:${key}`
   }
 }
+// src/extractor/pipeline.ts
 /** The same relationship ID convention as the Go pilot. */
 function relationshipId(kind, from, to) {
   return `${kind}:${from}->${to}`
@@ -2508,7 +2550,8 @@ var Pipeline = class Pipeline {
   constructor(stages = []) {
     const names = /* @__PURE__ */ new Set()
     for (const stage of stages) {
-      if (!stage.name) throw new Error('A stage needs a name')
+      const name = stage.name
+      if (typeof name !== 'string' || !name) throw new Error('A stage needs a name')
       if (names.has(stage.name))
         throw new Error(
           say('stageDuplicate', {
@@ -2679,5 +2722,6 @@ export {
   request,
   result,
   sha256,
+  stageNames,
   warn,
 }

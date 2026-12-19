@@ -1914,6 +1914,48 @@ fn a_card_grown_after_its_renderer_painted_shows_the_drawing_at_its_height() {
     );
 }
 
+/// A renderer that opens WebRTC connections, as one sending data out would: through a STUN server on loopback (UDP),
+/// and a TURN server over TCP at an address other than `127.0.0.1`, the one host the browser reaches: IPv6's loopback,
+/// where the machine has it. The CLI's browser sends neither, though no content security policy directive governs
+/// WebRTC.
+#[test]
+fn a_renderer_s_webrtc_reaches_nothing_from_the_cli_s_browser() {
+    if prerequisites("snapshot of a renderer using WebRTC").is_none() {
+        return;
+    }
+    let udp = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let stun = udp.local_addr().unwrap().port();
+    // Loopback only, so the test never listens on the network.
+    let tcp = std::net::TcpListener::bind("[::1]:0");
+    let turn = tcp
+        .as_ref()
+        .ok()
+        .and_then(|tcp| tcp.local_addr().ok())
+        .map(|address| format!("{{urls: 'turn:{address}?transport=tcp', username: 'u', credential: 'p'}}, "));
+    let script = format!(
+        "(() => {{ const connection = new RTCPeerConnection({{iceServers: [{}{{urls: 'stun:127.0.0.1:{stun}'}}]}}); \
+         connection.createDataChannel('out'); connection.createOffer().then(offer => connection.setLocalDescription(offer)); \
+         window.kept = connection }})();",
+        turn.unwrap_or_default()
+    );
+    let (.., notes, status) = slow_graph_comparison(&[&script], &[]);
+    assert!(status.success(), "{notes}");
+    udp.set_nonblocking(true).unwrap();
+    let mut buffer = [0u8; 1500];
+    let received = std::iter::from_fn(|| udp.recv(&mut buffer).ok()).count();
+    assert_eq!(received, 0, "the renderer's STUN requests reached the network: {notes}");
+    match tcp {
+        Ok(tcp) => {
+            tcp.set_nonblocking(true).unwrap();
+            assert!(
+                tcp.accept().is_err(),
+                "the renderer's TURN connection over TCP reached the network: {notes}"
+            );
+        }
+        Err(error) => eprintln!("not checking WebRTC over TCP: no IPv6 loopback to listen on ({error})"),
+    }
+}
+
 /// As above, but the renderer's frame hears of its resizes late (`LATE_RESIZE`), as on a busy machine: it acknowledges a
 /// paint at the frame's first height, and the page grows the frame only then, which the renderer lays out and draws
 /// again seconds later. However often the page is opened again, each opening's renderer painted at the old height

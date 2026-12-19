@@ -58,6 +58,7 @@ export default defineConfig([
       workbench: 'src/workbench.ts',
       schemas: 'src/schemas.ts',
       extractor: 'src/extractor.ts',
+      'extractor-options': 'src/extractor/options.ts',
       'extractor-testing': 'src/extractor/testing.ts',
       'extractors/effect-di': 'src/extractors/effect-di.ts',
       'extractors/nestjs-di': 'src/extractors/nestjs-di.ts',

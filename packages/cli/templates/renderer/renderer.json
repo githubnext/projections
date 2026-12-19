@@ -1,0 +1,9 @@
+{
+  "format": "projections.renderer",
+  "version": 0,
+  "name": "{{name}}",
+  "title": "{{title}}",
+  "handles": [],
+  "comparisonModes": ["diff", "side-by-side", "animated", "swipe"],
+  "build": {"command": ["npm", "run", "build"], "output": "dist"}
+}

@@ -11,6 +11,9 @@ import {helperFiles} from '../../extractors/dotnet-support/scripts/publish.mjs'
 const source = fileURLToPath(new URL('../../../', import.meta.url))
 const windows = process.platform === 'win32'
 const exe = windows ? '.exe' : ''
+/** How many times, and how many milliseconds apart (growing linearly), fs.rm retries a file Windows still holds. */
+const removeRetries = 10
+const removeRetryMs = 200
 const ghExtension = process.argv[2] === '--gh-extension'
 if (process.argv.length > 3 || (process.argv[2] && !ghExtension)) throw new Error('Supported installed-proof option: --gh-extension')
 const license = await readFile(path.join(source, 'LICENSE'), 'utf8')
@@ -371,5 +374,33 @@ try {
     }),
   )
 } finally {
-  await rm(root, {recursive: true, force: true})
+  await removeProof(root)
+}
+
+/**
+ * Removes the proof's directory. On Windows a file can stay locked for a moment after the process that ran it has exited
+ * (Defender's real-time scan or the indexer opening the freshly run projections.exe), and deleting it then fails with
+ * EBUSY or EPERM after every assertion has passed: it failed windows-node so in December 2026. fs.rm retries just those
+ * errors (maxRetries), which deletes this temporary directory again and runs no test twice. If it still can't, a
+ * process may really be running an executable from here, a leak the proof must not hide, so it fails naming them.
+ */
+async function removeProof(directory) {
+  const long = await realpath(directory).catch(() => directory)
+  try {
+    await rm(directory, {recursive: true, force: true, ...(windows ? {maxRetries: removeRetries, retryDelay: removeRetryMs} : {})})
+  } catch (error) {
+    if (!windows) throw error
+    throw new Error(`${error.message}\nProcesses still running an executable from ${long}:\n${runningFrom(long)}`, {cause: error})
+  }
+}
+
+/** The processes running an executable under `directory` (Windows): each one's ID and path, or `(none)`. */
+function runningFrom(directory) {
+  const quoted = `'${directory.replaceAll("'", "''")}'`
+  const script = `Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith(${quoted}, [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { "$($_.Id) $($_.Path)" }`
+  try {
+    return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {encoding: 'utf8'}).trim() || '(none)'
+  } catch (error) {
+    return `(couldn't list them: ${error.message})`
+  }
 }

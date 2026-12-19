@@ -1,42 +1,16 @@
 // The routes a transition holds between its first and last steps: a relationship drawn alike at both ends, between
 // cards that never move, never moves.
-import type {GraphLayout, LayoutBlock, RoutePorts} from '../layout.js'
+import type {GraphLayout, LayoutBlock} from '../layout.js'
 import type {GraphFrame} from '../graph-transition.js'
 import {sampleSpline, type Spline} from '../splines.js'
-import {heldVisible, pixelTolerance} from '../constants.js'
+import {heldVisible} from '../constants.js'
 import {passedThrough} from './held-crossings.js'
 import {linesAlong, routesAlong} from './held-lines.js'
 import {samePoint} from '../tolerance.js'
+import {portsWithinATrack, sameNumber, samePorts, sameRoute, withinATrack} from './route-likeness.js'
 import type {Ends} from './timing.js'
 
 const none: ReadonlySet<string> = new Set()
-
-/** Whether two numbers are the same one: closer than `pixelTolerance`. */
-const sameNumber = (a: number, b: number) => Math.abs(a - b) < pixelTolerance
-
-/** Whether two routes run the same course, point for point. */
-export function sameRoute(a: Spline, b: Spline): boolean {
-  return (
-    a.length === b.length &&
-    a.every((point, index) => {
-      const other = b[index]
-      return other !== undefined && samePoint(point, other)
-    })
-  )
-}
-
-/**
- * Whether two routes leave and enter their cards at the same ports and bend alike (an S's band and track), or neither
- * has ports. A route without a track sits on its band's middle, as one with track 0 does.
- */
-export function samePorts(a: RoutePorts | undefined, b: RoutePorts | undefined): boolean {
-  if (!a || !b) return a === b
-  const sameBend = () => {
-    if (!a.bend || !b.bend) return a.bend === b.bend
-    return sameNumber(a.bend[0], b.bend[0]) && sameNumber(a.bend[1], b.bend[1])
-  }
-  return samePoint(a.from, b.from) && samePoint(a.to, b.to) && sameBend() && sameNumber(a.track ?? 0, b.track ?? 0)
-}
 
 /** The block a card is in, if any. */
 const blockOf = (layout: GraphLayout, id: string) => [...layout.blocks.values()].find(block => block.members.includes(id))
@@ -55,8 +29,8 @@ function sameBlock(a: LayoutBlock, b: LayoutBlock | undefined): boolean {
 
 /**
  * The held union (`held`, between a transition's first layout `before` and its last `after`) with every relationship
- * that both ends draw alike (its route and ports, see `sameRoute` and `samePorts`), between cards in the same place in
- * all three, drawn as they draw it. The union lays out everything the comparison brings at once, so a card's ports and
+ * that both ends draw alike, or alike but for a track (its route and ports, see `withinATrack`), between cards in the
+ * same place in all three, drawn as the first end draws it. The union lays out everything the comparison brings at once, so a card's ports and
  * an S's track spread for relationships that are never there together (one leaving before another arrives): drawn as
  * the union draws it, the relationship would move on the first step and straight back on the last while neither of its
  * cards moved. A route through a shared-prerequisite junction, one from or to a boundary, one from or to a block's card unless the block is the same in all three, one with
@@ -86,7 +60,8 @@ export function heldRoutes(
       will = after.routes.get(key)
     if (!edge || !was || !will || skip.has(key) || held.shared.has(key) || before.shared.has(key) || after.shared.has(key)) return []
     const placed = [edge.from, edge.to].every(id => still(id) && !held.groups.has(id))
-    if (!placed || !sameRoute(was, will) || !samePorts(before.ports.get(key), after.ports.get(key))) return []
+    // Drawn alike at both ends, or but for a track: held on the first end's course, it moves only that track, once.
+    if (!placed || !withinATrack(was, will) || !portsWithinATrack(before.ports.get(key), after.ports.get(key))) return []
     return sameRoute(route, was) && samePorts(held.ports.get(key), before.ports.get(key)) ? [] : [key]
   })
   if (!kept.length) return held

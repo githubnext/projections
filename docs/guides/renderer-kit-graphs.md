@@ -378,10 +378,10 @@ layers, a second quarter circle turns back, and a straight stub enters the
 target perpendicular to its face, finishing with the arrowhead's lead-in
 (`arrowHeadReach`). Straight segments are never diagonal, every join is
 tangent-continuous, and routes have a single inflection without doubling back.
-Every turn uses `routeRadius` (20), with one exception: when the lateral offset
-is smaller than two radii, the straight run disappears and the two arcs meet
-directly at less than 90° as a gentle wave rather than two tight hooks. (`sTurn`
-computes this geometry without rendering it.)
+Every route is built by `orthogonalSpline`: horizontal and vertical runs joined
+by quarter turns of `routeRadius` (20), smaller only where a leg is too short. A
+shift under two radii is a **brief S** (`briefSpline`): two matching bends and a
+short slant. (`sTurn` computes an S without rendering it.)
 
 A route prefers to turn in the gap immediately after its source (its band to the
 next layer) so edges leaving the same card in the same direction share a single
@@ -390,9 +390,9 @@ tries the full span or uses `gappedBend` in the widest gap between
 rows—whichever clears every card by at least 8 units. Its horizontal run stays
 centered in the band, shifted only for track separation and only as far as both
 turns keep their full radius. Only when no single S can reach the target does a
-route fall back to ELK's orthogonal path around cards, smoothing each jog with a
-centered S (`smoothRoute`); ELK keeps jogs spaced a full turn plus the arrowhead
-lead-in from each layer so those turns keep the full radius as well.
+route fall back to ELK's orthogonal path around cards, drawn the same way
+(`smoothRoute`); ELK keeps jogs spaced a full turn plus the arrowhead lead-in
+from each layer so those turns keep the full radius as well.
 
 Outgoing edges from a card share a single centered port on the exit face—unless
 the card has just one outgoing edge whose target port sits directly across on

@@ -10,16 +10,7 @@ import {
   type SchemaPoint,
 } from './schema.js'
 import type {FrameLink} from './frame.js'
-import {
-  selfLoop,
-  rowPortInset,
-  selfLoopClearance,
-  linkRadius,
-  pointEpsilon,
-  rankGapGrowth,
-  trackGrowthPerLack,
-  trackSlack,
-} from './constants.js'
+import {selfLoop, rowPortInset, selfLoopClearance, pointEpsilon, rankGapGrowth, trackGrowthPerLack, trackSlack} from './constants.js'
 export {selfLoop, turnRoom} from './constants.js'
 
 /**
@@ -139,7 +130,7 @@ export function gapGrowth(links: readonly SchemaLink[], layout: SchemaLayout): M
   const growth = new Map<number, number>()
   if (layout.mode !== 'columns') return growth
   for (const run of trackedRuns(rankedLinks(portedLinks(links, layout), layout.mode))) {
-    const options = {lead: run.lead, radius: linkRadius}
+    const options = {lead: run.lead}
     const free = sTurn(run.start, run.end, run.axis, options)
     const drawn = sTurn(run.start, run.end, run.axis, {...options, track: run.track})
     if (!free || !drawn) continue

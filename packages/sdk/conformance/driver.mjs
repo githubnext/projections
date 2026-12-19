@@ -11,7 +11,7 @@ import * as contract from '../src/extractor/constants/contract.generated.ts'
 import {Context, Pipeline} from '../src/extractor/pipeline.ts'
 import {compose} from '../src/extractor/testing.ts'
 import {estimateTokens, tokenPieces} from '../src/extractor/tokens.ts'
-import {fail, readRequest, request, result, warn} from '../src/extractor.ts'
+import {fail, readRequest, request, result, setSummaries, warn} from '../src/extractor.ts'
 
 /** How many characters of what a failed tool wrote a failures case's `quote` keeps. */
 const QUOTED_CHARS = 60
@@ -153,6 +153,7 @@ async function wrapped(testCase) {
 
 /** A failures case's extractor: it reads the request, warns, then fails as it says or throws its error, uncaught. */
 async function failing(testCase) {
+  if (testCase.summaries) setSummaries(testCase.summaries)
   void request.root
   for (const warning of testCase.warnings ?? []) warn(warning)
   if (testCase.fail) fail(...testCase.fail)

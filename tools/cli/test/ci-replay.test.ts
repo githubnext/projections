@@ -27,7 +27,7 @@ test('a replay finds what a rules change runs differently, by check, and prices 
     assert.equal(result.files?.changed, 1)
     const [kind] = result.files.kinds
     assert.deepEqual(kind?.examples, ['packages/renderers/database/src/styles.css'])
-    assert.ok(kind.added.includes('browser (packages/renderers/harness, webkit-desktop, 4/4)'))
+    assert.ok(kind.added.includes('browser (packages/renderers/harness, webkit-desktop, 6/6)'))
     assert.ok(kind.removed.includes('browser (packages/renderers/harness, webkit-desktop (database))'))
     assert.ok(result.files.minutes > 100)
     assert.deepEqual(result.unpriced, [])

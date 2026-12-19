@@ -22,7 +22,7 @@ const MAX_BASIS_PARTS = 16
 /** The longest value of one basis part, in UTF-8 bytes. */
 const MAX_BASIS_PART_BYTES = 256
 /** The shared protocol messages, by name, each with `{placeholder}`s that `fill()` fills. */
-const messages = {
+const messages$1 = {
   /** Said when stdin is a terminal, so no runner sent a request. */
   noRequest:
     'No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in',
@@ -115,7 +115,7 @@ const isObject = value => typeof value === 'object' && value !== null && !Array.
 const article = noun => `${/^[aeiou]/iu.test(noun) ? 'an' : 'a'} ${noun}`
 /** The shared message `name`, each of its `{placeholder}`s filled from `values`. */
 function say(name, values = {}) {
-  return messages[name].replaceAll(/\{([a-zA-Z]+)\}/gu, (whole, key) => (key in values ? String(values[key]) : whole))
+  return messages$1[name].replaceAll(/\{([a-zA-Z]+)\}/gu, (whole, key) => (key in values ? String(values[key]) : whole))
 }
 /** What `value` is, in JSON's terms: `null`, `a string`, `an array`, `an object`, … */
 function described(value) {
@@ -545,21 +545,29 @@ function shown(thrown) {
       maxArrayLength: Infinity,
       maxStringLength: Infinity,
     })
-    if (text) return text
+    if (text) return messages(thrown).every(message => text.includes(message)) ? text : `${text}\n${said(thrown)}`
   } catch {}
   return said(thrown)
 }
 /** What `thrown` and its causes say, each read guarded: its stack, else its message, else its text. */
 function said(thrown) {
-  const lines = []
-  const visited = /* @__PURE__ */ new Set()
+  return chain(thrown).map(textOf).filter(Boolean).join('\n[cause] ')
+}
+/** The readable messages of `thrown` and its causes, each read guarded. */
+function messages(thrown) {
+  return chain(thrown)
+    .map(value => property$1(value, 'message'))
+    .filter(message => typeof message === 'string' && message !== '')
+}
+/** `thrown` and its causes, as deep as the log follows them, each once. */
+function chain(thrown) {
+  const values = []
   let at = thrown
-  for (let depth = 0; at !== void 0 && at !== null && depth < 16 && !visited.has(at); depth++) {
-    visited.add(at)
-    lines.push(textOf(at))
+  while (at !== void 0 && at !== null && values.length < 16 && !values.includes(at)) {
+    values.push(at)
     at = property$1(at, 'cause')
   }
-  return lines.filter(Boolean).join('\n[cause] ')
+  return values
 }
 /** `value`'s property `key`, or nothing when reading it throws. */
 function property$1(value, key) {
@@ -958,6 +966,8 @@ function wroteExtraction() {
 let reporting = false
 /** Whether an uncaught error is ending the run: the first one's report stands. */
 let ending = false
+/** Whether the run is exiting: an error now is an exit listener's, which mustn't keep the process alive. */
+let exiting = false
 /**
  * Makes every error the extractor doesn't catch a failure report, as `fail()` writes one: its summary is only the SDK's
  * words (`failureSummary`: never a message, so report a reason you want shared with `fail()`), with the warnings reported
@@ -968,10 +978,11 @@ function reportFailures() {
   if (reporting) return
   reporting = true
   const end = error => {
-    if (ending) {
+    if (exiting) {
       process.removeAllListeners('exit')
       process.exit(1)
     }
+    if (ending) return
     ending = true
     process.exitCode = 1
     const summary = failureSummary(error)
@@ -987,7 +998,10 @@ function reportFailures() {
       shared.stdout = 'failure'
     }
     writeAll(2, `error: ${summary}\n${shown(error)}\n`)
-    process.stdout.write('', () => process.exit(1))
+    process.stdout.write('', () => {
+      exiting = true
+      process.exit(1)
+    })
   }
   process.on('uncaughtException', end)
   process.on('unhandledRejection', end)

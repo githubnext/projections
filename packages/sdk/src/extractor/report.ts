@@ -144,6 +144,12 @@ let reporting = false
 /** Whether an uncaught error is ending the run: the first one's report stands. */
 let ending = false
 
+/** Exits with status 1 at once, without the exit listeners: one of them threw, or the exit they belong to has. */
+function exitNow(): never {
+  process.removeAllListeners('exit')
+  process.exit(1)
+}
+
 /** Reports an uncaught error: a failure report on stdout, unless it holds its one document, and the whole error on stderr. */
 function reportUncaught(error: unknown): void {
   const summary = failureSummary(error)
@@ -176,10 +182,16 @@ export function reportFailures(): void {
     else writeAll(2, `${shown(error)}\n`)
     // A listener that throws while the process exits mustn't keep it alive, and no callback may run any more: the
     // report is out, so it exits now, without the listeners still to come.
-    if (exiting) {
-      process.removeAllListeners('exit')
-      process.exit(1)
-    }
+    if (exiting) exitNow()
+    // Once an exit is underway, however a listener earlier than the SDK's took it there, Node runs no next-tick
+    // callback, a stream's included, though it still runs immediates: one that finds its tick never ran exits at once.
+    let ticked = false
+    process.nextTick(() => {
+      ticked = true
+    })
+    setImmediate(() => {
+      if (!ticked) exitNow()
+    })
     // An extraction `result()` wrote may still be on its way through a pipe: exit once stdout has written it.
     process.stdout.write('', () => {
       exiting = true

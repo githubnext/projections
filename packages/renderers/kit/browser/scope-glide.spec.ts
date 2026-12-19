@@ -116,28 +116,31 @@ test('a block drawn at its own scale starts its glide where it was, not part of 
 })
 
 test('a glide starts where the block was and moves on a step a frame, however long a frame takes', async ({page}) => {
-  const top = () => page.evaluate(() => document.getElementById('block')?.getBoundingClientRect().top ?? Number.NaN)
-  const frame = () =>
-    page.evaluate(
-      () =>
-        new Promise<void>(resolve => {
-          requestAnimationFrame(() => {
-            resolve()
-          })
-        }),
-    )
-  const was = await top()
-  await switchToChanges(page)
-  await page.evaluate(() => globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}}))
-  await frame()
-  expect(Math.abs((await top()) - was), 'drawn where it was in its first frame').toBeLessThan(2)
-  // A frame 400 ms late, as on a busy machine, whose frame clock then leaps: on that clock the glide would be all but
-  // over in the next frame; it goes on a step.
-  await page.evaluate(() => {
-    const until = performance.now() + 400
-    while (performance.now() < until);
+  // Read in the frames themselves: a test reading between frames would see however many more a slow machine drew.
+  const {was, first, next} = await page.evaluate(async () => {
+    const top = () => document.getElementById('block')?.getBoundingClientRect().top ?? Number.NaN
+    const start = top()
+    globalThis.scopeGlide.send({type: 'filter', query: '', changesOnly: true, ids: null, scope: null})
+    globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}})
+    const inFrame = () =>
+      new Promise<number>(resolve => {
+        requestAnimationFrame(() => {
+          resolve(top())
+        })
+      })
+    const drawn = await inFrame()
+    // A frame 400 ms late, as on a busy machine, whose frame clock then leaps: on that clock the glide would be all but
+    // over in the next frame; it goes on a step.
+    await new Promise<void>(resolve => {
+      setTimeout(() => {
+        const until = performance.now() + 400
+        while (performance.now() < until);
+        resolve()
+      })
+    })
+    return {was: start, first: drawn, next: await inFrame()}
   })
-  await frame()
+  expect(Math.abs(first - was), 'drawn where it was in its first frame').toBeLessThan(2)
   // The block goes 200 px up.
-  expect(was - (await top()), 'part of the way in the next frame').toBeLessThan(100)
+  expect(was - next, 'part of the way in the next frame').toBeLessThan(100)
 })

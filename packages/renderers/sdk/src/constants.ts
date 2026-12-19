@@ -40,6 +40,30 @@ export const outlineIconStrokeWidth = 2.25
 /** The radius of a badge's disc, about the centre of its 24-unit box; an outline variant's ring has its outer edge here. */
 export const badgeDiscRadius = 11
 
+// change-mark.ts
+
+/**
+ * A change mark's box, CSS px: the summary bars draw added, removed and modified before each change count this size,
+ * the bar text's size, so its 7px bars are as long as Lucide's plus, 14 of its 24 units, would be.
+ */
+export const changeMarkBox = 12
+/** The length of a change mark's bars and of its wave, CSS px: whole pixels, odd so they have a middle pixel. */
+export const changeMarkLength = 7
+/** A change mark's stroke, CSS px: one whole pixel, so + and − are solid rows and columns of pixels at any density. */
+export const changeMarkStroke = 1
+/** How far a change mark's wave swings either side of its centre line, CSS px: a wave, not a line, at 1×. */
+export const changeMarkAmplitude = 1.3
+/** The points a change mark's wave is drawn through: enough that its curve shows no corners at its size. */
+export const changeMarkWaveSteps = 24
+/**
+ * How far above the baseline a change mark's bars start, CSS px: whole pixels, so the bars snap to pixel rows exactly
+ * as the text's baseline does and keep their place beside the count at any sub-pixel position of the line. At the
+ * bars' 12px text a 1px bar's centre is then 4.5px up, within 0.15px of the bar font's mid-cap.
+ */
+export const changeMarkRise = 4
+/** The space between a change mark's ink and the count after it, CSS px. */
+export const changeMarkGap = 2
+
 // interactions/anchors.ts
 
 /** Most annotated items whose anchors are reported, among those visible. */

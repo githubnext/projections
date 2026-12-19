@@ -42,7 +42,7 @@ mod state;
 
 pub use build::table_id;
 pub use columns::shown_type;
-pub use passes::{PASS_APPLY, PASS_FILES, PASS_TABLES, Pass, Passes, defaults};
+pub use passes::{PASS_APPLY, PASS_FILES, PASS_TABLES, Pass, Passes, Schemas, defaults};
 pub use projections_extractor_php_support::{Literal, Macro, MacroCall, Macros};
 pub use state::{Column, ForeignKey, Index, Origin, State, Table, Unresolved};
 

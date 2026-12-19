@@ -18,6 +18,9 @@ const bundled = [
   path.join(sdk, 'extractors/turns.ts'),
   path.join(sdk, 'decomposition.ts'),
   path.join(sdk, 'decomposition') + path.sep,
+  // The shared messages the pass primitives say, and the contract they come from.
+  path.join(sdk, 'extractor/messages.ts'),
+  path.join(sdk, 'extractor/constants/contract.generated.ts'),
 ]
 // What the entries import by their public names, bundled from source as the SDK publishes them.
 const published = Object.fromEntries(

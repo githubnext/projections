@@ -65,16 +65,16 @@ files `stopped` at, if any. `defaults()` is, in order:
 | `tree`    | Draws the root, each directory some file is in and each file, inside its parent; fails past the entity limit, else where the files stopped.               |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Leave files out after `files`: the directories only they were in aren't drawn,
-and no relationship points at them. Add to what a file's entity shows before
-`tree` (`File::data`). The files stop at an error rather than fail there, so the
-extraction fails with the error the earliest file meets, the entity limit
-included, as when each file is read and drawn in turn. A pass after `files` can
-call `Layout::check_file_limit` to fail before any file is read when the files
-alone are more than the limit allows; the built-in doesn't. Items an extension
-adds use an ID prefix of its own, never the built-in's (`directory:`, `file:`
-and `contains:`).
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Leave files out after `files`: the directories
+only they were in aren't drawn, and no relationship points at them. Add to what
+a file's entity shows before `tree` (`File::data`). The files stop at an error
+rather than fail there, so the extraction fails with the error the earliest file
+meets, the entity limit included, as when each file is read and drawn in turn. A
+pass after `files` can call `Layout::check_file_limit` to fail before any file
+is read when the files alone are more than the limit allows; the built-in
+doesn't. Items an extension adds use an ID prefix of its own, never the
+built-in's (`directory:`, `file:` and `contains:`).
 
 ## Extending
 

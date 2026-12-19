@@ -92,13 +92,13 @@ fn words(name: &str) -> Vec<String> {
 
 /// How a table or column the ORM names is named.
 pub enum Rule {
-    /// Tier 1: the ORM's name, in `case` if one is given, between `prefix` and `suffix`.
+    /// Data: the ORM's name, in `case` if one is given, between `prefix` and `suffix`.
     Declared {
         prefix: String,
         suffix: String,
         case: Option<Case>,
     },
-    /// Tier 2: a hook's name, or the ORM's for null.
+    /// A hook: the name a CEL hook returns, or the ORM's for null.
     Hook(Hook),
 }
 

@@ -84,6 +84,21 @@ fn a_composition_naming_a_missing_pass_fails_listing_its_passes() {
 }
 
 #[test]
+fn a_missing_pass_fails_before_the_snapshot_loads() {
+    // The snapshot is the crate's manifest, which isn't JSON: loading it fails, but the composition's failure comes first.
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let definition = json!({"id": "schema", "extractor": EXTRACTOR, "inputs": {"snapshot": "Cargo.toml"}});
+    let cx = || testing::context(root, definition.clone());
+    let loaded = format!("{:#}", collect(&cx(), defaults()).unwrap_err());
+    assert!(!loaded.contains("which it doesn't have"), "{loaded}");
+    let error = format!(
+        "{:#}",
+        collect(&cx(), defaults().after("views", [Pass::new("noop", |_| Ok(()))])).unwrap_err()
+    );
+    assert!(error.contains("a pass after `views`, which it doesn't have"), "{error}");
+}
+
+#[test]
 fn facts_of_another_version_fail() {
     let error = Facts::from_value(json!({"facts": "django-models/v9"})).unwrap_err();
     assert!(format!("{error:#}").contains("can't read"), "{error:#}");

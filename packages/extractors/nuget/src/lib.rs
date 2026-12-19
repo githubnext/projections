@@ -40,7 +40,7 @@ pub use constants::{
     TARGETS,
 };
 pub use graph::{library_id, project_id, target_id};
-pub use passes::{Pass, Passes, defaults};
+pub use passes::{DependenciesFamily, Pass, Passes, defaults};
 pub use restore::{Restored, import, restore};
 
 use anyhow::Result;

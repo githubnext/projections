@@ -1,0 +1,27 @@
+// The decomposable built-ins check's language adapters, one per SDK whose libraries a built-in may build on: each SDK's
+// `.sdks/<language>.yaml` names its adapter (`gate`). An adapter decides, from source and without the language's
+// toolchain:
+//
+// - `libraryKind(repo, path)`: whether a declared library is this language's;
+// - `libraryProblems(repo, library, context)`: (a), the library is public API;
+// - `ownsFile(file)` and `entryProblems(repo, file, source, declaration, context, libraries)`: (b), an entry file uses
+//   only public API;
+// - `conformanceEvidence(repo, file, source, libraries, composition)`: (c), whether the conformance test is a test and
+//   a test case uses the composition through the library; and `testsThroughLibrary(repo, file, source, library)`,
+//   whether it uses the library as an extension would.
+import {go} from './go.mjs'
+import {rust} from './rust.mjs'
+import {typescript} from './typescript.mjs'
+
+/** The adapters, in the order a library's kind is decided: an npm specifier, then a crate, then a Go package. */
+export const adapters = [typescript, rust, go]
+
+/** The adapter whose library `library` is, or undefined. */
+export const adapterOfLibrary = (repo, library) => adapters.find(adapter => adapter.libraryKind(repo, library))
+
+/** The adapter that reads `file`, or undefined. */
+export const adapterOfFile = file => adapters.find(adapter => adapter.ownsFile(file))
+
+/** The libraries `declaration` declares that are `adapter`'s. */
+export const librariesOf = (repo, declaration, adapter) =>
+  declaration.library.filter(library => adapterOfLibrary(repo, library) === adapter)

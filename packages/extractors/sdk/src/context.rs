@@ -635,13 +635,16 @@ impl Context {
         })
     }
 
-    /// Adds text to the diagnostics written to stderr when the extractor finishes.
+    /// Adds text to the diagnostics written to stderr when the extractor finishes, without the credentials of its
+    /// URLs: removed before the diagnostics are cut to their end, which could keep a password without the `scheme://`
+    /// that marks it as one.
     pub fn diagnose(&self, text: &str) {
         if text.is_empty() {
             return;
         }
+        let text = crate::redaction::without_credentials(text);
         let mut diagnostics = self.diagnostics.lock().expect("diagnostics lock");
-        diagnostics.push_str(text);
+        diagnostics.push_str(&text);
         if !text.ends_with('\n') {
             diagnostics.push('\n');
         }

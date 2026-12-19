@@ -1,0 +1,700 @@
+{
+  "version": 0,
+  "description": "The preservation family of the extractor SDK conformance suite: the extraction a built-in draws (`builtIn`) and an extension's of the same input (`extended`, and `again` when it is run a second time, `extended` when absent), each read as the SDK's harness reads one; the IDs of the items the extension adds, in order, or the shared message for a built-in item it lost or changed, another schema, or another extraction when run again.",
+  "cases": [
+    {
+      "id": "the-built-in-unchanged",
+      "builtIn": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "api"
+          },
+          {
+            "id": "db",
+            "kind": "service",
+            "label": "db"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "calls:api->db",
+            "kind": "calls",
+            "from": "api",
+            "to": "db"
+          }
+        ]
+      },
+      "extended": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "api"
+          },
+          {
+            "id": "db",
+            "kind": "service",
+            "label": "db"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "calls:api->db",
+            "kind": "calls",
+            "from": "api",
+            "to": "db"
+          }
+        ]
+      },
+      "expected": {
+        "added": []
+      }
+    },
+    {
+      "id": "items-of-its-own",
+      "builtIn": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "api"
+          },
+          {
+            "id": "db",
+            "kind": "service",
+            "label": "db"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "calls:api->db",
+            "kind": "calls",
+            "from": "api",
+            "to": "db"
+          }
+        ]
+      },
+      "extended": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "api"
+          },
+          {
+            "id": "db",
+            "kind": "service",
+            "label": "db"
+          },
+          {
+            "id": "cache",
+            "kind": "service",
+            "label": "cache"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "calls:api->db",
+            "kind": "calls",
+            "from": "api",
+            "to": "db"
+          },
+          {
+            "id": "calls:api->cache",
+            "kind": "calls",
+            "from": "api",
+            "to": "cache"
+          }
+        ]
+      },
+      "expected": {
+        "added": [
+          "cache",
+          "calls:api->cache"
+        ]
+      }
+    },
+    {
+      "id": "in-another-order",
+      "builtIn": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "api"
+          },
+          {
+            "id": "db",
+            "kind": "service",
+            "label": "db"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "calls:api->db",
+            "kind": "calls",
+            "from": "api",
+            "to": "db"
+          }
+        ]
+      },
+      "extended": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "cache",
+            "kind": "service",
+            "label": "cache"
+          },
+          {
+            "id": "db",
+            "kind": "service",
+            "label": "db"
+          },
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "api"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "calls:api->cache",
+            "kind": "calls",
+            "from": "api",
+            "to": "cache"
+          },
+          {
+            "id": "calls:api->db",
+            "kind": "calls",
+            "from": "api",
+            "to": "db"
+          }
+        ]
+      },
+      "expected": {
+        "added": [
+          "cache",
+          "calls:api->cache"
+        ]
+      }
+    },
+    {
+      "id": "a-lost-entity",
+      "builtIn": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "api"
+          },
+          {
+            "id": "db",
+            "kind": "service",
+            "label": "db"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "calls:api->db",
+            "kind": "calls",
+            "from": "api",
+            "to": "db"
+          }
+        ]
+      },
+      "extended": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "api"
+          }
+        ],
+        "relationships": []
+      },
+      "error": "The extension lost built-in item db"
+    },
+    {
+      "id": "a-lost-relationship",
+      "builtIn": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "api"
+          },
+          {
+            "id": "db",
+            "kind": "service",
+            "label": "db"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "calls:api->db",
+            "kind": "calls",
+            "from": "api",
+            "to": "db"
+          }
+        ]
+      },
+      "extended": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "api"
+          },
+          {
+            "id": "db",
+            "kind": "service",
+            "label": "db"
+          }
+        ],
+        "relationships": []
+      },
+      "error": "The extension lost built-in item calls:api->db"
+    },
+    {
+      "id": "a-changed-label",
+      "builtIn": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "api"
+          },
+          {
+            "id": "db",
+            "kind": "service",
+            "label": "db"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "calls:api->db",
+            "kind": "calls",
+            "from": "api",
+            "to": "db"
+          }
+        ]
+      },
+      "extended": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "API"
+          },
+          {
+            "id": "db",
+            "kind": "service",
+            "label": "db"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "calls:api->db",
+            "kind": "calls",
+            "from": "api",
+            "to": "db"
+          }
+        ]
+      },
+      "error": "The extension changed built-in item api"
+    },
+    {
+      "id": "changed-data",
+      "builtIn": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "api"
+          },
+          {
+            "id": "db",
+            "kind": "service",
+            "label": "db"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "calls:api->db",
+            "kind": "calls",
+            "from": "api",
+            "to": "db"
+          }
+        ]
+      },
+      "extended": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "api"
+          },
+          {
+            "id": "db",
+            "kind": "service",
+            "label": "db",
+            "data": {
+              "engine": "postgres"
+            }
+          }
+        ],
+        "relationships": [
+          {
+            "id": "calls:api->db",
+            "kind": "calls",
+            "from": "api",
+            "to": "db"
+          }
+        ]
+      },
+      "error": "The extension changed built-in item db"
+    },
+    {
+      "id": "another-schema",
+      "builtIn": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "api"
+          },
+          {
+            "id": "db",
+            "kind": "service",
+            "label": "db"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "calls:api->db",
+            "kind": "calls",
+            "from": "api",
+            "to": "db"
+          }
+        ]
+      },
+      "extended": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "api"
+          },
+          {
+            "id": "db",
+            "kind": "service",
+            "label": "db"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "calls:api->db",
+            "kind": "calls",
+            "from": "api",
+            "to": "db"
+          }
+        ]
+      },
+      "error": "The extension changed the built-in schema"
+    },
+    {
+      "id": "another-extraction-when-run-again",
+      "builtIn": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "api"
+          },
+          {
+            "id": "db",
+            "kind": "service",
+            "label": "db"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "calls:api->db",
+            "kind": "calls",
+            "from": "api",
+            "to": "db"
+          }
+        ]
+      },
+      "extended": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "api"
+          },
+          {
+            "id": "db",
+            "kind": "service",
+            "label": "db"
+          },
+          {
+            "id": "cache",
+            "kind": "service",
+            "label": "cache"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "calls:api->db",
+            "kind": "calls",
+            "from": "api",
+            "to": "db"
+          }
+        ]
+      },
+      "again": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "api"
+          },
+          {
+            "id": "db",
+            "kind": "service",
+            "label": "db"
+          },
+          {
+            "id": "queue",
+            "kind": "service",
+            "label": "queue"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "calls:api->db",
+            "kind": "calls",
+            "from": "api",
+            "to": "db"
+          }
+        ]
+      },
+      "error": "The extension is not deterministic"
+    },
+    {
+      "id": "added-ids-in-utf-16-order",
+      "builtIn": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "x"
+          }
+        ],
+        "relationships": []
+      },
+      "extended": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "api",
+            "kind": "service",
+            "label": "x"
+          },
+          {
+            "id": "",
+            "kind": "service",
+            "label": "x"
+          },
+          {
+            "id": "𐀀",
+            "kind": "service",
+            "label": "x"
+          }
+        ],
+        "relationships": []
+      },
+      "expected": {
+        "added": [
+          "𐀀",
+          ""
+        ]
+      }
+    },
+    {
+      "id": "a-previous-id-it-still-has",
+      "builtIn": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "route:a",
+            "kind": "route",
+            "label": "route:a"
+          }
+        ],
+        "relationships": []
+      },
+      "extended": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "route:a",
+            "kind": "route",
+            "label": "route:a"
+          },
+          {
+            "id": "route:b",
+            "kind": "route",
+            "label": "route:b",
+            "previousIds": [
+              "route:a"
+            ]
+          }
+        ],
+        "relationships": []
+      },
+      "error": "Ambiguous previous ID \"route:a\""
+    },
+    {
+      "id": "a-previous-id-an-entity-and-a-relationship-claim",
+      "builtIn": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "route:a",
+            "kind": "route",
+            "label": "route:a"
+          }
+        ],
+        "relationships": []
+      },
+      "extended": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "route:a",
+            "kind": "route",
+            "label": "route:a"
+          },
+          {
+            "id": "route:b",
+            "kind": "route",
+            "label": "route:b",
+            "previousIds": [
+              "old"
+            ]
+          }
+        ],
+        "relationships": [
+          {
+            "id": "calls:a->b",
+            "kind": "calls",
+            "from": "route:a",
+            "to": "route:b",
+            "previousIds": [
+              "old"
+            ]
+          }
+        ]
+      },
+      "error": "Ambiguous previous ID \"old\""
+    },
+    {
+      "id": "a-split-two-entities-claim-one-previous-id",
+      "builtIn": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "route:a",
+            "kind": "route",
+            "label": "route:a"
+          }
+        ],
+        "relationships": []
+      },
+      "extended": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "route:a",
+            "kind": "route",
+            "label": "route:a"
+          },
+          {
+            "id": "route:b",
+            "kind": "route",
+            "label": "route:b",
+            "previousIds": [
+              "old"
+            ]
+          },
+          {
+            "id": "route:c",
+            "kind": "route",
+            "label": "route:c",
+            "previousIds": [
+              "old"
+            ]
+          }
+        ],
+        "relationships": []
+      },
+      "expected": {
+        "added": [
+          "route:b",
+          "route:c"
+        ]
+      }
+    }
+  ]
+}

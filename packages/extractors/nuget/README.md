@@ -68,10 +68,10 @@ context (`cx`), whether the assets were `restored`, the `projects`, the
 | `limitations` | `metadata.limitations`: how the assets were read, then each project the restore skipped, with why.                                    |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Leave projects out, or add some, before `graph`; draw what your conventions mean
-after it with `add_entity` and `link`, which draw as the built-in does, or
-change an entity with `entity(id)`.
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Leave projects out, or add some, before
+`graph`; draw what your conventions mean after it with `add_entity` and `link`,
+which draw as the built-in does, or change an entity with `entity(id)`.
 
 ## Extending
 

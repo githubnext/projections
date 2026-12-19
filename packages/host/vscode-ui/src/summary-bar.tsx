@@ -6,7 +6,6 @@ import {
   figureText,
   summaryDeltaTitle,
   summaryDeltas,
-  summaryDeltaText,
   summaryDeltaWords,
   summaryFilterable,
   summaryFactTitle,
@@ -24,6 +23,7 @@ import {
   type SummaryDelta,
   type SummaryFigure,
 } from '@githubnext/projections-host'
+import {ChangeMark} from '@githubnext/projections-renderer-sdk/react'
 import {uiCodicons} from './codicons.js'
 import {regeneratedLabel} from './view-controls.js'
 import {Overlay} from './overlay/overlay.js'
@@ -42,6 +42,18 @@ const factIcon = (icon: string, variant: IconVariant | undefined): CSSProperties
   backgroundColor: 'currentColor',
   ...iconMaskStyle(icon, variant),
 })
+
+/**
+ * A change count as the bar draws it: its change's mark (`ChangeMark`, crisp at the bar's size where a font's `~` blurs
+ * into a dash) and the number, in the count's text, so the number keeps the bar's baseline. `hidden` where the words
+ * beside it say it to assistive technology.
+ */
+const DeltaCount = ({delta, count, hidden}: {delta: SummaryDelta; count: number; hidden?: boolean}) => (
+  <span className="phv-cap" {...(hidden ? {'aria-hidden': true} : {})}>
+    <ChangeMark change={delta} />
+    {count.toLocaleString()}
+  </span>
+)
 
 /** Between two figures: a small muted dot, drawn by controls.css (`.phv-summary-separator`), not part of either. */
 const Separator = () => <span aria-hidden="true" className="phv-summary-separator" />
@@ -107,9 +119,7 @@ function Fact({
           .filter(delta => figure[delta] > 0)
           .map(delta => (
             <span key={delta} className="phv-summary-delta phv-summary-fact-delta" data-summary-delta={delta}>
-              <span aria-hidden="true" className="phv-cap">
-                {summaryDeltaText(delta, figure[delta])}
-              </span>
+              <DeltaCount delta={delta} count={figure[delta]} hidden />
               <span className="phv-visually-hidden">{summaryDeltaWords(delta, figure[delta])}</span>
             </span>
           ))}
@@ -169,7 +179,7 @@ function Figure({
               tabIndex={tab}
               onClick={() => toggle(delta)}
             >
-              <span className="phv-cap">{summaryDeltaText(delta, figure[delta])}</span>
+              <DeltaCount delta={delta} count={figure[delta]} />
             </button>
           ))}
     </li>

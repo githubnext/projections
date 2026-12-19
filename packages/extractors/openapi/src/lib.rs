@@ -52,7 +52,7 @@ mod text;
 mod types;
 
 pub use api::{
-    Api, Declaration, PASS_EXTENSIONS, PASS_OPERATIONS, PASS_SCHEMAS, PASS_SECURITY, PASS_SHARED, Pass, Passes, defaults,
+    Api, Apis, Declaration, PASS_EXTENSIONS, PASS_OPERATIONS, PASS_SCHEMAS, PASS_SECURITY, PASS_SHARED, Pass, Passes, defaults,
     extensions as keep_extensions,
 };
 pub use document::{Document, Shared, Specification};

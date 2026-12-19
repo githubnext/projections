@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {routeEdges} from '../dist/layout/routing.js'
 import {routingContext, routingGeometry} from '../dist/layout/routing/context.js'
 import {passes, pipeline, routingTrace, runPipeline} from '../dist/layout/routing/pipeline.js'
+import {routingInput} from './routing-states.mjs'
 
 // Two cards side by side, both related to a card below and between them: two routes converging on one card.
 function converging() {
@@ -57,14 +58,13 @@ test('a pipeline stops at the checkpoint it is told to, and calls back after eac
 })
 
 test('each pass polishes within a budget of its own: one that overspends never starves the next', async () => {
-  const {crossingWork} = await import('../dist/routes/crossing-work.js')
   const polishing = {}
   const ctx = routingContext(converging())
   runPipeline(ctx, ctx.state, {
     after: (pass, {state}) => {
       polishing[pass] ??= state.polishing()
       // The build pass spends far past every budget routing once shared.
-      if (pass === 'build') crossingWork.walked += 1e12
+      if (pass === 'build') state.meter.walked += 1e12
     },
   })
   assert.equal(polishing.build, true)
@@ -79,7 +79,6 @@ test('the passes’ budgets, each counted for every run, come to the budget rout
 })
 
 test('a pass that spends its budget stops polishing, is reported, and the next pass starts with a budget of its own', async () => {
-  const {crossingWork} = await import('../dist/routes/crossing-work.js')
   const {routingWork} = await import('../dist/layout/routing-work.js')
   const build = passes.build
   const seen = {}
@@ -87,7 +86,7 @@ test('a pass that spends its budget stops polishing, is reported, and the next p
   passes.build = {
     ...build,
     run: (geometry, state) => {
-      crossingWork.walked += build.budget
+      state.meter.walked += build.budget
       seen.buildPolishing = state.polishing()
       return build.run(geometry, state)
     },
@@ -119,4 +118,37 @@ test('routing’s geometry is frozen: the geometry, its input and every card’s
   assert.throws(() => {
     geometry.box('a').x = 300
   }, TypeError)
+})
+
+test('each routing run counts its crossing work on its own meter, added to the aggregate once it ends', async () => {
+  const {crossingWork} = await import('../dist/routes/crossing-work.js')
+  const before = crossingWork.walked
+  // Routes from four cards crossing on their way into two.
+  const crossing = () =>
+    routingContext(
+      routingInput(
+        {
+          a: [-300, 0, 100, 40],
+          b: [-100, 0, 100, 40],
+          c: [100, 0, 100, 40],
+          d: [300, 0, 100, 40],
+          t: [200, 300, 200, 40],
+          u: [-200, 300, 200, 40],
+        },
+        [
+          ['a', 't'],
+          ['b', 't'],
+          ['c', 'u'],
+          ['d', 'u'],
+          ['a', 'u'],
+          ['d', 't'],
+        ],
+      ),
+    )
+  const first = crossing(),
+    second = crossing()
+  runPipeline(first, first.state, {after: () => assert.equal(crossingWork.walked, before, 'added only once the run ends')})
+  assert.ok(first.state.meter.walked > 0)
+  assert.equal(second.state.meter.walked, 0)
+  assert.equal(crossingWork.walked - before, first.state.meter.walked)
 })

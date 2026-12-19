@@ -77,10 +77,11 @@ in order:
 | `entities` | Draws each application's constrained scopes, routes and unresolved declarations.                            |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Define routing helpers before `evaluate`; change or add to entities after
-`entities`. Items an extension adds use an ID prefix of its own, never the
-built-in's (`route:`, `mount:`, `scope:`, `unresolved:`).
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Define routing helpers before `evaluate`;
+change or add to entities after `entities`. Items an extension adds use an ID
+prefix of its own, never the built-in's (`route:`, `mount:`, `scope:`,
+`unresolved:`).
 
 ## Extending
 

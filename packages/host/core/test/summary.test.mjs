@@ -152,7 +152,11 @@ test('the Default UI bar draws each figure with its changes as filter toggles', 
     html,
     /data-sentence="workspace \(2\) \+1 \u22121 · external-package \(1\) ~1 · depends-on \(1\) · devDependencies \(1\) \+1"/u,
   )
-  assert.match(html, /data-summary-delta="added"[^>]*><span class="ph-cap">\+1</u)
+  // Each count is its change's drawn mark and the number, in the count's text.
+  assert.match(
+    html,
+    /data-summary-delta="added"[^>]*><span class="ph-cap"><span aria-hidden="true" data-change-mark="added"[^>]*>[\s\S]*?<\/svg>(<\/span>)+1<\/span>/u,
+  )
   assert.match(html, /aria-label="workspace \(1\) removed"/u)
 })
 
@@ -215,12 +219,9 @@ test('a fact carries its changes and a description: the bar draws the changes as
   const html = renderToStaticMarkup(createElement(SummaryBar, {projection: {...controller, summary: figures}}))
   assert.match(
     html,
-    /data-summary-key="fact:rules"[\s\S]*?<span[^>]*data-summary-delta="added"[^>]*><span aria-hidden="true" class="ph-cap">\+1<\/span><span class="pj:sr-only">1 added<\/span>/u,
+    /data-summary-key="fact:rules"[\s\S]*?<span[^>]*data-summary-delta="added"[^>]*><span class="ph-cap" aria-hidden="true"><span aria-hidden="true" data-change-mark="added"[^>]*>[\s\S]*?<\/svg>(<\/span>)+1<\/span><span class="pj:sr-only">1 added<\/span>/u,
   )
-  assert.doesNotMatch(
-    html,
-    /<button[^>]*data-summary-delta="added"[^>]*>(<span[^>]*>)?\+1(<\/span>)?<\/button><\/li><li[^>]*data-summary-key="fact:breaking"/u,
-  )
+  assert.doesNotMatch(html, /<button[^>]*data-summary-delta="added"[\s\S]*?<\/button><\/li><li[^>]*data-summary-key="fact:breaking"/u)
   assert.match(
     html,
     /<button[^>]*aria-describedby="([^"]+)"[^>]*title="Classified by the shared rules\nShow only the breaking changes"[^>]*>.*?<span id="\1" hidden="">Classified by the shared rules<\/span><\/button>/u,

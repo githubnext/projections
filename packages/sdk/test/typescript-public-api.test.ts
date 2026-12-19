@@ -85,7 +85,10 @@ test('the default composition names its passes, and extensions keep to their own
     defaults().passes.map(pass => pass.name),
     [PASS_ENTRIES, PASS_EXPORTS, PASS_DECLARATIONS, PASS_MEMBERS],
   )
-  assert.throws(() => defaults().before('routes', {name: 'mine', run: () => undefined}), /No pass "routes"; available: entries, exports/u)
+  assert.throws(
+    () => defaults().before('routes', {name: 'mine', run: () => undefined}),
+    /the composition was to run a pass before \x60routes\x60, which it doesn't have; its passes are entries, exports/u,
+  )
   const claims = defaults().after(PASS_MEMBERS, {
     name: 'claims',
     run(flow) {

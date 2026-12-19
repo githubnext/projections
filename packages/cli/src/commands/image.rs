@@ -350,6 +350,7 @@ pub(super) async fn draw_with(
         document,
         definition_revision,
         renderer_bundle,
+        custom_renderer: snapshot::CustomRenderer::Defined,
         repo: runner.repo.clone(),
         trust: runner.trust,
         definition: source,

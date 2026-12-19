@@ -57,7 +57,9 @@ pub use hash::{Hashes, Read, hashes, imports_of};
 pub use imports::{Classes, Import, Skill, imports as read_imports, skills as read_skills};
 pub use lock::{Lock, LockStatus, finding, lock as check_lock, lock_path};
 pub use outputs::{Handler, SafeOutputs, outputs as safe_outputs};
-pub use passes::{PASS_CAPABILITIES, PASS_FILES, PASS_GRAPH, PASS_GROUPS, PASS_LOCKS, PASS_WORKFLOWS, Pass, Passes, defaults};
+pub use passes::{
+    PASS_CAPABILITIES, PASS_FILES, PASS_GRAPH, PASS_GROUPS, PASS_LOCKS, PASS_WORKFLOWS, Pass, Passes, WorkflowsFamily, defaults,
+};
 pub use paths::{clean, dir, github_folder, join, resolve_import, runtime_candidates, within};
 pub use settings::{Budget, Engine, concurrency, custom, engine, limits, limits_data, secrets};
 pub use triggers::{Activation, DEFAULT_ROLES, Trigger, activation, triggers};

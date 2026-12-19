@@ -1,5 +1,5 @@
-//! Stopping a projection that keeps failing, in a sweep that stops early: once its extractor timed out on
-//! [`CONSECUTIVE_TIMEOUTS`] consecutive revisions, or failed the same way (for the same reason) on
+//! Stopping a projection that keeps failing, in a sweep that stops early ([`StopEarly`]): once its extractor timed out
+//! on [`CONSECUTIVE_TIMEOUTS`] consecutive revisions, or failed the same way (for the same reason) on
 //! [`CONSECUTIVE_FAILURES`] consecutive ones, its remaining revisions are skipped rather than extracted only to fail
 //! again. One that stopped on timeouts has its row reported again, as `timedOut`, when the sweep ends; one that stopped
 //! on repeated failures is said in a note ([`Stops::notes`]), and each revision it skipped says why.
@@ -15,10 +15,24 @@ use std::{
     sync::Mutex,
 };
 
+/// When a sweep skips the rest of a projection's revisions because it keeps failing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StopEarly {
+    /// Never: every revision is extracted, however often it fails.
+    Never,
+    /// Once it failed the same way on [`CONSECUTIVE_FAILURES`] consecutive revisions: each further extraction would
+    /// only fail again. What `adopt` sweeps with: a timeout isn't a candidate that can't run, and its `timedOut` row
+    /// would be a second row for the projection.
+    OnRepeatedFailures,
+    /// Also once its extractor timed out on [`CONSECUTIVE_TIMEOUTS`] consecutive revisions: what `explore --sweep`
+    /// sweeps with, reporting the projection's row again, as `timedOut`.
+    OnRepeatedFailuresOrTimeouts,
+}
+
 /// Each projection's failures in one sweep, to stop one that keeps failing.
 pub(super) struct Stops {
-    /// Whether a projection that keeps failing has its other revisions skipped.
-    enabled: bool,
+    /// Which repeated failures have a projection's other revisions skipped.
+    mode: StopEarly,
     /// Each projection's failures, by projection.
     projections: Mutex<HashMap<String, Projection>>,
 }
@@ -47,9 +61,9 @@ impl Projection {
 }
 
 impl Stops {
-    pub(super) fn new(enabled: bool) -> Self {
+    pub(super) fn new(mode: StopEarly) -> Self {
         Self {
-            enabled,
+            mode,
             projections: Mutex::new(HashMap::new()),
         }
     }
@@ -59,12 +73,18 @@ impl Stops {
     /// failed otherwise for the same reason ([`same_reason`]) as on the revisions just before or after, making
     /// [`CONSECUTIVE_FAILURES`].
     pub(super) fn failed(&self, id: &str, index: usize, error: &anyhow::Error, failure: &Value) {
-        if !self.enabled {
+        let timed_out = extractor_timed_out(error);
+        let counted = match self.mode {
+            StopEarly::Never => false,
+            StopEarly::OnRepeatedFailures => !timed_out,
+            StopEarly::OnRepeatedFailuresOrTimeouts => true,
+        };
+        if !counted {
             return;
         }
         let mut projections = self.projections.lock().unwrap();
         let projection = projections.entry(id.to_owned()).or_default();
-        if !extractor_timed_out(error) {
+        if !timed_out {
             let reason = same_reason(failure);
             projection.failures.insert(index, reason.clone());
             let same: BTreeSet<usize> = projection

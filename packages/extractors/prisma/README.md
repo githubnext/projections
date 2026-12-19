@@ -76,10 +76,10 @@ hooks see. `defaults()` is, in order:
 | `conventions` | Draws the definition's `inputs.conventions` on the entities; nothing without them.                 |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Change the blocks after `parse`, the data model after `resolve`, or annotate the
-entities after `entities`. With `inputs.snapshot`, the extraction is the
-pre-exported schema and no pass runs.
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Change the blocks after `parse`, the data model
+after `resolve`, or annotate the entities after `entities`. With
+`inputs.snapshot`, the extraction is the pre-exported schema and no pass runs.
 
 ## Conventions
 

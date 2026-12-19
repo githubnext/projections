@@ -52,6 +52,12 @@ hits its timeout (at most an hour), and its output size is capped. When you want
 stronger isolation, you can run extractors inside a pinned container image with
 no network access, a read-only filesystem, and dropped capabilities.
 
+When an extractor fails, what others read (the CI artifact, pull request
+comments, job summaries and annotations) says what failed and where: the
+extractor's own summary, and its first error's file, line and code. What a tool
+or the application said, which can quote a connection string or a value read
+from configuration, stays in the run's log, with URL credentials removed.
+
 Learn more: [the extractor process](../contracts/extractors.md#process) and
 [container isolation](../runner/environments.md#optional-container-isolation).
 

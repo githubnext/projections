@@ -78,7 +78,8 @@ registrations drawn so far, and the extraction's `entities`, `relationships` and
 | `limitations`     | `metadata.limitations`: what the extraction always leaves out.                                                                                                                          |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has.
 
 The `Collection` draws as the built-in does, so an extension's items read alike:
 `register(registration)` (`Registration::of_type`, `of_factory`, `with_key`),

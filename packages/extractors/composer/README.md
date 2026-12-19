@@ -73,11 +73,11 @@ directory), the `skipped` manifests, the `locks`, the `project_ids` and
 | `graph`     | Resolves each requirement and draws the projects, the packages and what depends on what, with the metadata. |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Change the projects or lockfiles before `graph`; annotate what it drew after it.
-`extract` sorts the entities and relationships by ID, so a pass may add them in
-any order. A revision without a `composer.json` isn't `present`, and its
-extraction is absent.
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Change the projects or lockfiles before
+`graph`; annotate what it drew after it. `extract` sorts the entities and
+relationships by ID, so a pass may add them in any order. A revision without a
+`composer.json` isn't `present`, and its extraction is absent.
 
 The built-in's IDs are `project:<directory>`, `package:<name>` (with
 `@<directory>` for each lockfile's when there are several, or `@unlocked`) and

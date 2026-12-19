@@ -15,6 +15,7 @@ import {
 import {explainMaxWidth, maxWidthArguments} from './max-width.mjs'
 import {extractionPresence, extractionSize} from './presence.mjs'
 import {proseSpans} from './prose.mjs'
+import {shortened} from './shortened.mjs'
 import {verificationMarkdown, withVerification} from './verification.mjs'
 
 export {artifactManifest, artifactPath, artifactProblems, projectionId, readProfile, writerProfile} from './artifact.mjs'
@@ -84,7 +85,7 @@ function diagnostics(values) {
     severity: value?.severity === 'warning' ? 'warning' : 'error',
     code: truncate(String(value?.code || 'RUNNER_ERROR'), 100),
     path: truncate(String(value?.path ?? ''), 1024),
-    message: truncate(String(value?.message || 'The projection failed'), 4096),
+    message: shortened(String(value?.message || 'The projection failed'), 4096),
   }))
   return list.length ? list : [{severity: 'error', code: 'RUNNER_ERROR', path: '', message: 'The projection failed'}]
 }

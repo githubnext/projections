@@ -12,7 +12,7 @@ public static class Database
     /// <summary>
     /// What an entity's <c>data</c> holds when its kind is <c>column</c>.
     /// </summary>
-    public sealed class ColumnData
+    public sealed partial class ColumnData
     {
         /// <summary>
         /// The column's type as the framework or source declares it, such as Prisma's <c>String</c> or Django's
@@ -60,7 +60,7 @@ public static class Database
     /// <summary>
     /// What an entity's <c>data</c> holds when its kind is <c>constraint</c>.
     /// </summary>
-    public sealed class ConstraintData
+    public sealed partial class ConstraintData
     {
         /// <summary>
         /// The kind of constraint, such as <c>primary-key</c>, <c>unique</c> or <c>foreign-key</c>.
@@ -93,7 +93,7 @@ public static class Database
     /// <summary>
     /// What an entity's <c>data</c> holds when its kind is <c>primary-key</c>.
     /// </summary>
-    public sealed class PrimaryKeyData
+    public sealed partial class PrimaryKeyData
     {
         /// <summary>
         /// The keyed table's label, when no relationship connects them.
@@ -119,7 +119,7 @@ public static class Database
     /// <summary>
     /// What a relationship's <c>data</c> holds when its kind is <c>foreign-key</c>, <c>relation</c>.
     /// </summary>
-    public sealed class ForeignKeyData
+    public sealed partial class ForeignKeyData
     {
         /// <summary>
         /// The dependent table’s columns, by label, when the relationship connects tables.

@@ -2,7 +2,7 @@
 
 # Projections built-in extractors' conventions
 
-A built-in extractor's conventions (`inputs.conventions`): tier 1 data and tier 2 CEL hooks, with no code and no `--trust`. Sections mean the same in every built-in that reads them; each built-in's own `$defs` entry lists the ones it reads. The schema is published at its ID, `https://schemas.projections.githubnext.com/conventions/v0.json`; it is generated from TypeBox
+A built-in extractor's conventions (`inputs.conventions`): data and, where a built-in offers them, CEL hooks, as that built-in's own options, with no code and no `--trust`. Sections mean the same in every built-in that reads them; each built-in's own `$defs` entry lists the ones it reads. The schema is published at its ID, `https://schemas.projections.githubnext.com/conventions/v0.json`; it is generated from TypeBox
 definitions into [`packages/schemas/schemas/conventions/v0.json`](../../../packages/schemas/schemas/conventions/v0.json).
 
 ## Document

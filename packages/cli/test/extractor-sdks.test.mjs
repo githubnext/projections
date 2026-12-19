@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
-import {fileURLToPath} from 'node:url'
+import {fileURLToPath, pathToFileURL} from 'node:url'
 import {test} from 'node:test'
 import {parse} from 'yaml'
 
@@ -39,7 +39,7 @@ const languages = {
   rust: {
     source: name => name.endsWith('.rs'),
     declares: name => [
-      new RegExp(`\\bpub\\s+(?:fn|struct|enum|const|type|trait)\\s+${name}\\b`, 'u'),
+      new RegExp(`\\bpub\\s+(?:fn|struct|enum|const|type|trait|mod)\\s+${name}\\b`, 'u'),
       // A re-export under its SDK name (`pub use projections_tokens::{estimate as estimate_tokens}`).
       new RegExp(`\\bas\\s+${name}\\b`, 'u'),
     ],
@@ -48,9 +48,17 @@ const languages = {
     source: name => name.endsWith('.go') && !name.endsWith('_test.go'),
     declares: name => [
       new RegExp(`^func\\s+(?:\\([^)]*\\)\\s+)?${name}[[(]`, 'mu'),
-      new RegExp(`^(?:type|const|var)\\s+${name}\\b`, 'mu'),
+      new RegExp(`^(?:type|const|var|package)\\s+${name}\\b`, 'mu'),
       // A constant in a block, or a struct's field.
       new RegExp(`^\\t+${name}\\s+[\\w*[\\].]+`, 'mu'),
+    ],
+  },
+  dotnet: {
+    source: name => name.endsWith('.cs'),
+    declares: name => [
+      new RegExp(`\\b(?:class|record|struct|interface|enum)\\s+${name}\\b`, 'u'),
+      // A public member: a method, a property or a constant.
+      new RegExp(`^\\s*public\\s+[^;=(){}\\n]*\\b${name}\\s*(?:[({<=;]|=>)`, 'mu'),
     ],
   },
 }
@@ -117,4 +125,23 @@ test('every SDK declares each name the consistency table gives it, or says why i
       }
     })
   }
+})
+
+/** The hooks every decomposable built-ins check adapter has (tools/scripts/check-built-ins/languages/index.mjs). */
+const hooks = ['libraryKind', 'libraryProblems', 'ownsFile', 'entryProblems', 'conformanceEvidence', 'testsThroughLibrary']
+
+test("each SDK's gate is an adapter the decomposable built-ins check runs, and the check runs only those", async () => {
+  const declared = readdirSync(join(root, '.sdks'))
+    .filter(name => name.endsWith('.yaml'))
+    .map(name => parse(read(`.sdks/${name}`)))
+    .filter(sdk => sdk.gate)
+  const {adapters} = await import(pathToFileURL(join(root, 'tools/scripts/check-built-ins/languages/index.mjs')).href)
+  const named = []
+  for (const sdk of declared) {
+    const exported = Object.values(await import(pathToFileURL(join(root, sdk.gate)).href))
+    assert.equal(exported.length, 1, `${sdk.gate}: one adapter, and nothing else`)
+    for (const hook of hooks) assert.equal(typeof exported[0][hook], 'function', `${sdk.gate} has no ${hook}`)
+    named.push(exported[0])
+  }
+  assert.deepEqual(new Set(named), new Set(adapters), '.sdks/ gates and check-built-ins/languages/index.mjs agree')
 })

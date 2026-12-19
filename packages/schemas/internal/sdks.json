@@ -5,7 +5,7 @@
   "type": "object",
   "required": ["language", "title", "root", "packages", "driver", "tiers"],
   "properties": {
-    "language": {"enum": ["typescript", "python", "rust", "go"]},
+    "language": {"enum": ["typescript", "python", "rust", "go", "dotnet"]},
     "title": {"type": "string", "minLength": 1, "pattern": "\\S"},
     "root": {
       "type": "string",
@@ -73,7 +73,8 @@
       "items": {"type": "string", "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"},
       "minItems": 1,
       "uniqueItems": true
-    }
+    },
+    "gate": {"type": "string", "pattern": "^tools/scripts/check-built-ins/languages/[a-z]+\\.mjs$"}
   },
   "additionalProperties": false
 }

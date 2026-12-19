@@ -5,13 +5,17 @@
 //! writes its diagnosis last, on the line after [`FAILURE_MARKER`]: there it
 //! survives the SDK keeping only the end of a long stderr. The extractor then
 //! reports that diagnosis as its own error, not as what the `java` tool said.
+//! The diagnosis quotes the application's exceptions, which can hold what it
+//! read from its configuration, so it is the failure's first error, which the
+//! run's log shows, under a summary of the extractor's own, which shared
+//! diagnostics show.
 //! The SDK writes an extractor's error first, before the diagnostics of the
 //! steps that succeeded (the build's output), and a failure summary shows an
 //! extractor's own report, so neither the application's output nor the
 //! build's can stand in for it.
 
-use crate::constants::FAILURE_MARKER;
-use projections_extractor_sdk::Failure;
+use crate::constants::{FAILURE_MARKER, HELPER_FAILED};
+use projections_extractor_sdk::{Diagnostic, Failure, fail};
 
 /// `error`, or the diagnosis its failed helper wrote ([`diagnosis`]) when it
 /// wrote one.
@@ -21,7 +25,7 @@ pub(crate) fn diagnosed(error: anyhow::Error) -> anyhow::Error {
         .find_map(|cause| cause.downcast_ref::<Failure>())
         .and_then(|failure| diagnosis(&String::from_utf8_lossy(&failure.stderr)).map(str::to_owned));
     match written {
-        Some(diagnosis) => anyhow::Error::msg(diagnosis),
+        Some(diagnosis) => fail(HELPER_FAILED, Some(Diagnostic::new(diagnosis))),
         None => error,
     }
 }

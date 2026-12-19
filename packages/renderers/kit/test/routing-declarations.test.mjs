@@ -19,9 +19,9 @@ const rendererOptions = {
 }
 /**
  * The modules that touch a segment's whole plan or drawn route: segment.ts holds them, pipeline.ts checks drawings are
- * current, and converge.ts and unhide.ts put back the one a rejected move replaced (through build.ts's restoreDrawing).
+ * current, and trial.ts puts back the ones a rejected move replaced.
  */
-const WHOLE_READS = ['segment.ts', 'pipeline.ts', 'converge.ts', 'unhide.ts']
+const WHOLE_READS = ['segment.ts', 'pipeline.ts', 'trial.ts']
 /** Too large to lay out in a unit test: its routing alone walks hundreds of millions of samples. */
 const stress = new Set(['large-workspace'])
 

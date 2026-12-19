@@ -61,7 +61,7 @@ public sealed class FactKinds
         Fact fact;
         try
         {
-            fact = (Fact)raw.Deserialize(known.Type)!;
+            fact = (Fact)raw.Deserialize(known.Type, FactJson.Options)!;
         }
         catch (JsonException error)
         {

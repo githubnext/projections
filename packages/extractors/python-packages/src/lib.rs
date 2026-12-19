@@ -51,7 +51,7 @@ pub use lockfile::{
     pdm::parse as parse_pdm, poetry::parse as parse_poetry, requirements::parse as parse_requirements, toml, uv::parse as parse_uv,
 };
 pub use model::{DEPENDENCIES, DEV, Declaration, Dependency, Locked, Lockfile, OPTIONAL};
-pub use passes::{PASS_GRAPH, PASS_LOCKFILE, PASS_PROJECTS, Pass, Passes, defaults};
+pub use passes::{Databases, PASS_GRAPH, PASS_LOCKFILE, PASS_PROJECTS, Pass, Passes, defaults};
 pub use pyproject::{Manifest, poetry_dependency};
 pub use requirement::{Requirement, marker_extra, normalize, parse as parse_requirement};
 pub use version::{compare_versions, compatible_line};

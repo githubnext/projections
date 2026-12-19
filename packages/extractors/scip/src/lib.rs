@@ -30,7 +30,7 @@ mod constants;
 mod passes;
 
 pub use constants::{DOCUMENT_SAMPLE, MAX_EVIDENCE, MAX_INDEX_BYTES, MAX_SYMBOLS};
-pub use passes::{PASS_DEFINITIONS, PASS_DOCUMENTS, PASS_GRAPH, PASS_INDEX, PASS_REFERENCES, Pass, Passes, defaults};
+pub use passes::{Databases, PASS_DEFINITIONS, PASS_DOCUMENTS, PASS_GRAPH, PASS_INDEX, PASS_REFERENCES, Pass, Passes, defaults};
 pub use scip::types::{Document, Index, Occurrence, SymbolRole};
 
 use anyhow::{Context as _, Result, bail, ensure};

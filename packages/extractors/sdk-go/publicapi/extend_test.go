@@ -120,7 +120,7 @@ func TestACompositionNamingAPassItLacksFails(t *testing.T) {
 	}
 	passes := publicapi.Default(publicapi.Options{}).Before("routes", publicapi.Pass{Name: "mine", Run: func(*publicapi.API) error { return nil }})
 	_, err = publicapi.Run(analysis, filepath.Join("testdata", "ledger"), publicapi.Options{}, passes)
-	if err == nil || !strings.Contains(err.Error(), `a pass before "routes"`) || !strings.Contains(err.Error(), "packages, declarations, methods, fields") {
+	if err == nil || !strings.Contains(err.Error(), "a pass before `routes`") || !strings.Contains(err.Error(), "packages, declarations, methods, fields") {
 		t.Errorf("got %v", err)
 	}
 }
@@ -133,7 +133,7 @@ func TestAMissingPassFailsBeforeAnEarlierPassThatFails(t *testing.T) {
 	fails := publicapi.Pass{Name: "fails", Run: func(*publicapi.API) error { return errors.New("an earlier pass failed") }}
 	passes := publicapi.Default(publicapi.Options{}).Before(publicapi.PassPackages, fails).After("nope")
 	_, err = publicapi.Run(analysis, filepath.Join("testdata", "ledger"), publicapi.Options{}, passes)
-	if err == nil || !strings.Contains(err.Error(), `a pass after "nope", which it doesn't have`) {
+	if err == nil || !strings.Contains(err.Error(), "a pass after `nope`, which it doesn't have") {
 		t.Errorf("got %v", err)
 	}
 }
@@ -145,7 +145,7 @@ func TestTheFirstMissingPassIsReportedAndCannotBeLeftOut(t *testing.T) {
 	}
 	mine := publicapi.Pass{Name: "mine", Run: func(*publicapi.API) error { return nil }}
 	passes := publicapi.Default(publicapi.Options{}).Replace("nope", mine).Without("missing nope").Before("also-nope")
-	says := `was to run a pass in place of "nope", which it doesn't have; its passes are packages, declarations, methods, fields`
+	says := "was to run a pass in place of `nope`, which it doesn't have; its passes are packages, declarations, methods, fields"
 	if err := passes.Check(); err == nil || !strings.Contains(err.Error(), says) {
 		t.Errorf("Check: got %v, want it to say %q", err, says)
 	}

@@ -12,6 +12,8 @@ export function revisionKey(document: ExtractionDocument): string {
   return revision.kind === 'working-tree' ? workingTree : revision.commit
 }
 const shaPattern = /^[0-9a-f]{40}$|^[0-9a-f]{64}$/iu
+/** Whether `ref` is a full commit hash: 40 hexadecimal digits in a SHA-1 repository, 64 in a SHA-256 one. */
+export const isFullCommit = (ref: string) => shaPattern.test(ref)
 /**
  * Whether `ref` names `commit` by its hash: in full, or abbreviated as `git rev-parse --short` gives it (7 to 39 hex
  * digits, `5c95b54e0d1b`). Shorter hex names are left as refs: a branch may well be called `cafe`.
@@ -117,9 +119,9 @@ export interface RowState {
 /** How a ref reads in the Explorer and status line: the working tree by name, a full commit hash shortened, else as written. */
 export function refName(ref: string): string {
   if (ref === workingTree) return 'Working tree'
-  return /^[0-9a-f]{40}$/iu.test(ref) ? ref.slice(0, shortCommit) : ref
+  return isFullCommit(ref) ? ref.slice(0, shortCommit) : ref
 }
-export const symbolic = (ref: string) => ref !== workingTree && !/^[0-9a-f]{40}$/iu.test(ref)
+export const symbolic = (ref: string) => ref !== workingTree && !isFullCommit(ref)
 
 /** The shown pair's extractions as a host reads them: each side's job and the result's identity. */
 export function resultsOf(

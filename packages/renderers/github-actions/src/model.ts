@@ -170,8 +170,10 @@ export function jobData(entity: Entity | undefined): JobData {
   }
 }
 
+/** A full commit SHA: 40 hexadecimal digits in a SHA-1 repository, 64 in a SHA-256 one. */
+const fullSha = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/iu
 /** A ref as a reviewer reads it: a commit SHA shortened to seven characters. */
-export const shortRef = (ref: string) => (/^[0-9a-f]{40}$/iu.test(ref) ? ref.slice(0, shortShaLength) : ref)
+export const shortRef = (ref: string) => (fullSha.test(ref) ? ref.slice(0, shortShaLength) : ref)
 
 /** Two revisions' keys as one order: the side's own first (Before's for the Before pane), else After's. */
 export function orderFor(before: readonly string[], after: readonly string[], side: Side): string[] {

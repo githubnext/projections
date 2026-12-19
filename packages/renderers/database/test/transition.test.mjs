@@ -370,11 +370,9 @@ test('endpoints carry no change decoration; the middle states each change as tex
   )
   const single = renderToStaticMarkup(createElement(DatabaseRenderer, props(extractionModel(after), 1, 0)))
   assert.ok(single.includes('Organizations') && !single.includes('class="badge') && !single.includes('pk-status-text'))
-  assert.equal(
-    count(single, /class="pk-change-glyph database-glyph"/gu),
-    count(single, /class="database-column /gu),
-    'unchanged rows keep their status cell',
-  )
+  // A single extraction has no status to show, so it reserves no room for one (the `extraction-status` check, #1333).
+  assert.ok(count(single, /class="database-column /gu) > 0)
+  assert.equal(count(single, /class="pk-change-glyph/gu), 0, 'a single extraction reserves no status glyph cell')
 })
 
 test('views are cards of their columns, labeled as views', () => {

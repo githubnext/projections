@@ -37,7 +37,7 @@ export const snake = name => words(name).join('_')
 
 /** A constant's name in `language`. */
 export function constantName(language, name) {
-  return language === 'go' ? pascal(name) : screaming(name)
+  return language === 'go' || language === 'dotnet' ? pascal(name) : screaming(name)
 }
 
 /** The bytes in a KiB, and the most units a size is written in (KiB, then MiB). */

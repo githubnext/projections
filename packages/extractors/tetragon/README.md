@@ -79,9 +79,9 @@ and more `metadata`. `defaults()` is, in order:
 
 An absent policy set gains no deployment facts. Compose with `before`, `after`,
 `replace` and `without`, by pass name. A composition that names a pass it
-doesn't have fails, naming the passes it has. Read the policies' resources, or
-annotate their entities, after `policies`; change `workload_kinds` before
-`workloads`.
+doesn't have, or has two passes with one name, fails, naming the passes it has.
+Read the policies' resources, or annotate their entities, after `policies`;
+change `workload_kinds` before `workloads`.
 
 ## Extending
 

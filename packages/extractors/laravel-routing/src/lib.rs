@@ -42,7 +42,7 @@ mod route;
 mod router;
 
 pub use build::{entities, signature};
-pub use passes::{PASS_APPLICATIONS, PASS_ENTITIES, PASS_READ, Pass, Passes, defaults};
+pub use passes::{PASS_APPLICATIONS, PASS_ENTITIES, PASS_READ, Pass, Passes, Routings, defaults};
 pub use projections_extractor_php_support::{Literal, Macro, MacroCall, Macros};
 pub use resources::{Names as ResourceNames, Resource, expand};
 pub use route::{Action, Group, Middleware, Route, Unresolved};

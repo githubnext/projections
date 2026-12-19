@@ -131,6 +131,12 @@
       },
       "githubnext.projections.extractor": {
         "type": "Project"
+      },
+      "githubnext.projections.extractor.testing": {
+        "type": "Project",
+        "dependencies": {
+          "GitHubNext.Projections.Extractor": "[1.0.0, )"
+        }
       }
     }
   }

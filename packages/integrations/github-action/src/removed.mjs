@@ -93,7 +93,7 @@ const replacements = {
         '    uses: githubnext/projections/.github/workflows/pull-request.yml@v0',
         '    permissions:',
         '      actions: read',
-        '      contents: write',
+        '      contents: read',
         '      pull-requests: write',
         ...(artifact === defaultArtifactName ? [] : ['    with:', `      artifact-name: ${yamlString(artifact)}`]),
       ]

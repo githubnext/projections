@@ -758,36 +758,26 @@ test('the renderer manifest schema follows parseRendererManifest: names, handles
   }
 })
 
-test('a renderer source is the manifest plus its build as data, and the manifest never takes the build fields', () => {
+test('a renderer source is the manifest plus where its output is, and the manifest never takes those fields', () => {
   const manifest = {format: 'projections.renderer', version: 0, name: 'outline', title: 'Outline', handles: []}
-  const source = {...manifest, runtime: 'sdk', entry: 'src/main.tsx', jsx: {importSource: 'preact'}, styles: ['src/outline.css']}
-  assert.equal(validate('renderer-source', source), true)
-  assert.equal(validate('renderer-source', {...manifest, runtime: 'react', view: 'src/view.tsx', jsx: {factory: 'h', fragment: 'F'}}), true)
-  assert.equal(
-    validate('renderer-source', {
-      ...manifest,
-      runtime: 'react',
-      view: 'v.tsx',
-      capabilities: {changeHighlighting: 'none', hover: true, pace: {stepMs: 600}},
-    }),
-    true,
-  )
-  assert.equal(validate('renderer', source), false, 'a built manifest has no build fields')
+  const built = {...manifest, build: {command: ['npm', 'run', 'build:renderer'], output: 'dist'}}
+  assert.equal(validate('renderer-source', built), true)
+  assert.equal(validate('renderer-source', {...manifest, output: 'index.html'}), true)
+  assert.equal(validate('renderer-source', {...manifest, nests: ['graph'], output: 'dist'}), true)
+  assert.equal(validate('renderer', built), false, 'a built manifest has no output or build')
   for (const invalid of [
-    {...manifest, entry: 'src/main.tsx'},
-    {...source, runtime: 'vue'},
-    {...source, entry: '../main.tsx'},
-    {...source, entry: '/main.tsx'},
-    {...source, entry: 'src\\main.tsx'},
-    {...source, jsx: {importSource: 'preact', factory: 'h'}},
-    {...source, styles: []},
-    {...source, styles: ['a.css', 'a.css']},
-    {...source, capabilities: {controls: []}},
-    {...source, capabilities: {pace: {stepMs: 10}}},
-    {...manifest, runtime: 'sdk'},
-    {...source, view: 'src/view.tsx', runtime: 'react'},
-    {...manifest, runtime: 'sdk', view: 'src/view.tsx'},
-    {...source, capabilities: {hover: true}},
+    manifest,
+    {...built, output: 'dist'},
+    {...manifest, output: '../dist'},
+    {...manifest, output: '/dist'},
+    {...manifest, output: 'a\\b'},
+    {...manifest, build: {command: [], output: 'dist'}},
+    {...manifest, build: {command: [''], output: 'dist'}},
+    {...manifest, build: {command: 'npm run build', output: 'dist'}},
+    {...manifest, build: {command: ['npm']}},
+    {...manifest, build: {command: ['npm'], output: 'dist', shell: true}},
+    {...manifest, output: 'dist', runtime: 'sdk'},
+    {...manifest, output: 'dist', entry: 'src/main.ts'},
   ]) {
     assert.equal(validate('renderer-source', invalid), false, JSON.stringify(invalid))
   }

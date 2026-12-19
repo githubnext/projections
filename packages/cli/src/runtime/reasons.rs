@@ -402,20 +402,28 @@ done";
     fn an_extractors_failure_report_is_its_reason_with_what_the_runner_knows() {
         let report = br#"{"protocolVersion":0,"failure":{"summary":"TypeScript reported 2 errors in the sources the public API reads","first":{"message":"Object literal may only specify known properties","path":"src/build.ts","line":924,"code":"TS2353"}}}"#;
         let failure = super::super::ProcessFailure {
-            program: "projections".into(),
             message: "Extractor typescript-public-api exited with exit status: 1".into(),
             stdout: report.to_vec(),
             stderr: b"Extractor typescript-public-api: TypeScript reported 2 errors\nType 'null' is not assignable to type 'string'.\n"
                 .to_vec(),
             timed_out: false,
             overflow: None,
+            runner_git: false,
         };
         let error = super::with_circumstance(
             Some("This commit's lockfiles differ from the working tree's (package-lock.json), and it used the working tree's packages."),
             anyhow::Error::from(failure),
         );
+        // Shared, the reason leaves out the tool's message: it is in the run's log.
         assert_eq!(
             super::super::diagnostic(&error)["message"],
+            format!(
+                "TypeScript reported 2 errors in the sources the public API reads. First: src/build.ts:924 TS2353. What the tool said is in {}. This commit's lockfiles differ from the working tree's (package-lock.json), and it used the working tree's packages.",
+                super::super::shared::tests::log_place()
+            )
+        );
+        assert_eq!(
+            super::super::detail(&error),
             "TypeScript reported 2 errors in the sources the public API reads. First: src/build.ts:924 TS2353: Object literal may only specify known properties. This commit's lockfiles differ from the working tree's (package-lock.json), and it used the working tree's packages."
         );
         // A timeout isn't explained by what the run borrowed.

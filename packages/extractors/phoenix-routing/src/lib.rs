@@ -39,7 +39,7 @@ mod passes;
 mod router;
 
 pub use build::{entities, signature};
-pub use passes::{PASS_ENTITIES, PASS_EVALUATE, PASS_FILES, Pass, Passes, defaults};
+pub use passes::{PASS_ENTITIES, PASS_EVALUATE, PASS_FILES, Pass, Passes, Routings, defaults};
 pub use projections_extractor_elixir_support::{Arg, Block, Call, Expr, Kind, parse};
 pub use router::{
     Dsl, Evaluator, Invocation, LiveSession, Macro, Pipeline, Route, Router, Scope, Target, Unresolved, resource_name, routers,

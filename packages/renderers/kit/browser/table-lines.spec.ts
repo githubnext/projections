@@ -3,7 +3,7 @@ import {build} from 'vite'
 import {fileURLToPath} from 'node:url'
 import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
 import {ringStylesheet} from '@githubnext/projections-renderer-sdk/rings'
-import {tableLayerDepths, tableLinePrecedence} from '../src/table-layers.js'
+import {layerDepths, tableLinePrecedence} from '../src/layers.js'
 
 /**
  * Where two of a table's lines meet or cross, the one drawn on top is the one `tableLinePrecedence` ranks higher, in
@@ -141,6 +141,7 @@ function crossings(): Crossing[] {
     row('changes', 'removed'),
   ]
   const [first, last] = [row('held', 'first'), row('held', 'last')]
+  const [renamedFirst, renamedLast] = [row('renamed', 'first'), row('renamed', 'last')]
   return [
     crossing("row rule meets the heading's rule", across(alpha), top(alpha), [rowLine(alpha, 'Top'), rowLine(head('lines'), 'Bottom')]),
     crossing("a ring meets the heading's rule", across(ringed), top(ringed), [ring(ringed), rowLine(head('ringed'), 'Bottom')]),
@@ -169,6 +170,14 @@ function crossings(): Crossing[] {
     crossing("divider crosses a change's hue", start(steady, 3), top(steady), [column(steady, 3), rowLine(added, 'Bottom')]),
     crossing("held change meets the heading's rule", across(first), top(first), [rowLine(first, 'Top'), rowLine(head('held'), 'Bottom')]),
     crossing("held change meets the frame's foot", across(last), bottom(last), [rowLine(last, 'Bottom'), foot('held')]),
+    crossing("neutral holder meets the heading's rule", across(renamedFirst), top(renamedFirst), [
+      rowLine(renamedFirst, 'Top'),
+      rowLine(head('renamed'), 'Bottom'),
+    ]),
+    crossing("neutral holder meets the frame's foot", across(renamedLast), bottom(renamedLast), [
+      rowLine(renamedLast, 'Bottom'),
+      foot('renamed'),
+    ]),
   ]
 }
 
@@ -184,7 +193,7 @@ async function pixelsAt({png, points, scale}: {png: string; points: {x: number; 
 }
 
 /** The kind of each layer of the lines' list, by its z-index. */
-const kinds = new Map(tableLayerDepths(tableLinePrecedence).map(({name, z}) => [z, name]))
+const kinds = new Map(layerDepths(tableLinePrecedence).map(({name, z}) => [z, name]))
 
 /** Colors closer than this are the same line to the eye: which one is on top says nothing. */
 const sameColor = 24
@@ -233,6 +242,12 @@ for (const colorMode of ['light', 'dark'] as const) {
       decided.add(what)
     })
     expect(failures).toEqual([])
+    // Every kind of line but the frame's top and a ring meets another here.
+    const met = new Set(found.flatMap(({lines}) => lines.map(line => kinds.get(line.z))))
+    const unmet = tableLinePrecedence.layers
+      .map(layer => layer.name)
+      .filter(name => !met.has(name) && name !== 'frame-top' && name !== 'ring')
+    expect(unmet).toEqual([])
     // Every crossing whose two lines differ in color was decided by its pixel: none was skipped as indistinct.
     expect(decided.size, [...decided].join('; ')).toBeGreaterThanOrEqual(found.length - 1)
   })
@@ -263,7 +278,7 @@ function boundary() {
   }
 }
 
-const depth = (name: string) => tableLayerDepths(tableLinePrecedence).find(layer => layer.name === name)?.z ?? Number.NaN
+const depth = (name: string) => layerDepths(tableLinePrecedence).find(layer => layer.name === name)?.z ?? Number.NaN
 
 // One line draws the edge a tinted column shares with a divider: the kind that ranks higher. Swapping their ranks on
 // the page swaps which one it is, so the CSS follows the list there rather than a fixed choice.

@@ -244,4 +244,13 @@ mod tests {
         assert_eq!(with_your_files("main → working tree"), "main → your files");
         assert_eq!(with_your_files("working tree → main"), "working tree → main");
     }
+
+    #[test]
+    fn a_full_commit_is_shortened_in_either_object_format() {
+        for commit in ["a".repeat(40), "a".repeat(64)] {
+            assert_eq!(short_ref(&commit), "aaaaaaaa");
+            assert_eq!(fact_ref(&commit), "aaaaaaa");
+        }
+        assert_eq!(short_ref(&"a".repeat(50)), "a".repeat(50));
+    }
 }

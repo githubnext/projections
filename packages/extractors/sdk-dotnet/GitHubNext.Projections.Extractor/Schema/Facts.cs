@@ -7,7 +7,7 @@ namespace GitHubNext.Projections.Extractor;
 /// <summary>
 /// The facts a gatherer collected about one revision, for a library to read.
 /// </summary>
-public sealed class FactsDocument
+public sealed partial class FactsDocument
 {
     /// <summary>
     /// The facts envelope's version. Adding, changing or retiring a kind never changes it.
@@ -32,7 +32,7 @@ public sealed class FactsDocument
 /// <summary>
 /// What gathered the facts.
 /// </summary>
-public sealed class Gatherer
+public sealed partial class Gatherer
 {
     /// <summary>
     /// The name of the program that gathered the facts, such as <c>dotnet-helper</c>.

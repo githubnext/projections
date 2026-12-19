@@ -84,10 +84,10 @@ and `back_references` rules, and the `resources`, `entities`, `relationships`,
 
 The references are drawn after every pass, so a pass after `references` adds its
 own to `database.references`. Compose with `before`, `after`, `replace` and
-`without`, by pass name. A composition that names a pass it doesn't have fails,
-naming the passes it has. Change `secrets` or `back_references` before
-`resources`; annotate a resource's entity after `resources` or `containment`;
-add references after `references`.
+`without`, by pass name. A composition that names a pass it doesn't have, or has
+two passes with one name, fails, naming the passes it has. Change `secrets` or
+`back_references` before `resources`; annotate a resource's entity after
+`resources` or `containment`; add references after `references`.
 
 ## Extending
 

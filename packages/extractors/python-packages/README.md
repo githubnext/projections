@@ -72,10 +72,11 @@ its whole `pyproject.toml` as `document`), the `lockfile`, the `project_ids` and
 | `graph`    | Draws the projects, the packages and what depends on what, with the metadata.                                |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Change what was read before `graph`; annotate what it drew after it. `extract`
-sorts the entities and relationships by ID, so a pass may add them in any order.
-A revision without the project isn't `present`, and its extraction is absent.
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Change what was read before `graph`; annotate
+what it drew after it. `extract` sorts the entities and relationships by ID, so
+a pass may add them in any order. A revision without the project isn't
+`present`, and its extraction is absent.
 
 The built-in's IDs are `project:<name>` (`project-root` for an unnamed root,
 `project:./<directory>` for an unnamed member), `package:<name>` (with `@<line>`

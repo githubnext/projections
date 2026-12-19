@@ -102,10 +102,10 @@ A `Pass` is a named step over the `Schema` passes share: the `facts`, the
 | `metadata` (`PASS_METADATA`)       | Writes the framework, its versions, the settings, the backend and the limitations                                |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Each default pass is a public function too (`tables`, `constraints`,
-`relations`, `metadata`), and so are the steps they draw with (`table`,
-`column`).
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Each default pass is a public function too
+(`tables`, `constraints`, `relations`, `metadata`), and so are the steps they
+draw with (`table`, `column`).
 
 The graph draws as the built-in does, so an extension's items read alike:
 `Graph::add_entity` draws an entity with the model's evidence (an ID drawn

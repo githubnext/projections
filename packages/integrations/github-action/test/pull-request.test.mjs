@@ -10,6 +10,7 @@ import {checkSnapshots, maxImageBytes} from '../src/publish-target.mjs'
 import {animateProjection} from '../src/pull-request/animations.mjs'
 import {cliFailure, runBounded} from '../src/pull-request/run-cli.mjs'
 import {unzip} from '../src/zip.mjs'
+import {shortened, shortenedMinSummary} from '../src/shortened.mjs'
 import {checkComparators} from '../src/pull-request/comparators.mjs'
 import {
   baseRuns,
@@ -31,6 +32,8 @@ import {
   shown,
   skippedSummary,
   projectionPlan,
+  failureText,
+  maxFailureText,
 } from '../src/pull-request/lib.mjs'
 import {checkIndex, comparisonComment, comparisonMarker} from '../src/pull-request/comment.mjs'
 import {runPullRequest} from '../src/run-pull-request.mjs'
@@ -699,6 +702,35 @@ test("the comment command takes a stacked comparison from the run below's comple
   }
 })
 
+test("a long failure keeps its first error and the run's log in the comment, shortening its summary", () => {
+  const end = ". First: src/App.cs:12 CS0103. What the tool said is in the run's log (https://github.com/o/r/actions/runs/1/attempts/1)."
+  const message = `${'x'.repeat(500)}…${end}`
+  const said = failureText([{severity: 'error', code: 'RUNNER_ERROR', path: '', message}])
+  assert.equal([...said].length, maxFailureText)
+  assert.ok(said.startsWith('x'.repeat(100)) && said.endsWith(end), said)
+  assert.equal(failureText([{message: 'The build failed'}]), 'The build failed')
+  assert.equal(failureText(undefined), '')
+})
+
+test("a shortened failure keeps a long first error's location whole, giving its summary what's left", () => {
+  const url = 'https://github.com/example/shop/actions/runs/4242/attempts/2'
+  const location = `src/${'nested/'.repeat(12)}App.cs`
+  assert.equal(location.length, 94)
+  const suffix = `. First: ${location}:12 CS0103. What the tool said is in the run's log (${url}).`
+  const message = `${'x'.repeat(500)}…${suffix}`
+  // CI's 300 characters and the comment's 500 both keep the whole suffix.
+  for (const length of [300, maxFailureText]) {
+    const said = shortened(message, length)
+    assert.equal([...said].length, length)
+    assert.ok(said.endsWith(`x…${suffix}`), said)
+  }
+  // A suffix that leaves its summary less than the minimum is cut from its start instead.
+  const cramped = shortened(message, 200)
+  assert.ok(cramped.startsWith(`${'x'.repeat(shortenedMinSummary)}…`) && cramped.endsWith(`(${url}).`), cramped)
+  // Any other message keeps its first characters and its end.
+  assert.equal(shortened(`${'a'.repeat(200)}${'b'.repeat(200)}`, 300), `${'a'.repeat(100)}…${'b'.repeat(199)}`)
+})
+
 test('each projection is compared, drawn at the head or only reported, by what both sides hold', () => {
   const extracted = {status: 'extracted'}
   assert.deepEqual(projectionPlan(extracted, extracted), {status: 'compare'})
@@ -938,6 +970,154 @@ test('nothing changed deletes the comment; a base not projected yet says so; ske
 })
 
 /** Runs one of the comparison's scripts with only `env` (and PATH and HOME): its status, output and step outputs. */
+test('the images step adds images only to the comment its own comparison wrote, each pull request on its own', async () => {
+  const api = await fakeGitHub(repository)
+  const directory = mkdtempSync(path.join(tmpdir(), 'projections-images-step-'))
+  try {
+    const stack = stackedPullRequests(api, directory)
+    // A push run of main completes, and one workflow run (300) compares both pull requests waiting on it.
+    const eventPath = path.join(directory, 'event.json')
+    const push = {id: 50, event: 'push', head_sha: stack.trunk, head_branch: 'main', head_repository: stack.own, workflow_id: 7}
+    writeFileSync(eventPath, JSON.stringify({workflow_run: {repository: stack.own, ...push}}))
+    const compared = {3: stack.runs.lower, 4: stack.runs.upper}
+    const comparisonOf = number => {
+      const comparisonDirectory = path.join(directory, `comparison-${number}`)
+      mkdirSync(comparisonDirectory, {recursive: true})
+      const run = compared[number]
+      const index = {
+        format: 'projections.pull-request-comparison',
+        version: 0,
+        repository,
+        number,
+        head: {revision: stack.pulls[number].merge_commit_sha, head: run.head_sha, run: run.id},
+        base: {revision: stack.trunk, ref: 'main', run: 50},
+        projections: [
+          {
+            id: 'teams',
+            status: 'changed',
+            notable: true,
+            counts: {added: 1, removed: 0, modified: 0},
+            images: [image('teams', 'light'), image('teams', 'dark')],
+          },
+        ],
+        notes: [],
+      }
+      writeFileSync(path.join(comparisonDirectory, comparisonIndex), JSON.stringify(index))
+      return comparisonDirectory
+    }
+    const links = number => ({
+      PROJECTIONS_ARTIFACT_URL: `https://github.com/${repository}/actions/runs/300/artifacts/${number}0`,
+      PROJECTIONS_PR_ARTIFACTS: JSON.stringify([
+        {id: 'teams', number: 7, url: `https://github.com/${repository}/pull/${number}/artifacts/7`},
+      ]),
+    })
+    const published = number => ({
+      'teams.light.png': `https://github.com/${repository}/raw/c${number}/pull/${number}/compare/teams.light.png`,
+      'teams.dark.png': `https://github.com/${repository}/raw/c${number}/pull/${number}/compare/teams.dark.png`,
+    })
+    const post = (number, workflowRun, env = {}) => {
+      const comparisonDirectory = comparisonOf(number)
+      return script('pull-request/post.mjs', {
+        GITHUB_API_URL: api.url,
+        GITHUB_REPOSITORY: repository,
+        GITHUB_EVENT_PATH: eventPath,
+        GITHUB_RUN_ID: workflowRun,
+        GH_TOKEN: 'write-token',
+        RUNNER_TEMP: comparisonDirectory,
+        PROJECTIONS_COMPARISON: comparisonDirectory,
+        ...env,
+      })
+    }
+    const addImages = (number, workflowRun) =>
+      post(number, workflowRun, {PROJECTIONS_IMAGES_ONLY: 'true', PROJECTIONS_IMAGES: JSON.stringify(published(number))})
+    const bodyOf = number => api.state.comments.find(comment => comment.issue === number)?.body
+
+    for (const number of [3, 4]) {
+      const commented = await post(number, '300', links(number))
+      assert.equal(commented.status, 0, commented.stderr + commented.stdout)
+      const body = bodyOf(number)
+      assert.match(body, new RegExp(`^<!-- projections:comparison run=300 compared=${compared[number].id} links=[\\w-]+ -->$`, 'mu'))
+      assert.match(body, /The images are in the \[comparison artifact\]/u)
+      assert.doesNotMatch(body, /compare\/teams\.light\.png/u)
+    }
+    // A newer run (301) compares pull request #4 again before run 300's images step reaches it.
+    assert.equal((await post(4, '301', links(4))).status, 0)
+    const newer = bodyOf(4)
+    assert.match(newer, /^<!-- projections:comparison run=301 /mu)
+
+    // Run 300's images step: #3's comment, its own, gains its images and keeps the links it showed.
+    const added = await addImages(3, '300')
+    assert.equal(added.status, 0, added.stderr + added.stdout)
+    assert.match(added.stdout, /Added the images to the comment on pull request #3/u)
+    const withImages = bodyOf(3)
+    assert.match(withImages, /pull\/3\/compare\/teams\.light\.png/u)
+    assert.match(withImages, /pull\/3\/compare\/teams\.dark\.png/u)
+    assert.match(withImages, /\/pull\/3\/artifacts\/7/u)
+    assert.match(withImages, /^<!-- projections:comparison run=300 compared=100 /mu)
+    assert.doesNotMatch(withImages, /The images are in the \[comparison artifact\]/u)
+    // #4's comment is the newer run's: left as it is, without the older comparison's images.
+    const left = await addImages(4, '300')
+    assert.equal(left.status, 0, left.stderr)
+    assert.match(left.stdout, /isn't this comparison's .*; left as it is/u)
+    assert.equal(bodyOf(4), newer)
+    // The newer run's own images step adds its images.
+    assert.equal((await addImages(4, '301')).status, 0)
+    assert.match(bodyOf(4), /pull\/4\/compare\/teams\.light\.png/u)
+    // It never creates a comment: with #3's deleted since, its images step leaves none.
+    api.state.comments.splice(
+      api.state.comments.findIndex(comment => comment.issue === 3),
+      1,
+    )
+    assert.equal((await addImages(3, '300')).status, 0)
+    assert.equal(bodyOf(3), undefined)
+  } finally {
+    api.close()
+    rmSync(directory, {recursive: true, force: true})
+  }
+})
+
+test("the images step's plan lists this run's comparisons whose comment shows images, each with its pull request", async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'projections-images-plan-'))
+  try {
+    const write = (name, index) => {
+      mkdirSync(path.join(directory, name), {recursive: true})
+      if (index) writeFileSync(path.join(directory, name, comparisonIndex), JSON.stringify(index))
+    }
+    const drawn = {id: 'teams', status: 'changed', notable: true, images: [image('teams', 'light'), image('teams', 'dark')]}
+    const indexOf = (number, run, projections) => ({...comparison(projections), number, head: {revision: sha('b'), head: sha('c'), run}})
+    // A base branch run's completion compared three pull requests: two drew images, one changed nothing.
+    write('projections-comparison-100', indexOf(3, 100, [drawn]))
+    write('projections-comparison-200', indexOf(4, 200, [drawn]))
+    write('projections-comparison-300', indexOf(5, 300, [{id: 'teams', status: 'unchanged', notable: false}]))
+    // A run compare skipped uploaded nothing; another download never counts.
+    write('projections-comparison-400')
+    write('projections-snapshots', indexOf(6, 500, [drawn]))
+    const plan = env =>
+      script('pull-request/images-plan.mjs', {
+        RUNNER_TEMP: directory,
+        GITHUB_REPOSITORY: repository,
+        PROJECTIONS_COMPARISONS: directory,
+        ...env,
+      })
+    const planned = await plan()
+    assert.equal(planned.status, 0, planned.stderr)
+    assert.deepEqual(JSON.parse(planned.outputs.comparisons), [
+      {run: 100, number: 3},
+      {run: 200, number: 4},
+    ])
+    // A comparison named after another run than it compared, or of another repository, is refused.
+    write('projections-comparison-600', indexOf(7, 601, [drawn]))
+    assert.match((await plan()).stderr, /projections-comparison-600 compares run 601, not run 600/u)
+    rmSync(path.join(directory, 'projections-comparison-600'), {recursive: true})
+    assert.match((await plan({GITHUB_REPOSITORY: 'octo-org/other'})).stderr, /not octo-org\/other's/u)
+    // No comparison at all: nothing to publish.
+    const none = await plan({PROJECTIONS_COMPARISONS: path.join(directory, 'missing')})
+    assert.deepEqual(JSON.parse(none.outputs.comparisons), [])
+  } finally {
+    rmSync(directory, {recursive: true, force: true})
+  }
+})
+
 function script(name, env) {
   const outputs = path.join(env.RUNNER_TEMP, `${path.basename(name, '.mjs')}-outputs.txt`)
   writeFileSync(outputs, '')

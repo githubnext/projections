@@ -81,9 +81,10 @@ files hold on Python 3.9 and 3.14 alike).
 | `parse` (`PASS_PARSE`)       | Has the helper parse the modules into the public declarations (`Api::entities`) and the `contains` relationships between them (`Api::relationships`); a module it can't parse fails, naming its line                              |
 
 `Passes` puts a pass of a team's own `before` or `after` a named one, `replace`s
-one or runs `without` one; a composition naming a pass it lacks fails, listing
-the passes it has. `extract(cx, passes)` runs a composition and writes the
-extraction, `main(passes)` runs it as an extractor process.
+one or runs `without` one; a composition naming a pass it lacks, or with two
+passes of one name, fails, listing the passes it has. `extract(cx, passes)` runs
+a composition and writes the extraction, `main(passes)` runs it as an extractor
+process.
 
 ## Extending
 

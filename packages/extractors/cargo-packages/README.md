@@ -69,11 +69,11 @@ order:
 | `graph`    | Draws each package and each dependency between two packages it draws.                                 |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Leave packages out or change them before `graph` (a dependency from or to a
-package left out isn't drawn); draw what your conventions mean after it. A
-revision without the metadata or manifest has no packages, and its extraction is
-absent.
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Leave packages out or change them before
+`graph` (a dependency from or to a package left out isn't drawn); draw what your
+conventions mean after it. A revision without the metadata or manifest has no
+packages, and its extraction is absent.
 
 ## Extending
 

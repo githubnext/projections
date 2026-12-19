@@ -43,7 +43,9 @@ const SHOWN: usize = 3 * 1024;
 impl Failure {
     /// What the tool said about its failure: the end of its stderr or, for a
     /// tool that reports errors on stdout as Maven and `dotnet restore` do, of
-    /// its stdout. A tool says why it failed last, after its warnings.
+    /// its stdout. A tool says why it failed last, after its warnings. The
+    /// credentials of its URLs are removed before it is cut, which could keep a
+    /// password without the `scheme://` that marks it as one.
     pub fn said(&self) -> String {
         let stderr = String::from_utf8_lossy(&self.stderr);
         let said = if stderr.trim().is_empty() {
@@ -51,7 +53,8 @@ impl Failure {
         } else {
             stderr
         };
-        end(said.trim_start_matches(['\n', '\r']), SHOWN)
+        let said = crate::redaction::without_credentials(said.trim_start_matches(['\n', '\r']));
+        end(&said, SHOWN)
     }
 }
 
@@ -263,10 +266,12 @@ pub fn tool_failure(tool: &str, error: anyhow::Error) -> anyhow::Error {
     }
 }
 
-/// Everything `pipe` writes until it closes, keeping only the last `maximum` bytes.
+/// Everything `pipe` writes until it closes, keeping only the last `maximum` bytes, from a boundary ([`from_a_boundary`])
+/// when the cut falls inside a line.
 fn tail(mut pipe: impl Read, maximum: usize) -> Vec<u8> {
     let mut kept = Vec::new();
-    let mut cut = false;
+    // The last byte cut off, once anything is.
+    let mut cut: Option<u8> = None;
     let mut buffer = [0; 8192];
     loop {
         match pipe.read(&mut buffer) {
@@ -274,18 +279,32 @@ fn tail(mut pipe: impl Read, maximum: usize) -> Vec<u8> {
             Ok(count) => {
                 kept.extend_from_slice(&buffer[..count]);
                 if kept.len() > maximum {
-                    kept.drain(..kept.len() - maximum);
-                    cut = true;
+                    cut = kept.drain(..kept.len() - maximum).next_back().or(cut);
                 }
             }
         }
     }
-    if cut {
-        let mut marked = OMITTED.as_bytes().to_vec();
-        marked.extend(kept);
-        return marked;
+    let Some(last) = cut else {
+        return kept;
+    };
+    let mut marked = OMITTED.as_bytes().to_vec();
+    marked.extend_from_slice(from_a_boundary(&kept, last == b'\n'));
+    marked
+}
+
+/// `kept`, the end of a longer output: whole when it begins a line (`at_line_start`), else from the line after the
+/// first newline in it or, when none follows, after its first whitespace, so it never begins inside a word whose start
+/// was cut off, such as a URL's userinfo without the `scheme://` that marks it as one. With nothing after either (no
+/// whitespace, or only a final newline), none of it is kept: all of it is that word.
+fn from_a_boundary(kept: &[u8], at_line_start: bool) -> &[u8] {
+    if at_line_start {
+        return kept;
     }
-    kept
+    let after = |at: Option<usize>| at.filter(|at| at + 1 < kept.len()).map(|at| at + 1);
+    let start = after(kept.iter().position(|byte| *byte == b'\n'))
+        .or_else(|| after(kept.iter().position(u8::is_ascii_whitespace)))
+        .unwrap_or(kept.len());
+    &kept[start..]
 }
 
 #[cfg(test)]
@@ -296,10 +315,40 @@ mod tests {
     fn a_long_stderr_keeps_its_end() {
         let written = format!("{}error: the last line\n", "warning: deprecated\n".repeat(20_000));
         let kept = String::from_utf8(super::tail(written.as_bytes(), super::MAX_STDERR)).unwrap();
-        assert!(kept.starts_with(super::OMITTED), "{}", &kept[..80]);
+        assert!(
+            kept.starts_with(&format!("{}warning: deprecated\n", super::OMITTED)),
+            "{}",
+            &kept[..80]
+        );
         assert!(kept.ends_with("error: the last line\n"));
-        assert_eq!(kept.len(), super::OMITTED.len() + super::MAX_STDERR);
+        // The 64 KiB kept begin 5 bytes into a 20-byte line, whose other 15 bytes are left out.
+        assert_eq!(kept.len(), super::OMITTED.len() + super::MAX_STDERR - 15);
         assert_eq!(super::tail(&b"short"[..], super::MAX_STDERR), b"short");
+    }
+
+    #[test]
+    fn a_long_stderr_cut_inside_a_url_s_userinfo_keeps_none_of_it() {
+        // One line longer than what is kept, whose cut falls inside a URL's password: kept from there, it would begin
+        // with the end of the password and no `https://` to mark it as one.
+        let url = "https://user:pj-canary-0123456789-pj-canary@example.test/x";
+        let line = format!("{url}{} the end\n", "y".repeat(super::MAX_STDERR - url.len() + 20));
+        let kept = String::from_utf8(super::tail(line.as_bytes(), super::MAX_STDERR)).unwrap();
+        assert_eq!(kept, format!("{}the end\n", super::OMITTED));
+        // With no whitespace after the cut, or only a final newline, all that is kept is the end of that word: none of it.
+        let ys = "y".repeat(super::MAX_STDERR - url.len() + 20);
+        for written in [format!("{url}{ys}"), format!("{url}{}\n", &ys[1..])] {
+            assert_eq!(super::tail(written.as_bytes(), super::MAX_STDERR), super::OMITTED.as_bytes());
+        }
+        // A Windows line ending keeps only its last byte, none of the word.
+        let written = format!("{url}{}\r\n", &ys[2..]);
+        assert_eq!(
+            super::tail(written.as_bytes(), super::MAX_STDERR),
+            format!("{}\n", super::OMITTED).as_bytes()
+        );
+        // Cut where a line begins, the line is kept whole.
+        let lines = format!("{}\n{}\n", "a".repeat(10), "b".repeat(super::MAX_STDERR - 1));
+        let kept = String::from_utf8(super::tail(lines.as_bytes(), super::MAX_STDERR)).unwrap();
+        assert_eq!(kept, format!("{}{}\n", super::OMITTED, "b".repeat(super::MAX_STDERR - 1)));
     }
 
     #[cfg(unix)]
@@ -455,5 +504,28 @@ mod tests {
         assert!(diagnostics.starts_with(super::OMITTED), "{}", &diagnostics[..80]);
         assert!(diagnostics.ends_with("warning: a long line of build output\nerror: the last line\n"));
         assert!(diagnostics.len() <= 32 * 1024 + super::OMITTED.len());
+    }
+
+    #[test]
+    fn a_long_one_line_diagnostic_s_credentials_are_removed_before_it_is_cut() {
+        // An absolute root on every platform (`/` isn't one on Windows); the test runs nothing in it.
+        let root = tempfile::tempdir().unwrap();
+        let request = serde_json::json!({
+            "protocolVersion": 0,
+            "projection": {"id": "t", "definition": {"id": "t", "extractor": "t"}},
+            "repository": {"root": root.path(), "revision": {"kind": "working-tree", "ref": "working-tree", "commit": "0".repeat(40), "dirty": false}},
+            "capabilities": {"trusted": true, "network": false}
+        });
+        let cx = crate::Context::new("t", request).unwrap();
+        // One line longer than the diagnostics keep, whose cut falls inside a URL's password: cut first, they would
+        // keep the end of the password without the `https://` that marks it as one.
+        // Cut first, the 32 KiB kept would start with the password's last word; without its credentials, the line is
+        // still one byte longer than that.
+        let url = "https://user:pj-canary-0123456789-pj-canary-0123456789-pj-canary@example.test/x";
+        let line = format!("{url}{}", "y".repeat(32 * 1024 - url.len() + 57));
+        cx.diagnose(&line);
+        let diagnostics = cx.diagnostics();
+        assert!(diagnostics.starts_with(super::OMITTED), "{}", &diagnostics[..80]);
+        assert!(!diagnostics.contains("canary"), "{}", &diagnostics[..80]);
     }
 }

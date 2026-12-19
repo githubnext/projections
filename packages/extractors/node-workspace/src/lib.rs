@@ -19,7 +19,7 @@ mod source;
 mod workspace;
 
 pub use manager::Manager;
-pub use passes::{PASS_GRAPH, PASS_LOCKFILE, PASS_WORKSPACE, Pass, Passes, defaults};
+pub use passes::{DependenciesFamily, PASS_GRAPH, PASS_LOCKFILE, PASS_WORKSPACE, Pass, Passes, defaults};
 pub use workspace::{Package, Workspace};
 
 use anyhow::{Context as _, Result};

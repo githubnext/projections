@@ -35,10 +35,10 @@ func TestACompositionFailsSayingWhatToFix(t *testing.T) {
 		says   string
 	}{
 		{"a missing pass", defaults.Before("rech", requestflows.Pass{Name: "x", Run: func(*requestflows.Flow) error { return nil }}),
-			`was to run a pass before "rech", which it doesn't have; its passes are flag-checks, flags, routes, reach`},
+			"was to run a pass before `rech`, which it doesn't have; its passes are flag-checks, flags, routes, reach"},
 		{"a missing pass after one that fails", defaults.Before(requestflows.PassFlagChecks, requestflows.Pass{Name: "fails", Run: func(*requestflows.Flow) error {
 			return errors.New("an earlier pass failed")
-		}}).After("nope"), `was to run a pass after "nope", which it doesn't have`},
+		}}).After("nope"), "was to run a pass after `nope`, which it doesn't have"},
 		{"a panic", defaults.After(requestflows.PassRoutes, requestflows.Pass{Name: "broken", Run: func(*requestflows.Flow) error {
 			var entries []*requestflows.Entry
 			_ = entries[1]
@@ -87,7 +87,7 @@ func TestACompositionFailsSayingWhatToFix(t *testing.T) {
 func TestTheFirstMissingPassIsReportedAndCannotBeLeftOut(t *testing.T) {
 	mine := requestflows.Pass{Name: "mine", Run: func(*requestflows.Flow) error { return nil }}
 	passes := requestflows.Default(requestflows.Options{}).Replace("nope", mine).Without("missing nope").Before("also-nope")
-	says := `was to run a pass in place of "nope", which it doesn't have; its passes are flag-checks, flags,`
+	says := "was to run a pass in place of `nope`, which it doesn't have; its passes are flag-checks, flags,"
 	if err := passes.Check(); err == nil || !strings.Contains(err.Error(), says) {
 		t.Errorf("Check: got %v, want it to say %q", err, says)
 	}
@@ -156,7 +156,7 @@ func TestExtractChecksTheCompositionBeforeTheModuleLoads(t *testing.T) {
 		return requestflows.Default(options).After("nope")
 	}
 	_, err = requestflows.Extract(request, compose)
-	if err == nil || !strings.Contains(err.Error(), `a pass after "nope", which it doesn't have`) {
+	if err == nil || !strings.Contains(err.Error(), "a pass after `nope`, which it doesn't have") {
 		t.Errorf("got %v", err)
 	}
 }
@@ -377,7 +377,7 @@ func TestTheKitRefusesACompositionThatChangesTheBuiltInsItems(t *testing.T) {
 	}
 	r := &recorder{TB: t}
 	flowstest.Compose(r, filepath.Join("testdata", "edge"), requestflows.Options{}, relabel)
-	if len(r.errors) == 0 || !strings.Contains(strings.Join(r.errors, "\n"), "changed the built-in's route:GET /health") {
+	if len(r.errors) == 0 || !strings.Contains(strings.Join(r.errors, "\n"), "changed built-in item route:GET /health") {
 		t.Errorf("the kit said %v", r.errors)
 	}
 }

@@ -11,7 +11,7 @@ pub mod job;
 pub mod matrix;
 mod passes;
 
-pub use passes::{PASS_GRAPH, PASS_JOBS, PASS_WORKFLOW, Pass, Passes, defaults};
+pub use passes::{PASS_GRAPH, PASS_JOBS, PASS_WORKFLOW, Pass, Passes, Workflows, defaults};
 
 use anyhow::{Result, bail, ensure};
 use constants::*;

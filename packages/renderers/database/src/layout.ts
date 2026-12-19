@@ -5,6 +5,7 @@ import {schemaMetrics, type SchemaLayout, type SchemaModel} from './schema.js'
 import {layerDepths} from './schema-model.js'
 import {laneAssignments, stackLayout, type LaneSharing} from './stack-layout.js'
 import {layoutPlan, stackGutter} from './layout-plan.js'
+import {gapGrowth, widenGaps} from './links.js'
 import {wrapRanks} from './wrapped-ranks.js'
 
 /**
@@ -108,7 +109,12 @@ export function layoutStates(
             ),
           ),
   })
-  if (plan.mode === 'columns') return backwards(models, (model, later) => columnsLayout(model, plan.cardWidth, sizer, later))
+  if (plan.mode === 'columns') {
+    const placed = backwards(models, (model, later) => columnsLayout(model, plan.cardWidth, sizer, later))
+    if (!links) return placed
+    const growth = sharedGrowth(models, placed)
+    return placed.map(layout => widenGaps(layout, growth))
+  }
   if (plan.mode === 'stack') {
     const {cardWidth, sharing} = plan
     // Without links drawn, a stack has no gutter.
@@ -117,6 +123,19 @@ export function layoutStates(
   }
   const wrapped = fixedColumns(source, wrapRanks(models, depth, plan.cardWidth, plan.room, sizer))
   return backwards(wrapped, (model, later) => columnsLayout(model, plan.cardWidth, sizer, later, 'above'))
+}
+
+/**
+ * How much wider each gap between ranks grows so that, in every stage, every S crossing it keeps a track of its own
+ * (`gapGrowth`): the most any stage needs, so the stages still share a frame of reference and no card slides sideways
+ * between them for a gap only one of them crowds.
+ */
+function sharedGrowth(models: readonly SchemaModel[], layouts: readonly SchemaLayout[]): Map<number, number> {
+  const growth = new Map<number, number>()
+  layouts.forEach((layout, index) => {
+    for (const [edge, extra] of gapGrowth(models[index]?.links ?? [], layout)) growth.set(edge, Math.max(growth.get(edge) ?? 0, extra))
+  })
+  return growth
 }
 
 /**

@@ -89,7 +89,7 @@ test('the default composition names its passes, and extensions keep to their own
     assert.match(error.cause.message, /reserved/u)
     return true
   })
-  assert.throws(() => withStores({}).after(PASS_LAYERS, stores), /unique/u)
+  assert.throws(() => withStores({}).after(PASS_LAYERS, stores), /the composition has two passes named/u)
 })
 
 // The runner's preload for an extractor it runs with `node`, which maps `@githubnext/projections-sdk/extractor` to its own.

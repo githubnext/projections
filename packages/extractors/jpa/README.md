@@ -79,10 +79,10 @@ context (`cx`), the `naming`, the parsed `sources`, the mapped `schema`, and the
 | `entities` | Draws each table, its columns, keys and indexes, the foreign keys between them, and the enums. |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Set the naming before `schema`; change the tables mapped after it, or the
-entities after `entities`. With `inputs.snapshot`, the extraction is the
-pre-exported schema and no pass runs.
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Set the naming before `schema`; change the
+tables mapped after it, or the entities after `entities`. With
+`inputs.snapshot`, the extraction is the pre-exported schema and no pass runs.
 
 ## Extending
 

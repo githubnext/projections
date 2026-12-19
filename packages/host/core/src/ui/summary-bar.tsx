@@ -1,14 +1,8 @@
 import {type CSSProperties, type ReactNode, type RefObject, useId, useRef} from 'react'
 import {Activity, Ellipsis, Sparkle} from 'lucide-react'
-import {
-  presenceLabel,
-  summaryDeltas,
-  summaryDeltaText,
-  summaryDeltaWords,
-  type SummaryDelta,
-} from '@githubnext/projections-renderer-sdk/presentation'
+import {presenceLabel, summaryDeltas, summaryDeltaWords, type SummaryDelta} from '@githubnext/projections-renderer-sdk/presentation'
 import {iconMaskStyle, type IconVariant} from '@githubnext/projections-renderer-sdk/protocol'
-import {Interactive, Medium} from '@githubnext/projections-renderer-sdk/react'
+import {ChangeMark, Interactive, Medium} from '@githubnext/projections-renderer-sdk/react'
 import {summaryFactIconVariant} from '../constants.js'
 import type {ProjectionController} from '../projection.js'
 import {
@@ -33,6 +27,18 @@ const deltaTone: Record<SummaryDelta, string> = {
   removed: 'pj:text-removed',
   modified: 'pj:text-modified',
 }
+
+/**
+ * A change count as the bar draws it: its change's mark (`ChangeMark`, crisp at the bar's size where a font's `~` blurs
+ * into a dash) and the number, in the count's text, so the number keeps the bar's baseline. `hidden` where the words
+ * beside it say it to assistive technology.
+ */
+const DeltaCount = ({delta, count, hidden}: {delta: SummaryDelta; count: number; hidden?: boolean}) => (
+  <span className="ph-cap" {...(hidden ? {'aria-hidden': true} : {})}>
+    <ChangeMark change={delta} />
+    {count.toLocaleString()}
+  </span>
+)
 
 /** Between two figures: a small muted dot, drawn by components.css (`.ph-summary-separator`), not part of either. */
 const Separator = () => <span aria-hidden="true" className="ph-summary-separator" />
@@ -196,9 +202,7 @@ function Fact({
             className={cn('pj:inline-flex pj:h-5 pj:items-center pj:px-0.5 pj:whitespace-nowrap pj:tabular-nums', deltaTone[delta])}
             data-summary-delta={delta}
           >
-            <span aria-hidden="true" className="ph-cap">
-              {summaryDeltaText(delta, figure[delta])}
-            </span>
+            <DeltaCount delta={delta} count={figure[delta]} hidden />
             <span className="pj:sr-only">{summaryDeltaWords(delta, figure[delta])}</span>
           </span>
         ))}
@@ -272,9 +276,7 @@ function Figure({
             key={delta}
             still={
               <span className={cn(figureStill, 'pj:shrink-0 pj:px-0.5 pj:tabular-nums', deltaTone[delta])} data-summary-delta={delta}>
-                <span aria-hidden="true" className="ph-cap">
-                  {summaryDeltaText(delta, figure[delta])}
-                </span>
+                <DeltaCount delta={delta} count={figure[delta]} hidden />
                 <span className="pj:sr-only">{summaryDeltaWords(delta, figure[delta])}</span>
               </span>
             }
@@ -289,7 +291,7 @@ function Figure({
               tabIndex={tab}
               onClick={() => toggle(delta)}
             >
-              <span className="ph-cap">{summaryDeltaText(delta, figure[delta])}</span>
+              <DeltaCount delta={delta} count={figure[delta]} />
             </button>
           </Interactive>
         ))}

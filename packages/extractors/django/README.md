@@ -75,9 +75,9 @@ order:
 | `entities`   | Draws each table, its columns, keys, indexes and constraints, and the keys between them.              |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Define operations before `state`; change the state after it, or the entities
-after `entities`.
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Define operations before `state`; change the
+state after it, or the entities after `entities`.
 
 ## Extending
 

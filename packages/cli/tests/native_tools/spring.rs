@@ -257,8 +257,9 @@ fn native_spring_boot_context_through_gradle_and_maven() {
     assert_eq!(entity(&after, "implementation:paymentGateway")["label"], "AdyenGateway");
 
     // A context that connects to a database it can't reach fails with the helper's diagnosis, ahead of what the
-    // application and the build wrote; the build's compiler warnings and notes (the overlay uses a deprecated API and
-    // its build enables deprecation lint) are quieted.
+    // application and the build wrote: in the run's log, under a summary of spring-di's own where it is shared; the
+    // build's compiler warnings and notes (the overlay uses a deprecated API and its build enables deprecation lint)
+    // are quieted.
     let unreachable = scratch.0.join("unreachable");
     copy(&fixtures.join("app"), &unreachable, &[]);
     copy(&fixtures.join("unreachable"), &unreachable, &[]);
@@ -268,11 +269,19 @@ fn native_spring_boot_context_through_gradle_and_maven() {
     )
     .unwrap_err();
     let summary = projections_cli::runtime::diagnostic(&error)["message"].clone();
+    let summary = summary.as_str().unwrap();
     assert!(
-        summary.as_str().unwrap().starts_with(
-            "Extractor spring-di: com.example.orders.OrdersApplication's application context can't start without a service it connects to while starting (java.net.ConnectException"
-        ),
+        summary.starts_with(
+            "spring-di couldn't start the application's context; its diagnosis, with what to do, is in the run's log. What the tool said is in the run's log"
+        ) && !summary.contains("ConnectException"),
         "{summary}\n{error:#}"
+    );
+    let logged = projections_cli::runtime::detail(&error);
+    assert!(
+        logged.contains(
+            "First: com.example.orders.OrdersApplication's application context can't start without a service it connects to while starting (java.net.ConnectException"
+        ),
+        "{logged}\n{error:#}"
     );
     let written = format!("{error:#}");
     for quieted in ["warning:", "Note: "] {

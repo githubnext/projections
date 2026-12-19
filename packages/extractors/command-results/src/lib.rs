@@ -25,7 +25,7 @@
 
 mod passes;
 
-pub use passes::{PASS_COMMANDS, PASS_ENTITIES, PASS_RUN, Pass, Passes, defaults};
+pub use passes::{PASS_COMMANDS, PASS_ENTITIES, PASS_RUN, Pass, Passes, ResultsFamily, defaults};
 
 use anyhow::{Context as _, Result, ensure};
 use projections_extractor_sdk::{Context, array, execute, extraction, object, text};

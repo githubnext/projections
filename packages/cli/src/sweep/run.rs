@@ -37,12 +37,12 @@ use std::{
 /// versions ([`super::versions`]), `bot` one a bot made ([`super::bots`]) and `outsideHints` one its projection sampled
 /// though it touched none of its relevance hints ([`super::sample::Sampling::mark`]). A cell
 /// `request.reuse` still holds is reported first, and its revisions are extracted only for the projections and changes
-/// that need them. With `stop_early`, a projection that timed out on
-/// [`CONSECUTIVE_TIMEOUTS`](super::CONSECUTIVE_TIMEOUTS) consecutive revisions has the rest skipped (their cells
-/// `failed` and `skipped`) and its row reported again once the sweep ends:
-/// `{projection, status: "timedOut", timeouts, skipped, error}`; one that failed the same way on
-/// [`CONSECUTIVE_FAILURES`](super::CONSECUTIVE_FAILURES) consecutive revisions has the rest skipped too, and the
-/// sweep's notes say so.
+/// that need them. Unless `stop_early` is [`StopEarly::Never`](super::StopEarly::Never), a projection that failed the
+/// same way on [`CONSECUTIVE_FAILURES`](super::CONSECUTIVE_FAILURES) consecutive revisions has the rest skipped (their
+/// cells `failed` and `skipped`), and the sweep's notes say so; with
+/// [`StopEarly::OnRepeatedFailuresOrTimeouts`](super::StopEarly::OnRepeatedFailuresOrTimeouts), one that timed out on
+/// [`CONSECUTIVE_TIMEOUTS`](super::CONSECUTIVE_TIMEOUTS) consecutive revisions has the rest skipped too, and its row
+/// reported again once the sweep ends: `{projection, status: "timedOut", timeouts, skipped, error}`.
 pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync), on_cell: &(dyn Fn(Cell) + Sync)) -> Result<Swept> {
     let sampling = request.sampling;
     // Each cell says whether its change touched none of its projection's relevance hints, a kept one as this sweep sampled it.
@@ -72,14 +72,15 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         return Ok(swept);
     }
     let commits = revisions(&changes);
-    // Each projection's own revisions in order, so failures are consecutive among those it extracts, not the sweep's.
+    // Each projection's own revisions in order, so failures are consecutive among those it samples, not the sweep's.
+    // A revision whose cells were all reused keeps its place: it wasn't extracted, so it breaks a run of failures
+    // rather than joining the ones on either side of it.
     let ordinals = (0..prepared.len())
         .map(|projection| {
-            commits
-                .iter()
-                .filter(|commit| plan.needs(projection, &request.changes, commit))
+            revisions(&plan.sampled(projection, &request.changes))
+                .into_iter()
                 .enumerate()
-                .map(|(ordinal, commit)| (commit.clone(), ordinal))
+                .map(|(ordinal, commit)| (commit, ordinal))
                 .collect()
         })
         .collect();
@@ -149,7 +150,7 @@ pub(super) fn comparison_with(runner: &Runner, projection: &str, change: &Change
             changes: vec![change.clone()],
             cache,
             concurrency: super::DEFAULT_CONCURRENCY,
-            stop_early: false,
+            stop_early: super::StopEarly::Never,
             reuse: None,
             sampling: None,
         },
@@ -518,8 +519,9 @@ pub(super) fn failure(error: &anyhow::Error) -> Value {
         .chain()
         .find_map(|cause| cause.downcast_ref::<crate::runtime::ProcessFailure>())
         .is_some_and(|failure| !failure.timed_out() && failure.message().contains(" exited with "));
+    // A sweep is read where it runs, so it says what the tool said, as the run's log does.
     let reason = if exited {
-        crate::runtime::diagnostic(error)["message"].clone()
+        Value::from(crate::runtime::detail(error))
     } else {
         report["message"].clone()
     };

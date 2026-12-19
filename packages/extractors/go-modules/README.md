@@ -58,11 +58,12 @@ revision lacks it (`absent`), the `gomod`, its `requirements`, the `entities`,
 | `graph`        | Draws the module, a package for each module it requires, and each requirement.                  |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Change the requirements after `requirements` (leave some out, or add to what
-their packages show with `Requirement::data`); change or add to entities after
-`graph`. Items an extension adds use an ID prefix of its own, never the
-built-in's (`project-root`, `package:`, `depends-on:`).
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Change the requirements after `requirements`
+(leave some out, or add to what their packages show with `Requirement::data`);
+change or add to entities after `graph`. Items an extension adds use an ID
+prefix of its own, never the built-in's (`project-root`, `package:`,
+`depends-on:`).
 
 ## Extending
 

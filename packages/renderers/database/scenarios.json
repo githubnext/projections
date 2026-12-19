@@ -40,6 +40,13 @@
       "after": "fixtures/prisma-defaults-after.json"
     },
     {
+      "id": "drizzle-library",
+      "title": "Drizzle: a library changes its loan policy",
+      "description": "A PostgreSQL migration makes lending.loans.member_id required. Deleting a member now deletes their loans instead of clearing the member ID. Books also gain a generated slug and readers can leave reviews.",
+      "before": "../../extractors/drizzle-schema/tests/fixtures/expected/postgresql-1.0-step-1.json",
+      "after": "../../extractors/drizzle-schema/tests/fixtures/expected/postgresql-1.0-step-2.json"
+    },
+    {
       "id": "django-library",
       "title": "Django: publishers and loans",
       "description": "A Django library app read by django-schema from its model registry: a Publisher table arrives and books gain a nullable foreign key to it, author names widen to 200 characters, page counts become a PositiveIntegerField and the check constraint it replaces is dropped, and loans gain a member/due-date index.",
@@ -84,7 +91,7 @@
     {
       "id": "sql-circulation",
       "title": "SQL schemas: a second schema's keys reach across",
-      "description": "A library's PostgreSQL schema.sql in two schemas, read by sql-schema: circulation.checkouts references public books and patrons, and now requires its patron, deleting a patron's checkouts with them; ratings arrive with keys to the same books and patrons, renewals with a key to checkouts; and the columns are typed in PostgreSQL's words (timestamp with time zone, double precision, character varying(255)).",
+      "description": "A library's PostgreSQL schema.sql in two schemas, read by sql-schema: circulation.checkouts references public books and patrons, and now requires its patron, deleting a patron's checkouts with them; ratings arrive with keys to the same books and patrons, renewals with a key to checkouts; and the columns are typed in PostgreSQL's words (timestamp with time zone, double precision, character varying(255)). Books and checkouts take enum types (book_format, circulation.checkout_state), so books stands a rank of its own and seven keys cross the gap beside it, three of them into books.id.",
       "before": "fixtures/sql-circulation-before.json",
       "after": "fixtures/sql-circulation-after.json"
     },

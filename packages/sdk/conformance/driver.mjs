@@ -164,6 +164,7 @@ async function failing(testCase) {
 
 const families = {
   protocol,
+  'scope-globs': protocol,
   'round-trip': testCase =>
     testCase.message === 'request'
       ? {value: requestFrom(JSON.stringify(testCase.value)).toJSON()}

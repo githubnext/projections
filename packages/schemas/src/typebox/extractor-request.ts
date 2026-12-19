@@ -64,6 +64,13 @@ export const ExtractorRequestSchema = define(
                 "The enforced scope, repository-relative (the definition's own, resolved from its project): files outside it are not listed and reads fail.",
             }),
           ),
+          declaredScope: Type.Optional(
+            Type.Array(ScopePath(), {
+              description:
+                "The scope as the definition declares it (or its built-in's inputs imply it), repository-relative, with its globs as written rather than resolved against this revision: `scope` names only the paths a glob matches here. " +
+                'Present only when it holds a glob; otherwise it is `scope`. The SDKs check a subject anchor against both, so one a glob declares is absent at a revision without it rather than outside the scope.',
+            }),
+          ),
           buildOutputs: Type.Optional(
             Type.Array(ScopePath(), {
               maxItems: maxBuildOutputFiles,

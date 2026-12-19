@@ -2,6 +2,7 @@
 
 use super::Context;
 use crate::contract::messages;
+use crate::declared_scope::within_declared;
 use crate::say::{quoted, say};
 use anyhow::{Result, bail, ensure};
 use serde_json::{Map, Value};
@@ -29,9 +30,18 @@ impl Context {
     pub fn subject_exists(&self, relative: &str) -> Result<bool> {
         let name = anchor_name(relative, false)?;
         // An anchor may leave the project (`..`) but not the repository.
-        self.anchor_path(relative, &name)?;
+        let path = self.anchor_path(relative, &name)?;
         self.require_in_scope(relative, &name, false)?;
-        let exists = self.exists(relative)?;
+        // One only the declared scope holds is checked among the listed files, as reading it would be refused.
+        let listed = name.is_empty() || self.scope().is_none_or(|scope| crate::within(scope, &path));
+        let exists = if listed {
+            self.exists(relative)?
+        } else {
+            let inside = format!("{path}/");
+            self.repository_files()?
+                .iter()
+                .any(|file| *file == path || file.starts_with(&inside))
+        };
         self.subject_found(relative, exists);
         Ok(exists)
     }
@@ -109,7 +119,10 @@ impl Context {
 
     /// Fails when the anchor `name`, as `relative` gave it, is outside a
     /// declared scope: an error, not absence, since the revision's files there
-    /// aren't listed. A pattern (`glob`) with a wildcard is matched within the
+    /// aren't listed. It is in the scope when [`Context::scope`] or the scope as
+    /// declared holds it, the latter matched as the runner matches its globs, so
+    /// an anchor a glob declares is absent at a revision that lacks it. A
+    /// pattern (`glob`) with a wildcard is matched within the
     /// listed scope instead: the runner expands the scope's own globs against
     /// each revision, so the scope can't tell a pattern whose files the
     /// revision lacks from one outside it.
@@ -128,12 +141,19 @@ impl Context {
             return Ok(None);
         }
         let path = self.anchor_path(relative, name)?;
-        Ok((!crate::within(scope, &path)).then(|| {
-            say(
-                messages::ANCHOR_OUTSIDE_SCOPE,
-                &[("anchor", &quoted(&Value::from(path))), ("scope", &scope.join(", "))],
-            )
-        }))
+        // The scope as declared, with its globs as written, when it has any.
+        let declared: Option<Vec<String>> = self.request["repository"]["declaredScope"]
+            .as_array()
+            .map(|paths| paths.iter().filter_map(|path| path.as_str().map(str::to_owned)).collect());
+        let declared = declared.as_deref();
+        if crate::within(scope, &path) || declared.is_some_and(|declared| within_declared(declared, &path)) {
+            return Ok(None);
+        }
+        let named = declared.unwrap_or(scope);
+        Ok(Some(say(
+            messages::ANCHOR_OUTSIDE_SCOPE,
+            &[("anchor", &quoted(&Value::from(path))), ("scope", &named.join(", "))],
+        )))
     }
 
     fn anchor(&self, input: &str, exists: bool) {

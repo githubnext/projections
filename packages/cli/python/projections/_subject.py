@@ -3,6 +3,7 @@
 import re
 
 from ._messages import _quoted, _say
+from ._scope_glob import _within_declared
 
 
 # What the extractor found of its subject: `subject_exists()` and `subject_matches()` record each anchor they check,
@@ -28,15 +29,22 @@ def _anchor_name(anchor, glob=False):
     return name
 
 
-def _require_in_scope(name, project, scope, glob=False):
-    # An anchor outside a declared scope is an error, not absence: the revision's files there aren't listed. A pattern
-    # with a wildcard is matched within the listed scope instead: the runner expands the scope's own globs against each
-    # revision, so the scope can't tell a pattern whose files the revision lacks from one outside it.
+def _require_in_scope(name, project, repository, glob=False):
+    # An anchor outside a declared scope is an error, not absence: the revision's files there aren't listed. It is in
+    # the scope when `scope` or `declaredScope` holds it, the latter matched as the runner matches its globs, so an
+    # anchor a glob declares is absent at a revision that lacks it. A pattern with a wildcard is matched within the
+    # listed scope instead: the scope can't tell a pattern whose files the revision lacks from one outside it.
+    scope = repository.get("scope")
     if not name or scope is None or (glob and ("*" in name or "?" in name)):
         return
     repository_path = f"{project}/{name}" if project else name
-    if not any(repository_path == entry or repository_path.startswith(entry + "/") for entry in scope):
-        raise ValueError(_say("anchor_outside_scope", anchor=_quoted(repository_path), scope=", ".join(scope)))
+    if any(repository_path == entry or repository_path.startswith(entry + "/") for entry in scope):
+        return
+    declared = repository.get("declaredScope")
+    if declared is not None and _within_declared(declared, repository_path):
+        return
+    named = declared if declared is not None else scope
+    raise ValueError(_say("anchor_outside_scope", anchor=_quoted(repository_path), scope=", ".join(named)))
 
 
 def _anchor(name, exists):

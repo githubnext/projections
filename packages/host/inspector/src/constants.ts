@@ -188,3 +188,7 @@ export const hexRadix = 16
 export const stillFadeMs = 180
 /** The longest the still covers the stage: past this the view's own status (loading, a failure) shows. */
 export const stillHoldMs = 8000
+
+// An exported page's load hold (export/load-hold.ts).
+/** The longest an exported page holds its `load` event while the view starts: past this it fires, drawn or not. */
+export const loadHoldMs = 30_000

@@ -119,7 +119,7 @@ class Request(dict):
         absence leaves the subject in place this way.
         """
         name = _anchor_name(path)
-        _require_in_scope(name, self.project, self.repository.get("scope"))
+        _require_in_scope(name, self.project, self.repository)
         files = self._listing()
         exists = not name or any(file == name or file.startswith(name + "/") for file in files)
         _anchor(name, exists)
@@ -131,7 +131,7 @@ class Request(dict):
         path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched
         within the scope."""
         name = _anchor_name(pattern, glob=True)
-        _require_in_scope(name, self.project, self.repository.get("scope"), glob=True)
+        _require_in_scope(name, self.project, self.repository, glob=True)
         expression = _glob(name)
         matches = any(expression.match(file) for file in self._listing())
         _anchor(name, matches)

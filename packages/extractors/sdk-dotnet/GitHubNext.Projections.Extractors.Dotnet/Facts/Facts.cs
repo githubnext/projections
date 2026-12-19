@@ -2,14 +2,14 @@ using System.Collections;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace GitHubNext.Projections.Extractor;
+namespace GitHubNext.Projections.Extractors.Dotnet;
 
 /// <summary>
 /// The facts of one document, each typed by its kind (docs/contracts/facts.md): a stage looks facts up by kind
 /// (<see cref="OfKind{T}"/>) or by ID (<see cref="ById"/>). Kinds the reader doesn't know are kept as
 /// <see cref="UnknownFact"/>s, so a document read and written back is unchanged.
 /// </summary>
-public sealed class Facts : IReadOnlyList<Fact>
+internal sealed class Facts : IReadOnlyList<Fact>
 {
     private readonly List<Fact> _facts;
     private readonly Dictionary<string, Fact> _byId;
@@ -50,7 +50,7 @@ public sealed class Facts : IReadOnlyList<Fact>
         return new(facts, byId);
     }
 
-    /// <summary>The facts of the JSON document <paramref name="json"/> (<c>facts/v0.json</c>), as <see cref="Read(FactsDocument, FactKinds)"/>.</summary>
+    /// <summary>The facts of the JSON document <paramref name="json"/> (<c>Facts/schemas/facts.json</c>), as <see cref="Read(FactsDocument, FactKinds)"/>.</summary>
     public static Facts Read(string json, FactKinds kinds) =>
         Read(JsonSerializer.Deserialize<FactsDocument>(json, FactJson.Options) ?? throw new FormatException("The facts are null"), kinds);
 

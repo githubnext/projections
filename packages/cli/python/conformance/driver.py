@@ -168,6 +168,7 @@ def _failing(case):
 
 FAMILIES = {
     "protocol": _protocol,
+    "scope-globs": _protocol,
     "round-trip": _round_trip,
     "failures": _failures,
     "contract": _contract,

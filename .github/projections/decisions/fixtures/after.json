@@ -1,0 +1,322 @@
+{
+  "protocolVersion": 0,
+  "schema": "graph/v0",
+  "entities": [
+    {
+      "id": "0001",
+      "kind": "invariant",
+      "label": "One engine serves every host",
+      "confidence": "authoritative",
+      "data": {
+        "file": ".decisions/0001-one-engine.md",
+        "fileId": "0001",
+        "frontMatter": true,
+        "id": "0001",
+        "title": "One engine serves every host",
+        "status": "accepted",
+        "kind": "invariant",
+        "date": "2026-12-01",
+        "supersedes": [],
+        "supersededBy": [],
+        "keywords": ["engine", "semantics"],
+        "paths": ["packages/engine/**"],
+        "links": [],
+        "sections": ["Decision", "Why", "Implications", "Rejected alternatives"],
+        "decision": "One implementation of the semantics serves every host.",
+        "alternatives": [
+          {
+            "alternative": "A second implementation per host",
+            "reason": "it drifts from the first."
+          }
+        ],
+        "references": [],
+        "rejectedAlternatives": 1
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "source": ".decisions/0001-one-engine.md"
+        }
+      ]
+    },
+    {
+      "id": "0002",
+      "kind": "decision",
+      "label": "Indent with tabs",
+      "confidence": "authoritative",
+      "data": {
+        "file": ".decisions/0002-tabs-for-indentation.md",
+        "fileId": "0002",
+        "frontMatter": true,
+        "id": "0002",
+        "title": "Indent with tabs",
+        "status": "superseded",
+        "kind": "decision",
+        "date": "2026-12-02",
+        "supersedes": [],
+        "supersededBy": ["0004"],
+        "keywords": ["indentation", "tabs", "whitespace"],
+        "paths": ["src/**", ".editorconfig"],
+        "links": [],
+        "sections": ["Decision", "Why", "Implications", "Rejected alternatives"],
+        "decision": "Source files indent with tabs.",
+        "alternatives": [
+          {
+            "alternative": "Spaces",
+            "reason": "every reader sees the author's width."
+          }
+        ],
+        "references": [],
+        "rejectedAlternatives": 1
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "source": ".decisions/0002-tabs-for-indentation.md"
+        }
+      ]
+    },
+    {
+      "id": "0003",
+      "kind": "principle",
+      "label": "Documentation is Markdown in the repository",
+      "confidence": "authoritative",
+      "data": {
+        "file": ".decisions/0003-docs-in-markdown.md",
+        "fileId": "0003",
+        "frontMatter": true,
+        "id": "0003",
+        "title": "Documentation is Markdown in the repository",
+        "status": "accepted",
+        "kind": "principle",
+        "date": "2026-12-03",
+        "supersedes": [],
+        "supersededBy": [],
+        "keywords": ["docs", "markdown"],
+        "paths": ["docs/**"],
+        "links": [],
+        "sections": ["Decision", "Why", "Implications"],
+        "decision": "Documentation lives beside the code, as Markdown.",
+        "alternatives": [],
+        "references": [],
+        "rejectedAlternatives": 0
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "source": ".decisions/0003-docs-in-markdown.md"
+        }
+      ]
+    },
+    {
+      "id": "0004",
+      "kind": "decision",
+      "label": "Indent with two spaces",
+      "confidence": "authoritative",
+      "data": {
+        "file": ".decisions/0004-spaces-for-indentation.md",
+        "fileId": "0004",
+        "frontMatter": true,
+        "id": "0004",
+        "title": "Indent with two spaces",
+        "status": "accepted",
+        "kind": "decision",
+        "date": "2026-12-18",
+        "supersedes": ["0002"],
+        "supersededBy": [],
+        "keywords": ["indentation", "spaces", "whitespace", "formatter"],
+        "paths": ["src/**", ".editorconfig"],
+        "links": [],
+        "sections": ["Decision", "Why", "Implications", "Rejected alternatives"],
+        "decision": "Source files indent with two spaces, as the formatter writes them.",
+        "alternatives": [
+          {
+            "alternative": "Keeping tabs",
+            "reason": "the formatter rewrites them in generated files."
+          },
+          {
+            "alternative": "Four spaces",
+            "reason": "deeply nested code wraps sooner."
+          }
+        ],
+        "references": [],
+        "rejectedAlternatives": 2
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "source": ".decisions/0004-spaces-for-indentation.md"
+        }
+      ]
+    },
+    {
+      "id": "path:.editorconfig",
+      "kind": "path",
+      "label": ".editorconfig",
+      "confidence": "authoritative",
+      "data": {
+        "glob": ".editorconfig",
+        "files": 1,
+        "contents": "849dfc4d4484"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "source": ".decisions/0002-tabs-for-indentation.md"
+        },
+        {
+          "kind": "source",
+          "source": ".decisions/0004-spaces-for-indentation.md"
+        }
+      ]
+    },
+    {
+      "id": "path:docs/**",
+      "kind": "path",
+      "label": "docs/**",
+      "confidence": "authoritative",
+      "data": {
+        "glob": "docs/**",
+        "files": 1,
+        "contents": "7b0839e61d88"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "source": ".decisions/0003-docs-in-markdown.md"
+        }
+      ]
+    },
+    {
+      "id": "path:packages/engine/**",
+      "kind": "path",
+      "label": "packages/engine/**",
+      "confidence": "authoritative",
+      "data": {
+        "glob": "packages/engine/**",
+        "files": 1,
+        "contents": "b43cb064be27"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "source": ".decisions/0001-one-engine.md"
+        }
+      ]
+    },
+    {
+      "id": "path:src/**",
+      "kind": "path",
+      "label": "src/**",
+      "confidence": "authoritative",
+      "data": {
+        "glob": "src/**",
+        "files": 1,
+        "contents": "1beb1901248a"
+      },
+      "evidence": [
+        {
+          "kind": "source",
+          "source": ".decisions/0002-tabs-for-indentation.md"
+        },
+        {
+          "kind": "source",
+          "source": ".decisions/0004-spaces-for-indentation.md"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "governs:0001->path:packages/engine/**",
+      "kind": "governs",
+      "from": "0001",
+      "to": "path:packages/engine/**",
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "source",
+          "source": ".decisions/0001-one-engine.md"
+        }
+      ]
+    },
+    {
+      "id": "governs:0002->path:src/**",
+      "kind": "governs",
+      "from": "0002",
+      "to": "path:src/**",
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "source",
+          "source": ".decisions/0002-tabs-for-indentation.md"
+        }
+      ]
+    },
+    {
+      "id": "governs:0002->path:.editorconfig",
+      "kind": "governs",
+      "from": "0002",
+      "to": "path:.editorconfig",
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "source",
+          "source": ".decisions/0002-tabs-for-indentation.md"
+        }
+      ]
+    },
+    {
+      "id": "governs:0003->path:docs/**",
+      "kind": "governs",
+      "from": "0003",
+      "to": "path:docs/**",
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "source",
+          "source": ".decisions/0003-docs-in-markdown.md"
+        }
+      ]
+    },
+    {
+      "id": "supersedes:0004->0002",
+      "kind": "supersedes",
+      "from": "0004",
+      "to": "0002",
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "source",
+          "source": ".decisions/0004-spaces-for-indentation.md"
+        }
+      ]
+    },
+    {
+      "id": "governs:0004->path:src/**",
+      "kind": "governs",
+      "from": "0004",
+      "to": "path:src/**",
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "source",
+          "source": ".decisions/0004-spaces-for-indentation.md"
+        }
+      ]
+    },
+    {
+      "id": "governs:0004->path:.editorconfig",
+      "kind": "governs",
+      "from": "0004",
+      "to": "path:.editorconfig",
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "source",
+          "source": ".decisions/0004-spaces-for-indentation.md"
+        }
+      ]
+    }
+  ]
+}

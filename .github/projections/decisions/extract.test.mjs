@@ -1,0 +1,129 @@
+// node --test .github/projections/decisions/
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {parse as parseYaml} from 'yaml'
+import {alternative, readRecord} from './record.mjs'
+import {extraction, globPattern} from './rows.mjs'
+
+/** A record's text: front matter from `fields`, then `body`. */
+const recordText = (fields, body) => `---\n${fields}\n---\n\n${body}`
+const sections = '## Decision\n\nKeep it.\n\n## Why\n\nBecause.\n\n## Implications\n\n- None.\n'
+
+/** The extraction of a revision of files in memory, as extract.mjs reads a checkout. */
+function extract(files) {
+  const names = Object.keys(files).toSorted()
+  const records = names.filter(file => /^\.decisions\/\d.*\.md$/u.test(file)).map(file => readRecord(file, files[file], parseYaml))
+  return extraction({records, files: names, contentOf: file => Buffer.from(files[file])})
+}
+
+const byId = (items, id) => items.find(item => item.id === id)
+
+test('a record reads as the facts it writes, an ID YAML reads as a number padded as its file name writes it', () => {
+  const record = readRecord(
+    '.decisions/0007-short.md',
+    recordText(
+      'id: 0007\ntitle: Short\nstatus: accepted\ndate: 2026-12-18\nkind: invariant\nsupersedes: 3\nkeywords: [a, b]\npaths: [src/**]\nlinks: [.decisions/0003-older.md, "https://example.com"]',
+      `${sections}\n## Rejected alternatives\n\n- Long: it's long.\n- Medium\n  sized: wrapped: still one entry.\n- No reason given\n\nSee [0003](0003-older.md#why) and [the README](README.md).\n`,
+    ),
+    parseYaml,
+  )
+  assert.equal(record.id, '0007')
+  assert.equal(record.fileId, '0007')
+  assert.deepEqual(record.supersedes, ['0003'])
+  assert.deepEqual(record.supersededBy, [])
+  assert.deepEqual(record.sections, ['Decision', 'Why', 'Implications', 'Rejected alternatives'])
+  assert.equal(record.decision, 'Keep it.')
+  assert.deepEqual(record.alternatives, [
+    {alternative: 'Long', reason: "it's long."},
+    {alternative: 'Medium sized', reason: 'wrapped: still one entry.'},
+    {alternative: 'No reason given'},
+  ])
+  // The `links` entry and the body link name the same record once; the README and the URL are no record.
+  assert.deepEqual(record.references, [{id: '0003', file: '.decisions/0003-older.md'}])
+})
+
+test('an alternative is split at its first colon followed by a space', () => {
+  assert.deepEqual(alternative('A: b: c'), {alternative: 'A', reason: 'b: c'})
+  assert.deepEqual(alternative('A:b'), {alternative: 'A:b'})
+  assert.deepEqual(alternative(': b'), {alternative: ': b'})
+})
+
+test('a record without front matter, or with headings only in code, has none of what it lacks', () => {
+  const record = readRecord('.decisions/0001-bare.md', '# Bare\n\n```md\n## Decision\n```\n', parseYaml)
+  assert.equal(record.frontMatter, false)
+  assert.equal(record.id, undefined)
+  assert.deepEqual(record.sections, [])
+  assert.equal(record.decision, '')
+  const unnamed = readRecord('.decisions/notes.md', recordText('id: 1', sections), parseYaml)
+  assert.equal(unnamed.fileId, undefined)
+})
+
+test('globs match as the records write them', () => {
+  assert.ok(globPattern('packages/**').test('packages/a/b.ts'))
+  assert.ok(globPattern('**/*.ts').test('a.ts'))
+  assert.ok(globPattern('**/*.ts').test('a/b/c.ts'))
+  assert.ok(!globPattern('docs/*.md').test('docs/a/b.md'))
+  assert.ok(globPattern('docs/a?.md').test('docs/ab.md'))
+})
+
+const revision = {
+  '.decisions/0001-old.md': recordText(
+    "id: '0001'\ntitle: Old\nstatus: superseded\nkind: decision\nsuperseded_by: ['0002']\npaths: [src/**]",
+    sections,
+  ),
+  '.decisions/0002-new.md': recordText(
+    "id: '0002'\ntitle: New\nstatus: accepted\nkind: principle\nsupersedes: ['0001', '0009']\npaths: [src/**, gone/**]",
+    `${sections}\nLike [0001](0001-old.md) and [0008](0008-missing.md).\n`,
+  ),
+  '.decisions/0002-twin.md': recordText("id: '0002'\ntitle: Twin\nkind: unknown", sections),
+  '.decisions/README.md': '# Decisions\n',
+  'src/a.ts': 'a',
+  'src/b.ts': 'b',
+}
+
+test('records are keyed by the IDs they declare, a second claim on one by its file name', () => {
+  const {entities} = extract(revision)
+  assert.deepEqual(
+    entities.map(entity => [entity.id, entity.kind, entity.label]),
+    [
+      ['0001', 'decision', 'Old'],
+      ['0002', 'principle', 'New'],
+      ['0002-twin', 'record', 'Twin'],
+      ['path:gone/**', 'path', 'gone/**'],
+      ['path:src/**', 'path', 'src/**'],
+    ],
+  )
+  assert.equal(byId(entities, '0002-twin').data.id, '0002')
+  assert.equal(byId(entities, '0002').data.rejectedAlternatives, 0)
+  assert.deepEqual(byId(entities, 'path:src/**').evidence, [
+    {kind: 'source', source: '.decisions/0001-old.md'},
+    {kind: 'source', source: '.decisions/0002-new.md'},
+  ])
+})
+
+test('relationships join only records and paths that exist; the facts keep every name a record writes', () => {
+  const {entities, relationships} = extract(revision)
+  assert.deepEqual(relationships.map(relationship => relationship.id).toSorted(), [
+    'governs:0001->path:src/**',
+    'governs:0002->path:gone/**',
+    'governs:0002->path:src/**',
+    'links-to:0002->0001',
+    'supersedes:0002->0001',
+  ])
+  assert.deepEqual(byId(entities, '0002').data.supersedes, ['0001', '0009'])
+  assert.deepEqual(
+    byId(entities, '0002').data.references.map(reference => reference.id),
+    ['0001', '0008'],
+  )
+})
+
+test("a governed path counts the files it matches, and its digest changes with their content, not with others'", () => {
+  const paths = files => extract(files).entities.filter(entity => entity.kind === 'path')
+  const before = paths(revision)
+  assert.deepEqual(byId(before, 'path:gone/**').data, {glob: 'gone/**', files: 0})
+  assert.equal(byId(before, 'path:src/**').data.files, 2)
+  const edited = paths({...revision, 'src/b.ts': 'b, edited'})
+  assert.notEqual(byId(edited, 'path:src/**').data.contents, byId(before, 'path:src/**').data.contents)
+  const elsewhere = paths({...revision, 'other.ts': 'o'})
+  assert.equal(byId(elsewhere, 'path:src/**').data.contents, byId(before, 'path:src/**').data.contents)
+})

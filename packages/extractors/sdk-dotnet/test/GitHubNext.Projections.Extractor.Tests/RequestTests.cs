@@ -191,6 +191,20 @@ public class RequestTests
     }
 
     [Fact]
+    public async Task AnExceptionsOwnCodeRunsOnlyAfterTheReport()
+    {
+        using var stdout = new MemoryStream();
+        var watched = new Watched(stdout);
+
+        Assert.Equal("The extractor failed with GitHubNext.Projections.Extractor.Tests.RequestTests+Watched", Extractor.Summary(watched));
+        Assert.Equal(0, watched.MessagesRead);
+        var exit = await Extractor.RunAsync(_ => throw watched, () => Request.Read(RequestJson()), stdout, new StringWriter());
+
+        Assert.Equal(1, exit);
+        Assert.True(watched.ReportedWhenLogged > 0, "the report was on stdout before the exception was logged");
+    }
+
+    [Fact]
     public void AnAggregateSaysOnlyItsType()
     {
         Assert.Equal(
@@ -370,6 +384,29 @@ public class RequestTests
     }
 
     /// <summary>An exception whose message is null, as an override can make it.</summary>
+    /// <summary>An exception that records when its own code runs: its message, and what stdout held when it was logged.</summary>
+    private sealed class Watched(MemoryStream stdout) : Exception("Cannot read the schema")
+    {
+        public int MessagesRead { get; private set; }
+
+        public long ReportedWhenLogged { get; private set; } = -1;
+
+        public override string Message
+        {
+            get
+            {
+                MessagesRead++;
+                return base.Message;
+            }
+        }
+
+        public override string ToString()
+        {
+            ReportedWhenLogged = stdout.Length;
+            return base.ToString();
+        }
+    }
+
     private sealed class NullMessage(Exception inner) : Exception("", inner)
     {
         public override string Message => null!;

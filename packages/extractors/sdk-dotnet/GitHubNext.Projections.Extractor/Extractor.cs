@@ -71,11 +71,13 @@ public static class Extractor
         {
             // A stage's failure arrives wrapped in its stage's; the report is the failure's, stderr says which stage.
             var failure = Failure(error) ?? Fail(Summary(error, summaries));
-            // The log has all of it first: the exception's type, message, inner exceptions and stack. A stream whose
-            // reader has gone can't take what goes to it, and that mustn't stop the other or replace the failure.
+
+            // The report first, from the SDK's words alone: what logging the exception runs (its ToString, its
+            // Message) is its own code, which mustn't keep the report from being written. A stream whose reader has
+            // gone can't take what goes to it, and that mustn't stop the other or replace the failure.
             try
             {
-                Error(stderr, Shown(error));
+                Request.WriteJson(Request.Report(failure, request?.Warnings ?? []), stdout);
             }
             catch (IOException)
             {
@@ -83,7 +85,7 @@ public static class Extractor
 
             try
             {
-                Request.WriteJson(Request.Report(failure, request?.Warnings ?? []), stdout);
+                Error(stderr, Shown(error));
             }
             catch (IOException)
             {
@@ -126,7 +128,9 @@ public static class Extractor
                     break;
                 default:
                     type ??= TypeOf(at);
-                    var own = OwnWords(MessageOf(at).Trim(), at.InnerException);
+
+                    // A message is read only when it may be shared: an override of Message can do anything.
+                    var own = summaries == Summaries.Messages ? OwnWords(MessageOf(at).Trim(), at.InnerException) : "";
                     if (own.Length > 0 && !said.Contains(own, StringComparer.Ordinal))
                     {
                         said.Add(own);

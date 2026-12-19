@@ -59,9 +59,6 @@ allow:
   - path: packages/sdk/src/extractor/child-process.ts
     count: 1
     reason: Reads a thrown error for whether it is a failed child process; a value whose getters throw reads as no child process, and the whole error still goes to the log.
-  - path: packages/sdk/src/extractor/stage-failure.ts
-    count: 1
-    reason: Reads the words a pipeline kept on a stage's failure; a value whose property can't be read has none, so the summary keeps to the SDK's other words, and the whole error still goes to the log.
   - path: packages/sdk/src/extractor/failure.ts
     count: 1
     reason: Reads a thrown error's cause for a failure summary; a cause whose getter throws ends the chain there, and the whole error still goes to the log.

@@ -295,12 +295,12 @@ function list(value) {
     return UNREADABLE
   }
 }
-/** Whether `value` is an error; not, for one that can't be asked, such as a revoked proxy. */
+/** Whether `value` is an error, or `UNREADABLE` when that can't be asked, as of a revoked proxy. */
 function errorLike(value) {
   try {
     return isError(value)
   } catch {
-    return false
+    return UNREADABLE
   }
 }
 /**
@@ -310,7 +310,8 @@ function errorLike(value) {
  * taken for one, and says what can be read of it. Undefined for any other value.
  */
 function toolFailure(thrown) {
-  if (!errorLike(thrown)) return void 0
+  if (errorLike(thrown) !== true) return void 0
+  const failed = thrown
   const [output, pid, status, cmd, spawnargs, path, code, signal] = [
     'output',
     'pid',
@@ -320,7 +321,7 @@ function toolFailure(thrown) {
     'path',
     'code',
     'signal',
-  ].map(key => property(thrown, key))
+  ].map(key => property(failed, key))
   const [outputs, argv] = [output, spawnargs].map(list)
   if (
     ![output, pid, status, cmd, spawnargs, outputs, argv].includes(UNREADABLE) &&
@@ -329,19 +330,17 @@ function toolFailure(thrown) {
     argv !== true
   )
     return void 0
-  const named = programNamed(thrown, path, spawnargs, cmd) ?? 'A command'
+  const named = programNamed(failed, path, cmd) ?? 'A command'
   const ended = typeof status === 'number' ? status : code
   if (typeof ended === 'number') return `${named} exited with exit code ${ended}`
   if (typeof signal === 'string') return `${named} was stopped by ${signal}`
   return `${named} failed`
 }
 /** The program a failed child process ran, as far as its error says it safely. */
-function programNamed(failed, path, spawnargs, cmd) {
+function programNamed(failed, path, cmd) {
   try {
     const message = errorMessage(failed)
-    const programs = [path, Array.isArray(spawnargs) ? spawnargs[0] : void 0].map(program =>
-      typeof program === 'string' ? program.trim() : void 0,
-    )
+    const programs = [path].map(program => (typeof program === 'string' ? program.trim() : void 0))
     const commandLines = [
       typeof cmd === 'string' ? cmd : void 0,
       message.startsWith('Command failed: ') ? message.slice(16).split('\n')[0] : void 0,
@@ -376,13 +375,17 @@ function heldTool(error) {
         tool: at,
         complete: true,
       }
-    if (!errorLike(at)) continue
+    const like = errorLike(at)
+    if (like === UNREADABLE) return unfinished
+    if (!like) continue
     const errors = property(at, 'errors')
     const cause = property(at, 'cause')
     if (errors === UNREADABLE || cause === UNREADABLE) return unfinished
     try {
-      const causes = list(cause) === true ? cause : [cause]
-      for (const held of [...(list(errors) === true ? errors : []), ...causes]) if (held !== void 0 && !queue(held)) return unfinished
+      const [many, causes] = [list(errors), list(cause)]
+      if (many === UNREADABLE || causes === UNREADABLE) return unfinished
+      for (const held of many ? errors : []) if (!queue(held)) return unfinished
+      for (const held of causes ? cause : [cause]) if (held !== void 0 && !queue(held)) return unfinished
     } catch {
       return unfinished
     }
@@ -393,33 +396,22 @@ function heldTool(error) {
   }
 }
 // src/extractor/stage-failure.ts
-/** The key of the words a pipeline raised a stage's failure with. */
-const STAGE_WORDS = Symbol.for('githubnext.projections.extractor.stageWords')
+/** The registry's key on `globalThis`. */
+const REGISTRY = Symbol.for('githubnext.projections.extractor.stageFailures')
+/** The errors pipelines raised for stages that failed, each with the words it raised it with. */
+const raised = (globalThis[REGISTRY] ??= /* @__PURE__ */ new WeakMap())
 /** The error a pipeline raises when the stage `name` fails with `cause`. */
 function stageFailure(name, cause) {
   const words = `Stage ${JSON.stringify(name)} failed`
   const failure = new Error(words, {cause})
-  Object.defineProperty(failure, STAGE_WORDS, {
-    value: words,
-    enumerable: false,
-    writable: false,
-    configurable: false,
-  })
+  raised.set(failure, words)
   return failure
 }
 /**
  * The words a pipeline raised `value` with, for a stage that failed, whatever its `message` says since: undefined for
- * any other value, or one that can't be read.
+ * any other value.
  */
-function stageWords(value) {
-  try {
-    if (typeof value !== 'object' || value === null) return void 0
-    const kept = Object.getOwnPropertyDescriptor(value, STAGE_WORDS)
-    return kept && !kept.writable && !kept.configurable && typeof kept.value === 'string' ? kept.value : void 0
-  } catch {
-    return
-  }
-}
+const stageWords = value => (typeof value === 'object' && value !== null ? raised.get(value) : void 0)
 // src/extractor/failure.ts
 /**
  * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as

@@ -3,6 +3,7 @@
 
 use super::{document_no_changes, items, plural, status_counts, text};
 use serde_json::Value;
+use std::collections::{HashMap, HashSet};
 
 /// How many changes each group names before it says how many more there are.
 const PER_GROUP: usize = 4;
@@ -37,13 +38,17 @@ pub fn brief(document: &Value) -> Vec<String> {
     if changes.is_empty() {
         return vec![document_no_changes(document).sentence];
     }
+    let by_id: HashMap<&str, &Value> = changes.iter().map(|change| (text(&change["id"]), change)).collect();
     let mut ordered: Vec<&Value> = comparison["steps"]
         .as_array()
         .into_iter()
         .flatten()
         .flat_map(|step| step["changes"].as_array().into_iter().flatten())
-        .filter_map(|id| changes.iter().find(|change| change["id"] == *id))
+        .filter_map(|id| by_id.get(text(id)).copied())
         .collect();
+    // A change no step lists still counts, so it comes last, and each group's "more" agrees with the counts.
+    let listed: HashSet<&str> = ordered.iter().map(|change| text(&change["id"])).collect();
+    ordered.extend(changes.iter().filter(|change| !listed.contains(text(&change["id"]))));
     // Stable, so each collection keeps the comparator's order.
     ordered.sort_by_key(|change| change["collection"] == "relationships");
     let names = Names::of(document);
@@ -166,7 +171,7 @@ mod tests {
             {"id": "r", "from": "p:a", "to": "p:b", "kind": "depends-on"}
         ]});
         let mut after_entities = vec![package("p:x", "x", "5.1.0")];
-        after_entities.extend((0..6).map(|n| package(&format!("p:n{n}"), &format!("new-{n}"), "0.1.0")));
+        after_entities.extend((0..7).map(|n| package(&format!("p:n{n}"), &format!("new-{n}"), "0.1.0")));
         let document = json!({
             "format": "projections.comparison",
             "before": {"extraction": before},
@@ -185,6 +190,8 @@ mod tests {
                     {"id": "c-n3", "collection": "entities", "status": "added", "after": ["p:n3"]},
                     {"id": "c-n4", "collection": "entities", "status": "added", "after": ["p:n4"]},
                     {"id": "c-n5", "collection": "entities", "status": "added", "after": ["p:n5"]},
+                    // In no step: still counted, and among the "more".
+                    {"id": "c-n6", "collection": "entities", "status": "added", "after": ["p:n6"]},
                 ],
                 "steps": [
                     {"changes": ["c-r", "c-a", "c-b"]},
@@ -196,7 +203,7 @@ mod tests {
         assert_eq!(
             brief(&document),
             [
-                "10 changes: 6 added, 3 removed, 1 modified.",
+                "11 changes: 7 added, 3 removed, 1 modified.",
                 "  − a 1.0.0 (package)",
                 "  − b 1.0.0 (package)",
                 "  − a → b (depends on)",
@@ -204,7 +211,7 @@ mod tests {
                 "  + new-1 0.1.0 (package)",
                 "  + new-2 0.1.0 (package)",
                 "  + new-3 0.1.0 (package)",
-                "    …and 2 more added.",
+                "    …and 3 more added.",
                 "  ~ x 4.21.2 → 5.1.0 (package)",
             ]
         );

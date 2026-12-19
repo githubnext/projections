@@ -20,6 +20,8 @@ export const FULL_PIPE_LONGEST_WAIT_MS = 64
 export const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
 /** How Node's `child_process` starts a failed command's error message, before the command line. */
 export const COMMAND_FAILED = 'Command failed: '
+/** What separates a shell command line's words: only these blanks, not JavaScript's `\s`, which takes U+00A0 too. */
+export const SHELL_BLANKS = /[ \t\n]+/u
 /** A shell command line's leading `NAME=value`, which sets the program's environment, perhaps with a token. */
 export const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/u
 /**

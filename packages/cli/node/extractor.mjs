@@ -289,7 +289,7 @@ function messageOf(thrown) {
  * be told safely.
  */
 function programOf(commandLine) {
-  for (const word of commandLine.trim().split(/\s+/u)) {
+  for (const word of commandLine.split(SHELL_BLANKS).filter(word => word.length > 0)) {
     if (!ENV_ASSIGNMENT.test(word)) return PLAIN_PROGRAM.test(word) ? word : void 0
     if (!PLAIN_ASSIGNMENT.test(word)) return void 0
   }

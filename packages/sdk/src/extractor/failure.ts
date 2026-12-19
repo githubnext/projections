@@ -75,7 +75,7 @@ function messageOf(thrown: unknown): string {
  * be told safely.
  */
 function programOf(commandLine: string): string | undefined {
-  for (const word of commandLine.trim().split(/\s+/u)) {
+  for (const word of commandLine.split(SHELL_BLANKS).filter(word => word.length > 0)) {
     if (!ENV_ASSIGNMENT.test(word)) return PLAIN_PROGRAM.test(word) ? word : undefined
     // A quoted or escaped value can run on past this word, so the words after it can't be told from it.
     if (!PLAIN_ASSIGNMENT.test(word)) return undefined

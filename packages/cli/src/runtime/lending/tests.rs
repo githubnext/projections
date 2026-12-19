@@ -242,3 +242,18 @@ fn a_workspace_keeps_only_an_install_from_the_runs_lockfile() {
     assert_eq!(kept, ["apps/web/node_modules", "node_modules"]);
     assert!(fs::symlink_metadata(copy.path().join("packages/a/node_modules")).is_err());
 }
+
+/// On Unix a backslash is part of a directory's name: what is removed is the `node_modules` in that directory, never
+/// the one a path read with `/` in its place would name.
+#[test]
+fn a_backslash_in_a_name_never_redirects_removal() {
+    let copy = tempfile::tempdir().unwrap();
+    let slot = tempfile::tempdir().unwrap();
+    let records = crate::environment::Records::new(slot.path().to_path_buf());
+    fs::create_dir_all(copy.path().join("a\\b").join("node_modules")).unwrap();
+    let other = copy.path().join("a").join("b").join("node_modules").join("keep");
+    fs::create_dir_all(&other).unwrap();
+    retained::settle(copy.path(), &["a\\b/index.js".to_owned()], &records, |_, _| false).unwrap();
+    assert!(fs::symlink_metadata(copy.path().join("a\\b").join("node_modules")).is_err());
+    assert!(other.is_dir());
+}

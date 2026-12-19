@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 
 use crate::{
     environment::Records,
-    runtime::{Runner, revision::Revision},
+    runtime::{Runner, install::LOCKFILES, revision::Revision},
 };
 
 /// One install the runner made in a leased workspace: the directory it ran in (repository-relative, `""` for the
@@ -133,13 +133,18 @@ fn sort(root: &Path, files: &[String], installs: &[Install], matches: impl Fn(&s
             if !super::within(root, at) {
                 continue;
             }
-            let relative = at.to_string_lossy().replace('\\', "/");
+            // Joined component by component: on Unix a backslash is part of a name, not a separator.
+            let relative = at
+                .components()
+                .map(|component| component.as_os_str().to_string_lossy())
+                .collect::<Vec<_>>()
+                .join("/");
             let modules = if relative.is_empty() {
                 "node_modules".to_owned()
             } else {
                 format!("{relative}/node_modules")
             };
-            let path = root.join(&modules);
+            let path = root.join(at).join("node_modules");
             let Ok(metadata) = fs::symlink_metadata(&path) else {
                 continue;
             };
@@ -202,11 +207,28 @@ impl Runner {
             return Ok(None);
         };
         let differing = self.borrowed_lockfiles(examined)?;
-        let settled = settle(root, files, records, |lockfile, blob| {
-            !differing.iter().any(|path| path == lockfile) && examined.entries.get(lockfile).and_then(|(_, id)| id.as_deref()) == Some(blob)
-        })?;
+        let held = |path: &str| examined.entries.get(path).and_then(|(_, id)| id.clone());
+        let settled = settle(root, files, records, |lockfile, blob| current(lockfile, blob, held, &differing))?;
         Ok(settled.limitation())
     }
+}
+
+/// Whether an install from `lockfile` at `blob` is one from what the run uses: the lockfile its directory's install
+/// reads in the commit (the first there by [`LOCKFILES`] precedence; `held` gives a path's blob in the commit), at that
+/// blob, with no lockfile in that directory differing from the working tree's (`differing`).
+fn current(lockfile: &str, blob: &str, held: impl Fn(&str) -> Option<String>, differing: &[String]) -> bool {
+    let directory = lockfile.rsplit_once('/').map_or("", |(directory, _)| directory);
+    let at = |name: &str| {
+        if directory.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{directory}/{name}")
+        }
+    };
+    let chosen = LOCKFILES.iter().map(|name| at(name)).find(|path| held(path).is_some());
+    chosen.as_deref() == Some(lockfile)
+        && held(lockfile).as_deref() == Some(blob)
+        && LOCKFILES.iter().all(|name| !differing.contains(&at(name)))
 }
 
 /// Removes what is at `path`: a link or file itself, a directory with what it holds, never what a link in it points to.
@@ -224,5 +246,37 @@ fn remove(path: &Path) -> Result<()> {
             )
         }),
         _ => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::current;
+
+    /// An install is from what the run uses only while its lockfile is still the one its directory's install reads,
+    /// unchanged, and no lockfile beside it differs from the working tree's.
+    #[test]
+    fn an_install_is_current_only_from_the_lockfile_its_directory_reads() {
+        let commit =
+            |paths: &[&str]| -> BTreeMap<String, String> { paths.iter().map(|path| ((*path).to_owned(), "same".to_owned())).collect() };
+        let check = |held: &BTreeMap<String, String>, lockfile: &str, differing: &[&str]| {
+            let differing: Vec<String> = differing.iter().map(|path| (*path).to_owned()).collect();
+            current(lockfile, "same", |path| held.get(path).cloned(), &differing)
+        };
+        assert!(check(&commit(&["app/package-lock.json"]), "app/package-lock.json", &[]));
+        // A shrinkwrap added beside it takes precedence: the package-lock install isn't what the run would read.
+        let both = commit(&["app/package-lock.json", "app/npm-shrinkwrap.json"]);
+        assert!(!check(&both, "app/package-lock.json", &[]));
+        // Nor is one whose directory has a lockfile that differs from the working tree's.
+        assert!(!check(
+            &commit(&["package-lock.json"]),
+            "package-lock.json",
+            &["npm-shrinkwrap.json"]
+        ));
+        assert!(!check(&commit(&["package-lock.json"]), "package-lock.json", &["package-lock.json"]));
+        let other = BTreeMap::from([("package-lock.json".to_owned(), "other".to_owned())]);
+        assert!(!check(&other, "package-lock.json", &[]));
     }
 }

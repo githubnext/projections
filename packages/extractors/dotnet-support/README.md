@@ -7,10 +7,11 @@ description: "Shared support for the .NET extractors: their helper"
 `dotnet-public-api`, `dotnet-di`, and `efcore-schema` use the slim
 `Projections.Dotnet` helper (`helper/`), not source-text patterns or an
 extractor executable found in the inspected repository. The helper ships
-**prebuilt** with Projections as three files (about 110 KB): a
+**prebuilt** with Projections as four files (about 180 KB): a
 framework-dependent `Projections.Dotnet.dll`, its `.deps.json` and its
-`.runtimeconfig.json`. It contains **only first-party code**. Everything else it
-uses already belongs to the examined project:
+`.runtimeconfig.json`, and `Projections.Dotnet.PublicApi.dll` (its only Roslyn
+code, which only `dotnet-public-api` loads). It contains **only first-party
+code**. Everything else it uses already belongs to the examined project:
 
 - **Roslyn** comes from the .NET SDK that builds the project, the one the
   repository's `global.json` (or the default SDK) selects:
@@ -41,11 +42,9 @@ the application overrides (**shared unless overridden**): the runtime's
 System.Net.Http.Json then loads into the application's context too, so it binds
 the application's System.Text.Json 11 rather than the runtime's. And **an
 assembly only the application provides loads from the application**, for the
-helper's own context too: an application whose startup reads the types of every
-loaded assembly, as assembly-scanning registration does, reaches the helper's,
-whose types reference Roslyn, and the application's own Roslyn satisfies them.
-
-Its startup sees the application as the entry assembly (on .NET 8.0.8 or later),
+helper's own context too. Startup that reads every loaded assembly's types (as
+assembly-scanning registration does) finds the helper's referencing only the
+runtime, and sees the application as the entry assembly (.NET 8.0.8 or later),
 as the Azure Functions worker, which reads that assembly's types, expects.
 
 When the helper fails, the error leads with its summary: the type and message of
@@ -539,7 +538,7 @@ run the helper on the oldest compatible runtime instead of the newest.
 The shared CI switch `PROJECTIONS_NATIVE_TESTS=1` also enables this suite;
 `PROJECTIONS_NATIVE_DOTNET=1` remains available for .NET-only runs. The
 installed proofs (`npm run test:installed`, and `npm run test:binary` on every
-release platform) check that the unpacked helper contains only its three files
+release platform) check that the unpacked helper contains only its four files
 and run `dotnet-public-api` from the standalone executable.
 
 An enabled native switch **fails**, rather than skips, when SDKs, NuGet

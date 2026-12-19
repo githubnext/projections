@@ -15,7 +15,9 @@ Applications without a Projections adapter, discovered the way `dotnet ef` does:
   `Posted` passes its options to the runtime's System.Net.Http.Json.
 * `RoslynHost`: minimal hosting whose Microsoft.CodeAnalysis 4.8 only the application provides.
   Its startup registers the syntax walkers of every loaded assembly, so it reads the types of the
-  Projections helper too, which reference Roslyn.
+  Projections helper too.
+* `ScanningHost`: minimal hosting without Roslyn whose startup registers the plugins of every
+  loaded assembly, the Projections helper's among them, so none of its types may reference Roslyn.
 * `FunctionsHost`: an isolated-worker Azure Functions app without Roslyn of its own. The worker
   registers the `IAutoConfigureStartup` types its source generators add to the application by
   reading every type of the entry assembly, which must be the application, not the helper. Its

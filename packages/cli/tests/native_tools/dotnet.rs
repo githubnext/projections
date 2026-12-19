@@ -93,6 +93,7 @@ fn native_dotnet_host_and_design_time_conventions() {
         "TelemetryHost/TelemetryHost.csproj",
         "RoslynHost/RoslynHost.csproj",
         "FunctionsHost/FunctionsHost.csproj",
+        "ScanningHost/ScanningHost.csproj",
         "ConfiguredHost/ConfiguredHost.csproj",
         "EfCore6Host/EfCore6Host.csproj",
         "EfCore5Host/EfCore5Host.csproj",
@@ -331,6 +332,18 @@ fn native_dotnet_host_and_design_time_conventions() {
         "the application's generated function metadata provider is registered"
     );
     never_started("FunctionsHost");
+
+    // An application without Roslyn whose startup reads the types of every loaded assembly, the helper's among them:
+    // only dotnet-public-api loads the helper's Roslyn code, so there is nothing for it to fail on.
+    let scanning_state = collect("dotnet-di", "ScanningHost/ScanningHost.csproj", json!({})).unwrap();
+    assert!(services(&scanning_state).contains("ScanningHost.IPlugin"), "{scanning_state}");
+    assert!(
+        items(&scanning_state, "entities")
+            .iter()
+            .any(|node| node["kind"] == "implementation" && node["label"] == "ScanningHost.Greeting"),
+        "the application's plugin is registered"
+    );
+    never_started("ScanningHost");
 
     // EF Core 6, the oldest supported version, has no ITableIndex.IsDescending (EF Core 7): its indexes, always
     // ascending, read with the null descending EF Core 7 reports for all-ascending indexes.

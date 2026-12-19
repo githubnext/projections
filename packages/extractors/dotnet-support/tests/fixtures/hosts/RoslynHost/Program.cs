@@ -7,7 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(CSharpParseOptions.Default);
 builder.Services.AddSingleton<IAnalyzer, Analyzer>();
 // Registers the syntax walkers of every loaded assembly, as assembly-scanning registration libraries do. Every loaded
-// assembly includes the Projections helper's own, whose types reference Roslyn too.
+// assembly includes the Projections helper's own.
 foreach (var walker in AppDomain.CurrentDomain.GetAssemblies().SelectMany(assembly => assembly.GetTypes())
     .Where(type => type is { IsPublic: true, IsAbstract: false } && type.GetConstructor(Type.EmptyTypes) is not null && typeof(CSharpSyntaxWalker).IsAssignableFrom(type)))
     builder.Services.AddTransient(walker);

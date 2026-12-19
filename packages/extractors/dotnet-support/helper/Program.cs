@@ -1,4 +1,5 @@
-using System.Runtime.CompilerServices;
+using System.Reflection;
+using System.Runtime.Loader;
 using System.Text.Json;
 
 namespace Projections.Dotnet;
@@ -58,20 +59,23 @@ internal static class Program
         }
     }
 
-    /// <summary>Registers the SDK's Roslyn before any Roslyn type is touched.</summary>
+    /// <summary>
+    /// Loads the public API reader (<see cref="Constants.PublicApiAssembly"/>), the helper's only Roslyn code, and
+    /// registers the SDK's Roslyn for it before any Roslyn type is touched. dotnet-di and efcore-schema never load it.
+    /// </summary>
     private static Graph PublicApi(string root, JsonElement options)
     {
         var build = ProjectBuild.FromEnvironment()
             ?? throw new InvalidOperationException("`PROJECTIONS_DOTNET_BUILD` must identify the project's build results");
         if (build.Arguments.Length == 0)
             throw new InvalidOperationException("The project build ran no C# compiler invocation. `dotnet-public-api` supports C# projects; select one `inputs.framework` for a multi-targeted project.");
-        Toolchain.UseRoslyn(build.Property("RoslynTargetsPath"));
-        return CollectPublicApi(root, options, build);
+        var reader = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(AppContext.BaseDirectory, Constants.PublicApiAssembly + ".dll"));
+        Toolchain.UseRoslyn(build.Property("RoslynTargetsPath"), reader);
+        var collect = reader.GetType(Constants.PublicApiType, throwOnError: true)!
+            .GetMethod(Constants.PublicApiCollect, BindingFlags.Public | BindingFlags.Static)!
+            .CreateDelegate<Func<string, JsonElement, ProjectBuild, Graph>>();
+        return collect(root, options, build);
     }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static Graph CollectPublicApi(string root, JsonElement options, ProjectBuild build) =>
-        Dotnet.PublicApi.Collect(root, options, build);
 
     internal static string Option(JsonElement options, string name, string? fallback = null) =>
         options.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())

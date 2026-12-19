@@ -51,13 +51,14 @@ internal static class Toolchain
     /// Resolves Roslyn from `$(RoslynTargetsPath)/bincore`: the compiler of the SDK the
     /// repository selected (global.json or the default SDK) that built the project.
     /// </summary>
-    public static void UseRoslyn(string roslynTargetsPath)
+    /// <param name="reader">The public API reader, whose Roslyn reference sets the oldest compiler it accepts.</param>
+    public static void UseRoslyn(string roslynTargetsPath, Assembly reader)
     {
         var directory = Path.Combine(roslynTargetsPath, "bincore");
         var compiler = Path.Combine(directory, "Microsoft.CodeAnalysis.dll");
         if (!File.Exists(compiler) || !File.Exists(Path.Combine(directory, "Microsoft.CodeAnalysis.CSharp.dll")))
             throw new InvalidOperationException($"The selected .NET SDK has no Roslyn compiler at {directory}; .NET SDK 8.0 or newer is required.");
-        var required = typeof(Toolchain).Assembly.GetReferencedAssemblies().Single(name => name.Name == "Microsoft.CodeAnalysis").Version!;
+        var required = reader.GetReferencedAssemblies().Single(name => name.Name == "Microsoft.CodeAnalysis").Version!;
         var available = AssemblyName.GetAssemblyName(compiler).Version!;
         if (available < required)
             throw new InvalidOperationException($"The selected compiler ({compiler}) is Roslyn {available}; Roslyn {required} (.NET SDK 8.0.100) or newer is required.");

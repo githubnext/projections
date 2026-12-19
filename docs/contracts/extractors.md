@@ -342,8 +342,8 @@ report never holds what a tool was given or wrote (its arguments, the variables
 a command line sets, the command line or its output). Once an error holds a
 failed tool or child process, as its cause, its context or one of several, its
 summary says only the program and how it ended (`git exited with exit code 128`,
-or `A command …` when the program can't be told safely) and which of the SDK's
-stages failed. Any other message could repeat the tool's text, so
+or `A command …` when the program can't be told safely) and which stage failed,
+where the pipeline names it. Any other message could repeat the tool's text, so
 `Cannot read the schema: psql exited with exit code 2` is reported as
 `psql exited with exit code 2`; the log keeps the whole error. Use `fail` for
 your own words. The `failures` family's tool cases check this.

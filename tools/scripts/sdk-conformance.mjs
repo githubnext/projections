@@ -118,9 +118,12 @@ function keptSecrets(testCase, answer) {
   const repeated = testCase.secrets.filter(secret => written.includes(secret))
   if (repeated.length > 0) return `the report repeats ${repeated.join(', ')}: ${written}`
   const {exit, report} = answer.value ?? {}
-  return exit === testCase.expected.exit && typeof report?.failure?.summary === 'string'
+  // A report the runner would refuse (no protocol version, an empty summary) keeps nothing out of anything.
+  const summary = report?.failure?.summary
+  const readable = report?.protocolVersion === testCase.stdin.protocolVersion && typeof summary === 'string' && summary.trim() !== ''
+  return exit === testCase.expected.exit && readable
     ? undefined
-    : `expected a failure report and exit status ${testCase.expected.exit}, got ${written}`
+    : `expected a failure report with protocol version ${testCase.stdin.protocolVersion} and a summary, and exit status ${testCase.expected.exit}, got ${written}`
 }
 
 /** What a successful answer's value must be. */

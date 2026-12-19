@@ -51,12 +51,13 @@ function byUnits(left: string, right: string): number {
   return left < right ? -1 : 1
 }
 
-function isImplicitManyToMany(field: DmmfField, target: DmmfModel): boolean {
+function isImplicitManyToMany(model: DmmfModel, field: DmmfField, target: DmmfModel): boolean {
   if (!field.isList || (field.relationFromFields ?? []).length) return false
   return target.fields.some(
     other =>
       other !== field &&
       other.kind === 'object' &&
+      other.type === model.name &&
       other.relationName === field.relationName &&
       other.isList &&
       !(other.relationFromFields ?? []).length,
@@ -81,7 +82,7 @@ export function addManyToMany(context: SchemaContext): void {
   for (const model of models) {
     for (const field of model.fields) {
       const target = field.kind === 'object' ? models.find(item => item.name === field.type) : undefined
-      if (!target || !isImplicitManyToMany(field, target)) continue
+      if (!target || !isImplicitManyToMany(model, field, target)) continue
       const [first = '', second = ''] = [tableId(analysis, model), tableId(analysis, target)].toSorted(byUnits)
       const at = modelBlock(analysis.spans, model.name)?.fields.get(field.name)
       const relation = field.relationName ?? ''

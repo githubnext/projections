@@ -19,6 +19,7 @@ export type {
   DomainRelation,
   EntityRef,
   ExecutionDefault,
+  Generator,
   ForeignKey,
   ForeignKeyEnd,
   Index,
@@ -28,7 +29,7 @@ export type {
   Table,
   ValueSet,
 } from './contract.ts'
-export {columnId, columnsKey, enumId, itemId, namespaceOf, percent, relationshipId, tableId} from './ids.ts'
+export {columnId, columnsKey, enumId, itemId, nameEveryNamespace, namespaceOf, percent, relationshipId, tableId} from './ids.ts'
 export {add, connect, evidence, RESERVED, tables} from './items.ts'
 export type {Analysis, ContractContext} from './items.ts'
 export {addEnums, addTables, columnEnum, databaseType, storageType} from './tables.ts'

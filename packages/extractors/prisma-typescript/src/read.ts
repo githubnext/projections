@@ -11,6 +11,7 @@ import {pathToFileURL} from 'node:url'
 import type {Analysis} from './items.ts'
 import {EMIT_TIMEOUT_MS, MAX_CONTRACT_BYTES, MAX_EMIT_OUTPUT_BYTES} from './constants.ts'
 import {parseContract} from './contract.ts'
+import {nameEveryNamespace} from './ids.ts'
 
 /** What the reader reads of a run: the examined revision and the definition's inputs. */
 export interface ContractRequest {
@@ -34,6 +35,8 @@ export interface Options {
   readonly emit?: boolean
   /** The Prisma config to emit with; otherwise Prisma's own default, `prisma.config.ts`. */
   readonly config?: string
+  /** `all`: name the default database schema in IDs too (`table:public/User`); otherwise it's left out. */
+  readonly namespaces?: 'all' | 'named'
 }
 
 /** The default `config` Prisma's CLI reads, named in evidence for an emitted contract. */
@@ -41,15 +44,19 @@ const DEFAULT_CONFIG = 'prisma.config.ts'
 
 /** The definition's options, checked. */
 export function contractOptions(request: ContractRequest): Options {
-  const {contract, emit, config} = request.inputs
+  const {contract, emit, config, namespaces} = request.inputs
   if (contract !== undefined && (typeof contract !== 'string' || !contract.trim())) throw new Error('inputs.contract must be a path')
   if (emit !== undefined && typeof emit !== 'boolean') throw new Error('inputs.emit must be true or false')
   if (config !== undefined && (typeof config !== 'string' || !config.trim())) throw new Error('inputs.config must be a path')
+  if (namespaces !== undefined && namespaces !== 'all' && namespaces !== 'named') {
+    throw new Error('inputs.namespaces must be "all" or "named"')
+  }
   if (contract !== undefined && emit === true) throw new Error('inputs.contract and inputs.emit are alternatives: name one')
   return {
     ...(contract === undefined ? {} : {contract}),
     ...(emit === undefined ? {} : {emit}),
     ...(config === undefined ? {} : {config}),
+    ...(namespaces === undefined ? {} : {namespaces}),
   }
 }
 
@@ -161,5 +168,7 @@ export function emitted(request: ContractRequest, options: Options): {source: st
 export function read(request: ContractRequest, options: Options = contractOptions(request)): Analysis | undefined {
   const found = options.emit ? emitted(request, options) : committed(request, options)
   if (found === undefined) return undefined
-  return {contract: parseContract(found.text, found.source), source: found.source, emitted: options.emit === true}
+  const contract = parseContract(found.text, found.source)
+  if (options.namespaces === 'all') nameEveryNamespace(contract)
+  return {contract, source: found.source, emitted: options.emit === true}
 }

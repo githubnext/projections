@@ -63,7 +63,7 @@ export function schemaFiles(request: SchemaRequest): {files: string[]; missing: 
   const missing: string[] = []
   for (const entry of named) {
     const relative = inside(entry)
-    const prefix = `${relative}/`
+    const prefix = relative === '' ? '' : `${relative}/`
     const folder = request.files.filter(file => file.startsWith(prefix) && file.endsWith('.prisma')).toSorted()
     if (request.files.includes(relative)) files.push(relative)
     else if (folder.length) files.push(...folder)
@@ -108,12 +108,10 @@ function provider(engine: SchemaEngine, files: SchemaFiles, spans: Spans): strin
 }
 
 /** The reader: the revision's schema, read by the project's Prisma, or `undefined` when it has no schema files. */
-export function read(
-  request: SchemaRequest,
-  engine: SchemaEngine = loadEngine(request.checkout ?? request.root),
-): SchemaAnalysis | undefined {
+export function read(request: SchemaRequest, given?: SchemaEngine): SchemaAnalysis | undefined {
   const {files: names} = schemaFiles(request)
   if (!names.length) return undefined
+  const engine = given ?? loadEngine(request.checkout ?? request.root)
   const started = performance.now()
   const files: SchemaFiles = names.map(name => [name, readText(request.root, name)] as const)
   const label = `prisma ${engine.version}`

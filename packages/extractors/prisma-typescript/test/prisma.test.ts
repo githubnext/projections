@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import {fileURLToPath} from 'node:url'
-import {extract, NEWEST_FORMAT_VERSION, parseContract, type ContractRequest, type Extraction} from '../src/index.ts'
+import {build, defaults, extract, NEWEST_FORMAT_VERSION, parseContract, type ContractRequest, type Extraction} from '../src/index.ts'
 
 const fixtures = fileURLToPath(new URL('fixtures/', import.meta.url))
 // prisma-schema's golden extraction of the Prisma 7 schema the prisma7 fixture's contract was emitted from.
@@ -162,4 +162,27 @@ test("emitting needs --trust and the project's own Prisma 8, which it never inst
   } finally {
     await rm(root, {recursive: true, force: true})
   }
+})
+
+test("numeric enum values are named, and a generator's parameters are kept", async () => {
+  const shopContract = await readFile(path.join(fixtures, 'shop/prisma/contract.json'), 'utf8')
+  // A numeric value set beside the shop's, and parameters on its first client-generated default.
+  const text = shopContract
+    .replace(/"valueSet":\s*\{(?=\s*"OrderStatus":\s*\{\s*"kind")/u, '$&"Priority": {"kind": "valueSet", "values": [1, 10]},')
+    .replace(/"onCreate":\s*\{/u, '$&"params": {"size": 12},')
+  const contract = parseContract(text, 'prisma/contract.json')
+  const extraction = await build({contract, source: 'prisma/contract.json', emitted: false}, defaults())
+  assert.deepEqual(entity(extraction, 'enum:Priority')?.data?.values, [
+    {name: '1', value: 1},
+    {name: '10', value: 10},
+  ])
+  assert.deepEqual(entity(extraction, 'column:table%3A%2Fcustomers/id')?.data?.default, {name: 'uuidv4', args: [], params: {size: 12}})
+})
+
+test('inputs.namespaces "all" keeps the default database schema in IDs', async () => {
+  const files = ['prisma.config.ts', 'prisma/contract.json', 'prisma/contract.prisma']
+  const named = await extract(request('shop', files, {namespaces: 'all'}))
+  assert.equal(entity(named, 'table:public/customers')?.data?.namespace, 'public')
+  assert.ok(entity(await extract(shop()), 'table:/customers'))
+  await assert.rejects(extract(request('shop', files, {namespaces: 'some'})), /inputs\.namespaces must be "all" or "named"/u)
 })

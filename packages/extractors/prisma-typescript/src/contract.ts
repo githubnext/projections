@@ -106,11 +106,17 @@ export interface DomainModel {
   readonly relations?: Readonly<Record<string, DomainRelation>>
 }
 
+/** A generator the client runs, by its ID (`uuidv4`, `cuid2`, `nanoid`), with its parameters when it takes any. */
+export interface Generator {
+  readonly id?: string
+  readonly params?: Readonly<Record<string, ContractJson>>
+}
+
 /** A value the client generates for a column, when it creates (`uuid()`) or updates (`@updatedAt`) a row. */
 export interface ExecutionDefault {
   readonly ref: {readonly namespace: string; readonly entry: string; readonly field: string}
-  readonly onCreate?: {readonly id?: string}
-  readonly onUpdate?: {readonly id?: string}
+  readonly onCreate?: Generator
+  readonly onUpdate?: Generator
 }
 
 /** A Prisma 8 contract: the SQL family's storage plane, which this library reads, and its identity. */

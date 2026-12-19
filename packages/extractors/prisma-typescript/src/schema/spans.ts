@@ -1,6 +1,6 @@
 // A light scanner for what Prisma's DMMF leaves out of a schema: where each block, field and block attribute is
 // (DMMF has no source locations), which blocks are views, the database schema an enum's `@@schema` names, and, for
-// Prisma 5 (whose DMMF has neither), a field's `@db.*` native type and its relation's `onUpdate`. It reads only lines
+// Prisma 5 (whose DMMF has neither), a field's native type (`@db.*`, or the datasource's own name) and its relation's `onUpdate`. It reads only lines
 // that Prisma has already validated: it never decides what the schema means, only where Prisma's model came from.
 
 /** Where something is: a schema file and a 1-based line. */
@@ -40,7 +40,8 @@ const BLOCK = /^\s*(model|view|enum|type|datasource|generator)\s+(\w+)\s*\{/u
 const FIELD = /^\s*(\w+)\b/u
 const ATTRIBUTE = /^\s*@@(\w+)/u
 const SCHEMA = /^\s*@@schema\(\s*"([^"]*)"\s*\)/u
-const NATIVE = /@db\.(\w+)(?:\(([^)]*)\))?/u
+// The qualifier is the datasource's name, `db` by convention; Prisma has already checked it.
+const NATIVE = /@\w+\.(\w+)(?:\(([^)]*)\))?/u
 const ON_UPDATE = /\bonUpdate\s*:\s*(\w+)/u
 const PROVIDER = /^\s*provider\s*=\s*"([^"]*)"/u
 
@@ -56,6 +57,23 @@ function code(line: string): string {
   return line
 }
 
+/** `text` with each string literal's contents blanked, so attribute patterns match only code; positions are kept. */
+function unquoted(text: string): string {
+  let quoted = false
+  let result = ''
+  for (let index = 0; index < text.length; index++) {
+    const character = text[index] ?? ''
+    if (quoted && character === '\\') {
+      result += '  '
+      index++
+    } else if (character === '"') {
+      quoted = !quoted
+      result += character
+    } else result += quoted ? ' ' : character
+  }
+  return result
+}
+
 interface Open {
   keyword: string
   name: string
@@ -67,9 +85,13 @@ interface Open {
 }
 
 function scanField(text: string, file: string, line: number): ScannedField {
-  const native = NATIVE.exec(text)
-  const onUpdate = ON_UPDATE.exec(text)?.[1]
-  const args = native?.[2]?.trim() ? native[2].split(',').map(argument => argument.trim().replace(/^"(.*)"$/u, '$1')) : []
+  const masked = unquoted(text)
+  const native = NATIVE.exec(masked)
+  const onUpdate = ON_UPDATE.exec(masked)?.[1]
+  // The arguments as written, from the same positions of the original text.
+  const written =
+    native?.[2] === undefined ? '' : text.slice(native.index + native[0].length - native[2].length - 1, native.index + native[0].length - 1)
+  const args = written.trim() ? written.split(',').map(argument => argument.trim().replace(/^"(.*)"$/u, '$1')) : []
   return {
     file,
     line,

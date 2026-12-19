@@ -23,15 +23,28 @@ export function columnsKey(columns: readonly string[]): string {
   return `[${columns.map(column => JSON.stringify(column)).join(',')}]`
 }
 
+const everyNamespace = new WeakSet<Contract>()
+
+/**
+ * Name every database schema in `contract`'s IDs and data, the default one included (`table:public/User`), as
+ * prisma-schema does for a Prisma 7 model that declares `@@schema("public")`. The contract can't tell that from the
+ * default, so a project that moved from a multi-schema Prisma 7 schema asks for it (`inputs.namespaces: "all"`).
+ */
+export function nameEveryNamespace(contract: Contract): Contract {
+  everyNamespace.add(contract)
+  return contract
+}
+
 /** The schema each target's database uses when a model names none: it is left out of IDs, as prisma-schema does. */
 const DEFAULT_NAMESPACES: Readonly<Record<string, string>> = {postgres: 'public'}
 
 /**
  * The database schema an item's ID and data name, or `null` for the target's default one (PostgreSQL's `public`, or
  * the only namespace of a contract for a target without schemas), as prisma-schema leaves out a model's schema unless
- * the model names one.
+ * the model names one. A contract given to `nameEveryNamespace` names every one.
  */
 export function namespaceOf(contract: Contract, namespaceId: string): string | null {
+  if (everyNamespace.has(contract)) return namespaceId
   const fallback = DEFAULT_NAMESPACES[contract.target]
   if (fallback !== undefined) return namespaceId === fallback ? null : namespaceId
   return Object.keys(contract.storage.namespaces).length === 1 ? null : namespaceId

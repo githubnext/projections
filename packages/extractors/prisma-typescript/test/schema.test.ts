@@ -7,7 +7,17 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import {fileURLToPath} from 'node:url'
-import {extractSchema, STAGE_TABLES, schemaDefaults, tableId, columnId, type SchemaStage} from '../src/schema/index.ts'
+import {
+  columnId,
+  extractSchema,
+  read,
+  scan,
+  schemaDefaults,
+  schemaFiles,
+  STAGE_TABLES,
+  tableId,
+  type SchemaStage,
+} from '../src/schema/index.ts'
 
 /** The package directory, where the workspace's `prisma` resolves from, as a project's checkout would. */
 const checkout = fileURLToPath(new URL('..', import.meta.url))
@@ -132,4 +142,42 @@ test("a team's stage reads documentation comments and keeps every item of the de
     [...all].filter(id => id.startsWith('pii:') || id.startsWith('marks:')),
     ['pii:column:table%3A%2FCustomer/email', 'marks:pii:column:table%3A%2FCustomer/email->column:table%3A%2FCustomer/email'],
   )
+})
+
+test('the project root selects every schema file, and reading none needs no Prisma', () => {
+  const files = ['prisma/schema.prisma', 'other.prisma', 'README.md']
+  assert.deepEqual(schemaFiles({root: '.', files, inputs: {schema: '.'}}).files, ['other.prisma', 'prisma/schema.prisma'])
+  // No checkout with Prisma installed: the reader returns before it loads one.
+  assert.equal(read({root: tmpdir(), files: ['README.md'], inputs: {}}), undefined)
+})
+
+test('two one-to-many relations that share a name are not a many-to-many relation', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'prisma-schema-'))
+  try {
+    const schema = [
+      'datasource db {\n  provider = "sqlite"\n  url      = "file:dev.db"\n}',
+      'model A {\n  id Int @id\n  bs B[] @relation("Shared")\n}',
+      'model B {\n  id  Int @id\n  aId Int\n  a   A   @relation("Shared", fields: [aId], references: [id])\n  cs  C[] @relation("Shared")\n}',
+      'model C {\n  id  Int @id\n  bId Int\n  b   B   @relation("Shared", fields: [bId], references: [id])\n}',
+    ].join('\n\n')
+    await writeFile(path.join(root, 'schema.prisma'), `${schema}\n`)
+    const extraction = await extractSchema({root, files: ['schema.prisma'], inputs: {}, checkout})
+    assert.deepEqual(
+      extraction.relationships.filter(item => item.kind === 'many-to-many'),
+      [],
+    )
+    assert.equal(extraction.relationships.filter(item => item.kind === 'references').length, 2)
+  } finally {
+    await rm(root, {recursive: true, force: true})
+  }
+})
+
+test('the scanner reads native types outside string literals, under any datasource name', () => {
+  const field = (line: string) =>
+    scan([['schema.prisma', `model A {\n${line}\n}\n`]])
+      .blocks.get('model:A')
+      ?.fields.get('text')
+  assert.deepEqual(field('  text String @default("@db.VarChar(42)") @db.Text')?.nativeType, ['Text', []])
+  assert.deepEqual(field('  text String @primary.VarChar(200)')?.nativeType, ['VarChar', ['200']])
+  assert.equal(field('  text String @default("onUpdate: Cascade")')?.onUpdate, undefined)
 })

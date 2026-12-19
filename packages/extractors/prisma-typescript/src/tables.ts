@@ -1,5 +1,5 @@
 // The default build's tables, columns and enums.
-import type {Column, ColumnDefault, Contract, ContractJson} from './contract.ts'
+import type {Column, ColumnDefault, Contract, ContractJson, Generator} from './contract.ts'
 import {columnId, enumId, namespaceOf, tableId} from './ids.ts'
 import {add, connect, tables, type ContractContext} from './items.ts'
 
@@ -28,6 +28,11 @@ export function columnEnum(contract: Contract, column: Column): string | undefin
   return enumId(contract, column.valueSet.namespaceId, name)
 }
 
+/** An enum's value as the database renderer names it: a string as it is, any other literal as `{name, value}`. */
+function member(value: ContractJson): ContractJson {
+  return typeof value === 'string' ? value : {name: JSON.stringify(value), value}
+}
+
 /** Adds each enum: each database enum type, and each value set stored as anything else (a text column's values). */
 export function addEnums(context: ContractContext): void {
   const {contract} = context.analysis
@@ -35,7 +40,7 @@ export function addEnums(context: ContractContext): void {
   for (const [namespaceId, namespace] of Object.entries(contract.storage.namespaces)) {
     const namespaced = namespaceOf(contract, namespaceId)
     const data = (values: readonly ContractJson[]): Record<string, ContractJson> =>
-      namespaced === null ? {values: [...values]} : {values: [...values], namespace: namespaced}
+      namespaced === null ? {values: values.map(member)} : {values: values.map(member), namespace: namespaced}
     for (const nativeEnum of Object.values(namespace.entries.native_enum ?? {})) {
       add(context, {
         id: enumId(contract, namespaceId, nativeEnum.typeName),
@@ -83,15 +88,21 @@ function storedDefault(value: ColumnDefault): ContractJson {
 }
 
 /** What the client generates for a column (`uuidv4`, `cuid2`, `timestampNow`), keyed `namespace/table/column`. */
-function generated(contract: Contract): Map<string, {onCreate?: string; onUpdate?: string}> {
-  const result = new Map<string, {onCreate?: string; onUpdate?: string}>()
+function generated(contract: Contract): Map<string, {onCreate?: Generator; onUpdate?: Generator}> {
+  const result = new Map<string, {onCreate?: Generator; onUpdate?: Generator}>()
   for (const entry of contract.execution?.mutations?.defaults ?? []) {
     result.set(`${entry.ref.namespace}/${entry.ref.entry}/${entry.ref.field}`, {
-      ...(entry.onCreate?.id === undefined ? {} : {onCreate: entry.onCreate.id}),
-      ...(entry.onUpdate?.id === undefined ? {} : {onUpdate: entry.onUpdate.id}),
+      ...(entry.onCreate?.id === undefined ? {} : {onCreate: entry.onCreate}),
+      ...(entry.onUpdate?.id === undefined ? {} : {onUpdate: entry.onUpdate}),
     })
   }
   return result
+}
+
+/** A client-generated default, as prisma-schema writes a function default, with the generator's parameters if any. */
+function generatorDefault(generator: Generator): ContractJson {
+  const {id = '', params} = generator
+  return params === undefined ? {name: id, args: []} : {name: id, args: [], params: {...params}}
 }
 
 /** Adds each table and its columns, with each column's enum. */
@@ -110,7 +121,7 @@ export function addTables(context: ContractContext): void {
       const enumeration = columnEnum(contract, column)
       const client = clientDefaults.get(`${namespaceId}/${name}/${columnName}`)
       let fallback: ContractJson = null
-      if (client?.onCreate !== undefined) fallback = {name: client.onCreate, args: []}
+      if (client?.onCreate !== undefined) fallback = generatorDefault(client.onCreate)
       const value = column.default === undefined ? fallback : storedDefault(column.default)
       const columnItem = add(context, {
         id: columnId(contract, namespaceId, name, columnName),

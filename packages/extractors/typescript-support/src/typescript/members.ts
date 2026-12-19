@@ -31,18 +31,40 @@ export class MemberNodes {
     this.sink = sink
   }
 
-  /** Adds every public member of `symbol`'s declared type (and, for a class, its constructor side). */
+  /** Adds every public member of `symbol`'s declared type (and any merged value or constructor side). */
   add(exportId: string, symbol: ts.Symbol, declaration: ts.Declaration, declared: ts.Type): void {
-    const members: Member[] = declared.getProperties().map(member => ({symbol: member, static: false}))
-    if (symbol.flags & ts.SymbolFlags.Class) {
-      const constructor = this.checker.getTypeOfSymbolAtLocation(symbol, declaration)
+    const isClass = Boolean(symbol.flags & ts.SymbolFlags.Class)
+    const isInterface = Boolean(symbol.flags & ts.SymbolFlags.Interface)
+    const structuredType = isClass || isInterface
+    const members: Member[] = structuredType
+      ? declared.getProperties().map(member => ({symbol: member, static: false}))
+      : declared.getProperties().map(member => ({symbol: member, static: true}))
+    if (isClass || (isInterface && Boolean(symbol.flags & ts.SymbolFlags.Value))) {
+      const value = this.checker.getTypeOfSymbolAtLocation(symbol, declaration)
       members.push(
-        ...constructor
+        ...value
           .getProperties()
-          .filter(member => member.name !== 'prototype')
+          .filter(member => !isClass || member.name !== 'prototype')
           .map(member => ({symbol: member, static: true})),
       )
-      this.constructors(exportId, declaration, constructor)
+      this.constructors(exportId, declaration, value)
+      if (!isClass) {
+        const valueCalls = value.getCallSignatures()
+        if (valueCalls.length) {
+          this.node(exportId, child(exportId, 'static', 'call'), undefined, {
+            label: 'call',
+            data: {
+              signature: valueCalls.map(call => `static ${this.render.signature(call)}`).join('; '),
+              contract: facts({
+                ...apiKind('call'),
+                static: true,
+                signatures: valueCalls.map(call => this.render.signatureFact(call)),
+              }),
+            },
+            evidence: evidence(this.project, declaration),
+          })
+        }
+      }
     }
     // Distinct unique symbols may share a name (`key` in two modules); the later ones are numbered in declaration order.
     const named = new Map<string, number>()
@@ -64,10 +86,13 @@ export class MemberNodes {
       })
     }
     for (const index of this.checker.getIndexInfosOfType(declared)) this.index(exportId, declaration, index)
-    for (const [kind, signatures] of [
-      ['call', declared.getCallSignatures()],
-      ['construct', declared.getConstructSignatures()],
-    ] as const) {
+    const signatureGroups = structuredType
+      ? ([
+          ['call', declared.getCallSignatures()],
+          ['construct', declared.getConstructSignatures()],
+        ] as const)
+      : ([['construct', declared.getConstructSignatures()]] as const)
+    for (const [kind, signatures] of signatureGroups) {
       if (!signatures.length) continue
       this.node(exportId, child(exportId, kind), undefined, {
         label: kind,

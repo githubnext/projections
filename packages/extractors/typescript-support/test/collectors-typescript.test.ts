@@ -2548,3 +2548,114 @@ test('contract facts record checker-resolved types for API compatibility', async
   assert.equal(contract('Queue').declaration, 'class')
   assert.equal(contract('VERSION').declaration, 'variable')
 })
+test('merged interface and const exports preserve both instance type members and value members', async t => {
+  const before = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': [
+          'export interface Companion { readonly id: string }',
+          'export const Companion = { create(id: string): Companion { return { id }; }, tag: "v1" as const };',
+        ].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const after = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': ['export interface Companion { readonly id: string }', 'export const Companion = { tag: "v1" as const };'].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const companion = before.entities.find(node => node.label === 'Companion')
+  assert.equal(companion?.kind, 'export')
+  assert.equal(stringData(companion, 'signature'), 'interface Companion')
+  assert.equal(
+    stringData(
+      before.entities.find(node => node.id.endsWith(':Companion:instance:id')),
+      'signature',
+    ),
+    'readonly id: string',
+  )
+  assert.equal(
+    stringData(
+      before.entities.find(node => node.id.endsWith(':Companion:static:create')),
+      'signature',
+    ),
+    'static create(id: string): Companion',
+  )
+  assert.equal(
+    stringData(
+      before.entities.find(node => node.id.endsWith(':Companion:static:tag')),
+      'signature',
+    ),
+    'static tag: "v1"',
+  )
+  const comparison = await compareExtractions(before, after)
+  assert.equal(comparison.changed, true)
+  const removed = comparison.changes
+    .filter(change => change.collection === 'entities' && change.status === 'removed')
+    .flatMap(change => change.before)
+  assert.ok(removed.some(entityId => entityId.endsWith(':Companion:static:create')))
+  assert.ok(after.entities.some(node => node.id.endsWith(':Companion:instance:id')))
+})
+test('merged function and namespace exports preserve both callable signatures and namespace value members', async t => {
+  const before = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': [
+          'export function run(input: string): string { return input; }',
+          'export namespace run {',
+          '  export const version = 1;',
+          '  export function reset(): void {}',
+          '}',
+        ].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const after = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': [
+          'export function run(input: string): string { return input; }',
+          'export namespace run {',
+          '  export function reset(): void {}',
+          '}',
+        ].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const fn = before.entities.find(node => node.label === 'run')
+  assert.equal(fn?.kind, 'export')
+  assert.equal(stringData(fn, 'signature'), 'run(input: string): string')
+  assert.equal(
+    stringData(
+      before.entities.find(node => node.id.endsWith(':run:static:version')),
+      'signature',
+    ),
+    'static version: 1',
+  )
+  assert.equal(
+    stringData(
+      before.entities.find(node => node.id.endsWith(':run:static:reset')),
+      'signature',
+    ),
+    'static reset: () => void',
+  )
+  // The function's own call signature stays on `run` itself, not duplicated as a child `call` member.
+  assert.ok(!before.entities.some(node => node.id.endsWith(':run:call')))
+  const comparison = await compareExtractions(before, after)
+  assert.equal(comparison.changed, true)
+  const removed = comparison.changes
+    .filter(change => change.collection === 'entities' && change.status === 'removed')
+    .flatMap(change => change.before)
+  assert.ok(removed.some(entityId => entityId.endsWith(':run:static:version')))
+  assert.ok(after.entities.some(node => node.id.endsWith(':run:static:reset')))
+})

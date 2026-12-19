@@ -125,17 +125,23 @@ export function describeExport(
     return describeNamespace(checker, render, symbol, name)
   }
   const isClass = Boolean(symbol.flags & ts.SymbolFlags.Class)
-  const isType = Boolean(symbol.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias))
-  const declared = isType || isClass ? checker.getDeclaredTypeOfSymbol(symbol) : checker.getTypeOfSymbolAtLocation(symbol, declaration)
+  const isInterface = Boolean(symbol.flags & ts.SymbolFlags.Interface)
+  const isAlias = Boolean(symbol.flags & ts.SymbolFlags.TypeAlias)
+  const hasValue = Boolean(symbol.flags & ts.SymbolFlags.Value)
+  const isType = !hasValue && (isInterface || isAlias)
+  const declared =
+    isInterface || isAlias || isClass ? checker.getDeclaredTypeOfSymbol(symbol) : checker.getTypeOfSymbolAtLocation(symbol, declaration)
   const genericDeclaration = symbol.declarations!.find(
     (item): item is GenericDeclaration => ts.isClassDeclaration(item) || ts.isInterfaceDeclaration(item) || ts.isTypeAliasDeclaration(item),
   )
   const generics = render.typeParameters(genericDeclaration?.typeParameters, new Set())
-  const structured = Boolean(symbol.flags & (ts.SymbolFlags.Class | ts.SymbolFlags.Interface))
+  const structuredType = isClass || isInterface
   const heritage = heritageText(checker, render, genericDeclaration)
   const calls = declared.getCallSignatures()
+  const hasCallableMembers = !structuredType && !isAlias && calls.length > 0 && declared.getProperties().length > 0
+  const structured = structuredType || hasCallableMembers
   const abstract = genericDeclaration && declares(genericDeclaration, ts.SyntaxKind.AbstractKeyword)
-  const form = exportForm(structured, isClass, isType, calls.length)
+  const form = exportForm(structuredType, isClass, isInterface || isAlias, calls.length)
   const structuredSignature = () =>
     `${abstract ? 'abstract ' : ''}${isClass ? 'class' : 'interface'} ${name}${generics}${heritage ? ` ${heritage}` : ''}`
   const signatures: Record<ExportForm, () => string> = {
@@ -167,8 +173,10 @@ export function describeExport(
     value: () => ({...apiKind(valueKindOf(symbol)), type: render.fact(declared, symbol), ...constantValue}),
   }
   const contract = contracts[form]()
+  const valueSide = isClass || (isInterface && hasValue)
+  const staticSurface = valueSide ? render.type(checker.getTypeOfSymbolAtLocation(symbol, declaration), new Set(), symbol) : ''
   const surface = structured
-    ? `${signature}\n${JSON.stringify(branding)}\n${render.type(declared, new Set(), symbol)}\n${isClass ? render.type(checker.getTypeOfSymbolAtLocation(symbol, declaration), new Set(), symbol) : ''}`
+    ? `${signature}\n${JSON.stringify(branding)}\n${render.type(declared, new Set(), symbol)}\n${staticSurface}`
     : signature
   return {isType, structured, declared, signature, contract, surface}
 }

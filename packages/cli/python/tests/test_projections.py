@@ -249,7 +249,7 @@ class FailureTest(unittest.TestCase):
 
         summary = projections._report._failure_summary
         self.assertEqual(summary(Unsayable()), "The extractor failed")
-        self.assertEqual(summary(Unchained("Cannot read the schema")), "Cannot read the schema")
+        self.assertEqual(summary(Unchained("Cannot read the schema")), "The extractor failed")
 
     def test_fail_in_a_worker_thread_ends_the_extractor_with_status_1(self):
         script = (
@@ -347,7 +347,10 @@ class FailureTest(unittest.TestCase):
         for runs_on in ("PASSWORD='first s3cr3t last' false", "TOKEN=setup;false s3cr3t"):
             self.assertEqual(summary(subprocess.CalledProcessError(1, runs_on)), "A command exited with exit code 1")
         self.assertEqual(summary(subprocess.CalledProcessError(1, "TOKEN=s3cr3t")), "A command exited with exit code 1")
-        self.assertEqual(summary(subprocess.CalledProcessError(1, "unbalanced 'quote")), "A command exited with exit code 1")
+        self.assertEqual(summary(subprocess.CalledProcessError(1, "unbalanced 'quote")), "unbalanced exited with exit code 1")
+        # Words as written: a quoted or escaped assignment isn't one, and a carriage return is no separator.
+        for unsafe in ("'TOKEN=setup' s3cr3t", "TOKEN\\=setup s3cr3t", "TOKEN=first\rs3cr3t false"):
+            self.assertEqual(summary(subprocess.CalledProcessError(1, unsafe)), "A command exited with exit code 1")
         for grouped in ("(TOKEN=s3cr3t false)", "{ TOKEN=s3cr3t; false; }", "$(echo s3cr3t)", "TOKEN=x (s3cr3t)"):
             self.assertEqual(summary(subprocess.CalledProcessError(1, grouped)), "A command exited with exit code 1")
         self.assertEqual(summary(subprocess.CalledProcessError(1, ["/usr/bin/git", "fetch"])), "/usr/bin/git exited with exit code 1")
@@ -387,7 +390,22 @@ class FailureTest(unittest.TestCase):
                     raise RuntimeError("no cause")
                 return super().__getattribute__(name)
 
-        self.assertEqual(projections._report._failure_summary(Guarded("The schema has no tables")), "The schema has no tables")
+        # A cause that can't be read could hide a failed subprocess: only the shared words are safe.
+        self.assertEqual(projections._report._failure_summary(Guarded("The schema has no tables")), "The extractor failed")
+
+    def test_an_unreadable_link_hides_no_failed_subprocess_another_link_holds(self):
+        failed = subprocess.CalledProcessError(1, ["git", "fetch", "--token=s3cr3t"])
+
+        class Guarded(RuntimeError):
+            def __getattribute__(self, name):
+                if name == "__cause__":
+                    raise SystemExit(2)
+                return super().__getattribute__(name)
+
+        wrapper = Guarded(f"Cannot fetch: {failed}")
+        wrapper.__context__ = failed
+        summary = projections._report._failure_summary(wrapper)
+        self.assertNotIn("s3cr3t", summary)
 
     def test_result_writes_nothing_once_a_failure_report_holds_stdout(self):
         with fresh_result() as stdout:

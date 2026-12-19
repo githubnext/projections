@@ -3,7 +3,6 @@ it was given or wrote, which no summary repeats (docs/contracts/extractors.md#fa
 
 import os
 import re
-import shlex
 import subprocess
 
 from ._errors import _message_of
@@ -16,21 +15,24 @@ _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 # A shell command's word that can only be a program's name or path. Any other (`(TOKEN=…`, `{`, `$(…)`) is shell syntax
 # whose words can hold a token, so the command isn't named.
 # A `NAME=value` that is one shell word as written: its value has no white space, quotes, escapes, expansions or
-# operators, which could make it run on past the next word (after `shlex`, a quoted value holds the white space).
+# operators, which could make it run on past the next word.
 _PLAIN_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=[^\s'\"\\`$(){};&|<>]*")
+# What separates a shell command line's words: only these blanks; a carriage return, say, is part of a word.
+_SHELL_BLANKS = re.compile(r"[ \t\n]+")
 _PROGRAM = re.compile(r"[\w./\\:+-]+")
 
 
 def _program_of(command):
     """The program a subprocess's command runs, or `None` when that can't be told safely: only a plain name or path
     (`_PROGRAM`) names it, since shell syntax around it can hold a token. An argument list's program is its first
-    element, which with `shell=True` is itself a command line. A command line's is its first word past any plain
-    `NAME=value` it sets first (`_PLAIN_ASSIGNMENT`): a value with shell syntax can run on past its word."""
+    element, which with `shell=True` is itself a command line. A command line's is its first word as written, split
+    only where a shell splits it (`_SHELL_BLANKS`), past any plain `NAME=value` it sets first (`_PLAIN_ASSIGNMENT`): a
+    quoted, escaped or expanded word can be another than it reads as, or run on past its word."""
     if isinstance(command, os.PathLike):
         program = os.fsdecode(command)
     elif isinstance(command, (str, bytes)):
         program = None
-        for word in shlex.split(os.fsdecode(command)):
+        for word in (word for word in _SHELL_BLANKS.split(os.fsdecode(command)) if word):
             if not _ASSIGNMENT.match(word):
                 program = word
                 break
@@ -63,19 +65,21 @@ def _tool_failure(error):
     return f"{program} failed"
 
 
-def _held_by(error):
-    """The exceptions `error` holds: an exception group's, then its cause and its context; none when they can't be
-    read, which nothing can find behind."""
+_UNREADABLE = object()
+
+
+def _attribute(error, name):
+    """`error`'s attribute `name`, or `_UNREADABLE` when reading it raises."""
     try:
-        held = list(error.exceptions) if isinstance(getattr(error, "exceptions", None), tuple) else []
-        return [*held, error.__cause__, error.__context__]
-    except BaseException:  # noqa: BLE001 - nothing can be found behind what can't be read
-        return []
+        return getattr(error, name, None)
+    except BaseException:  # noqa: BLE001 - an attribute that can't be read is told apart from one that's absent
+        return _UNREADABLE
 
 
 def _held_tool(error):
     """The first failed subprocess `error` holds, through causes, contexts and an exception group's members, and whether
-    the search finished within `_MAX_FAILURE_ERRORS` exceptions: past that, one may be held unseen."""
+    the search finished: one may be held unseen past `_MAX_FAILURE_ERRORS` exceptions, or behind a link that can't be
+    read."""
     seen = set()
     pending = [error]
     while pending:
@@ -83,9 +87,20 @@ def _held_tool(error):
         if at is None or id(at) in seen:
             continue
         seen.add(id(at))
-        if len(seen) > _MAX_FAILURE_ERRORS:
-            return None, False
         if isinstance(at, subprocess.SubprocessError):
             return at, True
-        pending.extend(_held_by(at))
+        links = [_attribute(at, name) for name in ("exceptions", "__cause__", "__context__")]
+        if any(link is _UNREADABLE for link in links):
+            return None, False
+        members, cause, context = links
+        try:
+            held = [*(members if isinstance(members, tuple) else ()), cause, context]
+        except BaseException:  # noqa: BLE001 - a group whose members can't be read may hold one
+            return None, False
+        for link in held:
+            if link is None:
+                continue
+            if len(seen) + len(pending) >= _MAX_FAILURE_ERRORS:
+                return None, False
+            pending.append(link)
     return None, True

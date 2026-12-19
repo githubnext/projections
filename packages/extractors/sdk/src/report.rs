@@ -212,8 +212,8 @@ pub enum Summaries {
     #[default]
     Sdk,
     /// The error chain's messages, outermost first ([`Failed::of`]), with a tool's output from the SDK's runner still
-    /// left out. The messages are shared beyond the run's log (a pull request comment, a CI artifact): you are
-    /// responsible for none of them holding a tool's output or a secret.
+    /// left out. Choosing it designates your errors' messages for output, shared beyond the run's log (a pull request
+    /// comment, a CI artifact): you are responsible for none of them holding a tool's output or a secret.
     Messages,
 }
 

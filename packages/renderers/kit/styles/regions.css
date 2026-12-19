@@ -74,12 +74,12 @@
 }
 /*
  * While the SDK rings a run's frame, the ring is the frame's edge, and an outline paints under positioned descendants:
- * the run sits under the frame's paint (`z-index: -1`; the SDK makes a ringed unit a stacking context), its edges with
+ * the run sits under the frame's paint (`--pk-layer-under-frame`; the SDK makes a ringed unit a stacking context), its edges with
  * it. While it is ringed itself, its own edge gives way to its ring.
  */
 @container pk-frame style(--projections-ringed: 1) {
   .pk .pk-region.pk-region-run[data-change] {
-    z-index: -1;
+    z-index: var(--pk-layer-under-frame);
   }
 }
 .pk .pk-region.pk-region-run[data-change]::before {
@@ -123,7 +123,7 @@
   top: 100%;
   left: calc(-1 * var(--projections-border-width));
   right: 0;
-  z-index: 1;
+  z-index: var(--pk-layer-status-tab);
   display: flex;
   justify-content: flex-start;
   height: var(--pk-tab-height);

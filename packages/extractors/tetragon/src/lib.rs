@@ -49,7 +49,7 @@ pub use crd::Crds;
 pub use documents::read;
 pub use enrich::{WorkloadKind, agent, kernels, workload_kinds, workloads};
 pub use hooks::{function_category, function_stability, syscall, tracepoint_category};
-pub use passes::{PASS_AGENT, PASS_CRDS, PASS_KERNELS, PASS_POLICIES, PASS_SOURCES, PASS_WORKLOADS, Pass, Passes, defaults};
+pub use passes::{Databases, PASS_AGENT, PASS_CRDS, PASS_KERNELS, PASS_POLICIES, PASS_SOURCES, PASS_WORKLOADS, Pass, Passes, defaults};
 pub use policy::{Document, ENGINE, Model, Site, add};
 pub use scope::{Requirement, Selector, Workloads, matches, selector, selector_json, selector_terms};
 pub use sources::{DEFAULT_PATHS, Source, matching, sources};

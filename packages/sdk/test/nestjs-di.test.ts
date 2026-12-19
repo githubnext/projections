@@ -108,7 +108,7 @@ test('the default composition names its passes, and extensions keep to their own
     assert.match(error.cause.message, /reserved/u)
     return true
   })
-  assert.throws(() => withQueues({}).after(PASS_DEPENDENCIES, queues), /unique/u)
+  assert.throws(() => withQueues({}).after(PASS_DEPENDENCIES, queues), /the composition has two passes named/u)
 })
 
 test('loading the application needs a trusted run, checked before its inputs', async () => {

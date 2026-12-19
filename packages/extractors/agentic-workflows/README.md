@@ -84,12 +84,12 @@ context (`cx`), the workflow `files`, the `classes`, each workflow
 | `graph`        | Draws each workflow and group, the workflows each one `dispatches` through its safe outputs, and what each group `contains`.              |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Change the workflows after `capabilities`: leave some out, add to what their
-entities show (`Workflow::data`) or add findings (`Workflow::findings`, with
-`finding`); change or add to entities after `graph`. Items an extension adds use
-an ID prefix of its own, never the built-in's (`workflow:`, `group:`,
-`dispatches:`, `contains:`).
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Change the workflows after `capabilities`:
+leave some out, add to what their entities show (`Workflow::data`) or add
+findings (`Workflow::findings`, with `finding`); change or add to entities after
+`graph`. Items an extension adds use an ID prefix of its own, never the
+built-in's (`workflow:`, `group:`, `dispatches:`, `contains:`).
 
 ## Extending
 

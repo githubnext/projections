@@ -82,17 +82,22 @@ pub(crate) fn git(directory: Option<&Path>, cwd: Option<&Path>, args: &[&str]) -
     command
 }
 
+/// What `command` wrote to stdout. When Git fails, its error is a [`crate::Failure`], so what Git wrote stays in the
+/// run's log and out of the failure the extractor reports ([`crate::Failed::of`]); its stdout, the listing it was
+/// asked for, is left out.
 fn git_output(mut command: Command) -> Result<Vec<u8>> {
     let output = command
         .stdout(Stdio::piped())
         .output()
         .context("Could not start git, which reading the revision needs")?;
-    ensure!(
-        output.status.success(),
-        "git failed ({}): {}",
-        output.status,
-        String::from_utf8_lossy(&output.stderr).trim()
-    );
+    if !output.status.success() {
+        return Err(crate::Failure {
+            message: format!("git exited with {}", output.status),
+            stdout: Vec::new(),
+            stderr: output.stderr,
+        }
+        .into());
+    }
     Ok(output.stdout)
 }
 
@@ -305,8 +310,12 @@ pub fn within(scope: &[String], relative: &str) -> bool {
 pub(crate) fn listed_files(listing: &Path) -> Result<Vec<String>> {
     let bytes = crate::paths::read_file(listing, 1024 * 1024 * 1024)
         .with_context(|| format!("Cannot read the revision's file list {}", listing.display()))?;
-    let mut files: Vec<String> =
-        serde_json::from_slice(&bytes).with_context(|| format!("Invalid file list {}: expected an array of paths", listing.display()))?;
+    let mut files: Vec<String> = serde_json::from_slice(&bytes).map_err(|_| {
+        anyhow!(crate::say::say(
+            crate::contract::messages::FILE_LIST_NOT_PATHS,
+            &[("file", &listing.display().to_string())]
+        ))
+    })?;
     for file in &files {
         ensure!(
             !file.is_empty() && crate::paths::repository_path(file).is_ok_and(|normalized| &normalized == file),
@@ -316,4 +325,26 @@ pub(crate) fn listed_files(listing: &Path) -> Result<Vec<String>> {
     files.sort();
     files.dedup();
     Ok(files)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn what_a_failed_git_wrote_is_no_part_of_the_failure_reported() {
+        // Git names the directory it can't read on stderr, so a canary in its name is what Git wrote.
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path().join("pj-canary-git-dir");
+        std::fs::create_dir(&directory).unwrap();
+        let Err(error) = super::GitObjects::open(&directory, &"0".repeat(40)) else {
+            panic!("an empty directory is not a Git directory");
+        };
+        assert!(error.downcast_ref::<crate::Failure>().is_some(), "{error:#}");
+        assert!(
+            format!("{error:#}").contains("pj-canary-git-dir"),
+            "the run's log keeps it: {error:#}"
+        );
+        let failed = crate::Failed::of(&error);
+        assert!(failed.to_string().starts_with("git exited with "), "{failed}");
+        assert!(!failed.to_string().contains("pj-canary"), "{failed}");
+    }
 }

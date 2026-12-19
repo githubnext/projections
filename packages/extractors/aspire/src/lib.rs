@@ -25,7 +25,7 @@ mod scope;
 
 pub use kinds::Kinds;
 pub use model::{AppHost, Edge, Resource, Unresolved};
-pub use passes::{PASS_EVALUATE, PASS_GRAPH, PASS_HOSTS, Pass, Passes, defaults};
+pub use passes::{AppModels, PASS_EVALUATE, PASS_GRAPH, PASS_HOSTS, Pass, Passes, defaults};
 pub use scope::scope;
 
 use anyhow::{Context as _, Result};

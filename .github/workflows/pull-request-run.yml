@@ -1,7 +1,8 @@
 # One pull request run's comparison, for the pull request workflow (pull-request.yml), which calls it for each run its
-# plan names: compare joins that run's artifact with the base branch's and draws what changed, publish commits the
-# images and comment posts them, each in a job with only the permissions it needs. Its artifacts are named after the
-# run, so the comparisons of one plan don't overwrite each other.
+# plan names: compare joins that run's artifact with the base branch's and draws what changed, and comment posts it,
+# linking the comparison artifact, each in a job with only the permissions it needs. Neither writes to the repository:
+# images in the comment are the opt-in pull-request-images.yml, the one workflow that needs contents: write. Its
+# artifacts are named after the run, so the comparisons of one plan don't overwrite each other.
 name: Projections pull request run
 on:
   workflow_call:
@@ -18,10 +19,6 @@ on:
         description: The artifact the Projections Action uploads (its artifact-name)
         type: string
         default: projections
-      snapshots-branch:
-        description: The dedicated branch to commit the images to; empty links the comparison artifact instead
-        type: string
-        default: projections-snapshots
       retention-days:
         description: Days to keep the comparison artifact (0 uses the repository default)
         type: number
@@ -84,29 +81,9 @@ jobs:
           pr-artifact-art: ${{ inputs.pr-artifact-art }}
           # Only 0 hugs the content (compare's empty); any other value reaches compare, which rejects a negative one.
           max-width: ${{ inputs.max-width != 0 && inputs.max-width || '' }}
-  publish:
-    needs: compare
-    if: needs.compare.outputs.skip == 'false' && needs.compare.outputs.notable == 'true' && inputs.snapshots-branch != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      # The compared run, when a base branch's run triggered the comparison.
-      actions: read
-      contents: write
-      # Which pull request a run from a fork ran for: its open pull requests.
-      pull-requests: read
-    outputs:
-      images: ${{ steps.publish.outputs.images }}
-    steps:
-      - id: publish
-        uses: $/publish
-        with:
-          artifact-name: projections-comparison-${{ inputs.run-id }}
-          branch: ${{ inputs.snapshots-branch }}
-          run-id: ${{ inputs.run-id }}
   comment:
-    needs: [compare, publish]
-    # Without images when publish was skipped or failed: the comment links the artifact instead.
+    needs: compare
+    # Without images: the comment links the comparison artifact, which holds them.
     if: ${{ !cancelled() && needs.compare.outputs.skip == 'false' }}
     # One comment job per pull request at a time, whichever run triggered it, so each reads the comment the last wrote;
     # the others queue rather than replace one another.
@@ -133,6 +110,5 @@ jobs:
         with:
           pr-artifacts: ${{ steps.artifact.outputs.artifacts }}
           artifact-name: projections-comparison-${{ inputs.run-id }}
-          images: ${{ needs.publish.outputs.images }}
           artifact-url: ${{ needs.compare.outputs.artifact-url }}
           html-artifact-url: ${{ needs.compare.outputs.html-artifact-url }}

@@ -138,11 +138,11 @@ Prisma accepts no attributes of your own, so a team's conventions live in
 documentation comments: `/// @pii` above a field that holds personal data,
 `/// @owner payments` above a model. The built-in draws no comments, but
 `inputs.conventions` turns them into data on the entities, with no code and no
-`--trust` ([Conventions](../../../docs/contracts/conventions.md)). Use the
-lowest tier that says what you mean: data, then a CEL hook, then
-[a pass of your own](#extending).
+`--trust` ([Conventions](../../../docs/contracts/conventions.md)). Use the first
+that says what you mean: data, then a CEL hook (an option of this built-in),
+then [a pass of your own](#extending).
 
-**Tier 1: a documentation tag.** `fields` names a data key, the kinds of item it
+**Data: a documentation tag.** `fields` names a data key, the kinds of item it
 is drawn on (`table`, `view`, `column` or `enum`), and its tag, without the `@`.
 The field is `true` for the tag alone and the tag's text when it has some:
 
@@ -178,8 +178,8 @@ model Customer {
 The `Customer` table gets `data.audited: true` and `data.owner: "payments"`, and
 its `email` column `data.pii: true`.
 
-**Tier 2: a CEL hook.** `value` is an expression that returns the field's value,
-or `null` to leave it out. Here `@retention 30` becomes a number of days:
+**An expression: a CEL hook.** `value` is an expression that returns the field's
+value, or `null` to leave it out. Here `@retention 30` becomes a number of days:
 
 ```json
 {

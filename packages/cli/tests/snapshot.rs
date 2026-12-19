@@ -2294,6 +2294,54 @@ fn html_pages_hold_custom_renderers_under_the_trust_rule() {
     assert!(marked(&custom, "changed"), "the renderer of the definition that applied");
 }
 
+/// `--pr-artifact` leaves a custom renderer out and draws the page's stills with the built-in renderer for the
+/// extraction's schema, as the page's own view draws it, from the document as saved: the stills are there for a
+/// projection with a custom renderer too, with --trust or without.
+#[test]
+fn a_pr_artifact_of_a_custom_renderer_has_its_stills() {
+    let Some(browser) = prerequisites("pull request artifact of a custom renderer") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    let path = repo.path();
+    fs::create_dir_all(path.join("ui")).unwrap();
+    fs::copy(assets().join("renderers/file-packing/index.html"), path.join("ui/index.html")).unwrap();
+    fs::copy(assets().join("renderers/file-packing/renderer.json"), path.join("ui/renderer.json")).unwrap();
+    fs::write(
+        definition_file(path.join(".projections/files/projection.json")),
+        serde_json::to_vec(&json!({"id": "files", "extractor": "repository-map", "renderer": {"sources": ["ui"], "bundle": "ui"}}))
+            .unwrap(),
+    )
+    .unwrap();
+    git(path, &["add", "--all"]);
+    git(path, &["commit", "--quiet", "-m", "custom renderer"]);
+    fs::write(path.join("src/added.ts"), "export {}\n").unwrap();
+    git(path, &["add", "--all"]);
+    git(path, &["commit", "--quiet", "-m", "a file"]);
+    let output = tempfile::tempdir().unwrap();
+    for (name, trust) in [("untrusted.html", &[][..]), ("trusted.html", &["--trust"][..])] {
+        let page = output.path().join(name);
+        let result = cli(
+            path,
+            &browser,
+            &[
+                &["compare", "HEAD~1..HEAD", "-p", "files", "--pr-artifact", &page.to_string_lossy()],
+                trust,
+            ]
+            .concat(),
+        );
+        succeeded(&result);
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert!(!stderr.contains("no still images"), "{stderr}");
+        let html = fs::read_to_string(&page).unwrap();
+        assert_eq!(
+            html.matches("data:image/png;base64,").count(),
+            2,
+            "{name} has its light and dark stills"
+        );
+    }
+}
+
 /// A saved document's custom renderer draws where the document's commit (or its definition there) is missing, as when
 /// a trial's documents are replayed: from the working tree's definition, from a projections folder beside the
 /// documents, or from one --projections names. It never waits out the renderer frame's timeout.
@@ -2424,6 +2472,7 @@ async fn the_port_and_pipe_transports_render_the_same_image() {
         definition: DefinitionSource::Base,
         definition_revision: None,
         renderer_bundle: None,
+        custom_renderer: snapshot::CustomRenderer::Defined,
         assets: assets(),
         mode: Some(snapshot::Mode::SideBySide),
         progress: None,
@@ -2467,6 +2516,7 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
         definition: DefinitionSource::Base,
         definition_revision: None,
         renderer_bundle: None,
+        custom_renderer: snapshot::CustomRenderer::Defined,
         assets: assets(),
         mode: Some(snapshot::Mode::SideBySide),
         progress: None,
@@ -2955,6 +3005,7 @@ async fn an_unfitted_bare_frame_is_the_stage_at_its_size() {
         definition: DefinitionSource::Base,
         definition_revision: None,
         renderer_bundle: None,
+        custom_renderer: snapshot::CustomRenderer::Defined,
         assets: assets(),
         mode: None,
         progress: None,

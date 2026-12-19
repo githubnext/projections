@@ -72,13 +72,14 @@ in order:
 | `entities`  | Draws each document's `scenarios` entity, then its `scenario` entities, each linked to it by `contains`. |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Leave documents out after `files`; leave scenarios out, or add to what their
-entities show with `Scenario::data` and `Document::data`, after `documents`;
-change or add to entities after `entities`. A document or scenario left out is
-drawn nowhere: no entity, no `contains` relationship and no place in its
-document's `data.scenarios`. Items an extension adds use an ID prefix of its
-own, never the built-in's (`scenarios:`, `scenario:`).
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Leave documents out after `files`; leave
+scenarios out, or add to what their entities show with `Scenario::data` and
+`Document::data`, after `documents`; change or add to entities after `entities`.
+A document or scenario left out is drawn nowhere: no entity, no `contains`
+relationship and no place in its document's `data.scenarios`. Items an extension
+adds use an ID prefix of its own, never the built-in's (`scenarios:`,
+`scenario:`).
 
 ## Extending
 

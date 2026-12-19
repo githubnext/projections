@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.projections.githubnext.com/conventions/v0.json",
   "title": "Projections built-in extractors' conventions",
-  "description": "A built-in extractor's conventions (`inputs.conventions`): tier 1 data and tier 2 CEL hooks, with no code and no `--trust`. Sections mean the same in every built-in that reads them; each built-in's own `$defs` entry lists the ones it reads.",
+  "description": "A built-in extractor's conventions (`inputs.conventions`): data and, where a built-in offers them, CEL hooks, as that built-in's own options, with no code and no `--trust`. Sections mean the same in every built-in that reads them; each built-in's own `$defs` entry lists the ones it reads.",
   "type": "object",
   "additionalProperties": false,
   "properties": {"fields": {"$ref": "#/$defs/fields"}, "naming": {"$ref": "#/$defs/naming"}},
@@ -25,7 +25,7 @@
       "description": "How the names the ORM derives are named.",
       "anyOf": [
         {
-          "description": "Tier 1: the ORM's name, in a case, between a prefix and a suffix.",
+          "description": "Data: the ORM's name, in a case, between a prefix and a suffix.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
@@ -45,7 +45,7 @@
           "properties": {
             "name": {
               "$ref": "#/$defs/hook",
-              "description": "Tier 2: a CEL hook that sees `logical` (the name in code) and `name` (the ORM's name) and returns the name, or null for the ORM's."
+              "description": "A hook: a CEL expression that sees `logical` (the name in code) and `name` (the ORM's name) and returns the name, or null for the ORM's."
             }
           }
         }
@@ -64,7 +64,7 @@
         "description": "A data field: the kinds of item it is drawn on, and one source.",
         "anyOf": [
           {
-            "description": "Tier 1: the value of a documentation tag.",
+            "description": "Data: the value of a documentation tag.",
             "type": "object",
             "additionalProperties": false,
             "required": ["on", "tag"],
@@ -80,7 +80,7 @@
             }
           },
           {
-            "description": "Tier 2: a CEL hook's value.",
+            "description": "A hook: a CEL expression's value.",
             "type": "object",
             "additionalProperties": false,
             "required": ["on", "value"],
@@ -94,7 +94,7 @@
               },
               "value": {
                 "$ref": "#/$defs/hook",
-                "description": "Tier 2: a CEL hook that returns the field's value, or null to leave it out."
+                "description": "A hook: a CEL expression that returns the field's value, or null to leave it out."
               }
             }
           }
@@ -129,7 +129,7 @@
         "description": "A data field: the kinds of item it is drawn on, and one source.",
         "anyOf": [
           {
-            "description": "Tier 1: the value of a documentation tag.",
+            "description": "Data: the value of a documentation tag.",
             "type": "object",
             "additionalProperties": false,
             "required": ["on", "tag"],
@@ -145,7 +145,7 @@
             }
           },
           {
-            "description": "Tier 2: a CEL hook's value.",
+            "description": "A hook: a CEL expression's value.",
             "type": "object",
             "additionalProperties": false,
             "required": ["on", "value"],
@@ -159,7 +159,7 @@
               },
               "value": {
                 "$ref": "#/$defs/hook",
-                "description": "Tier 2: a CEL hook that returns the field's value, or null to leave it out."
+                "description": "A hook: a CEL expression that returns the field's value, or null to leave it out."
               }
             }
           }

@@ -73,9 +73,9 @@ context (`cx`), the `dsl`, the parsed `sources`, the `schemas` read, the
 | `entities`   | Draws each table, its columns, keys and indexes, and the foreign keys between them.                            |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Define schema macros before `schemas`; change the schemas read after it, or the
-entities after `entities`.
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Define schema macros before `schemas`; change
+the schemas read after it, or the entities after `entities`.
 
 ## Extending
 

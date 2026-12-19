@@ -9,6 +9,8 @@
 //       library, without changing the built-in: a test case uses the composition through the library's import, in code
 //       the test case runs, not only in a comment, a string or an unused helper (check-built-ins/conformance.mjs);
 //   (d) its README has an "Extending" section.
+// Each language's library, entry and test are read by its adapter, check-built-ins/languages/<language>.mjs, which its
+// SDK's .sdks/<language>.yaml names (`gate`): a new language is a new adapter, not edits across the check.
 // Built-ins not yet decomposed are listed under `pending`, a ratchet: an entry is removed once its built-in is
 // declared, a stale entry fails, and an entry can never be added (it must be in the base revision's list, or, before
 // the list existed, its built-in must exist in the base revision), so every new built-in is decomposable from the start.

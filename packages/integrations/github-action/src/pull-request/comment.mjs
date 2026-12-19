@@ -132,17 +132,18 @@ const tableResult = {
  * everything fits GitHub's limit.
  * @param {any} index The compare command's index (checkIndex).
  * With the artifact command's links (`prArtifacts`, by projection ID), each projection links its pull request artifact.
- * @param {{images?: Record<string, string>, artifactUrl?: string, htmlArtifactUrl?: string, prArtifacts?: Record<string, string>, runUrl?: string, server?: string, limit?: number}} [options]
+ * With `identity` (comparisonIdentity's line), the comment records the comparison that wrote it after its state.
+ * @param {{images?: Record<string, string>, artifactUrl?: string, htmlArtifactUrl?: string, prArtifacts?: Record<string, string>, runUrl?: string, server?: string, limit?: number, identity?: string}} [options]
  */
 export function comparisonComment(
   index,
-  {images, artifactUrl, htmlArtifactUrl, prArtifacts, runUrl, server = 'https://github.com', limit = commentLimit} = {},
+  {images, artifactUrl, htmlArtifactUrl, prArtifacts, runUrl, server = 'https://github.com', limit = commentLimit, identity} = {},
 ) {
   const commit = sha => `[${short(sha)}](${server}/${index.repository}/commit/${sha})`
   const run = id => (id ? ` ([run](${server}/${index.repository}/actions/runs/${id}))` : '')
   const shown = index.projections.filter(projection => projection.notable)
   const rest = index.projections.filter(projection => !projection.notable)
-  const head = [comparisonMarker, comparisonState(index), '### Projections', '']
+  const head = [comparisonMarker, comparisonState(index), ...(identity ? [identity] : []), '### Projections', '']
   if (index.base.missing) {
     const lead = index.base.moved ? "This pull request's comparison is out of date" : "This pull request can't be compared yet"
     head.push(

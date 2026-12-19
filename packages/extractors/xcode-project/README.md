@@ -78,12 +78,12 @@ is, in order:
 | `limitations` | Says what the extraction couldn't read: imports read from text, listed sources the revision lacks, and local packages outside the repository.      |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Change the targets after `targets` (leave some out, or add to what their
-entities show with `Target::data`); change or add to entities after `graph`; add
-a limitation of your own after `limitations`. Items an extension adds use an ID
-prefix of its own, never the built-in's (`xcode:`, `swiftpm:package:`,
-`depends-on:`, `imports:`).
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Change the targets after `targets` (leave some
+out, or add to what their entities show with `Target::data`); change or add to
+entities after `graph`; add a limitation of your own after `limitations`. Items
+an extension adds use an ID prefix of its own, never the built-in's (`xcode:`,
+`swiftpm:package:`, `depends-on:`, `imports:`).
 
 ## Extending
 

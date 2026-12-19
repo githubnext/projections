@@ -317,7 +317,7 @@ export default defineConfig(
             {
               group: ['**/segment.js'],
               importNames: ['keepDrawing'],
-              message: 'Only build.ts keeps a segment’s drawn route: draw it again with build, or put one back with restoreDrawing.',
+              message: 'Only build.ts keeps a segment’s drawn route: draw it again with build, or undo a move with trial.',
             },
           ],
         },

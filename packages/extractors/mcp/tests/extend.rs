@@ -5,7 +5,6 @@
 use projections_extractor_mcp::{PASS_ENTITIES, PASS_LIST, Pass, Passes, defaults, extract};
 use projections_extractor_sdk::testing;
 use serde_json::{Map, Value, json};
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// The team's client asks a person before it runs a destructive tool, so those tools aren't offered to a model unasked:
@@ -51,7 +50,7 @@ fn collect_with(passes: Passes, trusted: bool) -> anyhow::Result<Value> {
     } else {
         testing::context(&root, definition)
     };
-    let cx = cx.with_environment(BTreeMap::from([("PATH".to_owned(), std::env::var("PATH").unwrap_or_default())]));
+    let cx = cx.with_environment(testing::tool_environment());
     testing::extract(&cx, |cx| extract(cx, passes))
 }
 

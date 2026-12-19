@@ -1,0 +1,5 @@
+---
+section: behaviour-changes
+---
+
+- **The pull request comment no longer shows images unless you add the images step** (#1341). The pull request workflow (`pull-request.yml`) used to commit each comparison's images to the `projections-snapshots` branch and show them in the comment. It no longer commits anything: the comment links the comparison artifact, which holds the images, and the workflow needs only `contents: read`. If your comment showed images, including because you left `snapshots-branch` at its default, it now links the artifact instead. To keep images in the comment, add the images step, `pull-request-images.yml`, as a second job of the same workflow, with `contents: write`, and its `branch` input set to the branch you used (see [Images in the comment](docs/setup/pull-request-comments.md#images-in-the-comment), which also explains what that branch costs every clone of the repository). `snapshots-branch` is ignored; a run that sets it warns, in an annotation and the run's summary. For a view on the pull request that stores nothing in Git, use [pull request artifacts](docs/setup/pull-request-artifacts.md).

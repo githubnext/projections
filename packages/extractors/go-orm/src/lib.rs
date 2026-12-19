@@ -42,7 +42,7 @@ mod tags;
 pub use build::extraction;
 pub use model::{Association, Column, Index, Key, Model, Models, Module, Shape, models};
 pub use naming::{Mapper, gorm as gorm_name, plural};
-pub use passes::{PASS_CONVENTIONS, PASS_ENTITIES, PASS_FILES, PASS_MODELS, Pass, Passes, defaults};
+pub use passes::{Databases, PASS_CONVENTIONS, PASS_ENTITIES, PASS_FILES, PASS_MODELS, Pass, Passes, defaults};
 pub use read::{Field, File, MapperTarget, Orm, Registration, Struct, declares, read};
 pub use tags::{Spec, orm_of, spec as tag_spec, value as tag_value};
 

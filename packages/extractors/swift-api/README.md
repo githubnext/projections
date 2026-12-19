@@ -65,10 +65,10 @@ API, the `sources`, and the `entities`, `relationships` and more `metadata`.
 | `declarations` | Converts the modules' public symbols into declarations with their contract facts.                                     |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Leave symbols out of the API, or change them, before `declarations`; annotate
-the declarations after it. A revision without the package (or the graphs) has no
-graphs, and its extraction is absent.
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Leave symbols out of the API, or change them,
+before `declarations`; annotate the declarations after it. A revision without
+the package (or the graphs) has no graphs, and its extraction is absent.
 
 ## Extending
 

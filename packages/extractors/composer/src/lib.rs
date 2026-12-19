@@ -48,7 +48,7 @@ pub use graph::{Graph, graph};
 pub use identity::project as project_id;
 pub use lockfile::{LOCKFILE, Locked, Lockfile};
 pub use manifest::{Manifest, PHP, REQUIRE, REQUIRE_DEV, Requirement, is_platform, requirements};
-pub use passes::{PASS_GRAPH, PASS_LOCKFILES, PASS_PROJECTS, Pass, Passes, defaults};
+pub use passes::{Databases, PASS_GRAPH, PASS_LOCKFILES, PASS_PROJECTS, Pass, Passes, defaults};
 pub use paths::{MANIFEST, ignored};
 pub use resolve::Lock;
 

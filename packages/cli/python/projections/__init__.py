@@ -26,6 +26,7 @@ import json
 import os
 import sys
 
+from ._canonical import canonical_json
 from ._contract import DEFAULT_SCHEMA, MAX_WARNINGS, PROTOCOL_VERSION
 from ._extraction import extraction
 from ._files import _listed, _listed_before, _walk
@@ -40,6 +41,7 @@ __all__ = [
     "PROTOCOL_VERSION",
     "TOKEN_ESTIMATORS",
     "Request",
+    "canonical_json",
     "estimate_tokens",
     "extraction",
     "fail",

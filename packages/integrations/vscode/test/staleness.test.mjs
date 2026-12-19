@@ -55,6 +55,9 @@ test('the changes rule: what touched the projection after the result', () => {
   assert.deepEqual(staleByChanges(branch, input([record(5, ['working-tree'])])), {tier: 'extraction', why: 'working tree'})
   assert.deepEqual(staleByChanges(now, input([record(5, ['working-tree'])])), {tier: 'extraction', why: 'working tree'})
   assert.equal(staleByChanges(commits, input([record(5, ['working-tree'])])), undefined)
+  // A SHA-256 repository's commits are as fixed as a SHA-1 one's: HEAD moving leaves them current.
+  const sha256 = {...commits, pair: {before: 'c'.repeat(64), after: 'a'.repeat(64)}, sides: [{ref: 'c'.repeat(64)}, {ref: 'a'.repeat(64)}]}
+  assert.equal(staleByChanges(sha256, {records: [record(5, ['working-tree'])], head: moved}), undefined)
   // Symbolic refs are out of date only when HEAD moved.
   assert.equal(staleByChanges(lastCommit, input([record(5, ['working-tree'])])), undefined)
   assert.deepEqual(staleByChanges(lastCommit, {records: [record(5, ['working-tree'])], head: moved}), {

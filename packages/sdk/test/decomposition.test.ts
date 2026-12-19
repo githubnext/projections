@@ -17,7 +17,7 @@ test('named passes compose without mutating their source and report failures', a
     ['one', 'two'],
   )
   assert.throws(() => defaults.before('missing', pass('extra')), /missing.*one, two/u)
-  assert.throws(() => defaults.after('one', pass('two')), /unique/u)
+  assert.throws(() => defaults.after('one', pass('two')), /the composition has two passes named/u)
   await assert.rejects(
     new Passes([
       {

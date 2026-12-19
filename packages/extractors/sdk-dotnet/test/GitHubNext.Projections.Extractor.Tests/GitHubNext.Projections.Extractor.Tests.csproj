@@ -14,5 +14,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../GitHubNext.Projections.Extractor/GitHubNext.Projections.Extractor.csproj" />
+    <ProjectReference Include="../../GitHubNext.Projections.Extractor.Testing/GitHubNext.Projections.Extractor.Testing.csproj" />
   </ItemGroup>
 </Project>

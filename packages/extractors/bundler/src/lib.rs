@@ -39,7 +39,7 @@ mod passes;
 
 pub use gemspec::{Declared, Gemspec, beside as gemspec_beside, graph as gemspec_graph, parse as parse_gemspec};
 pub use lockfile::{Lockfile, Requirement, Source, SourceKind, Spec, parse as parse_lockfile};
-pub use passes::{PASS_FILES, PASS_GRAPH, PASS_READ, Pass, Passes, defaults};
+pub use passes::{Databases, PASS_FILES, PASS_GRAPH, PASS_READ, Pass, Passes, defaults};
 
 use anyhow::{Context as _, Result};
 use projections_extractor_sdk::redaction::url_without_credentials;

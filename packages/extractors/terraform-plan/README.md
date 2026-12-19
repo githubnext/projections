@@ -54,8 +54,9 @@ context (`cx`), the plan or state `document`, and the `entities`,
 | `graph` | Draws each resource after apply, its module and the references between them.                                |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Change the document after `plan`; annotate the resources after `graph`.
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Change the document after `plan`; annotate the
+resources after `graph`.
 
 ## Extending
 

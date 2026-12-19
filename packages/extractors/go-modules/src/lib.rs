@@ -29,7 +29,7 @@ mod gomod;
 mod passes;
 
 pub use gomod::{GoMod, Replace, Require, parse};
-pub use passes::{PASS_GRAPH, PASS_MANIFEST, PASS_REQUIREMENTS, Pass, Passes, defaults};
+pub use passes::{ModulesFamily, PASS_GRAPH, PASS_MANIFEST, PASS_REQUIREMENTS, Pass, Passes, defaults};
 
 use anyhow::{Context as _, Result};
 use projections_extractor_sdk::{Context, extraction, input, key, repository_path};

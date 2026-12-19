@@ -1648,11 +1648,6 @@
       "count": 7
     }
   },
-  "packages/renderers/code-statistics/browser/table.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 18
-    }
-  },
   "packages/renderers/code-statistics/src/presentation.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1

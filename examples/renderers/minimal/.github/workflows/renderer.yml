@@ -10,7 +10,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 26
+          node-version: '26.15.1'
       - run: npm ci
       - run: npm run build
       # The checks run the native `projections` CLI, which isn't on npm: install the release whose version matches

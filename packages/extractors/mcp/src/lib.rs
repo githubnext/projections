@@ -38,7 +38,7 @@ pub use draw::{
 pub use launch::{
     CONFIGURATION_FILES, Launch, ServerEntry, from_configuration, parse_jsonc, read_launch, server_entry, servers, stdio_entry,
 };
-pub use passes::{PASS_ENTITIES, PASS_LAUNCH, PASS_LIST, Pass, Passes, defaults};
+pub use passes::{PASS_ENTITIES, PASS_LAUNCH, PASS_LIST, Pass, Passes, Servers, defaults};
 pub use schema::{
     CONSTRAINT_KEYWORDS, Constituent, DOCUMENTATION_KEYWORDS, Input, constituents, constraints, input_residue, inputs, parameter, residue,
     shape, type_ref, type_text,

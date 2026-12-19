@@ -15,7 +15,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 8
+            "line": 11
           },
           "source": "db/schema.sql"
         }
@@ -39,7 +39,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 6
+            "line": 9
           },
           "source": "db/schema.sql"
         }
@@ -63,7 +63,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 7
+            "line": 10
           },
           "source": "db/schema.sql"
         }
@@ -87,7 +87,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 20
+            "line": 24
           },
           "source": "db/schema.sql"
         }
@@ -111,7 +111,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 19
+            "line": 23
           },
           "source": "db/schema.sql"
         }
@@ -119,6 +119,30 @@
       "id": "column:table%3Abook_authors/book_id",
       "kind": "column",
       "label": "book_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:books",
+        "type": "book_format"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Abooks/format",
+      "kind": "column",
+      "label": "format"
     },
     {
       "confidence": "authoritative",
@@ -135,7 +159,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 12
+            "line": 15
           },
           "source": "db/schema.sql"
         }
@@ -159,7 +183,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 14
+            "line": 18
           },
           "source": "db/schema.sql"
         }
@@ -183,7 +207,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 15
+            "line": 19
           },
           "source": "db/schema.sql"
         }
@@ -207,7 +231,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 13
+            "line": 16
           },
           "source": "db/schema.sql"
         }
@@ -231,7 +255,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 32
+            "line": 36
           },
           "source": "db/schema.sql"
         }
@@ -255,7 +279,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 34
+            "line": 39
           },
           "source": "db/schema.sql"
         }
@@ -279,7 +303,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 31
+            "line": 35
           },
           "source": "db/schema.sql"
         }
@@ -303,7 +327,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 33
+            "line": 37
           },
           "source": "db/schema.sql"
         }
@@ -311,6 +335,30 @@
       "id": "column:table%3Acirculation.checkouts/patron_id",
       "kind": "column",
       "label": "patron_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": "'out'",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:circulation.checkouts",
+        "type": "circulation.checkout_state"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Acirculation.checkouts/state",
+      "kind": "column",
+      "label": "state"
     },
     {
       "confidence": "authoritative",
@@ -327,7 +375,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 26
+            "line": 30
           },
           "source": "db/schema.sql"
         }
@@ -351,7 +399,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 25
+            "line": 29
           },
           "source": "db/schema.sql"
         }
@@ -375,7 +423,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 27
+            "line": 31
           },
           "source": "db/schema.sql"
         }
@@ -398,7 +446,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 5
+            "line": 8
           },
           "source": "db/schema.sql"
         }
@@ -427,7 +475,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 20
+            "line": 24
           },
           "source": "db/schema.sql"
         }
@@ -456,7 +504,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 19
+            "line": 23
           },
           "source": "db/schema.sql"
         }
@@ -480,7 +528,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 21
+            "line": 25
           },
           "source": "db/schema.sql"
         }
@@ -503,7 +551,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 11
+            "line": 14
           },
           "source": "db/schema.sql"
         }
@@ -532,7 +580,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 32
+            "line": 36
           },
           "source": "db/schema.sql"
         }
@@ -561,7 +609,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 33
+            "line": 37
           },
           "source": "db/schema.sql"
         }
@@ -584,7 +632,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 30
+            "line": 34
           },
           "source": "db/schema.sql"
         }
@@ -607,7 +655,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 24
+            "line": 28
           },
           "source": "db/schema.sql"
         }
@@ -630,7 +678,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 26
+            "line": 30
           },
           "source": "db/schema.sql"
         }
@@ -641,12 +689,56 @@
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "values": [
+          "print",
+          "ebook",
+          "audio"
+        ]
+      },
       "evidence": [
         {
           "kind": "sql-schema",
           "location": {
             "line": 5
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "enum:book_format",
+      "kind": "enum",
+      "label": "book_format"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "values": [
+          "out",
+          "returned",
+          "lost"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "enum:circulation.checkout_state",
+      "kind": "enum",
+      "label": "circulation.checkout_state"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 8
           },
           "source": "db/schema.sql"
         }
@@ -662,7 +754,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 18
+            "line": 22
           },
           "source": "db/schema.sql"
         }
@@ -678,7 +770,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 11
+            "line": 14
           },
           "source": "db/schema.sql"
         }
@@ -694,7 +786,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 30
+            "line": 34
           },
           "source": "db/schema.sql"
         }
@@ -710,7 +802,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 24
+            "line": 28
           },
           "source": "db/schema.sql"
         }
@@ -727,6 +819,7 @@
       "name": "postgresql",
       "signals": [
         "SERIAL",
+        "AS ENUM",
         "DOUBLE PRECISION"
       ]
     },
@@ -758,7 +851,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 5
+            "line": 8
           },
           "source": "db/schema.sql"
         }
@@ -775,7 +868,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 20
+            "line": 24
           },
           "source": "db/schema.sql"
         }
@@ -792,7 +885,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 19
+            "line": 23
           },
           "source": "db/schema.sql"
         }
@@ -809,7 +902,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 21
+            "line": 25
           },
           "source": "db/schema.sql"
         }
@@ -826,7 +919,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 21
+            "line": 25
           },
           "source": "db/schema.sql"
         }
@@ -843,7 +936,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 11
+            "line": 14
           },
           "source": "db/schema.sql"
         }
@@ -860,7 +953,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 32
+            "line": 36
           },
           "source": "db/schema.sql"
         }
@@ -877,7 +970,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 33
+            "line": 37
           },
           "source": "db/schema.sql"
         }
@@ -894,7 +987,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 30
+            "line": 34
           },
           "source": "db/schema.sql"
         }
@@ -911,7 +1004,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 24
+            "line": 28
           },
           "source": "db/schema.sql"
         }
@@ -928,7 +1021,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 26
+            "line": 30
           },
           "source": "db/schema.sql"
         }
@@ -945,7 +1038,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 8
+            "line": 11
           },
           "source": "db/schema.sql"
         }
@@ -962,7 +1055,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 6
+            "line": 9
           },
           "source": "db/schema.sql"
         }
@@ -979,7 +1072,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 7
+            "line": 10
           },
           "source": "db/schema.sql"
         }
@@ -996,7 +1089,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 5
+            "line": 8
           },
           "source": "db/schema.sql"
         }
@@ -1013,7 +1106,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 20
+            "line": 24
           },
           "source": "db/schema.sql"
         }
@@ -1030,7 +1123,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 19
+            "line": 23
           },
           "source": "db/schema.sql"
         }
@@ -1047,7 +1140,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 20
+            "line": 24
           },
           "source": "db/schema.sql"
         }
@@ -1064,7 +1157,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 19
+            "line": 23
           },
           "source": "db/schema.sql"
         }
@@ -1081,7 +1174,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 21
+            "line": 25
           },
           "source": "db/schema.sql"
         }
@@ -1098,7 +1191,24 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 12
+            "line": 17
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:books",
+      "id": "contains:table%3Abooks/column%3Atable%253Abooks%2Fformat/",
+      "kind": "contains",
+      "to": "column:table%3Abooks/format"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 15
           },
           "source": "db/schema.sql"
         }
@@ -1115,7 +1225,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 14
+            "line": 18
           },
           "source": "db/schema.sql"
         }
@@ -1132,7 +1242,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 15
+            "line": 19
           },
           "source": "db/schema.sql"
         }
@@ -1149,7 +1259,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 13
+            "line": 16
           },
           "source": "db/schema.sql"
         }
@@ -1166,7 +1276,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 11
+            "line": 14
           },
           "source": "db/schema.sql"
         }
@@ -1183,7 +1293,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 32
+            "line": 36
           },
           "source": "db/schema.sql"
         }
@@ -1200,7 +1310,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 34
+            "line": 39
           },
           "source": "db/schema.sql"
         }
@@ -1217,7 +1327,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 31
+            "line": 35
           },
           "source": "db/schema.sql"
         }
@@ -1234,7 +1344,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 33
+            "line": 37
           },
           "source": "db/schema.sql"
         }
@@ -1251,7 +1361,24 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 32
+            "line": 38
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:circulation.checkouts",
+      "id": "contains:table%3Acirculation.checkouts/column%3Atable%253Acirculation.checkouts%2Fstate/",
+      "kind": "contains",
+      "to": "column:table%3Acirculation.checkouts/state"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 36
           },
           "source": "db/schema.sql"
         }
@@ -1268,7 +1395,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 33
+            "line": 37
           },
           "source": "db/schema.sql"
         }
@@ -1285,7 +1412,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 30
+            "line": 34
           },
           "source": "db/schema.sql"
         }
@@ -1302,7 +1429,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 26
+            "line": 30
           },
           "source": "db/schema.sql"
         }
@@ -1319,7 +1446,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 25
+            "line": 29
           },
           "source": "db/schema.sql"
         }
@@ -1336,7 +1463,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 27
+            "line": 31
           },
           "source": "db/schema.sql"
         }
@@ -1353,7 +1480,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 24
+            "line": 28
           },
           "source": "db/schema.sql"
         }
@@ -1370,7 +1497,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 26
+            "line": 30
           },
           "source": "db/schema.sql"
         }
@@ -1387,7 +1514,41 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 20
+            "line": 17
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "column:table%3Abooks/format",
+      "id": "enum-type:column%3Atable%253Abooks%2Fformat/enum%3Abook_format/",
+      "kind": "enum-type",
+      "to": "enum:book_format"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "column:table%3Acirculation.checkouts/state",
+      "id": "enum-type:column%3Atable%253Acirculation.checkouts%2Fstate/enum%3Acirculation.checkout_state/",
+      "kind": "enum-type",
+      "to": "enum:circulation.checkout_state"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 24
           },
           "source": "db/schema.sql"
         }
@@ -1404,7 +1565,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 19
+            "line": 23
           },
           "source": "db/schema.sql"
         }
@@ -1421,7 +1582,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 32
+            "line": 36
           },
           "source": "db/schema.sql"
         }
@@ -1438,7 +1599,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 33
+            "line": 37
           },
           "source": "db/schema.sql"
         }
@@ -1455,7 +1616,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 20
+            "line": 24
           },
           "source": "db/schema.sql"
         }
@@ -1472,7 +1633,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 19
+            "line": 23
           },
           "source": "db/schema.sql"
         }
@@ -1489,7 +1650,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 32
+            "line": 36
           },
           "source": "db/schema.sql"
         }
@@ -1506,7 +1667,7 @@
         {
           "kind": "sql-schema",
           "location": {
-            "line": 33
+            "line": 37
           },
           "source": "db/schema.sql"
         }

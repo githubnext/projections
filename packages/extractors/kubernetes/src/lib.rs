@@ -67,11 +67,10 @@ pub const LIMITATIONS: [&str; 4] = [
 /// The `architecture/v0` extraction `passes` make of `manifests`, whose objects that name no namespace are in
 /// `namespace` when it is given, and what was skipped reading them.
 pub fn extract(manifests: &[Manifest], namespace: Option<&str>, passes: Passes) -> Result<(Value, Vec<String>)> {
+    passes.check()?;
     let (objects, skipped) = documents::read(manifests, namespace)?;
     let mut cluster = Cluster::new(objects);
-    for pass in &passes.0 {
-        pass.run(&mut cluster)?;
-    }
+    passes.run(&mut cluster)?;
     Ok((cluster.into_extraction(&skipped), skipped))
 }
 
@@ -133,10 +132,13 @@ fn manifests(cx: &Context) -> Result<(Vec<Manifest>, Vec<String>)> {
 /// The extraction `compose()` makes of the manifests the definition selects, at the revision `cx` examines: absent,
 /// without resources, when the revision has none of them. What was skipped is a limitation and a diagnostic.
 pub fn collect(cx: &Context, compose: impl FnOnce() -> Passes) -> Result<Value> {
+    // The composition is checked before anything is read, so a manifest that can't be read doesn't hide its failure.
+    let passes = compose();
+    passes.check()?;
     let namespace = cx.definition()["inputs"].get("namespace").filter(|value| !value.is_null());
     let namespace = namespace.map(|value| text(value, "inputs.namespace")).transpose()?;
     let (manifests, unread) = manifests(cx)?;
-    let (mut extraction, skipped) = extract(&manifests, namespace, compose())?;
+    let (mut extraction, skipped) = extract(&manifests, namespace, passes)?;
     for note in &unread {
         if let Some(limitations) = extraction["metadata"]["limitations"].as_array_mut() {
             limitations.push(json!(format!("Skipped {note}.")));

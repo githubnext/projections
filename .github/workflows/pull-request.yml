@@ -10,16 +10,18 @@
 #   jobs:
 #     pull-request:
 #       uses: githubnext/projections/.github/workflows/pull-request.yml@v0
-#       permissions: {actions: read, contents: write, pull-requests: write}
+#       permissions: {actions: read, contents: read, pull-requests: write}
 #
 # When a pull request's run completes, it compares that run. When a base branch's push run completes, it compares each
 # open pull request whose newest run is waiting on that commit's artifact, so a pull request synced just after a merge
 # is compared once the base branch's run finishes. In a stack, where a pull request's base branch is the head of the
 # pull request below, which gets no push runs, the run below stands in for the base branch's when its merge commit has
-# exactly the base commit's files, and its completion compares the pull requests waiting on it. Each comparison (pull-request-run.yml) wires three commands, each in
-# a job with only the permissions it needs: compare (actions, contents and pull-requests: read) joins the pull request
-# run's artifact with the base branch's and draws what changed; publish (contents: write) commits the images to a
-# dedicated branch; comment (pull-requests: write) posts them. It never checks out or extracts a commit, so it is safe
+# exactly the base commit's files, and its completion compares the pull requests waiting on it. Each comparison
+# (pull-request-run.yml) wires two commands, each in a job with only the permissions it needs: compare (actions, contents
+# and pull-requests: read) joins the pull request run's artifact with the base branch's and draws what changed; comment
+# (pull-requests: write) posts it, linking the comparison artifact. Nothing here writes to the repository, so a caller
+# grants contents: read; images in the comment are an opt-in job of the caller's own, pull-request-images.yml, the one
+# that needs contents: write (docs/setup/pull-request-comments.md). It never checks out or extracts a commit, so it is safe
 # for pull requests from forks: on workflow_run it runs the default branch's workflow with the base repository's token.
 # `$/` runs each command at this workflow's own commit.
 name: Projections pull request
@@ -32,11 +34,11 @@ on:
         default: projections
       snapshots-branch:
         description: >-
-          The dedicated branch (created without history when missing) to commit the images to, under
-          pull/<number>/compare/, so the comment shows them; needs contents: write. Empty links the comparison artifact
-          instead.
+          Deprecated and ignored since images in the comment became the opt-in pull-request-images.yml: the comment
+          links the comparison artifact. Set, it warns; remove it, and add pull-request-images.yml for images
+          (docs/setup/pull-request-comments.md#images-in-the-comment).
         type: string
-        default: projections-snapshots
+        default: ''
       retention-days:
         description: Days to keep the comparison artifact (0 uses the repository default)
         type: number
@@ -96,6 +98,17 @@ jobs:
       runs: ${{ steps.plan.outputs.runs }}
       expected-base: ${{ steps.plan.outputs.expected-base }}
     steps:
+      # Images moved to an opt-in step: a caller that set snapshots-branch is told, in an annotation and the summary.
+      - if: inputs.snapshots-branch != ''
+        env:
+          DOCS: https://github.com/githubnext/projections/blob/main/docs/setup/pull-request-comments.md#images-in-the-comment
+        run: |
+          echo "::warning title=Projections: images are now a separate step::snapshots-branch is ignored, so the comment links the comparison artifact instead of showing images. For images, add the pull-request-images.yml job: $DOCS"
+          {
+            echo '### Projections: images in the comment are now a separate step'
+            echo
+            echo "The pull request workflow no longer commits images, so \`snapshots-branch\` is ignored and the comment links the comparison artifact. To show images in the comment again, add the \`pull-request-images.yml\` job to this workflow: [Images in the comment]($DOCS)."
+          } >> "$GITHUB_STEP_SUMMARY"
       - id: plan
         uses: $/.github/actions/pull-request-plan
   compare:
@@ -108,13 +121,12 @@ jobs:
     uses: $/.github/workflows/pull-request-run.yml
     permissions:
       actions: read
-      contents: write
+      contents: read
       pull-requests: write
     with:
       run-id: ${{ matrix.run }}
       expected-base: ${{ matrix.base || needs.plan.outputs.expected-base }}
       artifact-name: ${{ inputs.artifact-name }}
-      snapshots-branch: ${{ inputs.snapshots-branch }}
       retention-days: ${{ inputs.retention-days }}
       html: ${{ inputs.html }}
       apng: ${{ inputs.apng }}

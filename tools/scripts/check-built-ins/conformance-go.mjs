@@ -1,8 +1,8 @@
 // The conformance check (conformance.mjs) for a Go test: the composition, `pkg.Name` through the library's import (its
 // own name, an alias or a dot import), in a Test function or a runnable Example, or a function of the file they call.
 import {bare, closing, escape, functionAt, reachable} from './bodies.mjs'
-import {goCode, goImportNames, goPackage} from './go.mjs'
-import {goImportPath, languages} from './library.mjs'
+import {goCode, goImportNames, goImportPath, goPackage} from './go.mjs'
+import {languages} from './names.mjs'
 
 /** The Example functions `go test` runs: those with an output comment. Without one, an example is only compiled. */
 function runnableExamples(source) {

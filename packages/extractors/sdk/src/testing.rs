@@ -2,11 +2,26 @@
 //!
 //! Enabled by the `testing` feature, which only extractor dev-dependencies use.
 
+mod preservation;
+
+pub use preservation::{Composition, compose, compose_with};
+
 use crate::{Context, Output};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+/// The runner's launch variables for a test that starts a real tool. Node needs
+/// `SystemRoot` to initialize on Windows. Look up each name directly because the
+/// environment can list it with different casing.
+pub fn tool_environment() -> BTreeMap<String, String> {
+    ["PATH", "SystemRoot"]
+        .into_iter()
+        .filter_map(|name| Some((name.to_owned(), std::env::var(name).ok()?)))
+        .collect()
+}
 
 /// The request a runner sends for `definition` examining `root`, with `root` as
 /// the working checkout.

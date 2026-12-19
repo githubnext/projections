@@ -11,6 +11,8 @@ import {
   scheduleSteps,
   scopedModel,
   stepEmphasis,
+  sTurn,
+  trackSpacing,
 } from '@githubnext/projections-renderer-kit'
 import {summaryCountText} from '@githubnext/projections-renderer-sdk/presentation'
 // `npm test` compiles src/ (without the browser entry) to this cache directory first.
@@ -19,6 +21,7 @@ import {createDatabaseDiff} from '../node_modules/.cache/test/diff.js'
 import {databaseFacts} from '../node_modules/.cache/test/facts.js'
 import {analyse, mergeValues} from '../node_modules/.cache/test/diff-states.js'
 import {schemaMetrics} from '../node_modules/.cache/test/schema.js'
+import {linkRadius} from '../node_modules/.cache/test/constants.js'
 import {keyColumnsShown} from '../node_modules/.cache/test/vocabulary.js'
 import {tablesStart} from '../node_modules/.cache/test/diff-start.js'
 import {DatabaseRenderer} from '../node_modules/.cache/test/view.js'
@@ -601,4 +604,55 @@ test("an expression index's gained item keeps its sign on its own line, however 
       `${room}`,
     )
   }
+})
+
+/** Each S a diff draws between ranks: the gap it crosses (its left edge), its rows' span and where its run across is. */
+function gapCrossings(links) {
+  return links
+    .filter(link => link.shape === 'curved' && link.dependent !== link.principal)
+    .flatMap(link => {
+      const axis = {x: link.sides[0] === 'left' ? -1 : 1, y: 0}
+      return Array.from({length: link.points.length / 2}, (_, index) => {
+        const [start, end] = [link.points[2 * index], link.points[2 * index + 1]]
+        const lead = 2 * index + 2 === link.points.length
+        const turn = sTurn(start, end, axis, {lead, radius: linkRadius, track: link.tracks[index] ?? 0})
+        return (
+          turn && {
+            key: link.key,
+            status: link.status,
+            start,
+            edge: Math.min(start.x, end.x),
+            low: Math.min(start.y, end.y),
+            high: Math.max(start.y, end.y),
+            run: start.x + axis.x * turn.middle,
+          }
+        )
+      }).filter(Boolean)
+    })
+}
+
+test('every S that crosses a gap between ranks keeps a track of its own: a crowded gap grows to hold them', async () => {
+  // sql-circulation's diff crosses one gap with seven S's: an added foreign key's beside an unchanged one's, both into
+  // books.id. In a 66px gap the outermost tracks fell on their neighbours' course, the added line under the unchanged one.
+  for (const {id} of scenarios.filter(scenario => scenario.before !== undefined)) {
+    const {frame} = createDatabaseDiff(await modelOf(id), {available: 1232})
+    if (frame.mode !== 'columns') continue
+    const crossings = gapCrossings(frame.links)
+    for (const [index, a] of crossings.entries()) {
+      for (const b of crossings.slice(index + 1)) {
+        // Lines drawn alike may share a course (the `lines` probe's rule), and S's leaving one port share a trunk; S's in
+        // other gaps, or beside each other's rows only, never meet.
+        const trunk = a.start.x === b.start.x && a.start.y === b.start.y
+        const apart = Math.abs(a.edge - b.edge) > 1 || Math.min(a.high, b.high) - Math.max(a.low, b.low) <= 2
+        if (a.status === b.status || trunk || apart) continue
+        assert.ok(
+          Math.abs(a.run - b.run) >= trackSpacing - 1,
+          `${id}: ${a.key} (${a.status}) at ${a.run}, ${b.key} (${b.status}) at ${b.run}`,
+        )
+      }
+    }
+  }
+  const crowded = createDatabaseDiff(await modelOf('sql-circulation'), {available: 1232}).frame
+  const books = crowded.links.filter(link => link.principal === 'table:books' && link.principalColumn === 'column:table%3Abooks/id')
+  assert.deepEqual(books.map(link => link.status).toSorted(), ['added', 'unchanged', 'unchanged'])
 })

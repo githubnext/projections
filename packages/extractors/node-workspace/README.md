@@ -62,9 +62,10 @@ sources and the model. What a pass works with is public:
 | `graph` (`PASS_GRAPH`)         | Draws each workspace package, what each declares as the lockfile resolves it, and what the lockfile installs for them, transitively                                                                                                      |
 
 `Passes` puts a pass of a team's own `before` or `after` a named one, `replace`s
-one or runs `without` one; a composition naming a pass it lacks fails, listing
-the passes it has. `extract(cx, passes)` runs a composition and writes the
-extraction, `main(passes)` runs it as an extractor process.
+one or runs `without` one; a composition naming a pass it lacks, or with two
+passes of one name, fails, listing the passes it has. `extract(cx, passes)` runs
+a composition and writes the extraction, `main(passes)` runs it as an extractor
+process.
 
 ## Extending
 

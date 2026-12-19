@@ -1,6 +1,7 @@
 /** Shared composition primitives for typed extractor libraries. */
 import type {Entity} from '@githubnext/projections-schemas'
 import {canonicalJson, compareText, type Data} from './decomposition/json.ts'
+import {say} from './extractor/messages.ts'
 
 export {canonicalJson} from './decomposition/json.ts'
 export type {Data, Json} from './decomposition/json.ts'
@@ -227,7 +228,10 @@ export class Passes<Analysis, Step = never> {
   constructor(passes: readonly Pass<Analysis, Step>[] = []) {
     const names = new Set<string>()
     for (const pass of passes) {
-      if (!pass.name || names.has(pass.name)) throw new Error(`Pass names must be nonempty and unique: ${JSON.stringify(pass.name)}`)
+      if (!pass.name) throw new Error('A pass needs a name')
+      if (names.has(pass.name)) {
+        throw new Error(say('passDuplicate', {name: pass.name, passes: passes.map(each => each.name).join(', ')}))
+      }
       names.add(pass.name)
     }
     this.passes = Object.freeze(
@@ -238,29 +242,32 @@ export class Passes<Analysis, Step = never> {
     )
   }
 
-  private index(name: string): number {
+  /** The position of the pass named `name`; without one, the composition fails, saying where (`place`) it was to go. */
+  private index(name: string, place: string): number {
     const index = this.passes.findIndex(pass => pass.name === name)
-    if (index < 0) throw new Error(`No pass ${JSON.stringify(name)}; available: ${this.passes.map(pass => pass.name).join(', ')}`)
+    if (index < 0) {
+      throw new Error(say('passMissing', {place, name, passes: this.passes.map(pass => pass.name).join(', ')}))
+    }
     return index
   }
 
   before(name: string, ...add: Pass<Analysis, Step>[]): Passes<Analysis, Step> {
-    const index = this.index(name)
+    const index = this.index(name, 'before')
     return new Passes([...this.passes.slice(0, index), ...add, ...this.passes.slice(index)])
   }
 
   after(name: string, ...add: Pass<Analysis, Step>[]): Passes<Analysis, Step> {
-    const index = this.index(name) + 1
+    const index = this.index(name, 'after') + 1
     return new Passes([...this.passes.slice(0, index), ...add, ...this.passes.slice(index)])
   }
 
   replace(name: string, pass: Pass<Analysis, Step>): Passes<Analysis, Step> {
-    const index = this.index(name)
+    const index = this.index(name, 'in place of')
     return new Passes([...this.passes.slice(0, index), pass, ...this.passes.slice(index + 1)])
   }
 
   without(name: string): Passes<Analysis, Step> {
-    const index = this.index(name)
+    const index = this.index(name, 'without')
     return new Passes([...this.passes.slice(0, index), ...this.passes.slice(index + 1)])
   }
 

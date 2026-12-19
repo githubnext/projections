@@ -30,7 +30,7 @@ mod documents;
 mod passes;
 
 pub use documents::{Source, is_comparator_file, is_renderer_identifier, is_renderer_name, is_scenario_id, optional_text, read_document};
-pub use passes::{PASS_DOCUMENTS, PASS_ENTITIES, PASS_FILES, PASS_OPTIONS, Pass, Passes, defaults};
+pub use passes::{Catalogs, PASS_DOCUMENTS, PASS_ENTITIES, PASS_FILES, PASS_OPTIONS, Pass, Passes, defaults};
 
 use anyhow::Result;
 use projections_extractor_sdk::{Context, extraction, glob, globs, key, relationship};

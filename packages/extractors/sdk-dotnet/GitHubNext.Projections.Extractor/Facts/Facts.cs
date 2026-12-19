@@ -52,7 +52,7 @@ public sealed class Facts : IReadOnlyList<Fact>
 
     /// <summary>The facts of the JSON document <paramref name="json"/> (<c>facts/v0.json</c>), as <see cref="Read(FactsDocument, FactKinds)"/>.</summary>
     public static Facts Read(string json, FactKinds kinds) =>
-        Read(JsonSerializer.Deserialize<FactsDocument>(json) ?? throw new FormatException("The facts are null"), kinds);
+        Read(JsonSerializer.Deserialize<FactsDocument>(json, FactJson.Options) ?? throw new FormatException("The facts are null"), kinds);
 
     /// <inheritdoc/>
     public int Count => _facts.Count;

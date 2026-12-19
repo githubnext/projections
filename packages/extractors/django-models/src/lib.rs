@@ -72,6 +72,7 @@ pub fn build(facts: Facts, passes: &Passes) -> Result<Value> {
 /// `cx` examines, as the built-in reads it: a pre-exported snapshot (`inputs.snapshot`) as it is, and an empty
 /// extraction for a revision without the settings module.
 pub fn collect(cx: &Context, passes: Passes) -> Result<Value> {
+    passes.check()?;
     match read(cx)? {
         Read::Extraction(extraction) => Ok(extraction),
         Read::Facts(facts) => build(Facts::from_value(facts)?, &passes),

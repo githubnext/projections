@@ -70,13 +70,13 @@ and `bytes`), each language's `Tally` in `languages`, the files `skipped`, the
 | `entities`  | Draws an entity for each language with its counts, its tests' and its data, and up to 25 paths of evidence. |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Leave files out or classify them as tests after `files`; count a file toward
-another group after `counts` (`Counted::language`); add to what a language's
-entity shows after `languages` (`Tally::data`). Files a pass leaves out aren't
-skipped: `metadata.skipped` tallies only the files the built-in couldn't count.
-Items an extension adds use an ID prefix of its own, never the built-in's
-(`language:`).
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Leave files out or classify them as tests after
+`files`; count a file toward another group after `counts` (`Counted::language`);
+add to what a language's entity shows after `languages` (`Tally::data`). Files a
+pass leaves out aren't skipped: `metadata.skipped` tallies only the files the
+built-in couldn't count. Items an extension adds use an ID prefix of its own,
+never the built-in's (`language:`).
 
 ## Extending
 

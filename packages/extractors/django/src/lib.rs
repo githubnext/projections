@@ -47,7 +47,7 @@ mod swappable;
 
 pub use fields::Backend;
 pub use migrations::{App, Dependency, Migration};
-pub use passes::{PASS_ENTITIES, PASS_FILES, PASS_MIGRATIONS, PASS_STATE, Pass, Passes, defaults};
+pub use passes::{Databases, PASS_ENTITIES, PASS_FILES, PASS_MIGRATIONS, PASS_STATE, Pass, Passes, defaults};
 pub use python::{Call, Expr};
 pub use state::{Field, Item, Model, Op, Opaque, Operation, Operations, Origin, State};
 

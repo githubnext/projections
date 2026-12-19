@@ -1,0 +1,252 @@
+using System.Text;
+using System.Text.Json;
+
+namespace GitHubNext.Projections.Extractor.Tests;
+
+public sealed class PathsTests : IDisposable
+{
+    private readonly string root = Directory.CreateTempSubdirectory("projections-paths-").FullName;
+
+    public void Dispose() => Directory.Delete(root, recursive: true);
+
+    [Theory]
+    [InlineData("packages/app", "src/./index.ts", "packages/app/src/index.ts")]
+    [InlineData("packages/app", "../shared/x.ts", "packages/shared/x.ts")]
+    [InlineData("packages/app", "../..", "")]
+    [InlineData("", "a//b/", "a/b")]
+    public void AProjectsPathIsJoinedLexically(string project, string relative, string expected) =>
+        Assert.Equal(expected, RepositoryPaths.Join(project, relative));
+
+    [Theory]
+    [InlineData("packages/app", "../../../x")]
+    [InlineData("", "/etc/passwd")]
+    [InlineData("", "a\0b")]
+    public void APathNeverLeavesTheRepository(string project, string relative)
+    {
+        var refused = Assert.Throws<ExtractorInputException>(() => RepositoryPaths.Join(project, relative));
+        Assert.Equal($"Path must stay within the repository: {relative}", refused.Message);
+        Assert.Equal(relative, refused.Path);
+    }
+
+    [Theory]
+    [InlineData("src/index.ts", null)]
+    [InlineData("src/a:b.ts", "Windows doesn't allow ':' in file names")]
+    [InlineData("a\u001bb", "Windows doesn't allow '\\u{1b}' in file names")]
+    [InlineData("notes./a.txt", "Windows drops a trailing dot or space from file names")]
+    [InlineData("src/Aux.tar.gz", "Aux is a reserved device name on Windows")]
+    [InlineData("COM²", "COM² is a reserved device name on Windows")]
+    [InlineData("COM10", null)]
+    public void WindowsSaysWhyItCantCreateAName(string name, string? reason) =>
+        Assert.Equal(reason, RepositoryPaths.WindowsReason(name));
+
+    [Fact]
+    public void AProjectsFileIsReadFromTheRevision()
+    {
+        Write("packages/app/src/a.txt", "café\n");
+        Write("packages/shared/b.txt", "shared");
+        var request = Request("""{"project": "packages/app"}""");
+
+        Assert.Equal("café\n", request.ReadText("src/./a.txt"));
+        Assert.Equal("shared"u8.ToArray(), request.ReadBytes("../shared/b.txt"));
+        Assert.Equal(Path.Join(root, "packages", "app", "src"), request.ResolvePath("src"));
+    }
+
+    [Fact]
+    public void ANamedPipeIsNotReadAsAFile()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Opened without waiting for a writer, it is refused rather than read as empty.
+        using (var mkfifo = System.Diagnostics.Process.Start("mkfifo", Path.Join(root, "pipe")))
+        {
+            mkfifo.WaitForExit();
+        }
+
+        Assert.Throws<IOException>(() => RepositoryPaths.ReadFile(Path.Join(root, "pipe"), 100));
+        Assert.Throws<IOException>(() => Request("{}").ReadBytes("pipe"));
+    }
+
+    [Fact]
+    public void AFileIsReadWithinItsBound()
+    {
+        Write("big.txt", new string('x', 100));
+        var request = Request("{}");
+
+        Assert.Equal(100, request.ReadBytes("big.txt", maxBytes: 100).Length);
+        Assert.Throws<IOException>(() => request.ReadBytes("big.txt", maxBytes: 99));
+    }
+
+    [Fact]
+    public void TextThatIsNotUtf8IsRefused()
+    {
+        File.WriteAllBytes(Path.Join(root, "latin1.txt"), [0x63, 0x61, 0x66, 0xe9]);
+
+        var refused = Assert.Throws<IOException>(() => Request("{}").ReadText("latin1.txt"));
+        Assert.Equal("Cannot read UTF-8 extractor input latin1.txt", refused.Message);
+    }
+
+    [Fact]
+    public void ASymlinkIsNeverTraversed()
+    {
+        Write("real/a.txt", "a");
+        Symlink("link", "real");
+        var request = Request("{}");
+
+        var refused = Assert.Throws<ExtractorInputException>(() => request.ReadText("link/a.txt"));
+        Assert.Equal("Extractor input may not traverse symlinks: link/a.txt", refused.Message);
+        Assert.Throws<ExtractorInputException>(() => request.ReadText("link"));
+        Assert.Equal(Path.Join(root, "link"), RepositoryPaths.Resolve(root, "link", allowFinalSymlink: true));
+    }
+
+    [Fact]
+    public void AFileIsOpenedWithoutFollowingASymlinkSwappedInForIt()
+    {
+        Write("real.txt", "a");
+        Symlink("swapped.txt", "real.txt");
+
+        using (NoFollow.OpenRead(Path.Join(root, "real.txt")))
+        {
+        }
+
+        Assert.Throws<IOException>(() => NoFollow.OpenRead(Path.Join(root, "swapped.txt")));
+        // A directory opens on Unix and is refused as one; Windows refuses to open it at all.
+        Assert.Throws<IOException>(() => NoFollow.OpenRead(root));
+    }
+
+    [Fact]
+    public void AFileIsOpenedBeneathTheRootWithoutFollowingASymlinkedDirectory()
+    {
+        Write("real/nested/a.txt", "a");
+        Symlink("swapped", "real");
+
+        using (NoFollow.OpenBeneath(root, "real/nested/a.txt"))
+        {
+        }
+
+        // As if `swapped` had become a symlink after the path was checked: it is never followed.
+        Assert.Throws<IOException>(() => NoFollow.OpenBeneath(root, "swapped/nested/a.txt"));
+        Assert.Throws<IOException>(() => NoFollow.OpenBeneath(root, "real/nested"));
+    }
+
+    [Fact]
+    public void ACommitsTreeListsItsFilesNotItsSubmodules()
+    {
+        Write("a.txt", "a");
+        Git("init", "-q");
+        Git("add", "a.txt");
+        Git("update-index", "--add", "--cacheinfo", "160000,0123456789012345678901234567890123456789,vendor/lib");
+        var tree = Git("write-tree").Trim();
+        var git = JsonSerializer.Serialize(new { directory = Path.Join(root, ".git"), tree });
+
+        Assert.Equal(["a.txt"], Request($$"""{"git": {{git}}}""").Files());
+    }
+
+    [Fact]
+    public void ADanglingSymlinkIsASymlinkNotAMissingFile()
+    {
+        Symlink("gone", "nowhere");
+
+        var refused = Assert.Throws<ExtractorInputException>(() => RepositoryPaths.Resolve(root, "gone", allowMissing: true));
+        Assert.Equal("Extractor input may not traverse symlinks: gone", refused.Message);
+    }
+
+    [Fact]
+    public void AFileTheRunnerDidNotListIsNotTheRevisions()
+    {
+        Write("tracked.txt", "kept");
+        Write("ignored.txt", "not the revision's");
+        Write("dist/app.js", "built");
+        var listing = Path.Join(root, "..", Path.GetFileName(root) + ".files.json");
+        File.WriteAllText(listing, """["tracked.txt"]""");
+        try
+        {
+            var files = JsonSerializer.Serialize(new { file = listing });
+            var request = Request($$"""{"files": {{files}}, "buildOutputs": ["dist/app.js"]}""");
+
+            Assert.Equal("kept", request.ReadText("tracked.txt"));
+            Assert.Equal("built", request.ReadText("dist/app.js"));
+            var refused = Assert.Throws<ExtractorInputException>(() => request.ReadText("ignored.txt"));
+            Assert.Equal("ignored.txt is not a file of the examined revision (it doesn't exist, or Git ignores it)", refused.Message);
+        }
+        finally
+        {
+            File.Delete(listing);
+        }
+    }
+
+    [Fact]
+    public void AFileOutsideTheScopeIsRefused()
+    {
+        Write("src/a.txt", "a");
+        Write("srcx/b.txt", "b");
+        var request = Request("""{"scope": ["src"]}""");
+
+        Assert.Equal("a", request.ReadText("src/a.txt"));
+        var refused = Assert.Throws<ExtractorInputException>(() => request.ReadText("srcx/b.txt"));
+        Assert.StartsWith("The extractor read srcx/b.txt, outside its declared scope (src)", refused.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ARequestWithoutARootCantBeRead()
+    {
+        var request = JsonSerializer.Deserialize<Request>("""
+            {"protocolVersion": 0, "projection": {"id": "p", "definition": {"id": "p"}},
+             "repository": {"mode": "git-objects", "revision": {"kind": "commit", "ref": "HEAD", "commit": "0123", "dirty": false}},
+             "capabilities": {"trusted": false, "network": false}}
+            """)!;
+
+        var refused = Assert.Throws<InvalidOperationException>(() => request.ReadText("a.txt"));
+        Assert.Contains("no repository.root", refused.Message, StringComparison.Ordinal);
+    }
+
+    private void Write(string relative, string text)
+    {
+        var path = Path.Join(root, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+    }
+
+    /// <summary>What <c>git</c> with <paramref name="arguments"/> writes, run in <see cref="root" />.</summary>
+    private string Git(params string[] arguments)
+    {
+        var start = new System.Diagnostics.ProcessStartInfo("git") { WorkingDirectory = root, RedirectStandardOutput = true };
+        foreach (var argument in arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using var git = System.Diagnostics.Process.Start(start)!;
+        var output = git.StandardOutput.ReadToEnd();
+        git.WaitForExit();
+        Assert.Equal(0, git.ExitCode);
+        return output;
+    }
+
+    private void Symlink(string name, string target)
+    {
+        try
+        {
+            File.CreateSymbolicLink(Path.Join(root, name), target);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Assert.Skip($"This system doesn't let the tests create symlinks: {error.Message}");
+        }
+    }
+
+    /// <summary>A request for the revision in <see cref="root" />, its repository with <paramref name="repository" />'s fields.</summary>
+    private Request Request(string repository)
+    {
+        var fields = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(repository)!;
+        fields["mode"] = JsonSerializer.SerializeToElement("materialized");
+        fields["root"] = JsonSerializer.SerializeToElement(root);
+        fields["revision"] = JsonSerializer.SerializeToElement(new { kind = "commit", @ref = "HEAD", commit = "0123", dirty = false });
+        return JsonSerializer.Deserialize<Request>($$$"""
+            {"protocolVersion": 0, "projection": {"id": "p", "definition": {"id": "p"}},
+             "repository": {{{JsonSerializer.Serialize(fields)}}}, "capabilities": {"trusted": false, "network": false}}
+            """)!;
+    }
+}

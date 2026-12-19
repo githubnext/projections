@@ -42,7 +42,7 @@ mod term;
 
 pub use entities::local;
 pub use graph::{Graph, graph};
-pub use passes::{PASS_GRAPH, PASS_LOCKFILE, PASS_PROJECTS, Pass, Passes, defaults};
+pub use passes::{Databases, PASS_GRAPH, PASS_LOCKFILE, PASS_PROJECTS, Pass, Passes, defaults};
 pub use read::{Dependency, Locked, Manifest, dependency, lockfile as parse_lockfile, manifest as parse_manifest};
 pub use term::Term;
 

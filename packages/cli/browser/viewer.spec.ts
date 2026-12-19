@@ -231,10 +231,14 @@ test('errors are plain words, and the page names no files', async ({page}) => {
   await expect(page.locator('.pi-viewer-header')).toContainText('Broken map')
   await expect(page.getByText("The extractor didn't run. The agent has the details.").first()).toBeVisible({timeout: 30_000})
   expect(await pathsIn(page)).toEqual([])
-  // The agent gets the details the page leaves out.
+  // The agent gets how the extractor failed, and where what it wrote is: the run's log, not the page or the summary.
   await expect
     .poll(async () => (await state()).page?.summary?.failures?.[0], {timeout: 10_000})
-    .toMatchObject({ref: 'working-tree', message: expect.stringContaining('Cannot find module')})
+    .toMatchObject({
+      ref: 'working-tree',
+      message: expect.stringMatching(/^node exited with exit (?:status|code): 1\. It didn't report why: its stderr is in the run's log/u),
+    })
+  expect((await state()).page?.summary?.failures?.[0]).not.toMatchObject({message: expect.stringContaining('Cannot find module')})
   expect((await control('control/show', {projection: 'packages', choice: 'last-commit'})).status).toBe(200)
 })
 

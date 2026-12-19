@@ -2,7 +2,7 @@
 
 # Projections renderer source
 
-A renderer package's own `renderer.json`: the manifest its build writes, plus how to build it (its runtime, its view or entry, JSX and stylesheets), as data, so a build runs none of the package's code. The schema is published at its ID, `https://schemas.projections.githubnext.com/renderer-source/v0.json`; it is generated from TypeBox
+A renderer package's own `renderer.json`: the manifest's fields, and where its output is, already there (`output`) or built by a command the team's toolchain runs (`build`). The schema is published at its ID, `https://schemas.projections.githubnext.com/renderer-source/v0.json`; it is generated from TypeBox
 definitions into [`packages/schemas/schemas/renderer-source/v0.json`](../../../packages/schemas/schemas/renderer-source/v0.json).
 
 ## Document
@@ -18,26 +18,9 @@ definitions into [`packages/schemas/schemas/renderer-source/v0.json`](../../../p
 | `comparisonModes` | array of `"diff"` or `"side-by-side"` or `"animated"` or `"swipe"` |  | The comparison modes the bundle supports; absent means side by side, animated and swipe. At least 1 item. Items are unique. |
 | `accepts` | array of object |  | The extractions the bundle presents, by domain schema and optional vocabulary; absent means any. At least 1 item. At most 32 items. Items are unique. |
 | `nouns` | map of `false` or object |  | The renderer's words for the kinds it draws, keyed by kind or by collection and kind (`entities:index`): a singular and plural noun, or `false` for a kind it never draws. At most 256 properties. |
-| `runtime` | `"react"` or `"sdk"` or `"none"` | Yes | The shared runtime the host supplies: `react` (React and the kit's React half, on top of `sdk`), `sdk` (the framework-free renderer SDK and kit) or `none` (nothing; the build bundles everything it imports). |
-| `view` | string |  | A module exporting the renderer's React component as `View` (or its default export), which the build mounts with the kit; only with `runtime: "react"`. Give exactly one of `view` and `entry`. Pattern `^(?!/)(?![A-Za-z]:)(?!.*(?:^\|/)\.\.(?:/\|$))[^\\]+$`. At least 1 character. At most 512 characters. |
-| `entry` | string |  | The module that starts the renderer: it connects to the host itself, in any framework or none. Give exactly one of `view` and `entry`. Pattern `^(?!/)(?![A-Za-z]:)(?!.*(?:^\|/)\.\.(?:/\|$))[^\\]+$`. At least 1 character. At most 512 characters. |
-| `jsx` | object or object |  | How to compile JSX; absent, the build reads `jsx` and `jsxImportSource` from `tsconfig.json`. |
-| `styles` | array of string |  | Plain CSS stylesheets to include besides those its modules import. At least 1 item. At most 32 items. Items are unique. |
-| `capabilities` | object |  | The capabilities the generated entry declares for a `view`; an `entry` declares its own when it connects. |
-| `capabilities.changeHighlighting` | `"supported"` or `"none"` |  | Whether the view emphasizes changes; absent means `supported`. |
-| `capabilities.pace` | object |  |  |
-| `capabilities.pace.stepMs` | integer | Yes | At least 300. At most 5000. |
-| `capabilities.toggleableRelationships` | boolean |  |  |
-| `capabilities.drawsRelationships` | boolean |  |  |
-| `capabilities.ownTimeline` | boolean |  |  |
-| `capabilities.hover` | boolean |  |  |
-| `capabilities.anchors` | boolean |  |  |
-| `capabilities.scrollSync` | boolean |  |  |
-| `capabilities.filter` | boolean |  |  |
-| `capabilities.changesScope` | boolean |  |  |
-| `capabilities.context` | boolean |  |  |
-| `capabilities.annotations` | boolean |  |  |
-| `capabilities.annotationShapes` | boolean |  |  |
-| `capabilities.properties` | boolean |  |  |
+| `output` | string |  | Output that is already there: a built directory (committed, or written by the CI job's build), or a single HTML file, a raw HTML renderer. Pattern `^(?!/)(?![A-Za-z]:)(?!.*(?:^\|/)\.\.(?:/\|$))[^\\]+$`. At least 1 character. At most 512 characters. |
+| `build` | object |  | A command the team's own toolchain runs to build the renderer, and the directory it writes. |
+| `build.command` | array of string | Yes | The argv the CLI runs in the package's directory, never through a shell, such as `["npm", "run", "build:renderer"]`. At least 1 item. At most 256 items. |
+| `build.output` | string | Yes | The directory the command writes. Pattern `^(?!/)(?![A-Za-z]:)(?!.*(?:^\|/)\.\.(?:/\|$))[^\\]+$`. At least 1 character. At most 512 characters. |
 
 No other properties are allowed.

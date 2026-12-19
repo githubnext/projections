@@ -58,7 +58,7 @@ pub use reason::failure_reason;
 pub use results::Results;
 pub use reuse::Swept;
 pub use run::{comparison, run};
-pub use stops::{keep_row, warn_timed_out};
+pub use stops::{StopEarly, keep_row, warn_timed_out};
 pub use window::{Window, partial_note, shallow_note, shallow_window_note, since, spread, window_note};
 
 /// Changes swept by default.
@@ -161,10 +161,11 @@ pub struct Request<'a> {
     pub changes: Vec<Change>,
     pub cache: &'a Cache,
     pub concurrency: usize,
-    /// Skip a projection's remaining revisions once it keeps failing ([`stops`]): its extraction timed out on
-    /// [`CONSECUTIVE_TIMEOUTS`] consecutive ones, when its row is reported again, as `timedOut`, when the sweep ends; or
-    /// failed the same way on [`CONSECUTIVE_FAILURES`] consecutive ones, which the sweep's notes say.
-    pub stop_early: bool,
+    /// When to skip a projection's remaining revisions because it keeps failing ([`StopEarly`]): it failed the same way
+    /// on [`CONSECUTIVE_FAILURES`] consecutive ones, which the sweep's notes say; or, with
+    /// [`StopEarly::OnRepeatedFailuresOrTimeouts`], its extraction timed out on [`CONSECUTIVE_TIMEOUTS`] consecutive
+    /// ones, when its row is reported again, as `timedOut`, when the sweep ends.
+    pub stop_early: StopEarly,
     /// The latest sweep's kept results, to reuse the cells that still match instead of extracting them again.
     pub reuse: Option<&'a Results>,
     /// Each projection's own sample of `changes`; without one, a projection sweeps every change.

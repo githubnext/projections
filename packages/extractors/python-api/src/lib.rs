@@ -14,7 +14,7 @@ mod passes;
 pub mod requires;
 
 pub use layout::Package;
-pub use passes::{PASS_MODULES, PASS_PACKAGES, PASS_PARSE, Pass, Passes, defaults};
+pub use passes::{Apis, PASS_MODULES, PASS_PACKAGES, PASS_PARSE, Pass, Passes, defaults};
 
 use anyhow::{Context as _, Result, bail, ensure};
 use constants::*;

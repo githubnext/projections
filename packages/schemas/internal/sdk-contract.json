@@ -13,7 +13,7 @@
         "type": "object",
         "required": ["language", "title"],
         "properties": {
-          "language": {"enum": ["typescript", "python", "rust", "go"]},
+          "language": {"enum": ["typescript", "python", "rust", "go", "dotnet"]},
           "title": {"type": "string", "minLength": 1, "pattern": "\\S"}
         },
         "additionalProperties": false
@@ -85,7 +85,7 @@
               "concept": {"type": "string", "minLength": 1, "pattern": "\\S"},
               "cells": {
                 "type": "object",
-                "required": ["typescript", "python", "rust", "go"],
+                "required": ["typescript", "python", "rust", "go", "dotnet"],
                 "properties": {
                   "typescript": {
                     "anyOf": [
@@ -130,6 +130,17 @@
                         "additionalProperties": false
                       }
                     ]
+                  },
+                  "dotnet": {
+                    "anyOf": [
+                      {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+                      {
+                        "type": "object",
+                        "required": ["gap"],
+                        "properties": {"gap": {"type": "string", "minLength": 1, "pattern": "\\S"}},
+                        "additionalProperties": false
+                      }
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -153,7 +164,8 @@
                   "typescript": {"type": "string", "minLength": 1, "pattern": "\\S"},
                   "python": {"type": "string", "minLength": 1, "pattern": "\\S"},
                   "rust": {"type": "string", "minLength": 1, "pattern": "\\S"},
-                  "go": {"type": "string", "minLength": 1, "pattern": "\\S"}
+                  "go": {"type": "string", "minLength": 1, "pattern": "\\S"},
+                  "dotnet": {"type": "string", "minLength": 1, "pattern": "\\S"}
                 },
                 "additionalProperties": false
               }

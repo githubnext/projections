@@ -20,6 +20,7 @@ import {
   keepNotes,
   changeCounts,
   comparisonIndex,
+  failureText,
   htmlName,
   imageName,
   maxChangeText,
@@ -226,7 +227,7 @@ for (const id of ids) {
   if (saved.problem) console.log(annotation('warning', `Projection ${id}`, `Its saved document isn't JSON: ${saved.problem}`))
   const title = saved.document?.projection?.title ?? (head ?? base)?.title
   if (typeof title === 'string' && title) projection.title = title.slice(0, 200)
-  if (decision.status === 'failed') projection.message = String(head.diagnostics?.[0]?.message ?? '').slice(0, 500)
+  if (decision.status === 'failed') projection.message = failureText(head.diagnostics)
   let drawing = decision.draw === 'head' ? headDocument : undefined
   const sides = decision.status === 'compare' ? [documentFile('base', base), headDocument].map(file => savedDocument(file).document) : []
   // A custom comparator's projection the pull request redefines shows the head alone, as any redefined one does.

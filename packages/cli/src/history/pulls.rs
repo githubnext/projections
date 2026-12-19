@@ -21,10 +21,6 @@ const FIELDS: &str = "number,title,headRefName,baseRefName,headRefOid,isDraft,au
 /// Variables a fetch from the person's `origin` needs beyond GitHub's: an SSH agent for an SSH remote.
 const FETCH_VARIABLES: [&str; 2] = ["SSH_AUTH_SOCK", "GIT_SSH_COMMAND"];
 
-fn full_commit(value: &str) -> bool {
-    value.len() == 40 && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-}
-
 /// The pull requests `gh pr list --json` reports, each checked: its number, an immutable head commit and a base.
 pub fn parse(text: &str) -> Vec<Value> {
     let Ok(Value::Array(entries)) = serde_json::from_str::<Value>(text) else {
@@ -34,7 +30,9 @@ pub fn parse(text: &str) -> Vec<Value> {
         .iter()
         .filter_map(|item| {
             let number = item["number"].as_u64()?;
-            let head = item["headRefOid"].as_str().filter(|head| full_commit(head))?;
+            let head = item["headRefOid"]
+                .as_str()
+                .filter(|head| super::describe::sides::full_commit(head))?;
             let base = item["baseRefName"].as_str()?;
             Some(json!({
                 "number": number,
@@ -127,7 +125,7 @@ pub fn pair(runner: &Runner, request: &Value) -> Result<Value> {
         .context("number is a pull request's")?;
     let head = request["headRefOid"]
         .as_str()
-        .filter(|head| full_commit(head))
+        .filter(|head| super::describe::sides::full_commit(head))
         .context("headRefOid is a full commit")?;
     let base = request["baseRefName"].as_str().context("baseRefName names the base branch")?;
     ensure!(
@@ -182,6 +180,12 @@ mod tests {
         assert_eq!(pulls[0]["author"], "mona");
         assert_eq!(pulls[0]["isDraft"], true);
         assert!(parse("not json").is_empty());
+    }
+
+    #[test]
+    fn a_sha256_repositorys_head_is_an_immutable_commit() {
+        let text = json!([{"number": 1, "headRefOid": "b".repeat(64), "baseRefName": "main"}]).to_string();
+        assert_eq!(parse(&text).len(), 1);
     }
 
     #[test]

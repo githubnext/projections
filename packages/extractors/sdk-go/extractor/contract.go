@@ -116,6 +116,9 @@ const messageDiagnosticFieldNotPositive = "{label}'s {field} must be a whole num
 // messageFailNeedsSummary is said when a failure's summary is not a nonempty string.
 const messageFailNeedsSummary = "{function} needs a summary, a nonempty string, not {summary}"
 
+// messageNumberNotFinite is said when a value to write as JSON holds a number JSON cannot hold.
+const messageNumberNotFinite = "JSON numbers are finite, not {value}"
+
 // messageBasisPartCount is said when a basis has no parts, or too many.
 const messageBasisPartCount = "A basis has 1 to {maxBasisParts} parts, not {count}"
 

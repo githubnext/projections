@@ -1,10 +1,11 @@
 import {pageLines} from './page-text.ts'
 import {resolved, type TabFacts, type ShownSide} from './types.ts'
 import {shortCommitDigits} from '../constants.ts'
+import {isFullCommit} from '../commits.ts'
 
 /** A revision as the agent reads it: a commit's first 8 characters, else the ref. */
 export function shortRevision(ref: string): string {
-  return /^[0-9a-f]{40}$/u.test(ref) ? ref.slice(0, shortCommitDigits) : ref
+  return isFullCommit(ref) ? ref.slice(0, shortCommitDigits) : ref
 }
 
 /** A part as a definition names it: a built-in's ID, a command, a bundle or a comparator file. */

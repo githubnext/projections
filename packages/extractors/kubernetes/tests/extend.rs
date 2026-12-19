@@ -2,7 +2,8 @@
 //! of the built-in's default composition, through the public library alone, without changing the built-in. Its passes
 //! are the example the README's "Extending" section shows.
 
-use projections_extractor_kubernetes::{Manifest, PASS_ACCESS, Pass, Passes, Reference, defaults, extract, object_id};
+use projections_extractor_kubernetes::{Manifest, PASS_ACCESS, Pass, Passes, Reference, collect, defaults, extract, object_id};
+use projections_extractor_sdk::{Scratch, testing};
 use serde_json::{Map, Value};
 
 /// An owned workload that reads a Secret which a custom resource creates, and an object of a local tool.
@@ -115,4 +116,26 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
         error.contains("a pass before `services`") && error.contains("namespaces, networking, workloads, scaling, access"),
         "{error}"
     );
+
+    // Reading a rendered manifest that isn't YAML fails, but the composition's failure comes first.
+    let unreadable = [Manifest::rendered("rendered.yaml", "kind: [".to_owned())];
+    assert!(extract(&unreadable, None, defaults()).is_err());
+    let error = extract(&unreadable, None, defaults().before("services", [conventions()]))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("a pass before `services`"), "{error}");
+}
+
+#[test]
+fn a_composition_naming_a_pass_it_lacks_fails_before_a_manifest_is_read() {
+    // A rendered manifest that isn't UTF-8, which reading fails on.
+    let root = Scratch::temporary("kubernetes-compose").unwrap();
+    std::fs::write(root.0.join("rendered.yaml"), [0xff, 0xfe, b'\n']).unwrap();
+    let definition = serde_json::json!({"id": "k8s", "inputs": {"renderedManifestsPath": "rendered.yaml"}});
+    let cx = testing::context(&root.0, definition);
+    assert!(collect(&cx, defaults).is_err());
+    let error = collect(&cx, || defaults().before("services", [conventions()]))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("a pass before `services`"), "{error}");
 }

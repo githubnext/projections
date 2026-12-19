@@ -9,4 +9,6 @@ manifest: packages/extractors/sdk-go/go.mod
 driver:
   build: {argv: [go, build, -o, '{out}/conformance', ./internal/conformance], cwd: packages/extractors/sdk-go}
   run: {argv: ['{out}/conformance']}
-tiers: [core, generated-values, tokens]
+tiers: [core, generated-values, tokens, decomposition]
+# The decomposable built-ins check reads a library, an entry and a conformance test in this language with this.
+gate: tools/scripts/check-built-ins/languages/go.mjs

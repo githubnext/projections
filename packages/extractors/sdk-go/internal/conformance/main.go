@@ -23,10 +23,12 @@ func main() {
 		os.Exit(2)
 	}
 	families := map[string]func(json.RawMessage) (any, error){
-		"protocol":   protocol,
-		"round-trip": roundTrip,
-		"contract":   contract,
-		"tokens":     tokens,
+		"protocol":     protocol,
+		"round-trip":   roundTrip,
+		"composition":  composition,
+		"preservation": preservation,
+		"contract":     contract,
+		"tokens":       tokens,
 	}
 	// The answer: {"value"}, which may be a zero value, or {"error"}.
 	answer := map[string]any{}

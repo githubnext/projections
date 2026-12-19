@@ -576,6 +576,34 @@ fn rules_that_cant_be_read_are_reported_at_their_file_and_the_other_projections_
     }
 }
 
+#[test]
+fn an_extractor_s_explanation_is_in_the_log_and_never_in_the_json_or_sarif() {
+    let directory = repository(&[]);
+    let root = directory.path();
+    // The marker is assembled as the extractor runs, so only what it writes holds it.
+    fs::write(
+        root.join("extract.mjs"),
+        "const m = ['pj-canary', 'enforce'].join('-')\n\
+         process.stderr.write(`OrdersImport: no column ${m}\\nfrom https://user:${m}-secret@db.example.test/x\\n`)\n\
+         process.exit(1)\n",
+    )
+    .unwrap();
+    let (report, output) = enforce(root, &["--sarif", "enforce.sarif"]);
+    let sarif = fs::read_to_string(root.join("enforce.sarif")).unwrap();
+    let error = &report["projections"][0]["error"];
+    assert!(error["message"].as_str().unwrap().contains("in the run's log"), "{error}");
+    for shared in [report.to_string(), sarif] {
+        assert!(!shared.contains("pj-canary"), "{shared}");
+    }
+    // The run's log, which the JSON points to, says what the extractor said, its credentials removed.
+    let log = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        log.contains("projections: deps failed: ") && log.contains("OrdersImport: no column pj-canary-enforce"),
+        "{log}"
+    );
+    assert!(log.contains("from https://db.example.test/x") && !log.contains("secret"), "{log}");
+}
+
 #[cfg(unix)]
 #[test]
 fn a_parent_after_a_missing_directory_a_file_or_a_dangling_link_locates_nothing() {

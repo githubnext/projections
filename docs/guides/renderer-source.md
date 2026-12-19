@@ -1,15 +1,8 @@
-# Declare a renderer's build as data
+# Say where a renderer's output comes from
 
-Instead of passing options to `rendererConfig` in code, a renderer can declare
-its build as data in its own `renderer.json`, beside its `package.json`, and
-call `rendererConfig()` with no options:
-
-```ts
-// vite.config.ts
-import {defineConfig} from 'vite'
-import {rendererConfig} from '@githubnext/projections-sdk/vite'
-export default defineConfig(rendererConfig())
-```
+A renderer package's own `renderer.json`, beside its `package.json`, holds the
+manifest's fields and says where the renderer's output comes from: built by a
+command your own toolchain runs, or already there.
 
 ```json
 {
@@ -18,34 +11,66 @@ export default defineConfig(rendererConfig())
   "name": "outline",
   "title": "Outline",
   "handles": [],
-  "runtime": "sdk",
-  "entry": "src/main.tsx",
-  "jsx": {"importSource": "preact"},
-  "styles": ["src/outline.css"]
+  "build": {"command": ["npm", "run", "build"], "output": "dist"}
 }
 ```
 
-It holds the manifest's own fields (`name`, `title`, `handles` and optionally
+```json
+{
+  "format": "projections.renderer",
+  "version": 0,
+  "name": "release-notes",
+  "title": "Release notes",
+  "handles": [],
+  "output": "index.html"
+}
+```
+
+It takes the manifest's fields (`name`, `title`, `handles` and optionally
 `comparisonModes`, `accepts`, `nouns` and `nests`, the built-in renderers it
-runs nested) and how to build the renderer, none of which assumes React:
+runs nested) and exactly one of:
 
-- `runtime`: `react` for a renderer on the kit's React half, `sdk` for one on
-  the framework-free SDK and kit, with or without a framework of its own, or
-  `none`. Vite bundles everything either way; the field says what a host could
-  supply instead.
-- `view` (a React `View` the kit mounts, `runtime: "react"` only) or `entry` (a
-  module that connects to the host itself, in any framework or none), as in
-  `rendererConfig`.
-- `jsx`: `{"importSource": "<package>"}` for that package's automatic JSX
-  runtime (`react`, `preact`, …) or `{"factory": "h", "fragment": "Fragment"}`
-  for classic JSX. Absent, Vite reads `tsconfig.json`.
-- `styles`: plain CSS stylesheets to include besides those the modules import.
-- `capabilities`: for a `view`, the capabilities its generated entry declares
-  (`changeHighlighting`, `pace` and the flags).
+- `build: {command, output}`: an argv array run in the package's directory,
+  never through a shell, and the directory it writes. It's your toolchain,
+  whatever it is: `npm run build`, `pnpm --filter renderer build`,
+  `make renderer`. Running it runs your code, so it will need trust, as a custom
+  extractor does.
+- `output`: output that's already there, a directory built some other way or a
+  single HTML file for a renderer with nothing to build. Reading it runs
+  nothing.
 
-Paths are relative to the file and stay inside the package. The build writes
-`dist/renderer.json` without the build fields, so hosts read the same manifest
-as before. The file's schema is
+Paths are relative to the file and stay inside the package. The file's schema is
 [`renderer-source/v0.json`](../reference/schemas/renderer-source.md).
+
+## Building with Vite
+
+How the renderer builds stays in your build config, where your dev server reads
+it too. With Vite, `rendererConfig` reads the manifest's fields from
+`renderer.json`, so you name only the view or entry and the rest of the build:
+
+```ts
+// vite.config.ts
+import {defineConfig} from 'vite'
+import {rendererConfig} from '@githubnext/projections-sdk/vite'
+export default defineConfig(rendererConfig({view: 'src/view.tsx'}))
+```
+
+A renderer without React gives an `entry` of its own, and for JSX `jsx`:
+`{importSource: 'preact'}` for a package's automatic JSX runtime, or
+`{factory: 'h', fragment: 'Fragment'}` for classic JSX; absent, Vite reads
+`tsconfig.json`. `styles` adds plain stylesheets the modules don't import.
+
+The build writes to `build.output` (or a directory `output`), with a
+`renderer.json` that has the manifest's fields but not `output` or `build`, so
+hosts read the same manifest as before. Pass `{source: 'path/renderer.json'}`
+when the file isn't in the current directory.
+
+## What reads it today
+
+The SDK's Vite integration reads it now. Definitions still name a renderer's
+built output with `{"bundle": "<dir>/dist"}`; reading a package's
+`renderer.json` and running its `build` from the CLI comes next, as the
+[design](../design/renderers-from-source.md#getting-a-renderers-output)
+describes.
 
 Back to [Develop a renderer](develop-a-renderer.md).

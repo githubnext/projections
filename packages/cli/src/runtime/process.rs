@@ -22,7 +22,7 @@ pub(super) const GIT_TIMEOUT_MS: u64 = 30_000;
 
 /// How much of a process's stderr is kept in memory: its end, as a tool says
 /// why it failed last. The rest goes to the run's log, when it has one.
-const STDERR_TAIL: usize = 1024 * 1024;
+pub(super) const STDERR_TAIL: usize = 1024 * 1024;
 
 /// What a process may write: up to `stdout` bytes on stdout, counting on past
 /// that to `drain` bytes to say how much it wrote, and stderr of any length,
@@ -203,12 +203,12 @@ impl Runner {
         }
         if let Some(error) = failure {
             return Err(ProcessFailure {
-                program: argv[0].clone(),
                 message: format!("{error:#}"),
                 stdout: output,
                 stderr: diagnostic,
                 timed_out,
                 overflow,
+                runner_git: false,
             }
             .into());
         }
@@ -357,8 +357,11 @@ impl Runner {
         self.run_bytes(&argv, root, input, timeout_ms, &environment, maximum)
             .map(|(output, _)| output)
             .map_err(|mut error| {
-                if let Some(failure) = error.downcast_mut::<ProcessFailure>().filter(|failure| failure.timed_out) {
-                    failure.message = self.git_timeout(args, timeout_ms);
+                if let Some(failure) = error.downcast_mut::<ProcessFailure>() {
+                    failure.runner_git = true;
+                    if failure.timed_out {
+                        failure.message = self.git_timeout(args, timeout_ms);
+                    }
                 }
                 error
             })
@@ -395,7 +398,6 @@ pub fn which_in(program: &str, path: &std::ffi::OsStr) -> Option<PathBuf> {
 /// A process that failed: what went wrong, and what it wrote.
 #[derive(Debug)]
 pub struct ProcessFailure {
-    pub(super) program: String,
     pub(super) message: String,
     pub(super) stdout: Vec<u8>,
     pub(super) stderr: Vec<u8>,
@@ -404,6 +406,9 @@ pub struct ProcessFailure {
     /// When it wrote more to stdout than it may, how much it wrote, if no more
     /// than the runner counted.
     pub(super) overflow: Option<Option<u64>>,
+    /// Whether it was Git the runner ran itself ([`Runner::git`]), set where it does: never a process a definition
+    /// named, whatever its executable is called.
+    pub(super) runner_git: bool,
 }
 
 impl ProcessFailure {
@@ -411,18 +416,18 @@ impl ProcessFailure {
     #[cfg(test)]
     pub(crate) fn timeout(program: &str) -> Self {
         Self {
-            program: program.to_owned(),
             message: format!("{program} timed out"),
             stdout: Vec::new(),
             stderr: Vec::new(),
             timed_out: true,
             overflow: None,
+            runner_git: false,
         }
     }
-    /// Whether the process was Git, which the runner runs itself, rather
-    /// than an extractor or tool a definition named.
+    /// Whether the process was Git that the runner ran itself, rather than an extractor or tool a definition named:
+    /// known from where it ran, never from the executable's name, so an extractor called `git` is an extractor.
     pub fn is_git(&self) -> bool {
-        Path::new(&self.program).file_stem().is_some_and(|stem| stem == "git")
+        self.runner_git
     }
     /// What went wrong, for example `node exited with exit status: 1`.
     pub fn message(&self) -> &str {
@@ -442,47 +447,68 @@ impl ProcessFailure {
     /// extractor puts its error) and its end (where a tool says why it failed),
     /// each cut at a line.
     pub fn stderr_shown(&self, maximum: usize) -> String {
-        let stderr = self.stderr();
-        if stderr.len() <= maximum {
-            return stderr;
-        }
-        let half = maximum / 2;
-        let mut head = half;
-        while !stderr.is_char_boundary(head) {
-            head -= 1;
-        }
-        let head = stderr[..head].rfind('\n').map_or(&stderr[..head], |newline| &stderr[..=newline]);
-        let mut tail = stderr.len() - half;
-        while !stderr.is_char_boundary(tail) {
-            tail += 1;
-        }
-        let tail = &stderr[tail..];
-        let tail = tail
-            .split_once('\n')
-            .filter(|(_, rest)| !rest.is_empty())
-            .map_or(tail, |(_, rest)| rest);
-        format!("{head}[…]\n{tail}")
+        shown(self.stderr(), maximum)
     }
 
-    /// A process `program` that exited (or timed out) with `message`, having written `stderr`.
+    /// [`Self::stderr_shown`] without the credentials of the URLs in it, removed from all of it before it is cut, so a
+    /// cut can't keep a password without the `@host` that marks it as one.
+    pub fn stderr_without_credentials(&self, maximum: usize) -> String {
+        let stderr = self.stderr();
+        shown(
+            projections_extractor_sdk::redaction::without_credentials(&stderr).into_owned(),
+            maximum,
+        )
+    }
+
+    /// A process that exited (or timed out) with `message`, having written `stderr`, for tests.
     #[cfg(test)]
-    pub(crate) fn exited(program: &str, message: &str, stderr: &str, timed_out: bool) -> Self {
+    pub(crate) fn exited(message: &str, stderr: &str, timed_out: bool) -> Self {
         Self {
-            program: program.into(),
             message: message.into(),
             stdout: Vec::new(),
             stderr: stderr.as_bytes().to_vec(),
             timed_out,
             overflow: None,
+            runner_git: false,
         }
     }
+
+    /// This failure as Git's that the runner ran itself ([`Runner::git`]), for tests.
+    #[cfg(test)]
+    pub(crate) fn of_runner_git(self) -> Self {
+        Self { runner_git: true, ..self }
+    }
 }
+/// `stderr` in at most about `maximum` bytes ([`ProcessFailure::stderr_shown`]).
+fn shown(stderr: String, maximum: usize) -> String {
+    if stderr.len() <= maximum {
+        return stderr;
+    }
+    let half = maximum / 2;
+    let mut head = half;
+    while !stderr.is_char_boundary(head) {
+        head -= 1;
+    }
+    let head = stderr[..head].rfind('\n').map_or(&stderr[..head], |newline| &stderr[..=newline]);
+    let mut tail = stderr.len() - half;
+    while !stderr.is_char_boundary(tail) {
+        tail += 1;
+    }
+    let tail = &stderr[tail..];
+    let tail = tail
+        .split_once('\n')
+        .filter(|(_, rest)| !rest.is_empty())
+        .map_or(tail, |(_, rest)| rest);
+    format!("{head}[…]\n{tail}")
+}
+
 impl std::fmt::Display for ProcessFailure {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if String::from_utf8_lossy(&self.stderr).trim().is_empty() {
             return write!(formatter, "{}", self.message);
         }
-        write!(formatter, "{}: {}", self.message, self.stderr_shown(4096))
+        // Credentials are removed from all of it before it is cut, which could keep a password without its `@host`.
+        write!(formatter, "{}: {}", self.message, self.stderr_without_credentials(4096))
     }
 }
 impl std::error::Error for ProcessFailure {}

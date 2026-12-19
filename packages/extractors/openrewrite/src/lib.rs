@@ -44,7 +44,7 @@ pub use graph::{
     Detail, Graph, Options, build, dependencies, kept, module_of, package_of, project_source, simple_name, source_id, source_set,
     type_name, uses,
 };
-pub use passes::{PASS_DEPENDENCIES, PASS_TABLES, PASS_USES, Pass, Passes, defaults};
+pub use passes::{Databases, PASS_DEPENDENCIES, PASS_TABLES, PASS_USES, Pass, Passes, defaults};
 pub use runs::{newest_run, one_run_per_build, parent};
 pub use tables::{Read, Table, identify, read};
 

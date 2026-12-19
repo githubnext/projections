@@ -1,18 +1,10 @@
-// Where routes cross.
+// Where routes cross, counting the work on a meter (`CrossingMeter`): routing passes its run's, so its budgets read the
+// work it did. The kit exports these unmetered (`crossings-public.ts`).
 import type {Point} from '../edge-arrows.js'
 import {sampleSpline, type Spline} from '../splines.js'
-import {crossingWork} from './crossing-work.js'
+import type {CrossingMeter} from './crossing-work.js'
 import {contactCrossings, segmentMeeting, type Contact} from './segment-crossing.js'
-import {
-  boundsSlot,
-  boundsStride,
-  crossingBoundsMargin,
-  crossingChunk,
-  crossingGroup,
-  pixelTolerance,
-  sampleSpacing,
-  sharedEndRadius,
-} from '../constants.js'
+import {boundsSlot, boundsStride, crossingBoundsMargin, crossingChunk, crossingGroup, pixelTolerance, sampleSpacing} from '../constants.js'
 import {samePoint} from '../tolerance.js'
 
 /**
@@ -20,10 +12,10 @@ import {samePoint} from '../tolerance.js'
  * other to the other anywhere but within `ignore` of the given shared points
  * (a common source port, or the common target card they converge on). Routes
  * meeting at a point, or running together along a stretch, cross there once
- * if they leave on opposite sides from the ones they came from.
+ * if they leave on opposite sides from the ones they came from. The work is counted on `meter`.
  */
-export function routeCrossings(a: Spline, b: Spline, ignore: readonly Point[] = [], radius: number = sharedEndRadius.other): Point[] {
-  return polylineCrossings(samplesOf(a), samplesOf(b), ignore, radius)
+export function routeCrossings(a: Spline, b: Spline, ignore: readonly Point[], radius: number, meter: CrossingMeter): Point[] {
+  return polylineCrossings(samplesOf(a), samplesOf(b), ignore, radius, meter)
 }
 
 // Routes are compared many times while routing settles; their samples are kept while they live (routes are never mutated).
@@ -118,30 +110,39 @@ const apart = (a: Box, b: Box) => a[1] < b[0] || b[1] < a[0] || a[3] < b[2] || b
 export function polylineCrossings(
   pa: readonly Point[],
   pb: readonly Point[],
-  ignore: readonly Point[] = [],
-  radius: number = sharedEndRadius.other,
+  ignore: readonly Point[],
+  radius: number,
+  meter: CrossingMeter,
 ): Point[] {
-  return crossingsBetween(pa, pb, ignore, radius, false)
+  return crossingsBetween(pa, pb, ignore, radius, false, meter)
 }
 
 /** Whether two sampled routes cross anywhere (see `polylineCrossings`), stopping at the first crossing. */
 export function polylinesCross(
   pa: readonly Point[],
   pb: readonly Point[],
-  ignore: readonly Point[] = [],
-  radius: number = sharedEndRadius.other,
+  ignore: readonly Point[],
+  radius: number,
+  meter: CrossingMeter,
 ): boolean {
-  return crossingsBetween(pa, pb, ignore, radius, true).length > 0
+  return crossingsBetween(pa, pb, ignore, radius, true, meter).length > 0
 }
 
-function crossingsBetween(pa: readonly Point[], pb: readonly Point[], ignore: readonly Point[], radius: number, first: boolean): Point[] {
+function crossingsBetween(
+  pa: readonly Point[],
+  pb: readonly Point[],
+  ignore: readonly Point[],
+  radius: number,
+  first: boolean,
+  meter: CrossingMeter,
+): Point[] {
   const ca = chunksOf(pa),
     cb = chunksOf(pb)
   const result: Point[] = []
   const contacts: Contact[] = []
   // Routes whose bounds don't meet never cross.
   if (!ca.runs.length || !cb.runs.length || apart(ca.box, cb.box)) return result
-  crossingWork.walked += pa.length + pb.length
+  meter.walked += pa.length + pb.length
   // Routes from one point (a trunk) or into one point run together at first (or last): no crossing there.
   const together = (a: readonly Point[], b: readonly Point[], reversed: boolean) => {
     // Both walk the same course from the shared point, so the nearest of `b`'s samples only moves forward.
@@ -168,7 +169,7 @@ function crossingsBetween(pa: readonly Point[], pb: readonly Point[], ignore: re
   const [tailA, tailB] = same(pa.at(-1), pb.at(-1)) ? [together(pa, pb, true), together(pb, pa, true)] : [0, 0]
   const shared = (list: readonly Point[], index: number, head: number, tail: number) => index < head || index + 1 >= list.length - tail
   const near = (point: Point) => {
-    crossingWork.proximity++
+    meter.proximity++
     return ignore.some(at => Math.hypot(point.x - at.x, point.y - at.y) < radius)
   }
   // A group of `pa`'s runs is tested only against the groups of `pb` its bounds reach, a run only against their runs
@@ -204,7 +205,7 @@ function crossingsBetween(pa: readonly Point[], pb: readonly Point[], ignore: re
               continue
             }
             if (shared(pb, j, headB, tailB)) continue
-            crossingWork.compared++
+            meter.compared++
             const b1 = pb[j]!,
               b2 = pb[j + 1]!
             const met = segmentMeeting(pa, i, pb, j, contacts)
@@ -224,6 +225,6 @@ function crossingsBetween(pa: readonly Point[], pb: readonly Point[], ignore: re
 }
 
 /** Whether two routes cross (see `routeCrossings`). */
-export function routesCross(a: Spline, b: Spline, ignore: readonly Point[] = [], radius: number = sharedEndRadius.other): boolean {
-  return polylinesCross(samplesOf(a), samplesOf(b), ignore, radius)
+export function routesCross(a: Spline, b: Spline, ignore: readonly Point[], radius: number, meter: CrossingMeter): boolean {
+  return polylinesCross(samplesOf(a), samplesOf(b), ignore, radius, meter)
 }

@@ -23,7 +23,7 @@ pub use parse::{
     Callable, Case, ClassKind, ClassLike, Constant, Declaration, Declared, Doc, Function, Item, Member, Method, Modifiers,
     NamespaceConstant, Parameter, Property, Visibility,
 };
-pub use passes::{PASS_DECLARATIONS, PASS_MANIFEST, PASS_PARSE, Pass, Passes, defaults};
+pub use passes::{Apis, PASS_DECLARATIONS, PASS_MANIFEST, PASS_PARSE, Pass, Passes, defaults};
 
 use anyhow::{Context as _, Result, ensure};
 use constants::*;

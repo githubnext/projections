@@ -8,6 +8,8 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import * as contract from '../src/extractor/constants/contract.generated.ts'
+import {Flow, Passes} from '../src/decomposition.ts'
+import {compose} from '../src/decomposition-testing.ts'
 import {estimateTokens, tokenPieces} from '../src/extractor/tokens.ts'
 import {fail, readRequest, request, result, warn} from '../src/extractor.ts'
 
@@ -57,12 +59,43 @@ function protocol(testCase) {
   return error ? {error: error[1]} : {error: `the extractor exited with ${run.status}, stdout ${JSON.stringify(run.stdout)}: ${run.stderr}`}
 }
 
+/** A composition case: its passes, each recording its name in the flow's analysis (one named `fails` fails), composed. */
+async function composition(testCase) {
+  const pass = name => ({
+    name,
+    run: flow => {
+      if (name === 'fails') throw new Error('the pass `fails` ran')
+      flow.analysis.push(name)
+    },
+  })
+  let passes = new Passes(testCase.passes.map(pass))
+  for (const [operation, name, argument] of testCase.operations) {
+    if (operation === 'replace') passes = passes.replace(name, pass(argument))
+    else if (operation === 'without') passes = passes.without(name)
+    else passes = passes[operation](name, ...argument.map(pass))
+  }
+  if (!testCase.run) return {value: passes.passes.map(each => each.name)}
+  const flow = new Flow([], [])
+  await passes.run(flow)
+  return {value: flow.analysis}
+}
+
+/** A preservation case: the harness over the built-in's extraction and the extension's (`again` the second time). */
+async function preservation(testCase) {
+  let runs = 0
+  const extend = () => (++runs > 1 && testCase.again ? testCase.again : testCase.extended)
+  const {added} = await compose({builtIn: () => structuredClone(testCase.builtIn), extend: () => structuredClone(extend())})
+  return {value: {added}}
+}
+
 const families = {
   protocol,
   'round-trip': testCase =>
     testCase.message === 'request'
       ? {value: requestFrom(JSON.stringify(testCase.value)).toJSON()}
       : {value: structuredClone(testCase.value)},
+  composition,
+  preservation,
   contract: testCase => ({value: contract[screaming(testCase.name)] ?? null}),
   tokens: testCase => {
     const settings = {estimator: testCase.estimator, ...(testCase.family ? {family: testCase.family} : {})}
@@ -81,7 +114,7 @@ if (process.argv.includes('--extract')) {
   const {family, case: testCase} = JSON.parse(readFileSync(0, 'utf8'))
   let answer
   try {
-    answer = families[family] ? families[family](testCase) : {error: `this driver has no family ${family}`}
+    answer = families[family] ? await families[family](testCase) : {error: `this driver has no family ${family}`}
   } catch (error) {
     answer = {error: error.message}
   }

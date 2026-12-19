@@ -70,9 +70,10 @@ with is public:
 | `graph` (`PASS_GRAPH`)       | Draws each AppHost as a boundary around its resources and relationships; a revision without one is absent                                                                                                     |
 
 `Passes` puts a pass of a team's own `before` or `after` a named one, `replace`s
-one or runs `without` one; a composition naming a pass it lacks fails, listing
-the passes it has. `extract(cx, passes)` runs a composition and writes the
-extraction, `main(passes)` runs it as an extractor process.
+one or runs `without` one; a composition naming a pass it lacks, or with two
+passes of one name, fails, listing the passes it has. `extract(cx, passes)` runs
+a composition and writes the extraction, `main(passes)` runs it as an extractor
+process.
 
 ## Extending
 

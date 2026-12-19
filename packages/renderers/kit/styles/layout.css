@@ -86,7 +86,7 @@
  * ring where it reaches the outer group's edge.
  */
 .pk .pk-group > .pk-group {
-  z-index: -1;
+  z-index: var(--pk-layer-under-frame);
 }
 /*
  * What a group holds that has an edge of its own, cards and groups, straight in its body or stacked there (`Stack`),

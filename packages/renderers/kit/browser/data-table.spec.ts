@@ -1004,6 +1004,69 @@ test("a tinted first column keeps the frame's left edge, as an untinted one draw
   }
 })
 
+// A tinted column at the frame's right edge draws that edge over its tint. Where the status is in the heading cell, the
+// rows draw no right line of their own (their last cell draws the frame's edge), so the column takes no room past them:
+// none to scroll, and the edge painted beside every row, as an untinted last column paints it. In a group, the heading
+// meets the group's band, so neither end of it is rounded.
+test("a tinted last column keeps the frame's right edge where the status is in the heading cell, and a group's heading meets its band square", async ({
+  page: target,
+}) => {
+  await target.setContent(await tablePage())
+  const rightEdge = async (mode: TableMode) => {
+    await target.evaluate(shown => globalThis.showTable(shown), mode)
+    await target.evaluate(() => document.fonts.ready)
+    const {scroll, points} = await target.evaluate(() => {
+      const box = document.querySelector('.pk-table-scroll')
+      if (!box) throw new Error('No table')
+      const right = box.getBoundingClientRect().right
+      const rows = [...document.querySelectorAll('.pk-table > .pk-table-row:not(.pk-table-head)')]
+      return {
+        scroll: box.scrollWidth - box.clientWidth,
+        points: rows.map(row => {
+          const {top, height} = row.getBoundingClientRect()
+          return {x: right - 0.5, y: top + height / 2, id: row.getAttribute('data-entity-id') ?? 'fold'}
+        }),
+      }
+    })
+    const png = (await target.screenshot({fullPage: true, scale: 'css'})).toString('base64')
+    const pixels = await target.evaluate(
+      async shot => {
+        const bytes = Uint8Array.from(atob(shot.png), character => character.charCodeAt(0))
+        const bitmap = await createImageBitmap(new Blob([bytes], {type: 'image/png'}))
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+        const context = canvas.getContext('2d')
+        if (!context) throw new Error('No canvas')
+        context.drawImage(bitmap, 0, 0)
+        return shot.points.map(({x, y}) => Array.from(context.getImageData(Math.floor(x), Math.floor(y), 1, 1).data.slice(0, 3)).join(','))
+      },
+      {png, points},
+    )
+    return {scroll, edges: points.map(({id}, index) => `${id}: ${pixels[index]}`)}
+  }
+  for (const frozen of [false, true]) {
+    const base = {diff: true, progress: 1, emphasis: 1, headingStatus: true, frozen}
+    const plain = await rightEdge(base)
+    const tinted = await rightEdge({...base, tintLast: true})
+    expect(tinted.scroll, `frozen ${frozen}: the table scrolls past its frame`).toBe(0)
+    expect(tinted.edges, `frozen ${frozen}`).toEqual(plain.edges)
+    // In a group, the heading meets the group's header band square at both ends, tinted or not.
+    for (const [tint, mode] of [
+      ['untinted', base],
+      ['tinted', {...base, tintLast: true}],
+    ] as const) {
+      await target.evaluate(shown => globalThis.showTable(shown), mode)
+      const corners = await target.locator('.pk-table-head > .pk-table-cell').evaluateAll(cells =>
+        [cells.at(0), cells.at(-1)].map(cell => {
+          if (!cell) return ''
+          const style = getComputedStyle(cell)
+          return `${style.borderTopLeftRadius} ${style.borderTopRightRadius}`
+        }),
+      )
+      expect(corners, `frozen ${frozen}, ${tint}`).toEqual(['0px 0px', '0px 0px'])
+    }
+  }
+})
+
 test("where lines cross, the one that stands out more is drawn on top: a column's lines over the rules between rows, the heading's rule, the frame's edge and a change's hue over them", async ({
   page: target,
 }) => {

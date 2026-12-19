@@ -28,8 +28,16 @@ fn git(root: &Path, args: &[&str]) -> String {
 }
 
 fn fixture() -> tempfile::TempDir {
+    fixture_in("sha1")
+}
+
+/// The fixture in a repository of Git's `format` object format (`sha1` or `sha256`).
+fn fixture_in(format: &str) -> tempfile::TempDir {
     let root = tempfile::tempdir().unwrap();
-    git(root.path(), &["init", "--template=", "--quiet"]);
+    git(
+        root.path(),
+        &["init", "--template=", "--quiet", &format!("--object-format={format}")],
+    );
     git(root.path(), &["config", "user.name", "Native fixture"]);
     git(root.path(), &["config", "user.email", "native@example.invalid"]);
     fs::write(root.path().join("file.txt"), "first").unwrap();
@@ -665,7 +673,19 @@ fn artifacts_reject_duplicate_keys_and_no_overwrite_outputs() {
 #[test]
 #[cfg_attr(windows, ignore = "Uses /bin/sh gh and git stand-ins")]
 fn native_pr_acquires_actual_immutable_git_objects_and_never_grants_trust() {
-    let root = fixture();
+    acquires_pull_request("sha1");
+}
+
+#[test]
+#[cfg_attr(windows, ignore = "Uses /bin/sh gh and git stand-ins")]
+fn native_pr_acquires_a_sha256_repository_s_commits() {
+    acquires_pull_request("sha256");
+}
+
+/// `projections pr` on a repository of Git's `format` object format: it fetches the pull request's actual commits
+/// into its cache and compares them, running nothing it wasn't trusted to.
+fn acquires_pull_request(format: &str) {
+    let root = fixture_in(format);
     let marker = root.path().join("must-not-execute");
     fs::create_dir_all(root.path().join(".projections")).unwrap();
     fs::write(

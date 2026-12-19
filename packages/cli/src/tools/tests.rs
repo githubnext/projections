@@ -426,6 +426,13 @@ fn omitted_projections_and_revisions_come_from_the_viewer_and_say_so() {
     assert!(note.unwrap().contains("uses the renderer graph"));
     assert!(with_view_defaults("compare", json!({}), None).is_err());
     assert_eq!(with_view_defaults("check", json!({}), None).unwrap(), (json!({}), None));
+    // A SHA-256 repository's commits are shortened as SHA-1's are.
+    let sha256 = ViewDefaults {
+        pair: Some((Some("b".repeat(64)), "working-tree".into())),
+        ..shown()
+    };
+    let (_, note) = with_view_defaults("compare", json!({}), Some(&sha256)).unwrap();
+    assert!(note.unwrap().contains("bbbbbbbb → working-tree, the ones the viewer shows"));
 }
 
 #[test]

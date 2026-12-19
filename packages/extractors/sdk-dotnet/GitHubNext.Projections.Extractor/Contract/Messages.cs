@@ -86,6 +86,30 @@ internal static partial class Messages
     /// <summary>Said when a failure's summary is not a nonempty string.</summary>
     internal const string FailNeedsSummary = "{function} needs a summary, a nonempty string, not {summary}";
 
+    /// <summary>Said when a composition puts a pass before, after or in place of one it doesn't have, or removes one it doesn't have.</summary>
+    internal const string PassMissing = "the composition was to run a pass {place} `{name}`, which it doesn't have; its passes are {passes}";
+
+    /// <summary>Said when a composition has two passes with one name.</summary>
+    internal const string PassDuplicate = "the composition has two passes named `{name}`; its passes are {passes}";
+
+    /// <summary>Said when an extension's extraction lacks an item the built-in's has.</summary>
+    internal const string ExtensionLostItem = "The extension lost built-in item {id}";
+
+    /// <summary>Said when an extension's extraction has an item of the built-in's, changed.</summary>
+    internal const string ExtensionChangedItem = "The extension changed built-in item {id}";
+
+    /// <summary>Said when an extension's extraction has another schema than the built-in's.</summary>
+    internal const string ExtensionChangedSchema = "The extension changed the built-in schema";
+
+    /// <summary>Said when an extension draws another extraction when run again on the same input.</summary>
+    internal const string ExtensionNotDeterministic = "The extension is not deterministic";
+
+    /// <summary>Said when an extraction the harness reads claims an ID it has as a previous ID, or entities and relationships claim one previous ID.</summary>
+    internal const string ExtensionAmbiguousPreviousId = "Ambiguous previous ID {id}";
+
+    /// <summary>Said when a value to write as JSON holds a number JSON cannot hold.</summary>
+    internal const string NumberNotFinite = "JSON numbers are finite, not {value}";
+
     /// <summary>Said when a basis has no parts, or too many.</summary>
     internal const string BasisPartCount = "A basis has 1 to {maxBasisParts} parts, not {count}";
 

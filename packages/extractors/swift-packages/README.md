@@ -71,10 +71,11 @@ draws them. `defaults()` is, in order:
 | `limitations` | Names the version-specific manifests a static read left out.                                                     |
 
 Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Change the manifests the graph draws before `graph`; draw what your conventions
-mean after it. A revision without the package has no packages, the passes after
-`packages` draw nothing, and its extraction is absent.
+composition that names a pass it doesn't have, or has two passes with one name,
+fails, naming the passes it has. Change the manifests the graph draws before
+`graph`; draw what your conventions mean after it. A revision without the
+package has no packages, the passes after `packages` draw nothing, and its
+extraction is absent.
 
 ## Extending
 

@@ -1,5 +1,5 @@
 use super::*;
-use crate::constants::{FAILURE_MARKER, RELEASE};
+use crate::constants::{FAILURE_MARKER, HELPER_FAILED, RELEASE};
 use crate::helper::SOURCES;
 use projections_extractor_sdk::{Output, testing};
 use serde_json::{Value, json};
@@ -493,7 +493,7 @@ fn a_failed_helpers_diagnosis_is_the_extractors_own_error() {
          2026-12-08T10:00:00.100Z INFO 1 --- [ionShutdownHook] o.s.b.SpringApplicationShutdownHook : closed\n",
         FAILURE_MARKER
     );
-    assert_eq!(failed_helper(&stderr), diagnosis);
+    assert_eq!(failed_helper(&stderr), format!("{HELPER_FAILED}. First: {diagnosis}"));
     // A helper that failed before it could diagnose anything (its JVM didn't start it) is reported as the tool's failure.
     let error = failed_helper("Error: Could not find or load main class projections.spring.Extractor\n");
     assert!(

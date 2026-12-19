@@ -56,7 +56,7 @@ pub use apply::{Rules, apply, ignorable, is_data};
 pub use dialect::{Detection, Dialect};
 pub use files::{BOOKKEEPING, Kind, SqlFile, bookkeeping};
 pub use layout::{Layout, Migration, Ordered};
-pub use passes::{PASS_APPLY, PASS_DIALECT, PASS_FILES, PASS_TABLES, Pass, Passes, defaults};
+pub use passes::{Databases, PASS_APPLY, PASS_DIALECT, PASS_FILES, PASS_TABLES, Pass, Passes, defaults};
 pub use schema::{Column, Constraint, Default, ForeignKey, Generated, Identity, Named, Origin, Schema, Skipped, Table};
 pub use script::{Comment, Script, Statement};
 pub use sqlparser;
@@ -346,6 +346,7 @@ pub fn read(files: &[(String, String)], dialect: Dialect, rules: &Rules) -> Sche
 
 /// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
 pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
+    passes.check()?;
     let mut database = Database::new(cx);
     for pass in &passes.0 {
         pass.run(&mut database)?;

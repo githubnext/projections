@@ -76,11 +76,11 @@ replaces it).
 | `metadata`      | `PASS_METADATA`      | Writes Spring's versions, the main class, `include`, the application's packages and the limitations. |
 
 `defaults()` is the built-in. `Passes` has `before`, `after`, `replace` and
-`without`; naming a pass the composition lacks fails when it runs, naming the
-passes it has. The drawing utilities the default passes use are public too:
-`service`, `registration`, `implementation`, `binds`, `implements` and
-`depends_on` build a bean's items, and `container.origin(bean)` says whether it
-is the application's.
+`without`; naming a pass the composition lacks, or two passes with one name,
+fails when it runs, naming the passes it has. The drawing utilities the default
+passes use are public too: `service`, `registration`, `implementation`, `binds`,
+`implements` and `depends_on` build a bean's items, and `container.origin(bean)`
+says whether it is the application's.
 
 The built-in's items are `service:<bean name>`,
 `service:<bean name>:registration` and `implementation:<bean name>`

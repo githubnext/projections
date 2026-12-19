@@ -131,3 +131,10 @@ export function goModule(repo, directory) {
     if (!at) return undefined
   }
 }
+
+/** The Go import path of a library package directory, or undefined outside a module. */
+export function goImportPath(repo, directory) {
+  const module = goModule(repo, directory)
+  if (!module?.path) return undefined
+  return directory === module.directory ? module.path : `${module.path}/${directory.slice(module.directory.length + 1)}`
+}

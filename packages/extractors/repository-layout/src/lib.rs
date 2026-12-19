@@ -25,7 +25,7 @@
 
 mod passes;
 
-pub use passes::{PASS_FILES, PASS_LINES, PASS_OPTIONS, PASS_TREE, Pass, Passes, defaults};
+pub use passes::{Layouts, PASS_FILES, PASS_LINES, PASS_OPTIONS, PASS_TREE, Pass, Passes, defaults};
 
 use anyhow::{Result, bail, ensure};
 use projections_extractor_sdk::{Context, basename, extraction, globs, parent, relative_path};

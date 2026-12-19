@@ -3,8 +3,13 @@
 //! [`serve`] in a process of its own with the request on stdin, so its extraction, failure report and exit are the entry
 //! point's.
 
-use anyhow::{Context as _, Result, bail};
-use projections_extractor_sdk::{Context, Diagnostic, contract, fail, schema, serve};
+use anyhow::{Context as _, Result, bail, ensure};
+use projections_extractor_sdk::passes::{self, Plain};
+
+/// A composition case's state: the names of the passes that ran.
+type Pass = passes::Pass<Plain<Vec<String>>>;
+type Passes = passes::Passes<Plain<Vec<String>>>;
+use projections_extractor_sdk::{Context, Diagnostic, contract, fail, schema, serve, testing};
 use serde_json::{Map, Value, json};
 use std::io::{Read, Write};
 use std::process::{Command, ExitCode, Stdio};
@@ -35,6 +40,8 @@ fn answer(input: &str) -> Result<Value> {
     match given["family"].as_str().unwrap_or_default() {
         "protocol" => protocol(case),
         "round-trip" => round_trip(case),
+        "composition" => composition(case),
+        "preservation" => preservation(case),
         "contract" => contract_value(case["name"].as_str().unwrap_or_default()),
         "tokens" => tokens(case),
         family => bail!("this driver has no family {family}"),
@@ -63,8 +70,17 @@ fn protocol(case: &Value) -> Result<Value> {
         return Ok(serde_json::from_str(&stdout)?);
     }
     let stderr = String::from_utf8_lossy(&output.stderr);
-    // An error is its message only from an extractor that failed and wrote nothing: one that also wrote, or exited 0,
-    // broke the protocol, and the case says so.
+    // An error the SDK met is a failure report with status 1: its summary is the error's message.
+    if output.status.code() == Some(1) {
+        if let Some(summary) = serde_json::from_str::<Value>(&stdout)
+            .ok()
+            .and_then(|report| report["failure"]["summary"].as_str().map(str::to_owned))
+        {
+            bail!("{summary}");
+        }
+    }
+    // Otherwise an error is its message only from an extractor that failed and wrote nothing: one that also wrote, or
+    // exited 0, broke the protocol, and the case says so.
     if output.status.success() || !stdout.is_empty() {
         bail!("the extractor exited with {}, stdout {stdout:?}: {stderr}", output.status);
     }
@@ -180,6 +196,54 @@ fn round_trip(case: &Value) -> Result<Value> {
         Some("request") => serde_json::to_value(serde_json::from_value::<schema::Request>(case["value"].clone())?)?,
         _ => serde_json::to_value(serde_json::from_value::<schema::Extraction>(case["value"].clone())?)?,
     })
+}
+
+/// A composition case: its passes composed as the case says, then checked, or run (each pass records its name, and
+/// one named `fails` fails), with the names in order.
+fn composition(case: &Value) -> Result<Value> {
+    let pass = |name: &str| -> Pass {
+        let named = name.to_owned();
+        Pass::new(name, move |ran: &mut Vec<String>| {
+            ensure!(named != "fails", "the pass `fails` ran");
+            ran.push(named.clone());
+            Ok(())
+        })
+    };
+    let names = |value: &Value| -> Vec<String> { serde_json::from_value(value.clone()).unwrap_or_default() };
+    let mut passes = Passes::from(names(&case["passes"]).iter().map(|name| pass(name)).collect::<Vec<_>>());
+    for operation in case["operations"].as_array().into_iter().flatten() {
+        let name = operation[1].as_str().unwrap_or_default();
+        passes = match operation[0].as_str().unwrap_or_default() {
+            "before" => passes.before(name, names(&operation[2]).iter().map(|name| pass(name))),
+            "after" => passes.after(name, names(&operation[2]).iter().map(|name| pass(name))),
+            "replace" => passes.replace(name, pass(operation[2].as_str().unwrap_or_default())),
+            "without" => passes.without(name),
+            other => bail!("no operation {other}"),
+        };
+    }
+    if case["run"].as_bool().unwrap_or_default() {
+        let mut ran = Vec::new();
+        passes.run(&mut ran)?;
+        return Ok(Value::from(ran));
+    }
+    passes.check()?;
+    Ok(Value::from(passes.names()))
+}
+
+/// A preservation case: the harness over the built-in's extraction and the extension's (`again` the second time).
+fn preservation(case: &Value) -> Result<Value> {
+    let mut runs = 0;
+    let composition = testing::compose(
+        || Ok(case["builtIn"].clone()),
+        || {
+            runs += 1;
+            Ok(match case.get("again") {
+                Some(again) if runs > 1 => again.clone(),
+                _ => case["extended"].clone(),
+            })
+        },
+    )?;
+    Ok(json!({"added": composition.added}))
 }
 
 /// A contract constant by its name in the contract: the value this SDK uses.

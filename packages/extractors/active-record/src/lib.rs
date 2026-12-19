@@ -46,7 +46,7 @@ mod read;
 mod sql;
 
 pub use build::{Source, extraction, shown_type};
-pub use passes::{PASS_ENTITIES, PASS_FILES, PASS_SCHEMAS, Pass, Passes, defaults};
+pub use passes::{Databases, PASS_ENTITIES, PASS_FILES, PASS_SCHEMAS, Pass, Passes, defaults};
 pub use projections_extractor_ruby_support::inflect::Inflections;
 pub use projections_extractor_ruby_support::{Arg, Block, Call, Expr, Kind, Stmt, parse};
 pub use read::{

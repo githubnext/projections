@@ -26,10 +26,15 @@ export function macosShard({grepInvert}: Execution, build: MacosBuild): number {
   return grepInvert ? prices.narrowed : prices.full
 }
 
-/** The macOS shards' one build (browser-macos-build), when the workflow shares one: one more runner whenever any runs. */
-export function macosBuild(checks: readonly Execution[], build: MacosBuild): {runners: number; minutes: number} {
+/**
+ * The macOS shards' one build (browser-macos-build), when the workflow shares one and any shard runs: an execution of
+ * its own, so a replay compares it as it does any check, and its minutes.
+ */
+export function macosBuild(checks: readonly Execution[], build: MacosBuild): {checks: Execution[]; minutes: number} {
   const shared = build === 'shared' && checks.some(check => check.job === 'browser-macos')
-  return shared ? {runners: 1, minutes: ciPrices.macos.build} : {runners: 0, minutes: 0}
+  return shared
+    ? {checks: [{check: 'browser-macos-build', job: 'browser-macos-build'}], minutes: ciPrices.macos.build}
+    : {checks: [], minutes: 0}
 }
 
 /** How the workflow under `root` (.github/workflows/ci.yml) builds for its macOS shards: shared when it has the job that does. */

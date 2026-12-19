@@ -55,9 +55,10 @@ export function price(checks: readonly Execution[], build: MacosBuild = 'shared'
     if (check.job === 'browser-macos' || check.with?.os?.startsWith('macos')) priced.macos += minutes ?? 0
   }
   const shared = macosBuild(checks, build)
-  priced.runners += shared.runners
+  priced.runners += shared.checks.length
   priced.minutes += shared.minutes
   priced.macos += shared.minutes
+  priced.checks = [...priced.checks, ...shared.checks.map(canonical)].toSorted()
   return priced
 }
 

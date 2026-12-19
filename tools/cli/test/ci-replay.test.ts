@@ -96,6 +96,11 @@ test('browser (rest) is priced by the suites it runs; sharded workflow jobs by t
   assert.deepEqual([shared.runners, shared.macos], [3, 2 * PRICES.macos.full + PRICES.macos.build])
   const perShard = price(shards, 'per shard')
   assert.deepEqual([perShard.runners, perShard.macos], [2, 2 * PRICES.macos.perShard.full])
+  // The build is a check of its own, so a replay across the change sees it.
+  assert.deepEqual(
+    shared.checks.filter(check => !perShard.checks.includes(check)),
+    [JSON.stringify({check: 'browser-macos-build', job: 'browser-macos-build'})],
+  )
   // A project in one job has no shard in its name, and runs all of the project's tests.
   const whole = price([
     {check: 'browser (packages/renderers/harness, chromium-desktop)', job: 'browser', project: 'chromium-desktop', shard: ''},

@@ -9,7 +9,8 @@
 //!
 //! The packages are the working tree's own, not copies. No step the runner manages (a prepare step, an install, a
 //! workspace's checkout, copying build outputs) runs while they're lent: nothing is lent where the copy already has a
-//! `node_modules` (one a commit's own install put there, which wins), only inside the copy's own directories and only
+//! `node_modules` (one a commit's own install put there, which wins; a leased workspace keeps another run's only when
+//! it was installed from the same lockfile, [`retained`]), only inside the copy's own directories and only
 //! from a `node_modules` inside the repository; and a leased workspace, which keeps ignored files between runs and
 //! may later install a commit's own packages, never keeps one. The directories lent are recorded, removed when the run
 //! ends ([`Lent`]'s drop) only once established as the ones lending made and reached through real directories, never
@@ -198,7 +199,7 @@ pub(super) fn installed(repository: &Path, files: &[String]) -> Result<Vec<(Stri
                 && target.starts_with(&canonical)
                 && target.is_dir()
             {
-                found.push((modules.to_string_lossy().replace('\\', "/"), target));
+                found.push((slashed(&modules), target));
             }
         }
     }
@@ -285,6 +286,16 @@ pub(super) fn workspace_source(repository: &Path, from: &Path) -> Option<String>
     relative_to(repository, &resolved).filter(|path| !path.split('/').any(|part| part == "node_modules"))
 }
 
+/// `relative` with `/` between its components. Joined component by component: on Unix a backslash is part of a name,
+/// not a separator.
+fn slashed(relative: &Path) -> String {
+    relative
+        .components()
+        .map(|component| component.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
 /// Whether `relative` is a plain relative path: only named components.
 fn plain(relative: &Path) -> bool {
     relative.components().all(|component| matches!(component, Component::Normal(_)))
@@ -325,9 +336,11 @@ fn link_entry(target: &Path, link: &Path) -> std::io::Result<()> {
 mod cleanup;
 mod lockfile;
 mod predict;
+pub(super) mod retained;
 
 use cleanup::Made;
 pub(crate) use cleanup::reclaim;
+pub(crate) use retained::forget as forget_installs;
 
 #[cfg(all(test, unix))]
 mod tests;

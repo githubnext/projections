@@ -181,3 +181,170 @@ fn a_workspace_packages_executables_count_as_linked_source() {
     assert_eq!(lent.linked_source(|_| false), ["tool → packages/tool"]);
     assert!(lent.linked_source(|path| path == "packages/tool").is_empty());
 }
+
+/// A leased workspace keeps an install of its own only when the lockfile it was installed from is the one the run
+/// uses, and only the `node_modules` in the install's own directory; any other where the run's imports resolve,
+/// recorded or not, is removed without following a link, its record first and everything prepared there made due
+/// again, and one the revision tracks is left alone.
+#[test]
+fn a_workspace_keeps_only_an_install_from_the_runs_lockfile() {
+    let copy = tempfile::tempdir().unwrap();
+    let slot = tempfile::tempdir().unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let records = crate::environment::Records::new(slot.path().to_path_buf());
+    let prepared = slot.path().join("prepare.json");
+    fs::write(&prepared, r#"{"steps": {"node-install": {"status": "succeeded", "key": "old"}}}"#).unwrap();
+    let install = |directory: &str, blob: &str| retained::Install {
+        directory: directory.to_owned(),
+        lockfile: format!("{directory}/yarn.lock").trim_start_matches('/').to_owned(),
+        blob: blob.to_owned(),
+    };
+    let same = |_: &str, blob: &str| blob == "same";
+    retained::installed(Some(&records), &[install("apps/web", "same"), install("apps/api", "old")]).unwrap();
+    // One no record explains, the run's own in apps/web, and another commit's in apps/api.
+    for modules in ["node_modules", "apps/web/node_modules", "apps/api/node_modules"] {
+        fs::create_dir_all(copy.path().join(modules).join("left-pad")).unwrap();
+    }
+    fs::create_dir_all(elsewhere.path().join("keep")).unwrap();
+    fs::create_dir_all(copy.path().join("tools")).unwrap();
+    symlink(elsewhere.path(), copy.path().join("tools/node_modules")).unwrap();
+    // The revision tracks vendor/node_modules/x.js; an earlier run left a package beside it.
+    fs::create_dir_all(copy.path().join("vendor/node_modules/stale")).unwrap();
+    fs::create_dir_all(copy.path().join("vendor/node_modules/@scope/stale")).unwrap();
+    fs::write(copy.path().join("vendor/node_modules/x.js"), "").unwrap();
+    // And a file beside a tracked one in a package it tracks part of.
+    fs::create_dir_all(copy.path().join("vendor/node_modules/dep")).unwrap();
+    fs::write(copy.path().join("vendor/node_modules/dep/package.json"), "{}").unwrap();
+    fs::write(copy.path().join("vendor/node_modules/dep/index.js"), "").unwrap();
+    // A file tracked under another case stays where the file system holds it as that file (a case-insensitive one),
+    // and one only another case of a tracked name goes where it doesn't.
+    fs::write(copy.path().join("vendor/node_modules/dep/README.md"), "").unwrap();
+    let insensitive = copy.path().join("vendor/node_modules/dep/readme.md").exists();
+    fs::create_dir_all(copy.path().join("vendor/node_modules/Dep")).unwrap();
+    fs::write(copy.path().join("vendor/node_modules/Dep/index.js"), "").unwrap();
+    // Where Dep and dep are different directories, Dep/index.js is tracked and dep/index.js, beside dep's tracked
+    // package.json, isn't.
+    fs::write(copy.path().join("vendor/node_modules/Dep/main.js"), "").unwrap();
+    fs::write(copy.path().join("vendor/node_modules/dep/main.js"), "stale").unwrap();
+    let files: Vec<String> = [
+        "packages/a/index.js",
+        "apps/web/index.js",
+        "apps/api/index.js",
+        "tools/x.js",
+        "vendor/node_modules/x.js",
+        "vendor/node_modules/dep/package.json",
+        "vendor/node_modules/Dep/readme.md",
+        "vendor/node_modules/Dep/main.js",
+    ]
+    .map(str::to_owned)
+    .into();
+    let settled = retained::settle(copy.path(), &files, &records, same).unwrap();
+    assert_eq!(
+        settled.kept,
+        [("apps/web/node_modules".to_owned(), "apps/web/yarn.lock".to_owned())]
+    );
+    let limitations = settled.limitations().join("\n");
+    assert!(limitations.contains("apps/web/node_modules (apps/web/yarn.lock)"), "{limitations}");
+    assert!(limitations.contains("tracks files in vendor/node_modules"), "{limitations}");
+    for gone in ["node_modules", "apps/api/node_modules", "tools/node_modules"] {
+        assert!(fs::symlink_metadata(copy.path().join(gone)).is_err(), "{gone}");
+    }
+    assert!(elsewhere.path().join("keep").is_dir() && copy.path().join("vendor/node_modules/x.js").is_file());
+    assert!(copy.path().join("vendor/node_modules/dep/package.json").is_file());
+    assert_eq!(copy.path().join("vendor/node_modules/dep/README.md").is_file(), insensitive);
+    assert!(!copy.path().join("vendor/node_modules/Dep/index.js").exists());
+    if !insensitive {
+        assert!(copy.path().join("vendor/node_modules/Dep/main.js").is_file());
+        assert!(!copy.path().join("vendor/node_modules/dep/main.js").exists());
+    }
+    for gone in [
+        "vendor/node_modules/stale",
+        "vendor/node_modules/@scope",
+        "vendor/node_modules/dep/index.js",
+    ] {
+        assert!(fs::symlink_metadata(copy.path().join(gone)).is_err(), "{gone}");
+    }
+    assert_eq!(
+        fs::read_to_string(&prepared).unwrap().split_whitespace().collect::<String>(),
+        r#"{"steps":{}}"#
+    );
+    // apps/api's record went with its install. The root's install accounts for the root's node_modules alone.
+    retained::installed(Some(&records), &[install("", "same")]).unwrap();
+    for modules in ["node_modules", "packages/a/node_modules"] {
+        fs::create_dir_all(copy.path().join(modules)).unwrap();
+    }
+    let settled = retained::settle(copy.path(), &files, &records, same).unwrap();
+    let kept: Vec<&str> = settled.kept.iter().map(|(modules, _)| modules.as_str()).collect();
+    assert_eq!(kept, ["apps/web/node_modules", "node_modules"]);
+    assert!(fs::symlink_metadata(copy.path().join("packages/a/node_modules")).is_err());
+    // A matching install in a node_modules the revision tracks part of keeps what it installed there.
+    retained::installed(Some(&records), &[install("vendor", "same")]).unwrap();
+    fs::create_dir_all(copy.path().join("vendor/node_modules/installed")).unwrap();
+    let settled = retained::settle(copy.path(), &files, &records, same).unwrap();
+    assert!(settled.kept.iter().any(|(modules, _)| modules == "vendor/node_modules"));
+    assert!(copy.path().join("vendor/node_modules/installed").is_dir());
+}
+
+/// On Unix a backslash is part of a directory's name: what is removed, and then lent, is the `node_modules` in that
+/// directory, never the one a path read with `/` in its place would name.
+#[test]
+fn a_backslash_in_a_name_never_redirects_removal_or_lending() {
+    let (repository, _, copy) = installed();
+    let slot = tempfile::tempdir().unwrap();
+    let records = crate::environment::Records::new(slot.path().to_path_buf());
+    let named = Path::new("a\\b").join("node_modules");
+    fs::create_dir_all(repository.path().join(&named).join("left-pad")).unwrap();
+    fs::create_dir_all(copy.path().join(&named).join("stale")).unwrap();
+    let other = copy.path().join("a").join("b").join("node_modules").join("keep");
+    fs::create_dir_all(&other).unwrap();
+    let files = ["a\\b/index.js".to_owned()];
+    retained::settle(copy.path(), &files, &records, |_, _| false).unwrap();
+    assert!(fs::symlink_metadata(copy.path().join(&named)).is_err());
+    assert!(other.is_dir());
+    let lent = lend(repository.path(), copy.path(), &files, None).unwrap();
+    assert!(
+        fs::symlink_metadata(copy.path().join(&named).join("left-pad"))
+            .unwrap()
+            .is_symlink()
+    );
+    assert!(fs::symlink_metadata(copy.path().join("a").join("b").join("node_modules").join("left-pad")).is_err());
+    drop(lent);
+}
+
+/// A directory in the revision's own `node_modules` that can't be read fails settling: Node may still load what it
+/// holds.
+#[test]
+fn an_unreadable_directory_in_a_tracked_node_modules_fails() {
+    let copy = tempfile::tempdir().unwrap();
+    let slot = tempfile::tempdir().unwrap();
+    let records = crate::environment::Records::new(slot.path().to_path_buf());
+    let package = copy.path().join("node_modules/dep");
+    fs::create_dir_all(&package).unwrap();
+    fs::write(package.join("package.json"), "{}").unwrap();
+    fs::set_permissions(&package, fs::Permissions::from_mode(0o100)).unwrap();
+    let files = ["node_modules/dep/package.json".to_owned(), "index.js".to_owned()];
+    let settled = retained::settle(copy.path(), &files, &records, |_, _| false);
+    fs::set_permissions(&package, fs::Permissions::from_mode(0o700)).unwrap();
+    let error = settled.err().expect("settled an unreadable directory");
+    assert!(format!("{error:#}").contains("Cannot read"), "{error:#}");
+}
+
+/// A `node_modules` the revision tracks under another case is its own where the file system holds it as that one (a
+/// case-insensitive one): its tracked files stay.
+#[test]
+fn a_node_modules_tracked_under_another_case_keeps_its_files() {
+    let copy = tempfile::tempdir().unwrap();
+    let slot = tempfile::tempdir().unwrap();
+    let records = crate::environment::Records::new(slot.path().to_path_buf());
+    fs::create_dir_all(copy.path().join("vendor/Node_Modules")).unwrap();
+    fs::write(copy.path().join("vendor/Node_Modules/x.js"), "").unwrap();
+    if !copy.path().join("vendor/node_modules/x.js").exists() {
+        return;
+    }
+    fs::create_dir_all(copy.path().join("vendor/Node_Modules/stale")).unwrap();
+    let files = ["vendor/Node_Modules/x.js".to_owned(), "vendor/index.js".to_owned()];
+    let settled = retained::settle(copy.path(), &files, &records, |_, _| false).unwrap();
+    assert!(copy.path().join("vendor/Node_Modules/x.js").is_file());
+    assert!(!copy.path().join("vendor/Node_Modules/stale").exists());
+    assert_eq!(settled.cleared, ["vendor/Node_Modules"]);
+}

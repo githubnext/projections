@@ -67,11 +67,13 @@ impl Group {
                 Ok(())
             }
             Err(error) => {
-                // Stopped, nothing of it is left unrecorded; otherwise the mark stays.
+                // Stopped, its leader reaped (a zombie leader keeps its group), nothing of it is left unrecorded;
+                // otherwise the mark stays.
+                let _ = terminate_group(child.id());
+                let _ = child.wait();
                 if drain_group(child.id()).is_err() {
                     self.recording = None;
                 }
-                let _ = child.wait();
                 Err(error)
             }
         }

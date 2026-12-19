@@ -68,7 +68,7 @@ pub(super) fn record(directory: &Path, pid: u32) -> Result<PathBuf> {
     // Written aside and renamed, so a whole record is never read half-written.
     let staged = directory.join(format!("{pid}{PARTIAL}"));
     let record = directory.join(pid.to_string());
-    fs::write(&staged, started(pid).map(|started| started.to_string()).unwrap_or_default())?;
+    fs::write(&staged, started(pid).unwrap_or_default())?;
     fs::rename(&staged, &record).with_context(|| format!("Cannot record the process group {pid} in {}", directory.display()))?;
     Ok(record)
 }
@@ -101,7 +101,7 @@ pub(crate) fn reclaim(directory: &Path) -> Result<()> {
             .ok()
             .filter(|pid| *pid > 1 && i32::try_from(*pid).is_ok());
         if let Some(pid) = group {
-            let recorded = fs::read_to_string(&path)?.trim().parse::<u64>().ok().filter(|_| whole);
+            let recorded = Some(fs::read_to_string(&path)?.trim().to_owned()).filter(|recorded| whole && !recorded.is_empty());
             match (started(pid), recorded) {
                 // Its leader, started when the record says: the group a run left.
                 (Some(now), Some(then)) if now == then => drain_group(pid).with_context(|| {
@@ -161,9 +161,10 @@ fn ended(pid: u32) -> bool {
     }
 }
 
-/// When the process `pid` started, in the kernel's own units, telling it from a later process given the same ID.
+/// When the process `pid` started, in the kernel's own units since this boot, which is named too: it tells the process
+/// from a later one given the same ID, in this boot or another.
 #[cfg(target_os = "macos")]
-fn started(pid: u32) -> Option<u64> {
+fn started(pid: u32) -> Option<String> {
     let mut usage: libc::rusage_info_v2 = unsafe { std::mem::zeroed() };
     let status = unsafe {
         libc::proc_pid_rusage(
@@ -172,18 +173,35 @@ fn started(pid: u32) -> Option<u64> {
             (&raw mut usage).cast::<libc::rusage_info_t>(),
         )
     };
-    (status == 0).then_some(usage.ri_proc_start_abstime)
+    let mut boot = [0u8; 64];
+    let mut size = boot.len();
+    let named = unsafe {
+        libc::sysctlbyname(
+            c"kern.bootsessionuuid".as_ptr(),
+            boot.as_mut_ptr().cast(),
+            &raw mut size,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    let boot = std::ffi::CStr::from_bytes_until_nul(&boot[..size.min(boot.len())])
+        .ok()?
+        .to_str()
+        .ok()?;
+    (status == 0 && named == 0).then(|| format!("{boot}/{}", usage.ri_proc_start_abstime))
 }
 
 #[cfg(target_os = "linux")]
-fn started(pid: u32) -> Option<u64> {
+fn started(pid: u32) -> Option<String> {
     // The 22nd field of `stat`, the start time in clock ticks since boot; the 2nd, the command, may hold spaces.
     let stat = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-    stat[stat.rfind(')')? + 1..].split_whitespace().nth(19)?.parse().ok()
+    let ticks = stat[stat.rfind(')')? + 1..].split_whitespace().nth(19)?;
+    let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id").ok()?;
+    Some(format!("{}/{ticks}", boot.trim()))
 }
 
 #[cfg(all(unix, not(any(target_os = "macos", target_os = "linux"))))]
-fn started(_pid: u32) -> Option<u64> {
+fn started(_pid: u32) -> Option<String> {
     None
 }
 
@@ -202,7 +220,15 @@ mod tests {
         fs::create_dir_all(&directory).unwrap();
         let record = directory.join(pid.to_string());
         // Another process has the recorded leader's ID: the recorded group ended, and the process is left alone.
-        fs::write(&record, (started(pid).unwrap() + 1).to_string()).unwrap();
+        fs::write(&record, format!("{}0", started(pid).unwrap())).unwrap();
+        reclaim(&directory).unwrap();
+        assert!(!record.exists());
+        // So has one recorded in another boot.
+        fs::write(
+            &record,
+            format!("another-boot/{}", started(pid).unwrap().split_once('/').unwrap().1),
+        )
+        .unwrap();
         reclaim(&directory).unwrap();
         assert!(!record.exists());
         // A record without its leader's start can't be confirmed: it stays, and the lease fails saying what to do.

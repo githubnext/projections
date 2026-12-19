@@ -156,9 +156,13 @@ def _bytes(character):
 
 
 def _expression(tokens):
+    # Adjacent `*`s as one, which match the same: a run of them would make the backtracking matcher try every way to
+    # share a name between them.
     parts = []
-    for token in tokens:
+    for index, token in enumerate(tokens):
         kind = token[0]
+        if kind == "zero-or-more" and index > 0 and tokens[index - 1][0] == "zero-or-more":
+            continue
         if kind == "literal":
             parts.append(_bytes(token[1]))
         elif kind == "any":

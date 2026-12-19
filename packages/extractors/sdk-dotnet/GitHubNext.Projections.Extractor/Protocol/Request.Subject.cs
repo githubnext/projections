@@ -146,6 +146,6 @@ public sealed partial class Request
             }
         }
 
-        return new Regex(source.Append('$').ToString(), RegexOptions.CultureInvariant);
+        return new Regex(source.Append(@"\z").ToString(), RegexOptions.CultureInvariant);
     }
 }

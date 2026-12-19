@@ -42,9 +42,15 @@ function piece(token: Token): string {
   return FIXED[token.kind]
 }
 
-/** `tokens` as globset writes them as a regular expression. */
+/**
+ * `tokens` as globset writes them as a regular expression, with adjacent `*`s as one, which match the same: a run of
+ * them would make a backtracking matcher try every way to share a name between them.
+ */
 function expression(tokens: Token[]): string {
-  return tokens.map(piece).join('')
+  return tokens
+    .filter((token, index) => token.kind !== 'zeroOrMore' || tokens[index - 1]?.kind !== 'zeroOrMore')
+    .map(piece)
+    .join('')
 }
 
 /** `glob` as a matcher of a path, or `undefined` when the runner's matcher doesn't compile it. */

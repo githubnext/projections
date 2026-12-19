@@ -322,22 +322,22 @@ fn alternative_discovery_globs_anchor_those_the_revision_uses_or_every_one_when_
 }
 
 #[test]
-fn alternative_discovery_globs_outside_the_scope_are_left_out_unless_every_one_is() {
+fn alternative_anchors_outside_the_scope_are_left_out_unless_every_one_is() {
     let (root, tree) = repository();
     let cx = objects(root.path(), &tree, Some(json!(["src"])));
     let files = cx.files().unwrap().to_vec();
-    assert!(!cx.subject_matches_any(&["src/*.yaml", "deploy/*.yaml"], &files).unwrap());
+    assert!(!cx.subject_matches_any(&["src/a.yaml", "deploy/app.yaml"], &files).unwrap());
     let absent = cx.finish(empty()).unwrap();
     assert_eq!(absent["presence"], "absent");
-    assert_eq!(absent["missingInputs"], json!(["src/*.yaml"]));
+    assert_eq!(absent["missingInputs"], json!(["src/a.yaml"]));
     let cx = objects(root.path(), &tree, Some(json!(["src"])));
     let error = cx
-        .subject_matches_any(&["deploy/*.yaml", "ci/*.yml"], &files)
+        .subject_matches_any(&["deploy/app.yaml", "ci.yml"], &files)
         .unwrap_err()
         .to_string();
     assert_eq!(
         error,
-        "The anchor \"deploy/*.yaml\" is outside the declared scope (src); declare it in the definition's scope"
+        "The anchor \"deploy/app.yaml\" is outside the declared scope (src); declare it in the definition's scope"
     );
 }
 

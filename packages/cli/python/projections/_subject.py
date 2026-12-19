@@ -29,22 +29,13 @@ def _anchor_name(anchor, glob=False):
 
 
 def _require_in_scope(name, project, scope, glob=False):
-    # An anchor outside a declared scope is an error, not absence: the revision's files there aren't listed. A path, or
-    # a pattern without a wildcard, must be in the scope; a pattern with one, only reach into it, since it can match
-    # only below the folders before its first wildcard. A path's `*` and `?` are characters of its name.
-    if not name or scope is None:
+    # An anchor outside a declared scope is an error, not absence: the revision's files there aren't listed. A pattern
+    # with a wildcard is matched within the listed scope instead: the runner expands the scope's own globs against each
+    # revision, so the scope can't tell a pattern whose files the revision lacks from one outside it.
+    if not name or scope is None or (glob and ("*" in name or "?" in name)):
         return
     repository_path = f"{project}/{name}" if project else name
-    segments = name.split("/")
-    wildcard = next((index for index, segment in enumerate(segments) if glob and ("*" in segment or "?" in segment)), None)
-    if wildcard is None:
-        reachable = any(repository_path == entry or repository_path.startswith(entry + "/") for entry in scope)
-    else:
-        folder = "/".join(([project] if project else []) + segments[:wildcard])
-        reachable = not folder or any(
-            entry == folder or entry.startswith(folder + "/") or folder.startswith(entry + "/") for entry in scope
-        )
-    if not reachable:
+    if not any(repository_path == entry or repository_path.startswith(entry + "/") for entry in scope):
         raise ValueError(_say("anchor_outside_scope", anchor=_quoted(repository_path), scope=", ".join(scope)))
 
 

@@ -127,8 +127,8 @@ class Request(dict):
     def subject_matches(self, pattern):
         """`subject_exists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
         character) matches one of the project's `files()`. One that matches none is recorded as a missing input. Like a
-        path anchor, one outside a declared scope is an error: a pattern without a wildcard names one path, and one with
-        a wildcard can only match below the folders before it."""
+        path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched
+        within the scope."""
         name = _anchor_name(pattern, glob=True)
         _require_in_scope(name, self.project, self.repository.get("scope"), glob=True)
         expression = _glob(name)

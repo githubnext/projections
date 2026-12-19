@@ -159,22 +159,14 @@ function anchorName(anchor, {glob = false} = {}) {
 }
 /**
  * Fails when the anchor `name` of the project `project` is outside `scope`, when one is declared: an error, not
- * absence, since the revision's files there aren't listed. A path, or a pattern (`glob`) without a wildcard, must be
- * in the scope; a pattern with one, only reach into it, since it can match only below the folders before its first
- * wildcard. A path's `*` and `?` are characters of its name.
+ * absence, since the revision's files there aren't listed. A pattern (`glob`) with a wildcard is matched within the
+ * listed scope instead: the runner expands the scope's own globs against each revision, so one whose files the revision
+ * lacks is no longer named, and the scope can't tell such a pattern from one outside it.
  */
 function requireInScope(name, project, scope, {glob = false} = {}) {
-  if (!name || !scope) return
+  if (!name || !scope || (glob && /[*?]/u.test(name))) return
   const repositoryPath = project ? `${project}/${name}` : name
-  const segments = name.split('/')
-  const wildcard = glob ? segments.findIndex(segment => /[*?]/u.test(segment)) : -1
-  let reachable
-  if (wildcard < 0) reachable = scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`))
-  else {
-    const folder = [...(project ? [project] : []), ...segments.slice(0, wildcard)].join('/')
-    reachable = !folder || scope.some(entry => entry === folder || entry.startsWith(`${folder}/`) || folder.startsWith(`${entry}/`))
-  }
-  if (!reachable)
+  if (!scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`)))
     throw new RangeError(
       say('anchorOutsideScope', {
         anchor: quoted(repositoryPath),
@@ -1923,8 +1915,8 @@ var Request = class {
   /**
    * `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
    * character) matches one of the project's `files()`. One that matches none is recorded as a missing input. Like a
-   * path anchor, one outside a declared scope is an error: a pattern without a wildcard names one path, and one with a
-   * wildcard can only match below the folders before it.
+   * path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched
+   * within the scope.
    */
   subjectMatches(pattern) {
     const name = anchorName(pattern, {glob: true})

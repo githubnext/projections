@@ -196,9 +196,8 @@ its codes become generated constants. #1179's shared `Redaction` utility and its
   objects with nothing on disk, and the SDK reads blobs with one
   `git cat-file --batch` process.
 - Subject anchors: `subjectExists`, `subjectMatches`; `presence` and
-  `missingInputs` are derived from them. An anchor outside the scope is an
-  error: a path or a glob without a wildcard outside it, or a glob whose folders
-  before its first wildcard are.
+  `missingInputs` are derived from them. A path or a glob without a wildcard
+  outside the scope is an error; a glob with one is matched within it.
 - `checkout`, where the project's dependencies are installed; `trusted`.
 
 ### Source locations

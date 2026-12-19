@@ -49,22 +49,16 @@ export function anchorName(anchor: unknown, {glob = false} = {}): string {
 
 /**
  * Fails when the anchor `name` of the project `project` is outside `scope`, when one is declared: an error, not
- * absence, since the revision's files there aren't listed. A path, or a pattern (`glob`) without a wildcard, must be
- * in the scope; a pattern with one, only reach into it, since it can match only below the folders before its first
- * wildcard. A path's `*` and `?` are characters of its name.
+ * absence, since the revision's files there aren't listed. A pattern (`glob`) with a wildcard is matched within the
+ * listed scope instead: the runner expands the scope's own globs against each revision, so one whose files the revision
+ * lacks is no longer named, and the scope can't tell such a pattern from one outside it.
  */
 export function requireInScope(name: string, project: string, scope: readonly string[] | undefined, {glob = false} = {}): void {
-  if (!name || !scope) return
+  if (!name || !scope || (glob && /[*?]/u.test(name))) return
   const repositoryPath = project ? `${project}/${name}` : name
-  const segments = name.split('/')
-  const wildcard = glob ? segments.findIndex(segment => /[*?]/u.test(segment)) : -1
-  let reachable: boolean
-  if (wildcard < 0) reachable = scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`))
-  else {
-    const folder = [...(project ? [project] : []), ...segments.slice(0, wildcard)].join('/')
-    reachable = !folder || scope.some(entry => entry === folder || entry.startsWith(`${folder}/`) || folder.startsWith(`${entry}/`))
+  if (!scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`))) {
+    throw new RangeError(say('anchorOutsideScope', {anchor: quoted(repositoryPath), scope: scope.join(', ')}))
   }
-  if (!reachable) throw new RangeError(say('anchorOutsideScope', {anchor: quoted(repositoryPath), scope: scope.join(', ')}))
 }
 
 /** Records that the anchor `name` of the subject exists, or doesn't. */

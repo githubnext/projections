@@ -120,8 +120,8 @@ func (r *Request) SubjectExists(path string) (bool, error) {
 
 // SubjectMatches is [Request.SubjectExists] for a glob anchor: whether pattern (* within a folder, ** across folders,
 // ? one character) matches one of the project's [Request.Files]. One that matches none is recorded as a missing input.
-// Like a path anchor, one outside a declared scope is an error: a pattern without a wildcard names one path, and one
-// with a wildcard can only match below the folders before it.
+// Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched
+// within the scope.
 func (r *Request) SubjectMatches(pattern string) (bool, error) {
 	name, err := anchorName(pattern, true)
 	if err != nil {

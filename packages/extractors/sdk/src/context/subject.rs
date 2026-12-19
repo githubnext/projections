@@ -52,9 +52,8 @@ impl Context {
     /// [`Context::subject_exists`] for a glob anchor (in the grammar of
     /// [`crate::glob`]): whether it matches one of `files`, as the extractor
     /// lists them. One that matches none is recorded as a missing input. Like a
-    /// path anchor, one outside a declared scope is an error: a pattern
-    /// without a wildcard names one path, and one with a wildcard can only
-    /// match below the folders before it.
+    /// path anchor, a pattern without a wildcard outside a declared scope is an
+    /// error; one with a wildcard is matched within the scope.
     pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool> {
         let original = pattern;
         let pattern = &anchor_name(pattern, true)?;
@@ -69,9 +68,9 @@ impl Context {
     /// its subject with when its inputs don't name it, such as `**/*.csproj` and
     /// `**/*.fsproj`: whether any matches one of `files`. Those that match are the
     /// anchors, so an alternative the revision doesn't use isn't recorded as
-    /// missing; when none matches, every one is. An alternative outside a
-    /// declared scope isn't one this extractor can check, so it is left out,
-    /// and it is an error only when every one is.
+    /// missing; when none matches, every one is. An alternative without a
+    /// wildcard outside a declared scope isn't one this extractor can check, so
+    /// it is left out, and it is an error only when every one is.
     pub fn subject_matches_any(&self, patterns: &[&str], files: &[String]) -> Result<bool> {
         // As subject_matches normalizes them, so an alternative is matched as it is anchored.
         let patterns: Vec<&str> = patterns
@@ -107,30 +106,18 @@ impl Context {
 
     /// Fails when the anchor `name`, as `relative` gave it, is outside a
     /// declared scope: an error, not absence, since the revision's files there
-    /// aren't listed. A path, or a pattern without a wildcard, must be in the
-    /// scope; a pattern with one, only reach into it, since it can match only
-    /// below the folders before its first wildcard (`glob`). A path's `*` and
-    /// `?` are characters of its name.
+    /// aren't listed. A pattern (`glob`) with a wildcard is matched within the
+    /// listed scope instead: the runner expands the scope's own globs against
+    /// each revision, so the scope can't tell a pattern whose files the
+    /// revision lacks from one outside it.
     fn require_in_scope(&self, relative: &str, name: &str, glob: bool) -> Result<()> {
         let Some(scope) = self.scope() else { return Ok(()) };
-        if name.is_empty() {
+        if name.is_empty() || glob && name.contains(['*', '?']) {
             return Ok(());
         }
         let path = self.anchor_path(relative, name)?;
-        let segments: Vec<&str> = path.split('/').collect();
-        let wildcard = segments.iter().position(|segment| glob && segment.contains(['*', '?']));
-        let reachable = match wildcard {
-            None => crate::within(scope, &path),
-            Some(wildcard) => {
-                let folder = segments[..wildcard].join("/");
-                folder.is_empty()
-                    || scope.iter().any(|entry| {
-                        *entry == folder || entry.starts_with(&format!("{folder}/")) || folder.starts_with(&format!("{entry}/"))
-                    })
-            }
-        };
         ensure!(
-            reachable,
+            crate::within(scope, &path),
             say(
                 messages::ANCHOR_OUTSIDE_SCOPE,
                 &[("anchor", &quoted(&Value::from(path))), ("scope", &scope.join(", "))]

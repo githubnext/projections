@@ -180,24 +180,6 @@ internal static class DotnetHelper
         : $"The prebuilt .NET helper is missing from this source checkout ({helperPath}). Publish it explicitly with `node packages/extractors/dotnet-support/scripts/publish.mjs` (requires the .NET 8 SDK and NuGet access once); extraction never builds or restores the helper";
 
     /// <summary>
-    /// The size of <paramref name="path" /> when it is a regular file, reached without following a symlink, as the helper
-    /// needs to read the build results; <see langword="null" /> for anything else. It is opened without waiting, so a
-    /// named pipe in its place is refused rather than left to keep the helper waiting for a writer: one has no length.
-    /// </summary>
-    internal static long? RegularFileLength(string path)
-    {
-        try
-        {
-            using var handle = NoFollow.OpenRead(path);
-            return RandomAccess.GetLength(handle);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>
     /// Writes <paramref name="text" /> to <paramref name="diagnostics" /> as a line, unless it is empty, without the
     /// credentials of any URL in it (a package feed's, in a restore's warning).
     /// </summary>
@@ -399,7 +381,7 @@ internal static class DotnetHelper
 
             if (toFile)
             {
-                if (RegularFileLength(build) is not { } length)
+                if (RepositoryPaths.RegularFileLength(build) is not { } length)
                 {
                     throw new InvalidOperationException("MSBuild did not write the requested build results");
                 }

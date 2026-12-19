@@ -70,6 +70,28 @@ public sealed class PathsTests : IDisposable
     }
 
     [Fact]
+    public void ARegularFilesLengthIsReadWithoutFollowingASymlinkOrWaitingOnAPipe()
+    {
+        Write("results.json", new string('x', 42));
+        Directory.CreateDirectory(Path.Join(root, "folder"));
+        File.CreateSymbolicLink(Path.Join(root, "link.json"), Path.Join(root, "results.json"));
+
+        Assert.Equal(42, RepositoryPaths.RegularFileLength(Path.Join(root, "results.json")));
+        Assert.Null(RepositoryPaths.RegularFileLength(Path.Join(root, "link.json")));
+        Assert.Null(RepositoryPaths.RegularFileLength(Path.Join(root, "folder")));
+        Assert.Null(RepositoryPaths.RegularFileLength(Path.Join(root, "missing.json")));
+        if (!OperatingSystem.IsWindows())
+        {
+            using (var mkfifo = System.Diagnostics.Process.Start("mkfifo", Path.Join(root, "pipe")))
+            {
+                mkfifo.WaitForExit();
+            }
+
+            Assert.Null(RepositoryPaths.RegularFileLength(Path.Join(root, "pipe")));
+        }
+    }
+
+    [Fact]
     public void AFileIsReadWithinItsBound()
     {
         Write("big.txt", new string('x', 100));

@@ -212,12 +212,17 @@ fn a_workspace_keeps_only_an_install_from_the_runs_lockfile() {
     fs::create_dir_all(copy.path().join("vendor/node_modules/stale")).unwrap();
     fs::create_dir_all(copy.path().join("vendor/node_modules/@scope/stale")).unwrap();
     fs::write(copy.path().join("vendor/node_modules/x.js"), "").unwrap();
+    // And a file beside a tracked one in a package it tracks part of.
+    fs::create_dir_all(copy.path().join("vendor/node_modules/dep")).unwrap();
+    fs::write(copy.path().join("vendor/node_modules/dep/package.json"), "{}").unwrap();
+    fs::write(copy.path().join("vendor/node_modules/dep/index.js"), "").unwrap();
     let files: Vec<String> = [
         "packages/a/index.js",
         "apps/web/index.js",
         "apps/api/index.js",
         "tools/x.js",
         "vendor/node_modules/x.js",
+        "vendor/node_modules/dep/package.json",
     ]
     .map(str::to_owned)
     .into();
@@ -231,7 +236,12 @@ fn a_workspace_keeps_only_an_install_from_the_runs_lockfile() {
         assert!(fs::symlink_metadata(copy.path().join(gone)).is_err(), "{gone}");
     }
     assert!(elsewhere.path().join("keep").is_dir() && copy.path().join("vendor/node_modules/x.js").is_file());
-    for gone in ["vendor/node_modules/stale", "vendor/node_modules/@scope/stale"] {
+    assert!(copy.path().join("vendor/node_modules/dep/package.json").is_file());
+    for gone in [
+        "vendor/node_modules/stale",
+        "vendor/node_modules/@scope",
+        "vendor/node_modules/dep/index.js",
+    ] {
         assert!(fs::symlink_metadata(copy.path().join(gone)).is_err(), "{gone}");
     }
     assert_eq!(
@@ -273,4 +283,22 @@ fn a_backslash_in_a_name_never_redirects_removal_or_lending() {
     );
     assert!(fs::symlink_metadata(copy.path().join("a").join("b").join("node_modules").join("left-pad")).is_err());
     drop(lent);
+}
+
+/// A directory in the revision's own `node_modules` that can't be read fails settling: Node may still load what it
+/// holds.
+#[test]
+fn an_unreadable_directory_in_a_tracked_node_modules_fails() {
+    let copy = tempfile::tempdir().unwrap();
+    let slot = tempfile::tempdir().unwrap();
+    let records = crate::environment::Records::new(slot.path().to_path_buf());
+    let package = copy.path().join("node_modules/dep");
+    fs::create_dir_all(&package).unwrap();
+    fs::write(package.join("package.json"), "{}").unwrap();
+    fs::set_permissions(&package, fs::Permissions::from_mode(0o100)).unwrap();
+    let files = ["node_modules/dep/package.json".to_owned(), "index.js".to_owned()];
+    let settled = retained::settle(copy.path(), &files, &records, |_, _| false);
+    fs::set_permissions(&package, fs::Permissions::from_mode(0o700)).unwrap();
+    let error = settled.err().expect("settled an unreadable directory");
+    assert!(format!("{error:#}").contains("Cannot read"), "{error:#}");
 }

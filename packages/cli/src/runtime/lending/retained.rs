@@ -117,11 +117,14 @@ pub(in crate::runtime) fn installed(records: Option<&Records>, done: &[Install])
 /// the lockfile of the install in its directory recorded in `installs` that `matches` (given its lockfile and blob),
 /// or stale. An install accounts only for the `node_modules` in its own directory: a workspace package's, or an
 /// independent project's below it, is another's, or none's.
-fn sort(root: &Path, files: &[String], installs: &[Install], matches: impl Fn(&str, &str) -> bool) -> (Vec<(String, String)>, Stale) {
-    let tracked = |modules: &str| {
-        let inside = format!("{modules}/");
-        files.iter().any(|file| file == modules || file.starts_with(&inside))
-    };
+fn sort(
+    root: &Path,
+    files: &[String],
+    installs: &[Install],
+    matches: impl Fn(&str, &str) -> bool,
+) -> Result<(Vec<(String, String)>, Stale)> {
+    let listed: BTreeSet<&str> = files.iter().map(String::as_str).collect();
+    let tracked = |modules: &str| holds(&listed, modules);
     let (mut kept, mut stale) = (Vec::new(), Vec::new());
     let mut seen = BTreeSet::new();
     for path in files {
@@ -147,7 +150,9 @@ fn sort(root: &Path, files: &[String], installs: &[Install], matches: impl Fn(&s
             // The revision's own node_modules stays, but not what earlier runs left in it beside its files.
             if tracked(&modules) {
                 if metadata.is_dir() && !metadata.is_symlink() {
-                    stale.extend(untracked(&path, &modules, tracked).into_iter().map(|path| (path, relative.clone())));
+                    let mut found = Vec::new();
+                    untracked(&path, &modules, &listed, &mut found)?;
+                    stale.extend(found.into_iter().map(|path| (path, relative.clone())));
                 }
                 continue;
             }
@@ -163,19 +168,33 @@ fn sort(root: &Path, files: &[String], installs: &[Install], matches: impl Fn(&s
         }
     }
     kept.sort();
-    (kept, stale)
+    Ok((kept, stale))
 }
 
-/// The packages in the revision's own `node_modules` at `path` (`modules`, repository-relative) that it doesn't track
-/// (`tracked` says which it does), each `@scope` directory's one level deeper: what earlier runs left there.
-fn untracked(path: &Path, modules: &str, tracked: impl Fn(&str) -> bool) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    for (name, entry) in super::entries(path) {
-        if !tracked(&format!("{modules}/{name}")) {
-            found.push(entry);
+/// Whether `listed` (the revision's files) holds `path` or a file inside it.
+fn holds(listed: &BTreeSet<&str>, path: &str) -> bool {
+    let inside = format!("{path}/");
+    listed.contains(path) || listed.range(inside.as_str()..).next().is_some_and(|file| file.starts_with(&inside))
+}
+
+/// What the revision's own directory at `path` (`relative`, repository-relative, inside a `node_modules`) holds that it
+/// doesn't track (`listed` says what it does), into `found`: what earlier runs left there. A directory holding tracked
+/// files is searched in turn, never through a link; one that can't be read fails, as what it holds may be loaded.
+fn untracked(path: &Path, relative: &str, listed: &BTreeSet<&str>, found: &mut Vec<PathBuf>) -> Result<()> {
+    let unreadable = || format!("Cannot read {}, which may hold packages an earlier run left", path.display());
+    for entry in fs::read_dir(path).with_context(unreadable)? {
+        let entry = entry.with_context(unreadable)?;
+        let inner = format!("{relative}/{}", entry.file_name().to_string_lossy());
+        if listed.contains(inner.as_str()) {
+            continue;
+        }
+        if holds(listed, &inner) && entry.file_type().with_context(unreadable)?.is_dir() {
+            untracked(&entry.path(), &inner, listed, found)?;
+        } else {
+            found.push(entry.path());
         }
     }
-    found
+    Ok(())
 }
 
 /// Prepares the leased workspace at `root`, whose prepare runs are recorded in `records`, for a run that borrows the
@@ -192,7 +211,7 @@ pub(in crate::runtime) fn settle(
 ) -> Result<Settled> {
     let record = records.installs();
     let mut installs = load(&record);
-    let (kept, stale) = sort(root, files, &installs, matches);
+    let (kept, stale) = sort(root, files, &installs, matches)?;
     if !stale.is_empty() {
         records.forget()?;
         installs.retain(|install| !stale.iter().any(|(_, directory)| *directory == install.directory));

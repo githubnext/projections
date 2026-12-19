@@ -60,8 +60,8 @@ import {ListingDiffCard} from './listing-card.js'
 import {partPaths, type PartName} from './diff-parts.js'
 import {dependencySpeech, facetSpeech, unitStatusParts} from './diff-words.js'
 import {compositionMargin, emptyComposition} from './constants.js'
-import type {DiPicture} from './scope-morph.js'
-import {Arriving, ArrivingLinks, Growing, useScopeHold, useScopeMove} from './scope-move.js'
+import {arrivingLinks, type DiPicture} from './scope-morph.js'
+import {Arriving, Growing, useScopeHold, useScopeMove} from './scope-move.js'
 
 export {dependencyWords, facetWords, unitStatusParts} from './diff-words.js'
 
@@ -433,6 +433,7 @@ export function DiffView(props: RendererProps<typeof accepts>) {
     document: props.scope?.all ?? model,
   })
   const shownBounds = picture.bounds
+  const raised = arrivingLinks(links, picture.arriving)
 
   return (
     <div className="di-view" data-diff="">
@@ -509,23 +510,15 @@ export function DiffView(props: RendererProps<typeof accepts>) {
               />
             </Arriving>
           ))}
-          <ArrivingLinks
-            links={links}
-            arriving={picture.arriving}
-            draw={drawn => (
-              <>
-                <RaisedLinks
-                  links={drawn}
-                  routes={picture.routes}
-                  markerId={markerId}
-                  ringed={ringed}
-                  emphasisOf={link => emphasis(link, link.id)}
-                  diff
-                />
-                <EdgeOrigins edges={linkOrigins(drawn, picture.routes, link => emphasis(link, link.id))} />
-              </>
-            )}
+          <RaisedLinks
+            links={raised}
+            routes={picture.routes}
+            markerId={markerId}
+            ringed={ringed}
+            emphasisOf={link => emphasis(link, link.id)}
+            diff
           />
+          <EdgeOrigins edges={linkOrigins(raised, picture.routes, link => emphasis(link, link.id))} />
         </svg>
       </div>
     </div>

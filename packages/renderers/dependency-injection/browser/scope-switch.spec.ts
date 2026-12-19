@@ -18,6 +18,8 @@ declare global {
   var focusedPart: Element | undefined
   /** Whether a part of an arriving card took the focus on the first frame of the move. */
   var focusedMidMove: Promise<boolean> | undefined
+  /** How many layers of raised links the canvas draws on the first frame of the move. */
+  var raisedLayersMidMove: Promise<number> | undefined
 }
 
 test('a card reached by the keyboard as a scope switch brings it in keeps the focus as the move ends', async ({page}, info) => {
@@ -60,4 +62,31 @@ test('a card reached by the keyboard as a scope switch brings it in keeps the fo
     () => globalThis.focusedPart?.isConnected === true && document.activeElement === globalThis.focusedPart,
   )
   expect(kept, 'the same part keeps the focus').toBe(true)
+})
+
+test('the links a scope switch brings in are raised in one ranking with those already drawn', async ({page}, info) => {
+  test.skip(info.project.name !== 'chromium-desktop', 'Reads one desktop browser.')
+  const stage = await openStage(page, harnessInspector(), {
+    scenario: 'dependency-injection/orders',
+    width: 1280,
+    height: 800,
+    comparisonMode: 'diff',
+    filter: changes,
+    progress: 1,
+  })
+  const canvas = page.frameLocator('#stage-frame iframe').locator('.di-canvas')
+  await canvas.evaluate(svg => {
+    globalThis.raisedLayersMidMove = new Promise(resolve => {
+      const look = () => {
+        if (svg.style.overflow === 'visible') resolve(svg.querySelectorAll('.graph-links-raised').length)
+        else requestAnimationFrame(look)
+      }
+      requestAnimationFrame(look)
+    })
+  })
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setCPUThrottlingRate', {rate: slowCpu})
+  await stage.filter(all)
+  // Arriving links in a layer of their own would be ranked apart, an arriving one drawn over a selected one.
+  expect(await canvas.evaluate(() => globalThis.raisedLayersMidMove), 'one layer of raised links mid-move').toBe(1)
 })

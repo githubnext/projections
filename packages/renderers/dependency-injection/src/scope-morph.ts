@@ -5,7 +5,7 @@ import {arrivalPresence, followEndpoints, type Point} from '@githubnext/projecti
 import type {DiDiffUnit} from './diff-model.js'
 import type {LinkRoute} from './card.js'
 import type {ModuleFrame} from './module-frames.js'
-import {routeEndTangent, routeSampleCache, routeSamples} from './constants.js'
+import {moduleFrameMetrics, routeEndTangent, routeSampleCache, routeSamples} from './constants.js'
 import {diMetrics} from './geometry.js'
 
 /** A box, layout units. */
@@ -181,17 +181,31 @@ const within = (inner: Box, outer: Box) =>
 
 const clamped = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high))
 
+/** Where a module frame's cards sit: inside its padding, below its label's band. */
+function contentBox(frame: ModuleFrame): {x: number; y: number; width: number; height: number} {
+  const {pad, header} = moduleFrameMetrics
+  return {
+    x: frame.x + pad,
+    y: frame.y + header,
+    width: Math.max(0, frame.width - 2 * pad),
+    height: Math.max(0, frame.height - header - pad),
+  }
+}
+
 /**
  * A card only the new layout draws, in the module frame it sits in there (`ends`, the new layout's frames) as that frame
- * is drawn now (`drawn`, by the same order): at the same share of the way across and down it, kept inside it, so it
- * never fades in outside its own module while the module moves or grows. One outside every frame stands where it goes.
+ * is drawn now (`drawn`, by the same order): at the same share of the way across and down the frame's room for cards
+ * (`contentBox`), kept inside it, so it never fades in outside its own module, or over its label, while the module moves
+ * or grows. One outside every frame stands where it goes.
  */
 function arrivingIn(unit: DiDiffUnit, ends: readonly ModuleFrame[], drawn: readonly ModuleFrame[]): DiDiffUnit {
   const box = cardBox(unit)
   const index = ends.findIndex(frame => within(box, frame))
-  const [end, now] = [ends[index], drawn[index]]
-  if (!end || !now || !end.width || !end.height) return unit
-  // No taller than the module is drawn: what it holds past that shows as the module grows (`Growing`).
+  const [endFrame, nowFrame] = [ends[index], drawn[index]]
+  if (!endFrame || !nowFrame) return unit
+  const [end, now] = [contentBox(endFrame), contentBox(nowFrame)]
+  if (!end.width || !end.height) return unit
+  // No taller than the module's room is drawn: what it holds past that shows as the module grows (`Growing`).
   const height = Math.min(box.height, now.height)
   const left = clamped(now.x + ((box.x - end.x) * now.width) / end.width, now.x, now.x + now.width - box.width)
   const top = clamped(now.y + ((box.y - end.y) * now.height) / end.height, now.y, now.y + now.height - height)
@@ -278,4 +292,19 @@ export interface HeldScale {
  */
 export function stageHold(held: HeldScale | undefined, earlier: HeldScale | undefined, superseded: unknown): HeldScale | undefined {
   return earlier && earlier.key !== superseded ? earlier : held
+}
+
+/**
+ * `links` as present as a scope switch has brought them in (`DiPicture.arriving`, by key): each arriving link's opacity
+ * scaled by its presence, the rest as they are, all in their order, so the raised links keep one ranking
+ * (`raisedEdges`) and an arriving arrow's raised shaft and origin fade in with it.
+ */
+export function arrivingLinks<Link extends {key: string; opacity: number}>(
+  links: readonly Link[],
+  arriving: ReadonlyMap<string, number>,
+): Link[] {
+  return links.map(link => {
+    const presence = arriving.get(link.key)
+    return presence === undefined ? link : {...link, opacity: link.opacity * presence}
+  })
 }

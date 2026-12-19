@@ -116,6 +116,7 @@ test("a scope switch's scale is held, the view's own scale from before it isn't 
 
 test('a card arriving in a module that moves and grows stays inside the module as it is drawn', async () => {
   const {diMetrics} = await import('../node_modules/.cache/test/geometry.js')
+  const {pad, header} = (await import('../node_modules/.cache/test/constants.js')).moduleFrameMetrics
   const top = card => card.y - diMetrics.height / 2
   // The Shop module moves to another column and gains the cache card in All.
   const from = picture([unit('api', 150, 100)], {}, [{module: 'Shop', x: 30, y: 40, width: 240, height: 140}])
@@ -125,11 +126,11 @@ test('a card arriving in a module that moves and grows stays inside the module a
     const frame = frames.find(each => each.module === 'Shop')
     const cache = units.find(each => each.id === 'cache')
     const inside =
-      cache.x - cache.width / 2 >= frame.x - 1e-9 &&
-      cache.x + cache.width / 2 <= frame.x + frame.width + 1e-9 &&
-      top(cache) >= frame.y - 1e-9 &&
-      top(cache) + cache.height <= frame.y + frame.height + 1e-9
-    assert.ok(inside, `the arriving card is inside its module at ${step / 10}`)
+      cache.x - cache.width / 2 >= frame.x + pad - 1e-9 &&
+      cache.x + cache.width / 2 <= frame.x + frame.width - pad + 1e-9 &&
+      top(cache) >= frame.y + header - 1e-9 &&
+      top(cache) + cache.height <= frame.y + frame.height - pad + 1e-9
+    assert.ok(inside, `the arriving card is inside its module, below its label, at ${step / 10}`)
   }
   assert.deepEqual(
     ['x', 'y'].map(key => morphPicture(from, to, 1, new Map(), sample).units.find(each => each.id === 'cache')[key]),
@@ -137,8 +138,9 @@ test('a card arriving in a module that moves and grows stays inside the module a
   )
 })
 
-test('a listing arriving taller than its module is drawn yet stays inside it, drawn as tall as the module', async () => {
+test('a listing arriving taller than its module is drawn stays inside it, below its label, as tall as its room', async () => {
   const {diMetrics} = await import('../node_modules/.cache/test/geometry.js')
+  const {pad, header} = (await import('../node_modules/.cache/test/constants.js')).moduleFrameMetrics
   const top = card => card.y - diMetrics.height / 2
   const listing = (id, x, y, height) => ({...unit(id, x, y), height})
   const from = picture([unit('api', 150, 100)], {}, [{module: 'Shop', x: 30, y: 40, width: 240, height: 140}])
@@ -149,7 +151,8 @@ test('a listing arriving taller than its module is drawn yet stays inside it, dr
     const {units, frames} = morphPicture(from, to, step / 10, new Map(), sample)
     const frame = frames.find(each => each.module === 'Shop')
     const ledger = units.find(each => each.id === 'ledger')
-    assert.ok(top(ledger) >= frame.y - 1e-9 && top(ledger) + ledger.height <= frame.y + frame.height + 1e-9, `inside at ${step / 10}`)
+    assert.ok(top(ledger) >= frame.y + header - 1e-9, `below the module's label at ${step / 10}`)
+    assert.ok(top(ledger) + ledger.height <= frame.y + frame.height - pad + 1e-9, `inside the module at ${step / 10}`)
   }
   assert.equal(morphPicture(from, to, 1, new Map(), sample).units.find(each => each.id === 'ledger').height, 500)
 })

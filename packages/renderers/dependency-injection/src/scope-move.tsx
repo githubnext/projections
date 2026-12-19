@@ -87,30 +87,6 @@ export function Arriving({presence, children}: {presence: number | undefined; ch
 }
 
 /**
- * `links` drawn by `draw`, those a scope switch brings in (`arriving`, by key) drawn again by it in a layer of their own,
- * as present as they are, so an arriving arrow's raised shaft and origin fade in with it.
- */
-export function ArrivingLinks<Link extends {key: string}>({
-  links,
-  arriving,
-  draw,
-}: {
-  links: readonly Link[]
-  arriving: ReadonlyMap<string, number>
-  draw: (links: readonly Link[]) => ReactNode
-}) {
-  const coming = links.filter(link => arriving.has(link.key))
-  const presence = coming.length ? Math.min(...coming.map(link => arriving.get(link.key) ?? 1)) : undefined
-  // Both layers always, so neither is drawn anew as a move starts or ends.
-  return (
-    <>
-      {draw(links.filter(link => !arriving.has(link.key)))}
-      <g opacity={presence}>{draw(coming)}</g>
-    </>
-  )
-}
-
-/**
  * A card as a scope switch moves it: fading in if only the new layout draws it (`presence`, as `Arriving`), and, drawn
  * shorter than it will be (`height`), as the switch grows it: what it holds (a listing's new rows) is
  * shown only as room opens, inside the card as drawn, never past its foot. At its full height, as it is.

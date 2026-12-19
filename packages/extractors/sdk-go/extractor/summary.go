@@ -4,7 +4,6 @@ package extractor
 // returns.
 
 import (
-	"errors"
 	"fmt"
 	"os/exec"
 	"reflect"
@@ -33,51 +32,6 @@ func bounded(text string) string {
 		return text
 	}
 	return strings.TrimRightFunc(text[:space], unicode.IsSpace) + "…"
-}
-
-// held is the first error in err's tree (as errors.As walks it, through Unwrap() error and Unwrap() []error) that
-// matches, searching at most maxHeldErrors errors, and whether the search finished: past that, one may be held unseen.
-// errors.As stops at the first of a type, a typed nil among them, so one after it, in errors.Join say, would go unseen.
-func held(err error, matches func(error) bool) (error, bool) {
-	pending := []error{err}
-	for searched := 0; len(pending) > 0; searched++ {
-		if searched == maxHeldErrors {
-			return nil, false
-		}
-		at := pending[0]
-		pending = pending[1:]
-		if at == nil {
-			continue
-		}
-		if matches(at) {
-			return at, true
-		}
-		switch tree := at.(type) {
-		case interface{ Unwrap() error }:
-			pending = append(pending, tree.Unwrap())
-		case interface{ Unwrap() []error }:
-			pending = append(pending, tree.Unwrap()...)
-		}
-	}
-	return nil, true
-}
-
-// isFailed is whether err is a [Failed] that isn't a typed nil.
-func isFailed(err error) bool {
-	failed, ok := err.(*Failed)
-	return ok && failed != nil
-}
-
-// isProgram is whether err is a program's failure as os/exec reports it: one that exited ([exec.ExitError]) or never
-// started ([exec.Error]).
-func isProgram(err error) bool {
-	switch program := err.(type) {
-	case *exec.ExitError:
-		return program != nil
-	case *exec.Error:
-		return program != nil
-	}
-	return false
 }
 
 // typeOf is the type err is, as a summary may say it (`*fs.PathError`): the first in its chain of Unwrap() error that
@@ -117,13 +71,8 @@ func failedWith(err error, summaries Summaries) (failed *Failed) {
 			failed = &Failed{Summary: messageExtractorFailed}
 		}
 	}()
-	// As errors.As finds it, depth first and through As methods; else past a typed nil, which stops errors.As.
-	var reported *Failed
-	if errors.As(err, &reported) && reported != nil {
+	if reported := failureIn(err); reported != nil {
 		return reported
-	}
-	if found, _ := held(err, isFailed); found != nil {
-		return found.(*Failed)
 	}
 	program, _ := held(err, isProgram)
 	if summaries == SummariesMessages {

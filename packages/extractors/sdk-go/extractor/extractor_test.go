@@ -420,6 +420,13 @@ func TestAProgramThatNeverStartedSaysOnlyThatACommandFailed(t *testing.T) {
 	}
 }
 
+// cyclic is an error that is its own cause.
+type cyclic struct{}
+
+func (cyclic) Error() string { return "cyclic" }
+
+func (c cyclic) Unwrap() error { return c }
+
 // failing is an error that supplies a *Failed through its As method, as errors.As finds one.
 type failing struct{ failed *Failed }
 
@@ -437,6 +444,9 @@ func (f failing) As(target any) bool {
 func TestAFailureIsFoundAsErrorsAsFindsIt(t *testing.T) {
 	if got := failedOf(failing{Fail("Cannot load the schema", nil).(*Failed)}).Summary; got != "Cannot load the schema" {
 		t.Errorf("reported %q through As", got)
+	}
+	if got := failedOf(cyclic{}).Summary; !strings.HasPrefix(got, messageExtractorFailed) {
+		t.Errorf("reported %q for an error that is its own cause", got)
 	}
 	joined := errors.Join(fmt.Errorf("wrapped: %w", Fail("first", nil)), Fail("second", nil))
 	if got := failedOf(joined).Summary; got != "first" {

@@ -348,9 +348,23 @@
       "events": ["pull_request"]
     },
     "advisories": {
-      "description": "The OSV scan of the root package-lock.json and Cargo.lock for known advisories, including ones dependency review lets through: an npm or Cargo manifest or lockfile",
+      "description": "The OSV scan of the locked dependencies (the root npm and Cargo lockfiles, NuGet lockfiles, go.mod files and Python requirements and lockfiles) for known advisories, including ones dependency review lets through: a manifest or lockfile of those ecosystems",
       "when": {
-        "changes": ["**/package.json", "**/package-lock.json", "**/Cargo.toml", "**/Cargo.lock"]
+        "changes": [
+          "**/package.json",
+          "**/package-lock.json",
+          "**/Cargo.toml",
+          "**/Cargo.lock",
+          "**/*.csproj",
+          "**/packages.lock.json",
+          "**/Directory.Packages.props",
+          "**/go.mod",
+          "**/go.sum",
+          "**/requirements*.txt",
+          "**/pyproject.toml",
+          "**/uv.lock",
+          "**/poetry.lock"
+        ]
       }
     },
     "actions-lock": {

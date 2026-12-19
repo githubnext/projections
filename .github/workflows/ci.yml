@@ -234,9 +234,10 @@ jobs:
         run: |
           gh extension install github/gh-actions-lock --pin v0.4.1
           gh actions-lock --verify --ignore-local-actions
-  # Known advisories in what is already locked: OSV (GitHub's advisories for npm, RustSec's for crates) against the root
-  # package-lock.json and Cargo.lock. It runs nightly, on main, and on a pull request that changes an npm or Cargo
-  # manifest or lockfile, since dependency review can pass a locked version OSV knows is affected. Other pull requests
+  # Known advisories in what is already locked: OSV (GitHub's advisories, RustSec's for crates) against the root npm and
+  # Cargo lockfiles, NuGet lockfiles, go.mod files and Python requirements and lockfiles. It runs nightly, on main, and
+  # on a pull request that changes one of those ecosystems' manifests or lockfiles, since dependency review can pass a
+  # locked version OSV knows is affected. Other pull requests
   # leave it out (unless they run everything), so an advisory published upstream doesn't block a change that can't fix
   # it.
   advisories:

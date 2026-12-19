@@ -73,6 +73,12 @@ Every change must uphold these. CI, lint or a test enforces most of them.
   Extractions are combined only by an explicit downstream extractor that
   declares the others under `extractor.upstream` and owns the merge.
   ([0028](0028-extractors-are-self-contained.md))
+- Projections never parses shell command strings. It launches tools with an
+  argument list, never through a shell, and reads anything about a command (its
+  program, its arguments) only from an argument list it holds. A command that
+  exists only as a string is opaque. An extractor SDK names a failed program
+  only from its own tool runner: another library's error doesn't reliably say
+  whether a shell ran the command. ([0031](0031-no-shell-string-parsing.md))
 
 <!-- end generated: invariants -->
 

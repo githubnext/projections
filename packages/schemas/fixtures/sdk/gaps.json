@@ -1,7 +1,7 @@
 {
   "version": 0,
   "description": "Per SDK, each conformance case it does not run (<family>/<case>) and why: a case about values its types rule out, or behaviour it does not implement yet. The runner (tools/scripts/sdk-conformance.mjs) fails a gap for a case that no longer exists. ceiling is how many there are: a gap can only be removed, lowering it.",
-  "ceiling": 91,
+  "ceiling": 87,
   "gaps": {
     "go": {
       "protocol/items-that-are-a-string": "Extraction.Entities is a slice",
@@ -16,7 +16,8 @@
       "protocol/an-entity-without-a-label": "Label is a string, and an empty label is allowed",
       "protocol/a-field-an-extraction-has-not": "Extraction is a struct",
       "protocol/missing-inputs-that-are-not-an-array-are-left-for-the-runner": "MissingInputs is a []string",
-      "protocol/missing-inputs-that-are-not-all-strings-are-left-for-the-runner": "MissingInputs is a []string"
+      "protocol/missing-inputs-that-are-not-all-strings-are-left-for-the-runner": "MissingInputs is a []string",
+      "failures/a-failed-tool-the-sdk-ran-is-named": "The Go SDK has no tool runner for extractors, and a program is named only from one"
     },
     "rust": {
       "protocol/items-that-are-a-string": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
@@ -70,13 +71,10 @@
       "failures/failed-tools-held-together": "The .NET SDK's driver runs failed tools in a later change",
       "failures/failed-tools-whose-output-overlaps": "The .NET SDK's driver runs failed tools in a later change",
       "failures/a-failed-tool-past-many-errors": "The .NET SDK's driver runs failed tools in a later change",
-      "failures/a-shell-command-that-sets-a-variable": "The .NET SDK's driver runs failed tools in a later change",
-      "failures/a-shell-command-that-sets-a-quoted-value": "The .NET SDK's driver runs failed tools in a later change",
-      "failures/a-shell-command-whose-value-has-no-break-spaces": "The .NET SDK's driver runs failed tools in a later change",
-      "failures/a-shell-command-in-a-group": "The .NET SDK's driver runs failed tools in a later change",
-      "failures/a-shell-command-as-an-argument-list": "The .NET SDK's driver runs failed tools in a later change",
-      "failures/a-shell-command-whose-value-runs-on": "The .NET SDK's driver runs failed tools in a later change",
-      "failures/a-message-that-quotes-part-of-what-a-failed-tool-wrote": "The .NET SDK's driver runs failed tools in a later change"
+      "failures/a-message-that-quotes-part-of-what-a-failed-tool-wrote": "The .NET SDK's driver runs failed tools in a later change",
+      "failures/a-failed-tool-the-sdk-ran-is-named": "The .NET SDK's driver runs failed tools in a later change",
+      "failures/a-command-line-is-never-parsed": "The .NET SDK's driver runs failed tools in a later change",
+      "failures/a-command-line-given-as-a-list-is-never-parsed": "The .NET SDK's driver runs failed tools in a later change"
     },
     "python": {
       "failures/an-error": "The Python SDK reports only fail(); reporting every error is a later change",
@@ -94,13 +92,13 @@
       "failures/failed-tools-held-together": "The Python SDK's driver runs failed tools in a later change",
       "failures/failed-tools-whose-output-overlaps": "The Python SDK's driver runs failed tools in a later change",
       "failures/a-failed-tool-past-many-errors": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-shell-command-that-sets-a-variable": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-shell-command-that-sets-a-quoted-value": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-shell-command-whose-value-has-no-break-spaces": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-shell-command-in-a-group": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-shell-command-as-an-argument-list": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-shell-command-whose-value-runs-on": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-message-that-quotes-part-of-what-a-failed-tool-wrote": "The Python SDK's driver runs failed tools in a later change"
+      "failures/a-message-that-quotes-part-of-what-a-failed-tool-wrote": "The Python SDK's driver runs failed tools in a later change",
+      "failures/a-failed-tool-the-sdk-ran-is-named": "The Python SDK's driver runs failed tools in a later change",
+      "failures/a-command-line-is-never-parsed": "The Python SDK's driver runs failed tools in a later change",
+      "failures/a-command-line-given-as-a-list-is-never-parsed": "The Python SDK's driver runs failed tools in a later change"
+    },
+    "typescript": {
+      "failures/a-failed-tool-the-sdk-ran-is-named": "The TypeScript SDK has no tool runner, and a program is named only from one"
     }
   }
 }

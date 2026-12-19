@@ -77,11 +77,14 @@ impl Context {
             .iter()
             .map(|pattern| pattern.trim_start_matches("./").trim_end_matches('/'))
             .collect();
-        let reachable: Vec<&str> = patterns
-            .iter()
-            .copied()
-            .filter(|pattern| self.require_in_scope(pattern, pattern, true).is_ok())
-            .collect();
+        // Only an alternative outside the scope is left out: one that isn't a valid anchor is still an error.
+        let mut reachable = vec![];
+        for pattern in &patterns {
+            let name = anchor_name(pattern, true)?;
+            if self.outside_scope(pattern, &name, true)?.is_none() {
+                reachable.push(*pattern);
+            }
+        }
         let patterns = if reachable.is_empty() { patterns } else { reachable };
         let mut matching = vec![];
         for pattern in &patterns {
@@ -111,19 +114,26 @@ impl Context {
     /// each revision, so the scope can't tell a pattern whose files the
     /// revision lacks from one outside it.
     fn require_in_scope(&self, relative: &str, name: &str, glob: bool) -> Result<()> {
-        let Some(scope) = self.scope() else { return Ok(()) };
+        if let Some(message) = self.outside_scope(relative, name, glob)? {
+            bail!(message);
+        }
+        Ok(())
+    }
+
+    /// What [`Context::require_in_scope`] fails with for the anchor `name`, or
+    /// `None` when it's in the scope; an error when it isn't a repository path.
+    fn outside_scope(&self, relative: &str, name: &str, glob: bool) -> Result<Option<String>> {
+        let Some(scope) = self.scope() else { return Ok(None) };
         if name.is_empty() || glob && name.contains(['*', '?']) {
-            return Ok(());
+            return Ok(None);
         }
         let path = self.anchor_path(relative, name)?;
-        ensure!(
-            crate::within(scope, &path),
+        Ok((!crate::within(scope, &path)).then(|| {
             say(
                 messages::ANCHOR_OUTSIDE_SCOPE,
-                &[("anchor", &quoted(&Value::from(path))), ("scope", &scope.join(", "))]
+                &[("anchor", &quoted(&Value::from(path))), ("scope", &scope.join(", "))],
             )
-        );
-        Ok(())
+        }))
     }
 
     fn anchor(&self, input: &str, exists: bool) {

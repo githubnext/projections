@@ -339,6 +339,16 @@ fn alternative_anchors_outside_the_scope_are_left_out_unless_every_one_is() {
         error,
         "The anchor \"deploy/app.yaml\" is outside the declared scope (src); declare it in the definition's scope"
     );
+    // Only an alternative outside the scope is left out: one that isn't an anchor is still an error.
+    let cx = objects(root.path(), &tree, Some(json!(["src"])));
+    let error = cx
+        .subject_matches_any(&["/tmp/schema", "src/missing.json"], &files)
+        .unwrap_err()
+        .to_string();
+    assert_eq!(
+        error,
+        "The anchor \"/tmp/schema\" isn't within the project; name it relative to the project"
+    );
 }
 
 #[test]

@@ -84,3 +84,49 @@ test('a switch whose new scope is still drawn busy when the wait ends fails as o
     mock.timers.reset()
   }
 })
+
+test('a switch is read once the renderer has drawn it, and recorded until its view rests, however long that takes', async () => {
+  mock.timers.enable({apis: ['Date']})
+  try {
+    const extraction = ids => ({
+      protocolVersion: 0,
+      schema: 'graph/v0',
+      entities: ids.map(id => ({id, kind: 'item', label: id})),
+      relationships: [],
+    })
+    const subject = {
+      mode: 'comparison',
+      before: extraction(['b']),
+      after: extraction(['a', 'b']),
+      comparison: {
+        protocolVersion: 0,
+        changes: [{id: 'a', collection: 'entities', before: [], after: ['a'], status: 'added', correspondence: 'exact'}],
+        steps: [{changes: ['a']}],
+      },
+    }
+    const measured = []
+    let moving = 0
+    const driver = {
+      load: async () => ({capabilities: {changesScope: 'supported'}}),
+      filter: async () => undefined,
+      async measure(call) {
+        measured.push(call)
+        if (call === 'frameState') return {waiting: false}
+        if (call === 'motionStart') moving = 3
+        // Still moving for the first three reads after each switch, as on a machine stepping a long move.
+        if (call === 'motionStill') return moving-- <= 0
+        if (call === 'motionRead') return {frames: [], viewport}
+        return undefined
+      },
+      sleep: async ms => {
+        mock.timers.tick(ms)
+      },
+    }
+    assert.deepEqual(await scopeSwitchChecks['scope-switch'](driver, subject, {modes: ['diff']}), [])
+    const first = measured.slice(measured.indexOf('motionStart'), measured.indexOf('motionRead') + 1)
+    assert.ok(first.indexOf('motionFrames') < first.indexOf('frameState'), 'drawn before it is read')
+    assert.equal(first.filter(call => call === 'motionStill').length, 4, 'recorded until it rests')
+  } finally {
+    mock.timers.reset()
+  }
+})

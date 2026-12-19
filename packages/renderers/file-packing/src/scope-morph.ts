@@ -65,23 +65,34 @@ export function morphPacking(from: PackingView, to: PackingView, mix: number): P
     return moved
   })
   const [a, b] = [from.view, to.view]
+  // Drawn as wide as the stage is, between the two: its scale is that width over the part of the plane in view.
+  const width = mixed(a.width, b.width, mix)
+  const drawnWidth = mixed(a.width * a.scale, b.width * b.scale, mix)
   const view = {
     x: mixed(a.x, b.x, mix),
     y: mixed(a.y, b.y, mix),
-    width: mixed(a.width, b.width, mix),
+    width,
     height: mixed(a.height, b.height, mix),
-    scale: mixed(a.scale, b.scale, mix),
+    scale: width > 0 ? drawnWidth / width : b.scale,
   }
   return {circles, view}
 }
 
-/** How far the farthest circle both packings draw moves from one to the other, in the plane's units at its scale. */
+/** Where a circle's centre is drawn in a view, CSS px from the view's corner (before the stage's own fit). */
+const onScreen = (circle: Circle, view: PackingView['view']) => ({x: (circle.x - view.x) * view.scale, y: (circle.y - view.y) * view.scale})
+
+/**
+ * How far the farthest circle both packings draw moves on screen from one view to the other, CSS px before the stage's
+ * own fit: each view's origin and scale counted, so a circle the packings place alike still travels as the view moves.
+ */
 export function packingTravel(from: PackingView, to: PackingView): number {
   const was = new Map(from.circles.map(circle => [circle.id, circle]))
   let farthest = 0
   for (const circle of to.circles) {
     const old = was.get(circle.id)
-    if (old) farthest = Math.max(farthest, Math.hypot(circle.x - old.x, circle.y - old.y))
+    if (!old) continue
+    const [start, end] = [onScreen(old, from.view), onScreen(circle, to.view)]
+    farthest = Math.max(farthest, Math.hypot(end.x - start.x, end.y - start.y))
   }
-  return farthest * to.view.scale
+  return farthest
 }

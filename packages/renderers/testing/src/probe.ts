@@ -68,6 +68,8 @@ import {
   visibleEntities,
   motionStart,
   motionRead,
+  motionFrames,
+  motionStill,
 } from './measure.js'
 import type {ProbeCall, ProbeLayoutAnswer, ProbeLayoutRequest, SharedLayouts} from './types.js'
 import {alertLength} from './constants.js'
@@ -134,6 +136,8 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   textCuts: () => textCuts(),
   motionStart: () => motionStart(),
   motionRead: () => motionRead(),
+  motionFrames: () => motionFrames(),
+  motionStill: () => motionStill(),
 }
 
 /**

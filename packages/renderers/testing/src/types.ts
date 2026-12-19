@@ -225,6 +225,8 @@ export type ProbeCall =
   | 'frameState'
   | 'motionStart'
   | 'motionRead'
+  | 'motionFrames'
+  | 'motionStill'
 
 /**
  * One animation frame of a recording (the probe's `motionStart` and `motionRead`): when it was drawn, ms from the

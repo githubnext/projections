@@ -31,7 +31,7 @@ import {nameOf, placeLabels} from './labels.js'
 import {useLabelSize, useStageSize} from './stage.js'
 import {Tooltip} from './tooltip.js'
 import {circleLimit, labelAdvance, unmeasuredArea} from './constants.js'
-import {morphPacking, packingTravel} from './scope-morph.js'
+import {morphPacking, packingTravel, type PackingView} from './scope-morph.js'
 
 export function FilePackingRenderer(props: RendererProps<typeof accepts>) {
   const {model, schedule, progress, selectedId, onSelect, locale, diff, controls, colorMode} = props
@@ -113,7 +113,9 @@ export function FilePackingRenderer(props: RendererProps<typeof accepts>) {
   )
   // A switch between Changes and All moves each circle, and the view, from the old scope's packing to the new one's.
   const target = useMemo(() => ({circles: packed, view: fitted}), [packed, fitted])
-  const {circles: all, view} = useScopeMorph(target, props, morphPacking, packingTravel).frame
+  // How far it travels as drawn, the stage's fit counted.
+  const travel = useCallback((from: PackingView, to: PackingView) => packingTravel(from, to) * fit, [fit])
+  const {circles: all, view} = useScopeMorph(target, props, morphPacking, travel).frame
 
   const circles = useMemo(() => (all.length > circleLimit ? all.toSorted((a, b) => b.r - a.r).slice(0, circleLimit) : all), [all])
   const byId = useMemo(() => new Map(all.map(circle => [circle.id, circle])), [all])

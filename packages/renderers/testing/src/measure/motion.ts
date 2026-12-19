@@ -1,7 +1,7 @@
 // Where every item is drawn in each animation frame, from when a recording starts until it is read (for the probe's
 // `motionStart` and `motionRead`): what the `scope-switch` check reads a view change from.
 import type {MotionFrame} from '../types.js'
-import {motionBand} from '../constants.js'
+import {motionBand, motionStillFrames} from '../constants.js'
 
 declare global {
   /** The recording under way in this renderer document, if one is. */
@@ -67,4 +67,33 @@ export function motionRead(): {frames: MotionFrame[]; viewport: {width: number; 
   // Drawn now, however long after the last frame: a layout that held up the frames shows as the wait it was.
   if (recording) frames.push({ms: performance.now() - recording.start, items: drawnItems()})
   return {frames, viewport: {width: innerWidth, height: innerHeight}}
+}
+
+/** Resolves after `count` animation frames. */
+function afterFrames(count: number): Promise<void> {
+  return new Promise(resolve => {
+    const step = (left: number) => {
+      if (left <= 0) resolve()
+      else requestAnimationFrame(() => step(left - 1))
+    }
+    step(count)
+  })
+}
+
+/** Resolves after two animation frames: an update the renderer was just sent is drawn by then. */
+export function motionFrames(): Promise<void> {
+  return afterFrames(2)
+}
+
+/**
+ * Whether the view has come to rest: once `motionStillFrames` more frames are recorded, every item is drawn in the same
+ * place in each of them. False without a recording.
+ */
+export async function motionStill(): Promise<boolean> {
+  const recording = globalThis.projectionsMotion
+  if (!recording) return false
+  await afterFrames(motionStillFrames)
+  const last = recording.frames.slice(-motionStillFrames)
+  const first = JSON.stringify(last[0]?.items)
+  return last.length === motionStillFrames && last.every(frame => JSON.stringify(frame.items) === first)
 }

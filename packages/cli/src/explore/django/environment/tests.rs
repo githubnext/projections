@@ -326,9 +326,25 @@ fn poetry_and_pipenv_install_into_the_project_s_venv_an_earlier_step_created() {
     )
     .unwrap();
     assert_eq!(at(&["pipenv", "sync"], earlier).as_deref(), Some(".venv"));
-    std::fs::write(root.join(".env"), "DEBUG=1\nPIPENV_VENV_IN_PROJECT=0\n").unwrap();
-    assert_eq!(at(&["pipenv", "sync"], earlier), None);
+    std::fs::write(root.join(".env"), "PIPENV_VENV_IN_PROJECT=1 # keep it local\n").unwrap();
+    assert_eq!(at(&["pipenv", "sync"], earlier).as_deref(), Some(".venv"));
+    for moved in [
+        "DEBUG=1\nPIPENV_VENV_IN_PROJECT=0\n",
+        "export\tPIPENV_VENV_IN_PROJECT=0\n",
+        "'PIPENV_PIPFILE'=other/Pipfile\n",
+    ] {
+        std::fs::write(root.join(".env"), moved).unwrap();
+        assert_eq!(at(&["pipenv", "sync"], earlier), None, "{moved:?}");
+    }
     assert_eq!(proposed(&run(&["Pipfile", "Pipfile.lock"]), root), None);
+    std::fs::remove_file(root.join(".env")).unwrap();
+    std::fs::write(root.join("Pipfile"), "[pipenv]\nventing = 1\nvenv_in_project = false\n").unwrap();
+    assert_eq!(at(&["pipenv", "sync"], earlier), None);
+    std::fs::write(root.join("Pipfile"), "[pipenv]\nvenv_in_project = true\n").unwrap();
+    assert_eq!(at(&["pipenv", "sync"], earlier).as_deref(), Some(".venv"));
+    // A dry run installs nothing, and pip options passed on may install anywhere.
+    assert_eq!(at(&["poetry", "install", "--dry-run"], earlier), None);
+    assert_eq!(at(&["pipenv", "sync", "--extra-pip-args=--target vendor"], earlier), None);
     // One explore can't read safely, such as a link, may say anything.
     #[cfg(unix)]
     {

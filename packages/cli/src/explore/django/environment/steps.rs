@@ -8,11 +8,13 @@ use std::path::Path;
 mod destination;
 mod existing;
 mod redirects;
+mod settings;
 
 use destination::destination;
+pub(super) use existing::creates_venv;
 use existing::existing;
-pub(super) use existing::{creates_venv, keeps_venv};
 use redirects::{REDIRECTS, redirected};
+pub(super) use settings::keeps_venv;
 
 /// Whether a prepare step may install Python packages: its command runs an installer (uv, pip, Poetry, Pipenv or PDM)
 /// with its install subcommand. A shell script (`sh -c`, `cmd /c`), which explore doesn't read, may install them, so

@@ -42,6 +42,7 @@ pub fn lease(runner: &Runner, commit: &str, strategy: Strategy, scope: Option<&[
         notes.push("The sparse workspace strategy needs a declared scope; this projection has none, so a full worktree was used.".into());
         strategy = Strategy::Worktree;
     }
+    crate::cache::private_directory(&directory(runner)?)?;
     let base = slots(runner)?;
     crate::cache::private_directory(&base)?;
     let (home, lock) = slot(&base, &family(strategy, scope))?;
@@ -350,7 +351,6 @@ fn clean_with(runner: &Runner, mut removing: impl FnMut(&Path)) -> Result<Vec<St
     }
     runner.git(&root, &["worktree", "prune"], None, 1024 * 1024)?;
     removed.sort();
-    removed.dedup();
     Ok(removed)
 }
 

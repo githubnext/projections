@@ -38,12 +38,11 @@ const comparisons = []
 for (const {name, file, run} of downloaded()) {
   const index = checkIndex(JSON.parse(readFileSync(file, 'utf8')))
   if (index.repository !== repository) throw new Error(`${name} is ${index.repository}'s comparison, not ${repository}'s`)
-  const compared = String(index.head.run)
-  if (run !== undefined && compared !== run) throw new Error(`${name} compares run ${compared}, not run ${run}`)
-  if (!/^\d{1,20}$/u.test(compared)) throw new Error(`${name} compares no run: ${compared}`)
+  // checkIndex holds head.run to a positive safe integer.
+  if (run !== undefined && String(index.head.run) !== run) throw new Error(`${name} compares run ${index.head.run}, not run ${run}`)
   // The comment shows only notable projections, and images only of those that have them.
   const drawn = index.projections.some(projection => projection.notable && projection.images?.length)
-  if (notable(index) && drawn) comparisons.push({run: Number(compared), number: index.number})
+  if (notable(index) && drawn) comparisons.push({run: index.head.run, number: index.number})
 }
 console.log(
   comparisons.length

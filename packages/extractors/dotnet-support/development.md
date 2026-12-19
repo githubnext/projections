@@ -8,14 +8,15 @@ PATH or `PROJECTIONS_DOTNET_EXECUTABLE`) in locked mode against
 `packages.lock.json`, then embeds `helper/publish/` in
 `packages/cli/dist/projections`. The only package references are Roslyn's
 reference assemblies with `ExcludeAssets="runtime"`, so publishing fails if any
-NuGet package would be redistributed or any file other than the three helper
+NuGet package would be redistributed or any file other than the four helper
 files appears; the helper therefore adds nothing to `THIRD_PARTY_NOTICES.txt`.
 Restoring those reference packages needs NuGet access (or a populated package
 cache) at build time only. Without a usable SDK, the build prints a warning and
 omits the helper; set `PROJECTIONS_REQUIRE_HELPERS=1` to fail instead (CI does
 when `native` is enabled). SDK failures such as restore or compile errors always
-fail the build. After changing package references, regenerate the lock file with
-`dotnet restore helper/Projections.Dotnet.csproj --force-evaluate`.
+fail the build. After changing package references, regenerate the lock files
+with `dotnet restore helper/Projections.Dotnet.csproj --force-evaluate` and
+`dotnet restore helper/PublicApi/Projections.Dotnet.PublicApi.csproj --force-evaluate`.
 
 ## Validation and CI
 

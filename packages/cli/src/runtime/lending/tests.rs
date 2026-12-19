@@ -162,3 +162,22 @@ fn cleanup_never_follows_a_changed_ancestor() {
     assert!(made.join("keep").is_dir());
     assert!(reclaim(&record).is_err());
 }
+
+/// A workspace package beside a lent `.bin` counts as linked source, whatever the lockfile says: its executables run
+/// the working tree's source even when the copy holds the revision's and no installed package imports it.
+#[test]
+fn a_workspace_packages_executables_count_as_linked_source() {
+    let (repository, modules, copy) = installed();
+    let root = fs::canonicalize(repository.path()).unwrap();
+    fs::create_dir_all(root.join("packages").join("tool")).unwrap();
+    fs::create_dir_all(modules.join(".bin")).unwrap();
+    symlink("../packages/tool", modules.join("tool")).unwrap();
+    let lockfile = r#"{"lockfileVersion": 3, "packages": {"node_modules/tool": {"resolved": "packages/tool", "link": true},
+        "node_modules/left-pad": {"version": "1.0.0"}}}"#;
+    fs::write(root.join("package-lock.json"), lockfile).unwrap();
+    fs::create_dir_all(copy.path().join("packages").join("tool")).unwrap();
+    let lent = lend(repository.path(), copy.path(), &["packages/tool/package.json".to_owned()], None).unwrap();
+    assert!(lent.transitive.is_empty() && lent.unheld.is_empty());
+    assert_eq!(lent.linked_source(|_| false), ["tool → packages/tool"]);
+    assert!(lent.linked_source(|path| path == "packages/tool").is_empty());
+}

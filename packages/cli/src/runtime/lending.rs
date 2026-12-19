@@ -41,8 +41,8 @@ pub(super) struct Lent {
     /// The workspace packages linked to the copy's source that an installed package, linked to the working tree's,
     /// may import, `(name, path)`: Node resolves that import from the working tree, where the installed package is.
     transitive: Vec<(String, String)>,
-    /// The workspace packages beside a lent `.bin`, whose executables are the working tree's.
-    executables: Vec<String>,
+    /// The workspace packages beside a lent `.bin`, `(name, path)`, whose executables are the working tree's.
+    executables: Vec<(String, String)>,
     record: Option<PathBuf>,
 }
 
@@ -85,22 +85,24 @@ impl Lent {
             ));
         }
         if !self.executables.is_empty() {
+            let names: Vec<&str> = self.executables.iter().map(|(name, _)| name.as_str()).collect();
             limitations.push(format!(
                 "Executables run through node_modules/.bin are the working tree's, so one a workspace package provides ({}) runs the working tree's source.",
-                self.executables.join(", ")
+                names.join(", ")
             ));
         }
         limitations
     }
 
     /// The workspace packages that may load the repository's own source from the working tree (the copy doesn't
-    /// hold it, or an installed package imports it), which `allowed` doesn't admit (repository-relative), as
-    /// `name → path`.
+    /// hold it, an installed package imports it, or its executables run through a lent `.bin`), which `allowed`
+    /// doesn't admit (repository-relative), as `name → path`.
     pub(super) fn linked_source(&self, allowed: impl Fn(&str) -> bool) -> Vec<String> {
         let mut found: Vec<String> = self
             .unheld
             .iter()
             .chain(&self.transitive)
+            .chain(&self.executables)
             .filter(|(_, path)| !allowed(path))
             .map(named)
             .collect();
@@ -155,6 +157,16 @@ impl Drop for Lent {
             } else {
                 let _ = cleanup::write_record(record, &remaining);
             }
+        }
+    }
+}
+
+/// Adds what `lent` says ([`Lent::limitations`]) to a run's `limitations`, each once: the examined revision's copy and
+/// the program's may say the same.
+pub(super) fn say(lent: &[Lent], limitations: &mut Vec<String>) {
+    for limitation in lent.iter().flat_map(Lent::limitations) {
+        if !limitations.contains(&limitation) {
+            limitations.push(limitation);
         }
     }
 }
@@ -231,7 +243,7 @@ pub(super) fn lend(repository: &Path, copy: &Path, files: &[String], record: Opt
         let unheld = lent.unheld.len();
         let (remapped, bin) = lent.fill(&canonical, copy, &relative, &source, &directory);
         if bin {
-            let workspaces = remapped.iter().chain(&lent.unheld[unheld..]).map(|(name, _)| name.clone());
+            let workspaces: Vec<(String, String)> = remapped.iter().chain(&lent.unheld[unheld..]).cloned().collect();
             lent.executables.extend(workspaces);
         }
         let names: Vec<String> = remapped.iter().map(|(name, _)| name.clone()).collect();

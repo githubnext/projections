@@ -2623,6 +2623,25 @@ fn check_does_not_verify_a_scope_whose_lent_packages_link_to_source_outside_it()
     assert!(ok, "{report}");
 }
 
+/// A run lent packages in both the examined commit's workspace and a copy of
+/// the program's revision says each limitation once.
+#[test]
+fn a_run_lent_packages_twice_says_each_limitation_once() {
+    let root = items_importing_installed_packages(Value::Null);
+    // Neither side is checked out: the head side runs in a workspace, its program from a copy of the base.
+    fs::write(root.path().join("data/items.json"), r#"["a"]"#).unwrap();
+    let output = run_cli(
+        root.path(),
+        &["compare", "HEAD~1..HEAD", "-p", "items", "--trust", "--no-cache", "--json"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let limitations = document["after"]["provenance"]["limitations"].as_array().unwrap();
+    let unique: std::collections::BTreeSet<_> = limitations.iter().map(Value::to_string).collect();
+    assert_eq!(unique.len(), limitations.len(), "{limitations:?}");
+    assert!(unique.iter().any(|text| text.contains("Not cached")), "{limitations:?}");
+}
+
 /// A run lent the working tree's installed packages is never read from or
 /// written to the cache, whatever its determinism or lockfile: what it loads
 /// from them is nothing its key holds. It says so.

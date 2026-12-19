@@ -110,8 +110,9 @@ function jsonRecordChecks(schema, document, schemaAt, expression, path, indent) 
     if (!allowsNull(field)) lines.push(`${indent}CheckJsonNotNull(${at}, ${expression}, ${JSON.stringify(name)});`)
     if (Array.isArray(field.enum)) lines.push(`${indent}CheckJsonEnum(${at}, ${value}, ${enumValues(field.enum)});`)
     else if (jsonTypes.has(field.type)) lines.push(`${indent}CheckJsonType(${at}, ${value}, ${JSON.stringify(field.type)});`)
-    if (field.minLength !== undefined)
+    if (field.minLength !== undefined) {
       lines.push(`${indent}CheckMinLength(${at}, (${value} as JsonValue)?.GetValue<string>(), ${field.minLength});`)
+    }
   }
   return lines
 }

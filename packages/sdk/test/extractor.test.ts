@@ -373,7 +373,16 @@ test('a failed shell command is named by its program, never by the variables it 
   // `exec`'s error: its command line as `cmd`.
   const run = (cmd: string) => Object.assign(new Error(`Command failed: ${cmd}`), {cmd, code: 1, killed: false, signal: null})
   assert.equal(failureSummary(run('AUTH_TOKEN=s3cr3t GIT_ASKPASS=x git fetch')), 'git exited with exit code 1')
-  for (const unsafe of ['(AUTH_TOKEN=s3cr3t false)', '{ AUTH_TOKEN=s3cr3t; false; }', '$(echo s3cr3t)', 'AUTH_TOKEN=s3cr3t']) {
+  for (const unsafe of [
+    '(AUTH_TOKEN=s3cr3t false)',
+    '{ AUTH_TOKEN=s3cr3t; false; }',
+    '$(echo s3cr3t)',
+    'AUTH_TOKEN=s3cr3t',
+    "PASSWORD='first s3cr3t last' false",
+    'PASSWORD="first s3cr3t" false',
+    'PASSWORD=first\\ s3cr3t false',
+    'PASSWORD=$(cat key) s3cr3t',
+  ]) {
     assert.equal(failureSummary(run(unsafe)), 'A command exited with exit code 1')
   }
   // `execSync`'s error: its command line only in its message.

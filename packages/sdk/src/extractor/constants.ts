@@ -23,6 +23,11 @@ export const COMMAND_FAILED = 'Command failed: '
 /** A shell command line's leading `NAME=value`, which sets the program's environment, perhaps with a token. */
 export const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/u
 /**
+ * A `NAME=value` that is one shell word as written: its value has no quotes, escapes, expansions or operators, which
+ * could make it run on past the next white space.
+ */
+export const PLAIN_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=[^\s'"\\`$(){};&|<>]*$/u
+/**
  * A command line's word that can only be a program's name or path. Any other (`(TOKEN=…`, `{`, `$(…)`) is shell syntax
  * whose words can hold a token, so the command isn't named.
  */

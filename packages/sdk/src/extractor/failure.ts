@@ -1,7 +1,15 @@
 // A failure's summary (docs/contracts/extractors.md#failures-and-warnings): what an error the extractor didn't catch
 // says, its causes' messages joined as the other SDKs join them, which report.ts writes as the failure report.
 import {isNativeError} from 'node:util/types'
-import {COMMAND_FAILED, ENV_ASSIGNMENT, MAX_FAILURE_CAUSES, MAX_SUMMARY_CHARS, PLAIN_PROGRAM, WHITE_SPACE} from './constants.ts'
+import {
+  COMMAND_FAILED,
+  ENV_ASSIGNMENT,
+  MAX_FAILURE_CAUSES,
+  MAX_SUMMARY_CHARS,
+  PLAIN_ASSIGNMENT,
+  PLAIN_PROGRAM,
+  WHITE_SPACE,
+} from './constants.ts'
 import {say} from './messages.ts'
 
 /** Whether `thrown` is an error, made in this realm or another, such as a `node:vm` context's. */
@@ -62,15 +70,17 @@ function messageOf(thrown: unknown): string {
 }
 
 /**
- * The program a command line runs: its first word past any `NAME=value` it sets first, and only a plain name or path
- * (`PLAIN_PROGRAM`), since shell syntax around it can hold a token. Undefined when that can't be told safely.
+ * The program a command line runs: its first word past any plain `NAME=value` it sets first (`PLAIN_ASSIGNMENT`), and
+ * only a plain name or path (`PLAIN_PROGRAM`), since shell syntax around it can hold a token. Undefined when that can't
+ * be told safely.
  */
 function programOf(commandLine: string): string | undefined {
-  const program = commandLine
-    .trim()
-    .split(/\s+/u)
-    .find(word => !ENV_ASSIGNMENT.test(word))
-  return program !== undefined && PLAIN_PROGRAM.test(program) ? program : undefined
+  for (const word of commandLine.trim().split(/\s+/u)) {
+    if (!ENV_ASSIGNMENT.test(word)) return PLAIN_PROGRAM.test(word) ? word : undefined
+    // A quoted or escaped value can run on past this word, so the words after it can't be told from it.
+    if (!PLAIN_ASSIGNMENT.test(word)) return undefined
+  }
+  return undefined
 }
 
 /**

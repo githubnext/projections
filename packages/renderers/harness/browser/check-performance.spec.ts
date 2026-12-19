@@ -10,6 +10,7 @@ import {
   type FixturesInspector,
 } from '@githubnext/projections-renderer-testing/playwright'
 import {cli, inspectorArguments} from '../scripts/inspector.mjs'
+import {calibrate, factorRange, typicalReferenceMs, type Calibration} from './calibration.js'
 import {largeScenarios} from './large.js'
 
 /**
@@ -31,6 +32,11 @@ import {largeScenarios} from './large.js'
  * grew there from 88 s to 103 s and failed. Checks that read a settled view now share its load (`settledReads` in the
  * testing package's presentations.ts), so a workstation takes about 81 s, 37 s and 45 s again, from 102 s, 48 s and
  * 50 s.
+ *
+ * On CI the budgets are calibrated (calibration.ts): a fixed piece of browser work, timed first on the same runner, scales
+ * them by how fast the runner is against a typical one, between 0.7 and 1.25 times. Over main's runs of December 2026
+ * the three checks took from 0.7 to 1.1 times their median, together, as the runner varied; scaled so, each varied by
+ * 6-16% at most, so the budgets hold on a slow runner and still catch a regression on a fast one.
  *
  * Timed runs must have the machine to themselves: sharing a four-core runner with three other workers once stretched
  * the schema's 68 s to 495 s. So they run in a project of their own (`performance`), one at a time, which CI gives a
@@ -66,7 +72,21 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
 
 let inspector: FixturesInspector | undefined
 let scenarios: string | undefined
-test.beforeAll(async () => {
+/** On CI, this runner's speed against a typical one, which scales CI's budgets. */
+let calibration: Calibration | undefined
+test.beforeAll(async ({browser}) => {
+  if (process.env.CI) {
+    const page = await browser.newPage()
+    calibration = await calibrate(page)
+    await page.close()
+    const applied = calibration.capped
+      ? `capped at ${factorRange.most}: this runner is too slow for the timed checks to mean much, so they may fail`
+      : `applied ${calibration.factor.toFixed(2)}`
+    // In the output of every run, so CI's logs say how fast each runner was and what each budget became.
+    console.log(
+      `Calibration: the reference took ${calibration.referenceMs.toFixed(0)} ms (the median of 5), ${typicalReferenceMs} ms on a typical CI runner: factor ${calibration.raw.toFixed(2)}, ${applied}`,
+    )
+  }
   scenarios = largeScenarios()
   inspector = await startInspector({cli, fixtures: [scenarios], renderers: inspectorArguments().bundles})
 })
@@ -88,8 +108,10 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
 
 for (const budget of budgets) {
   const {renderer, name} = budget
-  const limit = process.env.CI ? budget.ciMs : budget.budgetMs
-  test(`${renderer}: a large ${name}: the checks finish within ${limit / 1000} s`, async ({page}, info) => {
+  const nominal = process.env.CI ? budget.ciMs : budget.budgetMs
+  test(`${renderer}: a large ${name}: the checks finish within ${nominal / 1000} s`, async ({page}, info) => {
+    // CI's budget, at this runner's speed; a workstation's as it is.
+    const limit = calibration ? nominal * calibration.factor : nominal
     test.setTimeout(2 * limit)
     let frames = 0
     page.on('frameattached', () => frames++)
@@ -100,7 +122,10 @@ for (const budget of budgets) {
       .slice(0, 5)
       .map(result => `${result.id} ${seconds(result.durationMs)}`)
       .join(', ')
-    const timing = `large ${name}: ${seconds(large.elapsed)} of ${seconds(limit)} (${process.env.CI ? 'CI' : 'a workstation'}'s budget); ${frames} renderer frames; slowest: ${slowest}`
+    const budgetText = calibration
+      ? `CI's budget of ${seconds(nominal)} at a typical runner's speed, × ${calibration.factor.toFixed(2)} for this runner's`
+      : `${process.env.CI ? 'CI' : 'a workstation'}'s budget`
+    const timing = `large ${name}: ${seconds(large.elapsed)} of ${seconds(limit)} (${budgetText}); ${frames} renderer frames; slowest: ${slowest}`
     info.annotations.push({type: 'timing', description: timing})
     // In the output of every run, before anything is asserted, so CI's logs record how long each took, passing or not.
     console.log(timing)

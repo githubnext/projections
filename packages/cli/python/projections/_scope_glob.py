@@ -168,9 +168,31 @@ def _class_bytes(ranges):
     return held
 
 
+def _trampoline(steps):
+    # Runs `steps`, a generator that yields the generators it calls and receives their results, without Python's own
+    # call stack: a scope path may nest alternatives some hundreds deep, past its recursion limit.
+    stack, value = [steps], None
+    while stack:
+        try:
+            called = stack[-1].send(value)
+        except StopIteration as stop:
+            stack.pop()
+            value = stop.value
+            continue
+        stack.append(called)
+        value = None
+    return value
+
+
 def _empty(tokens):
     # Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out.
-    return all(token[0] == "alternates" and all(_empty(branch) for branch in token[1]) for token in tokens)
+    for token in tokens:
+        if token[0] != "alternates":
+            return False
+        for branch in token[1]:
+            if not (yield _empty(branch)):
+                return False
+    return True
 
 
 class _Automaton:
@@ -197,11 +219,17 @@ class _Automaton:
 
     def sequence(self, tokens, following):
         for token in reversed(tokens):
-            following = self.token(token, following)
+            following = yield self.token(token, following)
         return following
 
     def token(self, token, following):
         kind = token[0]
+        if kind == "alternates":
+            branches = []
+            for branch in token[1]:
+                if not (yield _empty(branch)):
+                    branches.append((yield self.sequence(branch, following)))
+            return self.add(None, branches) if branches else following
         if kind == "literal":
             for value in reversed(token[1].encode("utf-8", "surrogatepass")):
                 following = self.byte(lambda byte, value=value: byte == value, following)
@@ -209,11 +237,6 @@ class _Automaton:
         if kind == "class":
             held, negated = _class_bytes(token[2]), token[1]
             return self.byte(lambda byte: held[byte] != negated, following)
-        if kind == "alternates":
-            branches = [branch for branch in token[1] if not _empty(branch)]
-            if not branches:
-                return following
-            return self.add(None, [self.sequence(branch, following) for branch in branches])
         if kind == "any":
             return self.byte(lambda byte: byte != _SEPARATOR, following)
         if kind == "zero-or-more":
@@ -262,7 +285,7 @@ def _matcher(glob):
     if tokens == [("recursive-prefix",)]:
         return lambda data: True
     automaton = _Automaton()
-    start = automaton.sequence(tokens, 0)
+    start = _trampoline(automaton.sequence(tokens, 0))
     return lambda data: automaton.matches(start, data)
 
 

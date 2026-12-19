@@ -715,8 +715,8 @@ A failure's summary is only the SDK's words unless you report it with `crate::fa
 pub fn main_with(summaries: Summaries, extractor: &str, collect: impl FnOnce(&Context) -> Result<Value>) -> ExitCode
 ```
 
-`main`, its failure's summary as `summaries` says: `Summaries::Messages` shares the error's messages, which you
-then keep free of tool output and secrets.
+`main`, its failure's summary as `summaries` says: `Summaries::Messages` designates the error's messages for
+output, and you then keep them free of tool output and secrets.
 
 ### `normalize_extraction`
 
@@ -2740,7 +2740,7 @@ which the runner's summary points to.
 
 | Member | Signature | Description |
 |---|---|---|
-| `Messages` | `Messages` | The error chain's messages, outermost first (`Failed::of`), with a tool's output from the SDK's runner still left out. The messages are shared beyond the run's log (a pull request comment, a CI artifact): you are responsible for none of them holding a tool's output or a secret. |
+| `Messages` | `Messages` | The error chain's messages, outermost first (`Failed::of`), with a tool's output from the SDK's runner still left out. Choosing it designates your errors' messages for output, shared beyond the run's log (a pull request comment, a CI artifact): you are responsible for none of them holding a tool's output or a secret. |
 | `Sdk` | `Sdk` | Only the SDK's own words: which tool its runner ran failed and how, else that the extractor failed. Report a reason you want shared with `fail`. |
 
 ### `TooMuchOutput`

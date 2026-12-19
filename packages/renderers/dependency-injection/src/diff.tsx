@@ -422,7 +422,7 @@ export function DiffView(props: RendererProps<typeof accepts>) {
     picture,
     canvas,
     style: kept,
-    heights,
+    sizes,
   } = useScopeMove(scopeHold, {
     scroller,
     keep,
@@ -480,7 +480,7 @@ export function DiffView(props: RendererProps<typeof accepts>) {
                 key={unit.id}
                 unit={unit}
                 presence={picture.arriving.get(unit.id)}
-                height={heights.get(unit.id)}
+                size={sizes.get(unit.id)}
                 id={`${markerId}-grow-${index}`}
               >
                 <DiffCard

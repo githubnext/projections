@@ -5,7 +5,15 @@ import {arrivalPresence, followEndpoints, type Point} from '@githubnext/projecti
 import type {DiDiffUnit} from './diff-model.js'
 import type {LinkRoute} from './card.js'
 import type {ModuleFrame} from './module-frames.js'
-import {carriedStillPx, moduleFrameMetrics, routeEndTangent, routeSampleCache, routeSamples} from './constants.js'
+import {
+  carriedStillPx,
+  moduleFrameMetrics,
+  pathPrecision,
+  samePathTolerance,
+  routeEndTangent,
+  routeSampleCache,
+  routeSamples,
+} from './constants.js'
 import {diMetrics} from './geometry.js'
 
 /** A box, layout units. */
@@ -41,6 +49,64 @@ const boxBetween = (a: Box, b: Box, mix: number): Box => ({
   height: mixed(a.height, b.height, mix),
 })
 const shifted = (point: Point, by: Point): Point => ({x: point.x + by.x, y: point.y + by.y})
+/** How many numbers each path command takes, and which of them are across (`x`) and down (`y`), by its letter. */
+const pathArguments: Record<string, readonly ('x' | 'y' | '-')[]> = {
+  M: ['x', 'y'],
+  L: ['x', 'y'],
+  T: ['x', 'y'],
+  H: ['x'],
+  V: ['y'],
+  C: ['x', 'y', 'x', 'y', 'x', 'y'],
+  S: ['x', 'y', 'x', 'y'],
+  Q: ['x', 'y', 'x', 'y'],
+  A: ['-', '-', '-', '-', '-', 'x', 'y'],
+  Z: [],
+}
+
+/** A path's commands and numbers in order, `d`'s tokens. */
+const pathTokens = (d: string) => d.match(/[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gu) ?? []
+
+/**
+ * `d` drawn `by` away: each absolute command's points moved (an arc's end, not its radii), relative ones as they are
+ * but a path's first move, which is absolute however it is written. Its curves stay curves.
+ */
+export function translatedPath(d: string, by: Point): string {
+  const out: string[] = []
+  let command = ''
+  let index = 0
+  let first = true
+  for (const token of pathTokens(d)) {
+    if (/[A-Za-z]/u.test(token)) {
+      command = token
+      index = 0
+      out.push(token)
+      continue
+    }
+    const roles = pathArguments[command.toUpperCase()] ?? []
+    const role = roles.length ? roles[index % roles.length] : '-'
+    const absolute = command === command.toUpperCase() || (first && command === 'm' && index < 2)
+    index++
+    if (index >= roles.length) first = false
+    const shift = {x: by.x, y: by.y, '-': 0}[role ?? '-']
+    const moved = Number(token) + (absolute ? shift : 0)
+    out.push(String(Math.round(moved * pathPrecision) / pathPrecision))
+  }
+  return out.join(' ')
+}
+
+/** Whether two paths draw the same: the same commands, each number within `samePathTolerance`. */
+function samePath(a: string, b: string): boolean {
+  if (a === b) return true
+  const [left, right] = [pathTokens(a), pathTokens(b)]
+  return (
+    left.length === right.length &&
+    left.every((token, index) => {
+      const other = right[index] ?? ''
+      return /[A-Za-z]/u.test(token) ? token === other : Math.abs(Number(token) - Number(other)) < samePathTolerance
+    })
+  )
+}
+
 const pathThrough = (points: readonly Point[]) =>
   points.map((point, index) => `${index ? 'L' : 'M'}${point.x.toFixed(2)} ${point.y.toFixed(2)}`).join(' ')
 
@@ -50,7 +116,7 @@ const pathThrough = (points: readonly Point[]) =>
  */
 function routeBetween(was: LinkRoute, now: LinkRoute, mix: number, sample: SampleRoute): LinkRoute {
   // The same route in both: drawn as it is, its curves whole, not through the chords between its samples.
-  if (was.d === now.d) return now
+  if (samePath(was.d, now.d)) return now
   const [a, b] = [sample(was), sample(now)]
   if (!a.length || a.length !== b.length) return now
   return {
@@ -81,17 +147,16 @@ function routeCarried(route: LinkRoute, source: Point, target: Point, sample: Sa
  * `picture` as drawn in `bounds`: each card, frame and route moved by how far `bounds`' origin is from its own, so it
  * sits where it did in its own drawing.
  */
-export function rebased(picture: DiPicture, bounds: Box, sample: SampleRoute): DiPicture {
+export function rebased(picture: DiPicture, bounds: Box): DiPicture {
   const by = {x: bounds.x - picture.bounds.x, y: bounds.y - picture.bounds.y}
   if (!by.x && !by.y) return picture
   const routes = new Map(
     [...picture.routes].map(([key, route]) => {
-      const points = sample(route).map(point => shifted(point, by))
       return [
         key,
         {
           ...route,
-          d: points.length ? pathThrough(points) : route.d,
+          d: translatedPath(route.d, by),
           start: shifted(route.start, by),
           base: shifted(route.base, by),
           end: shifted(route.end, by),
@@ -118,7 +183,7 @@ export function rebased(picture: DiPicture, bounds: Box, sample: SampleRoute): D
 export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends: ArrowEnds, sample: SampleRoute): DiPicture {
   // Drawn in the new layout's bounds, so the drawing is the size and place the stage lays out, the old picture moved to
   // sit in them where it sat in its own.
-  const from = rebased(given, to.bounds, sample)
+  const from = rebased(given, to.bounds)
   const arriving = new Map<string, number>()
   const comes = arrivalPresence(mix, false)
   const oldFrames = new Map(from.frames.map(frame => [frame.module, frame]))
@@ -209,11 +274,12 @@ function arrivingIn(unit: DiDiffUnit, ends: readonly ModuleFrame[], drawn: reado
   if (!endFrame || !nowFrame) return unit
   const [end, now] = [contentBox(endFrame), contentBox(nowFrame)]
   if (!end.width || !end.height) return unit
-  // No taller than the module's room is drawn: what it holds past that shows as the module grows (`Growing`).
+  // No wider or taller than the module's room is drawn: what it holds past that shows as the module grows (`Growing`).
+  const width = Math.min(box.width, now.width)
   const height = Math.min(box.height, now.height)
-  const left = clamped(now.x + ((box.x - end.x) * now.width) / end.width, now.x, now.x + now.width - box.width)
+  const left = clamped(now.x + ((box.x - end.x) * now.width) / end.width, now.x, now.x + now.width - width)
   const top = clamped(now.y + ((box.y - end.y) * now.height) / end.height, now.y, now.y + now.height - height)
-  return {...unit, x: left + box.width / 2, y: top + diMetrics.height / 2, height}
+  return {...unit, x: left + width / 2, y: top + diMetrics.height / 2, width, height}
 }
 
 /** The face of `unit`'s card `point` is on, or nearest: across (left or right) or along (top or bottom), and which side. */

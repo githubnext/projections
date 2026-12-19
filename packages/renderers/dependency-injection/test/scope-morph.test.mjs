@@ -59,7 +59,7 @@ test("the old picture is drawn in the new one's bounds, where it sat in its own"
     ...picture([unit('api', 100, 100)], {'api>db': route({x: 100, y: 130}, {x: 100, y: 270})}),
     bounds: {x: 40, y: 60, width: 600, height: 400},
   }
-  const moved = rebased(from, {x: -60, y: 10, width: 900, height: 700}, sample)
+  const moved = rebased(from, {x: -60, y: 10, width: 900, height: 700})
   assert.deepEqual(
     moved.units.map(({x, y}) => [x, y]),
     [[0, 50]],
@@ -174,4 +174,40 @@ test('an arrow arriving between cards already where it was laid out for them kee
   const {routes, arriving} = morphPicture(from, to, 0.5, ends, sample)
   assert.ok(arriving.has('api>db'), 'it arrives')
   assert.equal(routes.get('api>db')?.d, curved.d)
+})
+
+test("a curved route the new layout draws alike, only its bounds' origin moved, keeps its curves through the move", () => {
+  const curve = (dx, dy) => ({
+    d: `M${100 + dx} ${130 + dy} C${100 + dx} ${200 + dy} ${300 + dx} ${200 + dy} ${300 + dx} ${270 + dy}`,
+    start: {x: 100 + dx, y: 130 + dy},
+    base: {x: 300 + dx, y: 270 + dy},
+    end: {x: 300 + dx, y: 270 + dy},
+  })
+  const from = {
+    ...picture([unit('api', 100, 100), unit('db', 300, 300)], {'api>db': curve(0, 0)}),
+    bounds: {x: 0, y: 0, width: 600, height: 400},
+  }
+  // The new layout reaches further up and left, so its bounds start 50 across and 20 down from the old: the same
+  // picture, drawn 50 and 20 further on.
+  const to = {
+    ...picture([unit('api', 150, 120), unit('db', 350, 320), unit('cache', 650, 320)], {'api>db': curve(50, 20)}),
+    bounds: {x: 50, y: 20, width: 800, height: 400},
+  }
+  const drawn = morphPicture(from, to, 0.5, new Map(), sample).routes.get('api>db')?.d
+  assert.equal(drawn, curve(50, 20).d)
+})
+
+test('a card arriving in a module narrower than it is drawn no wider than the module has room for', async () => {
+  const {pad} = (await import('../node_modules/.cache/test/constants.js')).moduleFrameMetrics
+  // The module opens from one card's width to two side by side; the second card arrives in it.
+  const from = picture([unit('api', 150, 100)], {}, [{module: 'Shop', x: 30, y: 40, width: 120, height: 140}])
+  const to = picture([unit('api', 150, 100), unit('cache', 380, 100)], {}, [{module: 'Shop', x: 30, y: 40, width: 480, height: 140}])
+  for (const mix of [0, 0.25, 0.5]) {
+    const {units, frames} = morphPicture(from, to, mix, new Map(), sample)
+    const frame = frames.find(each => each.module === 'Shop')
+    const cache = units.find(each => each.id === 'cache')
+    assert.ok(cache.x - cache.width / 2 >= frame.x + pad - 1e-9, `inside its left at ${mix}`)
+    assert.ok(cache.x + cache.width / 2 <= frame.x + frame.width - pad + 1e-9, `inside its right at ${mix}`)
+  }
+  assert.equal(morphPicture(from, to, 1, new Map(), sample).units.find(each => each.id === 'cache').width, 200)
 })

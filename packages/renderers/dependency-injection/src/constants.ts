@@ -221,3 +221,9 @@ export const growingClipMargin = 6
 
 /** How far an arriving arrow's cards may be from where it was laid out for them, layout units, and it still be drawn as laid out. */
 export const carriedStillPx = 0.01
+
+/** How finely a route moved to new bounds is written (`translatedPath`): to a thousandth of a layout unit. */
+export const pathPrecision = 1000
+
+/** How far two routes' numbers may differ, layout units, and the routes still draw the same (`samePath`). */
+export const samePathTolerance = 0.01

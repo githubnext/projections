@@ -166,8 +166,8 @@ impl Failed {
 
     /// The failure `error` reports: the [`Failed`] in its chain, else one whose summary is the chain's own messages,
     /// where a tool that failed ([`crate::Failure`]) says only that it failed, not what it wrote, which stays on stderr.
-    /// So no message that could repeat what it wrote is kept: one that repeats the next's after `: ` says only its own
-    /// words, and one holding a line of a failed tool's message or output is left out.
+    /// Any other message in an error that holds one could repeat what the tool was given or wrote, so that error says
+    /// only the tool's program and how it ended. A message that repeats the next's after `: ` says only its own words.
     pub fn of(error: &anyhow::Error) -> Self {
         // A failure added as context is found by the error, not by its chain.
         if let Some(failed) = error
@@ -176,20 +176,17 @@ impl Failed {
         {
             return failed.clone();
         }
-        let written = tool_lines(error);
         let causes: Vec<_> = error.chain().collect();
         let mut parts: Vec<String> = vec![];
-        for (index, cause) in causes.iter().enumerate() {
-            let part = match cause.downcast_ref::<crate::Failure>() {
-                Some(failure) => failure.message.clone(),
-                None => own_words(cause.to_string(), causes.get(index + 1).map(ToString::to_string)),
-            };
-            let repeats = !cause.is::<crate::Failure>() && written.iter().any(|line| part.contains(line.as_str()));
-            if !part.is_empty() && !repeats && !parts.contains(&part) {
-                parts.push(part);
-            }
-            if cause.is::<crate::Failure>() {
-                break;
+        match causes.iter().find_map(|cause| cause.downcast_ref::<crate::Failure>()) {
+            Some(failure) => parts.push(failure.message.clone()),
+            None => {
+                for (index, cause) in causes.iter().enumerate() {
+                    let part = own_words(cause.to_string(), causes.get(index + 1).map(ToString::to_string));
+                    if !part.is_empty() && !parts.contains(&part) {
+                        parts.push(part);
+                    }
+                }
             }
         }
         let summary = parts.join(": ");
@@ -202,28 +199,6 @@ impl Failed {
             first: None,
         }
     }
-}
-
-/// Each line, trimmed and not empty, of every failed tool's message (with what it said) and output in `error`'s chain.
-fn tool_lines(error: &anyhow::Error) -> Vec<String> {
-    error
-        .chain()
-        .filter_map(|cause| cause.downcast_ref::<crate::Failure>())
-        .flat_map(|failure| {
-            [
-                failure.to_string(),
-                String::from_utf8_lossy(&failure.stderr).into_owned(),
-                String::from_utf8_lossy(&failure.stdout).into_owned(),
-            ]
-        })
-        .flat_map(|text| {
-            text.lines()
-                .map(str::trim)
-                .filter(|line| !line.is_empty())
-                .map(str::to_owned)
-                .collect::<Vec<_>>()
-        })
-        .collect()
 }
 
 /// `message` without the next message in the chain, `next`, when it repeats it, alone or after `: `: the chain says it
@@ -401,7 +376,8 @@ mod tests {
         let error = anyhow::Error::new(tool).context("Extractor tool dotnet failed");
         assert!(format!("{error:#}").contains("pj-canary-stderr"), "the run's log keeps it");
         let failed = Failed::of(&error);
-        assert_eq!(failed.summary, "Extractor tool dotnet failed: dotnet exited with exit status: 1");
+        // Any other message in the error could repeat what the tool was given or wrote: only the tool's words are said.
+        assert_eq!(failed.summary, "dotnet exited with exit status: 1");
         assert!(!failed.to_string().contains("pj-canary"), "{failed}");
         // A failure the extractor reported is reported as it is, the context around it aside.
         let reported = fail("It failed", Some(Diagnostic::new("why"))).context("outer");

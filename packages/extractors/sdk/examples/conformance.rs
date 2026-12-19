@@ -8,6 +8,8 @@ use projections_extractor_sdk::pipeline::{self, Plain};
 
 /// A composition case's state: the names of the stages that ran.
 type Stage = pipeline::Stage<Plain<Vec<String>>>;
+/// How many characters of what a failed tool wrote a failures case's `quote` keeps.
+const QUOTED_CHARS: usize = 60;
 type Pipeline = pipeline::Pipeline<Plain<Vec<String>>>;
 use projections_extractor_sdk::{Context, Diagnostic, contract, fail, schema, serve, testing};
 use serde_json::{Map, Value, json};
@@ -285,6 +287,18 @@ fn wrapped(cx: &Context, case: &Value) -> Result<anyhow::Error> {
         } else if let Some(words) = wrap["embed"].as_str() {
             let said = format!("{error:#}");
             error.context(format!("{words} ({said})"))
+        } else if let Some(words) = wrap["quote"].as_str() {
+            let wrote = error
+                .chain()
+                .find_map(|cause| cause.downcast_ref::<projections_extractor_sdk::Failure>())
+                .map(|failure| {
+                    String::from_utf8_lossy(&failure.stderr)
+                        .chars()
+                        .take(QUOTED_CHARS)
+                        .collect::<String>()
+                })
+                .context("a quoted tool failed")?;
+            error.context(format!("{words}: {wrote}"))
         } else if let Some(name) = wrap["stage"].as_str() {
             let held = Rc::new(RefCell::new(Some(error)));
             let raising = Rc::clone(&held);

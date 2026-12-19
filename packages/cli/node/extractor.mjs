@@ -305,20 +305,11 @@ function heldBy(thrown) {
     return []
   }
 }
-/** `value`, a child process's output or command line, as text: a string, bytes decoded, or a list's items each. */
-function textOf(value) {
-  if (typeof value === 'string') return [value]
-  if (ArrayBuffer.isView(value)) return [new TextDecoder().decode(value)]
-  if (Array.isArray(value)) return value.flatMap(textOf)
-  return []
-}
 /**
- * Each line, trimmed and not empty, of what a failed child process `error` holds was given or wrote (its message, its
- * command line and its output), through causes and an `AggregateError`'s errors; and whether every one found was read
- * whole, within `MAX_FAILURE_ERRORS` errors.
+ * The first failed child process `error` holds, through causes and an `AggregateError`'s errors, and whether the search
+ * finished within `MAX_FAILURE_ERRORS` errors: past that, one may be held unseen.
  */
-function toolLines(error) {
-  const lines = /* @__PURE__ */ new Set()
+function heldTool(error) {
   const seen = /* @__PURE__ */ new Set()
   const pending = [error]
   while (pending.length > 0) {
@@ -327,31 +318,32 @@ function toolLines(error) {
     seen.add(at)
     if (seen.size > 256)
       return {
-        lines,
+        tool: void 0,
         complete: false,
       }
-    try {
-      if (toolFailure(at) !== void 0) {
-        const failed = at
-        const texts = [
-          errorMessage(failed),
-          ...['cmd', 'spawnargs', 'path', 'stdout', 'stderr', 'output'].flatMap(key => textOf(failed[key])),
-        ]
-        for (const line of texts.flatMap(text => text.split('\n'))) if (line.trim()) lines.add(line.trim())
-      }
-    } catch {
+    if (toolFailure(at) !== void 0)
       return {
-        lines,
-        complete: false,
+        tool: at,
+        complete: true,
       }
-    }
     pending.push(...heldBy(at))
   }
   return {
-    lines,
+    tool: void 0,
     complete: true,
   }
 }
+// src/extractor/stage-failure.ts
+/** The errors a pipeline raised for a stage that failed. */
+const raised = /* @__PURE__ */ new WeakSet()
+/** The error a pipeline raises when the stage `name` fails with `cause`. */
+function stageFailure(name, cause) {
+  const failure = new Error(`Stage ${JSON.stringify(name)} failed`, {cause})
+  raised.add(failure)
+  return failure
+}
+/** Whether `value` is an error a pipeline raised for a stage that failed. */
+const isStageFailure = value => typeof value === 'object' && value !== null && raised.has(value)
 // src/extractor/failure.ts
 /**
  * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
@@ -399,27 +391,33 @@ function ownWords(message, cause) {
 }
 /**
  * A failure's summary: the error's message, then each of its causes' (`cause`), outermost first and joined with `: `,
- * as the Rust SDK joins an error's chain, cut as `bounded` cuts it; the shared words when they say nothing. A child
- * process's failure says only its program and how it ended (`toolFailure`), and ends the chain there. So no message
- * that could repeat what it was given or wrote is kept: an error that repeats its cause's message after `: ` says only
- * its own words, and one that holds a line of what a failed child process it holds was given or wrote is left out, as
- * is every message when the failed child processes can't all be found.
+ * as the Rust SDK joins an error's chain, cut as `bounded` cuts it; the shared words when they say nothing. A message
+ * that repeats its cause's after `: ` says only its own words. An error that holds a failed child process, or may
+ * (`heldTool`), says only the SDK's own words, since any other message could repeat what the process was given or
+ * wrote: which stage failed (`isStageFailure`), then the process's program and how it ended (`toolFailure`).
  */
 function failureSummary(error) {
-  const {lines, complete} = toolLines(error)
+  const held = heldTool(error)
+  const guarded = held.tool !== void 0 || !held.complete
   const parts = []
+  const add = part => {
+    if (part && !parts.includes(part)) parts.push(part)
+  }
   let at = error
+  let named = false
   for (let depth = 0; at !== void 0 && at !== null && depth < 16; depth++) {
     const tool = toolFailure(at)
     if (tool !== void 0) {
-      if (!parts.includes(tool)) parts.push(tool)
+      add(tool)
+      named = true
       break
     }
     const cause = causeOf(at)
-    const message = ownWords(messageOf(at).trim(), cause)
-    if (complete && ![...lines].some(line => message.includes(line)) && message && !parts.includes(message)) parts.push(message)
+    if (!guarded) add(ownWords(messageOf(at).trim(), cause))
+    else if (isStageFailure(at)) add(messageOf(at).trim())
     at = cause
   }
+  if (!named && held.tool !== void 0) add(toolFailure(held.tool) ?? '')
   return parts.length ? bounded(parts.join(': ')) : say('extractorFailed')
 }
 // src/extractor/stdout.ts
@@ -577,6 +575,7 @@ function shown(thrown) {
   try {
     return inspect(thrown, {
       depth: Infinity,
+      maxArrayLength: Infinity,
       maxStringLength: Infinity,
     })
   } catch {
@@ -2563,7 +2562,7 @@ var Pipeline = class Pipeline {
       try {
         await stage.run(context)
       } catch (error) {
-        throw new Error(`Stage ${JSON.stringify(stage.name)} failed`, {cause: error})
+        throw stageFailure(stage.name, error)
       }
     context.finish()
   }

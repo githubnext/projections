@@ -7,6 +7,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::imports::{environment_file, specifiers};
+use super::install::install_command;
 use super::tsconfig;
 
 /// Source files followed from the entry points at most.
@@ -24,8 +25,8 @@ const OTHER: [&str; 22] = [
 
 /// What the package in `directory` (its manifest `manifest`) needs generated first: the first relative import its
 /// entry points (`entries`, source files) reach, through the relative imports of the files they import, that reaches no
-/// file Git lists (`tracked`). Its message names the script that generates it when the package's or the project's
-/// manifest has one (`generate`, `codegen`, `prisma generate`).
+/// file Git lists (`tracked`). Its message names the step that generates it ([`step`]): a script by its name
+/// (`generate`, `codegen`), never by what it runs, else the command of a generator the package depends on (Prisma).
 pub(super) fn ungenerated(project: &Path, tracked: &[String], directory: &str, manifest: &Value, entries: &[String]) -> Option<Value> {
     let listed: BTreeSet<&str> = tracked.iter().map(String::as_str).collect();
     let mut queue: Vec<String> = entries.iter().filter(|file| listed.contains(file.as_str())).cloned().collect();
@@ -121,215 +122,169 @@ fn candidates(path: &str) -> Option<Vec<String>> {
     )
 }
 
-/// Commands that run a task in every workspace of a monorepo, so a root script of them reaches each package unless
-/// it selects some ([`SELECTORS`]).
-const ACROSS_WORKSPACES: [&str; 7] = [
-    "turbo ",
-    "nx ",
-    "lerna ",
-    "workspaces foreach",
-    "pnpm -r",
-    "--recursive",
-    "--workspaces",
+/// The names of the scripts that generate code, in the order a step is chosen from them. Only a script's name is read,
+/// never what it runs: a script is a shell command line, which Projections never parses (decision record 0033).
+const GENERATING_SCRIPTS: [&str; 4] = ["generate", "prisma:generate", "codegen", "graphql:codegen"];
+
+/// A code generator a package uses, as its manifest and files show it.
+struct Generator {
+    /// What the need calls it.
+    name: &'static str,
+    /// The packages that bring it, any one of them a dependency of the package's.
+    packages: &'static [&'static str],
+    /// The manifest field (`prisma.schema`) that names the file it generates from, instead of [`Generator::files`].
+    field: Option<[&'static str; 2]>,
+    /// The files (or directories) it generates from by default, relative to the package; any one of them is enough.
+    files: &'static [&'static str],
+    /// The arguments of its command that generates the code, after the program that runs a package's binary.
+    run: &'static [&'static str],
+}
+
+/// The code generators a package's dependencies and files show it uses.
+const GENERATORS: [Generator; 3] = [
+    Generator {
+        name: "Prisma",
+        packages: &["prisma", "@prisma/client"],
+        field: Some(["prisma", "schema"]),
+        files: &["prisma/schema.prisma", "prisma/schema", "schema.prisma"],
+        run: &["prisma", "generate"],
+    },
+    Generator {
+        name: "GraphQL Code Generator",
+        packages: &["@graphql-codegen/cli"],
+        field: None,
+        files: &[
+            "codegen.ts",
+            "codegen.mts",
+            "codegen.cts",
+            "codegen.js",
+            "codegen.mjs",
+            "codegen.cjs",
+            "codegen.json",
+            "codegen.yml",
+            "codegen.yaml",
+        ],
+        run: &["graphql-codegen"],
+    },
+    Generator {
+        name: "OpenAPI Generator",
+        packages: &["@openapitools/openapi-generator-cli"],
+        field: None,
+        files: &["openapitools.json"],
+        run: &["openapi-generator-cli", "generate"],
+    },
 ];
 
-/// What makes a task runner run in some workspaces only: then the script reaches a package only by naming it.
-const SELECTORS: [&str; 8] = [
-    "--filter",
-    " -F ",
-    "--scope",
-    "--projects",
-    "--include",
-    "--exclude",
-    "--ignore",
-    "nx run ",
-];
-
-/// The files `command` sends its standard output to with `>` or `>>` (not `2>`, nor a duplication like `>&2`), each
-/// unquoted and with the directory a preceding `cd` moved to: relative to where the script runs.
-fn redirects(command: &str) -> Vec<String> {
-    let mut targets = Vec::new();
-    let mut moved = String::new();
-    let mut rest = command;
-    loop {
-        // A `cd DIR` before the next redirect moves the script.
-        let next = rest.find('>');
-        if let Some(cd) = rest
-            .find("cd ")
-            .filter(|cd| next.is_none_or(|next| *cd < next) && (*cd == 0 || rest[..*cd].ends_with([' ', '&', ';', '(', '|'])))
-        {
-            let (directory, after) = word(&rest[cd + 3..]);
-            moved = join(&moved, &directory);
-            rest = after;
-            continue;
-        }
-        let Some(index) = next else {
-            break;
-        };
-        let before = rest[..index].chars().last();
-        let mut after = &rest[index + 1..];
-        after = after.strip_prefix('>').unwrap_or(after);
-        let (target, remainder) = word(after);
-        let stderr = before.is_some_and(|character| character.is_ascii_digit() && character != '1');
-        if !stderr && !target.is_empty() && !target.starts_with('&') {
-            targets.push(join(&moved, &target));
-        }
-        rest = remainder;
-    }
-    targets
+/// A prepare step that may generate a package's code: the argument list it runs and the project-relative directory it
+/// runs in.
+#[derive(Debug, PartialEq)]
+struct Step {
+    run: Vec<String>,
+    directory: String,
+    /// What it runs: a script of the package's or the root's, by name, or a generator's command.
+    from: Source,
 }
 
-/// The next shell word of `text`, unquoted (`'a b'`, `"a b"`), and what follows it.
-fn word(text: &str) -> (String, &str) {
-    let text = text.trim_start();
-    let mut word = String::new();
-    let mut quote: Option<char> = None;
-    for (index, character) in text.char_indices() {
-        match (quote, character) {
-            (Some(open), close) if close == open => quote = None,
-            (Some(_), other) => word.push(other),
-            (None, '\'' | '"') => quote = Some(character),
-            (None, other) if other.is_whitespace() || matches!(other, ';' | '&' | '|' | ')') => return (word, &text[index..]),
-            (None, other) => word.push(other),
-        }
-    }
-    (word, "")
+#[derive(Debug, PartialEq)]
+enum Source {
+    Script(String),
+    RootScript(String),
+    Generator(&'static str),
 }
 
-/// `path` from `base`, both relative with `/`, `.` and `..` resolved by name.
-fn join(base: &str, path: &str) -> String {
-    let mut parts: Vec<&str> = Vec::new();
-    for part in base.split('/').chain(path.split('/')) {
-        match part {
-            "" | "." => (),
-            ".." => {
-                parts.pop();
-            }
-            part => parts.push(part),
-        }
+/// The package manager that installs `directory` (project-relative), as its install command names it.
+fn package_manager(project: &Path, directory: &str) -> &'static str {
+    match install_command(project, directory) {
+        "bun install" => "bun",
+        "pnpm install" => "pnpm",
+        "yarn install" => "yarn",
+        _ => "npm",
     }
-    parts.join("/")
 }
 
-/// Flags that name the file a command writes (`tailwindcss --output ./src/out.css`, `esbuild --outfile=dist/a.js`).
-const OUTPUT_FILES: [&str; 5] = ["--output", "--out-file", "--outfile", "--out", "-o"];
-/// Flags that name the directory a command writes into.
-const OUTPUT_DIRECTORIES: [&str; 3] = ["--out-dir", "--outdir", "--outDir"];
-
-/// The files and directories `command` names with an output flag ([`OUTPUT_FILES`], [`OUTPUT_DIRECTORIES`]): each
-/// unquoted, as `--flag value` or `--flag=value`.
-fn outputs(command: &str) -> (Vec<String>, Vec<String>) {
-    let (mut files, mut directories) = (Vec::new(), Vec::new());
-    // A `cd DIR` moves what follows, as with redirects.
-    let mut moved = String::new();
-    let mut rest = command;
-    while !rest.trim().is_empty() {
-        // An opening shell group (`(cd packages/x && …)`) is no part of the word after it.
-        let (token, after) = word(rest.trim_start().trim_start_matches('('));
-        rest = after.trim_start_matches([';', '&', '|', ')']);
-        if token == "cd" {
-            let (directory, after) = word(rest);
-            moved = join(&moved, &directory);
-            rest = after.trim_start_matches([';', '&', '|', ')']);
-            continue;
-        }
-        let (flag, value) = match token.split_once('=') {
-            Some((flag, value)) => (flag.to_owned(), Some(value.to_owned())),
-            None => (token.clone(), None),
-        };
-        let (is_file, is_directory) = (OUTPUT_FILES.contains(&flag.as_str()), OUTPUT_DIRECTORIES.contains(&flag.as_str()));
-        if !is_file && !is_directory {
-            continue;
-        }
-        let value = match value {
-            Some(value) => value,
-            None => {
-                let (value, after) = word(rest);
-                rest = after;
-                value
-            }
-        };
-        if !value.is_empty() {
-            let value = join(&moved, &value);
-            if is_file { files.push(value) } else { directories.push(value) }
-        }
-    }
-    (files, directories)
+/// The argument list that runs the first of the manifest's scripts that [`GENERATING_SCRIPTS`] names, by its name,
+/// with the package manager (`pnpm run generate`), and that name.
+fn script(project: &Path, directory: &str, manifest: &Value) -> Option<(Vec<String>, String)> {
+    let scripts = manifest["scripts"].as_object()?;
+    let name = GENERATING_SCRIPTS
+        .into_iter()
+        .find(|name| scripts.get(*name).is_some_and(Value::is_string))?;
+    let run = [package_manager(project, directory), "run", name].map(str::to_owned).to_vec();
+    Some((run, name.to_owned()))
 }
 
-/// Whether `command`, run in `directory` (project-relative), may write `path` (an import, resolved as the compiler
-/// resolves it): unless it sends its output to some other file, by a redirect or an output flag.
-fn writes_only(command: &str, directory: &str, path: &str) -> bool {
-    let mut resolved = candidates(path).unwrap_or_default();
-    resolved.push(path.to_owned());
-    let writes = |target: &String| {
-        let written = join(directory, target);
-        resolved.contains(&written)
+/// The argument list of the first of [`GENERATORS`] the package in `directory` depends on (`dependencies` or
+/// `devDependencies`) and has the files of, with the program that runs a package's binary (`npx prisma generate`), and
+/// its name.
+fn generator(project: &Path, directory: &str, manifest: &Value) -> Option<(Vec<String>, &'static str)> {
+    let depends = |package: &&str| {
+        ["dependencies", "devDependencies"]
+            .iter()
+            .any(|field| manifest[field].get(*package).is_some())
     };
-    // A directory it writes into holds the import when it holds any file the import may resolve to (the root holds all).
-    let holds = |target: &String| {
-        let written = join(directory, target);
-        written.is_empty() || resolved.iter().any(|file| file.starts_with(&format!("{written}/")))
+    let folder = project.join(directory);
+    let has = |file: &str| Path::new(file).is_relative() && folder.join(file).exists();
+    let found = GENERATORS.iter().find(|generator| {
+        let configured = generator.field.and_then(|[section, key]| manifest[section][key].as_str());
+        generator.packages.iter().any(depends)
+            && match configured {
+                Some(file) => has(file),
+                None => generator.files.iter().any(|file| has(file)),
+            }
+    })?;
+    let program: &[&str] = match package_manager(project, directory) {
+        "bun" => &["bunx"],
+        "pnpm" => &["pnpm", "exec"],
+        "yarn" => &["yarn"],
+        _ => &["npx"],
     };
-    let (named, into) = outputs(command);
-    // An output flag may name a file or a directory (`-o src/api` for a generator writing several files).
-    redirects(command).iter().all(writes) && named.iter().all(|target| writes(target) || holds(target)) && into.iter().all(holds)
+    let run = program.iter().chain(found.run).map(|word| (*word).to_owned()).collect();
+    Some((run, found.name))
 }
 
-/// Whether `command` names `needle` (a package's name or directory) as one to run in: not only after `!` or as what
-/// `--ignore` or `--exclude` leaves out.
-fn names(command: &str, needle: &str) -> bool {
-    if needle.is_empty() {
-        return false;
-    }
-    command.match_indices(needle).any(|(index, _)| {
-        let before = command[..index].trim_end_matches(['\'', '"']);
-        let excluded = before.ends_with('!')
-            || ["--ignore", "--exclude"].iter().any(|flag| {
-                let flag_before = before.trim_end_matches('=').trim_end();
-                flag_before.ends_with(flag)
-            });
-        // Only the name itself: `@acme/db` isn't `@acme/dbx`.
-        let after = command[index + needle.len()..].chars().next();
-        !excluded && after.is_none_or(|character| !(character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '/' | '.')))
+/// The step that generates the code of the package in `directory` (its manifest `manifest`): its own script named for
+/// generating ([`GENERATING_SCRIPTS`]), else the command of the generator its dependencies and files show
+/// ([`GENERATORS`]); for a workspace member without either, the root's.
+fn step(project: &Path, directory: &str, manifest: &Value) -> Option<Step> {
+    let found = |manifest: &Value, directory: &str, root: bool| {
+        let script = script(project, directory, manifest).map(|(run, name)| {
+            let from = if root { Source::RootScript(name) } else { Source::Script(name) };
+            (run, from)
+        });
+        script
+            .or_else(|| generator(project, directory, manifest).map(|(run, name)| (run, Source::Generator(name))))
+            .map(|(run, from)| Step {
+                run,
+                directory: directory.to_owned(),
+                from,
+            })
+    };
+    found(manifest, directory, false).or_else(|| {
+        if directory.is_empty() {
+            return None;
+        }
+        let root: Value = std::fs::read_to_string(project.join("package.json"))
+            .ok()
+            .and_then(|text| serde_json::from_str(projections_extractor_sdk::without_bom(&text)).ok())?;
+        found(&root, "", true)
     })
 }
 
 /// The need of a package whose `file` imports `path`, which Git doesn't list; `local` when the working tree has it.
 fn need(project: &Path, directory: &str, manifest: &Value, path: &str, file: &str, local: bool) -> Value {
-    let root: Option<Value> = std::fs::read_to_string(project.join("package.json"))
-        .ok()
-        .and_then(|text| serde_json::from_str(projections_extractor_sdk::without_bom(&text)).ok());
-    let generates = |name: &str, command: &str, own: bool| {
-        let words = |text: &str| text.contains("generate") || text.contains("codegen");
-        // A package's script runs in its folder, the root's at the root.
-        (words(name) || words(command)) && writes_only(command, if own { directory } else { "" }, path)
-    };
-    // The package's own scripts, then the root's that plausibly reach the package: by naming it, or by running a task
-    // in every workspace. A root script about something else (writing an example .env from a secrets manager) isn't
-    // the package's step.
-    let package_name = manifest["name"].as_str().unwrap_or_default();
-    let reaches = |command: &str| {
-        names(command, directory)
-            || names(command, package_name)
-            || (ACROSS_WORKSPACES.iter().any(|runner| command.contains(runner))
-                && !SELECTORS.iter().any(|selector| command.contains(selector)))
-    };
-    let scripts = |manifest: Option<&Value>, own: bool| -> Vec<(String, String, bool)> {
-        manifest
-            .and_then(|manifest| manifest["scripts"].as_object())
-            .into_iter()
-            .flat_map(|scripts| scripts.iter())
-            .filter_map(|(name, command)| command.as_str().map(|command| (name.clone(), command.to_owned(), own)))
-            .collect()
-    };
-    let script = scripts(Some(manifest), true)
-        .into_iter()
-        .chain(scripts(root.as_ref().filter(|_| !directory.is_empty()), false))
-        .find(|(name, command, own)| generates(name, command, *own) && (*own || reaches(command)))
-        .map(|(name, command, _)| (name, command));
-    let step = match script {
-        Some((name, command)) => format!(" (its {name} script, `{command}`)"),
+    let step = match step(project, directory, manifest) {
+        Some(step) => {
+            let from = match &step.from {
+                Source::Script(name) => format!("its {name} script"),
+                Source::RootScript(name) => format!("the root's {name} script"),
+                Source::Generator(name) => format!("{name}'s command"),
+            };
+            let at = match step.directory.as_str() {
+                "" => String::new(),
+                directory => format!(", `directory: {directory}`"),
+            };
+            format!(" ({from}, `run: {}`{at})", json!(step.run))
+        }
         None => String::new(),
     };
     let generated = if local {
@@ -366,129 +321,113 @@ mod tests {
         assert!(candidates("src/user.model").unwrap().contains(&"src/user.model.ts".to_owned()));
     }
 
+    /// The need's message for `packages/db`, whose manifest is `manifest`, importing a file Git doesn't list.
+    fn message(project: &Path, manifest: &Value) -> String {
+        need(
+            project,
+            "packages/db",
+            manifest,
+            "packages/db/generated/types",
+            "packages/db/index.ts",
+            true,
+        )["message"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    }
+
+    fn write(project: &Path, file: &str, text: &str) {
+        let path = project.join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+
     #[test]
-    fn only_a_script_that_may_write_the_code_is_its_step() {
+    fn a_generator_is_known_from_its_dependency_and_files_not_from_a_script() {
         let project = tempfile::tempdir().unwrap();
-        std::fs::write(
-            project.path().join("package.json"),
-            r#"{"workspaces": ["packages/*"], "scripts": {"i-gen-env": "infisical secrets generate-example-env --tags=app > .env.app.example"}}"#,
-        )
-        .unwrap();
-        let message = |manifest: Value| {
-            need(
-                project.path(),
-                "packages/db",
-                &manifest,
-                "packages/db/generated/types",
-                "packages/db/index.ts",
-                true,
-            )["message"]
-                .as_str()
-                .unwrap()
-                .to_owned()
-        };
-        // A root script writing some other file is no step of the package's.
-        let unrelated = message(json!({"name": "@acme/db"}));
-        assert!(unrelated.contains("needs a prepare step that generates it in "), "{unrelated}");
-        // The package's own is, and so is the root's that names the package or runs in every workspace.
-        assert!(message(json!({"scripts": {"generate": "prisma generate"}})).contains("(its generate script, `prisma generate`)"));
-        std::fs::write(
-            project.path().join("package.json"),
-            r#"{"scripts": {"codegen": "turbo run codegen", "env:generate": "node env.js > .env"}}"#,
-        )
-        .unwrap();
-        assert!(message(json!({"name": "@acme/db"})).contains("(its codegen script, `turbo run codegen`)"));
-        let x = "packages/x";
-        assert!(writes_only(
-            "graphql-codegen > src/generated/types.ts",
-            x,
-            "packages/x/src/generated/types.ts"
-        ));
-        assert!(writes_only("tsc 2>&1", x, "a/b"));
-        // An extensionless import, resolved as the compiler does; a quoted target; one in a folder `cd` moved to.
-        assert!(writes_only("graphql-codegen > generated/types.ts", x, "packages/x/generated/types"));
-        assert!(writes_only(
-            "graphql-codegen > 'generated/my types.ts'",
-            x,
-            "packages/x/generated/my types"
-        ));
-        assert!(writes_only(
-            "cd packages/x && graphql-codegen > \"generated/types.ts\"",
-            "",
-            "packages/x/generated/types"
-        ));
-        assert!(writes_only("tsc 2> errors.log", x, "a/b"));
-        // Duplicating standard error doesn't hide where the output goes, nor does a name the import's ends with.
-        assert!(!writes_only(
-            "node generate-env.js > .env.example 2>&1",
-            x,
-            "packages/x/generated/types"
-        ));
-        assert!(!writes_only(
-            "node generate-env.js >> .env.example",
-            x,
-            "packages/x/generated/types"
-        ));
-        assert!(!writes_only("node generate.js > types.ts", x, "packages/x/generated/types"));
-        // An output flag names what a command writes, as a redirect does: a stylesheet build writes its own file.
-        assert!(!writes_only(
-            "tailwindcss --input ./src/styles.css --output ./src/tailwind.generated.css",
-            x,
-            "packages/x/src/generated/types"
-        ));
-        assert!(writes_only(
-            "codegen --out-file=src/generated/types.ts",
-            x,
-            "packages/x/src/generated/types"
-        ));
-        assert!(writes_only(
-            "codegen -o src/generated/types.ts",
-            x,
-            "packages/x/src/generated/types"
-        ));
-        assert!(writes_only("codegen --out-dir src/generated", x, "packages/x/src/generated/types"));
-        assert!(!writes_only("codegen --outDir dist", x, "packages/x/src/generated/types"));
-        // `-o` naming a generator's output directory; a `cd` inside a shell group.
-        assert!(writes_only(
-            "openapi-generator-cli generate -i api.yaml -o src/generated",
-            x,
-            "packages/x/src/generated/api"
-        ));
-        assert!(writes_only(
-            "(cd packages/x && graphql-codegen --output generated/types.ts)",
-            "",
-            "packages/x/generated/types"
-        ));
-        // A directory holding the import's `index.ts`, the root, and an output a `cd` moved.
-        assert!(writes_only(
-            "codegen --out-dir src/generated/types",
-            x,
-            "packages/x/src/generated/types"
-        ));
-        assert!(writes_only("codegen --out-dir .", "", "packages/x/src/generated/types"));
-        assert!(writes_only(
-            "cd packages/x && graphql-codegen --output generated/types.ts",
-            "",
-            "packages/x/generated/types"
-        ));
-        // Excluding the package isn't naming it.
-        assert!(names("turbo run codegen --filter=@acme/db", "@acme/db"));
-        assert!(!names("turbo run codegen --filter='!@acme/db'", "@acme/db"));
-        assert!(!names("lerna run codegen --ignore @acme/db", "@acme/db"));
-        assert!(!names("turbo run codegen --filter=@acme/dbx", "@acme/db"));
-        // A task runner limited to other workspaces doesn't reach this one.
-        std::fs::write(
-            project.path().join("package.json"),
-            r#"{"scripts": {"codegen": "turbo run codegen --filter=@acme/ui"}}"#,
-        )
-        .unwrap();
-        assert!(!message(json!({"name": "@acme/db"})).contains("codegen script"));
-        std::fs::write(
-            project.path().join("package.json"),
-            r#"{"scripts": {"codegen": "turbo run codegen --filter=@acme/db"}}"#,
-        )
-        .unwrap();
-        assert!(message(json!({"name": "@acme/db"})).contains("(its codegen script"));
+        let project = project.path();
+        // No script mentions Prisma: the dependency and the schema show it.
+        let prisma = json!({"name": "@acme/db", "devDependencies": {"prisma": "6.0.0"}, "scripts": {"build": "tsc"}});
+        assert!(!message(project, &prisma).contains("Prisma"));
+        write(project, "packages/db/prisma/schema.prisma", "generator client {}");
+        let text = message(project, &prisma);
+        assert!(
+            text.contains(r#"(Prisma's command, `run: ["npx","prisma","generate"]`, `directory: packages/db`)"#),
+            "{text}"
+        );
+        // `prisma.schema` names the schema instead of the default.
+        let moved = json!({"dependencies": {"@prisma/client": "6.0.0"}, "prisma": {"schema": "db/schema.prisma"}});
+        assert_eq!(step(project, "packages/db", &moved), None);
+        write(project, "packages/db/db/schema.prisma", "generator client {}");
+        assert_eq!(
+            step(project, "packages/db", &moved).map(|step| step.run),
+            Some(["npx", "prisma", "generate"].map(str::to_owned).to_vec())
+        );
+        // The schema without the dependency is no generator, nor is the dependency without its files.
+        assert_eq!(step(project, "packages/db", &json!({})), None);
+        let codegen = json!({"devDependencies": {"@graphql-codegen/cli": "5.0.0"}});
+        assert_eq!(step(project, "packages/db", &codegen), None);
+        write(project, "packages/db/codegen.ts", "export default {};");
+        assert_eq!(
+            step(project, "packages/db", &codegen).map(|step| step.run),
+            Some(["npx", "graphql-codegen"].map(str::to_owned).to_vec())
+        );
+    }
+
+    #[test]
+    fn a_scripts_text_is_never_read() {
+        let project = tempfile::tempdir().unwrap();
+        let project = project.path();
+        // Scripts that run `prisma generate` or a code generator, without the dependency or the schema, name no step;
+        // nor do the root's, whatever they run, unless one is named for generating.
+        write(
+            project,
+            "package.json",
+            r#"{"workspaces": ["packages/*"], "scripts": {"build": "turbo run codegen", "db": "prisma generate --schema packages/db/schema.prisma"}}"#,
+        );
+        let manifest =
+            json!({"name": "@acme/db", "scripts": {"db:types": "prisma generate", "types": "graphql-codegen > generated/types.ts"}});
+        let text = message(project, &manifest);
+        assert!(text.contains("needs a prepare step that generates it in "), "{text}");
+    }
+
+    #[test]
+    fn a_script_runs_by_its_name_with_the_package_manager() {
+        for (file, text, manager) in [
+            ("package-lock.json", "{}", "npm"),
+            ("pnpm-lock.yaml", "", "pnpm"),
+            ("yarn.lock", "", "yarn"),
+            ("bun.lock", "{}", "bun"),
+            ("package.json", r#"{"packageManager": "pnpm@10.0.0"}"#, "pnpm"),
+        ] {
+            let project = tempfile::tempdir().unwrap();
+            let project = project.path();
+            write(project, file, text);
+            // The package's own script named for generating, whatever it runs, from the package's directory.
+            let manifest =
+                json!({"devDependencies": {"prisma": "6.0.0"}, "scripts": {"build": "tsc", "prisma:generate": "x", "codegen": "y"}});
+            let text = message(project, &manifest);
+            assert!(
+                text.contains(&format!(
+                    r#"(its prisma:generate script, `run: ["{manager}","run","prisma:generate"]`, `directory: packages/db`)"#
+                )),
+                "{file}: {text}"
+            );
+        }
+        // Without one of its own, the root's, run from the root.
+        let project = tempfile::tempdir().unwrap();
+        let project = project.path();
+        write(
+            project,
+            "package.json",
+            r#"{"workspaces": ["packages/*"], "scripts": {"generate": "x"}}"#,
+        );
+        write(project, "yarn.lock", "");
+        let text = message(project, &json!({"name": "@acme/db"}));
+        assert!(
+            text.contains(r#"(the root's generate script, `run: ["yarn","run","generate"]`) in "#),
+            "{text}"
+        );
     }
 
     #[test]

@@ -354,6 +354,9 @@ export interface IdentifierMeasurement {
   proportional: string[]
 }
 
+/** Each item's labels by ID, as the extractions of a comparison write them: what names it where it is drawn. */
+export type EntityLabels = Readonly<Record<string, readonly string[]>>
+
 /** An entity element's full text for assistive technology and readers: its text, `aria-label` and `title`, visible or not. */
 export interface EntityText {
   id: string

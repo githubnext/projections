@@ -1,5 +1,5 @@
 // Entities as drawn: samples, texts, fonts, the content's top and legends.
-import type {ContentTop, EntitySample, EntityText, IdentifierMeasurement} from '../types.js'
+import type {ContentTop, EntityLabels, EntitySample, EntityText, IdentifierMeasurement} from '../types.js'
 import {canvasContext, visuallyHidden, effectiveOpacity, visible, describe, paintOf, type OpacityCache} from './paint.js'
 import {hiddenWithin, outOfViewStatus} from './in-view.js'
 import {opacityQuoteScale, proportionalReported, quotedWords, roughPxQuoteScale, stagePadding} from '../constants.js'
@@ -161,8 +161,11 @@ export function contentTop(root: Element = document.body): ContentTop {
   return best
 }
 
-/** Every entity element's text, `aria-label`s and `title`s (its own and its descendants'), whether painted or not. */
-export function entityTexts(root: Element = document.body): EntityText[] {
+/**
+ * Every entity element's text, `aria-label`s and `title`s (its own and its descendants'), whether painted or not, and
+ * its status words drawn out of view, its name read by its labels in `names` (by ID, see `outOfViewStatus`).
+ */
+export function entityTexts(root: Element = document.body, names: EntityLabels = {}): EntityText[] {
   return [...root.querySelectorAll('[data-entity-id]')].map(element => {
     // Text nodes one by one, so adjacent words (a name and its badge) stay separate.
     const words: string[] = []
@@ -172,9 +175,10 @@ export function entityTexts(root: Element = document.body): EntityText[] {
       node.getAttribute('aria-label'),
       node.getAttribute('title'),
     ])
-    const outOfView = outOfViewStatus(element, statusParts(element))
+    const id = element.getAttribute('data-entity-id') ?? ''
+    const outOfView = outOfViewStatus(element, statusParts(element), names[id] ?? [])
     return {
-      id: element.getAttribute('data-entity-id') ?? '',
+      id,
       text: [...labels.filter(Boolean), ...words].join(' '),
       ...(outOfView.length ? {outOfView} : {}),
     }

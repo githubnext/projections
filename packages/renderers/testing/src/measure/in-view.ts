@@ -75,21 +75,32 @@ function ownText(node: Node, element: Element, parts: readonly Element[]): node 
   return visible(holder) && !hiddenWithin(holder, element)
 }
 
+const spaced = (text: string) => text.replaceAll(/\s+/gu, ' ').trim()
+
+/** Whether a painted run is text of one of `labels`: each piece of it either side of an ellipsis (`…`) is in one. */
+function ofLabel(run: Text, labels: readonly string[]): boolean {
+  const pieces = spaced(run.data)
+    .split('…')
+    .map(piece => piece.trim())
+    .filter(Boolean)
+  return pieces.length > 0 && pieces.every(piece => labels.some(label => label.includes(piece)))
+}
+
 /**
- * The text that names an entity. With an accessible name of its own (`aria-label`), the painted runs of its own text
- * that name holds: a graph card's title, not the kind caption drawn above it, which a card cut at a canvas's edge may
- * show whole. Else every painted run of the label its first painted run of text is in (a table row's heading, a card's
- * title, or text of the entity's own). Either way outside its status parts and nested entities, so a name broken into
- * segments (`BreakableText`) is measured whole. A tooltip (`<title>`) or text only for assistive technology isn't
- * painted.
+ * The text that names an entity. Given its labels (`labels`, as the extraction writes them), the painted runs of its
+ * own text that hold them, whole or cut short in an ellipsis: a graph card's title, not the kind caption drawn above it,
+ * which a card cut at a canvas's edge may show whole. Else, or when none does, every painted run of the label its first
+ * painted run of text is in (a table row's heading, a card's title, or text of the entity's own). Either way outside its
+ * status parts and nested entities, so a name broken into segments (`BreakableText`) is measured whole. A tooltip
+ * (`<title>`) or text only for assistive technology isn't painted.
  */
-function nameOf(element: Element, parts: readonly Element[]): Text[] {
-  const spoken = element.getAttribute('aria-label')
-  if (spoken) {
+function nameOf(element: Element, parts: readonly Element[], labels: readonly string[]): Text[] {
+  const spacedLabels = labels.map(spaced).filter(Boolean)
+  if (spacedLabels.length) {
     const named: Text[] = []
     const all = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
     for (let node = all.nextNode(); node; node = all.nextNode()) {
-      if (ownText(node, element, parts) && spoken.includes(node.data.trim())) named.push(node)
+      if (ownText(node, element, parts) && ofLabel(node, spacedLabels)) named.push(node)
     }
     if (named.length) return named
   }
@@ -107,11 +118,11 @@ function nameOf(element: Element, parts: readonly Element[]): Text[] {
 }
 
 /**
- * An entity's status texts drawn out of view while its name is wholly in view: a row whose status column was pushed past
- * the edge of the box that scrolls it. An item only partly in view (a card at a canvas's edge) is the reader's to scroll.
+ * An entity's status texts drawn out of view while its name (`nameOf`, by its `labels`) is wholly in view: a row whose
+ * status column was pushed past the edge of the box that scrolls it. An item only partly in view (a card at a canvas's edge) is the reader's to scroll.
  */
-export function outOfViewStatus(element: Element, parts: readonly Element[]): string[] {
-  const name = parts.length ? nameOf(element, parts) : []
+export function outOfViewStatus(element: Element, parts: readonly Element[], labels: readonly string[] = []): string[] {
+  const name = parts.length ? nameOf(element, parts, labels) : []
   if (!name.length || name.some(run => textShown(run) < wholeInView)) return []
   return parts.flatMap(hiddenWords)
 }

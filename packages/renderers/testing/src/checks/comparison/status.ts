@@ -1,6 +1,6 @@
 // The checks of change status: in reserved space, and stated as text.
 import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol'
-import type {EntitySample, EntityText, OpeningMeasurement, StageSubject} from '../../types.js'
+import type {EntityLabels, EntitySample, EntityText, OpeningMeasurement, StageSubject} from '../../types.js'
 import {Skip, progressModes, limit, samples, label, type Checks} from '../support.js'
 import type {CheckDriver} from '../catalog.js'
 import {changedEntities, pick} from './support.js'
@@ -42,11 +42,12 @@ export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
   async 'status-text'(driver, subject, {modes}) {
     if (subject.mode !== 'comparison') throw new Skip('Single extractions show no change status.')
     if (!changedEntities(subject.comparison).length) throw new Skip('The comparison changes no entities.')
+    const names = labelsOf(subject)
     const failures: string[] = []
     if (modes.includes('diff')) {
       await driver.load(subject, {progress: 1, comparisonMode: 'diff', highlighting: 1})
       await driver.measure('settle')
-      failures.push(...missingStatus(await driver.measure<EntityText[]>('statusText'), statusOf(subject), subject, 'In the diff'))
+      failures.push(...missingStatus(await driver.measure<EntityText[]>('statusText', names), statusOf(subject), subject, 'In the diff'))
     }
     if (modes.includes('animated')) {
       const state = await driver.load(subject, {progress: 0})
@@ -60,7 +61,7 @@ export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
           await driver.measure('settle')
           failures.push(
             ...missingStatus(
-              await driver.measure<EntityText[]>('statusText'),
+              await driver.measure<EntityText[]>('statusText', names),
               statusOf(subject, touches[index]),
               subject,
               `After step ${index + 1}`,
@@ -77,7 +78,12 @@ export const statusChecks: Pick<Checks, 'stable-layout' | 'status-text'> = {
         await driver.measure('settle')
         const expected = new Map([...statusOf(subject)].filter(([, word]) => word !== (progress === 0 ? 'Added' : 'Removed')))
         failures.push(
-          ...missingStatus(await driver.measure<EntityText[]>('statusText'), expected, subject, `At ${label(progress)} with highlighting`),
+          ...missingStatus(
+            await driver.measure<EntityText[]>('statusText', names),
+            expected,
+            subject,
+            `At ${label(progress)} with highlighting`,
+          ),
         )
       }
     }
@@ -151,6 +157,17 @@ function shifted(on: Map<string, EntitySample>, off: Map<string, EntitySample>, 
 /** A sample's box where it sits in what scrolls around it: its `placed` corner, at its size. */
 function placedBox({placed = [0, 0], box}: EntitySample): number[] {
   return [...placed, box[2], box[3]]
+}
+
+/** Each item's labels in either revision, by ID: what names it where it is drawn (`EntityText.outOfView`). */
+function labelsOf(subject: Extract<StageSubject, {mode: 'comparison'}>): EntityLabels {
+  const labels: Record<string, string[]> = {}
+  for (const extraction of [subject.before, subject.after]) {
+    for (const item of [...extraction.entities, ...extraction.relationships]) {
+      if (item.label !== undefined && !labels[item.id]?.includes(item.label)) (labels[item.id] ??= []).push(item.label)
+    }
+  }
+  return labels
 }
 
 /** Entities whose change a status should name, with the word expected. */

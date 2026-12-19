@@ -139,7 +139,9 @@ notice, and `check` reports that the renderer checks need `--trust`.
 
 When the CLI draws images or runs renderer checks, it starts a headless browser
 with the browser's own sandbox on, which also isolates the renderer's process
-from the machine. Chrome won't start as root with it, so a root container can
+from the machine. That browser resolves no host name but loopback, uses no
+proxy, and sends WebRTC traffic only through a proxy, so a renderer's WebRTC
+reaches nothing. Chrome won't start as root with it, so a root container can
 turn it off explicitly with `--browser-no-sandbox`,
 `PROJECTIONS_BROWSER_NO_SANDBOX=1`, or the Action's `browser-no-sandbox` input.
 The CLI never does so on its own and warns when it's off. With it off, the frame

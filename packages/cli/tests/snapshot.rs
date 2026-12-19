@@ -1914,6 +1914,28 @@ fn a_card_grown_after_its_renderer_painted_shows_the_drawing_at_its_height() {
     );
 }
 
+/// A renderer that opens a WebRTC connection with a STUN server on loopback, as one sending data out would: the CLI's
+/// browser sends no STUN request, though no content security policy directive governs WebRTC.
+#[test]
+fn a_renderer_s_webrtc_sends_nothing_from_the_cli_s_browser() {
+    if prerequisites("snapshot of a renderer using WebRTC").is_none() {
+        return;
+    }
+    let listener = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let script = format!(
+        "(() => {{ const connection = new RTCPeerConnection({{iceServers: [{{urls: 'stun:127.0.0.1:{port}'}}]}}); \
+         connection.createDataChannel('out'); connection.createOffer().then(offer => connection.setLocalDescription(offer)); \
+         window.kept = connection }})();"
+    );
+    let (.., notes, status) = slow_graph_comparison(&[&script], &[]);
+    assert!(status.success(), "{notes}");
+    listener.set_nonblocking(true).unwrap();
+    let mut buffer = [0u8; 1500];
+    let received = std::iter::from_fn(|| listener.recv(&mut buffer).ok()).count();
+    assert_eq!(received, 0, "the renderer's STUN requests reached the network: {notes}");
+}
+
 /// As above, but the renderer's frame hears of its resizes late (`LATE_RESIZE`), as on a busy machine: it acknowledges a
 /// paint at the frame's first height, and the page grows the frame only then, which the renderer lays out and draws
 /// again seconds later. However often the page is opened again, each opening's renderer painted at the old height

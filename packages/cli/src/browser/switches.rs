@@ -39,6 +39,8 @@ pub(super) fn arguments(profile: &Path, transport: Transport, width: u32, height
         // Nothing beyond loopback: no proxy, and every other host fails to resolve.
         "--no-proxy-server".to_owned(),
         "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1".to_owned(),
+        // WebRTC sends UDP only through a proxy, and there is none: no content security policy directive governs it.
+        "--webrtc-ip-handling-policy=disable_non_proxied_udp".to_owned(),
         // Timers and painting are never throttled in the background.
         "--disable-background-timer-throttling".to_owned(),
         "--disable-backgrounding-occluded-windows".to_owned(),

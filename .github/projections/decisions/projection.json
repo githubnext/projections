@@ -3,10 +3,7 @@
   "title": "Decisions",
   "description": "This repository's decision records (.decisions/): each record's kind, status, date, keywords and rejected alternatives, the records it supersedes and links to, and the paths it governs. Structural rules hold the records to their format, and the comparator says what each change to a record means.",
   "extractor": {
-    "command": [
-      "node",
-      ".github/projections/decisions/extract.mjs"
-    ],
+    "command": ["node", ".github/projections/decisions/extract.mjs"],
     "sources": [
       ".github/projections/decisions/constants.mjs",
       ".github/projections/decisions/extract.mjs",

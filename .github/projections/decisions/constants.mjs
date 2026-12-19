@@ -46,12 +46,5 @@ export const REJECTED_ALTERNATIVES = 'Rejected alternatives'
 /** The heading of the section whose first paragraph is the record's statement. */
 export const DECISION_SECTION = 'Decision'
 
-/** The names of the default pipeline's stages (rows.mjs), in order: stable, so a team's pipeline can name them. */
-export const STAGE_RECORDS = 'records'
-export const STAGE_PATHS = 'paths'
-export const STAGE_SUPERSESSION = 'supersession'
-export const STAGE_LINKS = 'links'
-export const STAGE_GOVERNANCE = 'governance'
-
 /** The extraction's domain schema. */
 export const SCHEMA = 'graph/v0'

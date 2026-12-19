@@ -6,7 +6,6 @@
       "id": "0001",
       "kind": "invariant",
       "label": "One engine serves every host",
-      "confidence": "authoritative",
       "data": {
         "file": ".decisions/0001-one-engine.md",
         "fileId": "0001",
@@ -18,10 +17,20 @@
         "date": "2026-12-01",
         "supersedes": [],
         "supersededBy": [],
-        "keywords": ["engine", "semantics"],
-        "paths": ["packages/engine/**"],
+        "keywords": [
+          "engine",
+          "semantics"
+        ],
+        "paths": [
+          "packages/engine/**"
+        ],
         "links": [],
-        "sections": ["Decision", "Why", "Implications", "Rejected alternatives"],
+        "sections": [
+          "Decision",
+          "Why",
+          "Implications",
+          "Rejected alternatives"
+        ],
         "decision": "One implementation of the semantics serves every host, except the browser, which gets its own.",
         "alternatives": [
           {
@@ -30,6 +39,7 @@
           }
         ],
         "references": [],
+        "localLinks": [],
         "rejectedAlternatives": 1
       },
       "evidence": [
@@ -37,13 +47,13 @@
           "kind": "source",
           "source": ".decisions/0001-one-engine.md"
         }
-      ]
+      ],
+      "confidence": "authoritative"
     },
     {
       "id": "0003",
       "kind": "principle",
       "label": "Documentation is Markdown in the repository",
-      "confidence": "authoritative",
       "data": {
         "file": ".decisions/0003-docs-in-markdown.md",
         "fileId": "0003",
@@ -55,13 +65,30 @@
         "date": "2026-12-03",
         "supersedes": [],
         "supersededBy": [],
-        "keywords": ["docs", "markdown"],
-        "paths": ["docs/**"],
-        "links": [],
-        "sections": ["Decision", "Why", "Implications"],
+        "keywords": [
+          "docs",
+          "markdown"
+        ],
+        "paths": [
+          "docs/**"
+        ],
+        "links": [
+          "docs/index.md"
+        ],
+        "sections": [
+          "Decision",
+          "Why",
+          "Implications"
+        ],
         "decision": "Documentation lives beside the code, as Markdown.",
         "alternatives": [],
         "references": [],
+        "localLinks": [
+          {
+            "link": "docs/index.md",
+            "exists": true
+          }
+        ],
         "rejectedAlternatives": 0
       },
       "evidence": [
@@ -69,15 +96,16 @@
           "kind": "source",
           "source": ".decisions/0003-docs-in-markdown.md"
         }
-      ]
+      ],
+      "confidence": "authoritative"
     },
     {
       "id": "path:docs/**",
       "kind": "path",
       "label": "docs/**",
-      "confidence": "authoritative",
       "data": {
         "glob": "docs/**",
+        "literal": false,
         "files": 1,
         "contents": "7b0839e61d88"
       },
@@ -86,24 +114,26 @@
           "kind": "source",
           "source": ".decisions/0003-docs-in-markdown.md"
         }
-      ]
+      ],
+      "confidence": "authoritative"
     },
     {
       "id": "path:packages/engine/**",
       "kind": "path",
       "label": "packages/engine/**",
-      "confidence": "authoritative",
       "data": {
         "glob": "packages/engine/**",
+        "literal": false,
         "files": 1,
-        "contents": "b43cb064be27"
+        "contents": "6935acd8d1ea"
       },
       "evidence": [
         {
           "kind": "source",
           "source": ".decisions/0001-one-engine.md"
         }
-      ]
+      ],
+      "confidence": "authoritative"
     }
   ],
   "relationships": [
@@ -112,26 +142,26 @@
       "kind": "governs",
       "from": "0001",
       "to": "path:packages/engine/**",
-      "confidence": "authoritative",
       "evidence": [
         {
           "kind": "source",
           "source": ".decisions/0001-one-engine.md"
         }
-      ]
+      ],
+      "confidence": "authoritative"
     },
     {
       "id": "governs:0003->path:docs/**",
       "kind": "governs",
       "from": "0003",
       "to": "path:docs/**",
-      "confidence": "authoritative",
       "evidence": [
         {
           "kind": "source",
           "source": ".decisions/0003-docs-in-markdown.md"
         }
-      ]
+      ],
+      "confidence": "authoritative"
     }
   ]
 }

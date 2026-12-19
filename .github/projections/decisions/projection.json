@@ -7,8 +7,8 @@
     "sources": [
       ".github/projections/decisions/constants.mjs",
       ".github/projections/decisions/extract.mjs",
-      ".github/projections/decisions/record.mjs",
-      ".github/projections/decisions/rows.mjs"
+      ".github/projections/decisions/pipeline.mjs",
+      ".github/projections/decisions/record.mjs"
     ]
   },
   "comparator": ".github/projections/decisions/comparator.yaml",

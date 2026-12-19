@@ -20,6 +20,7 @@ import {bundledTheme} from '../viewer/theme.js'
 import {readExport, unpackExport, type ExportData} from './data.js'
 import {httpNotFound} from '../constants.js'
 import {holdStill} from './still.js'
+import {holdLoad} from './load-hold.js'
 import {exportEmbedding, type ExportEmbedding} from './embedding.js'
 
 /** The origin the page's transport names. It is never fetched: `.invalid` never resolves, and nothing here fetches. */
@@ -159,6 +160,7 @@ const root = typeof document === 'undefined' ? null : document.getElementById('r
 if (root) {
   addBundledFonts(document)
   holdStill(root)
+  const loaded = holdLoad(globalThis.window)
   // A module script has no `currentScript`; the page's scripts all carry its nonce.
   const nonce = document.querySelector<HTMLScriptElement>('script[nonce]')?.nonce ?? ''
   // Listening starts now, before the page unpacks, so a framing page's `hello` on load is never missed.
@@ -168,5 +170,6 @@ if (root) {
     .then(data => mountExport(root, data, nonce, embedding))
     .catch((error: unknown) => {
       root.textContent = error instanceof Error ? error.message : String(error)
+      loaded()
     })
 }

@@ -34,6 +34,10 @@ pub(super) struct Bounds<'a> {
     /// The most memory the process itself may hold ([`crate::footprint`]), and where that ceiling comes from: past it,
     /// the process is stopped and fails. The processes it starts aren't counted.
     pub(super) memory: Option<(u64, &'a str)>,
+    /// Where the process's group is recorded while it runs, in a leased workspace's slot, so the next lease stops it if
+    /// this CLI is killed first ([`crate::supervision::reclaim`]).
+    #[cfg_attr(not(unix), allow(dead_code))]
+    pub(super) running: Option<&'a Path>,
 }
 
 impl Bounds<'_> {
@@ -44,6 +48,7 @@ impl Bounds<'_> {
             drain: stdout,
             log: None,
             memory: None,
+            running: None,
         }
     }
 }
@@ -132,6 +137,10 @@ impl Runner {
         // A bare `python3` or `python` runs this machine's Python 3, whatever its launcher is called.
         let argv = &crate::python::launch(argv, environment)?;
         let mut group = Group::new()?;
+        #[cfg(unix)]
+        if let Some(directory) = bounds.running {
+            group.record_in(directory)?;
+        }
         let mut command = Command::new(&argv[0]);
         command
             .args(&argv[1..])

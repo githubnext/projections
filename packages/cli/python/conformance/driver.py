@@ -81,7 +81,7 @@ def _tokens(case):
     return {"value": {"expected": expected, "pieces": _token_pieces(case["text"], case["estimator"])}}
 
 
-FAMILIES = {"protocol": _protocol, "round-trip": _round_trip, "contract": _contract, "tokens": _tokens}
+FAMILIES = {"protocol": _protocol, "scope-globs": _protocol, "round-trip": _round_trip, "contract": _contract, "tokens": _tokens}
 
 if __name__ == "__main__":
     if "--extract" in sys.argv:

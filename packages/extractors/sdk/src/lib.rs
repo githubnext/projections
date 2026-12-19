@@ -6,6 +6,7 @@ pub mod apart;
 mod context;
 pub mod contract;
 pub mod database;
+mod declared_scope;
 mod environment;
 pub use environment::WINDOWS_BASE;
 /// CEL hooks: single expressions over one item, the second tier of a built-in's conventions

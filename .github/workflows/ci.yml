@@ -361,8 +361,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: $/.github/actions/windows-build
-        with:
-          cache-key: windows-test
+        with: {cache-key: windows-test, build: 'build:rust-suites'}
       - uses: $/.github/actions/rust-suites
         with:
           shard: ${{ matrix.shard }}/2

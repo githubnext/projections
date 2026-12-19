@@ -471,7 +471,9 @@ enforced or verified:
 - **Reads through the extractor SDK** (both Git objects and in-place runs) hide
   files outside the scope and fail loudly if an extractor tries to read one
   (`read …, outside its declared scope`). The request also passes the resolved
-  repository-relative scope as `repository.scope`.
+  repository-relative scope as `repository.scope` and, when it has globs, the
+  scope as declared as `repository.declaredScope`, which subject anchors are
+  checked against too.
 - **Workspaces** using the `sparse` strategy check out only the declared scope.
 - **`projections check`** re-extracts the working tree from a copy containing
   only the scope and compares the results. If they match, the scope is recorded

@@ -46,6 +46,7 @@ pub(crate) fn need(root: &Path, definition: &Value) -> Option<String> {
         .as_array()
         .map(|names| names.iter().filter_map(Value::as_str).map(str::to_owned).collect())
         .unwrap_or_default();
+    let granted = locating(granted);
     let said = remembered(&dotnet, granted, |granted| {
         let scratch = tempfile::tempdir().ok()?;
         let base = crate::runtime::Runner::new(root.to_owned(), false).environment(granted).ok()?;
@@ -65,6 +66,32 @@ pub(crate) fn need(root: &Path, definition: &Value) -> Option<String> {
         "{} can't run NuGet in the environment .NET extraction gives it, so every restore fails: {first}",
         dotnet.display()
     ))
+}
+
+/// The granted variables that say where .NET and NuGet keep their files, which the probe passes on, in any case as
+/// Windows reads names. Doctor runs without trust, and a grant is not an execution grant: a granted variable that makes
+/// `dotnet` load code, such as `DOTNET_STARTUP_HOOKS`, could run the checkout's, so no other grant reaches the probe.
+const LOCATING: [&str; 12] = [
+    "DOTNET_ROOT",
+    "DOTNET_CLI_HOME",
+    "HOME",
+    "USERPROFILE",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "XDG_DATA_HOME",
+    "NUGET_PACKAGES",
+    "NUGET_SCRATCH",
+    "NUGET_HTTP_CACHE_PATH",
+    "NUGET_PLUGINS_CACHE_PATH",
+    "NUGET_COMMON_APPLICATION_DATA",
+];
+
+/// Those of `granted` in [`LOCATING`].
+fn locating(granted: Vec<String>) -> Vec<String> {
+    granted
+        .into_iter()
+        .filter(|name| LOCATING.iter().any(|locating| locating.eq_ignore_ascii_case(name)))
+        .collect()
 }
 
 /// What `run` found for `dotnet` with the variables in `granted`, remembered for the life of the process: doctor asks
@@ -132,6 +159,7 @@ fn probe(dotnet: &Path, directory: &Path, environment: &BTreeMap<String, String>
     let stderr = drain(child.stderr.take()?);
     let stdout = drain(child.stdout.take()?);
     let start = Instant::now();
+    let deadline = start + PROBE_TIMEOUT;
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
@@ -143,21 +171,30 @@ fn probe(dotnet: &Path, directory: &Path, environment: &BTreeMap<String, String>
             }
         }
     };
-    let said = [stderr.join().ok()?, stdout.join().ok()?].concat();
+    // Within the same deadline: a process `dotnet` started may still hold its output open after it exits.
+    let remaining = |now: Instant| deadline.saturating_duration_since(now);
+    let said = [
+        stderr.recv_timeout(remaining(Instant::now())).ok()?,
+        stdout.recv_timeout(remaining(Instant::now())).ok()?,
+    ]
+    .concat();
     if status.success() {
         return Some(Ok(()));
     }
     Some(Err(said))
 }
 
-/// Reads `pipe` to its end on a thread of its own, keeping its first [`PROBE_OUTPUT`] bytes.
-fn drain(mut pipe: impl Read + Send + 'static) -> std::thread::JoinHandle<String> {
+/// Reads `pipe` to its end on a thread of its own, keeping its first [`PROBE_OUTPUT`] bytes, and sends them once it
+/// ends. A pipe a lingering process holds open never ends: its reader is left behind, and the probe tells nothing.
+fn drain(mut pipe: impl Read + Send + 'static) -> std::sync::mpsc::Receiver<String> {
+    let (send, receive) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let mut kept = Vec::new();
         let _ = (&mut pipe).take(PROBE_OUTPUT).read_to_end(&mut kept);
         let _ = std::io::copy(&mut pipe, &mut std::io::sink());
-        String::from_utf8_lossy(&kept).into_owned()
-    })
+        let _ = send.send(String::from_utf8_lossy(&kept).into_owned());
+    });
+    receive
 }
 
 #[cfg(test)]
@@ -176,6 +213,9 @@ mod tests {
         for (name, value) in FIRST_RUN {
             assert_eq!(environment[name], value, "{name}");
         }
+        // Only grants that locate .NET's and NuGet's files reach the probe, never one that loads code.
+        let granted = ["DOTNET_STARTUP_HOOKS", "NuGet_Packages", "DOTNET_ROOT", "DOTNET_ADDITIONAL_DEPS"].map(String::from);
+        assert_eq!(locating(granted.to_vec()), ["NuGet_Packages", "DOTNET_ROOT"]);
         // A granted spelling of a first-run switch in another case is turned off too.
         let cased = BTreeMap::from([("dotnet_add_global_tools_to_path".to_owned(), "true".to_owned())]);
         let cased = extraction_environment(cased, scratch.path(), false);

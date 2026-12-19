@@ -549,8 +549,8 @@ impl Context {
             ("TZ".into(), "UTC".into()),
         ]);
         for name in crate::environment::base().chain(names.iter().map(String::as_str)) {
-            if let Some(value) = self.environment.get(name) {
-                environment.insert(name.into(), value.clone());
+            if let Some((received, value)) = crate::environment::received(&self.environment, name, cfg!(windows)) {
+                environment.insert(received.clone(), value.clone());
             }
         }
         environment

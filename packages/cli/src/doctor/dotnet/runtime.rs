@@ -58,7 +58,7 @@ pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> O
     let mut installed: Option<Option<Vec<(String, String)>>> = None;
     if PROGRAMS.contains(&id) {
         let listed = installed.get_or_insert_with(|| runtimes(&dotnet)).as_deref();
-        if let Some(missing) = listed.and_then(|listed| program_runtime_missing(listed)) {
+        if let Some(missing) = listed.and_then(program_runtime_missing) {
             return Some(format!(
                 "{id} runs on the .NET {PROGRAM_RUNTIME} runtime, but {} has {missing}: install the .NET {PROGRAM_RUNTIME} runtime alongside your app's SDK (https://dotnet.microsoft.com/download/dotnet/{PROGRAM_RUNTIME}.0)",
                 dotnet.display()

@@ -205,8 +205,8 @@ public static class EfCoreSchema
     /// <summary>
     /// Reads the application's EF Core model for the request's definition: it builds the project with the repository's
     /// own <c>dotnet</c> and runs the prebuilt .NET helper on it, in its own process, which loads the application and
-    /// reads its model. A pre-exported snapshot, a revision without what the inputs name, or a Windows-only project this
-    /// machine can't build is an extraction to give as it is, with no model.
+    /// reads its model. A pre-exported snapshot, or a revision without what the inputs name, is an extraction to give as
+    /// it is, with no model.
     /// </summary>
     /// <param name="request">The extractor request, read keeping its JSON as received (the helper reads it).</param>
     public static ModelRead ReadModel(Request request)
@@ -215,7 +215,7 @@ public static class EfCoreSchema
         var (helper, installed) = DotnetHelper.Locate();
         var read = DotnetHelper.Read(request, Contract, helper, facts: true, installed);
         return read.Kind == HelperReadKind.Extraction
-            ? new ModelRead(null, read.Value.Deserialize<Extraction>()!)
+            ? new ModelRead(null, DotnetValues.GivenExtraction(read.Value))
             : new ModelRead(SchemaModel.Of(Facts.Read(read.Value!.ToJsonString(), EfCoreFacts.Kinds)), null);
     }
 
@@ -263,7 +263,7 @@ public static class EfCoreSchema
 
 /// <summary>
 /// What <see cref="EfCoreSchema.ReadModel"/> read: the application's EF Core model, or an extraction to give as it is
-/// (a snapshot, a revision without what the inputs name, a project this machine can't build).
+/// (a snapshot, or a revision without what the inputs name).
 /// </summary>
 /// <param name="Model">The model, when the helper read one.</param>
 /// <param name="Given">The extraction to give as it is, when there is no model.</param>

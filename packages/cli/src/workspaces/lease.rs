@@ -26,11 +26,15 @@ pub struct Lease {
     /// Where a run records the links it lends the checkout ([`crate::runtime::lending`]), so the next lease removes
     /// any it left.
     pub lent: PathBuf,
+    _running: crate::supervision::Recording,
     _lock: fs::File,
 }
 
 /// The record of the links a run lent a workspace's checkout, in its slot.
 const LENT: &str = "lent.json";
+
+/// Where the process groups a run starts are recorded while they run, in its slot ([`crate::supervision::Recording`]).
+const RUNNING: &str = "running";
 
 /// Leases a persistent workspace of `strategy` (worktree, clone or sparse),
 /// switched to `commit`. `scope` limits a sparse one.
@@ -46,6 +50,8 @@ pub fn lease(runner: &Runner, commit: &str, strategy: Strategy, scope: Option<&[
     let base = slots(runner)?;
     crate::cache::private_directory(&base)?;
     let (home, lock) = slot(&base, &family(strategy, scope))?;
+    // Processes a killed run left reading the slot are stopped before anything changes it; this run's are recorded.
+    let running = crate::supervision::Recording::start(home.join(RUNNING))?;
     // Links into the working tree's packages that an interrupted run lent the checkout, before anything writes there.
     crate::runtime::lending::reclaim(&home.join(LENT))?;
     let checkout = home.join("checkout");
@@ -85,6 +91,7 @@ pub fn lease(runner: &Runner, commit: &str, strategy: Strategy, scope: Option<&[
         records: crate::environment::Records::new(home.join("records")),
         notes,
         lent: home.join(LENT),
+        _running: running,
         _lock: lock,
     })
 }
@@ -325,6 +332,10 @@ fn clean_with(runner: &Runner, mut removing: impl FnMut(&Path)) -> Result<Vec<St
         };
         // Another clean may have removed it while this one waited.
         if lock.try_lock().is_err() || !home.is_dir() {
+            continue;
+        }
+        // A slot a killed run's processes may still be reading is kept.
+        if crate::supervision::reclaim(&home.join(RUNNING)).is_err() {
             continue;
         }
         release(runner, &root, &home);

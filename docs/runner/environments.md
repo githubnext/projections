@@ -194,6 +194,15 @@ workspace. If Git stops mid-switch because of a timeout or cancellation,
 Projections clears any `index.lock` left behind. If a later run still finds a
 stale lock, it deletes it and adds a note to the comparison's limitations.
 
+A run's extractor and prepare steps can outlive it: on Unix, killing
+`projections` with `SIGKILL` releases its slot's lock but not the processes it
+started. So a run records each process group it starts in its slot, and the next
+run to take the slot, or `projections workspace clean`, stops any that are still
+running before it changes the slot. If it can't confirm a recorded group is the
+one that run started (its leader has exited, for example), the run fails and
+names the group, and `workspace clean` keeps the slot. On Windows, those
+processes end with `projections` itself.
+
 ### Which projections run prepare steps
 
 A projection runs the environment's prepare steps only when it reads another

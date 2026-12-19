@@ -5,16 +5,20 @@
 //! its processes when the job is terminated or its last handle closes (so even an
 //! abnormally exiting CLI leaves nothing behind), and only then resumed, so no
 //! descendant can start outside the job. Descendants can't break away from it.
+//!
+//! A group outlives a CLI killed with SIGKILL on Unix, so while a run holds a leased workspace ([`Recording`]), each
+//! group it starts is recorded in the workspace's slot, and the next lease stops any an interrupted run left there
+//! before reusing the slot. On Windows the closed job already stopped them.
 
 #[cfg(not(windows))]
 use anyhow::Result;
 #[cfg(unix)]
-use anyhow::bail;
+use anyhow::{Context, bail};
 #[cfg(not(windows))]
 use std::process::{Child, Command};
-use std::time::Duration;
 #[cfg(unix)]
-use std::time::Instant;
+use std::{cell::RefCell, fs, path::Path, time::Instant};
+use std::{marker::PhantomData, path::PathBuf, time::Duration};
 
 /// How long [`Group::drain`] keeps stopping descendants before reporting a failure.
 #[cfg_attr(not(any(unix, windows)), allow(dead_code))]
@@ -23,12 +27,14 @@ const DRAIN_BOUND: Duration = Duration::from_secs(2);
 #[cfg(unix)]
 pub(crate) struct Group {
     pid: Option<u32>,
+    /// Where the group is recorded while it runs, in the slot of the workspace this thread leases.
+    record: Option<PathBuf>,
 }
 
 #[cfg(unix)]
 impl Group {
     pub(crate) fn new() -> Result<Self> {
-        Ok(Self { pid: None })
+        Ok(Self { pid: None, record: None })
     }
 
     pub(crate) fn prepare(&self, command: &mut Command) {
@@ -38,7 +44,17 @@ impl Group {
 
     pub(crate) fn adopt(&mut self, child: &mut Child) -> Result<()> {
         self.pid = Some(child.id());
-        Ok(())
+        match record(child.id()) {
+            Ok(record) => {
+                self.record = record;
+                Ok(())
+            }
+            Err(error) => {
+                let _ = drain_group(child.id());
+                let _ = child.wait();
+                Err(error)
+            }
+        }
     }
 
     /// Kills every member of the group.
@@ -65,22 +81,211 @@ impl Group {
     /// on macOS until they are reaped; anything still alive after the bound is a failure.
     pub(crate) fn drain(&self) -> Result<()> {
         let Some(pid) = self.pid else { return Ok(()) };
-        let start = Instant::now();
-        loop {
-            unsafe { libc::kill(-(pid as i32), libc::SIGSTOP) };
-            if unsafe { libc::kill(-(pid as i32), libc::SIGKILL) } != 0 {
-                let error = std::io::Error::last_os_error();
-                match error.raw_os_error() {
-                    Some(libc::ESRCH) => return Ok(()),
-                    Some(libc::EPERM) => {}
-                    _ => return Err(error.into()),
-                }
-            }
-            if start.elapsed() > DRAIN_BOUND {
-                bail!("Descendant processes of the collector could not be stopped");
-            }
-            std::thread::sleep(Duration::from_millis(2));
+        drain_group(pid)?;
+        // Reaped: nothing of it reads the slot any longer.
+        if let Some(record) = &self.record {
+            let _ = fs::remove_file(record);
         }
+        Ok(())
+    }
+}
+
+/// Signals the group `pid` until it is empty, within [`DRAIN_BOUND`].
+#[cfg(unix)]
+fn drain_group(pid: u32) -> Result<()> {
+    let start = Instant::now();
+    loop {
+        unsafe { libc::kill(-(pid as i32), libc::SIGSTOP) };
+        if unsafe { libc::kill(-(pid as i32), libc::SIGKILL) } != 0 {
+            let error = std::io::Error::last_os_error();
+            match error.raw_os_error() {
+                Some(libc::ESRCH) => return Ok(()),
+                Some(libc::EPERM) => {}
+                _ => return Err(error.into()),
+            }
+        }
+        if start.elapsed() > DRAIN_BOUND {
+            bail!("Descendant processes of the collector could not be stopped");
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+#[cfg(unix)]
+thread_local! {
+    /// Where the groups this thread starts are recorded: the slots of the workspaces it leases, the latest last.
+    static RECORDINGS: RefCell<Vec<PathBuf>> = const { RefCell::new(Vec::new()) };
+}
+
+/// While held, the process groups this thread starts are recorded in `directory`, in a leased workspace's slot, so the
+/// next lease of the slot can stop any that a killed run left running there. It stays on the thread that took it.
+#[derive(Debug)]
+pub(crate) struct Recording {
+    #[cfg_attr(not(unix), allow(dead_code))]
+    directory: PathBuf,
+    _thread: PhantomData<*const ()>,
+}
+
+impl Recording {
+    /// Stops the groups a run left recorded in `directory` ([`reclaim`]), then records this thread's there.
+    pub(crate) fn start(directory: PathBuf) -> Result<Self, anyhow::Error> {
+        #[cfg(unix)]
+        {
+            reclaim(&directory)?;
+            RECORDINGS.with_borrow_mut(|recordings| recordings.push(directory.clone()));
+        }
+        Ok(Self {
+            directory,
+            _thread: PhantomData,
+        })
+    }
+}
+
+impl Drop for Recording {
+    fn drop(&mut self) {
+        #[cfg(unix)]
+        RECORDINGS.with_borrow_mut(|recordings| {
+            if let Some(index) = recordings.iter().rposition(|directory| *directory == self.directory) {
+                recordings.remove(index);
+            }
+        });
+    }
+}
+
+/// Records the group `pid` in the slot of the workspace this thread leases, if any, returning the record.
+#[cfg(unix)]
+fn record(pid: u32) -> Result<Option<PathBuf>> {
+    let Some(directory) = RECORDINGS.with_borrow(|recordings| recordings.last().cloned()) else {
+        return Ok(None);
+    };
+    crate::cache::private_directory(&directory)?;
+    // Written aside and renamed, so a record is never read half-written; a name that isn't a group is never one.
+    let staged = directory.join(format!("{pid}.partial"));
+    let record = directory.join(pid.to_string());
+    fs::write(&staged, started(pid).map(|started| started.to_string()).unwrap_or_default())?;
+    fs::rename(&staged, &record).with_context(|| format!("Cannot record the process group {pid} in {}", directory.display()))?;
+    Ok(Some(record))
+}
+
+/// Stops each process group recorded in `directory` that a run left running, so a lease can reuse the slot, and
+/// removes the records. A group whose identity can't be confirmed, or that can't be stopped, fails it.
+#[cfg(unix)]
+pub(crate) fn reclaim(directory: &Path) -> Result<()> {
+    let entries = match fs::read_dir(directory) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error.into()),
+    };
+    for entry in entries {
+        let path = entry?.path();
+        let group = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .and_then(|name| name.parse::<u32>().ok())
+            .filter(|pid| *pid > 1 && i32::try_from(*pid).is_ok());
+        if let Some(pid) = group {
+            let recorded = fs::read_to_string(&path)?.trim().parse::<u64>().ok();
+            match (started(pid), recorded) {
+                // Its leader, started when the record says: the group a run left.
+                (Some(now), Some(then)) if now == then => drain_group(pid).with_context(|| {
+                    format!(
+                        "Cannot stop process group {pid}, which an interrupted run left running in the workspace {}",
+                        workspace(directory)
+                    )
+                })?,
+                // Another process has the leader's ID, which is never reused while its group exists: the group ended.
+                (Some(_), Some(_)) => {}
+                (None, _) if ended(pid) => {}
+                _ => bail!(
+                    "An interrupted run may have left process group {pid} running in the workspace {}, and Projections \
+                     can't confirm the group is that run's. If it is, stop it (`kill -KILL -- -{pid}`); otherwise remove \
+                     {}. Then run again.",
+                    workspace(directory),
+                    path.display()
+                ),
+            }
+        }
+        fs::remove_file(&path)?;
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+pub(crate) fn reclaim(_directory: &std::path::Path) -> anyhow::Result<()> {
+    Ok(())
+}
+
+/// The workspace whose slot holds the records in `directory`.
+#[cfg(unix)]
+fn workspace(directory: &Path) -> String {
+    directory.parent().unwrap_or(directory).display().to_string()
+}
+
+/// Whether no process is left in the group `pid`, waiting within [`DRAIN_BOUND`] for exited ones to be reaped.
+#[cfg(unix)]
+fn ended(pid: u32) -> bool {
+    let start = Instant::now();
+    loop {
+        if unsafe { libc::kill(-(pid as i32), 0) } != 0 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH) {
+            return true;
+        }
+        if start.elapsed() > DRAIN_BOUND {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+/// When the process `pid` started, in the kernel's own units, telling it from a later process given the same ID.
+#[cfg(target_os = "macos")]
+fn started(pid: u32) -> Option<u64> {
+    let mut usage: libc::rusage_info_v2 = unsafe { std::mem::zeroed() };
+    let status = unsafe {
+        libc::proc_pid_rusage(
+            pid as libc::c_int,
+            libc::RUSAGE_INFO_V2,
+            (&raw mut usage).cast::<libc::rusage_info_t>(),
+        )
+    };
+    (status == 0).then_some(usage.ri_proc_start_abstime)
+}
+
+#[cfg(target_os = "linux")]
+fn started(pid: u32) -> Option<u64> {
+    // The 22nd field of `stat`, the start time in clock ticks since boot; the 2nd, the command, may hold spaces.
+    let stat = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    stat[stat.rfind(')')? + 1..].split_whitespace().nth(19)?.parse().ok()
+}
+
+#[cfg(all(unix, not(any(target_os = "macos", target_os = "linux"))))]
+fn started(_pid: u32) -> Option<u64> {
+    None
+}
+
+#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_record_never_stops_a_process_it_cant_confirm() {
+        let mut other = Command::new("sleep").arg("30").spawn().unwrap();
+        let pid = other.id();
+        let slot = tempfile::tempdir().unwrap();
+        let directory = slot.path().join("running");
+        fs::create_dir_all(&directory).unwrap();
+        let record = directory.join(pid.to_string());
+        // Another process has the recorded leader's ID: the recorded group ended, and the process is left alone.
+        fs::write(&record, (started(pid).unwrap() + 1).to_string()).unwrap();
+        reclaim(&directory).unwrap();
+        assert!(!record.exists());
+        // A record without its leader's start can't be confirmed: it stays, and the lease fails saying what to do.
+        fs::write(&record, "").unwrap();
+        let error = format!("{:#}", reclaim(&directory).unwrap_err());
+        assert!(error.contains(&format!("kill -KILL -- -{pid}")), "{error}");
+        assert!(record.exists());
+        assert!(other.try_wait().unwrap().is_none());
+        other.kill().unwrap();
+        other.wait().unwrap();
     }
 }
 

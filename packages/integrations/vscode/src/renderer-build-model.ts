@@ -21,7 +21,11 @@ export function rendererPackage(definition: Definition): string | undefined {
   const renderer = definition.renderer as unknown
   if (typeof renderer !== 'object' || renderer === null) return undefined
   const source = (renderer as {source?: unknown}).source
-  if (typeof source === 'string') return relative(source) || (source === '.' || source === './' ? '.' : undefined)
+  if (typeof source === 'string') {
+    const path = relative(source)
+    if (path) return path
+    return source === '.' || source === './' ? '.' : undefined
+  }
   const bundle = relative((renderer as {bundle?: unknown}).bundle)
   if (!bundle) return undefined
   const parts = bundle.split('/')

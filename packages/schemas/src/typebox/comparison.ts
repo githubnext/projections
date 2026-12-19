@@ -1,7 +1,7 @@
 import Type from 'typebox'
 import {Data} from './extraction.js'
 import {annotated, Closed, define} from './support.js'
-import {maxChangeIds, maxComparisonChanges, maxContextIds, maxVariedValues} from '../constants.js'
+import {maxChangeIds, maxComparisonChanges, maxComparisonGroups, maxContextIds, maxVariedValues} from '../constants.js'
 
 const document = 'comparison'
 
@@ -140,6 +140,32 @@ export const StepSchema = define(
 const Steps = define(document, 'steps', Type.Array(StepSchema, {maxItems: maxComparisonChanges}))
 
 /**
+ * The JSON Schema of a `ComparisonGroup`, the comparison schema's `$defs/group`: two or more distinct change IDs, in
+ * UTF-16 order.
+ */
+export const GroupSchema = define(
+  document,
+  'group',
+  Closed(
+    {
+      id: annotated(Text, {description: "Unique among the comparison's groups: by convention its first member's ID."}),
+      changes: Type.Array(Text, {
+        minItems: 2,
+        maxItems: maxComparisonChanges,
+        uniqueItems: true,
+        description:
+          'Its members, by change ID in UTF-16 order: changes of one collection and one status, never `unchanged`, each in no other group.',
+      }),
+      summary: Type.Optional(annotated(Text, {description: 'What the members share, in words, when the comparator says.'})),
+    },
+    {
+      description:
+        'Changes a person reads as one: the same change to items of the same kind, such as one middleware call added to 40 routes. A count, never an omission: each member is still a change of its own, in its step.',
+    },
+  ),
+)
+
+/**
  * The JSON Schema of a `Comparison`, the root of the published `comparison/v0.json`: `reverseSteps` exactly when
  * `order.reverse` is `explicit`. Structure only; the engine's `validate-comparison` checks a comparison against both
  * extractions.
@@ -165,6 +191,13 @@ export const ComparisonSchema = define(
           },
           {description: 'Present exactly when a change has `varied`.'},
         ),
+      ),
+      groups: Type.Optional(
+        Type.Array(GroupSchema, {
+          maxItems: maxComparisonGroups,
+          description:
+            'Groups of identical changes, which renderers may draw as one. Comparators write it, an empty list when no changes group; a comparison without it predates groups, and a renderer may group by its own rule. Renderers receive it only when they declare the `groups` capability.',
+        }),
       ),
       metadata: Type.Optional(Data),
     },

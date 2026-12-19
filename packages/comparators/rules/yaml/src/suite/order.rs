@@ -3,6 +3,24 @@ use super::model::{Failure, StepExpectation, Suite};
 use serde_json::{Value, json};
 use std::collections::{BTreeSet, HashSet};
 
+/// What a list of change sets is, as messages name it: a comparison's steps
+/// or its groups.
+pub(super) struct Listed {
+    singular: &'static str,
+    plural: &'static str,
+}
+
+impl Listed {
+    pub(super) const STEPS: Listed = Listed {
+        singular: "Step",
+        plural: "steps",
+    };
+    pub(super) const GROUPS: Listed = Listed {
+        singular: "Group",
+        plural: "groups",
+    };
+}
+
 impl Suite {
     pub(super) fn order(&self, at: &str, order: &[String], changes: &[Value], steps: &[Value]) -> Vec<Failure> {
         let mut failures = Vec::new();
@@ -56,7 +74,9 @@ impl Suite {
         failures
     }
 
-    pub(super) fn steps(&self, at: &str, expected: &[StepExpectation], changes: &[Value], steps: &[Value]) -> Vec<Failure> {
+    /// Judges a comparison's steps, or its groups, against the expected ones, in order.
+    pub(super) fn steps(&self, at: &str, expected: &[StepExpectation], changes: &[Value], steps: &[Value], of: Listed) -> Vec<Failure> {
+        let Listed { singular, plural } = of;
         let outline = |step: &Value| {
             let mut value = json!({"changes": step["changes"]});
             if let Some(kind) = step.get("kind") {
@@ -86,7 +106,7 @@ impl Suite {
                 .collect();
             return vec![self.mismatched(
                 at.to_owned(),
-                format!("The comparison has {} steps; expected {}", steps.len(), expected.len()),
+                format!("The comparison has {} {plural}; expected {}", steps.len(), expected.len()),
                 json!(wanted),
                 json!(steps.iter().map(outline).collect::<Vec<_>>()),
             )];
@@ -100,7 +120,7 @@ impl Suite {
                         failures.push(self.mismatched(
                             format!("{here}/{key}"),
                             format!(
-                                "Step {}'s {key} is {}; expected {}",
+                                "{singular} {}'s {key} is {}; expected {}",
                                 index + 1,
                                 shown(step.get(key)),
                                 shown(Some(value))
@@ -135,7 +155,7 @@ impl Suite {
                     }
                     failures.push(self.mismatched(
                         format!("{here}/changes"),
-                        format!("Step {} {}", index + 1, parts.join(" and ")),
+                        format!("{singular} {} {}", index + 1, parts.join(" and ")),
                         json!(resolved),
                         json!(actual),
                     ));

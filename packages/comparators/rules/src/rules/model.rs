@@ -200,6 +200,20 @@ pub enum Steps {
     Value(Vec<Variable>, Expression),
 }
 
+/// `groups`: tightens the default groups of identical changes. Per change,
+/// `where` says whether it may group at all and `key` what it must share
+/// with the changes it groups with, on top of the default rule's key; per
+/// group, `summary` says what its members share.
+pub struct Groups {
+    pub variables: Vec<Variable>,
+    pub when: Option<Expression>,
+    pub key: Option<Expression>,
+    pub summary: Option<Expression>,
+    /// Whether `where` or `key` reads `item`, `beforeItem`, `afterItem`,
+    /// `befores` or `afters`.
+    pub reads_items: bool,
+}
+
 pub struct Metadata {
     pub variables: Vec<Variable>,
     pub values: Vec<(String, Expression)>,
@@ -213,6 +227,7 @@ pub struct Rules {
     pub classify: Option<Classify>,
     pub context: Vec<ContextRule>,
     pub steps: Option<Steps>,
+    pub groups: Option<Groups>,
     pub metadata: Option<Metadata>,
     /// Option values used when the comparison's `options` doesn't set them:
     /// `options` is these, overridden key by key by the options given.
@@ -283,6 +298,12 @@ impl Rules {
                 all.extend(summary.as_ref());
             }
             None => {}
+        }
+        if let Some(groups) = &self.groups {
+            all.extend(variables(&groups.variables));
+            all.extend(groups.when.as_ref());
+            all.extend(groups.key.as_ref());
+            all.extend(groups.summary.as_ref());
         }
         if let Some(metadata) = &self.metadata {
             all.extend(variables(&metadata.variables));

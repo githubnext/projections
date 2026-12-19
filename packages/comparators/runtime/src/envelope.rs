@@ -126,6 +126,7 @@ pub(super) fn check_output(bytes: &[u8]) -> Result<(), ComparatorError> {
             ("reverseSteps", false, true),
             ("order", false, false),
             ("variation", false, false),
+            ("groups", false, true),
             ("metadata", false, false),
         ] {
             match object.get(field) {

@@ -222,6 +222,7 @@
       "summary": "Breaking: Is no longer an alias of `int`, but a distinct type."
     }
   ],
+  "groups": [],
   "metadata": {
     "compatibility": {
       "changes": {

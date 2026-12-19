@@ -6,11 +6,12 @@
 //! part of a change it is in: each change's ID, its `varied`, its references,
 //! its context and its shape ([`Integrity::claim_id`] to
 //! [`Integrity::record`]), then
-//! every pair's assessment, the variation summary, hidden changes and the
-//! steps' coverage.
+//! every pair's assessment, the variation summary, hidden changes, the
+//! steps' coverage and the groups.
 
 mod changes;
 mod context;
+mod groups;
 mod integrity;
 mod steps;
 

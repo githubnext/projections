@@ -260,6 +260,37 @@ test('an uncaught error is logged whole, however deep its causes and long its st
   )
 })
 
+test('a failed child process held in an array is still found', () => {
+  let failed: unknown
+  let said = ''
+  try {
+    execFileSync(process.execPath, ['-e', "console.error('Authorization: Bearer s3cr3t-held'); process.exit(3)"], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+  } catch (error) {
+    failed = error
+    said = error instanceof Error && 'stderr' in error ? String(error.stderr) : ''
+  }
+  assert.ok(said.includes('s3cr3t-held'))
+  for (const thrown of [[failed], new AggregateError([[failed]], said), new Error(said, {cause: [[failed]]})]) {
+    assert.equal(failureSummary(thrown), 'A command exited with exit code 3')
+  }
+})
+
+test("Node's refusal of a value it was given never repeats the value", () => {
+  let refused: unknown
+  try {
+    execFileSync(process.execPath, ['--token=s3cr3t-refused\0'])
+  } catch (error) {
+    refused = error
+  }
+  assert.equal(
+    failureSummary(new Error(`Cannot fetch: ${String(refused)}`, {cause: refused})),
+    'Node refused a value it was given (ERR_INVALID_ARG_VALUE)',
+  )
+})
+
 test('an error whose message is not a string has the shared summary', () => {
   const error = new Error('replaced')
   Object.defineProperty(error, 'message', {value: null})

@@ -170,3 +170,59 @@ test('each fixture revision extracts to its golden extraction, which comparator.
     )
   }
 })
+
+test('a Decision keeps what its code spans and HTML say, so a change inside them is a change', () => {
+  const decision = body => readRecord('.decisions/0001-a.md', recordText("id: '0001'", `## Decision\n\n${body}\n`), parseYaml).decision
+  assert.notEqual(decision('Use `Result<Before>`.'), decision('Use `Result<After>`.'))
+  assert.equal(decision('Use `Result<Before>` and <kbd>Ctrl</kbd>.'), 'Use Result<Before> and <kbd>Ctrl</kbd>.')
+})
+
+test('a body links to what its links name outside code: inline, with a title, or by a reference definition', () => {
+  const body = [
+    '## Decision',
+    '',
+    'See [one](0001-one.md "The first"), [two][2] and `[not](0003-code.md)`.',
+    '',
+    '[2]: 0002-two.md',
+    '',
+    '```md',
+    '[fenced](0004-fenced.md)',
+    '```',
+  ].join('\n')
+  const record = readRecord('.decisions/0009-x.md', recordText("id: '0009'", body), parseYaml)
+  assert.deepEqual(
+    record.references.map(reference => reference.id),
+    ['0001', '0002'],
+  )
+})
+
+test('a record that can have neither its ID nor its file name is keyed by its path, so the rules still see it', async () => {
+  const {entities} = await extract({
+    '.decisions/0001-valid.md': recordText("id: '0001'\ntitle: Valid", sections),
+    '.decisions/0001.md': recordText("id: '0001'\ntitle: Bare", sections),
+  })
+  assert.deepEqual(
+    entities.map(entity => [entity.id, entity.label]),
+    [
+      ['0001', 'Valid'],
+      ['file:.decisions/0001.md', 'Bare'],
+    ],
+  )
+})
+
+test('a link is looked up as the repository lists it, and a literal folder governs everything in it', async () => {
+  const {entities} = await extract({
+    '.decisions/0001-a.md': recordText(
+      "id: '0001'\nlinks: [./docs/guide.md, docs/../docs/guide.md#top, docs/, ../outside.md]\npaths: [src]",
+      sections,
+    ),
+    'docs/guide.md': '# Guide\n',
+    'src/a.ts': 'a',
+    'src/b.ts': 'b',
+  })
+  assert.deepEqual(
+    byId(entities, '0001').data.localLinks.map(link => link.exists),
+    [true, true, true, false],
+  )
+  assert.deepEqual(byId(entities, 'path:src').data.files, 2)
+})

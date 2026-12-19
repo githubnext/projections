@@ -44,13 +44,27 @@ functions:
             ? ', superseding ' + ids(new.data.supersedes) : ''}),
         new == null: template('{record} was deleted; a record is superseded, never deleted, and its ID never reused.',
           {'record': record(old)}),
-        status(old) != 'superseded' && status(new) == 'superseded': template('{record} is now superseded by {by}.',
-          {'record': record(new), 'by': ids(new.data.?supersededBy.orValue([]))}),
-        status(old) == 'proposed' && status(new) == 'accepted': template('{record} is now accepted.', {'record': record(new)}),
-        status(old) == 'accepted' && status(new) == 'accepted' && old.data.?decision != new.data.?decision: template(
-          '{record} is accepted and its Decision changed: unless only its wording changed, supersede it with a new record instead.',
-          {'record': record(new)}),
-      }, null)
+      }, changed(old, new))
+
+  changed:
+    description: >-
+      What changed about a record both revisions have: its status, and whether an accepted record's Decision was
+      rewritten, whatever its status is now.
+    params: [{name: old, type: dyn}, {name: new, type: dyn}]
+    returns: dyn
+    variables:
+      - name: found
+        expression: |-
+          collect({
+            status(old) != 'superseded' && status(new) == 'superseded': template('{record} is now superseded by {by}.',
+              {'record': record(new), 'by': ids(new.data.?supersededBy.orValue([]))}),
+            status(old) == 'proposed' && status(new) == 'accepted': template('{record} is now accepted.', {'record': record(new)}),
+            status(old) == 'accepted' && status(new) == 'proposed': template('{record} is proposed again.', {'record': record(new)}),
+            status(old) == 'accepted' && old.data.?decision != new.data.?decision: template(
+              '{record} was accepted and its Decision changed: unless only its wording changed, supersede it with a new record instead.',
+              {'record': record(new)}),
+          })
+    body: "size(variables.found) > 0 ? variables.found.join(' ') : null"
 
   pathSummary:
     params: [{name: old, type: dyn}, {name: new, type: dyn}]

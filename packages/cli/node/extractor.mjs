@@ -159,14 +159,15 @@ function anchorName(anchor, {glob = false} = {}) {
 }
 /**
  * Fails when the anchor `name` of the project `project` is outside `scope`, when one is declared: an error, not
- * absence, since the revision's files there aren't listed. A path, or a pattern without a wildcard, must be in the
- * scope; a pattern with one, only reach into it, since it can match only below the folders before its first wildcard.
+ * absence, since the revision's files there aren't listed. A path, or a pattern (`glob`) without a wildcard, must be
+ * in the scope; a pattern with one, only reach into it, since it can match only below the folders before its first
+ * wildcard. A path's `*` and `?` are characters of its name.
  */
-function requireInScope(name, project, scope) {
+function requireInScope(name, project, scope, {glob = false} = {}) {
   if (!name || !scope) return
   const repositoryPath = project ? `${project}/${name}` : name
   const segments = name.split('/')
-  const wildcard = segments.findIndex(segment => /[*?]/u.test(segment))
+  const wildcard = glob ? segments.findIndex(segment => /[*?]/u.test(segment)) : -1
   let reachable
   if (wildcard < 0) reachable = scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`))
   else {
@@ -1927,7 +1928,7 @@ var Request = class {
    */
   subjectMatches(pattern) {
     const name = anchorName(pattern, {glob: true})
-    requireInScope(name, this.project, this.repository.scope)
+    requireInScope(name, this.project, this.repository.scope, {glob: true})
     const files = this.#listing()
     const expression = globExpression(name)
     const matches = files.some(file => expression.test(file))

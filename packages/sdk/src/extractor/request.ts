@@ -182,7 +182,7 @@ export class Request {
    */
   subjectMatches(pattern: string): boolean {
     const name = anchorName(pattern, {glob: true})
-    requireInScope(name, this.project, this.repository.scope)
+    requireInScope(name, this.project, this.repository.scope, {glob: true})
     const files = this.#listing()
     const expression = globExpression(name)
     const matches = files.some(file => expression.test(file))

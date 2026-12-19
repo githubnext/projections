@@ -35,18 +35,18 @@ public sealed partial class Request
     public bool SubjectMatches(string pattern)
     {
         var name = AnchorName(pattern, glob: true);
-        CheckAnchorScope(name);
+        CheckAnchorScope(name, glob: true);
         var expression = Glob(name);
         var matches = Listing().Any(expression.IsMatch);
         Record(name, matches);
         return matches;
     }
 
-    private void CheckAnchorScope(string name)
+    private void CheckAnchorScope(string name, bool glob = false)
     {
         // An anchor outside a declared scope is an error, not absence: the revision's files there aren't listed.
         var repositoryPath = Project.Length == 0 ? name : $"{Project}/{name}";
-        if (name.Length > 0 && Repository.Scope is { } scope && !Reachable(name, repositoryPath, scope))
+        if (name.Length > 0 && Repository.Scope is { } scope && !Reachable(name, repositoryPath, scope, glob))
         {
             throw new ArgumentException(Messages.Say(
                 Messages.AnchorOutsideScope,
@@ -58,12 +58,12 @@ public sealed partial class Request
     /// <summary>
     /// Whether the anchor <paramref name="name"/> can name a file in <paramref name="scope"/>: a path, or a pattern
     /// without a wildcard, must be in it; a pattern with one need only reach into it, since it can match only below the
-    /// folders before its first wildcard.
+    /// folders before its first wildcard. A path's <c>*</c> and <c>?</c> are characters of its name.
     /// </summary>
-    private bool Reachable(string name, string repositoryPath, List<string> scope)
+    private bool Reachable(string name, string repositoryPath, List<string> scope, bool glob)
     {
         var segments = name.Split('/');
-        var wildcard = Array.FindIndex(segments, segment => segment.IndexOfAny(Wildcards) >= 0);
+        var wildcard = glob ? Array.FindIndex(segments, segment => segment.IndexOfAny(Wildcards) >= 0) : -1;
         if (wildcard < 0)
         {
             return InScope(repositoryPath);

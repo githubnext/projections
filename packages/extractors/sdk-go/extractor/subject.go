@@ -104,7 +104,7 @@ func (r *Request) SubjectExists(path string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if err := r.requireInScope(name); err != nil {
+	if err := r.requireInScope(name, false); err != nil {
 		return false, err
 	}
 	files, err := r.listing()
@@ -127,7 +127,7 @@ func (r *Request) SubjectMatches(pattern string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if err := r.requireInScope(name); err != nil {
+	if err := r.requireInScope(name, true); err != nil {
 		return false, err
 	}
 	files, err := r.listing()

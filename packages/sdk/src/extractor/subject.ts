@@ -49,14 +49,15 @@ export function anchorName(anchor: unknown, {glob = false} = {}): string {
 
 /**
  * Fails when the anchor `name` of the project `project` is outside `scope`, when one is declared: an error, not
- * absence, since the revision's files there aren't listed. A path, or a pattern without a wildcard, must be in the
- * scope; a pattern with one, only reach into it, since it can match only below the folders before its first wildcard.
+ * absence, since the revision's files there aren't listed. A path, or a pattern (`glob`) without a wildcard, must be
+ * in the scope; a pattern with one, only reach into it, since it can match only below the folders before its first
+ * wildcard. A path's `*` and `?` are characters of its name.
  */
-export function requireInScope(name: string, project: string, scope: readonly string[] | undefined): void {
+export function requireInScope(name: string, project: string, scope: readonly string[] | undefined, {glob = false} = {}): void {
   if (!name || !scope) return
   const repositoryPath = project ? `${project}/${name}` : name
   const segments = name.split('/')
-  const wildcard = segments.findIndex(segment => /[*?]/u.test(segment))
+  const wildcard = glob ? segments.findIndex(segment => /[*?]/u.test(segment)) : -1
   let reachable: boolean
   if (wildcard < 0) reachable = scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`))
   else {

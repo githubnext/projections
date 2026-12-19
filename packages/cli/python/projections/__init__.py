@@ -130,7 +130,7 @@ class Request(dict):
         path anchor, one outside a declared scope is an error: a pattern without a wildcard names one path, and one with
         a wildcard can only match below the folders before it."""
         name = _anchor_name(pattern, glob=True)
-        _require_in_scope(name, self.project, self.repository.get("scope"))
+        _require_in_scope(name, self.project, self.repository.get("scope"), glob=True)
         expression = _glob(name)
         matches = any(expression.match(file) for file in self._listing())
         _anchor(name, matches)

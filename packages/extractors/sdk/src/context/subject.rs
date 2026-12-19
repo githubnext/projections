@@ -30,7 +30,7 @@ impl Context {
         let name = anchor_name(relative, false)?;
         // An anchor may leave the project (`..`) but not the repository.
         self.anchor_path(relative, &name)?;
-        self.require_in_scope(relative, &name)?;
+        self.require_in_scope(relative, &name, false)?;
         let exists = self.exists(relative)?;
         self.subject_found(relative, exists);
         Ok(exists)
@@ -58,7 +58,7 @@ impl Context {
     pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool> {
         let original = pattern;
         let pattern = &anchor_name(pattern, true)?;
-        self.require_in_scope(original, pattern)?;
+        self.require_in_scope(original, pattern, true)?;
         let glob = crate::glob(pattern)?;
         let matches = files.iter().any(|file| glob.is_match(file));
         self.subject_found(pattern, matches);
@@ -81,7 +81,7 @@ impl Context {
         let reachable: Vec<&str> = patterns
             .iter()
             .copied()
-            .filter(|pattern| self.require_in_scope(pattern, pattern).is_ok())
+            .filter(|pattern| self.require_in_scope(pattern, pattern, true).is_ok())
             .collect();
         let patterns = if reachable.is_empty() { patterns } else { reachable };
         let mut matching = vec![];
@@ -109,15 +109,17 @@ impl Context {
     /// declared scope: an error, not absence, since the revision's files there
     /// aren't listed. A path, or a pattern without a wildcard, must be in the
     /// scope; a pattern with one, only reach into it, since it can match only
-    /// below the folders before its first wildcard.
-    fn require_in_scope(&self, relative: &str, name: &str) -> Result<()> {
+    /// below the folders before its first wildcard (`glob`). A path's `*` and
+    /// `?` are characters of its name.
+    fn require_in_scope(&self, relative: &str, name: &str, glob: bool) -> Result<()> {
         let Some(scope) = self.scope() else { return Ok(()) };
         if name.is_empty() {
             return Ok(());
         }
         let path = self.anchor_path(relative, name)?;
         let segments: Vec<&str> = path.split('/').collect();
-        let reachable = match segments.iter().position(|segment| segment.contains(['*', '?'])) {
+        let wildcard = segments.iter().position(|segment| glob && segment.contains(['*', '?']));
+        let reachable = match wildcard {
             None => crate::within(scope, &path),
             Some(wildcard) => {
                 let folder = segments[..wildcard].join("/");

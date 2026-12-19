@@ -236,7 +236,9 @@ def _report_failures():
             # fail() in a worker ends the extractor with its status, as it would on the main thread.
             code = uncaught.exc_value.code
             if code not in (None, 0):
-                end(code if isinstance(code, int) else 1)
+                # Not while another thread writes stdout's one document: the process would end mid-document.
+                with _stdout_lock:
+                    end(code if isinstance(code, int) else 1)
             shown_in_thread(uncaught)
             return
         try:

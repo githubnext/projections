@@ -269,6 +269,25 @@ class FailureTest(unittest.TestCase):
         self.assertEqual(run.returncode, 1, run.stderr.decode())
         self.assertEqual(json.loads(run.stdout)["failure"]["summary"], "The worker failed")
 
+    def test_a_worker_exiting_waits_for_a_document_another_thread_is_writing(self):
+        script = (
+            "import sys, threading, time; sys.path.insert(0, sys.argv[1]); import projections\n"
+            "from projections import _report\n"
+            "projections.read_request()\n"
+            "def stop(): raise SystemExit(2)\n"
+            "with _report._stdout_lock:\n"
+            "    threading.Thread(target=stop).start()\n"
+            "    time.sleep(0.5)\n"
+            "    sys.stdout.write('the whole document'); sys.stdout.flush()\n"
+            "time.sleep(5)\n"
+        )
+        module = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        run = subprocess.run(
+            [sys.executable, "-c", script, module], input=json.dumps(REQUEST).encode(), capture_output=True, check=False
+        )
+        self.assertEqual(run.returncode, 2, run.stderr.decode())
+        self.assertEqual(run.stdout, b"the whole document")
+
     def test_a_worker_exiting_with_a_system_exit_subclass_exits_with_its_status(self):
         script = (
             "import sys, threading; sys.path.insert(0, sys.argv[1]); import projections\n"
@@ -444,6 +463,27 @@ class FailureTest(unittest.TestCase):
                 raise AttributeError("unreadable")
 
         self.assertNotIn("s3cr3t", projections._report._failure_summary(Guarded(f"Cannot fetch: {failed}")))
+
+    def test_a_backport_groups_members_whose_getter_raises_are_unreadable_and_an_unreadable_status_still_reports(self):
+        failed = subprocess.CalledProcessError(1, ["git", "fetch", "--token=s3cr3t"])
+
+        class Group(Exception):
+            @property
+            def exceptions(self):
+                raise AttributeError("unreadable")
+
+        self.assertNotIn("s3cr3t", projections._report._failure_summary(Group(f"Several failed: {failed}")))
+
+        class Unended(subprocess.CalledProcessError):
+            @property
+            def returncode(self):
+                raise SystemExit(0)
+
+            @returncode.setter
+            def returncode(self, value):
+                pass
+
+        self.assertEqual(projections._report._failure_summary(Unended(1, ["git", "fetch"])), "git failed")
 
     def test_an_unreadable_link_hides_no_failed_subprocess_another_link_holds(self):
         failed = subprocess.CalledProcessError(1, ["git", "fetch", "--token=s3cr3t"])

@@ -2,6 +2,7 @@
 it was given or wrote, which no summary repeats (docs/contracts/extractors.md#failures-and-warnings)."""
 
 import builtins
+import inspect
 import os
 import re
 import subprocess
@@ -58,7 +59,10 @@ def _tool_failure(error):
     program = program or "A command"
     if isinstance(error, subprocess.TimeoutExpired):
         return f"{program} timed out"
-    code = getattr(error, "returncode", None)
+    try:
+        code = getattr(error, "returncode", None)
+    except BaseException:  # noqa: BLE001 - how it ended can't be read: it failed
+        code = None
     if isinstance(code, int) and code < 0:
         return f"{program} was stopped by signal {-code}"
     if isinstance(code, int):
@@ -67,6 +71,17 @@ def _tool_failure(error):
 
 
 _UNREADABLE = object()
+
+
+def _defines(error, name):
+    """Whether `error` has an attribute `name` by its class or itself, without running a getter for it."""
+    try:
+        inspect.getattr_static(error, name)
+    except AttributeError:
+        return False
+    except BaseException:  # noqa: BLE001 - one that can't be looked for may be there
+        return True
+    return True
 
 
 def _attribute(error, name, required):
@@ -91,7 +106,9 @@ def _held_tool(error):
         seen.add(id(at))
         if isinstance(at, subprocess.SubprocessError):
             return at, True
-        group = isinstance(at, getattr(builtins, "BaseExceptionGroup", ()))
+        # A group's members are required: a real one's, and any whose class defines them (a backport's), which a getter
+        # raising AttributeError mustn't pass off as absent.
+        group = isinstance(at, getattr(builtins, "BaseExceptionGroup", ())) or _defines(at, "exceptions")
         links = [_attribute(at, "exceptions", group), _attribute(at, "__cause__", True), _attribute(at, "__context__", True)]
         if any(link is _UNREADABLE for link in links):
             return None, False

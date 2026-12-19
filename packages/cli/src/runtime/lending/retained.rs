@@ -112,7 +112,8 @@ pub(in crate::runtime) fn installed(records: Option<&Records>, done: &[Install])
 }
 
 /// Each `node_modules` in the workspace at `root` where Node resolves the imports of `files` (in a directory holding
-/// one, or above it), reached through the workspace's own directories and not the revision's own files: kept, with
+/// one, or above it), reached through the workspace's own directories and not the revision's own files (though what
+/// earlier runs left in one the revision tracks is stale): kept, with
 /// the lockfile of the install in its directory recorded in `installs` that `matches` (given its lockfile and blob),
 /// or stale. An install accounts only for the `node_modules` in its own directory: a workspace package's, or an
 /// independent project's below it, is another's, or none's.
@@ -143,7 +144,11 @@ fn sort(root: &Path, files: &[String], installs: &[Install], matches: impl Fn(&s
             let Ok(metadata) = fs::symlink_metadata(&path) else {
                 continue;
             };
+            // The revision's own node_modules stays, but not what earlier runs left in it beside its files.
             if tracked(&modules) {
+                if metadata.is_dir() && !metadata.is_symlink() {
+                    stale.extend(untracked(&path, &modules, tracked).into_iter().map(|path| (path, relative.clone())));
+                }
                 continue;
             }
             // An install makes a directory: a link (or a file) there is no install's.
@@ -159,6 +164,18 @@ fn sort(root: &Path, files: &[String], installs: &[Install], matches: impl Fn(&s
     }
     kept.sort();
     (kept, stale)
+}
+
+/// The packages in the revision's own `node_modules` at `path` (`modules`, repository-relative) that it doesn't track
+/// (`tracked` says which it does), each `@scope` directory's one level deeper: what earlier runs left there.
+fn untracked(path: &Path, modules: &str, tracked: impl Fn(&str) -> bool) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for (name, entry) in super::entries(path) {
+        if !tracked(&format!("{modules}/{name}")) {
+            found.push(entry);
+        }
+    }
+    found
 }
 
 /// Prepares the leased workspace at `root`, whose prepare runs are recorded in `records`, for a run that borrows the
@@ -230,7 +247,8 @@ fn current(lockfile: &str, blob: &str, held: impl Fn(&str) -> Option<String>, di
 fn remove(path: &Path) -> Result<()> {
     let removed = match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.is_dir() && !metadata.is_symlink() => fs::remove_dir_all(path),
-        Ok(_) => fs::remove_file(path),
+        // A link itself, never its target: Windows removes a link to a directory as a directory.
+        Ok(_) => fs::remove_file(path).or_else(|_| fs::remove_dir(path)),
         Err(error) => Err(error),
     };
     match removed {

@@ -208,7 +208,10 @@ fn a_workspace_keeps_only_an_install_from_the_runs_lockfile() {
     fs::create_dir_all(elsewhere.path().join("keep")).unwrap();
     fs::create_dir_all(copy.path().join("tools")).unwrap();
     symlink(elsewhere.path(), copy.path().join("tools/node_modules")).unwrap();
-    fs::create_dir_all(copy.path().join("vendor/node_modules")).unwrap();
+    // The revision tracks vendor/node_modules/x.js; an earlier run left a package beside it.
+    fs::create_dir_all(copy.path().join("vendor/node_modules/stale")).unwrap();
+    fs::create_dir_all(copy.path().join("vendor/node_modules/@scope/stale")).unwrap();
+    fs::write(copy.path().join("vendor/node_modules/x.js"), "").unwrap();
     let files: Vec<String> = [
         "packages/a/index.js",
         "apps/web/index.js",
@@ -227,7 +230,10 @@ fn a_workspace_keeps_only_an_install_from_the_runs_lockfile() {
     for gone in ["node_modules", "apps/api/node_modules", "tools/node_modules"] {
         assert!(fs::symlink_metadata(copy.path().join(gone)).is_err(), "{gone}");
     }
-    assert!(elsewhere.path().join("keep").is_dir() && copy.path().join("vendor/node_modules").is_dir());
+    assert!(elsewhere.path().join("keep").is_dir() && copy.path().join("vendor/node_modules/x.js").is_file());
+    for gone in ["vendor/node_modules/stale", "vendor/node_modules/@scope/stale"] {
+        assert!(fs::symlink_metadata(copy.path().join(gone)).is_err(), "{gone}");
+    }
     assert_eq!(
         fs::read_to_string(&prepared).unwrap().split_whitespace().collect::<String>(),
         r#"{"steps":{}}"#

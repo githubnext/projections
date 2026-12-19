@@ -38,12 +38,12 @@ function list(value: unknown): boolean | typeof UNREADABLE {
   }
 }
 
-/** Whether `value` is an error; not, for one that can't be asked, such as a revoked proxy. */
-function errorLike(value: unknown): value is Error {
+/** Whether `value` is an error, or `UNREADABLE` when that can't be asked, as of a revoked proxy. */
+function errorLike(value: unknown): boolean | typeof UNREADABLE {
   try {
     return isError(value)
   } catch {
-    return false
+    return UNREADABLE
   }
 }
 
@@ -54,7 +54,8 @@ function errorLike(value: unknown): value is Error {
  * taken for one, and says what can be read of it. Undefined for any other value.
  */
 export function toolFailure(thrown: unknown): string | undefined {
-  if (!errorLike(thrown)) return undefined
+  if (errorLike(thrown) !== true) return undefined
+  const failed = thrown as Error
   const [output, pid, status, cmd, spawnargs, path, code, signal] = [
     'output',
     'pid',
@@ -64,13 +65,13 @@ export function toolFailure(thrown: unknown): string | undefined {
     'path',
     'code',
     'signal',
-  ].map(key => property(thrown, key))
+  ].map(key => property(failed, key))
   const [outputs, argv] = [output, spawnargs].map(list)
   const unreadable = [output, pid, status, cmd, spawnargs, outputs, argv].includes(UNREADABLE)
   // A synchronous call's error has the process's output and ID; an asynchronous one's has its command line.
   const synchronous = outputs === true && pid !== undefined && status !== undefined
   if (!unreadable && !synchronous && typeof cmd !== 'string' && argv !== true) return undefined
-  const named = programNamed(thrown, path, spawnargs, cmd) ?? 'A command'
+  const named = programNamed(failed, path, cmd) ?? 'A command'
   const ended = typeof status === 'number' ? status : code
   if (typeof ended === 'number') return `${named} exited with exit code ${ended}`
   if (typeof signal === 'string') return `${named} was stopped by ${signal}`
@@ -78,12 +79,11 @@ export function toolFailure(thrown: unknown): string | undefined {
 }
 
 /** The program a failed child process ran, as far as its error says it safely. */
-function programNamed(failed: Error, path: unknown, spawnargs: unknown, cmd: unknown): string | undefined {
+function programNamed(failed: Error, path: unknown, cmd: unknown): string | undefined {
   try {
     const message = errorMessage(failed)
-    const programs = [path, Array.isArray(spawnargs) ? spawnargs[0] : undefined].map(program =>
-      typeof program === 'string' ? program.trim() : undefined,
-    )
+    // Not spawnargs: a spawn's error holds its arguments there, not its program.
+    const programs = [path].map(program => (typeof program === 'string' ? program.trim() : undefined))
     const commandLines = [
       typeof cmd === 'string' ? cmd : undefined,
       message.startsWith(COMMAND_FAILED) ? message.slice(COMMAND_FAILED.length).split('\n')[0] : undefined,
@@ -112,15 +112,21 @@ export function heldTool(error: unknown): {tool: unknown; complete: boolean} {
     if (at === undefined || at === null || seen.has(at)) continue
     seen.add(at)
     if (toolFailure(at) !== undefined) return {tool: at, complete: true}
-    if (!errorLike(at)) continue
+    // One that can't be asked whether it's an error, as a revoked proxy can't, may be anything.
+    const like = errorLike(at)
+    if (like === UNREADABLE) return unfinished
+    if (!like) continue
     const errors = property(at, 'errors')
     const cause = property(at, 'cause')
     if (errors === UNREADABLE || cause === UNREADABLE) return unfinished
     try {
       // A cause can be an array of errors too. A value that can't be asked whether it's one, a revoked proxy, holds
       // nothing anyone can reach.
-      const causes = list(cause) === true ? (cause as unknown[]) : [cause]
-      for (const held of [...(list(errors) === true ? (errors as unknown[]) : []), ...causes]) {
+      // Each read as far as the bound, never whole first: an iterator can be endless.
+      const [many, causes] = [list(errors), list(cause)]
+      if (many === UNREADABLE || causes === UNREADABLE) return unfinished
+      for (const held of many ? (errors as unknown[]) : []) if (!queue(held)) return unfinished
+      for (const held of causes ? (cause as unknown[]) : [cause]) {
         if (held !== undefined && !queue(held)) return unfinished
       }
     } catch {

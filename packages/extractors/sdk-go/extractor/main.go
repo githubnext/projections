@@ -1,7 +1,6 @@
 package extractor
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -60,6 +59,31 @@ func bounded(text string) string {
 	return strings.TrimRightFunc(text[:space], unicode.IsSpace) + "…"
 }
 
+// held is the first error of type T in err's tree (as errors.As walks it, through Unwrap() error and Unwrap() []error)
+// that isn't a typed nil, searching at most maxHeldErrors errors. errors.As stops at the first of type T, a typed nil
+// among them, so one after it, in errors.Join say, would go unseen.
+func held[T comparable](err error) (T, bool) {
+	var none T
+	pending := []error{err}
+	for searched := 0; len(pending) > 0 && searched < maxHeldErrors; searched++ {
+		at := pending[0]
+		pending = pending[1:]
+		if at == nil {
+			continue
+		}
+		if found, ok := at.(T); ok && found != none {
+			return found, true
+		}
+		switch tree := at.(type) {
+		case interface{ Unwrap() error }:
+			pending = append(pending, tree.Unwrap())
+		case interface{ Unwrap() []error }:
+			pending = append(pending, tree.Unwrap()...)
+		}
+	}
+	return none, false
+}
+
 // failedOf is the failure err reports: the [Failed] it wraps; else, for an error holding a program that failed
 // ([exec.ExitError]), only how it ended, since any other message in it could repeat what the program was given or
 // wrote; else one whose summary is its message (the messages of the errors it wraps included, as Go writes them) cut as
@@ -70,12 +94,10 @@ func failedOf(err error) (failed *Failed) {
 			failed = &Failed{Summary: messageExtractorFailed}
 		}
 	}()
-	// An error can hold a typed nil *Failed, which says no failure.
-	if errors.As(err, &failed) && failed != nil {
-		return failed
+	if found, ok := held[*Failed](err); ok {
+		return found
 	}
-	var exited *exec.ExitError
-	if errors.As(err, &exited) {
+	if exited, ok := held[*exec.ExitError](err); ok {
 		if code := exited.ExitCode(); code >= 0 {
 			return &Failed{Summary: fmt.Sprintf(commandExited, code)}
 		}

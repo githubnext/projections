@@ -393,6 +393,11 @@ func TestAnErrorHoldingAFailedProgramSaysOnlyHowItExited(t *testing.T) {
 // A typed nil *Failed is no failure: the report still has a summary, the shared words.
 func TestAnErrorHoldingANilFailureHasTheSharedSummary(t *testing.T) {
 	var none *Failed
+	// One after it in errors.Join is still found.
+	joined := errors.Join(error(none), Fail("Cannot load the schema", nil))
+	if failed := failedOf(joined); failed.Summary != "Cannot load the schema" {
+		t.Errorf("reported %+v for the joined failure", failed)
+	}
 	for _, err := range []error{none, fmt.Errorf("Cannot fetch: %w", error(none))} {
 		failed := failedOf(err)
 		if failed == nil || failed.Summary == "" {

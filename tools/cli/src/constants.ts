@@ -251,13 +251,13 @@ export const ciPrices = {
     'packages/host/core': 21.9,
     'tools/storybook': 16.7,
     'packages/host/inspector': 18,
-    // A shard of each, since 2026-12-19 of more shards (chromium-desktop 7, webkit-desktop 6, the mobile projects 4):
-    // its build, about 14 minutes (29-36% of a job then), and its share of the tests, from the earlier prices of a shard
-    // of 4, 4, 3 and 3.
-    'chromium-desktop': 12.6,
-    'webkit-desktop': 14.5,
-    'chromium-mobile': 17,
-    'webkit-mobile': 16.3,
+    // A shard of each, since 2026-12-19 of more shards (chromium-desktop 7, webkit-desktop 6, the mobile projects 4),
+    // measured on main's runs of 2026-12-18: the shard's build, about 14 minutes, and its share of the project's tests
+    // (the sum of its shards' medians: 138, 125, 74 and 86 minutes).
+    'chromium-desktop': 33.7,
+    'webkit-desktop': 34.8,
+    'chromium-mobile': 32.5,
+    'webkit-mobile': 35.5,
     // The timed checks alone: the job's build, and about three minutes of tests.
     performance: 13,
   } as Record<string, number>,

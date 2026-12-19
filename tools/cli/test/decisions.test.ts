@@ -143,6 +143,16 @@ test('tracked files reach glob matching unquoted, even with characters git would
   })
 })
 
+test('a link to a repository file that does not exist is a problem; URLs and anchors are fine', () => {
+  withRecords({'0001-a.md': valid('0001', 'links: [https://example.com, README.md#top, docs/gone.md]')}, root => {
+    writeFileSync(join(root, 'README.md'), '')
+    assert.deepEqual(
+      loadSource({root, directory: '.decisions'}).problems.map(problem => `${problem.file}: ${problem.message}`),
+      [".decisions/0001-a.md: `links` names docs/gone.md, which doesn't exist"],
+    )
+  })
+})
+
 test('an ID used twice is a problem on both records', () => {
   withRecords({'0001-a.md': valid('0001'), '0001-b.md': valid('0001')}, root => {
     assert.deepEqual(

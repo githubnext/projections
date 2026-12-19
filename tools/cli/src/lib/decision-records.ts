@@ -102,6 +102,16 @@ function crossProblems(decisions: readonly Decision[]): Problem[] {
   return [...problems, ...cycleProblems(decisions, find)]
 }
 
+/** `links` that name a file in the repository (not a URL) must name one that exists, so a rename can't strand them. */
+function linkProblems(source: DecisionSource, decisions: readonly Decision[]): Problem[] {
+  return decisions.flatMap(decision =>
+    decision.links
+      .filter(link => !/^[a-z][a-z0-9+.-]*:/iu.test(link))
+      .filter(link => !existsSync(join(source.root, link.replace(/#.*$/u, ''))))
+      .map(link => ({file: decision.file, line: 1, message: `\`links\` names ${link}, which doesn't exist`})),
+  )
+}
+
 /** Reads one source's records. */
 export function loadSource(source: DecisionSource): LoadedDecisions {
   const directory = join(source.root, source.directory)
@@ -117,7 +127,7 @@ export function loadSource(source: DecisionSource): LoadedDecisions {
     if (read.decision) decisions.push(read.decision)
     problems.push(...read.problems)
   }
-  problems.push(...crossProblems(decisions))
+  problems.push(...crossProblems(decisions), ...linkProblems(source, decisions))
   const tracked = decisions.some(decision => decision.paths.length) ? trackedFiles(source.root) : []
   const warnings = decisions.flatMap(decision =>
     decision.paths

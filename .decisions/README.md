@@ -140,10 +140,12 @@ is fine.
 ## Checks
 
 `npm run tools -- check --only decisions` (part of `check --fast`) checks the
-front matter, that IDs are unique, that supersession is named on both sides and
-that the list of [invariants](#invariants) above, which
-`node tools/scripts/decisions.mjs` generates from the records, is current.
-`npm run check:boundaries` checks the records like any other public file.
+front matter, that IDs are unique, that supersession is named on both sides
+without cycles, that `links` to repository files exist, that each rejected
+alternative gives its reason and that the list of [invariants](#invariants)
+above, which `node tools/scripts/decisions.mjs` generates from the records, is
+current. `npm run check:boundaries` checks the records like any other public
+file.
 
 A repository that embeds this one can add its own records: set
 `PROJECTIONS_EXTRA_DECISIONS` to the path of its `.decisions` directory, and

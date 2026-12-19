@@ -45,11 +45,11 @@ keywords:
 paths:
   - "packages/extractors/**"
   - "packages/sdk/**"
-  - docs/design/extractor-passes.md
+  - docs/design/extractor-stages.md
   - docs/design/proposals/extractor-sdks.md
 links:
   - "https://github.com/githubnext/projections/pull/1309"
-  - docs/design/extractor-passes.md
+  - docs/design/extractor-stages.md
 ---
 
 # Extractors are built from named stages, composed into a pipeline

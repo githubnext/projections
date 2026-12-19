@@ -241,8 +241,7 @@ test('a theme in oklch() recolors the artifact from the sRGB colors the browser 
     .toBe('rgb(10, 10, 10)')
   expect(await variable('--pj-foreground')).toBe('#fafafa')
   expect(await variable('--pj-muted-foreground')).toBe('#a1a1a1')
-  // The out-of-gamut blue is mapped into sRGB: a blue the theme can use, written as hex.
-  expect(await variable('--pj-lens')).toMatch(/^#[0-9a-f]{6}$/u)
+  const lens = await variable('--pj-lens')
   // Only colors the artifact derived reach a style sheet: the text sent appears in none.
   const styles = await artifact.evaluate(() =>
     [
@@ -258,6 +257,26 @@ test('a theme in oklch() recolors the artifact from the sRGB colors the browser 
   )
   expect(styles).not.toContain('0.145 0 0')
   expect(styles).not.toContain('264.376')
+
+  // The out-of-gamut blue is mapped into sRGB as the browser maps it: the theme derives the same accent from it as from
+  // the sRGB color this page's own canvas resolves it to, and another than with no accent at all. Each theme is told
+  // apart by its text color (on the same stage, from which the accent is derived too), so the accent is read once drawn.
+  const resolved = await tab.evaluate(value => {
+    const context = document.createElement('canvas').getContext('2d')
+    if (!context) return ''
+    context.fillStyle = value
+    context.fillRect(0, 0, 1, 1)
+    const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data
+    return `rgb(${r} ${g} ${b})`
+  }, oklchPalette['fgColor-accent'])
+  const {'fgColor-accent': _accent, ...withoutAccent} = oklchPalette
+  await send(tab, envelope('theme', {colorMode: 'dark', tokens: {...withoutAccent, 'fgColor-default': '#f0f0f0'}}))
+  await expect.poll(() => variable('--pj-foreground')).toBe('#f0f0f0')
+  const fallback = await variable('--pj-lens')
+  await send(tab, envelope('theme', {colorMode: 'dark', tokens: {...oklchPalette, 'fgColor-accent': resolved}}))
+  await expect.poll(() => variable('--pj-foreground')).toBe('#fafafa')
+  expect(await variable('--pj-lens')).toBe(lens)
+  expect(lens).not.toBe(fallback)
 })
 
 test('the demo embedder frames an artifact, comments on the selected item and marks it', async ({page: tab}) => {

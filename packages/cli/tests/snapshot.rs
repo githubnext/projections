@@ -1915,9 +1915,9 @@ fn a_card_grown_after_its_renderer_painted_shows_the_drawing_at_its_height() {
 }
 
 /// A renderer that opens WebRTC connections, as one sending data out would: through a STUN server on loopback (UDP),
-/// and a TURN server over TCP at an address other than `127.0.0.1`, the one host the browser reaches (IPv6's loopback,
-/// else this machine's own address). The CLI's browser sends neither, though no content security policy directive
-/// governs WebRTC.
+/// and a TURN server over TCP at an address other than `127.0.0.1`, the one host the browser reaches: IPv6's loopback,
+/// where the machine has it. The CLI's browser sends neither, though no content security policy directive governs
+/// WebRTC.
 #[test]
 fn a_renderer_s_webrtc_reaches_nothing_from_the_cli_s_browser() {
     if prerequisites("snapshot of a renderer using WebRTC").is_none() {
@@ -1925,12 +1925,8 @@ fn a_renderer_s_webrtc_reaches_nothing_from_the_cli_s_browser() {
     }
     let udp = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
     let stun = udp.local_addr().unwrap().port();
-    let tcp = std::net::TcpListener::bind("[::1]:0").or_else(|_| {
-        // A connected UDP socket's local address is the one the machine routes from: no packet is sent.
-        let socket = std::net::UdpSocket::bind("0.0.0.0:0")?;
-        socket.connect("192.0.2.1:9")?;
-        std::net::TcpListener::bind((socket.local_addr()?.ip(), 0))
-    });
+    // Loopback only, so the test never listens on the network.
+    let tcp = std::net::TcpListener::bind("[::1]:0");
     let turn = tcp
         .as_ref()
         .ok()
@@ -1956,7 +1952,7 @@ fn a_renderer_s_webrtc_reaches_nothing_from_the_cli_s_browser() {
                 "the renderer's TURN connection over TCP reached the network: {notes}"
             );
         }
-        Err(error) => eprintln!("not checking WebRTC over TCP: no address to listen on besides 127.0.0.1 ({error})"),
+        Err(error) => eprintln!("not checking WebRTC over TCP: no IPv6 loopback to listen on ({error})"),
     }
 }
 

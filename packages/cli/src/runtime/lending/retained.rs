@@ -123,7 +123,8 @@ fn sort(
     installs: &[Install],
     matches: impl Fn(&str, &str) -> bool,
 ) -> Result<(Vec<(String, String)>, Stale)> {
-    let listed: BTreeSet<&str> = files.iter().map(String::as_str).collect();
+    // Compared without case, as a case-insensitive file system may hold a tracked file under another case.
+    let listed: BTreeSet<String> = files.iter().map(|file| file.to_lowercase()).collect();
     let tracked = |modules: &str| holds(&listed, modules);
     let (mut kept, mut stale) = (Vec::new(), Vec::new());
     let mut seen = BTreeSet::new();
@@ -147,22 +148,19 @@ fn sort(
             let Ok(metadata) = fs::symlink_metadata(&path) else {
                 continue;
             };
-            // The revision's own node_modules stays, but not what earlier runs left in it beside its files.
-            if tracked(&modules) {
-                if metadata.is_dir() && !metadata.is_symlink() {
-                    let mut found = Vec::new();
-                    untracked(&path, &modules, &listed, &mut found)?;
-                    stale.extend(found.into_iter().map(|path| (path, relative.clone())));
-                }
-                continue;
-            }
             // An install makes a directory: a link (or a file) there is no install's.
-            let install = installs
-                .iter()
-                .find(|install| install.directory == relative)
-                .filter(|_| metadata.is_dir() && !metadata.is_symlink());
+            let real = metadata.is_dir() && !metadata.is_symlink();
+            let install = installs.iter().find(|install| install.directory == relative).filter(|_| real);
             match install {
                 Some(install) if matches(&install.lockfile, &install.blob) => kept.push((modules, install.lockfile.clone())),
+                // The revision's own node_modules stays, but not what earlier runs left in it beside its files.
+                _ if tracked(&modules) => {
+                    if real {
+                        let mut found = Vec::new();
+                        untracked(&path, &modules, &listed, &mut found)?;
+                        stale.extend(found.into_iter().map(|path| (path, relative.clone())));
+                    }
+                }
                 _ => stale.push((path, relative)),
             }
         }
@@ -171,21 +169,23 @@ fn sort(
     Ok((kept, stale))
 }
 
-/// Whether `listed` (the revision's files) holds `path` or a file inside it.
-fn holds(listed: &BTreeSet<&str>, path: &str) -> bool {
+/// Whether `listed` (the revision's files, lowercase) holds `path` or a file inside it, whatever its case.
+fn holds(listed: &BTreeSet<String>, path: &str) -> bool {
+    let path = path.to_lowercase();
     let inside = format!("{path}/");
-    listed.contains(path) || listed.range(inside.as_str()..).next().is_some_and(|file| file.starts_with(&inside))
+    listed.contains(&path) || listed.range(inside.clone()..).next().is_some_and(|file| file.starts_with(&inside))
 }
 
 /// What the revision's own directory at `path` (`relative`, repository-relative, inside a `node_modules`) holds that it
-/// doesn't track (`listed` says what it does), into `found`: what earlier runs left there. A directory holding tracked
-/// files is searched in turn, never through a link; one that can't be read fails, as what it holds may be loaded.
-fn untracked(path: &Path, relative: &str, listed: &BTreeSet<&str>, found: &mut Vec<PathBuf>) -> Result<()> {
+/// doesn't track (`listed`, lowercase, says what it does), into `found`: what earlier runs left there. A directory
+/// holding tracked files is searched in turn, never through a link; one that can't be read fails, as what it holds may
+/// be loaded.
+fn untracked(path: &Path, relative: &str, listed: &BTreeSet<String>, found: &mut Vec<PathBuf>) -> Result<()> {
     let unreadable = || format!("Cannot read {}, which may hold packages an earlier run left", path.display());
     for entry in fs::read_dir(path).with_context(unreadable)? {
         let entry = entry.with_context(unreadable)?;
         let inner = format!("{relative}/{}", entry.file_name().to_string_lossy());
-        if listed.contains(inner.as_str()) {
+        if listed.contains(&inner.to_lowercase()) {
             continue;
         }
         if holds(listed, &inner) && entry.file_type().with_context(unreadable)?.is_dir() {

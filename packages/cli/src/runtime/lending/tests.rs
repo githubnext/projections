@@ -216,6 +216,8 @@ fn a_workspace_keeps_only_an_install_from_the_runs_lockfile() {
     fs::create_dir_all(copy.path().join("vendor/node_modules/dep")).unwrap();
     fs::write(copy.path().join("vendor/node_modules/dep/package.json"), "{}").unwrap();
     fs::write(copy.path().join("vendor/node_modules/dep/index.js"), "").unwrap();
+    // A file tracked under another case, as a case-insensitive file system may hold it, stays.
+    fs::write(copy.path().join("vendor/node_modules/dep/README.md"), "").unwrap();
     let files: Vec<String> = [
         "packages/a/index.js",
         "apps/web/index.js",
@@ -223,6 +225,7 @@ fn a_workspace_keeps_only_an_install_from_the_runs_lockfile() {
         "tools/x.js",
         "vendor/node_modules/x.js",
         "vendor/node_modules/dep/package.json",
+        "vendor/node_modules/Dep/readme.md",
     ]
     .map(str::to_owned)
     .into();
@@ -237,6 +240,7 @@ fn a_workspace_keeps_only_an_install_from_the_runs_lockfile() {
     }
     assert!(elsewhere.path().join("keep").is_dir() && copy.path().join("vendor/node_modules/x.js").is_file());
     assert!(copy.path().join("vendor/node_modules/dep/package.json").is_file());
+    assert!(copy.path().join("vendor/node_modules/dep/README.md").is_file());
     for gone in [
         "vendor/node_modules/stale",
         "vendor/node_modules/@scope",
@@ -257,6 +261,12 @@ fn a_workspace_keeps_only_an_install_from_the_runs_lockfile() {
     let kept: Vec<&str> = settled.kept.iter().map(|(modules, _)| modules.as_str()).collect();
     assert_eq!(kept, ["apps/web/node_modules", "node_modules"]);
     assert!(fs::symlink_metadata(copy.path().join("packages/a/node_modules")).is_err());
+    // A matching install in a node_modules the revision tracks part of keeps what it installed there.
+    retained::installed(Some(&records), &[install("vendor", "same")]).unwrap();
+    fs::create_dir_all(copy.path().join("vendor/node_modules/installed")).unwrap();
+    let settled = retained::settle(copy.path(), &files, &records, same).unwrap();
+    assert!(settled.kept.iter().any(|(modules, _)| modules == "vendor/node_modules"));
+    assert!(copy.path().join("vendor/node_modules/installed").is_dir());
 }
 
 /// On Unix a backslash is part of a directory's name: what is removed, and then lent, is the `node_modules` in that

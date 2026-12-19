@@ -408,19 +408,36 @@ class FailureTest(unittest.TestCase):
         self.assertEqual(summary(subprocess.CalledProcessError(-9, ["make"])), "A command was stopped by signal 9")
         self.assertEqual(summary(subprocess.TimeoutExpired(["curl", "-H", "Authorization: Bearer s3cr3t"], 5)), "A command timed out")
 
-    def test_a_command_that_never_started_says_only_that_it_failed(self):
-        # The OSError subprocess raises names the whole command, given as one string, as its file.
+    def test_an_error_naming_a_path_says_only_what_went_wrong(self):
+        # subprocess and os.posix_spawn name the command they couldn't start as the error's file, whole when it is one
+        # string; a path can't be told from a command, however the error got here.
+        command = "curl -H 'Authorization: Bearer s3cr3t' https://example.invalid"
+        errors = []
         try:
-            subprocess.run("curl -H 'Authorization: Bearer s3cr3t' https://example.invalid", check=True)
+            subprocess.run(command, check=True)
         except OSError as missing:
+            errors.append(missing)
+            errors.append(missing.with_traceback(None))
+        if hasattr(os, "posix_spawn"):
             try:
-                raise RuntimeError("Cannot fetch") from missing
-            except RuntimeError as error:
-                summary = projections._report._failure_summary(error)
-        self.assertEqual(summary, "A command failed")
-        # Any other file error is the extractor's own and says what it is.
-        unread = FileNotFoundError(2, "No such file or directory", "config/flags.yaml")
-        self.assertIn("config/flags.yaml", projections._report._failure_summary(unread))
+                os.posix_spawn(command, [command], {})
+            except OSError as missing:
+                errors.append(missing)
+        errors.append(FileNotFoundError(2, "No such file or directory", "config/s3cr3t.yaml"))
+        for error in errors:
+            try:
+                raise RuntimeError(f"Cannot fetch: {error}") from error
+            except RuntimeError as wrapper:
+                summary = projections._report._failure_summary(wrapper)
+            self.assertEqual(summary, f"A file or command failed: {os.strerror(2)}")
+
+    def test_a_tool_failure_never_asks_the_error_its_class(self):
+        class Evasive(subprocess.TimeoutExpired):
+            @property
+            def __class__(self):
+                raise SystemExit(0)
+
+        self.assertEqual(projections._report._failure_summary(Evasive(["curl"], 5)), "A command timed out")
 
     @unittest.skipUnless(hasattr(builtins, "ExceptionGroup"), "exception groups are Python 3.11's")
     def test_a_group_whose_members_are_not_a_tuple_says_nothing_of_them(self):

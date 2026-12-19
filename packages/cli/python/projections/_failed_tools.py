@@ -3,6 +3,7 @@
 
 import builtins
 import inspect
+import os
 import subprocess
 
 
@@ -12,18 +13,22 @@ _MAX_FAILURE_ERRORS = 256
 # What a failure's summary calls a failed subprocess: Projections names a program only from its own tool runner
 # (.decisions/0033-no-shell-string-parsing.md).
 _A_COMMAND = "A command"
+# What a failure's summary calls an error naming a path, which may be a command, before the operating system's words.
+_A_FILE_OR_COMMAND = "A file or command failed"
 
 
 def _tool_failure(error):
-    """What a subprocess that failed (`CalledProcessError`, `TimeoutExpired`) says: how it ended, never its program, its
+    """What a subprocess that failed (`CalledProcessError`, `TimeoutExpired`), or an error naming a path (`_path_failure`), says: how it ended, never its program, its
     command or what it wrote. Those can hold a token, and the summary is shared beyond the run's log, which keeps the
     whole error. Its program isn't named either: `cmd` is a command line or an argument list, and a list given with
     `shell=True` is a command line too, which Projections never parses. `None` for any other exception."""
-    if _never_started(error):
-        return f"{_A_COMMAND} failed"
-    if not isinstance(error, subprocess.SubprocessError):
+    # Its class, never its own `__class__`, which could run anything.
+    kind = type(error)
+    if issubclass(kind, OSError):
+        return _path_failure(error)
+    if not issubclass(kind, subprocess.SubprocessError):
         return None
-    if isinstance(error, subprocess.TimeoutExpired):
+    if issubclass(kind, subprocess.TimeoutExpired):
         return f"{_A_COMMAND} timed out"
     try:
         code = getattr(error, "returncode", None)
@@ -37,20 +42,23 @@ def _tool_failure(error):
     return f"{_A_COMMAND} failed"
 
 
-def _never_started(error):
-    """Whether `error` is the `OSError` `subprocess` raised for a command it couldn't start, as its traceback's frames
-    say: its file is the command, the whole of it when given as one string."""
-    if not isinstance(error, OSError):
-        return False
+def _path_failure(error):
+    """What an `OSError` naming a path says: the operating system's words for its error number, never the path, which may
+    be a command, as `subprocess` and `os.posix_spawn` name the one they couldn't start (the whole command, when given as
+    one string). `None` for one that names none."""
     try:
-        frame = error.__traceback__
-        while frame is not None:
-            if frame.tb_frame.f_code.co_filename == subprocess.__file__:
-                return True
-            frame = frame.tb_next
-    except BaseException:  # noqa: BLE001 - one whose frames can't be read may be one
-        return True
-    return False
+        named = error.filename is not None or error.filename2 is not None
+        number = error.errno
+    except BaseException:  # noqa: BLE001 - one whose path can't be read may name one
+        return _A_FILE_OR_COMMAND
+    if not named:
+        return None
+    if type(number) is not int:
+        return _A_FILE_OR_COMMAND
+    try:
+        return f"{_A_FILE_OR_COMMAND}: {os.strerror(number)}"
+    except BaseException:  # noqa: BLE001 - a number the operating system has no words for
+        return _A_FILE_OR_COMMAND
 
 
 _UNREADABLE = object()
@@ -87,7 +95,7 @@ def _held_tool(error):
         if at is None or id(at) in seen:
             continue
         seen.add(id(at))
-        if isinstance(at, subprocess.SubprocessError) or _never_started(at):
+        if _tool_failure(at) is not None:
             return at, True
         # A group's members are required: a real one's, and any whose class defines them (a backport's), which a getter
         # raising AttributeError mustn't pass off as absent.

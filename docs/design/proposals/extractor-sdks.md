@@ -377,10 +377,11 @@ The prototype ([#1312](https://github.com/githubnext/projections/pull/1312))
 found three more requirements:
 
 - **The SDK is the runtime contract.** An extractor declares the SDK range it
-  needs, and core checks it, or provides that SDK. Today the runner preloads the
-  TypeScript SDK's `/extractor` entry for Node extractors but not the entry that
-  holds its stage primitives, so an extractor can't count on the SDK it was
-  built against.
+  needs, and core checks it, or provides that SDK. Today the runner preloads its
+  own copy of the TypeScript SDK's `/extractor` entry, stage primitives
+  included, for Node extractors, and resolves it ahead of the SDK the project
+  installed. So an extractor runs against the CLI's SDK rather than the version
+  its lockfile pins, and the two can differ.
 - **Extractors version on their own.** The versions gate holds every workspace
   in this repository at the CLI's version; an extractor published from it needs
   its own version, and the gate has to exempt it.
@@ -502,11 +503,15 @@ versions it.
 ### Extractors are self-contained
 
 An extractor reads its own sources and returns its own extraction; it never
-refers to another extractor's items or depends on its code. Combining
-extractions happens only in an explicit downstream extractor that declares the
-others under `extractor.upstream` and owns the merge, including any convention
-for matching IDs ([upstream extractions](../extractor-composition.md): built-ins
-only, at most eight, with no upstreams of their own).
+refers to another extraction's items. Composing a published extractor's public
+stages into a local extractor is how a team customizes one
+([a pipeline of named stages](#an-extractor-is-a-pipeline-of-named-stages)), and
+produces a single extraction, so it isn't combining. Combining separately
+produced extractions happens only in an explicit downstream extractor that
+declares the others under `extractor.upstream` and owns the merge, including any
+convention for matching IDs
+([upstream extractions](../extractor-composition.md): built-ins only, at most
+eight, with no upstreams of their own).
 
 That has one consequence here: a built-in that moves out to a packaged extractor
 must keep working as an `upstream` source, so packaged built-ins count as
@@ -1924,9 +1929,11 @@ The owner's decisions:
     extractors run in the job that runs its tests, and the commenting step only
     reads artifacts ([trust](#trust)).
 18. **Extractors are self-contained** (2026-12-18). An extractor never refers to
-    another's items or depends on its code; combining extractions happens only
-    in a downstream extractor that declares `extractor.upstream` and owns the
-    merge. Packaged built-ins count as built-ins for `upstream`
+    another extraction's items. Composing a published extractor's public stages
+    into a local extractor is allowed, and is how teams customize; combining
+    separately produced extractions happens only in a downstream extractor that
+    declares `extractor.upstream` and owns the merge. Packaged built-ins count
+    as built-ins for `upstream`
     ([extractors are self-contained](#extractors-are-self-contained)).
 19. **CEL isn't a central tier** (2026-12-18). Whether an extractor's options
     accept an expression language is that extractor's own design, with no

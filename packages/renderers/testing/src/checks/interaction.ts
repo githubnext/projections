@@ -71,8 +71,8 @@ export const interactionChecks: Pick<Checks, 'affordances' | 'rings' | 'selectio
         failures.push(...(await driver.measure<string[]>('ringFocus', id)).map(at('Keyboard focus', where)))
         await driver.measure('ringNeutral', id)
         await driver.select(id)
-        await selectionArrived(driver, id)
-        failures.push(...(await driver.measure<string[]>('rings', {id, state: 'selected'})).map(at('Selection', where)))
+        const arrived = await selectionArrived(driver, id)
+        failures.push(...(await driver.measure<string[]>('rings', {id, state: 'selected', arrived})).map(at('Selection', where)))
         await driver.select(null)
         if (failures.length >= limit) break
       }
@@ -162,12 +162,12 @@ export const interactionChecks: Pick<Checks, 'affordances' | 'rings' | 'selectio
 /**
  * Waits until the host's selection of `id` has reached the renderer and been drawn (`hostSelected`): it travels on its
  * own channel, later than any count of frames on a busy machine. A renderer that never draws it shows no selected
- * ring, which the check then reports, so the wait gives up after `untilTimeoutMs`.
+ * ring, which the check then reports, so the wait gives up after `untilTimeoutMs`. Whether the selection arrived.
  */
-async function selectionArrived(driver: CheckDriver, id: string): Promise<void> {
+async function selectionArrived(driver: CheckDriver, id: string): Promise<boolean> {
   const arrived = driver.measure('hostSelected', id).then(
     () => true,
     () => false,
   )
-  await Promise.race([arrived, driver.sleep(untilTimeoutMs).then(() => false)])
+  return Promise.race([arrived, driver.sleep(untilTimeoutMs).then(() => false)])
 }

@@ -38,6 +38,16 @@ test('check failures are flattened with their titles; samples round trip', () =>
   assert.deepEqual(samples(2, {roundTrip: true}), [0, 0.5, 1, 0.5, 0])
 })
 
+/** Resolves after `ms` milliseconds. */
+const delay = ms =>
+  new Promise(resolve => {
+    setTimeout(resolve, ms)
+  })
+/** A promise that never settles: a call the renderer never answers. */
+const never = new Promise(() => {
+  // Never resolved.
+})
+
 /** A stage that records how it is driven, for a renderer declaring `modes`, drawing `drawn` entities in diff mode. */
 function fakeDriver(
   modes,
@@ -2149,6 +2159,7 @@ test('ring probes measure each state and settle once after clearing the final se
     calls.push(['hover', id])
   }
   driver.select = id => calls.push(['select', id])
+  driver.sleep = delay
   driver.measure = async (call, args) => {
     if (call === 'hovered') return [hovered]
     if (['ringNeutral', 'rings', 'ringFocus', 'settle'].includes(call)) calls.push([call, args])
@@ -2165,7 +2176,8 @@ test('ring probes measure each state and settle once after clearing the final se
     ['ringFocus', 'a'],
     ['ringNeutral', 'a'],
     ['select', 'a'],
-    ['rings', {id: 'a', state: 'selected'}],
+    // The selection has arrived and been drawn (`hostSelected`), so the probe needn't settle for it again.
+    ['rings', {id: 'a', state: 'selected', arrived: true}],
     ['select', null],
     ['settle', undefined],
   ])
@@ -2326,16 +2338,6 @@ test('link-shape advises on links that are not straight runs joined by standard 
   assert.match(bent.details.join('\n'), /turns at a radius of 8px: turn at 20px/u)
   const [none] = await runChecks(routesDriver({count: 0, crossing: []}), subject, {checks: ['link-shape']})
   assert.equal(none.status, 'skip')
-})
-
-/** Resolves after `ms` milliseconds. */
-const delay = ms =>
-  new Promise(resolve => {
-    setTimeout(resolve, ms)
-  })
-/** A promise that never settles: a call the renderer never answers. */
-const never = new Promise(() => {
-  // Never resolved.
 })
 
 /** The rings check on `drawn` items, recording its selections and when the host's selection is waited for and measured. */

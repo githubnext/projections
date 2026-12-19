@@ -102,7 +102,7 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   selectControls: () => focusableSelectControls(),
   hoverPaint: () => hoverPaint(),
   ringNeutral: args => ringNeutral(String(args)),
-  rings: args => ringFailures(args as {id: string; state: 'hover' | 'selected' | 'focus'}),
+  rings: args => ringFailures(args as {id: string; state: 'hover' | 'selected' | 'focus'; arrived?: boolean}),
   ringFocus: args => ringFocusFailures(String(args)),
   styles: () => styleSystem(),
   stageSurface: () => stageSurface(),

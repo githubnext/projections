@@ -39,6 +39,8 @@ struct Fake {
     windows: Option<Option<String>>,
     /// What the helper writes to stderr when it fails.
     failed_helper: Option<String>,
+    /// What the helper (or a built-in's program) writes to stdout when it fails: a failure report.
+    failed_report: Option<String>,
 }
 
 impl Fake {
@@ -54,6 +56,7 @@ impl Fake {
             failed_build: None,
             windows: None,
             failed_helper: None,
+            failed_report: None,
         }
     }
 
@@ -75,6 +78,7 @@ impl Fake {
         let failed_build = self.failed_build.clone();
         let windows = self.windows.clone();
         let failed_helper = self.failed_helper.clone();
+        let failed_report = self.failed_report.clone();
         testing::trusted(root, definition)
             .with_environment(self.user.clone())
             .with_helpers(move || Ok(assets.clone()))
@@ -142,7 +146,7 @@ impl Fake {
                     _ if failed_helper.is_some() => {
                         return Err(Failure {
                             message: format!("{} exited with exit status: 1", argv[0]),
-                            stdout: Vec::new(),
+                            stdout: failed_report.clone().unwrap_or_default().into_bytes(),
                             stderr: failed_helper.clone().unwrap().into_bytes(),
                         }
                         .into());
@@ -1074,6 +1078,32 @@ fn a_programs_error_is_its_failure_and_what_it_said_before_is_logged() {
         "dotnet-di requires inputs.factoryType and inputs.factoryMethod together"
     );
     assert_eq!(cx.diagnostics(), "restoring\n");
+}
+
+#[test]
+fn a_programs_failure_report_is_its_failure_with_its_first_error_and_its_stderr_logged() {
+    let fixture = with_programs("report", "Projections.Program.dll");
+    let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    fake.failed_helper = Some("System.InvalidOperationException: IdentityUrl is required\n   at Program.Main()\nerror: The .NET helper failed with System.InvalidOperationException\n".into());
+    fake.failed_report = Some(
+        json!({"protocolVersion": 0, "failure": {"summary": "The .NET helper failed with System.InvalidOperationException",
+            "first": {"message": "System.InvalidOperationException: IdentityUrl is required"}}})
+        .to_string(),
+    );
+    let definition = json!({"id":"api","extractor":"dotnet-public-api", "inputs":{"project":"App.csproj","dotnet":FAKE_DOTNET}});
+    let cx = fake.context(&fixture.0.join("repository"), definition);
+    let error = program(&cx, &CONTRACT, "Projections.Program.dll").unwrap_err();
+    // Reported, it reaches the runner as its summary and first error, which the shared reason ends with where the
+    // whole error is (`.decisions/0034`), and the whole error is in the run's log.
+    let failed = error
+        .downcast_ref::<projections_extractor_sdk::Failed>()
+        .expect("the program's failure report");
+    assert_eq!(failed.summary, "The .NET helper failed with System.InvalidOperationException");
+    assert_eq!(
+        failed.first.as_ref().unwrap().message,
+        "System.InvalidOperationException: IdentityUrl is required"
+    );
+    assert!(cx.diagnostics().contains("   at Program.Main()"), "{}", cx.diagnostics());
 }
 
 #[test]

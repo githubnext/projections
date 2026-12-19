@@ -8,7 +8,9 @@ other families describe intended additions to their existing support libraries.
 
 ## Decisions
 
-- Add pipeline APIs to existing language SDK/support surfaces, not new packages.
+- Add pipeline APIs to each language's extractor SDK or support surface (in
+  TypeScript, `@githubnext/projections-sdk/extractor`, with the harness at
+  `/extractor/testing`), not to separate packages.
 - Additive extensions use preservation conformance: every built-in item remains
   unchanged and extensions may add items.
 - An extension that replaces or removes a default stage uses a separate, lighter
@@ -22,23 +24,29 @@ other families describe intended additions to their existing support libraries.
 ## Common model
 
 An **analysis** is a typed view of a subject, including reusable **facts** about
-its syntax, symbols and references. `Analyze` loads it once per run. Facts
-expose enough information to express conventions without reparsing. They are
-read-only unless a built-in explicitly documents a mutation; as in the Go pilot,
-an analysis that stages mutate serves only one run. Repeat analysis for a second
-run.
+its syntax, symbols and references. `Analyze` loads it once per run. Under the
+[extractor SDKs proposal](proposals/extractor-sdks.md#an-extractor-is-a-pipeline-of-named-stages),
+analysis, facts and stages are all inside an extractor, which core sees only
+through the extraction it returns: a team inserts, replaces or drops a stage
+anywhere in its pipeline. Facts expose enough information to express conventions
+without reparsing. They are read-only unless a built-in explicitly documents a
+mutation; as in the Go pilot, an analysis that stages mutate serves only one
+run. Repeat analysis for a second run.
 
 An extractor is a **pipeline** of named **stages** sharing a **context**. Each
-stage either succeeds or fails. The context carries the analysis, options,
-graph, entry points and metadata, plus built-in-specific state.
-`Default(options)` returns the built-in pipeline. `Before`, `After`, `Replace`,
-and `Without` produce a new pipeline; they never modify the original. A missing
-target fails with the target and available stage names, no later than execution.
-Stage names are stable extension points. Duplicated names are rejected, so a
-target is unambiguous. Run stages in order and stop at the first failure,
-identifying the failing stage; do not return a partial extraction as success.
-The SDKs share these primitives and their words (the SDK contract's
-`stageMissing` and `stageDuplicate` messages): Rust's
+stage either succeeds or fails. The context carries the data being processed:
+the analysis, graph, entry points and metadata, plus built-in-specific state. It
+never carries settings: options reach a stage when it's created, by a factory
+that captures them, and `Default(options)` builds the built-in pipeline from
+those factories
+([options reach stages when they're created](proposals/extractor-sdks.md#options-reach-stages-when-theyre-created)).
+`Before`, `After`, `Replace`, and `Without` produce a new pipeline; they never
+modify the original. A missing target fails with the target and available stage
+names, no later than execution. Stage names are stable extension points.
+Duplicated names are rejected, so a target is unambiguous. Run stages in order
+and stop at the first failure, identifying the failing stage; do not return a
+partial extraction as success. The SDKs share these primitives and their words
+(the SDK contract's `stageMissing` and `stageDuplicate` messages): Rust's
 `projections_extractor_sdk::pipeline` and Go's `extractor/pipeline` record a
 missing target or a second stage with one name where the operation meets it and
 fail the pipeline with the first, when it is checked or run, before any stage
@@ -109,11 +117,14 @@ host into every language.
 
 ## Family APIs
 
-Signatures below omit family-specific options, fact fields and error context for
-brevity. Go, TypeScript and .NET have extractor SDKs to extend; the Rust and
-Python APIs describe additions to existing SDK/support surfaces. Each library
-documents concrete facts, entry steps, reserved prefixes and default stage
-names. Examples are sketches where the described API is not yet available.
+Where a family's `run` below still takes `options`, that's today's shape, which
+moves to stages that capture their options when they're created; stages never
+read options from the context. Signatures below omit family-specific options,
+fact fields and error context for brevity. Go, TypeScript and .NET have
+extractor SDKs to extend; the Rust and Python APIs describe additions to
+existing SDK/support surfaces. Each library documents concrete facts, entry
+steps, reserved prefixes and default stage names. Examples are sketches where
+the described API is not yet available.
 
 ### Rust-native readers
 
@@ -121,7 +132,11 @@ Add common `Stage`, `Pipeline`, `Context`, `Graph`, `Node<T>`, `Edge<T>` and
 conformance support to the existing `projections-extractor-sdk` crate at
 `packages/extractors/sdk`; do not add another crate. Each reader keeps its typed
 analysis and default stages beside its thin built-in entry. Use the extractor
-SDK's existing extraction types.
+SDK's existing extraction types. Under the
+[extractor SDKs proposal](proposals/extractor-sdks.md#bundled-extractors-for-language-neutral-formats),
+Rust is where the bundled extractors for language-neutral formats live; a Rust
+reader for a code ecosystem stays here only until that ecosystem's extractor
+ships.
 
 ```rust
 fn analyze(subject: &Subject, options: &Options) -> Result<Analysis>;
@@ -219,7 +234,7 @@ once by ID. Its testing package holds the extension conformance harness
 (`Preservation.Compose`). A built-in's library reads the typed
 [facts](../contracts/facts.md) its prebuilt helper gathers, in its own process,
 and composes stages over them; the helper never runs an extension's code
-([the facts seam](proposals/extractor-sdks.md#the-facts-seam)).
+([helpers stay inside the extractor](proposals/extractor-sdks.md#helpers-stay-inside-the-extractor)).
 
 ```csharp
 return DotnetServices.Main(DotnetServices.Defaults().After(DotnetServices.StageDependencies, ClassifyWidgets()));

@@ -1,11 +1,17 @@
 # Facts
 
+Status: under the
+[extractor SDKs proposal](../design/proposals/extractor-sdks.md#helpers-stay-inside-the-extractor),
+this document becomes the .NET extractors' private format between their helper
+and their C# code, not a contract core reads or versions.
+
 A gatherer collects facts about one revision; a library reads them and composes
 stages over them. For .NET, the gatherer is the prebuilt helper that loads the
 application in its own process, and the libraries are C# packages of the .NET
 SDK. The gatherer draws nothing, and the library never loads the application, so
 an extension compiles against the SDK and the library alone. See
-[the facts seam](../design/proposals/extractor-sdks.md#the-facts-seam) for why.
+[helpers stay inside the extractor](../design/proposals/extractor-sdks.md#helpers-stay-inside-the-extractor)
+for why.
 
 ## The document
 

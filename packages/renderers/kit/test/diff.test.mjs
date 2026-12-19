@@ -919,6 +919,26 @@ test('PassageDiff draws a long passage where it changed, counting the unchanged 
   assert.doesNotMatch(pane, /Every region/u)
   // Unchanged, it is the passage.
   assert.equal(renderToStaticMarkup(createElement(PassageDiff, {after: 'Same `code`'})), plainProse('Same `code`'))
+  // Only the edit is compared: an edit its word diff would rewrite is struck through and replaced on its own, inline,
+  // and the unchanged sentences around it are never marked.
+  const identifier = renderToStaticMarkup(
+    createElement(PassageDiff, {
+      before: 'Start. Use old_very_very_long_identifier. End.',
+      after: 'Start. Use new_very_very_long_identifier. End.',
+    }),
+  )
+  assert.match(identifier, /<span class="pk-passage-words"><span class="pk-prose-diff"[^>]*>Start\. <del/u)
+  assert.match(identifier, /<\/ins> End\.<\/span><\/span>/u)
+  assert.doesNotMatch(identifier, /<del[^>]*>(?:(?!<\/del>).)*Start/u)
+  // Long context around a small edit stays words, not a rewrite of the whole row.
+  const long = Array.from({length: 400}, (_, index) => `word${String(index)}`).join(' ')
+  const around = plain(
+    renderToStaticMarkup(
+      createElement(PassageDiff, {before: `${long}. Step one runs. ${long}.`, after: `${long}. Step two runs. ${long}.`, context: 1}),
+    ),
+  )
+  assert.match(around, /Removed: one/u)
+  assert.doesNotMatch(around, /Removed: word0/u)
 })
 
 /** What `Prose` draws for text with one code span at its end. */

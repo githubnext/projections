@@ -73,9 +73,17 @@ export function ProseDiff({
    */
   paint?: boolean
 }) {
-  const pane = useHeldPane()
   const diff = useMemo(() => (before === undefined || before === after ? undefined : proseDiff(before, after)), [before, after])
   if (!diff) return <Prose>{after}</Prose>
+  return <DrawnProseDiff diff={diff} paint={paint} {...(emphasis !== undefined ? {emphasis} : {})} />
+}
+
+/**
+ * A prose diff already computed (`proseDiff`, or `proseDiffPieces` for a passage diffed in pieces), drawn as `ProseDiff`
+ * draws one: its runs marked in their hues, or a rewrite struck through then followed, a held pane drawing its own side.
+ */
+export function DrawnProseDiff({diff, emphasis, paint = true}: {diff: ProseDiffResult; emphasis?: number; paint?: boolean}) {
+  const pane = useHeldPane()
   const mark = (change: 'added' | 'removed', content: Content) => (
     <ValueMark change={change} sign={false} paint={paint} {...(emphasis !== undefined ? {emphasis} : {})}>
       {drawn(content)}

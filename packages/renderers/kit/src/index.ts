@@ -108,6 +108,7 @@ export {
   keptShare,
   lineDiff,
   passageDiff,
+  proseWordDiff,
   sentenceTokens,
   splitLines,
   wordDiff,
@@ -121,6 +122,7 @@ export type {
   PassageDiffResult,
   PassageHunk,
   PassagePart,
+  ProseWordRun,
 } from '@githubnext/projections-renderer-sdk/presentation'
 // The document types the kit's functions take, so a renderer built on the kit needn't import them from the schemas too.
 export type {Entity, Extraction, ProseSpan, Relationship} from '@githubnext/projections-schemas'

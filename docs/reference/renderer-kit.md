@@ -4845,6 +4845,16 @@ one removed run then one added run (`gatherChanges`), spaced from the run it rep
 where it starts. A rewrite instead where the diff keeps too little (`isRewrite`), or the passages are too long to
 compare (`proseDiffMaxTokens`).
 
+### `proseDiffPieces`
+
+```ts
+proseDiffPieces(pieces: Array<ProsePiece>): ProseDiffResult
+```
+
+A word diff of a passage in pieces (a passage diff's sentences, `PassageDiff`): an unchanged piece's words kept as
+they are, and each changed piece compared on its own (`proseDiff`), so a rewrite, or the size limit, applies to that
+piece alone: struck through then followed by its new wording, inline, never taking the unchanged sentences around it.
+
 ### `ProseDiffResult`
 
 ```ts
@@ -4874,6 +4884,20 @@ A piece of a run: words, or inline code, as `Prose` would set it (its backticks 
 |---|---|---|
 | `code` | `code: boolean` | Whether the piece is inline code (set in the code font, wrapping only between its words). |
 | `text` | `text: string` | The piece's characters, as drawn. |
+
+### `ProsePiece`
+
+```ts
+interface ProsePiece
+```
+
+One piece of a passage diffed piece by piece (`proseDiffPieces`): its two wordings, and whether it changed.
+
+| Member | Signature | Description |
+|---|---|---|
+| `after` | `after: string` |  |
+| `before` | `before: string` |  |
+| `changed` | `changed: boolean` |  |
 
 ### `ProseRun`
 
@@ -4919,6 +4943,34 @@ proseTokens(passage: string): Array<ProsePart>
 
 A passage's tokens as `Prose` reads it (`proseSpans`: backticks delimit code, an escaped or unclosed one is literal),
 each a word, spaces or punctuation, words and code apart.
+
+### `proseWordDiff`
+
+```ts
+proseWordDiff(before: string, after: string): Array<ProseWordRun> | undefined
+```
+
+A word diff of two passages of protocol prose (inline code in backtick spans, as `proseSpans` reads them), as runs
+in reading order, or `undefined` when either is too long to compare. Each code span is one token, compared whole and
+with its font, so code that became words (or words code) is a change; the text between them is compared word by word.
+Changes separated only by spaces gather into one, removed then added (`gatherRuns`), and an added run that would
+touch the removed text it replaces says it needs a space before it (`spaced`). Runs carry their text without
+backticks, for a host to set code in its code font.
+
+### `ProseWordRun`
+
+```ts
+interface ProseWordRun extends WordRun
+```
+
+One run of a prose word diff (`proseWordDiff`): its words, or one inline code span, and whether it is code.
+
+| Member | Signature | Description |
+|---|---|---|
+| `code` | `code: boolean` | Whether the run is inline code (a backtick span of the prose, its backticks gone), set in the code font. |
+| `op` | `op: "added" \| "removed" \| "same"` | `same` for text both passages have, `removed` for text only `before` has, `added` for text only `after` has. |
+| `spaced` | `spaced?: true` | Set on the first added run of a change that replaces removed text when neither has a space between them: draw a space before it, outside its mark, so the new words don't run into the old ones. |
+| `text` | `text: string` | The run's text, never empty: the `same` and `removed` runs spell `before`, the `same` and `added` runs `after`. |
 
 ### `RadiusStep`
 
@@ -8192,7 +8244,8 @@ PassageDiff({ before, after, context, emphasis, paint }: { after: string; before
 A long prose passage that changed, drawn where it changed (the SDK's `passageDiff`): each run of changed sentences
 whole, with one unchanged sentence of context on each side (`context` sentences), and the unchanged sentences around
 them counted ("4 earlier sentences unchanged", "2 more sentences unchanged") rather than drawn or cut to an
-ellipsis. A light edit reads with its context as one passage, word by word (`ProseDiff`); a rewrite, where under
+ellipsis. A light edit reads with its context as one passage, word by word, the edit compared on its own so its
+context is never marked (`proseDiffPieces`); a rewrite, where under
 half of the words survive, as the old sentences struck through, then the new ones, rather than interleaved. A
 sentence never ends inside inline code. A held pane draws its own revision's sentences. Without `before`, or when
 nothing changed, it is the passage as `Prose`. For a short passage, where every sentence fits, use `ProseDiff`.

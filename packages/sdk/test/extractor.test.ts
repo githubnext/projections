@@ -162,10 +162,10 @@ test('result names the item whose value JSON cannot hold', () => {
 
 test('a thrown value JSON has no text for has the shared summary', () => {
   assert.equal(failureSummary({toJSON: () => undefined}), 'The extractor failed')
-  // A cause that can't be read keeps the messages before it.
+  // A cause that can't be asked about could be anything, a failed child process too: only the shared words are safe.
   const revoked = Proxy.revocable({}, {})
   revoked.revoke()
-  assert.equal(failureSummary(new Error('outer', {cause: revoked.proxy})), 'outer')
+  assert.equal(failureSummary(new Error('outer', {cause: revoked.proxy})), 'The extractor failed')
   const unsayable = Object.assign(() => undefined, {
     toString: () => {
       throw new Error('no text')
@@ -439,6 +439,9 @@ test('a failed child process whose details or holder cannot be read still keeps 
   })
   // Its own words are left out, whatever its errors hold; its readable cause names the process.
   assert.equal(failureSummary(hiding), `${process.execPath} exited with exit code 3`)
+  // A spawn's error holds its arguments in spawnargs, never named as the program.
+  const spawned = Object.assign(new Error('spawn ENOENT'), {code: 'ENOENT', spawnargs: ['--token=s3cr3t']})
+  assert.equal(failureSummary(spawned), 'A command failed')
   // A shape that can't be asked about, as a revoked proxy can't, is taken for a failed child process.
   const revoked = Proxy.revocable([], {})
   revoked.revoke()

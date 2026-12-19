@@ -382,6 +382,7 @@ test('a failed shell command is named by its program, never by the variables it 
     'PASSWORD="first s3cr3t" false',
     'PASSWORD=first\\ s3cr3t false',
     'PASSWORD=$(cat key) s3cr3t',
+    'PASSWORD=first\u00a0s3cr3t\u00a0last false',
   ]) {
     assert.equal(failureSummary(run(unsafe)), 'A command exited with exit code 1')
   }

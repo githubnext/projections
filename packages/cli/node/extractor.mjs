@@ -214,6 +214,8 @@ const MILLI_PER_TOKEN = 1e3
  * one as an escape the runner's reader refuses.
  */
 const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
+/** What separates a shell command line's words: only these blanks, not JavaScript's `\s`, which takes U+00A0 too. */
+const SHELL_BLANKS = /[ \t\n]+/u
 /** A shell command line's leading `NAME=value`, which sets the program's environment, perhaps with a token. */
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/u
 /**

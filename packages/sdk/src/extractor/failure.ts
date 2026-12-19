@@ -8,6 +8,7 @@ import {
   MAX_SUMMARY_CHARS,
   PLAIN_ASSIGNMENT,
   PLAIN_PROGRAM,
+  SHELL_BLANKS,
   WHITE_SPACE,
 } from './constants.ts'
 import {say} from './messages.ts'

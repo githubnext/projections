@@ -70,43 +70,20 @@ function heldBy(thrown: unknown): unknown[] {
   }
 }
 
-/** `value`, a child process's output or command line, as text: a string, bytes decoded, or a list's items each. */
-function textOf(value: unknown): string[] {
-  if (typeof value === 'string') return [value]
-  if (ArrayBuffer.isView(value)) return [new TextDecoder().decode(value)]
-  if (Array.isArray(value)) return value.flatMap(textOf)
-  return []
-}
-
 /**
- * Each line, trimmed and not empty, of what a failed child process `error` holds was given or wrote (its message, its
- * command line and its output), through causes and an `AggregateError`'s errors; and whether every one found was read
- * whole, within `MAX_FAILURE_ERRORS` errors.
+ * The first failed child process `error` holds, through causes and an `AggregateError`'s errors, and whether the search
+ * finished within `MAX_FAILURE_ERRORS` errors: past that, one may be held unseen.
  */
-export function toolLines(error: unknown): {lines: Set<string>; complete: boolean} {
-  const lines = new Set<string>()
+export function heldTool(error: unknown): {tool: unknown; complete: boolean} {
   const seen = new Set<unknown>()
   const pending: unknown[] = [error]
   while (pending.length > 0) {
     const at = pending.shift()
     if (at === undefined || at === null || seen.has(at)) continue
     seen.add(at)
-    if (seen.size > MAX_FAILURE_ERRORS) return {lines, complete: false}
-    try {
-      if (toolFailure(at) !== undefined) {
-        const failed = at as Error & Record<string, unknown>
-        const texts = [
-          errorMessage(failed),
-          ...['cmd', 'spawnargs', 'path', 'stdout', 'stderr', 'output'].flatMap(key => textOf(failed[key])),
-        ]
-        for (const line of texts.flatMap(text => text.split('\n'))) {
-          if (line.trim()) lines.add(line.trim())
-        }
-      }
-    } catch {
-      return {lines, complete: false}
-    }
+    if (seen.size > MAX_FAILURE_ERRORS) return {tool: undefined, complete: false}
+    if (toolFailure(at) !== undefined) return {tool: at, complete: true}
     pending.push(...heldBy(at))
   }
-  return {lines, complete: true}
+  return {tool: undefined, complete: true}
 }

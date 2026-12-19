@@ -51,15 +51,16 @@ const quoted = text => `'${text.replaceAll("'", "'\\''")}'`
 
 /**
  * Each of a failures case's `tools` with `{tool}` in its command filled in: a program written under `directory` that
- * writes what the tool `writes` to stderr and exits as it says.
+ * leaves a file beside it (`ran`) to show it ran, writes what the tool `writes` to stderr and exits as it says.
  */
 function writtenTools(tools, directory) {
   return tools.map((tool, index) => {
     const program = join(directory, `tool-${index}`)
-    writeFileSync(program, `#!/bin/sh\nprintf '%s\\n' ${quoted(tool.writes)} >&2\nexit ${tool.exit}\n`)
+    const ran = `${program}.ran`
+    writeFileSync(program, `#!/bin/sh\n: > ${quoted(ran)}\nprintf '%s\\n' ${quoted(tool.writes)} >&2\nexit ${tool.exit}\n`)
     chmodSync(program, 0o755)
     const fill = text => text.replaceAll('{tool}', program)
-    return {...tool, ...(tool.command ? {command: tool.command.map(fill)} : {}), ...(tool.shell ? {shell: fill(tool.shell)} : {})}
+    return {...tool, ran, ...(tool.command ? {command: tool.command.map(fill)} : {}), ...(tool.shell ? {shell: fill(tool.shell)} : {})}
   })
 }
 

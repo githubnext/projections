@@ -208,18 +208,20 @@ pub fn from_repository(repo: &Path, trust: bool, definition: &Value, revision: &
             return Ok(withheld(revision, format!("The custom renderer {named} didn't build: {error}")));
         }
     }
+    // Without trust it's withheld wherever it is, so the repository isn't asked first: a host that has none, such as the
+    // pull request workflow drawing saved documents, says the reason that holds rather than that git failed.
+    if !trust && crate::runtime::Runner::renderer_requires_trust(definition) {
+        let bundle = bundle_of(definition);
+        return Ok(withheld(
+            revision,
+            format!("The custom renderer {bundle} is repository code, so it needs --trust"),
+        ));
+    }
     let revision = match renderer_revision(repo, definition, revision) {
         Ok(revision) => revision,
         Err(error) if !trust => return Ok(withheld(revision, format!("{error:#}"))),
         Err(error) => return Err(error),
     };
-    if !trust && crate::runtime::Runner::renderer_requires_trust(definition) {
-        let bundle = bundle_of(definition);
-        return Ok(withheld(
-            &revision,
-            format!("The custom renderer {bundle} is repository code, so it needs --trust"),
-        ));
-    }
     Ok(FromRepository { revision, withheld: None })
 }
 
@@ -249,6 +251,18 @@ mod tests {
 
     fn document(bundle: &str) -> Value {
         json!({"format": "projections.extraction", "provenance": {"definition": {"id": "flags", "renderer": {"bundle": bundle}}}})
+    }
+
+    #[test]
+    fn without_trust_a_custom_renderer_is_withheld_for_trust_even_where_there_is_no_repository() {
+        let directory = tempfile::tempdir().unwrap();
+        let definition = json!({"id": "flags", "renderer": {"bundle": ".github/projections/flags/dist"}});
+        let found = from_repository(directory.path(), false, &definition, &"a".repeat(40)).unwrap();
+        let why = found.withheld.unwrap();
+        assert_eq!(
+            why,
+            "The custom renderer .github/projections/flags/dist is repository code, so it needs --trust"
+        );
     }
 
     fn built(directory: &Path) {

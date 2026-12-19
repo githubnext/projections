@@ -8,7 +8,8 @@ import {drawnAs} from './keys.js'
 import {acceptance, accepts} from './objective.js'
 import {moveRun, runAt} from './runs.js'
 import {trial} from './trial.js'
-import {positionTolerance, unhideAttempts} from '../../constants.js'
+import {replan} from './segment.js'
+import {positionTolerance, unhideAttempts, unhideLanes} from '../../constants.js'
 
 /**
  * Last, where a route still runs along one drawn differently (each moved where it was best for its own gap, two turns can
@@ -36,12 +37,48 @@ export function unhide(geometry: RoutingGeometry, state: RoutingState): RoutingS
       for (const segment of [b, a]) {
         if (tried.has(segment)) continue
         tried.add(segment)
-        const moved = segment.band ? moveOff(ctx, segment, () => clear(segment)) : reroute(ctx, segment, () => clear(segment))
+        const moved = moveAway(ctx, segment, () => clear(segment))
         if (moved) break
       }
     }
   }
   return state
+}
+
+/** How a segment moves off a route drawn differently: its run along its band, its grid course a lane over, or rerouted. */
+function moveAway(ctx: RoutingContext, segment: Segment, clear: () => boolean): boolean {
+  if (segment.band) return moveOff(ctx, segment, clear)
+  if (onGrid(ctx, segment)) return relane(ctx, segment, clear)
+  return reroute(ctx, segment, clear)
+}
+
+/** Whether a segment is drawn round the boundaries on their grid (`RoutingGeometry.gridRoute`), in the gaps' middles. */
+function onGrid(ctx: RoutingContext, segment: Segment): boolean {
+  return ctx.boundaries.length > 0 && !!segment.route && segment.route === ctx.gridRoute(segment, segment.grid ?? 0, segment.start)
+}
+
+/**
+ * Moves a segment drawn round the boundaries on their grid into a lane a track either side of the gaps' middles, then
+ * two (`RoutePlan.grid`), to the first where `clear` holds; whether it moved.
+ */
+function relane(ctx: RoutingContext, segment: Segment, clear: () => boolean): boolean {
+  const lanes = Array.from({length: unhideLanes}, (_, index) => (index + 1) * trackSpacing).flatMap(offset => [offset, -offset])
+  for (const offset of lanes) {
+    const kept = trial(
+      ctx,
+      [segment],
+      () => {
+        if (!ctx.gridRoute(segment, offset, segment.start)) return false
+        replan(segment, {grid: offset})
+        build(ctx, segment)
+        return true
+      },
+      clear,
+    )
+    if (kept) return true
+  }
+  clear()
+  return false
 }
 
 /** Moves a segment's run along its band, nearest places first, to the first where `clear` holds; whether it moved. */

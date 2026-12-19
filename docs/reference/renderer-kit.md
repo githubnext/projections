@@ -393,6 +393,25 @@ boundaryGutter: 12
 
 How far routes keep off a boundary's outline, except where they cross it, and off its heading.
 
+### `boundaryHeadingWidth`
+
+```ts
+boundaryHeadingWidth(row: EntityChange<Entity>, text?: Pick<GraphCardText, "icon" | "kindLabel" | "kindLine" | "textScale">): number
+```
+
+How wide a boundary's heading is drawn (`GroupNode`): its icon, its kind line (whole, as the diff draws it, or cut to
+`kindLineLength`; the kind's `kindLabel` noun and its colon where none is declared) and its label, on one line after the boundary's inset, the wider of its revisions. Routes keep off
+it (`LayoutNode.heading`).
+
+### `boundaryHeadingWidths`
+
+```ts
+boundaryHeadingWidths(rows: Array<EntityChange<Entity>>, compound: Array<string> | boolean, text: Pick<GraphCardText, "icon" | "kindLabel" | "kindLine" | "textScale">): ReadonlyMap<string, number> | undefined
+```
+
+How wide each row's heading is drawn were it a boundary (`boundaryHeadingWidth`), by ID, for routes to keep off
+(`GraphTransitionOptions.headings`); none where the graph draws no boundaries (`compound` is false).
+
 ### `boundaryKinds`
 
 ```ts
@@ -3374,6 +3393,7 @@ How `createGraphTransition` lays out a comparison.
 | `drawn` | `drawn?: ((relationship: Relationship) => string \| undefined) \| undefined` | How a relationship is drawn besides its change, such as its kind's color (`GraphCanvasProps.relationshipColor`): routes drawn differently never share a port or a trunk (`LayoutEdge.bundle`), so neither hides the other. |
 | `footer` | `footer?: boolean` | Whether cards reserve a status footer (`cardFooterHeight`): a comparison's do; one revision's have no status, so by default an extraction's don't. |
 | `grow` | `grow?: ReadonlyMap<string, number>` | How much taller a row's card is than its kind's in every layout, for rows that draw more (badge rows, say). |
+| `headings` | `headings?: ReadonlyMap<string, number> \| undefined` | Each row's heading width were it a boundary (see `boundaryHeadingWidth`): routes keep off boundaries' headings. Its card width for a row without one. |
 | `heights` | `heights?: ReadonlyMap<string, number>` | Cards of a fixed height in every layout, whatever their kind, footer, growth or diff text, and whatever their layer's depth (they take no `layerBands` depth, nor a left-to-right layer's width), such as compact cards (`compactCard`). |
 | `held` | `held?: "after" \| "before"` | Lay out only the revision a held pane shows (`RendererEnvironment.pane`): every frame is that revision, placed in the union's order as the full transition places it. Its `layouts` hold that revision's alone, and its `paired` both revisions', so both panes are framed alike. |
 | `include` | `include?: ReadonlySet<string>` | Entity rows to present; relationships need both endpoints. Defaults to every row. |
@@ -4113,6 +4133,7 @@ A graph node to lay out: a card of its kind's height (see `cardHeight`) and `car
 
 | Member | Signature | Description |
 |---|---|---|
+| `heading` | `heading?: number \| undefined` | When it becomes a boundary, how wide its heading is drawn, after the boundary's inset (see `boundaryHeadingWidth`): routes keep off the heading. Its `width` when not given. |
 | `height` | `height?: number \| undefined` | The card's height, when its text makes it taller than its kind's (see `diffCardText`). |
 | `id` | `id: string` | Unique among the nodes: the key of its place in `GraphLayout.points` and `sizes`. |
 | `kind` | `kind: string` | The entity's kind, which sets the card's height (`cardHeight`) and whether it may become a boundary. |

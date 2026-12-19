@@ -14,6 +14,7 @@ import type {LayoutWrap} from './wraps.js'
 import {routeCycles} from './cycle-routes.js'
 import {loopRooms} from './self-loops.js'
 import {alignRowTops} from './row-tops.js'
+import {keepBackRoutes, layoutBoundaries} from './routing/boundaries.js'
 
 /**
  * Lays the graph out with layer gap `gap`, in `given`'s order and alignment when given. With `redone`, it gives up on
@@ -138,6 +139,7 @@ export async function layOut(
     sizes.set(node.id, {width: box.width, height: box.height})
   }
   const nodeOf = new Map<string, string>([...elkId].map(([id, elk]) => [elk, id]))
+  const boundaries = layoutBoundaries(groups, points, sizes, nodes)
   const routed = routeEdges(
     {
       edges: placed,
@@ -160,6 +162,7 @@ export async function layOut(
       // A block is one card to its routes; its own cards are inside it, clear of them.
       cards: new Set([...[...points.keys()].filter(id => !groups.has(id) && !blockOf.has(id)), ...blocks.keys()]),
       blocks: new Set(blocks.keys()),
+      boundaries,
       loose: unlinked,
       direction,
       gap,
@@ -188,6 +191,8 @@ export async function layOut(
     routes,
     ports,
   })
+  // Back edges go round the layers beside the cards; where that runs along a boundary, they go round it on the grid.
+  keepBackRoutes(routes, input.back, boundaries, {points, sizes, groups, blockOf, laidBlocks})
   const cycleMargin = rootPadding - edgeNodeSpacing
   if (direction === 'DOWN') {
     width = Math.max(width, cycles.across + cycleMargin)

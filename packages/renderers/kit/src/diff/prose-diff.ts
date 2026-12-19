@@ -180,8 +180,12 @@ export function proseDiffPieces(pieces: readonly ProsePiece[]): ProseDiffResult 
   const push = (op: ProseRun['op'], parts: ProsePart[]) => {
     if (!parts.length) return
     const last = gathered.at(-1)
-    if (op === 'same' && last?.op === 'same') last.parts.push(...parts)
-    else gathered.push({op, parts})
+    if (op !== 'same' || last?.op !== 'same') {
+      gathered.push({op, parts})
+      return
+    }
+    // One by one: an unchanged piece isn't bounded by `proseDiffMaxTokens`, and a long one would overflow a spread.
+    for (const part of parts) last.parts.push(part)
   }
   for (const piece of pieces) {
     const kept = unchangedWording(piece)

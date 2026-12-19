@@ -939,6 +939,10 @@ test('PassageDiff draws a long passage where it changed, counting the unchanged 
   )
   assert.match(around, /Removed: one/u)
   assert.doesNotMatch(around, /Removed: word0/u)
+  // However long the unchanged sentences around an edit, they are drawn.
+  const huge = Array.from({length: 200_000}, (_, index) => `w${String(index)}`).join(' ')
+  const vast = renderToStaticMarkup(createElement(PassageDiff, {before: `Step one runs. ${huge}.`, after: `Step two runs. ${huge}.`}))
+  assert.match(vast, /w199999\./u)
 })
 
 /** What `Prose` draws for text with one code span at its end. */

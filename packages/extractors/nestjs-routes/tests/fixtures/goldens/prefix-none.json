@@ -451,7 +451,7 @@
         {
           "kind": "nestjs-routes",
           "location": {
-            "line": 6
+            "line": 9
           },
           "source": "src/customers/customers.controller.ts"
         }
@@ -499,7 +499,7 @@
         {
           "kind": "nestjs-routes",
           "location": {
-            "line": 12
+            "line": 15
           },
           "source": "src/customers/customers.controller.ts"
         }
@@ -543,7 +543,7 @@
         {
           "kind": "nestjs-routes",
           "location": {
-            "line": 6
+            "line": 9
           },
           "source": "src/customers/customers.controller.ts"
         }
@@ -591,7 +591,7 @@
         {
           "kind": "nestjs-routes",
           "location": {
-            "line": 12
+            "line": 15
           },
           "source": "src/customers/customers.controller.ts"
         }

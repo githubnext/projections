@@ -90,20 +90,28 @@ const presence = (type, expression, path, indent) =>
 /** The JSON types a JSON-kept record's field is checked for, by its schema's `type`. */
 const jsonTypes = new Set(['string', 'boolean', 'array', 'object'])
 
+/** Whether a schema allows JSON's null: its `type` names `null`. */
+const allowsNull = schema => [schema.type].flat().includes('null')
+
 /**
  * The checks of the JSON object `expression` (a record the model keeps as JSON): each field its schema requires is
- * there, and each of its own fields with a string enum or a simple type has one of those values or that type. Fields
- * deeper in it are left to the schema of whatever holds it when drawn.
+ * there, and each of its own fields, its schema's `$ref` followed, isn't null unless that allows it and has its string
+ * enum's values, its simple type and its string's minimum length. Fields deeper in it are left to the schema of whatever
+ * holds it when drawn.
  */
-function jsonRecordChecks(schema, expression, path, indent) {
+function jsonRecordChecks(schema, document, schemaAt, expression, path, indent) {
   const lines = schema.required?.length
     ? [`${indent}CheckRequired(${pathLiteral(path)}, ${expression}, ${schema.required.map(name => JSON.stringify(name)).join(', ')});`]
     : []
-  for (const [name, field] of Object.entries(schema.properties ?? {})) {
+  for (const [name, node] of Object.entries(schema.properties ?? {})) {
+    const field = resolved(node, document, schemaAt).node
     const at = pathLiteral(`${path}.${name}`)
     const value = `${expression}?[${JSON.stringify(name)}]`
+    if (!allowsNull(field)) lines.push(`${indent}CheckJsonNotNull(${at}, ${expression}, ${JSON.stringify(name)});`)
     if (Array.isArray(field.enum)) lines.push(`${indent}CheckJsonEnum(${at}, ${value}, ${enumValues(field.enum)});`)
     else if (jsonTypes.has(field.type)) lines.push(`${indent}CheckJsonType(${at}, ${value}, ${JSON.stringify(field.type)});`)
+    if (field.minLength !== undefined)
+      lines.push(`${indent}CheckMinLength(${at}, (${value} as JsonValue)?.GetValue<string>(), ${field.minLength});`)
   }
   return lines
 }
@@ -125,7 +133,7 @@ function valueChecks(type, node, document, context, expression, path, indent, de
   const record = named?.kind === 'enum' ? undefined : named
   // A record the model keeps as JSON (a domain schema's, which the drawn item's data holds as it is) is checked at its
   // own level (`jsonRecordChecks`); anything else JSON is unchecked.
-  if (type.kind === 'opaque') return jsonRecordChecks(schema, expression, path, indent)
+  if (type.kind === 'opaque') return jsonRecordChecks(schema, at, schemaAt, expression, path, indent)
   if (type.kind === 'json' || (type.kind === 'map' && type.values.kind === 'json')) return []
   const lines = record
     ? []

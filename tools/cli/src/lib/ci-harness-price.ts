@@ -3,10 +3,13 @@
 import type {Execution} from './ci-plan.ts'
 import {ciPrices} from '../constants.ts'
 
-/** A shard of a project's whole harness suite, by its shard count (`m/n`); undefined for any other browser job. */
+/**
+ * A shard of a project's whole harness suite, by its shard count (`m/n`, or empty when the project runs in one job, as
+ * ci-browser.ts names it); undefined for any other browser job.
+ */
 export function harnessShard({project = '', shard = '', grepInvert}: Execution): number | undefined {
   const tests = ciPrices.harness.tests[project]
-  const total = Number(shard.split('/')[1])
+  const total = shard ? Number(shard.split('/')[1]) : 1
   if (grepInvert || tests === undefined || !(total > 0)) return undefined
   return ciPrices.harness.setup + tests / total
 }

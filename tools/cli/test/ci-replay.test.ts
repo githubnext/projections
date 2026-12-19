@@ -81,6 +81,12 @@ test('browser (rest) is priced by the suites it runs; sharded workflow jobs by t
       })),
     ).minutes
   assert.equal(Math.round(harness(7) - harness(4)), 3 * 14)
+  // A project in one job has no shard in its name, and runs all of the project's tests.
+  const whole = price([
+    {check: 'browser (packages/renderers/harness, chromium-desktop)', job: 'browser', project: 'chromium-desktop', shard: ''},
+  ])
+  assert.equal(whole.minutes, PRICES.harness.setup + 138)
+  assert.deepEqual(whole.unpriced, [])
   // A suite with no measured time in rest is named, not silently free.
   assert.deepEqual(price([{check: 'browser (rest)', job: 'browser', suites: ['packages/host/core']}]).unpriced, [
     'browser (rest): packages/host/core',

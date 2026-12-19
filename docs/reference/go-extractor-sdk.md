@@ -244,8 +244,9 @@ func Main(extract func(*Request) (Extraction, error))
 Main runs an extractor: it reads the request on stdin, calls extract, adds what the subject checks found and the
 warnings it reported (`Request.Finish`) and writes the extraction to stdout. When any of it fails it writes the
 failure report to stdout, so the runner names the failure rather than a line of stderr: the one extract returned
-(`Fail`), else one whose summary is the error's own message. Then it writes "error: " and the message to stderr, the
-run's log, and exits with status 1. Call it from your main function:
+(`Fail`), else one whose summary is only the SDK's words ([failedOf]), never the error's message. Then it writes
+"error: " and the message to stderr, the run's log the summary points to, and exits with status 1. Call it from your
+main function:
 
 ```go
 func main() { extractor.Main(extract) }
@@ -257,8 +258,8 @@ func main() { extractor.Main(extract) }
 func MainWith(summaries Summaries, extract func(*Request) (Extraction, error))
 ```
 
-MainWith is `Main`, its failure's summary as summaries says: `SummariesMessages` shares the error's message, which
-you then keep free of a program's output and secrets.
+MainWith is `Main`, its failure's summary as summaries says: `SummariesMessages` designates the error's message for
+output, and you then keep it free of a program's output and secrets.
 
 ### `NewBasis`
 

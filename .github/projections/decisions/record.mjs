@@ -1,0 +1,215 @@
+// One decision record (.decisions/NNNN-short-slug.md) read into the facts the extraction holds: its front matter as
+// written, the sections its body has, its Decision section, its rejected alternatives and the records it links to. Reading
+// never judges: a missing field or section is simply absent, and rules.yaml says what a record must have.
+import path from 'node:path'
+import {DECISION_SECTION, ID_DIGITS, LIST_FIELDS, NOT_RECORDS, RECORDS_DIRECTORY, REJECTED_ALTERNATIVES} from './constants.mjs'
+
+// A record's file: its ID, then a short slug of lowercase words (`0027-no-merge-queue.md`). A link names one loosely.
+const fileName = new RegExp(`^(\\d{${ID_DIGITS}})-[a-z0-9]+(?:-[a-z0-9]+)*\\.md$`, 'u')
+const linkedFile = new RegExp(`^(\\d{${ID_DIGITS}})-.*\\.md$`, 'u')
+const fence = /^\s*(?:\x60\x60\x60|~~~)/u
+const heading = /^(#{1,6})[ \t]+(\S.*)$/u
+const closingHashes = /[ \t]#+$/u
+
+/** The front matter's YAML and the body after it, or no front matter when there's no leading `---` block. */
+export function splitFrontMatter(text) {
+  const normalized = text.replace(/^\uFEFF/u, '').replaceAll('\r\n', '\n')
+  const match = /^---\n([\s\S]*?)\n---(?:\n|$)/u.exec(normalized)
+  if (!match) return {yaml: undefined, body: normalized}
+  return {yaml: match[1] ?? '', body: normalized.slice(match[0].length)}
+}
+
+/** The front matter as a mapping, or undefined when it is absent, isn't YAML or isn't a mapping. */
+function frontMatter(yaml, parseYaml) {
+  if (yaml === undefined) return undefined
+  try {
+    const value = parseYaml(yaml)
+    return typeof value === 'object' && value !== null && !Array.isArray(value) ? value : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * A Markdown text as plain text on one line: links, code spans and emphasis reduced to their words. Anything else,
+ * HTML included, stays as written, so a change inside it still changes the text.
+ */
+export function plain(markdown) {
+  return markdown
+    .replaceAll(/!\[([^\]]*)\]\([^)]*\)/gu, '$1')
+    .replaceAll(/\[([^\]]+)\]\([^)]*\)/gu, '$1')
+    .replaceAll(/\[([^\]]+)\]\[[^\]]*\]/gu, '$1')
+    .replaceAll(/\x60([^\x60]*)\x60/gu, '$1')
+    .replaceAll(/(\*\*|__)(.*?)\1/gu, '$2')
+    .replaceAll(/\s+/gu, ' ')
+    .trim()
+}
+
+/** The body's headings outside code fences, each with its level and 1-based line. */
+export function headings(body) {
+  const found = []
+  let fenced = false
+  for (const [index, line] of body.split('\n').entries()) {
+    if (fence.test(line)) fenced = !fenced
+    const match = fenced ? undefined : heading.exec(line)
+    if (match) found.push({level: match[1].length, text: match[2].trim().replace(closingHashes, '').trim(), line: index + 1})
+  }
+  return found
+}
+
+/** A section's text, from its heading to the next heading of the same or a higher level, or undefined. */
+export function section(body, name) {
+  const all = headings(body)
+  const start = all.find(candidate => candidate.text.toLowerCase() === name.toLowerCase())
+  if (!start) return undefined
+  const end = all.find(candidate => candidate.line > start.line && candidate.level <= start.level)
+  const lines = body.split('\n')
+  return lines
+    .slice(start.line, end ? end.line - 1 : lines.length)
+    .join('\n')
+    .trim()
+}
+
+/** The second-level headings, in order: the record's sections. */
+function sections(body) {
+  return headings(body)
+    .filter(found => found.level === 2)
+    .map(found => found.text)
+}
+
+/** The Decision section as plain text: what the record decided, which an accepted record never rewrites. */
+function decisionOf(body) {
+  return plain(
+    (section(body, DECISION_SECTION) ?? '')
+      .split('\n')
+      .map(line => line.replace(/^[-*+] /u, ''))
+      .join(' '),
+  )
+}
+
+/** Top-level list items, each joined onto one line as plain text. */
+function listItems(markdown) {
+  const items = []
+  for (const line of markdown.split('\n')) {
+    if (/^[-*+] /u.test(line)) items.push(line.slice(2).trim())
+    else if (/^\s+\S/u.test(line) && items.length) items.push(`${items.pop()} ${line.trim()}`)
+  }
+  return items.map(plain)
+}
+
+/** An entry `<alternative>: <reason>` split at its first colon; an entry without one has no reason. */
+export function alternative(entry) {
+  const match = /^([^:]*\S): (\S.*)$/u.exec(entry)
+  return match ? {alternative: match[1], reason: match[2]} : {alternative: entry}
+}
+
+/** The rejected alternatives the optional section lists, or none when the record has no such section. */
+function alternatives(body) {
+  const text = section(body, REJECTED_ALTERNATIVES)
+  return text === undefined ? [] : listItems(text).map(alternative)
+}
+
+/** An ID as its file name writes it: digits, zero-padded, since YAML reads `id: 0007` as the number 7. Else as written. */
+export function normalizeId(value) {
+  const text = String(value).trim()
+  return /^\d+$/u.test(text) ? text.padStart(ID_DIGITS, '0') : text
+}
+
+/** A front matter value as a list of strings: a scalar is a list of one, and anything that isn't a scalar is dropped. */
+function strings(value) {
+  if (value === undefined || value === null) return []
+  const list = Array.isArray(value) ? value : [value]
+  return list.filter(item => ['string', 'number', 'boolean'].includes(typeof item)).map(String)
+}
+
+/** A front matter value as text, or undefined when it is absent or not a scalar. */
+function scalar(value) {
+  if (!['string', 'number', 'boolean'].includes(typeof value)) return undefined
+  const written = String(value).trim()
+  return written || undefined
+}
+
+/** The record a link target names, as `{id, file}`, when it is a record's file; repository-relative `target`. */
+function recordTarget(target) {
+  const file = path.posix.normalize(target.split('#')[0] ?? '')
+  if (path.posix.dirname(file) !== RECORDS_DIRECTORY) return undefined
+  const name = path.posix.basename(file)
+  const named = linkedFile.exec(name)
+  return named && !NOT_RECORDS.includes(name) ? {id: named[1], file} : undefined
+}
+
+/** `{[key]: value}`, or nothing when there's no value. */
+const optional = (key, value) => (value === undefined ? {} : {[key]: value})
+
+/** Whether a link target is a path in this repository: not a URL, an anchor or an absolute path. */
+const relativeTarget = target => !/^[a-z][a-z0-9+.-]*:|^#|^\//iu.test(target)
+
+/** A body without its code: fenced blocks and code spans, whose text only shows links rather than making them. */
+function withoutCode(body) {
+  let fenced = false
+  const lines = body.split('\n').map(line => {
+    if (fence.test(line)) {
+      fenced = !fenced
+      return ''
+    }
+    return fenced ? '' : line
+  })
+  return lines.join('\n').replaceAll(/\x60+[^\x60]*\x60+/gu, '')
+}
+
+/** An inline link's or image's target, without its optional `<…>` or title: `[text](target "title")`. */
+const inlineLink = /\]\(<?([^)\s>]+)>?(?:\s[^)]*)?\)/gu
+
+/** A link reference definition's target: `[name]: target "title"`, at the start of a line. */
+const referenceDefinition = /^ {0,3}\[[^\]]+\]:[ \t]*<?([^\s>]+)>?/gmu
+
+/** The targets of the links a body makes, outside code: inline links and link reference definitions. */
+function bodyLinks(body) {
+  const text = withoutCode(body)
+  return [...text.matchAll(inlineLink), ...text.matchAll(referenceDefinition)].map(match => match[1] ?? '')
+}
+
+/** The records a record links to: its `links` (repository-relative) and the links its body makes (file-relative). */
+function references(file, links, body) {
+  const fromLinks = links.filter(relativeTarget).map(recordTarget)
+  const fromBody = bodyLinks(body)
+    .filter(relativeTarget)
+    .map(target => recordTarget(path.posix.join(path.posix.dirname(file), target)))
+  const found = new Map()
+  for (const reference of [...fromLinks, ...fromBody]) {
+    if (reference && reference.file !== file) found.set(reference.file, reference)
+  }
+  return [...found.values()].toSorted((a, b) => a.file.localeCompare(b.file))
+}
+
+/**
+ * One record's facts. `file` is repository-relative; `parseYaml` parses its front matter. Every list is present,
+ * empty when the record has none; a scalar field is absent when the record doesn't write it.
+ */
+export function readRecord(file, content, parseYaml) {
+  const name = path.posix.basename(file)
+  const {yaml, body} = splitFrontMatter(content)
+  const fields = frontMatter(yaml, parseYaml)
+  const front = fields ?? {}
+  const lists = Object.fromEntries(Object.entries(LIST_FIELDS).map(([key, field]) => [field, strings(front[key])]))
+  const declaredId = scalar(front.id)
+  const [, fileId] = fileName.exec(name) ?? []
+  return {
+    file,
+    name,
+    ...(fileId ? {fileId} : {}),
+    frontMatter: fields !== undefined,
+    ...(declaredId ? {id: normalizeId(declaredId)} : {}),
+    ...optional('title', scalar(front.title)),
+    ...optional('status', scalar(front.status)),
+    ...optional('kind', scalar(front.kind)),
+    ...optional('date', scalar(front.date)),
+    ...lists,
+    supersedes: lists.supersedes.map(normalizeId),
+    supersededBy: lists.supersededBy.map(normalizeId),
+    sections: sections(body),
+    decision: decisionOf(body),
+    alternatives: alternatives(body),
+    references: references(file, lists.links, body),
+  }
+}

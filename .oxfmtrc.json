@@ -17,6 +17,7 @@
     "**/tests/**/fixtures/**",
     "**/test/**/fixtures/**",
     "packages/comparators/rules/tests/golden/**",
+    ".github/projections/decisions/fixtures/*.json",
     "**/snapshots/*.json",
     "packages/comparators/rules/language.json",
     "packages/tokens/weights/**",

@@ -94,12 +94,20 @@ export interface Calibration {
   capped: boolean
 }
 
-/** Times the reference `runs` times and calibrates by the median, against `typical`. */
-export async function calibrate(page: Page, runs = 5, typical = typicalReferenceMs): Promise<Calibration> {
-  const times: number[] = []
-  for (let run = 0; run < runs; run++) times.push(await referenceMs(page))
+/**
+ * The calibration of a runner whose reference took `times`: their median against `typical`, as the raw factor, held
+ * within `factorRange`; `capped` when the runner is slower than the cap allows for.
+ */
+export function calibrationOf(times: readonly number[], typical = typicalReferenceMs): Calibration {
   const median = times.toSorted((a, b) => a - b)[Math.floor(times.length / 2)] ?? Number.NaN
   const raw = median / typical
   const factor = Math.min(factorRange.most, Math.max(factorRange.least, raw))
   return {referenceMs: median, raw, factor, capped: raw > factorRange.most}
+}
+
+/** Times the reference `runs` times and calibrates by the median, against `typical`. */
+export async function calibrate(page: Page, runs = 5, typical = typicalReferenceMs): Promise<Calibration> {
+  const times: number[] = []
+  for (let run = 0; run < runs; run++) times.push(await referenceMs(page))
+  return calibrationOf(times, typical)
 }

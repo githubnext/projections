@@ -233,8 +233,32 @@ by what your domain knows (`key`), and say what a group shares (`summary`). It
 can never join changes that differ. Grouping draws repetition compactly, and it
 is no substitute for modeling the root change in the extractor: one shared
 helper gaining a caller is one changed relationship, not a change on every path
-through it. See [Groups](../design/declarative-comparators.md#groups) for the
+through it. A group needs at least 4 identical changes; fewer stay changes of
+their own. See [Groups](../design/declarative-comparators.md#groups) for the
 section.
+
+A comparator test asserts the groups a comparison has, in order. Here, 40 routes
+gain the same `auth` middleware call and one gains `rate-limit`, so there is one
+group of 40, which the file's `groups.summary` describes, and the odd one out
+stays a change of its own:
+
+```yaml
+format: projections.comparator-tests
+version: 0
+cases:
+  - name: the same middleware call on 40 routes is one group
+    before: fixtures/before.json
+    after: fixtures/after.json
+    expect:
+      count: {groups: 1}
+      groups:
+        - {summary: '40 routes now call `auth`.'}
+      changes:
+        - {item: 'uses:route:/admin->middleware:rate-limit', status: added}
+```
+
+`groups` lists every group the comparison has, in order, and each entry matches
+the fields it gives; `changes` in an entry would name exactly its members.
 
 ## When to write a comparator
 

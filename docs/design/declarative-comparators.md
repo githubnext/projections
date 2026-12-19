@@ -219,9 +219,12 @@ middleware call added to 40 routes (see
 [Comparisons](../contracts/comparisons.md)). The default comparator's rule is
 conservative and structural: changes group only when they are identical, with
 the same status, kind and delta, entities in the same container, relationships
-sharing one end while their other ends are items of one kind, four or more of
-them. Without a `groups` section, a comparator file's groups are that rule's
-over its changes. A `groups` section can only tighten it:
+sharing one end while their other ends are items of one kind. A group needs at
+least **4** members (`MINIMUM` in the default comparator's `groups.rs`, the same
+as the kit's `identicalGroupMinimum`): three identical changes stay three
+changes, and no comparator file can lower it. Without a `groups` section, a
+comparator file's groups are that rule's over its changes. A `groups` section
+can only tighten it:
 
 ```yaml
 groups:

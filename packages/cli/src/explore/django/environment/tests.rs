@@ -299,18 +299,44 @@ fn poetry_and_pipenv_install_into_the_project_s_venv_an_earlier_step_created() {
     let mut passed = step(&["pipenv", "sync"], "");
     passed.environment = vec!["PIPENV_PIPFILE".into()];
     assert_eq!(venv(&passed, earlier, root), None);
-    // Only `-m venv` itself creates one, after the `py` launcher's version at most.
-    let not = step(&["python3", "-c", "pass", "-m", "venv", ".venv"], "");
-    assert_eq!(at(&poetry, &[not]), None);
+    let mut passed = step(&["pipenv", "sync"], "");
+    passed.environment = vec!["PIPENV_DOTENV_LOCATION".into()];
+    assert_eq!(venv(&passed, earlier, root), None);
+    // Only `-m venv` itself creates one, after the `py` launcher's version at most, with options that still create one.
+    for not in [
+        &["python3", "-c", "pass", "-m", "venv", ".venv"][..],
+        &["python3", "-m", "venv", "--help", ".venv"],
+        &["python3", "-m", "venv", "--without-pip", ".venv"],
+        &["python3", "-m", "venv", ".venv", "--prompt"],
+    ] {
+        assert_eq!(at(&poetry, &[step(not, "")]), None, "{not:?}");
+    }
+    let upgraded = step(&["python3", "-m", "venv", "--upgrade-deps", ".venv"], "");
+    assert_eq!(at(&poetry, &[upgraded]).as_deref(), Some(".venv"));
     // The project's own settings may say to install elsewhere: Poetry's `poetry.toml`, and the `.env` Pipenv loads.
     std::fs::write(root.join("poetry.toml"), "[virtualenvs]\nprefer-active-python = true\n").unwrap();
     assert_eq!(at(&poetry, earlier).as_deref(), Some(".venv"));
     std::fs::write(root.join("poetry.toml"), "[virtualenvs]\nin-project = false\n").unwrap();
     assert_eq!(at(&poetry, earlier), None);
     assert_eq!(proposed(&run(&["poetry.lock", "pyproject.toml"]), root), None);
+    // A `.env` read by its assignments: a comment, or keeping the environment in the project, moves nothing.
+    std::fs::write(
+        root.join(".env"),
+        "# PIPENV_VENV_IN_PROJECT is optional\nexport PIPENV_VENV_IN_PROJECT=\"1\"\n",
+    )
+    .unwrap();
+    assert_eq!(at(&["pipenv", "sync"], earlier).as_deref(), Some(".venv"));
     std::fs::write(root.join(".env"), "DEBUG=1\nPIPENV_VENV_IN_PROJECT=0\n").unwrap();
     assert_eq!(at(&["pipenv", "sync"], earlier), None);
     assert_eq!(proposed(&run(&["Pipfile", "Pipfile.lock"]), root), None);
+    // One explore can't read safely, such as a link, may say anything.
+    #[cfg(unix)]
+    {
+        std::fs::remove_file(root.join("poetry.toml")).unwrap();
+        std::fs::write(root.join("elsewhere.toml"), "").unwrap();
+        std::os::unix::fs::symlink(root.join("elsewhere.toml"), root.join("poetry.toml")).unwrap();
+        assert_eq!(at(&poetry, earlier), None);
+    }
 }
 
 #[test]

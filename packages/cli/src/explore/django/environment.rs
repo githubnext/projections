@@ -55,7 +55,7 @@ pub(super) fn prepare(definition: &mut Value, root: &Path, files: &[String]) -> 
     definition["inputs"]["python"] = json!(interpreter(".venv"));
     let file = format!("{}/{}", crate::project::directories()[0], crate::environment::FILE);
     let mut need = json!({"kind": "environment", "blocking": true});
-    match proposed(files, &project).map(|proposal| fit(proposal, &steps)) {
+    match proposed(files, root).map(|proposal| fit(proposal, &steps)) {
         Some(steps) => {
             let list = Value::from(steps.clone());
             need["message"] = json!(format!(
@@ -86,11 +86,11 @@ fn python() -> (&'static str, &'static str) {
 }
 
 /// The prepare steps that install the project's dependencies into `.venv`, in order, by the files among `files` that
-/// pin them; none when the project's root has no Python dependency manifest, or its Poetry or Pipenv settings in
-/// `project` move where that tool installs. Each is an argument list, run directly
+/// pin them; none when the project's root has no Python dependency manifest, or its Poetry or Pipenv settings (in the
+/// repository at `root`) move where that tool installs. Each is an argument list, run directly
 /// (`.decisions/0033-no-shell-string-parsing.md`): an installer that picks its own environment (Poetry, Pipenv) runs
 /// after a step that creates `.venv`, which each uses when it's there.
-fn proposed(files: &[String], project: &Path) -> Option<Vec<Value>> {
+fn proposed(files: &[String], root: &Path) -> Option<Vec<Value>> {
     let has = |file: &str| files.iter().any(|listed| listed == file);
     let words = |words: &[&str]| words.iter().map(|word| (*word).to_owned()).collect::<Vec<String>>();
     let (creator, interpreter) = python();
@@ -99,7 +99,7 @@ fn proposed(files: &[String], project: &Path) -> Option<Vec<Value>> {
         return Some(steps(None, words(&["uv", "sync", "--frozen"]), key));
     }
     let (install, key): (Vec<String>, Vec<String>) = if has("poetry.lock") {
-        if !keeps_venv("poetry", project) {
+        if !keeps_venv("poetry", root, crate::project::prefix()) {
             return None;
         }
         // A src-layout package isn't importable from the project's root, so Poetry installs it; a flat project is
@@ -111,7 +111,7 @@ fn proposed(files: &[String], project: &Path) -> Option<Vec<Value>> {
         };
         (install, vec!["poetry.lock".into(), "pyproject.toml".into()])
     } else if has("Pipfile.lock") {
-        if !keeps_venv("pipenv", project) {
+        if !keeps_venv("pipenv", root, crate::project::prefix()) {
             return None;
         }
         (words(&["pipenv", "sync"]), vec!["Pipfile.lock".into()])

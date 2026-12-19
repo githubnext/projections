@@ -2,7 +2,7 @@
 
 /// Variables that move where an installer installs. A step that names one, or has one passed in from outside, installs
 /// where explore can't tell.
-pub(super) const REDIRECTS: [&str; 15] = [
+pub(super) const REDIRECTS: [&str; 16] = [
     "UV_PROJECT_ENVIRONMENT",
     "UV_PYTHON",
     "UV_SYSTEM_PYTHON",
@@ -14,6 +14,7 @@ pub(super) const REDIRECTS: [&str; 15] = [
     "PIPENV_CUSTOM_VENV_NAME",
     "PIPENV_IGNORE_VIRTUALENVS",
     "PIPENV_PIPFILE",
+    "PIPENV_DOTENV_LOCATION",
     "PIP_TARGET",
     "PIP_PREFIX",
     "PIP_USER",
@@ -21,7 +22,7 @@ pub(super) const REDIRECTS: [&str; 15] = [
 ];
 
 /// Whether a word names one of the [`REDIRECTS`], in any case (Windows ignores it).
-pub(super) fn names_redirect(word: &str) -> bool {
+fn names_redirect(word: &str) -> bool {
     let word = word.to_ascii_uppercase();
     REDIRECTS.iter().any(|redirect| word.contains(redirect))
 }

@@ -57,6 +57,10 @@ uses a project's existing `.venv`, and pip runs as
 }
 ```
 
+The `venv` step creates `.venv` with the first Python 3 on `PATH`. Poetry
+refuses an environment whose Python the project's `pyproject.toml` doesn't
+allow, so if it needs another, name that one in the step (`python3.12`).
+
 It reads a declared step's argument list and locates the environment only when
 its installer's destination is unambiguous: a virtual environment's own `pip` or
 Python running it, `uv sync`'s `.venv`, or the `.venv` beside the project's

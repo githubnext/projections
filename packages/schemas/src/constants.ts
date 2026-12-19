@@ -159,6 +159,7 @@ export const rendererCapabilityFlags = [
   'filter',
   'changesScope',
   'context',
+  'groups',
   'annotations',
   'annotationShapes',
   'properties',
@@ -249,6 +250,11 @@ export const maxVariedValues = 60_000
 export const maxContextIds = 1_000
 /** The most changes a comparison lists, and so the most a step or a comparison's steps hold. */
 export const maxComparisonChanges = 120_000
+/**
+ * The most groups a comparison lists: each holds two or more changes and a change is in at most one, so half of
+ * `maxComparisonChanges`.
+ */
+export const maxComparisonGroups = maxComparisonChanges / 2
 
 // Saved documents and CI artifacts
 
@@ -322,3 +328,9 @@ export const sdkMaxStdout = 128 * mebibyte
 export const sdkMaxStderr = 64 * kibibyte
 /** The most of an extractor's error its entry point writes to stderr. */
 export const sdkMaxErrorBytes = 16 * kibibyte
+
+/**
+ * The name of an environment variable a definition or prepare step passes through: a letter or underscore, then
+ * letters, digits and underscores, optionally followed by a parenthesized suffix as in Windows' `ProgramFiles(x86)`.
+ */
+export const environmentVariableName = String.raw`^[A-Za-z_][A-Za-z0-9_]*(\([A-Za-z0-9_]+\))?$`

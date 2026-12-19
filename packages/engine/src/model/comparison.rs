@@ -104,6 +104,20 @@ pub struct Step {
     pub summary: Option<String>,
 }
 
+/// Changes a person reads as one: the same change to items of the same
+/// kind, such as one middleware call added to 40 routes. A group is a count,
+/// never an omission: each member is still a change of its own, in its step.
+/// Its members, by change ID in UTF-16 order, share a collection and a status
+/// and are never `unchanged`; `id` is unique among the comparison's groups
+/// (by convention its first member's ID).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Group {
+    pub id: String,
+    pub changes: Vec<String>,
+    /// What the members share, in words, when the comparator says.
+    pub summary: Option<String>,
+}
+
 /// A comparison's `variation`: `within` counts the unchanged changes with
 /// `varied`, `beyond` the modified changes with a difference beyond
 /// tolerance.
@@ -128,6 +142,10 @@ pub struct Comparison {
     pub order: Option<Reverse>,
     pub reverse_steps: Option<Vec<Step>>,
     pub variation: Option<Counts>,
+    /// Its groups of identical changes: none (`Some` of an empty list) when
+    /// no changes group, absent (`None`) in a comparison written before
+    /// groups.
+    pub groups: Option<Vec<Group>>,
     pub metadata: Option<Fields>,
 }
 

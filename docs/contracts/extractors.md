@@ -89,8 +89,9 @@ project too. Built-in extractors using the SDK see the project directly as their
 root: `Context::root` returns the project directory, `Context::files` lists
 files relative to it, and reads accept project-relative paths (with `../`
 reaching outside the project where scope permits). `repository.scope` remains
-repository-relative. The runner always includes `project`; if absent, treat it
-as the repository root.
+repository-relative, with its globs resolved to what they match here;
+`repository.declaredScope` holds a scope with globs as declared. The runner
+always includes `project`; if absent, treat it as the repository root.
 
 Submodules and other special Git entries are omitted from examined revisions,
 matching `git archive`, and the runner logs any skipped paths in the saved
@@ -159,64 +160,10 @@ which was the only option before nested projects).
 
 ## Process
 
-The runner gives the extractor process a minimal, explicit environment:
-
-| Variable                                          | Value                                                                 |
-| ------------------------------------------------- | --------------------------------------------------------------------- |
-| `LANG`, `LC_ALL`                                  | `C.UTF-8`                                                             |
-| `TZ`                                              | `UTC`                                                                 |
-| `PATH`, `SystemRoot` (Windows)                    | The runner's own                                                      |
-| Each name in `execution.environment`              | The runner's own, when set                                            |
-| `PYTHONPATH` (custom extractors)                  | See below                                                             |
-| `GIT_EXEC_PATH`, `GIT_TEMPLATE_DIR`               | The runner's own, only for a built-in that reads Git objects          |
-| `TMPDIR`, `TMP`, `TEMP`                           | A private directory the runner removes when the extractor ends        |
-| `GOCACHE`                                         | Projections' own Go build cache, replacing a granted value            |
-| `CARGO_TARGET_DIR`                                | A Cargo target directory Projections keeps, replacing a granted value |
-| `PROJECTIONS_EXTRACTOR_CACHE` (custom extractors) | The projection's own cache directory, as `cache.directory`            |
-
-Each extractor run gets a new temporary directory inside the one granted by
-`execution.environment`, or the system temp directory if none is granted. The
-runner removes it when the extractor finishes or is killed (including on timeout
-or cancellation), so interrupted build tools leave nothing behind. If the runner
-itself is killed, the next run removes the directory. Containerized runs keep
-the container's `/tmp`. The Rust extractor SDK passes `TMPDIR`, `TMP` and `TEMP`
-on to every tool an extractor runs, so a built-in's tools use the directory too.
-
-`GOCACHE` and `GOMODCACHE` name the Go build and module caches Projections keeps
-in its per-user cache and trims to size budgets, so the Go toolchain an
-extractor runs never grows the user's own `~/.cache/go-build` or `~/go/pkg/mod`
-(see [toolchain caches](../runner/caches.md#toolchain-caches)).
-`PROJECTIONS_TOOLCHAIN_CACHES` lists, comma-separated, the variables the runner
-set this way. `GOCACHE` replaces a value the definition grants; a `GOMODCACHE`
-the definition grants and the user set wins and isn't listed. Every extractor
-gets them whether or not it runs Go, and the Rust extractor SDK passes them on
-to every tool. Containerized runs don't get them.
-
-`CARGO_TARGET_DIR` names a Cargo target directory Projections keeps for the
-projection and the places the extractor builds from (the examined revision's
-directory and the program's) when both outlast the extraction, in place or in a
-workspace, and is listed in `PROJECTIONS_TOOLCHAIN_CACHES`; for a temporary copy
-it names a private directory in its temporary directory, removed when it ends,
-and isn't listed. Cargo takes a workspace's crates as fresh by their files'
-modification times, so a target directory shared by two checkouts could give one
-the other's build (see
-[toolchain caches](../runner/caches.md#toolchain-caches)). It replaces a value
-the definition grants, and a granted `CARGO_BUILD_BUILD_DIR` is removed, so
-Cargo's intermediate files follow its target directory.
-
-A custom extractor also gets `cache.directory` in its request, the same
-directory as `PROJECTIONS_EXTRACTOR_CACHE`: its projection's own, kept across
-runs and revisions and trimmed to a budget, for what it builds and downloads
-(see [extractor caches](../runner/caches.md#extractor-caches)). It's never for
-extractions: an extraction must not depend on what the directory holds, and
-nothing in it is part of the extraction cache's key or the definition digest. It
-replaces a value the definition grants. Built-in extractors and containerized
-runs don't get it.
-
-Nothing else is inherited—no `HOME`, tokens, proxies, or loader hooks unless the
-definition explicitly lists them (aside from the runner's own preload for
-`node`, described below). Keep in mind that `execution.environment` is an
-allowlist for hygiene, not a security sandbox or execution grant.
+The runner gives the extractor process a minimal, explicit environment, which
+[the extractor's environment](extractor-environment.md) lists: what it needs to
+find and run programs, a private temporary directory, the toolchain caches
+Projections keeps and the variables its definition grants.
 
 For custom extractors, `PYTHONPATH` starts with the directory of the bundled
 `projections` Python module, followed by the runner's own `PYTHONPATH` if
@@ -391,9 +338,9 @@ no anchor checked exists and `present` otherwise. An extractor that finds none
 of its subject but still returns items fails with a message naming the anchors.
 A path, or a glob without a wildcard, outside the definition's declared scope is
 an error, not a missing anchor, since the revision's files there aren't listed.
-A glob with a wildcard is matched within the scope: the runner expands the
-scope's own globs against each revision, so a glob whose files a revision lacks
-no longer appears in its scope, and the subject is absent there. Check auxiliary
+An anchor a scope glob holds (`repository.declaredScope`) is absent at a
+revision without it. A glob with a wildcard is matched within the scope, as the
+scope's own globs name only what they match in each revision. Check auxiliary
 inputs, whose absence leaves the subject in place, with Rust's `input_exists`
 instead; they never affect `presence`. An extractor that checks no anchor
 reports no `presence` unless it sets it itself, and hosts read an unreported
@@ -497,7 +444,7 @@ lists both):
 <!-- prettier-ignore -->
 | Tier | Families |
 |---|---|
-| `core` (required) | `protocol`, `round-trip`, `contract` |
+| `core` (required) | `protocol`, `scope-globs`, `round-trip`, `contract` |
 | `paths-and-processes` | — none yet |
 | `generated-values` | — none yet |
 | `tokens` | `tokens` |
@@ -510,6 +457,8 @@ lists both):
   then answers accessors, checks the subject's anchors, reports warnings and
   fails or writes an extraction, and expects the values, the failure report or
   the shared message.
+- **`scope-globs`**: subject anchors checked against `repository.declaredScope`,
+  generated from the runner's own glob matcher (`runtime/scope/corpus.rs`).
 - **`round-trip`**: a request or an extraction that uses every property. The SDK
   decodes it into its types and encodes it, unchanged.
 - **`contract`**: each of the contract's constants, by name. The SDK answers the
@@ -528,8 +477,8 @@ each case expects. Before it runs a `protocol` case, it writes the case's files
 to a fresh directory, which then replaces the root the request names.
 
 An explicit `--filter` selects cases by a substring of their ID. At least one
-case must match across the selected SDKs after accounting for tiers and gaps. An
-individual SDK may run zero cases if another SDK matches.
+must match across the selected SDKs, minus their gaps, or it fails before any
+driver builds; one SDK may match none. A filter matching only gaps names them.
 
 A case an SDK doesn't run is a gap, declared with its reason in
 [`gaps.json`](../../packages/schemas/fixtures/sdk/gaps.json): a value its types

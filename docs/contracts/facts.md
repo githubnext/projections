@@ -1,16 +1,27 @@
 # Facts
 
-A gatherer collects facts about one revision; a library reads them and composes
-stages over them. For .NET, the gatherer is the prebuilt helper that loads the
-application in its own process, and the libraries are C# packages of the .NET
-SDK. The gatherer draws nothing, and the library never loads the application, so
-an extension compiles against the SDK and the library alone. See
-[the facts seam](../design/proposals/extractor-sdks.md#the-facts-seam) for why.
+> **Status: the .NET extractors' private format, not a Projections contract.**
+> Core has one seam, the extractor protocol, and no facts layer
+> ([0018](../../.decisions/0018-integrations-as-extractors.md)). The facts below
+> are what the .NET extractors' helper writes for their own C# code to read.
+> Core neither reads nor versions them, nothing publishes their schemas, and an
+> extension never sees them: it composes an extractor's public stages, which
+> read them for it. The helper and the extractors that read its facts ship
+> together, so the format changes freely between releases. Projections 0.9.0 and
+> 0.10.0 published `facts/v0.json` and `facts/source.location/v0.json`; later
+> releases don't.
+
+The .NET extractors run a prebuilt helper that loads the application in its own
+process and writes facts about it, so neither the extractor nor a team's code
+compiles against the application's EF Core or Roslyn. The helper draws nothing;
+the extractor's C# code reads the facts and draws the extraction.
 
 ## The document
 
-A facts document is `https://schemas.projections.githubnext.com/facts/v0.json`:
-an envelope naming the gatherer, around one flat array of facts.
+The envelope and each kind have a JSON Schema in
+[`packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts/schemas`](../../packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts/schemas),
+from which `tools/sdkgen` generates the C# types. A document names the gatherer,
+around one flat array of facts:
 
 ```json
 {
@@ -23,66 +34,31 @@ an envelope naming the gatherer, around one flat array of facts.
 }
 ```
 
-- Every fact has a `kind`, namespaced by the library that reads it
-  (`efcore.entity`) or shared by every library (`source.location`). When other
+- Every fact has a `kind`, namespaced by the extractor that reads it
+  (`efcore.entity`) or shared by all of them (`source.location`). When other
   facts refer to it, it also has an `id`, unique in the document.
-- Facts refer to each other by ID, never by nesting, so a new kind can say more
-  about an existing fact without changing that fact's kind.
+- Facts refer to each other by ID, never by nesting.
 - The gatherer writes facts in a stable order: by kind, then ID, then each
   fact's canonical JSON, so the same revision gives the same bytes.
-
-Only the envelope has a version. `factsVersion` covers the array and the
-gatherer's name and version, and adding, changing or retiring a kind never
-changes it.
-
-## Kinds
-
-Each kind has its own schema, published at its name:
-`https://schemas.projections.githubnext.com/facts/<kind>/v0.json` (for example
-`facts/source.location/v0.json`). Its major version stays 0: a kind changes by
-its own rules, not by a new major.
-
-1. **Within a kind, only additive changes**: a new optional field. Renaming,
-   retyping or removing a field, or adding a required one, is a breaking change.
-2. **A breaking change mints a new kind**: `efcore.entity.v2`, or a new name
-   when the meaning changed. The gatherer may write both kinds through a
-   deprecation window, and drops the old one in a release whose changelog says
-   so.
-3. **Readers are open-world.** A reader skips kinds and keeps fields it doesn't
-   know, so a newer gatherer works with an older library, and an older extension
-   with a newer built-in.
-
-| Kind              | Reads it      | Stability    |
-| ----------------- | ------------- | ------------ |
-| `source.location` | every library | experimental |
-
-### Experimental kinds
-
-A kind whose schema says `"stability": "experimental"` makes no promise: it may
-change or go in any release, so a new fact can be iterated on and stabilized
-later, when the rules above start to apply. `stability` is an annotation that
-validates nothing; a strict validator, such as Ajv in strict mode, needs it
-registered as a keyword.
-
-The .NET SDK marks an experimental kind's class
-`[Experimental("PROJECTIONS0001")]`, so code that reads it gets a diagnostic it
-has to suppress, saying it knows.
+- A reader skips kinds and keeps fields it doesn't know, so facts read and
+  written back are unchanged.
 
 ## Reading facts in .NET
 
-`Facts.Read` reads a document with the kinds a library types; every other kind
-is an `UnknownFact`, kept as it was read. A stage looks facts up by kind or by
-ID, and `Write` gives every fact back as JSON, unchanged:
+The reader is `internal` source in
+`packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts`,
+which each .NET extractor compiles in. `Facts.Read` reads a document with the
+kinds an extractor types; every other kind is an `UnknownFact`, kept as it was
+read. Code looks facts up by kind or by ID, and `Write` gives every fact back as
+JSON, unchanged:
 
 ```csharp
-var facts = Facts.Read(json, SharedFacts.Kinds.With(EfCoreFacts.Kinds));
+var facts = Facts.Read(json, SharedFacts.Kinds);
 foreach (var location in facts.OfKind<SourceLocation>())
 {
     var subject = facts.ById(location.Of);
 }
 ```
 
-Each kind's class is generated from its schema by `tools/sdkgen`, with each
-library's set of kinds (`SharedFacts.Kinds` for the shared ones). Reading fails,
-naming the fact, when two facts have one ID, when a fact has no kind, or when a
-fact of a known kind doesn't match its schema.
+Reading fails, naming the fact, when two facts have one ID, when a fact has no
+kind, or when a fact of a known kind doesn't match its schema.

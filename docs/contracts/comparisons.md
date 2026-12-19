@@ -19,6 +19,7 @@ projection definition and describes what changed between them.
   "steps": [{"changes": ["package:auth"], "kind": "restructure", "summary": "optional"}],
   "order": {"reverse": "mirror"},
   "variation": {"within": 1, "beyond": 0},
+  "groups": [],
   "metadata": {}
 }
 ```
@@ -88,6 +89,23 @@ variation is still a rename and belongs in a step like any other change. With
 reverse; setting `explicit` requires `reverseSteps`. Comparisons never store
 layout positions, colors, or animation timing.
 
+`groups` lists the changes a person reads as one: the same change to items of
+the same kind, such as one middleware call added to 40 routes. Each group is
+`{id, changes, summary?}`: `changes` names two or more changes by ID, in UTF-16
+order, of one collection and one status, never `unchanged`; `id` is unique among
+the groups (by convention its first member's ID); and `summary` says what the
+members share, when the comparator says. A change is in at most one group. A
+group is a count, never an omission: each member is still a change of its own,
+in its step, and everything that counts changes counts each member. Renderers
+may draw a group as one card that opens in place. Comparators write `groups`, an
+empty list when no changes group; a comparison without it was written before
+groups, and a renderer may then group by its own rule (the renderer kit's
+`identicalChangeGroups` is the same rule as the default comparator's). Hosts
+send `groups` only to renderers that declare the `groups` capability. Grouping
+is for genuine repetition, not a substitute for modeling: when one shared helper
+gains a caller, an extractor should model that one changed relationship, not a
+derived change on every path through the helper.
+
 The Engine's `validate-comparison` operation verifies a comparison against both
 extractions:
 
@@ -114,6 +132,12 @@ extractions:
   context (`missing-context`), and stays within 1,000 IDs per change and
   revision and 250,000 IDs / 16 MiB of ID and rule-name bytes overall
   (`context-limit`).
+- `groups`, when present, has unique IDs (`duplicate-group`), and each group
+  names two or more changes, unique and in UTF-16 order (`invalid-group`), that
+  the comparison lists (`unknown-change`), none `unchanged`
+  (`unchanged-in-group`), all of one collection and one status (`mixed-group`),
+  and none in another group (`group-coverage`). So a comparison has at most half
+  as many groups as changes.
 
 Comparisons across different domain schemas are rejected.
 
@@ -144,6 +168,23 @@ volatile declarations: pairs that varied only within tolerance are recorded as
 `modified` with `varied`, the comparison tallies `variation`, and every change
 receives the core `context`.
 
+The default comparator groups identical changes by a conservative, structural
+rule (`packages/comparators/default/src/groups.rs`); similar isn't enough. An
+entity's change groups with others of the same status, kind, and container whose
+delta is the same: every field that changed (its own fields and each `data`
+field), with the same value before and after; an added or removed entity's delta
+is everything it holds, its label included, and an entity that moved between
+containers never groups. A relationship's change groups with others of the same
+status, kind, and delta that share one end, the same item, while their other
+ends are items of one kind; where a change could join either way, the larger
+group takes it. Provenance (`evidence`, `previousIds`) never tells two changes
+apart, and unchanged changes, renames, splits, and merges never group. A group
+has at least four members; larger groups come first, then by their shared
+change, and the result doesn't depend on the order of the changes. So when 40
+routes gain the same `requireAuth` call, one gains a call to another middleware,
+and two existing calls move to a 1,000 ms timeout from different values, the
+comparison has one group of 40 and three changes of their own, all 43 listed.
+
 ## Comparator files
 
 A custom comparator is a YAML file named `comparator.yaml` (usually in its
@@ -165,6 +206,8 @@ A comparator file layers cleanly on top of the default comparator:
   period.
 - `context` rules add extra items to each change's context.
 - `steps` reorders or inserts steps relative to the default order.
+- `groups` tightens the default groups of identical changes: it can keep changes
+  apart or split a group, never join changes the default rule keeps apart.
 - `metadata` attaches comparison-level values.
 
 Expressions use [CEL](https://github.com/google/cel-spec) with the standard
@@ -233,7 +276,8 @@ exactly. An empty object asserts nothing; use `count` to assert emptiness.
 | `order: [a, b, ...]` | Each entry names changes (a change ID, or an item ID in a change's `before` or `after`), and every step holding the earlier entry's changes comes before every step holding the next one's |
 | `steps: [{kind?, summary?, changes?}]` | The comparison has exactly this many steps, and each matches the fields listed; `changes` (change or item IDs) names exactly the step's changes |
 | `changes: [{item \| id, collection?, status?, correspondence?, summary?, before?, after?, context?}]` | `item` (the changes whose `before` or `after` include it) or `id` selects exactly one change, narrowed by `collection`, and the listed fields match |
-| `count: {changes?, steps?}` | The comparison has that many |
+| `groups: [{summary?, changes?}]` | The comparison has exactly this many groups, in its order, and each matches the fields listed; `changes` (change or item IDs) names exactly the group's changes |
+| `count: {changes?, steps?, groups?}` | The comparison has that many |
 | `metadata: {...}` | The comparison's metadata contains it |
 | `error: text` | The comparator fails, with `text` in its message. Such a case lists no other expectation or snapshot |
 
@@ -276,8 +320,8 @@ cases actually exercised. In coverage mode, the interpreter tracks:
 
 - **functions** — each entry in `functions` whenever its body runs.
 - **expressions** — every other expression (checks, variables, identity passes,
-  classify, steps, metadata) when evaluated; a check's `message` and `path` only
-  execute when the check fails.
+  classify, context, steps, groups, metadata) when evaluated; a check's
+  `message` and `path` only execute when the check fails.
 - **branches** — both outcomes of every decision: a conditional's true and false
   paths (including each `match` case and default, and each `cond` and `collect`
   entry), each operand of `&&` and `||` being true and false, the predicates of
@@ -421,7 +465,12 @@ document because the field is optional, though older CLIs and viewers written
 before context existed will reject it because they validate comparisons as
 closed objects. Viewers rerun the comparator anyway, and older saved comparisons
 without `context` remain valid because presentation derives structural context
-automatically.
+automatically. `groups` is the same: optional, so older saved comparisons
+without it stay valid, and renderers group them by their own rule. Because the
+comparator's output changed with it, a comparison saved by an earlier default
+comparator is another version's, checked against its extractions as saved rather
+than reproduced (its module digest differs), and a rules comparator's digest
+changes with the interpreter's revision.
 
 Two extractions can only be compared when the engine pairs them (`pair`, see
 [One implementation](../contracts.md#one-implementation-native-and-browser)):

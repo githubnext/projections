@@ -1,6 +1,7 @@
 use super::diff::diff;
 use super::matching::{equal, get, mismatch, projected, shown};
 use super::model::{Case, Failure, Location, Outcome, Suite};
+use super::order::Listed;
 use super::{location_in, pretty, snapshot};
 use serde_json::{Value, json};
 
@@ -74,10 +75,12 @@ impl Suite {
         let at = format!("{base}/expect");
         let changes = comparison["changes"].as_array().cloned().unwrap_or_default();
         let steps = comparison["steps"].as_array().cloned().unwrap_or_default();
+        let groups = comparison["groups"].as_array().cloned().unwrap_or_default();
         let mut failures = Vec::new();
         for (key, expected, actual) in [
             ("changes", expect.count_changes, changes.len()),
             ("steps", expect.count_steps, steps.len()),
+            ("groups", expect.count_groups, groups.len()),
         ] {
             if let Some(expected) = expected.filter(|expected| *expected != actual as u64) {
                 failures.push(Failure {
@@ -94,7 +97,10 @@ impl Suite {
             failures.extend(self.order(&format!("{at}/order"), order, &changes, &steps));
         }
         if let Some(expected) = &expect.steps {
-            failures.extend(self.steps(&format!("{at}/steps"), expected, &changes, &steps));
+            failures.extend(self.steps(&format!("{at}/steps"), expected, &changes, &steps, Listed::STEPS));
+        }
+        if let Some(expected) = &expect.groups {
+            failures.extend(self.steps(&format!("{at}/groups"), expected, &changes, &groups, Listed::GROUPS));
         }
         for (index, expectation) in expect.changes.iter().enumerate() {
             failures.extend(self.change(&format!("{at}/changes/{index}"), expectation, &changes));

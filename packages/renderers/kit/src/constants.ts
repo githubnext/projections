@@ -705,6 +705,8 @@ export const massFoldMinimum = 12
 /**
  * The fewest identical changes that group into one card (`identicalChangeGroups`): below it, the cards are as quick to
  * read one by one as one card is to open, and a group of two or three would hide which items changed behind a click.
+ * The default comparator's `groups::MINIMUM` (`packages/comparators/default/src/groups.rs`), which makes a comparison's
+ * own groups, is the same number; keep them equal.
  */
 export const identicalGroupMinimum = 4
 

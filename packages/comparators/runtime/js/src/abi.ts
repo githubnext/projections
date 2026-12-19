@@ -170,7 +170,7 @@ export const checkFields = (object: Record<string, unknown>, allowed: readonly s
   return unknown === undefined ? undefined : `${what} has unknown field \`${unknown}\``
 }
 
-const comparisonFields = ['protocolVersion', 'changes', 'steps', 'order', 'reverseSteps', 'variation', 'metadata'] as const
+const comparisonFields = ['protocolVersion', 'changes', 'steps', 'order', 'reverseSteps', 'variation', 'groups', 'metadata'] as const
 
 /** Decodes UTF-8 JSON output that must be an object. */
 export function decodeObject(bytes: Uint8Array): Record<string, unknown> {
@@ -211,6 +211,7 @@ export function decodeOutput(bytes: Uint8Array): unknown {
     ['reverseSteps', false, true],
     ['order', false, false],
     ['variation', false, false],
+    ['groups', false, true],
     ['metadata', false, false],
   ] as const) {
     const member = value[field]

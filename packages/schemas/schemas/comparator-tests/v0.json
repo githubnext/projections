@@ -108,6 +108,22 @@
             }
           }
         },
+        "groups": {
+          "description": "Every group of identical changes, in the comparison's order; each lists only what it checks.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "summary": {"description": "Exact text; `null` expects none.", "type": ["string", "null"]},
+              "changes": {
+                "description": "Changes or items naming exactly the group's changes.",
+                "type": "array",
+                "items": {"$ref": "#/$defs/id"}
+              }
+            }
+          }
+        },
         "changes": {
           "description": "Each selects exactly one change, by `item` or `id`, and checks the fields it lists.",
           "type": "array",
@@ -158,7 +174,11 @@
         "count": {
           "type": "object",
           "additionalProperties": false,
-          "properties": {"changes": {"type": "integer", "minimum": 0}, "steps": {"type": "integer", "minimum": 0}}
+          "properties": {
+            "changes": {"type": "integer", "minimum": 0},
+            "steps": {"type": "integer", "minimum": 0},
+            "groups": {"type": "integer", "minimum": 0}
+          }
         },
         "metadata": {
           "description": "A subset of the comparison metadata: objects match on the keys they list, arrays and scalars exactly.",

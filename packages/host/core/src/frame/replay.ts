@@ -29,14 +29,18 @@ export interface FrameState {
 
 /**
  * The `init` a renderer is sent: the comparison's change `context` only to a renderer that declares the `context`
- * capability, as a renderer that checks comparisons against an older schema rejects it.
+ * capability, and its `groups` only to one that declares `groups`, as a renderer that checks comparisons against an
+ * older schema rejects either.
  */
 export function initMessage(init: InitPayload, capabilities: RendererCapabilities | undefined, generation: number): HostMessage {
-  if (init.mode !== 'comparison' || capabilities?.context || !init.comparison.changes.some(change => change.context)) {
-    return {type: 'init', generation, paintSize: true, ...init}
-  }
-  const changes = init.comparison.changes.map(({context: _context, ...change}) => change)
-  return {type: 'init', generation, paintSize: true, ...init, comparison: {...init.comparison, changes}}
+  if (init.mode !== 'comparison') return {type: 'init', generation, paintSize: true, ...init}
+  const withoutContext = !capabilities?.context && init.comparison.changes.some(change => change.context)
+  const withoutGroups = !capabilities?.groups && init.comparison.groups !== undefined
+  if (!withoutContext && !withoutGroups) return {type: 'init', generation, paintSize: true, ...init}
+  const {groups: _groups, ...comparison} = init.comparison
+  const changes = withoutContext ? comparison.changes.map(({context: _context, ...change}) => change) : comparison.changes
+  const groups = !withoutGroups && init.comparison.groups ? {groups: init.comparison.groups} : {}
+  return {type: 'init', generation, paintSize: true, ...init, comparison: {...comparison, changes, ...groups}}
 }
 
 /**

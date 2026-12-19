@@ -38,6 +38,16 @@ test('check failures are flattened with their titles; samples round trip', () =>
   assert.deepEqual(samples(2, {roundTrip: true}), [0, 0.5, 1, 0.5, 0])
 })
 
+/** Resolves after `ms` milliseconds. */
+const delay = ms =>
+  new Promise(resolve => {
+    setTimeout(resolve, ms)
+  })
+/** A promise that never settles: a call the renderer never answers. */
+const never = new Promise(() => {
+  // Never resolved.
+})
+
 /** A stage that records how it is driven, for a renderer declaring `modes`, drawing `drawn` entities in diff mode. */
 function fakeDriver(
   modes,
@@ -2149,6 +2159,7 @@ test('ring probes measure each state and settle once after clearing the final se
     calls.push(['hover', id])
   }
   driver.select = id => calls.push(['select', id])
+  driver.sleep = delay
   driver.measure = async (call, args) => {
     if (call === 'hovered') return [hovered]
     if (['ringNeutral', 'rings', 'ringFocus', 'settle'].includes(call)) calls.push([call, args])
@@ -2165,7 +2176,8 @@ test('ring probes measure each state and settle once after clearing the final se
     ['ringFocus', 'a'],
     ['ringNeutral', 'a'],
     ['select', 'a'],
-    ['rings', {id: 'a', state: 'selected'}],
+    // The selection has arrived and been drawn (`hostSelected`), so the probe needn't settle for it again.
+    ['rings', {id: 'a', state: 'selected', arrived: true}],
     ['select', null],
     ['settle', undefined],
   ])
@@ -2326,4 +2338,43 @@ test('link-shape advises on links that are not straight runs joined by standard 
   assert.match(bent.details.join('\n'), /turns at a radius of 8px: turn at 20px/u)
   const [none] = await runChecks(routesDriver({count: 0, crossing: []}), subject, {checks: ['link-shape']})
   assert.equal(none.status, 'skip')
+})
+
+/** The rings check on `drawn` items, recording its selections and when the host's selection is waited for and measured. */
+async function ringsCalls(hostSelected, selectedRing = () => []) {
+  const {driver} = fakeDriver(['diff'], {drawn: ['a', 'b']})
+  const calls = []
+  const measure = driver.measure
+  driver.select = id => calls.push(`select ${id}`)
+  driver.sleep = delay
+  driver.measure = (call, args) => {
+    if (call === 'hostSelected') return hostSelected(args, calls)
+    if (call === 'rings' && args.state === 'selected') {
+      calls.push(`rings ${args.id}`)
+      return Promise.resolve(selectedRing(args.id))
+    }
+    return measure.call(driver, call, args)
+  }
+  const [result] = await runChecks(driver, subject, {checks: ['rings']})
+  return {result, calls: calls.filter(call => call !== 'select null')}
+}
+
+test('rings measures a selection only once the host has sent it and the renderer has drawn it', async () => {
+  // The selection reaches the renderer on its own channel, after the probe's frames when the machine is busy: measured
+  // before it arrives, the item shows no ring yet, or the SDK's pulse (a drop shadow) only starts once it is measured.
+  const {calls} = await ringsCalls(async (id, recorded) => {
+    await delay(5)
+    recorded.push(`drawn ${id}`)
+  })
+  assert.deepEqual(calls.slice(0, 6), ['select a', 'drawn a', 'rings a', 'select b', 'drawn b', 'rings b'])
+})
+
+test('rings measures a selection the renderer never draws once it has waited long enough, and fails it', async () => {
+  // A renderer that says what it shows selected but never draws the host's selection: the wait gives up, and the
+  // missing ring is the check's to report, not a probe call left unanswered.
+  const missing = id => [`"${id}" shows no selected ring`]
+  const {result, calls} = await ringsCalls(() => never, missing)
+  assert.deepEqual(calls.slice(0, 4), ['select a', 'rings a', 'select b', 'rings b'])
+  assert.equal(result.status, 'fail')
+  assert.deepEqual(result.details.slice(0, 2), ['Selection: "a" shows no selected ring.', 'Selection: "b" shows no selected ring.'])
 })

@@ -11,7 +11,7 @@ use std::collections::HashMap;
 
 impl Comparator {
     /// Classifies the matched changes, gives them context, then makes the
-    /// steps and metadata and assembles the comparison.
+    /// steps, the groups and the metadata and assembles the comparison.
     pub(super) fn finish(
         &self,
         scope: &Context,
@@ -46,6 +46,7 @@ impl Comparator {
         let listed: Vec<projections_engine::Change> = changes.iter().map(Change::to_change).collect();
         let json_changes: Vec<Value> = listed.iter().map(projections_engine::Change::to_json).collect();
         let steps = self.steps(&staged, changes, &annotations_by_id, baseline.steps, &baseline.items)?;
+        let groups = self.groups(&staged, typed, sides, changes, &listed, &annotations_by_id)?;
         let metadata = self.metadata(&staged, baseline.metadata)?;
         let variation = projections_engine::volatility::variation(&listed);
         let mut comparison = json!({
@@ -53,6 +54,7 @@ impl Comparator {
             "changes": json_changes,
             "steps": steps,
             "order": {"reverse": "mirror"},
+            "groups": groups.iter().map(projections_engine::Group::to_json).collect::<Vec<_>>(),
         });
         if let Some(counts) = variation {
             comparison["variation"] = json!({"within": counts.within, "beyond": counts.beyond});

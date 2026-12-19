@@ -193,14 +193,7 @@ fn create_argv(
             within("/definition"),
         ]);
     }
-    let mut container_environment = environment.clone();
-    container_environment.insert("HOME".into(), "/tmp".into());
-    container_environment.insert("TMPDIR".into(), "/tmp".into());
-    for key in ["PATH", "SystemRoot"] {
-        if !selected.iter().any(|name| name == key) {
-            container_environment.remove(key);
-        }
-    }
+    let mut container_environment = container_environment(environment, selected);
     // The `projections` Python module, read-only, first on the container's PYTHONPATH.
     if let Some(directory) = python.and_then(Path::to_str).filter(|directory| !directory.contains(',')) {
         create.extend([
@@ -224,6 +217,21 @@ fn create_argv(
     create.push(image.into());
     create.extend(argv);
     Ok(create)
+}
+
+/// The environment the container's process gets from the extractor's `environment`: its own home and temporary
+/// directory, and none of the host's `PATH` or Windows' machine variables, which would make a Linux container's tools
+/// look for Windows programs, unless the definition grants them (`selected`).
+fn container_environment(environment: &BTreeMap<String, String>, selected: &[String]) -> BTreeMap<String, String> {
+    let mut container = environment.clone();
+    container.insert("HOME".into(), "/tmp".into());
+    container.insert("TMPDIR".into(), "/tmp".into());
+    for key in ["PATH", "SystemRoot"].into_iter().chain(super::WINDOWS_MACHINE) {
+        if !selected.iter().any(|name| name == key) {
+            container.remove(key);
+        }
+    }
+    container
 }
 
 /// Removes the container; a container that is already gone is fine.
@@ -259,4 +267,28 @@ fn remove(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::container_environment;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn a_container_gets_none_of_the_hosts_machine_variables_unless_granted() {
+        let host = BTreeMap::from(
+            [
+                ("PATH", r"C:\Windows"),
+                ("OS", "Windows_NT"),
+                ("ComSpec", r"C:\Windows\cmd.exe"),
+                ("LANG", "C.UTF-8"),
+            ]
+            .map(|(name, value)| (name.to_owned(), value.to_owned())),
+        );
+        let container = container_environment(&host, &["ComSpec".to_owned()]);
+        assert!(!container.contains_key("PATH") && !container.contains_key("OS"), "{container:?}");
+        assert_eq!(container["ComSpec"], r"C:\Windows\cmd.exe");
+        assert_eq!(container["LANG"], "C.UTF-8");
+        assert_eq!(container["HOME"], "/tmp");
+    }
 }

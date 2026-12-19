@@ -147,26 +147,52 @@ fn stop(pid: u32) -> Result<()> {
     drain_group(pid).or_else(|error| if exited(pid) { Ok(()) } else { Err(error) })
 }
 
-/// Whether every process in the group `pid` has exited and only awaits reaping: never when one can't be read.
+/// Whether every process in the group `pid` has exited and only awaits reaping, each of its threads too: never when one
+/// can't be read.
 #[cfg(target_os = "linux")]
 fn exited(pid: u32) -> bool {
     let Ok(entries) = fs::read_dir("/proc") else { return false };
     let group = pid.to_string();
-    entries.flatten().all(|entry| {
+    for entry in entries {
+        let Ok(entry) = entry else { return false };
         if entry.file_name().to_str().is_none_or(|name| name.parse::<u32>().is_err()) {
-            return true;
+            continue;
         }
-        let stat = match fs::read_to_string(entry.path().join("stat")) {
-            Ok(stat) => stat,
-            // Reaped since the listing.
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return true,
+        match stat(&entry.path()) {
+            Ok(Some((_, member))) if member == group => {
+                let Ok(tasks) = fs::read_dir(entry.path().join("task")) else {
+                    return false;
+                };
+                let ended = |task: std::io::Result<fs::DirEntry>| {
+                    task.is_ok_and(|task| matches!(stat(&task.path()), Ok(Some((state, _))) if state == "Z" || state == "X"))
+                };
+                if !tasks.into_iter().all(ended) {
+                    return false;
+                }
+            }
+            Ok(_) => {}
             Err(_) => return false,
-        };
-        // After the command: the state, the parent and the group.
-        let Some(end) = stat.rfind(')') else { return false };
-        let fields: Vec<&str> = stat[end + 1..].split_whitespace().collect();
-        fields.get(2) != Some(&group.as_str()) || fields.first() == Some(&"Z")
-    })
+        }
+    }
+    true
+}
+
+/// The state and group of the process or thread at `directory` in `/proc`, or `None` once it's reaped.
+#[cfg(target_os = "linux")]
+fn stat(directory: &Path) -> std::io::Result<Option<(String, String)>> {
+    let stat = match fs::read_to_string(directory.join("stat")) {
+        Ok(stat) => stat,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    // After the command: the state, the parent and the group.
+    let fields: Vec<&str> = stat[stat.rfind(')').map_or(stat.len(), |end| end + 1)..]
+        .split_whitespace()
+        .collect();
+    match (fields.first(), fields.get(2)) {
+        (Some(state), Some(group)) => Ok(Some(((*state).to_owned(), (*group).to_owned()))),
+        _ => Err(std::io::Error::other("unreadable stat")),
+    }
 }
 
 #[cfg(all(unix, not(target_os = "linux")))]

@@ -1603,7 +1603,7 @@ fn a_verified_scope_keys_the_cache_so_edits_outside_it_are_hits() {
 }
 
 /// A scope's globs name what they match in each revision: the extractor's request names those paths, a matching file
-/// added later included, and `check` verifies the scope as declared.
+/// added later included, and its globs as declared, and `check` verifies the scope as declared.
 #[test]
 fn a_scope_with_globs_names_what_each_revision_matches() {
     let root = tempfile::tempdir().unwrap();
@@ -1621,7 +1621,7 @@ fn a_scope_with_globs_names_what_each_revision_matches() {
     fs::create_dir_all(root.path().join(".projections")).unwrap();
     let script = "const fs = require('fs'), path = require('path'); const request = JSON.parse(fs.readFileSync(0, 'utf8'));
          const read = request.repository.scope.filter(file => fs.existsSync(path.join(request.repository.root, file)));
-         process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', entities: [{id: 'scope', kind: 'scope', label: read.join(',')}], relationships: []}))";
+         process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', entities: [{id: 'scope', kind: 'scope', label: read.join(',') + ' | ' + request.repository.declaredScope}], relationships: []}))";
     let node = std::env::var("PROJECTIONS_TEST_NODE").unwrap_or_else(|_| "node".into());
     fs::write(
         root.path().join(".projections/globbed.json"),
@@ -1637,15 +1637,21 @@ fn a_scope_with_globs_names_what_each_revision_matches() {
             .with_cache_base(tempfile::tempdir().unwrap().path())
     };
     let label = |revision: &str| runner().show("globbed", revision, None).unwrap()["extraction"]["entities"][0]["label"].clone();
-    assert_eq!(label(&first), "adapters/a/package.json,adapters/b/package.json");
+    assert_eq!(
+        label(&first),
+        "adapters/a/package.json,adapters/b/package.json | adapters/*/package.json"
+    );
     fs::create_dir_all(root.path().join("adapters/c")).unwrap();
     fs::write(root.path().join("adapters/c/package.json"), "{}").unwrap();
     let second = commit(root.path());
     assert_eq!(
         label(&second),
-        "adapters/a/package.json,adapters/b/package.json,adapters/c/package.json"
+        "adapters/a/package.json,adapters/b/package.json,adapters/c/package.json | adapters/*/package.json"
     );
-    assert_eq!(label(&first), "adapters/a/package.json,adapters/b/package.json");
+    assert_eq!(
+        label(&first),
+        "adapters/a/package.json,adapters/b/package.json | adapters/*/package.json"
+    );
     let (scope, variation) = runner().verify_scope("globbed").unwrap().unwrap();
     assert_eq!(scope, ["adapters/*/package.json"]);
     assert!(variation.identical());

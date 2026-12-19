@@ -85,6 +85,8 @@ function View({scoped, reducedMotion, pending}: Drawn) {
       {ref: page},
       h('div', {style: {height: scoped ? 0 : 200}}),
       h('div', {id: 'block', style: {height: 40, width: 100}}, 'Block'),
+      // Drawn at half size by its own transform: its glide's offset is the screen's, not halved.
+      h('div', {id: 'scaled', style: {height: 40, width: 100, transform: 'scale(0.5)', transformOrigin: '0 0'}}, 'Scaled'),
       h(Own, {scoped}),
       h(Part, {pending: pending.a}),
       h(Part, {pending: pending.b}),

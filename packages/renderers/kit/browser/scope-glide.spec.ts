@@ -106,3 +106,11 @@ test('a scope that arrives before the page is first painted lands at once', asyn
   })
   expect(await playing(page, 'block'), 'lands at once').toBe(0)
 })
+
+test('a block drawn at its own scale starts its glide where it was, not part of the way', async ({page}) => {
+  const top = () => page.evaluate(() => document.getElementById('scaled')?.getBoundingClientRect().top ?? Number.NaN)
+  const was = await top()
+  await switchToChanges(page)
+  await page.evaluate(() => globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}}))
+  expect(Math.abs((await top()) - was), 'drawn where it was as the glide starts').toBeLessThan(2)
+})

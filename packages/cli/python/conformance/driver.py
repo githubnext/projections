@@ -136,7 +136,8 @@ def _wrapped(case):
         if "stage" in wrap:
             raise AssertionError("the Python SDK has no pipeline")
         words = wrap.get("cause") or wrap.get("repeat") or wrap.get("embed") or wrap.get("quote")
-        quoted = str(getattr(error, "stderr", ""))[:_QUOTED_CHARS]
+        # What the first tool wrote, wherever its error now is.
+        quoted = str(getattr(errors[0], "stderr", ""))[:_QUOTED_CHARS]
         kinds = {"cause": words, "repeat": f"{words}: {error}", "embed": f"{words} ({error})", "quote": f"{words}: {quoted}"}
         message = kinds[next(iter(wrap))]
         raised = RuntimeError(message)

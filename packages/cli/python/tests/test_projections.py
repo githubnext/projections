@@ -350,13 +350,24 @@ class FailureTest(unittest.TestCase):
             read = RuntimeError("Cannot read the schema")
             read.__cause__ = OSError("the file is empty")
             self.assertEqual(projections._report._failure_summary(read), "Cannot read the schema: the file is empty")
-            held = RuntimeError("Cannot fetch: Authorization: Bearer s3cr3t")
-            held.__cause__ = subprocess.CalledProcessError(3, ["curl"])
-            self.assertEqual(projections._report._failure_summary(held), "A command exited with exit code 3")
+            held = RuntimeError("Cannot fetch the packages")
+            held.__cause__ = subprocess.CalledProcessError(3, ["curl", "--token=s3cr3t"])
+            self.assertEqual(projections._report._failure_summary(held), "Cannot fetch the packages: A command exited with exit code 3")
             with self.assertRaises(ValueError):
                 projections.set_summaries("everything")
         finally:
             projections.set_summaries("sdk")
+
+    def test_a_metaclass_never_names_an_exception(self):
+        class Named(type):
+            @property
+            def __name__(cls):
+                return "s3cr3t_from_environment"
+
+        class ActualFailure(Exception, metaclass=Named):
+            pass
+
+        self.assertEqual(projections._report._failure_summary(ActualFailure()), "The extractor failed with ActualFailure")
 
     def test_an_exception_says_its_class_never_its_message(self):
         summary = projections._report._failure_summary(RuntimeError("ééé " * 300000))

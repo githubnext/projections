@@ -147,7 +147,8 @@ def _type_of(error):
     """The class `error` is (`RuntimeError`), as a failure's summary may say it: a name, never text; `None` when its
     class has none, asked of its type, never its own `__class__`."""
     try:
-        name = type(error).__name__
+        # `type`'s own descriptor, never a metaclass's `__name__`, which could say anything.
+        name = type.__dict__["__name__"].__get__(type(error), type)
         return name if type(name) is str and name.isidentifier() and len(name) <= _MAX_TYPE_CHARS else None
     except BaseException:  # noqa: BLE001 - a class whose name can't be read leaves it unsaid
         return None
@@ -168,7 +169,10 @@ def _failure_summary(error):
         visited.add(id(at))
         said = _tool_failure(at)
         if said:
-            return _bounded(said)
+            if _SUMMARIES[0] != "messages":
+                return _bounded(said)
+            # With messages shared, a failed subprocess follows the words around it, its own message never.
+            return _bounded(": ".join([*_own_words(messages, _message_of(at)), said]))
         message = _message_of(at)
         if message and message not in messages:
             messages.append(message)
@@ -177,17 +181,19 @@ def _failure_summary(error):
         except BaseException:  # noqa: BLE001 - a chain that can't be read ends here
             break
     if _SUMMARIES[0] == "messages":
-        return _bounded(": ".join(_own_words(messages))) if messages else _say("extractor_failed")
+        own = _own_words(messages)
+        return _bounded(": ".join(own)) if own else _say("extractor_failed")
     kind = _type_of(error)
     failed = _say("extractor_failed")
     return f"{failed} with {kind}" if kind else failed
 
 
-def _own_words(messages):
-    """`messages`, outermost first, each without the next's when it repeats it after `: `: the chain says it next."""
+def _own_words(messages, last=""):
+    """`messages`, outermost first, each without the next's when it repeats it after `: ` (the chain says it next), the
+    last without `last`'s; those left with nothing are left out. `last` itself never is one of them."""
     own = []
     for index, message in enumerate(messages):
-        said = messages[index + 1] if index + 1 < len(messages) else ""
+        said = messages[index + 1] if index + 1 < len(messages) else last
         if said and message.endswith(f": {said}"):
             message = message[: -len(f": {said}")].rstrip()
         if message:

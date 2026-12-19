@@ -46,10 +46,14 @@ impl Renderer {
     }
 }
 
+/// A renderer step: its renderer, the definition's new contents, and its package's `renderer.json` (its path and
+/// contents).
+pub type Step = (Renderer, String, (String, String));
+
 /// The renderer step for the definition `path` (repository-relative, at its final path) with `text`: its renderer, and
 /// the new contents of its definition and of its package's `renderer.json`; `None` when its renderer isn't a committed
 /// bundle in a package's `dist`, or its package already has a `renderer.json`.
-pub fn plan(root: &Path, path: &str, text: &str) -> Result<Option<(Renderer, String, (String, String))>> {
+pub fn plan(root: &Path, path: &str, text: &str) -> Result<Option<Step>> {
     let Ok(definition) = crate::artifact::parse(text) else {
         return Ok(None);
     };

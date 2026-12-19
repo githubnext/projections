@@ -85,7 +85,7 @@ impl Reader<'_> {
                     if !identifier(name) {
                         self.error(&path, "Expected an identifier");
                     } else if crate::library::function(name).is_some()
-                        || crate::check::known(name)
+                        || crate::check::reserved(name)
                         || macros::MACROS.contains(&name.as_str())
                     {
                         self.error(&path, &format!("`{name}` is a CEL or library function, or a macro"));

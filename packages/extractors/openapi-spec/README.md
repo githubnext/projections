@@ -34,10 +34,10 @@ signature that reads like a declaration in code.
   (`x-permission`) or a prefix ending in `*` (`x-acme-*`); none by default.
 
 The built-in is composable: it is the default composition of the public
-[`openapi`](../openapi/README.md) library's passes, and this crate only
+[`openapi`](../openapi/README.md) library's stages, and this crate only
 describes it. A convention of your own, such as leaving out the operations your
-document marks `x-internal`, is a pass a small custom extractor adds on top; see
-[Extending](#extending).
+document marks `x-internal`, is a stage a small custom extractor adds on top;
+see [Extending](#extending).
 
 ## How the document is read
 
@@ -197,19 +197,19 @@ doesn't classify their changes.
 
 `inputs.extensions` keeps an `x-` extension as it is written. A convention says
 more: an operation marked `x-internal: true` isn't part of the published API, or
-an `x-audience` should read as who may use a declaration. Write it as a pass of
+an `x-audience` should read as who may use a declaration. Write it as a stage of
 your own on top of the built-in. The extension is a custom extractor: a small
 Rust program that runs the library's `main` with the default composition and
-your pass. Each declaration keeps the object of the document it was read from,
-so the pass reads the convention there, then removes the declaration (with its
+your stage. Each declaration keeps the object of the document it was read from,
+so the stage reads the convention there, then removes the declaration (with its
 members) or adds an attribute. It writes every other declaration as the built-in
 does, under the same IDs:
 
 ```rust
-use projections_extractor_openapi::{PASS_SECURITY, Pass, defaults};
+use projections_extractor_openapi::{STAGE_SECURITY, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
-    let internal = Pass::new("internal", |api| {
+    let internal = Stage::new("internal", |api| {
         let hidden: Vec<String> = api
             .declarations
             .iter()
@@ -221,7 +221,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_openapi::main(|options| defaults(&options.extensions).after(PASS_SECURITY, [internal]))
+    projections_extractor_openapi::main(|options| defaults(&options.extensions).after(STAGE_SECURITY, [internal]))
 }
 ```
 
@@ -238,7 +238,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`openapi` README](../openapi/README.md) describes the core (`Document`, the
-`Api` passes share, `Declaration`), the passes, and the complete example its
+`Api` stages share, `Declaration`), the stages, and the complete example its
 extension conformance test runs.
 
 ## Tests

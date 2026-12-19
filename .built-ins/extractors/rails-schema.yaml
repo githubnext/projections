@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/rails-schema:
     library: [packages/extractors/active-record]
     entry: [packages/extractors/rails-schema/src/lib.rs]

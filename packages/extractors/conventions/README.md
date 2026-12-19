@@ -6,8 +6,9 @@ description: "The one inputs.conventions shape built-in extractors read: shared 
 
 `projections-extractor-conventions` reads a built-in extractor's
 `inputs.conventions` ([Conventions](../../../docs/contracts/conventions.md)): a
-team's conventions as data (tier 1) or CEL hooks (tier 2), with no code and no
-`--trust`. Each built-in that adopts conventions reads them with it, so a
+team's conventions as data or, where a built-in offers them, CEL hooks, with no
+code and no `--trust`. Hooks are those built-ins' own options, not a tier of
+Projections. Each built-in that adopts conventions reads them with it, so a
 section means the same in every built-in:
 
 - `fields`: data a built-in draws on its items, from a documentation `tag` or a
@@ -29,8 +30,8 @@ feature.
 `prisma-schema` reads `fields`, through the `prisma` library's `conventions`
 module, and `go-orm-schema` reads `naming.tables`, through the `go-orm`
 library's. Built-ins adopt conventions one at a time, each in its own library:
-each convention builds a pass the library exports, and the library's conformance
-test holds a convention to the hand-written pass it stands for.
+each convention builds a stage the library exports, and the library's
+conformance test holds a convention to the hand-written stage it stands for.
 
 ## Tests
 

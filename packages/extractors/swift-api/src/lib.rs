@@ -4,30 +4,30 @@
 //! writes one symbol graph per module, or imports graphs generated elsewhere (by `swift build -emit-symbol-graph`,
 //! `xcodebuild` or `swift-symbolgraph-extract`).
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_GRAPHS`] reads or dumps the
-//! symbol graphs and chooses the modules, and [`PASS_DECLARATIONS`] converts their public symbols into `api/v0`
-//! declarations. A team's conventions are passes of its own: one before [`PASS_DECLARATIONS`] can leave symbols out of
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_GRAPHS`] reads or dumps the
+//! symbol graphs and chooses the modules, and [`STAGE_DECLARATIONS`] converts their public symbols into `api/v0`
+//! declarations. A team's conventions are stages of its own: one before [`STAGE_DECLARATIONS`] can leave symbols out of
 //! the API (its underscored or `@_spi` declarations, say) or mark them; one after it can annotate the declarations.
 //! [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_swift_api::{PASS_DECLARATIONS, Pass, declared_name, defaults, retain_symbols};
+//! use projections_extractor_swift_api::{STAGE_DECLARATIONS, Stage, declared_name, defaults, retain_symbols};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // Declarations whose names start with an underscore are the package's own, though public.
-//!     let underscored = Pass::new("underscored", |database| {
+//!     let underscored = Stage::new("underscored", |database| {
 //!         retain_symbols(&mut database.graphs, |symbol| !declared_name(symbol).starts_with('_'));
 //!         Ok(())
 //!     });
-//!     projections_extractor_swift_api::main(defaults().before(PASS_DECLARATIONS, [underscored]))
+//!     projections_extractor_swift_api::main(defaults().before(STAGE_DECLARATIONS, [underscored]))
 //! }
 //! ```
 
 mod model;
-mod passes;
+mod pipeline;
 
 pub use model::{Sources, api};
-pub use passes::{Databases, PASS_DECLARATIONS, PASS_GRAPHS, Pass, Passes, defaults};
+pub use pipeline::{Databases, Pipeline, STAGE_DECLARATIONS, STAGE_GRAPHS, Stage, defaults};
 
 use anyhow::{Context as _, Result, anyhow, bail};
 use projections_extractor_sdk::{Context, Failure, Scratch, canonical, execute, input, parse_json, path, read_file, run, slashed, strings};
@@ -45,18 +45,18 @@ pub const EXTRACTOR: &str = "swift-public-api";
 /// The largest symbol graph read.
 const MAX_GRAPH_BYTES: usize = 32 * 1024 * 1024;
 
-/// What passes share: the revision they read, its symbol graphs, the modules to read and where their sources are, and
+/// What stages share: the revision they read, its symbol graphs, the modules to read and where their sources are, and
 /// the entities, relationships and metadata they draw.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The symbol graphs, one per module (and per extended module), by [`PASS_GRAPHS`].
+    /// The symbol graphs, one per module (and per extended module), by [`STAGE_GRAPHS`].
     pub graphs: Vec<Value>,
-    /// The modules whose declarations are the API, by [`PASS_GRAPHS`].
+    /// The modules whose declarations are the API, by [`STAGE_GRAPHS`].
     pub modules: BTreeSet<String>,
-    /// Where the package's source files are, for evidence, by [`PASS_GRAPHS`].
+    /// Where the package's source files are, for evidence, by [`STAGE_GRAPHS`].
     pub sources: Sources,
-    /// The extraction's entities and relationships, by [`PASS_DECLARATIONS`].
+    /// The extraction's entities and relationships, by [`STAGE_DECLARATIONS`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
     /// More metadata of the extraction, beside its ecosystem.
@@ -64,7 +64,7 @@ pub struct Database<'c> {
 }
 
 impl<'c> Database<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Database {
             cx,
@@ -77,7 +77,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The graphs pass: the symbol graphs `inputs.symbolGraphPath` holds, or those `swift package dump-symbol-graph`
+    /// The graphs stage: the symbol graphs `inputs.symbolGraphPath` holds, or those `swift package dump-symbol-graph`
     /// writes for the package (with trust), and the modules to read: `inputs.modules`, else the imported graphs'
     /// modules or the package's library products' targets. A revision without the package or the graphs has none.
     pub fn read_graphs(&mut self) -> Result<()> {
@@ -126,7 +126,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The declarations pass: each module's public symbols as declarations, with their contract facts.
+    /// The declarations stage: each module's public symbols as declarations, with their contract facts.
     pub fn declare(&mut self) -> Result<()> {
         let extraction = api(&self.graphs, &self.modules, &self.sources)?;
         for (key, items) in [("entities", &mut self.entities), ("relationships", &mut self.relationships)] {
@@ -153,8 +153,8 @@ fn usr(value: &Value) -> Option<&str> {
 
 /// Leaves out of `graphs` the symbols `keep` rejects, in any graph, and what can't be part of the API without them:
 /// their members, extensions and requirements, and the default implementations of a rejected requirement (which would
-/// otherwise stand in its place). Every relationship from or to one left out is dropped, in every graph. A pass before
-/// [`PASS_DECLARATIONS`] leaves symbols out of the API with it.
+/// otherwise stand in its place). Every relationship from or to one left out is dropped, in every graph. A stage before
+/// [`STAGE_DECLARATIONS`] leaves symbols out of the API with it.
 pub fn retain_symbols(graphs: &mut [Value], mut keep: impl FnMut(&Value) -> bool) {
     let mut removed: BTreeSet<String> = graphs
         .iter()
@@ -200,12 +200,12 @@ pub fn declared_name(symbol: &Value) -> &str {
         .unwrap_or_default()
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut database = Database::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut database)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut database)?;
     }
     let mut metadata = database.metadata;
     metadata.insert("ecosystem".into(), json!("swift"));
@@ -217,10 +217,10 @@ pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
     ))
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }
 
 /// Runs `swift package dump-symbol-graph` for the package in `directory` and

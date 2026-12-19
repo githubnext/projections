@@ -1,7 +1,7 @@
 //! Prisma schema: the tables, columns, keys, indexes, relations and enums a Prisma schema declares, parsed without
 //! Node, Prisma or a database.
 //!
-//! The built-in is composable (see docs/design/decomposable-built-ins.md): everything it extracts is the public
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public
 //! `projections-extractor-prisma` library, and its extraction is that library's default composition,
 //! `extract(cx, defaults())`, as a custom extractor that composes its own conventions on top runs it. This crate only
 //! describes it.
@@ -50,7 +50,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     named_or(inputs, &["schema", "schemas", "snapshot"], under(".", &["**/*.prisma"]))
 }
 
-/// The default composition of the `prisma` library's passes.
+/// The default pipeline of the `prisma` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

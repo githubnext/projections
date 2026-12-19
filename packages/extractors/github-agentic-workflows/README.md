@@ -165,18 +165,18 @@ GH_AW_CHECKOUT=/tmp/gh-aw cargo test -p projections-extractor-github-agentic-wor
 
 A convention of your own, such as showing the team that owns each workflow or
 flagging a workflow whose network reaches beyond your organization's allowlist,
-is a pass over the workflows the built-in reads. The extension is a custom
+is a stage over the workflows the built-in reads. The extension is a custom
 extractor: a small Rust program that runs the
 [`agentic-workflows`](../agentic-workflows/README.md) library's `main` with the
-default composition and your pass. It draws every workflow and group the
-built-in draws, under the same IDs, with what your pass adds:
+default composition and your stage. It draws every workflow and group the
+built-in draws, under the same IDs, with what your stage adds:
 
 ```rust
-use projections_extractor_agentic_workflows::{PASS_CAPABILITIES, Pass, defaults};
+use projections_extractor_agentic_workflows::{STAGE_CAPABILITIES, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
     // Each workflow shows the team that owns it, which it names in gh-aw's free-form `metadata.owner`.
-    let owners = Pass::new("owners", |workflows| {
+    let owners = Stage::new("owners", |workflows| {
         for workflow in &mut workflows.workflows {
             if let Some(owner) = workflow.front.get("metadata").and_then(|metadata| metadata.get("owner")) {
                 workflow.data.insert("owner".into(), owner.clone());
@@ -184,7 +184,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_agentic_workflows::main(defaults().after(PASS_CAPABILITIES, [owners]))
+    projections_extractor_agentic_workflows::main(defaults().after(STAGE_CAPABILITIES, [owners]))
 }
 ```
 
@@ -200,7 +200,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`agentic-workflows` README](../agentic-workflows/README.md) describes the
-workflow model, the passes and the complete example its extension conformance
+workflow model, the stages and the complete example its extension conformance
 test runs.
 
 ## Fixtures

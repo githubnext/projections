@@ -11,11 +11,11 @@ pub const SCHEMA: &str = "graph/v0";
 pub const SOURCE: &str = "cargo metadata";
 
 /// Imports the metadata `inputs.metadataPath` names, or runs `cargo metadata` for the revision.
-pub const PASS_METADATA: &str = "metadata";
+pub const STAGE_METADATA: &str = "cargo-dependencies/metadata";
 /// Reads the metadata's packages with their stable IDs, what each depends on, and the workspace's members.
-pub const PASS_PACKAGES: &str = "packages";
+pub const STAGE_PACKAGES: &str = "cargo-dependencies/packages";
 /// Draws each package and its dependencies.
-pub const PASS_GRAPH: &str = "graph";
+pub const STAGE_GRAPH: &str = "cargo-dependencies/graph";
 
 /// The ID prefix of everything the built-in draws: a package is `cargo:<name>:<source>@<line>` (or `@<version>` when
 /// two resolved versions share a line), and a local one `cargo:<name>:local` (or `@<directory>` when several share a

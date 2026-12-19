@@ -1,6 +1,12 @@
 // Story fixtures: the renderer packages' authored scenarios (scenarios.json), as saved extractions and view subjects.
 import scenarios from 'virtual:projections-scenarios'
-import type {Definition, Extraction, ExtractionDocument, PresentationSettings} from '@githubnext/projections-schemas'
+import {
+  customRendererPath,
+  type Definition,
+  type Extraction,
+  type ExtractionDocument,
+  type PresentationSettings,
+} from '@githubnext/projections-schemas'
 import {
   computeComparison,
   resolveRenderer,
@@ -122,7 +128,11 @@ export async function prepareFixture(item: Fixture, {engine, renderers}: Runtime
   return {
     subject,
     presentation: item.presentation,
-    projection: {id: item.id, title: item.title, renderer: typeof item.renderer === 'string' ? item.renderer : item.renderer.bundle},
+    projection: {
+      id: item.id,
+      title: item.title,
+      renderer: typeof item.renderer === 'string' ? item.renderer : customRendererPath(item.renderer),
+    },
     resolution: resolveRenderer(item.renderer, renderers, undefined, extraction),
   }
 }

@@ -52,9 +52,16 @@ The core component fields work as follows:
   old `comparator.rules` key (renamed to `file`), or a path that isn't a
   comparator file, Projections reports it as invalid with guidance on migrating
   to a comparator file, while still loading other valid definitions.
-- `renderer` is either a built-in renderer ID or `{bundle, sources?}`, where
-  `bundle` is a directory containing `index.html` and `renderer.json` (plus an
-  optional `THIRD_PARTY_NOTICES.txt`, which hosts ignore).
+- `renderer` is a built-in renderer ID, `{source, sources?}` or
+  `{bundle, sources?}`. `source` is the renderer's package directory, whose own
+  `renderer.json` gives the renderer's manifest and where its output comes from:
+  `output`, already there (a built directory, or one HTML file), or
+  `build: {command, output}`, a command the CLI runs in the package, with trust,
+  to build it
+  ([say where a renderer's output comes from](../guides/renderer-source.md)).
+  `bundle` is a built directory containing `index.html` and `renderer.json`
+  (plus an optional `THIRD_PARTY_NOTICES.txt`, which hosts ignore). For a
+  `source`, `sources` defaults to the package less the output `build` writes.
 - `sources` lists the files or directories whose contents belong to that
   component.
 - `correspondence` maps a current item ID to one or more previous IDs; the

@@ -1,7 +1,7 @@
 //! MCP server: the tools, resources, resource templates and prompts a Model Context Protocol server lists, read by
 //! starting it over stdio as the repository configures it, as `api/v0` declarations.
 //!
-//! The built-in is composable (see docs/design/decomposable-built-ins.md): everything it extracts is the public
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public
 //! `projections-extractor-mcp` library, and its extraction is that library's default composition,
 //! `extract(cx, defaults())`, as a custom extractor that composes its own conventions on top runs it. This crate only
 //! describes it.
@@ -73,7 +73,7 @@ pub fn programs(inputs: &Value) -> Vec<Program> {
     vec![program]
 }
 
-/// The default composition of the `mcp` library's passes.
+/// The default pipeline of the `mcp` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

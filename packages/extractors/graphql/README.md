@@ -13,12 +13,12 @@ is this crate's default composition:
 projections_extractor_graphql::collect(cx, defaults)
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_graphql::main(|| defaults().after(PASS_DIRECTIVES, [conventions()]))
+    projections_extractor_graphql::main(|| defaults().after(STAGE_DIRECTIVES, [conventions()]))
 }
 ```
 
@@ -49,28 +49,28 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   `directive_attributes`, `deprecation`, `evidence`, `type_id`, `member_id` and
   `directive_id` write what they read as the built-in does, so a declaration an
   extension adds reads alike.
-- `extract(sources, passes)` runs a composition over files' text, and
+- `extract(sources, pipeline)` runs the pipeline over files' text, and
   `collect(cx, compose)` over the files the definition selects at the examined
   revision, as the built-in does: absent without them, and its notes reported as
   diagnostics.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Api` passes share: the `schema`, the
+A `Stage` is a named step over the `Api` stages share: the `schema`, the
 `declarations` read from it, in order, the `relationships` between them and more
 `metadata`. `defaults()` is, in order:
 
-| Pass         | What it reads                                                                                 |
-| ------------ | --------------------------------------------------------------------------------------------- |
-| `schema`     | The root operation types, as the `schema` declaration.                                        |
-| `types`      | Each named type, and the fields, input fields and enum values it declares, which it contains. |
-| `directives` | Each directive definition.                                                                    |
+| Stage                       | What it reads                                                                                 |
+| --------------------------- | --------------------------------------------------------------------------------------------- |
+| `graphql-schema/schema`     | The root operation types, as the `schema` declaration.                                        |
+| `graphql-schema/types`      | Each named type, and the fields, input fields and enum values it declares, which it contains. |
+| `graphql-schema/directives` | Each directive definition.                                                                    |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have fails, naming the stages it has.
 
 A `Declaration` is an `api/v0` entity with the `directives` applied to it and
-its `description`, as the documents write them, so a pass reads a convention
+its `description`, as the documents write them, so a stage reads a convention
 there (`directive(name)` finds one). `attribute(name, value)` adds an attribute
 after the others; `Api::remove(id)` removes a declaration, the members it
 contains and every relationship to them; `Api::declaration(id)` finds one.
@@ -79,15 +79,15 @@ built-in's (`type:`, `directive:`, `schema`).
 
 ## Extending
 
-A team's conventions are passes of their own. This one leaves out the fields and
+A team's conventions are stages of its own. This one leaves out the fields and
 types the schema marks `@internal`, with their members, and reads the team that
 owns a type from an `Owner:` line of its description as an attribute:
 
 ```rust
-use projections_extractor_graphql::{PASS_DIRECTIVES, Pass, defaults};
+use projections_extractor_graphql::{STAGE_DIRECTIVES, Stage, defaults};
 
-fn conventions() -> Pass {
-    Pass::new("conventions", |api| {
+fn conventions() -> Stage {
+    Stage::new("conventions", |api| {
         let internal: Vec<String> = api
             .declarations
             .iter()
@@ -112,7 +112,7 @@ fn conventions() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_graphql::main(|| defaults().after(PASS_DIRECTIVES, [conventions()]))
+    projections_extractor_graphql::main(|| defaults().after(STAGE_DIRECTIVES, [conventions()]))
 }
 ```
 

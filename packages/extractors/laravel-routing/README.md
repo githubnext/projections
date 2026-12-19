@@ -13,12 +13,12 @@ built-in is this crate's default composition:
 projections_extractor_laravel_routing::extract(cx, projections_extractor_laravel_routing::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_laravel_routing::main(defaults().before(PASS_READ, [macros()]))
+    projections_extractor_laravel_routing::main(defaults().before(STAGE_READ, [macros()]))
 }
 ```
 
@@ -60,40 +60,40 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   its arguments, or a call chained after a macro is listed as unresolved, with
   why.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Routing` passes share: the extractor's
+A `Stage` is a named step over the `Routing` stages share: the extractor's
 context (`cx`), the team's `macros`, each application's directory (`roots`), the
 `applications` read, the `entities` and more `metadata`. `defaults()` is, in
 order:
 
-| Pass           | What it does                                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------------------------ |
-| `applications` | Finds the applications with route files (`inputs.application`, else each one requiring `laravel/framework`). |
-| `read`         | Reads each application's registration and route files with `Routing::macros`.                                |
-| `entities`     | Draws each application's routes, middleware and unresolved declarations.                                     |
+| Stage                         | What it does                                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `laravel-routes/applications` | Finds the applications with route files (`inputs.application`, else each one requiring `laravel/framework`). |
+| `laravel-routes/read`         | Reads each application's registration and route files with `Routing::macros`.                                |
+| `laravel-routes/entities`     | Draws each application's routes, middleware and unresolved declarations.                                     |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have, or has two passes with one name,
-fails, naming the passes it has. Define macros before `read`; change the routes
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Define macros before `read`; change the routes
 read after `read`; change or add to entities after `entities`. Items an
 extension adds use an ID prefix of its own, never the built-in's (`route:`,
 `middleware:`, `unresolved:`).
 
 ## Extending
 
-A team's `Route::macro`s are macros of its own. This pass teaches the reader
+A team's `Route::macro`s are macros of its own. This stage teaches the reader
 two: `Route::healthCheck()` is the health route every service has, and
 `Route::tenantResource($name, $controller)` an API resource under the tenant's
-prefix, through its middleware. A second pass leaves out the team's `/_debug`
+prefix, through its middleware. A second stage leaves out the team's `/_debug`
 tooling routes. Without them both macro calls are unresolved and the debug
 routes are listed:
 
 ```rust
-use projections_extractor_laravel_routing::{Macro, PASS_READ, Pass, defaults};
+use projections_extractor_laravel_routing::{Macro, STAGE_READ, Stage, defaults};
 
-fn macros() -> Pass {
-    Pass::new("macros", |routing| {
+fn macros() -> Stage {
+    Stage::new("macros", |routing| {
         routing.macros.define(
             "healthCheck",
             Macro::new(|_| Ok("Route::get('/up', \\App\\Http\\Controllers\\HealthController::class)->name('health');".into())),
@@ -111,8 +111,8 @@ fn macros() -> Pass {
     })
 }
 
-fn without_debug() -> Pass {
-    Pass::new("without-debug", |routing| {
+fn without_debug() -> Stage {
+    Stage::new("without-debug", |routing| {
         for application in &mut routing.applications {
             application.routes.retain(|route| !route.path.starts_with("/_debug/"));
         }
@@ -121,13 +121,13 @@ fn without_debug() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    let passes = defaults().before(PASS_READ, [macros()]).after(PASS_READ, [without_debug()]);
-    projections_extractor_laravel_routing::main(passes)
+    let pipeline = defaults().before(STAGE_READ, [macros()]).after(STAGE_READ, [without_debug()]);
+    projections_extractor_laravel_routing::main(pipeline)
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes these passes on top of the default and checks that every route
+test: it composes these stages on top of the default and checks that every route
 the built-in draws is there, unchanged, beside the macros' routes.
 
 ## Tests

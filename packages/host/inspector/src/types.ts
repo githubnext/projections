@@ -47,6 +47,12 @@ export interface InspectorPolicy {
    * package's `scenarios.json`, which `scenarios` presents.
    */
   scenarios?: string
+  /**
+   * Why the custom renderer can't draw at this revision here (another
+   * revision's renderer that its package builds isn't built locally), so the
+   * built-in renderer for the extraction's schema draws instead.
+   */
+  rendererUnavailable?: string
 }
 /** One of a renderer package's sample scenarios, made extraction documents with the working tree's definition. */
 export interface InspectorScenario {

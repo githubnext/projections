@@ -347,6 +347,12 @@
       "shards": 6,
       "events": ["pull_request"]
     },
+    "advisories": {
+      "description": "The OSV scan of the root package-lock.json and Cargo.lock for known advisories, including ones dependency review lets through: an npm or Cargo manifest or lockfile",
+      "when": {
+        "changes": ["**/package.json", "**/package-lock.json", "**/Cargo.toml", "**/Cargo.lock"]
+      }
+    },
     "actions-lock": {
       "description": "The workflow dependency lockfile verifies upstream: in full runs only",
       "when": "never"
@@ -381,10 +387,10 @@
           ]
         },
         "shards": {
-          "chromium-desktop": 4,
-          "webkit-desktop": 4,
-          "chromium-mobile": 3,
-          "webkit-mobile": 3,
+          "chromium-desktop": 7,
+          "webkit-desktop": 6,
+          "chromium-mobile": 4,
+          "webkit-mobile": 4,
           "performance": 1
         },
         "macos": {

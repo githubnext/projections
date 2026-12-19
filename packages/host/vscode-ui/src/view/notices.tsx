@@ -21,7 +21,7 @@ export function ViewNotices({
   view,
 }: {
   projection: ProjectionController
-  props: Pick<VscodeProjectionViewProps, 'banner' | 'comparator' | 'rendererNotice'>
+  props: Pick<VscodeProjectionViewProps, 'banner' | 'comparator' | 'comparisonMade' | 'rendererNotice'>
   view: ViewKind
 }) {
   const active = shownView(p, view)
@@ -35,7 +35,7 @@ export function ViewNotices({
       </p>
       {props.comparator && (
         <div className="ph-comparator phv-visually-hidden" data-comparator={props.comparator.id}>
-          <ComparatorLine comparator={props.comparator} />
+          <ComparatorLine comparator={props.comparator} made={props.comparisonMade} />
         </div>
       )}
       {attributionLead && (

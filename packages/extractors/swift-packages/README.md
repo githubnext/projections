@@ -13,12 +13,12 @@ rather than fork it. The built-in is this crate's default composition:
 projections_extractor_swift_packages::extract(cx, projections_extractor_swift_packages::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_swift_packages::main(defaults().before(PASS_GRAPH, [shipped()]))
+    projections_extractor_swift_packages::main(defaults().before(STAGE_GRAPH, [shipped()]))
 }
 ```
 
@@ -54,42 +54,42 @@ serde_json = "1"
   starts with `PREFIX` (`swiftpm`); an extension's own items use a prefix of
   their own, so they never collide.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Dependencies` passes share: the extractor's
+A `Stage` is a named step over the `Dependencies` stages share: the extractor's
 context (`cx`), the `root` directory and its `mode`, whether the revision has
 the package (`present`), the `packages`, the `resolved` file and its `pins`, and
 the `entities`, `relationships`, `unresolved` dependencies and `limitations` it
 draws. `add_entity`, `link` and `entity` add and change items as the built-in
 draws them. `defaults()` is, in order:
 
-| Pass          | What it does                                                                                                     |
-| ------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `packages`    | Reads the root package's manifest and, breadth first, each local package it depends on, as `mode` says.          |
-| `pins`        | Reads the versions the root package's `Package.resolved` pins, when the revision has one.                        |
-| `graph`       | Draws each package's targets and products, what each target depends on and the external packages they come from. |
-| `limitations` | Names the version-specific manifests a static read left out.                                                     |
+| Stage                                    | What it does                                                                                                     |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `swift-package-dependencies/packages`    | Reads the root package's manifest and, breadth first, each local package it depends on, as `mode` says.          |
+| `swift-package-dependencies/pins`        | Reads the versions the root package's `Package.resolved` pins, when the revision has one.                        |
+| `swift-package-dependencies/graph`       | Draws each package's targets and products, what each target depends on and the external packages they come from. |
+| `swift-package-dependencies/limitations` | Names the version-specific manifests a static read left out.                                                     |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have, or has two passes with one name,
-fails, naming the passes it has. Change the manifests the graph draws before
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Change the manifests the graph draws before
 `graph`; draw what your conventions mean after it. A revision without the
-package has no packages, the passes after `packages` draw nothing, and its
+package has no packages, the stages after `packages` draw nothing, and its
 extraction is absent.
 
 ## Extending
 
 A package's manifest says what SwiftPM builds, not what the team means by it:
 which targets ship, or which layer of the app a target belongs to. These two
-passes leave the test targets out and put each `…Core` target in the core layer,
+stages leave the test targets out and put each `…Core` target in the core layer,
 a `layer:` entity beside the built-in's `swiftpm:` ones:
 
 ```rust
-use projections_extractor_swift_packages::{PASS_GRAPH, Pass, defaults, target_id};
+use projections_extractor_swift_packages::{STAGE_GRAPH, Stage, defaults, target_id};
 use serde_json::json;
 
-fn shipped() -> Pass {
-    Pass::new("shipped", |dependencies| {
+fn shipped() -> Stage {
+    Stage::new("shipped", |dependencies| {
         for package in &mut dependencies.packages {
             package.manifest.targets.retain(|target| target.kind != "test");
         }
@@ -97,8 +97,8 @@ fn shipped() -> Pass {
     })
 }
 
-fn layers() -> Pass {
-    Pass::new("layers", |dependencies| {
+fn layers() -> Stage {
+    Stage::new("layers", |dependencies| {
         let mut members = Vec::new();
         for package in &dependencies.packages {
             for target in &package.manifest.targets {
@@ -118,12 +118,12 @@ fn layers() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_swift_packages::main(defaults().before(PASS_GRAPH, [shipped()]).after(PASS_GRAPH, [layers()]))
+    projections_extractor_swift_packages::main(defaults().before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [layers()]))
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes these passes on top of the default over the built-in's Harbor
+test: it composes these stages on top of the default over the built-in's Harbor
 fixture, and checks that every item the built-in draws for the targets it keeps
 is there, unchanged.
 

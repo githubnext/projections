@@ -115,17 +115,17 @@ A `Blueprint::macro` of your own, such as `$table->auditColumns()` for who
 created and last changed a row or `$table->money('total')` for an amount in your
 precision, is listed as unresolved, and its columns are missing: only running
 the application would define it. Teach the reader the macro instead, as the PHP
-a call to it stands for with the Blueprint as `$table`, defined by a pass of
+a call to it stands for with the Blueprint as `$table`, defined by a stage of
 your own before `apply`. The extension is a custom extractor: a small Rust
 program that runs the library's `main` with the default composition and your
-pass. It draws every table, column and key the built-in draws, under the same
+stage. It draws every table, column and key the built-in draws, under the same
 IDs, plus what your macros add, at the call's line:
 
 ```rust
-use projections_extractor_laravel_database::{Macro, PASS_APPLY, Pass, defaults};
+use projections_extractor_laravel_database::{Macro, STAGE_APPLY, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
-    let macros = Pass::new("macros", |schema| {
+    let macros = Stage::new("macros", |schema| {
         // `$table->money('total')` is a decimal in the team's precision, never negative.
         schema.macros.define(
             "money",
@@ -136,7 +136,7 @@ fn main() -> std::process::ExitCode {
         );
         Ok(())
     });
-    projections_extractor_laravel_database::main(defaults().before(PASS_APPLY, [macros]))
+    projections_extractor_laravel_database::main(defaults().before(STAGE_APPLY, [macros]))
 }
 ```
 
@@ -153,7 +153,7 @@ fn main() -> std::process::ExitCode {
 
 The [`laravel-database` README](../laravel-database/README.md) describes the
 core (`apply`, the `State` and `Table`, `Macros` and what a macro is given), the
-passes, and the complete example its extension conformance test runs.
+stages, and the complete example its extension conformance test runs.
 
 ## Tests
 

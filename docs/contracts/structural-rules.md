@@ -178,12 +178,14 @@ an `enforcement` level (`required` or `advisory`), exactly one body and optional
   estimates for another family, with the token estimator the file's `tokens`
   names (see [token estimates](../design/token-estimates.md)). Its version never
   changes, so neither does a judgement that depends on it; a file without
-  `tokens` can't call `tokens()`. Many extractors leave out a `data` field whose
-  list or object is empty (`openapi-spec`'s `attributes` and `tags`, say), and
-  reading an absent field is an error ("No such key"), not `false`: read one
-  that may be absent with `has(item.data.tags) && …` or an optional,
-  `item.data.?tags.orValue([])`. Rule tests catch the difference (see
-  [Rule tests](#rule-tests)).
+  `tokens` can't call `tokens()`. There are no regular expressions: a file that
+  calls CEL's `matches()` fails to load, so test text with `startsWith`,
+  `endsWith`, `contains`, `charAt`, `substring`, `size` or `in` a list. Many
+  extractors leave out a `data` field whose list or object is empty
+  (`openapi-spec`'s `attributes` and `tags`, say), and reading an absent field
+  is an error ("No such key"), not `false`: read one that may be absent with
+  `has(item.data.tags) && …` or an optional, `item.data.?tags.orValue([])`. Rule
+  tests catch the difference (see [Rule tests](#rule-tests)).
 - **`no-cycles`** reports each strongly connected component of more than one
   entity, and each entity related to itself.
 - **`same-value`** takes `select` and `field`, and reports the distinct values

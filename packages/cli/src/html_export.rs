@@ -372,10 +372,9 @@ pub fn export(request: &Request) -> Result<Exported> {
     let (catalog, documents) = builtin_renderers(&request.document, &nested)?;
     let notices = packed(notices(custom.as_ref().and_then(|custom| custom.notices.as_deref()))?.as_bytes())?;
     let engine = match artifact {
-        Some(_) => json!({
-            "script": packed(&asset("engine/engine.factory.js")?)?,
-            "comparatorDigest": format!("sha256:{}", hex(&Sha256::digest(asset("engine/default-comparator.wasm")?))),
-        }),
+        // No comparator, and no comparator's digest: the page presents the comparison as saved, and the only comparator
+        // it names is the one the comparison records, which made it.
+        Some(_) => json!({"script": packed(&asset("engine/engine.factory.js")?)?}),
         None => json!({
             "worker": packed(&asset("export/engine-worker.js")?)?,
             "wasm": packed(&asset("engine/engine.wasm")?)?,

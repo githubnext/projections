@@ -2345,7 +2345,7 @@ test("the Action's removed inputs fail the step, naming what replaces them, with
   const workflow = parse(commentText.slice(commentText.indexOf('on:')))
   assert.deepEqual(workflow.on, {workflow_run: {workflows: ['Projections'], types: ['completed']}})
   assert.equal(workflow.jobs['pull-request'].uses, 'githubnext/projections/.github/workflows/pull-request.yml@v0')
-  assert.deepEqual(workflow.jobs['pull-request'].permissions, {actions: 'read', contents: 'write', 'pull-requests': 'write'})
+  assert.deepEqual(workflow.jobs['pull-request'].permissions, {actions: 'read', contents: 'read', 'pull-requests': 'write'})
   assert.deepEqual(workflow.jobs['pull-request'].with, {'artifact-name': 'architecture'})
   assert.equal(removedInputErrors({comment: 'true', 'snapshots-commit': 'true'}).length, 2)
 })

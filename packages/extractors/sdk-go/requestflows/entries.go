@@ -22,7 +22,7 @@ const (
 // collide with the built-in's or another convention's. The built-in's own prefixes (Reserved) are refused.
 type Namespace string
 
-// Reserved are the ID prefixes the built-in's passes draw: `route:`, `routes:`, `func:`, `package:`, `sink:`, `flag:`
+// Reserved are the ID prefixes the built-in's stages draw: `route:`, `routes:`, `func:`, `package:`, `sink:`, `flag:`
 // and `boundary:`.
 var Reserved = []Namespace{"route", "routes", "func", "package", "sink", "flag", "boundary"}
 
@@ -51,8 +51,8 @@ type Step struct {
 	lit *fnFacts
 }
 
-// Entry is an entry point: an entity the Reach pass draws calling the functions its steps run, and from which what it
-// reaches is followed. Add one with Flow.AddEntry.
+// Entry is an entry point: an entity the Reach stage draws calling the functions its steps run, and from which what it
+// reaches is followed. Add one with Context.AddEntry.
 type Entry struct {
 	ID, Kind, Label string
 	// Data is the entry point's data: a struct (or a map) that encodes to a JSON object (see Node).
@@ -61,9 +61,9 @@ type Entry struct {
 	File  string
 	Line  int
 	Steps []Step
-	// Reaches are the systems it reaches, set by the Reach pass.
+	// Reaches are the systems it reaches, set by the Reach stage.
 	Reaches []string
-	// route is the route it is, for one the Routes pass adds.
+	// route is the route it is, for one the Routes stage adds.
 	route *route
 	// core resolves what a step runs, for one AddEntry adds.
 	core *flows
@@ -86,35 +86,35 @@ func (e *Entry) RunsAs(role string, fn *types.Func) {
 	}
 }
 
-// Entries are the entry points, in the order passes added them.
-func (f *Flow) Entries() []*Entry { return slices.Clone(f.entries) }
+// Entries are the entry points, in the order stages added them.
+func (cx *Context) Entries() []*Entry { return slices.Clone(cx.entries) }
 
 // AddEntry adds the entry point key in namespace ns (ID `ns:key`, kind ns) with label and data, or returns the one
-// already added with that ID, so passes can add an entry point from every fact that names it. It fails once the reach
-// pass, which draws the entry points, has run.
-func (f *Flow) AddEntry(ns Namespace, key, label string, data any) (*Entry, error) {
+// already added with that ID, so stages can add an entry point from every fact that names it. It fails once the reach
+// stage, which draws the entry points, has run.
+func (cx *Context) AddEntry(ns Namespace, key, label string, data any) (*Entry, error) {
 	if err := ns.Check(); err != nil {
 		return nil, err
 	}
-	if f.drawn != nil {
-		return nil, fmt.Errorf("entry point %s was added after the reach pass, which draws them: put the pass that adds it before requestflows.PassReach", ns.ID(key))
+	if cx.drawn != nil {
+		return nil, fmt.Errorf("entry point %s was added after the reach stage, which draws them: put the stage that adds it before requestflows.StageReach", ns.ID(key))
 	}
 	if key == "" {
 		return nil, fmt.Errorf("an entry point in namespace %s needs a key", ns)
 	}
-	if found := f.byID[ns.ID(key)]; found != nil {
+	if found := cx.byID[ns.ID(key)]; found != nil {
 		return found, nil
 	}
-	entry := &Entry{ID: ns.ID(key), Kind: string(ns), Label: label, Data: data, core: f.f}
-	f.add(entry)
+	entry := &Entry{ID: ns.ID(key), Kind: string(ns), Label: label, Data: data, core: cx.f}
+	cx.add(entry)
 	return entry, nil
 }
 
 // add adds entry, which no other entry point has the ID of.
-func (f *Flow) add(entry *Entry) {
-	if f.byID == nil {
-		f.byID = map[string]*Entry{}
+func (cx *Context) add(entry *Entry) {
+	if cx.byID == nil {
+		cx.byID = map[string]*Entry{}
 	}
-	f.byID[entry.ID] = entry
-	f.entries = append(f.entries, entry)
+	cx.byID[entry.ID] = entry
+	cx.entries = append(cx.entries, entry)
 }

@@ -9,7 +9,7 @@ import {isatty} from 'node:tty'
 import type {Definition, Extraction, ExtractorRequest} from '@githubnext/projections-schemas'
 import {quoted, say} from './messages.ts'
 import {PROTOCOL_VERSION} from './result.ts'
-import {anchorName, byBytes, globExpression, recordAnchor} from './subject.ts'
+import {anchorName, byBytes, globExpression, recordAnchor, requireInScope} from './subject.ts'
 import {type TokenEstimate, estimateTokens} from './tokens.ts'
 
 /** The project's directory under `directory`, as Python's `os.path.join` makes it, so both helpers agree. */
@@ -167,12 +167,7 @@ export class Request {
    */
   subjectExists(path: string): boolean {
     const name = anchorName(path)
-    // As the Rust SDK does, an anchor outside a declared scope is an error, not absence: the revision's files there aren't listed.
-    const scope = this.repository.scope
-    const repositoryPath = this.project ? `${this.project}/${name}` : name
-    if (name && scope && !scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`))) {
-      throw new RangeError(say('anchorOutsideScope', {anchor: quoted(repositoryPath), scope: scope.join(', ')}))
-    }
+    requireInScope(name, this.project, this.repository.scope)
     const files = this.#listing()
     const exists = !name || files.some(file => file === name || file.startsWith(`${name}/`))
     recordAnchor(name, exists)
@@ -181,10 +176,13 @@ export class Request {
 
   /**
    * `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
-   * character) matches one of the project's `files()`. One that matches none is recorded as a missing input.
+   * character) matches one of the project's `files()`. One that matches none is recorded as a missing input. Like a
+   * path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched
+   * within the scope.
    */
   subjectMatches(pattern: string): boolean {
     const name = anchorName(pattern, {glob: true})
+    requireInScope(name, this.project, this.repository.scope, {glob: true})
     const files = this.#listing()
     const expression = globExpression(name)
     const matches = files.some(file => expression.test(file))

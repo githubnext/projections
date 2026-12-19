@@ -114,7 +114,7 @@ The extractor is the default composition of the public
 [`django-models`](../django-models/README.md) library: its helper,
 `django-models/helper/django_schema.py`, receives one `ExtractorRequest` JSON
 object on stdin and writes the registry's facts (`django-models/v0`) on stdout,
-and the library's passes draw the `database/v0` extraction from them. The helper
+and the library's stages draw the `database/v0` extraction from them. The helper
 imports its sibling modules (`projections_django_values.py`, stable values, and
 `projections_django_facts.py`, the facts) before the target repository root is
 inserted into `sys.path`, so the repository's modules cannot shadow them; the
@@ -182,23 +182,23 @@ rule for naming tables. Django builds those models like any other, so the
 built-in draws their tables and columns, but it can't know what the field class
 or the mixin means.
 
-Encode the convention as a pass of your own. The helper records the facts
+Encode the convention as a stage of your own. The helper records the facts
 conventions are made of: each model's class and bases (its mixins), the names of
 its plain class attributes and of the `Meta` options it declares itself (so an
 explicit `db_table` is told from a derived one), its managers, and each field's
 class, bases and the names of its options. They are structural: never a value,
 which a running project can take from its settings, environment or secrets. A
-pass reads them without running Django again. The extension is a custom
+stage reads them without running Django again. The extension is a custom
 extractor: a small Rust program that runs the library's `main` with the default
-composition and your pass. It draws every item the built-in draws, under the
-same IDs, plus what your pass adds:
+composition and your stage. It draws every item the built-in draws, under the
+same IDs, plus what your stage adds:
 
 ```rust
-use projections_extractor_django_models::{PASS_TABLES, Pass, column_id, defaults, table_id};
+use projections_extractor_django_models::{STAGE_TABLES, Stage, column_id, defaults, table_id};
 use serde_json::json;
 
 fn main() -> std::process::ExitCode {
-    let conventions = Pass::new("conventions", |schema| {
+    let conventions = Stage::new("conventions", |schema| {
         for model in &schema.facts.models {
             // `EncryptedTextField`: the column holds ciphertext.
             for field in model.fields.iter().filter(|field| field.is_a("shop.fields.EncryptedTextField")) {
@@ -215,7 +215,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_django_models::main(defaults().after(PASS_TABLES, [conventions]))
+    projections_extractor_django_models::main(defaults().after(STAGE_TABLES, [conventions]))
 }
 ```
 
@@ -232,7 +232,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`django-models` README](../django-models/README.md) describes the facts,
-the passes and the drawing utilities, and the complete example its extension
+the stages and the drawing utilities, and the complete example its extension
 conformance test runs: an encrypted field type, a soft-delete mixin and a table
 naming rule.
 

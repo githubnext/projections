@@ -1,12 +1,12 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's schema conventions composed on top
-//! of the built-in's default composition, through the public library alone, without changing the built-in. Its pass is
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's schema conventions composed on top
+//! of the built-in's default composition, through the public library alone, without changing the built-in. Its stage is
 //! the example the README's "Extending" section shows.
 //!
 //! It is also the equivalence test of the built-in's conventions (docs/contracts/conventions.md): each convention in a
-//! definition gives the same extraction as the hand-written pass it stands for, and as the pass the library exports
+//! definition gives the same extraction as the hand-written stage it stands for, and as the stage the library exports
 //! for it.
 
-use projections_extractor_prisma::{PASS_ENTITIES, Pass, Passes, column_id, conventions as convention, defaults, extract, table_id};
+use projections_extractor_prisma::{Pipeline, STAGE_ENTITIES, Stage, column_id, conventions as convention, defaults, extract, table_id};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -38,8 +38,8 @@ model Order {
 
 /// The team's conventions, written in documentation comments: `/// @pii` marks a field's column as personal data, and
 /// `/// @audited` a model's table as audited.
-fn conventions() -> Pass {
-    Pass::new("house-conventions", |database| {
+fn conventions() -> Stage {
+    Stage::new("house-conventions", |database| {
         let tagged = |docs: &[String], tag: &str| docs.iter().any(|line| line.trim() == tag);
         let mut marks: Vec<(String, &str)> = Vec::new();
         for model in &database.schema.models {
@@ -62,23 +62,23 @@ fn conventions() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults().after(PASS_ENTITIES, [conventions()])
+fn compose() -> Pipeline {
+    defaults().after(STAGE_ENTITIES, [conventions()])
 }
 
-/// The entities `passes` draw of an application whose schema is `SCHEMA`, by ID.
-fn entities(passes: Passes) -> Map<String, Value> {
-    entities_with(passes, json!({}))
+/// The entities `pipeline` draw of an application whose schema is `SCHEMA`, by ID.
+fn entities(pipeline: Pipeline) -> Map<String, Value> {
+    entities_with(pipeline, json!({}))
 }
 
-/// The entities `passes` draw of `SCHEMA` for a definition with `inputs`, by ID.
-fn entities_with(passes: Passes, inputs: Value) -> Map<String, Value> {
+/// The entities `pipeline` draw of `SCHEMA` for a definition with `inputs`, by ID.
+fn entities_with(pipeline: Pipeline, inputs: Value) -> Map<String, Value> {
     let root = tempfile::tempdir().unwrap();
     fs::create_dir_all(root.path().join("prisma")).unwrap();
     fs::write(root.path().join("prisma/schema.prisma"), SCHEMA).unwrap();
     let definition = json!({"id": "database", "extractor": "prisma-schema", "inputs": inputs});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    let extraction = testing::extract(&cx, |cx| extract(cx, passes)).unwrap();
+    let extraction = testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap();
     extraction["entities"]
         .as_array()
         .unwrap()
@@ -122,38 +122,42 @@ fn a_teams_documented_conventions_compose_on_the_default() {
 }
 
 #[test]
-fn a_composition_naming_a_pass_it_lacks_fails() {
+fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "database", "extractor": "prisma-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("tables", [conventions()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass after `tables`") && error.contains("files, parse, resolve, entities"),
+        error.contains("a stage after `tables`")
+            && error.contains("prisma-schema/files, prisma-schema/parse, prisma-schema/resolve, prisma-schema/entities"),
         "{error}"
     );
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "database", "extractor": "prisma-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(
         &cx,
         defaults()
-            .before("files", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before(
+                "prisma-schema/files",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("tables", [conventions()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass after `tables`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `tables`, which it doesn't have"), "{error}");
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
@@ -163,13 +167,13 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }
 
 #[test]
-fn a_missing_pass_fails_before_a_snapshot_is_read() {
+fn a_missing_stage_fails_before_a_snapshot_is_read() {
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join("snapshot.json"), "not json").unwrap();
     let definition = json!({"id": "schema", "extractor": "prisma-schema", "inputs": {"snapshot": "snapshot.json"}});
@@ -178,12 +182,12 @@ fn a_missing_pass_fails_before_a_snapshot_is_read() {
     let read = format!("{:#}", extract(&cx(), defaults()).unwrap_err());
     assert!(!read.contains("which it doesn't have"), "{read}");
     let error = format!("{:#}", extract(&cx(), defaults().after("tables", [conventions()])).unwrap_err());
-    assert!(error.contains("a pass after `tables`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `tables`, which it doesn't have"), "{error}");
 }
 
-/// A pass that sets `key` on the entities `values` names, by ID: what a hand-written convention does.
-fn marks(name: &str, key: &'static str, values: impl Fn(&projections_extractor_prisma::Schema) -> Vec<(String, Value)> + 'static) -> Pass {
-    Pass::new(name, move |database| {
+/// A stage that sets `key` on the entities `values` names, by ID: what a hand-written convention does.
+fn marks(name: &str, key: &'static str, values: impl Fn(&projections_extractor_prisma::Schema) -> Vec<(String, Value)> + 'static) -> Stage {
+    Stage::new(name, move |database| {
         let values = values(&database.schema);
         for entity in &mut database.entities {
             for (id, value) in &values {
@@ -196,7 +200,7 @@ fn marks(name: &str, key: &'static str, values: impl Fn(&projections_extractor_p
     })
 }
 
-/// The tier 1 conventions the README's Extending pass hand-writes, as a definition's data.
+/// The tier 1 conventions the README's Extending stage hand-writes, as a definition's data.
 fn tag_conventions() -> Value {
     json!({"conventions": {"fields": {
         "pii": {"on": ["column"], "tag": "pii"},
@@ -205,12 +209,12 @@ fn tag_conventions() -> Value {
 }
 
 #[test]
-fn a_tag_convention_gives_the_extraction_of_the_pass_it_stands_for() {
+fn a_tag_convention_gives_the_extraction_of_the_stage_it_stands_for() {
     let hand_written = entities(compose());
     assert_eq!(entities_with(defaults(), tag_conventions()), hand_written);
-    // And of the passes the library exports for them, composed in code.
+    // And of the stages the library exports for them, composed in code.
     let exported = defaults().after(
-        PASS_ENTITIES,
+        STAGE_ENTITIES,
         [
             convention::tag("pii", &["column"], "pii"),
             convention::tag("audited", &["table"], "audited"),
@@ -230,7 +234,7 @@ fn a_tag_with_text_gives_its_text() {
         }
         values
     });
-    let hand_written = entities(defaults().after(PASS_ENTITIES, [owner]));
+    let hand_written = entities(defaults().after(STAGE_ENTITIES, [owner]));
     let convention = json!({"conventions": {"fields": {"owner": {"on": ["table", "view"], "tag": "owner"}}}});
     let drawn = entities_with(defaults(), convention);
     assert_eq!(drawn, hand_written);
@@ -238,7 +242,7 @@ fn a_tag_with_text_gives_its_text() {
 }
 
 #[test]
-fn a_hook_convention_gives_the_extraction_of_the_pass_it_stands_for() {
+fn a_hook_convention_gives_the_extraction_of_the_stage_it_stands_for() {
     // Hand-written: a column's `@retention <days>` tag, as a number of days.
     let retention = marks("retention", "retentionDays", |schema| {
         let mut values = Vec::new();
@@ -251,13 +255,13 @@ fn a_hook_convention_gives_the_extraction_of_the_pass_it_stands_for() {
         }
         values
     });
-    let hand_written = entities(defaults().after(PASS_ENTITIES, [retention]));
+    let hand_written = entities(defaults().after(STAGE_ENTITIES, [retention]));
     let hook = "has(field.tags.retention) ? int(field.tags.retention) : null";
     let convention = json!({"conventions": {"fields": {"retentionDays": {"on": ["column"], "value": hook}}}});
     let drawn = entities_with(defaults(), convention);
     assert_eq!(drawn, hand_written);
     assert_eq!(drawn["column:table%3A%2FCustomer/phone_number"]["data"]["retentionDays"], json!(30));
-    let exported = defaults().after(PASS_ENTITIES, [convention::hook("retentionDays", &["column"], hook).unwrap()]);
+    let exported = defaults().after(STAGE_ENTITIES, [convention::hook("retentionDays", &["column"], hook).unwrap()]);
     assert_eq!(entities(exported), hand_written);
 }
 
@@ -278,7 +282,7 @@ fn a_hook_reads_the_entity_the_built_in_drew() {
 
 #[test]
 fn without_conventions_the_extraction_is_the_built_ins() {
-    let built_in = entities(defaults().without(projections_extractor_prisma::PASS_CONVENTIONS));
+    let built_in = entities(defaults().without(projections_extractor_prisma::STAGE_CONVENTIONS));
     assert_eq!(entities(defaults()), built_in);
     assert_eq!(entities_with(defaults(), json!({"conventions": {}})), built_in);
     assert_eq!(entities_with(defaults(), json!({"conventions": {"fields": {}}})), built_in);
@@ -293,9 +297,9 @@ fn a_hook_sees_the_entity_as_the_built_in_drew_it_whatever_other_conventions_add
     );
     let customer = &declared["table:/Customer"]["data"];
     assert_eq!(customer["first"], customer["second"]);
-    // Composed as separate passes, too.
+    // Composed as separate stages, too.
     let composed = defaults().after(
-        PASS_ENTITIES,
+        STAGE_ENTITIES,
         [
             convention::hook("first", &["table"], hook).unwrap(),
             convention::hook("second", &["table"], hook).unwrap(),
@@ -308,7 +312,7 @@ fn a_hook_sees_the_entity_as_the_built_in_drew_it_whatever_other_conventions_add
         json!({"conventions": {"fields": {"owner": {"on": ["table"], "tag": "owner"}, "size": {"on": ["table"], "value": hook}}}}),
     );
     let composed = defaults().after(
-        PASS_ENTITIES,
+        STAGE_ENTITIES,
         [
             convention::tag("owner", &["table"], "owner"),
             convention::hook("size", &["table"], hook).unwrap(),

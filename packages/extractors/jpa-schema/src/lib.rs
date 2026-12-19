@@ -1,7 +1,7 @@
 //! JPA schema: the database schema that JPA and Hibernate annotations on Java and Kotlin entity classes describe, read
 //! statically with no JDK, no build and no trust.
 //!
-//! The built-in is composable (see docs/design/decomposable-built-ins.md): everything it extracts is the public
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public
 //! `projections-extractor-jpa` library, and its extraction is that library's default composition,
 //! `extract(cx, defaults())`, as a custom extractor that composes its own conventions on top runs it. This crate only
 //! describes it.
@@ -53,7 +53,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     named_or(inputs, &["snapshot"], sources)
 }
 
-/// The default composition of the `jpa` library's passes.
+/// The default pipeline of the `jpa` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

@@ -95,7 +95,7 @@ pub fn serial(data_type: &DataType) -> bool {
 
 /// A column's data, beside the `table` the emitter adds: `type`, `nullable`, `primaryKey`, `hasDefault`, `default` (as
 /// written), `autoIncrement`, a generated column's `generated` and `stored`, and its options (`comment`, `collation`,
-/// and whatever a pass adds).
+/// and whatever a stage adds).
 pub fn column_data(column: &Column, enums: &[&str]) -> Map<String, Value> {
     let mut data = Map::new();
     data.insert("type".into(), json!(shown_type(&column.data_type, enums)));

@@ -109,6 +109,36 @@ failure of it names them. A lockfile may pin what an extractor reads unless:
 - it is outside the extraction's `execution.scope`, neither at, above nor inside
   one of its paths.
 
+The copy or workspace a borrowing extraction runs in gets a `node_modules` of
+its own in each directory that holds its files, and above, where your working
+tree has one, whose entries (`@scope` packages one level deeper) link to your
+installed packages. A Node extractor's imports, and those of the project's
+modules it loads from `request.repository.root`, resolve them as they would in
+place, whatever runs it (`node`, `npx tsx`). A package that is the repository's
+own source, such as an npm workspace package linked to `packages/model`, links
+to that path in the copy instead, so it loads the examined revision's source;
+when the copy doesn't hold it, it loads your working tree's, and the run's
+limitations say so. So do they when an installed package may import a workspace
+package (unless the npm lockfile shows none does), since Node resolves that
+import from your working tree, where the installed package is, and for
+executables run through `node_modules/.bin`, which are your working tree's. A
+copy of the definition's own files from another revision, and a copy for
+`extractor.access: "files"`, get the same links.
+
+What such a run loads from your packages is nothing its cache key holds, so a
+run that borrows them is never read from or written to the extraction cache,
+whatever its `execution.determinism`, and its limitations say "Not cached". The
+linked packages are your working tree's own, not copies, so an extractor must
+not install or write there. Nothing is lent where the copy has a `node_modules`
+already (one a commit's own install put there), nor from a `node_modules`
+outside the repository, and a workspace keeps none after the run: no prepare
+step, install or checkout runs while one is there. Cleanup removes only the
+`node_modules` directories lending made, reached through real directories, never
+following a link; when one can't be removed, or isn't the one it made, the next
+run refuses that workspace until `projections workspace clean` removes it. Where
+links can't be made (Windows without Developer Mode or the privilege to create
+them), the run says so in its limitations.
+
 Extractors that read the project's Node packages install a commit's own instead,
 when you pass `--trust` (see
 [Node packages a commit installs itself](#node-packages-a-commit-installs-itself)).

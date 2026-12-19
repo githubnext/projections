@@ -1,0 +1,6 @@
+{
+  // The extractor entries alone (`./extractor`, `./extractor/options`, `./extractor/testing`), for their reference page
+  // (tools/scripts/reference-docs/typescript-sdk.mjs): the package's other sources are far larger and don't touch them.
+  "extends": "./tsconfig.json",
+  "include": ["src/extractor.ts", "src/extractor/**/*.ts"]
+}

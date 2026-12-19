@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 namespace GitHubNext.Projections.Extractor;
 
 /// <summary>
-/// The facts of one document, each typed by its kind (docs/contracts/facts.md): a pass looks facts up by kind
+/// The facts of one document, each typed by its kind (docs/contracts/facts.md): a stage looks facts up by kind
 /// (<see cref="OfKind{T}"/>) or by ID (<see cref="ById"/>). Kinds the reader doesn't know are kept as
 /// <see cref="UnknownFact"/>s, so a document read and written back is unchanged.
 /// </summary>

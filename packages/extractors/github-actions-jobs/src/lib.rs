@@ -1,5 +1,5 @@
-//! The job graph a GitHub Actions workflow declares: the default composition of the
-//! [`projections_extractor_github_actions`] library's passes.
+//! The job graph a GitHub Actions workflow declares: the default pipeline of the
+//! [`projections_extractor_github_actions`] library's stages.
 
 use anyhow::Result;
 use projections_extractor_github_actions::{defaults, extract};

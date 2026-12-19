@@ -265,7 +265,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
         parameters += "&fit=1";
     }
     parameters += &subjects::parameters(&request.repo, &request.document).await?;
-    let bundle = definition(&request.document)["renderer"]["bundle"].as_str().map(str::to_owned);
+    let bundle = crate::document_renderer::bundle(&request.document).map(str::to_owned);
     let left_out = bundle.is_some() && request.custom_renderer == CustomRenderer::LeftOut;
     if left_out {
         // The page draws with the built-in renderer for the extraction's schema, as for a renderer that needs --trust.

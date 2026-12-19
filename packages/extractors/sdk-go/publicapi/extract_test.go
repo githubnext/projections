@@ -53,9 +53,9 @@ func TestAPatternsDirectoryIsCheckedCleaned(t *testing.T) {
 
 func TestACompositionThatChangesItsOptionsDoesntChangeWhatLoads(t *testing.T) {
 	var seen []string
-	compose := func(options publicapi.Options) publicapi.Passes {
+	compose := func(options publicapi.Options) publicapi.Pipeline {
 		options.Patterns[0] = "./api/..."
-		return publicapi.Default(options).After(publicapi.PassFields, publicapi.Pass{Name: "mine", Run: func(api *publicapi.API) error {
+		return publicapi.Default(options).After(publicapi.StageFields, publicapi.Stage{Name: "mine", Run: func(api *publicapi.API) error {
 			seen = api.Options.Patterns
 			return nil
 		}})
@@ -65,7 +65,7 @@ func TestACompositionThatChangesItsOptionsDoesntChangeWhatLoads(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.Join(seen, " ") != "./api/..." {
-		t.Errorf("the passes saw %v, not the options the composition was given", seen)
+		t.Errorf("the stages saw %v, not the options the composition was given", seen)
 	}
 	if extraction.Presence != extractor.Present || !strings.Contains(entityIDs(extraction), "go:example.com/ledger/exp/rebalance.Rebalance") {
 		t.Errorf("%s %s", extraction.Presence, entityIDs(extraction))
@@ -90,9 +90,9 @@ func TestExtractChecksTheCompositionBeforeTheModuleLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	compose := func(options publicapi.Options) publicapi.Passes { return publicapi.Default(options).After("nope") }
+	compose := func(options publicapi.Options) publicapi.Pipeline { return publicapi.Default(options).After("nope") }
 	_, err = publicapi.Extract(request, compose)
-	if err == nil || !strings.Contains(err.Error(), "a pass after `nope`, which it doesn't have") {
+	if err == nil || !strings.Contains(err.Error(), "a stage after `nope`, which it doesn't have") {
 		t.Errorf("got %v", err)
 	}
 }

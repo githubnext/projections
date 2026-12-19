@@ -5,7 +5,7 @@
 //! database built-ins read as a field's source.
 //!
 //! Each built-in reads its conventions twice: when its definition loads, so an unknown convention or an ill-typed hook
-//! fails, naming it, and when it extracts, where each convention builds a pass of its library's. The hooks run on the
+//! fails, naming it, and when it extracts, where each convention builds a stage of its library's. The hooks run on the
 //! rules interpreter ([`projections_extractor_sdk::hooks`]), linked natively: the same interpreter, checker and cost
 //! meter as comparator files, with nothing that reads files, runs programs or reaches the network.
 

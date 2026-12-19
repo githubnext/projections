@@ -22,7 +22,7 @@ import {
 } from '@githubnext/projections-host'
 import {sideLabel} from '../app/revisions.js'
 import {applyAppTheme} from '../viewer/theme.js'
-import type {ComparisonReview} from '@githubnext/projections-schemas'
+import {customRendererPath, type ComparisonReview} from '@githubnext/projections-schemas'
 import type {SnapshotDocument} from './document.js'
 import {SnapshotFrame} from './frames.js'
 import {snapshotDrawn} from './drawn.js'
@@ -86,7 +86,7 @@ export function SnapshotPage({
     if (typeof requested === 'string') return undefined
     if (settings.withheld) {
       return {
-        withheld: `The custom renderer ${requested.bundle} is repository code, so it needs --trust.`,
+        withheld: `The custom renderer ${customRendererPath(requested)} is repository code, so it needs --trust.`,
       }
     }
     if (!customRendererBase || !settings.definition) return undefined
@@ -108,7 +108,7 @@ export function SnapshotPage({
     projection: {
       id: shown.projection.id,
       title: shown.projection.title,
-      renderer: typeof requested === 'string' ? requested : requested.bundle,
+      renderer: typeof requested === 'string' ? requested : customRendererPath(requested),
     },
     renderers: resolution.renderer ? available : [],
     rendererDocuments,

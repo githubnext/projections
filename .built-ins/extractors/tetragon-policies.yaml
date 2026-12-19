@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/tetragon-policies:
     library: [packages/extractors/tetragon]
     entry: [packages/extractors/tetragon-policies/src/lib.rs]

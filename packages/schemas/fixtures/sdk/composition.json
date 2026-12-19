@@ -1,10 +1,10 @@
 {
   "version": 0,
-  "description": "The composition family of the extractor SDK conformance suite: a composition of named `passes` and `operations` on it, each `[\"before\" or \"after\", name, [names]]`, `[\"replace\", name, name]` or `[\"without\", name]`; the passes' names in order, or with `run`, the names of the passes as they run (each records its name, and a pass named `fails` fails), or the shared message for the first pass the composition lacks or has twice, which comes before any pass runs. An SDK says it when the composition runs, or, as TypeScript does, when it is composed.",
+  "description": "The composition family of the extractor SDK conformance suite: a pipeline of named `stages` and `operations` on it, each `[\"before\" or \"after\", name, [names]]`, `[\"replace\", name, name]` or `[\"without\", name]`; the stages' names in order, or with `run`, the names of the stages as they run (each records its name, and a stage named `fails` fails), or the shared message for the first stage the pipeline lacks or has twice, which comes before any stage runs. An SDK says it when the pipeline runs, or, as TypeScript does, when it is composed.",
   "cases": [
     {
-      "id": "the-passes-in-order",
-      "passes": [
+      "id": "the-stages-in-order",
+      "stages": [
         "tables",
         "uses",
         "dependencies"
@@ -18,7 +18,7 @@
     },
     {
       "id": "before",
-      "passes": [
+      "stages": [
         "tables",
         "uses",
         "dependencies"
@@ -41,7 +41,7 @@
     },
     {
       "id": "after-with-two",
-      "passes": [
+      "stages": [
         "tables",
         "uses",
         "dependencies"
@@ -66,7 +66,7 @@
     },
     {
       "id": "after-the-last",
-      "passes": [
+      "stages": [
         "tables",
         "uses",
         "dependencies"
@@ -89,7 +89,7 @@
     },
     {
       "id": "in-place-of",
-      "passes": [
+      "stages": [
         "tables",
         "uses",
         "dependencies"
@@ -109,7 +109,7 @@
     },
     {
       "id": "in-place-of-itself",
-      "passes": [
+      "stages": [
         "tables",
         "uses",
         "dependencies"
@@ -129,7 +129,7 @@
     },
     {
       "id": "without",
-      "passes": [
+      "stages": [
         "tables",
         "uses",
         "dependencies"
@@ -147,7 +147,7 @@
     },
     {
       "id": "operations-in-turn",
-      "passes": [
+      "stages": [
         "tables",
         "uses",
         "dependencies"
@@ -180,8 +180,8 @@
       ]
     },
     {
-      "id": "before-a-pass-it-lacks",
-      "passes": [
+      "id": "before-a-stage-it-lacks",
+      "stages": [
         "tables",
         "uses",
         "dependencies"
@@ -195,11 +195,11 @@
           ]
         ]
       ],
-      "error": "the composition was to run a pass before `flags`, which it doesn't have; its passes are tables, uses, dependencies"
+      "error": "the pipeline was to run a stage before `flags`, which it doesn't have; its stages are tables, uses, dependencies"
     },
     {
-      "id": "after-a-pass-it-lacks",
-      "passes": [
+      "id": "after-a-stage-it-lacks",
+      "stages": [
         "tables",
         "uses",
         "dependencies"
@@ -213,11 +213,11 @@
           ]
         ]
       ],
-      "error": "the composition was to run a pass after `flags`, which it doesn't have; its passes are tables, uses, dependencies"
+      "error": "the pipeline was to run a stage after `flags`, which it doesn't have; its stages are tables, uses, dependencies"
     },
     {
-      "id": "in-place-of-a-pass-it-lacks",
-      "passes": [
+      "id": "in-place-of-a-stage-it-lacks",
+      "stages": [
         "tables",
         "uses",
         "dependencies"
@@ -229,11 +229,11 @@
           "mine"
         ]
       ],
-      "error": "the composition was to run a pass in place of `flags`, which it doesn't have; its passes are tables, uses, dependencies"
+      "error": "the pipeline was to run a stage in place of `flags`, which it doesn't have; its stages are tables, uses, dependencies"
     },
     {
-      "id": "without-a-pass-it-lacks",
-      "passes": [
+      "id": "without-a-stage-it-lacks",
+      "stages": [
         "tables",
         "uses",
         "dependencies"
@@ -244,11 +244,11 @@
           "flags"
         ]
       ],
-      "error": "the composition was to run a pass without `flags`, which it doesn't have; its passes are tables, uses, dependencies"
+      "error": "the pipeline was to run a stage without `flags`, which it doesn't have; its stages are tables, uses, dependencies"
     },
     {
-      "id": "without-a-pass-it-removed",
-      "passes": [
+      "id": "without-a-stage-it-removed",
+      "stages": [
         "tables",
         "uses",
         "dependencies"
@@ -263,11 +263,11 @@
           "uses"
         ]
       ],
-      "error": "the composition was to run a pass without `uses`, which it doesn't have; its passes are tables, dependencies"
+      "error": "the pipeline was to run a stage without `uses`, which it doesn't have; its stages are tables, dependencies"
     },
     {
       "id": "the-first-failure-stands",
-      "passes": [
+      "stages": [
         "tables",
         "uses",
         "dependencies"
@@ -285,11 +285,11 @@
           ]
         ]
       ],
-      "error": "the composition was to run a pass without `gone`, which it doesn't have; its passes are tables, uses, dependencies"
+      "error": "the pipeline was to run a stage without `gone`, which it doesn't have; its stages are tables, uses, dependencies"
     },
     {
-      "id": "a-pass-added-twice",
-      "passes": [
+      "id": "a-stage-added-twice",
+      "stages": [
         "tables",
         "uses",
         "dependencies"
@@ -303,11 +303,11 @@
           ]
         ]
       ],
-      "error": "the composition has two passes named `tables`; its passes are tables, uses, tables, dependencies"
+      "error": "the pipeline has two stages named `tables`; its stages are tables, uses, tables, dependencies"
     },
     {
-      "id": "a-pass-in-place-of-another-with-its-name",
-      "passes": [
+      "id": "a-stage-in-place-of-another-with-its-name",
+      "stages": [
         "tables",
         "uses",
         "dependencies"
@@ -319,21 +319,21 @@
           "tables"
         ]
       ],
-      "error": "the composition has two passes named `tables`; its passes are tables, tables, dependencies"
+      "error": "the pipeline has two stages named `tables`; its stages are tables, tables, dependencies"
     },
     {
-      "id": "passes-with-one-name",
-      "passes": [
+      "id": "stages-with-one-name",
+      "stages": [
         "a",
         "b",
         "a"
       ],
       "operations": [],
-      "error": "the composition has two passes named `a`; its passes are a, b, a"
+      "error": "the pipeline has two stages named `a`; its stages are a, b, a"
     },
     {
-      "id": "passes-with-one-name-then-one-removed",
-      "passes": [
+      "id": "stages-with-one-name-then-one-removed",
+      "stages": [
         "a",
         "b",
         "a"
@@ -344,11 +344,11 @@
           "a"
         ]
       ],
-      "error": "the composition has two passes named `a`; its passes are a, b, a"
+      "error": "the pipeline has two stages named `a`; its stages are a, b, a"
     },
     {
-      "id": "passes-with-one-name-then-one-replaced",
-      "passes": [
+      "id": "stages-with-one-name-then-one-replaced",
+      "stages": [
         "a",
         "b",
         "a"
@@ -360,11 +360,11 @@
           "c"
         ]
       ],
-      "error": "the composition has two passes named `a`; its passes are a, b, a"
+      "error": "the pipeline has two stages named `a`; its stages are a, b, a"
     },
     {
-      "id": "passes-with-one-name-then-a-pass-it-lacks",
-      "passes": [
+      "id": "stages-with-one-name-then-a-stage-it-lacks",
+      "stages": [
         "a",
         "b",
         "a"
@@ -375,11 +375,11 @@
           "gone"
         ]
       ],
-      "error": "the composition has two passes named `a`; its passes are a, b, a"
+      "error": "the pipeline has two stages named `a`; its stages are a, b, a"
     },
     {
-      "id": "passes-with-one-name-then-one-added",
-      "passes": [
+      "id": "stages-with-one-name-then-one-added",
+      "stages": [
         "a",
         "b",
         "a"
@@ -393,11 +393,11 @@
           ]
         ]
       ],
-      "error": "the composition has two passes named `a`; its passes are a, b, a"
+      "error": "the pipeline has two stages named `a`; its stages are a, b, a"
     },
     {
-      "id": "a-duplicate-before-a-missing-pass",
-      "passes": [
+      "id": "a-duplicate-before-a-missing-stage",
+      "stages": [
         "tables",
         "uses",
         "dependencies"
@@ -415,11 +415,11 @@
           "gone"
         ]
       ],
-      "error": "the composition has two passes named `tables`; its passes are tables, uses, tables, dependencies"
+      "error": "the pipeline has two stages named `tables`; its stages are tables, uses, tables, dependencies"
     },
     {
-      "id": "the-passes-run-in-order",
-      "passes": [
+      "id": "the-stages-run-in-order",
+      "stages": [
         "a",
         "b",
         "c"
@@ -442,8 +442,8 @@
       ]
     },
     {
-      "id": "a-pass-it-lacks-fails-before-any-pass-runs",
-      "passes": [
+      "id": "a-stage-it-lacks-fails-before-any-stage-runs",
+      "stages": [
         "fails",
         "b"
       ],
@@ -457,11 +457,11 @@
         ]
       ],
       "run": true,
-      "error": "the composition was to run a pass before `gone`, which it doesn't have; its passes are fails, b"
+      "error": "the pipeline was to run a stage before `gone`, which it doesn't have; its stages are fails, b"
     },
     {
-      "id": "a-duplicate-fails-before-any-pass-runs",
-      "passes": [
+      "id": "a-duplicate-fails-before-any-stage-runs",
+      "stages": [
         "fails",
         "b"
       ],
@@ -475,7 +475,7 @@
         ]
       ],
       "run": true,
-      "error": "the composition has two passes named `fails`; its passes are fails, b, fails"
+      "error": "the pipeline has two stages named `fails`; its stages are fails, b, fails"
     }
   ]
 }

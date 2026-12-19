@@ -12,9 +12,9 @@ needs no `--trust` and reads any history revision. The user guide is
 [its page](../../../docs/builtins/extractors/composer-dependencies.md).
 
 The built-in is composable: it is the default composition of the public
-[`composer`](../composer/README.md) library's passes, and this crate only
+[`composer`](../composer/README.md) library's stages, and this crate only
 describes it. A team's own package conventions (the layer or owner each
-package's `composer.json` records under `extra`, say) are passes it adds in a
+package's `composer.json` records under `extra`, say) are stages it adds in a
 small custom extractor; see [Extending](#extending).
 
 ## Inputs
@@ -118,22 +118,22 @@ locked but didn't (`unresolved`, `[from ID, name]`), `skipped` manifests and
 
 A team's packages follow conventions Composer knows nothing about, usually
 recorded in each `composer.json` under `extra`: the architectural layer a
-package belongs to, the team that owns it. Add them as a pass of your own after
+package belongs to, the team that owns it. Add them as a stage of your own after
 `graph`, which can read the manifest each project is drawn from
 (`database.project(id)`, with the whole manifest as `json`) and the locked
 package behind each package (`database.locked(id)`), or before it, to change the
 projects or lockfiles read. The extension is a custom extractor: a small Rust
 program that runs the library's `main` with the default composition and your
-pass. It draws every project, package and relationship the built-in draws, under
-the same IDs:
+stage. It draws every project, package and relationship the built-in draws,
+under the same IDs:
 
 ```rust
-use projections_extractor_composer::{PASS_GRAPH, Pass, defaults};
+use projections_extractor_composer::{STAGE_GRAPH, Stage, defaults};
 use serde_json::json;
 
 fn main() -> std::process::ExitCode {
     // Each project names its owning team in `extra.owner`.
-    let owners = Pass::new("owners", |database| {
+    let owners = Stage::new("owners", |database| {
         let owners: Vec<(String, String)> = database
             .entities
             .iter()
@@ -147,7 +147,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_composer::main(defaults().after(PASS_GRAPH, [owners]))
+    projections_extractor_composer::main(defaults().after(STAGE_GRAPH, [owners]))
 }
 ```
 
@@ -163,7 +163,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`composer` README](../composer/README.md) describes the core (the manifest
-and lockfile readers, resolution and the graph), the passes, and the complete
+and lockfile readers, resolution and the graph), the stages, and the complete
 example its extension conformance test runs, which checks a monorepo's layering.
 
 ## Tests

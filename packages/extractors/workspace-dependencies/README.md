@@ -264,19 +264,19 @@ revision always produces the same extraction.
 Teams record conventions in their packages' manifests that package managers
 ignore: an architectural layer, an owning team, a deployment unit, under a key
 of their own. The built-in draws each workspace package from what package
-managers read, so those don't show. Add the convention as a pass of your own
+managers read, so those don't show. Add the convention as a stage of your own
 after `graph`, over the [`node-workspace`](../node-workspace/README.md)
 library's default composition: `Dependencies::package` is the workspace package
 an entity is drawn from, its manifest included. The extension is a custom
 extractor: a small Rust program that runs the library's `main` with the default
-composition and your pass. Every package and dependency keeps its ID:
+composition and your stage. Every package and dependency keeps its ID:
 
 ```rust
-use projections_extractor_node_workspace::{PASS_GRAPH, Pass, defaults};
+use projections_extractor_node_workspace::{STAGE_GRAPH, Stage, defaults};
 use serde_json::json;
 
 fn main() -> std::process::ExitCode {
-    let layers = Pass::new("layers", |dependencies| {
+    let layers = Stage::new("layers", |dependencies| {
         let mut layers = Vec::new();
         for entity in &dependencies.entities {
             let Some(id) = entity["id"].as_str() else { continue };
@@ -291,7 +291,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_node_workspace::main(defaults().after(PASS_GRAPH, [layers]))
+    projections_extractor_node_workspace::main(defaults().after(STAGE_GRAPH, [layers]))
 }
 ```
 
@@ -307,7 +307,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`node-workspace` README](../node-workspace/README.md) describes the core
-(`Dependencies`, its `Workspace` and `Package`s, and `package`), the passes, and
+(`Dependencies`, its `Workspace` and `Package`s, and `package`), the stages, and
 the example its extension conformance test runs.
 
 ## Tests

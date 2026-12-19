@@ -187,9 +187,9 @@ rules shared across all of them.
   work.
 - [Projection definitions](contracts/definitions.md) documents the definition
   file format.
-- [Conventions](contracts/conventions.md) specifies `inputs.conventions`, a
-  built-in's conventions as data and CEL hooks, and the extractor CEL
-  environment.
+- [Conventions](contracts/conventions.md) specifies `inputs.conventions`, the
+  convention options built-ins share: data and, where a built-in offers them,
+  CEL hooks, with the CEL environment those hooks see.
 - [Saved extractions and CI artifacts](contracts/saved-documents.md) covers
   saved extraction documents and CI artifact manifests.
 - [Comparisons](contracts/comparisons.md) specifies the comparison document, the
@@ -201,6 +201,9 @@ rules shared across all of them.
   exceptions and tests, outcomes and enforcement, and the verification document.
 - [Renderer frame protocol](contracts/renderer-frames.md) defines the message
   protocol between a host and a renderer iframe.
+- [Embedding bridge](contracts/embedding-bridge.md) defines the messages a page
+  that frames a self-contained Projections page exchanges with it: comment
+  markers, focus, selection and theme.
 - [Facts](contracts/facts.md) specifies the facts a gatherer collects for an
   extractor library to read, their kinds and how kinds change.
 
@@ -247,18 +250,22 @@ head's.
   trust.
 - A **comparator** never needs trust, because comparator files are declarative
   data executed inside a sandboxed interpreter.
-- A **custom renderer** bundle is repository code, so it always requires trust
-  (`rendererRequiresTrust`), whichever revision supplies it—the working tree,
-  `HEAD`, a base, a head, or the default branch—just like an extractor that runs
-  repository code. One grant (`--trust`) covers a projection's extractor and
-  renderer. Without trust, the host draws with the built-in renderer for the
-  extraction's schema and says why. Every host enforces this rule: the Inspector
-  and viewer, VS Code (where a trusted workspace passes `--trust`),
-  `show`/`compare --png`, the `screenshot` tool, and `check`'s renderer checks.
-  Because a renderer development server serves live package sources rather than
-  the committed bundle, the Inspector only connects to one with `--trust`.
-  Bundles referenced by a scenarios document follow
-  [the scenarios rule](contracts/scenarios.md).
+- A **custom renderer**, a bundle or a renderer package (`{source}`), is
+  repository code, so it always requires trust (`rendererRequiresTrust`),
+  whichever revision supplies it—the working tree, `HEAD`, a base, a head, or
+  the default branch—just like an extractor that runs repository code. One grant
+  (`--trust`) covers a projection's extractor and renderer. Without trust, the
+  host draws with the built-in renderer for the extraction's schema and says
+  why. Every host enforces this rule: the Inspector and viewer, VS Code (where a
+  trusted workspace passes `--trust`), `show`/`compare --png`, the `screenshot`
+  tool, and `check`'s renderer checks. Because a renderer development server
+  serves live package sources rather than the committed bundle, the Inspector
+  only connects to one with `--trust`. A renderer package's build command
+  (`renderer.json`'s `build`) runs repository code too, so it runs only with the
+  same grant, and only in the working tree: another revision's built renderer
+  isn't built locally, so the host draws that side with the built-in renderer
+  and says why (`rendererUnavailable`). Bundles referenced by a scenarios
+  document follow [the scenarios rule](contracts/scenarios.md).
 
 Renderer iframes run with `sandbox="allow-scripts"` and a content security
 policy that grants no origin (not even the host's) and sets

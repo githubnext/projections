@@ -5,6 +5,9 @@ allow:
   - path: packages/extractors/typescript-support/src/listing.ts
     count: 1
     reason: Probes paths listed by git; a path that fails lstat was removed and cannot be read.
+  - path: packages/host/core/src/embedding/anchor.ts
+    count: 1
+    reason: Decodes an anchor an embedding page sent; invalid input is not an anchor, and the bridge says so (`invalid`).
   - path: packages/host/core/src/targets/encoding.ts
     count: 1
     reason: Decodes a target from a URL fragment; invalid input is not a target.

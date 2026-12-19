@@ -10,7 +10,7 @@ import org.springframework.beans.factory.config.BeanDefinition;
 
 /**
  * A bean's registration facts: its names, contract, kind, implementation, @Bean method, definition and the annotations
- * the extractor's passes read conventions from. The passes ({@code src/container.rs}) draw its service, registration
+ * the extractor's stages read conventions from. The stages ({@code src/container.rs}) draw its service, registration
  * and implementation entities.
  */
 final class Registration {

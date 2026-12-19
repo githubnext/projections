@@ -81,7 +81,7 @@ file. A file that doesn't parse fails the extraction, naming the file and line.
 ## Extending
 
 A team's conventions, such as an `@internal` directive on what it doesn't
-publish or an owner named in a type's description, are passes of its own on top
+publish or an owner named in a type's description, are stages of its own on top
 of this built-in, in a small custom extractor: see
 [Extending](../graphql/README.md#extending) in the library's README.
 

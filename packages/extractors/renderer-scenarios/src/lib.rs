@@ -1,4 +1,4 @@
-//! The `renderer-scenarios` built-in: [`projections_extractor_scenario_catalog`]'s default composition of passes, which
+//! The `renderer-scenarios` built-in: [`projections_extractor_scenario_catalog`]'s default pipeline of stages, which
 //! a team composes its own conventions on top of (see that library).
 
 use anyhow::Result;

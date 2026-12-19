@@ -1,4 +1,4 @@
-//! The `command-output` built-in: [`projections_extractor_command_results`]'s default composition of passes, which a
+//! The `command-output` built-in: [`projections_extractor_command_results`]'s default pipeline of stages, which a
 //! team composes its own conventions on top of (see that library).
 
 use anyhow::Result;

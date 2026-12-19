@@ -1,4 +1,4 @@
-// The decomposable built-ins check's Rust adapter: a library is a crate, read from its manifest and source without a
+// The built-ins check's Rust adapter: a library is a crate, read from its manifest and source without a
 // toolchain.
 import {rustUses} from '../conformance-rust.mjs'
 import {rustCrate, rustModules, rustPathDependencies, rustSource} from '../sources.mjs'

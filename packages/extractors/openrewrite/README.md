@@ -13,12 +13,12 @@ it. The built-in is this crate's default composition:
 projections_extractor_openrewrite::extract(cx, projections_extractor_openrewrite::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_openrewrite::main(defaults().after(PASS_USES, [flags()]))
+    projections_extractor_openrewrite::main(defaults().after(STAGE_USES, [flags()]))
 }
 ```
 
@@ -57,41 +57,41 @@ serde_json = "1"
 
 The built-in's entity IDs start with `module:`, `source:`, `package:`, `type:`,
 `project:` and `artifact:`, and its relationship IDs with their kind
-(`contains:`, `uses:`, `depends-on:`). An item a pass adds uses an ID prefix of
+(`contains:`, `uses:`, `depends-on:`). An item a stage adds uses an ID prefix of
 its own (`flag:`), so it never collides with the built-in's.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Database` passes share: the extractor's
+A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the drawing `options`, whether the tables are `present`, the
 `tables` read, the CSV files `ignored` and every other CSV file `beside` them,
 the `graph`, and more `metadata`. `defaults()` is, in order:
 
-| Pass           | What it does                                                                                          |
-| -------------- | ----------------------------------------------------------------------------------------------------- |
-| `tables`       | Finds the tables and reads the ones the built-in knows; the other CSV files beside them are `beside`. |
-| `uses`         | Draws each source file's uses of packages (or types), inside its build module.                        |
-| `dependencies` | Draws each build project's dependencies, inside the module `inputs.projects` or its name places it.   |
+| Stage                                  | What it does                                                                                          |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `openrewrite-data-tables/tables`       | Finds the tables and reads the ones the built-in knows; the other CSV files beside them are `beside`. |
+| `openrewrite-data-tables/uses`         | Draws each source file's uses of packages (or types), inside its build module.                        |
+| `openrewrite-data-tables/dependencies` | Draws each build project's dependencies, inside the module `inputs.projects` or its name places it.   |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have, or has two passes with one name,
-fails, naming the passes it has. Change `options` before `uses`; read the tables
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Change `options` before `uses`; read the tables
 `beside` them, or annotate the source files and packages, after `uses`.
 
 ## Extending
 
 A team's own recipe exports a data table of its own: which feature flags each
-source file checks. This pass reads it from the CSV files beside the tables and
+source file checks. This stage reads it from the CSV files beside the tables and
 draws each flag a drawn source file checks:
 
 ```rust
-use projections_extractor_openrewrite::{PASS_USES, Pass, comments, defaults, parse, project_source, source_id};
+use projections_extractor_openrewrite::{STAGE_USES, Stage, comments, defaults, parse, project_source, source_id};
 use projections_extractor_sdk::{key, relationship};
 use serde_json::json;
 
 /// The team's `FindFeatureFlags` recipe exports which flags each source file checks.
-fn flags() -> Pass {
-    Pass::new("feature-flags", |database| {
+fn flags() -> Stage {
+    Stage::new("feature-flags", |database| {
         for path in &database.beside {
             let text = database.cx.read_source(path)?;
             if !comments(&text).0.iter().any(|comment| comment == "@name com.example.table.FeatureFlagChecks") {
@@ -113,7 +113,7 @@ fn flags() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_openrewrite::main(defaults().after(PASS_USES, [flags()]))
+    projections_extractor_openrewrite::main(defaults().after(STAGE_USES, [flags()]))
 }
 ```
 

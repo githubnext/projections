@@ -13,12 +13,12 @@ built-in is this crate's default composition:
 projections_extractor_swift_api::extract(cx, projections_extractor_swift_api::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_swift_api::main(defaults().before(PASS_DECLARATIONS, [underscored()]))
+    projections_extractor_swift_api::main(defaults().before(STAGE_DECLARATIONS, [underscored()]))
 }
 ```
 
@@ -48,25 +48,25 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   graph, and what can't be part of the API without them (their members,
   extensions and requirements, and the default implementations of a rejected
   requirement, which would otherwise stand in its place), with every
-  relationship from or to them. A pass leaves declarations out of the API with
+  relationship from or to them. A stage leaves declarations out of the API with
   it. `declared_name(symbol)` is the name a symbol declares, its path's last
   component: a symbol's title can be qualified (`Box.Element`).
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Database` passes share: the extractor's
+A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the symbol `graphs`, the `modules` whose declarations are the
 API, the `sources`, and the `entities`, `relationships` and more `metadata`.
 `defaults()` is, in order:
 
-| Pass           | What it does                                                                                                          |
-| -------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `graphs`       | Reads `inputs.symbolGraphPath`'s graphs, or runs `swift package dump-symbol-graph` (with trust); chooses the modules. |
-| `declarations` | Converts the modules' public symbols into declarations with their contract facts.                                     |
+| Stage                           | What it does                                                                                                          |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `swift-public-api/graphs`       | Reads `inputs.symbolGraphPath`'s graphs, or runs `swift package dump-symbol-graph` (with trust); chooses the modules. |
+| `swift-public-api/declarations` | Converts the modules' public symbols into declarations with their contract facts.                                     |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have, or has two passes with one name,
-fails, naming the passes it has. Leave symbols out of the API, or change them,
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Leave symbols out of the API, or change them,
 before `declarations`; annotate the declarations after it. A revision without
 the package (or the graphs) has no graphs, and its extraction is absent.
 
@@ -75,26 +75,27 @@ the package (or the graphs) has no graphs, and its extraction is absent.
 Swift has no access level between `public` and `package` for code its clients
 shouldn't use, so packages mark such declarations by convention: a leading
 underscore, as the standard library does. The built-in shows them as API. This
-pass leaves them out, with every relationship to them:
+stage leaves them out, with every relationship to them:
 
 ```rust
-use projections_extractor_swift_api::{PASS_DECLARATIONS, Pass, declared_name, defaults, retain_symbols};
+use projections_extractor_swift_api::{STAGE_DECLARATIONS, Stage, declared_name, defaults, retain_symbols};
 
-fn underscored() -> Pass {
-    Pass::new("underscored", |database| {
+fn underscored() -> Stage {
+    Stage::new("underscored", |database| {
         retain_symbols(&mut database.graphs, |symbol| !declared_name(symbol).starts_with('_'));
         Ok(())
     })
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_swift_api::main(defaults().before(PASS_DECLARATIONS, [underscored()]))
+    projections_extractor_swift_api::main(defaults().before(STAGE_DECLARATIONS, [underscored()]))
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes this pass on top of the default and checks that the extraction
-is the built-in's without the underscored declaration and what refers to it.
+test: it composes this stage on top of the default and checks that the
+extraction is the built-in's without the underscored declaration and what refers
+to it.
 
 ## Tests
 

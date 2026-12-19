@@ -1,12 +1,12 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's naming convention composed on top
-//! of the built-in's default composition, through the public library alone, without changing the built-in. Its pass is
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's naming convention composed on top
+//! of the built-in's default composition, through the public library alone, without changing the built-in. Its stage is
 //! the example the README's "Extending" section shows.
 //!
 //! It is also the equivalence test of the built-in's conventions (docs/contracts/conventions.md): the `naming`
-//! convention in a definition gives the same extraction as the hand-written pass it stands for, and as the pass the
+//! convention in a definition gives the same extraction as the hand-written stage it stands for, and as the stage the
 //! library exports for it.
 
-use projections_extractor_go_orm::{PASS_MODELS, Pass, Passes, conventions, defaults, extract};
+use projections_extractor_go_orm::{Pipeline, STAGE_MODELS, Stage, conventions, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
@@ -50,8 +50,8 @@ func (AuditEntry) TableName() string { return "audit_log" }
 "#;
 
 /// The team's convention: GORM's `NamingStrategy{TablePrefix: "shop_"}`, so every table the ORM names is prefixed.
-fn table_prefix() -> Pass {
-    Pass::new("table-prefix", |database| {
+fn table_prefix() -> Stage {
+    Stage::new("table-prefix", |database| {
         for model in database.models.iter_mut().filter(|model| !model.named) {
             model.table = format!("shop_{}", model.table);
         }
@@ -60,25 +60,25 @@ fn table_prefix() -> Pass {
 }
 
 /// The convention on top of the built-in.
-fn compose() -> Passes {
-    defaults().after(PASS_MODELS, [table_prefix()])
+fn compose() -> Pipeline {
+    defaults().after(STAGE_MODELS, [table_prefix()])
 }
 
-/// The extraction `passes` make of the shop.
-fn extraction(passes: Passes) -> Value {
+/// The extraction `pipeline` make of the shop.
+fn extraction(pipeline: Pipeline) -> Value {
     extraction_of(
         &[("go.mod", GO_MOD), ("cmd/server/main.go", MAIN), ("models/models.go", MODELS)],
-        passes,
+        pipeline,
     )
 }
 
-/// The extraction `passes` make of an application of `files`.
-fn extraction_of(files: &[(&str, &str)], passes: Passes) -> Value {
-    extraction_with(files, passes, json!({}))
+/// The extraction `pipeline` make of an application of `files`.
+fn extraction_of(files: &[(&str, &str)], pipeline: Pipeline) -> Value {
+    extraction_with(files, pipeline, json!({}))
 }
 
-/// The extraction `passes` make of an application of `files`, for a definition with `inputs`.
-fn extraction_with(files: &[(&str, &str)], passes: Passes, inputs: Value) -> Value {
+/// The extraction `pipeline` make of an application of `files`, for a definition with `inputs`.
+fn extraction_with(files: &[(&str, &str)], pipeline: Pipeline, inputs: Value) -> Value {
     let root = tempfile::tempdir().unwrap();
     for (path, text) in files {
         let path = root.path().join(path);
@@ -87,7 +87,7 @@ fn extraction_with(files: &[(&str, &str)], passes: Passes, inputs: Value) -> Val
     }
     let definition = json!({"id": "schema", "extractor": "go-orm-schema", "inputs": inputs});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
 }
 
 /// The extraction with each of the built-in's table names `rename`d, as text.
@@ -145,38 +145,42 @@ fn an_inferred_foreign_key_keeps_its_table_when_two_models_share_a_name() {
 }
 
 #[test]
-fn a_composition_naming_a_pass_it_lacks_fails() {
+fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "schema", "extractor": "go-orm-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("tables", [table_prefix()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass after `tables`") && error.contains("files, models, conventions, entities"),
+        error.contains("a stage after `tables`")
+            && error.contains("go-orm-schema/files, go-orm-schema/models, go-orm-schema/conventions, go-orm-schema/entities"),
         "{error}"
     );
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "schema", "extractor": "go-orm-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(
         &cx,
         defaults()
-            .before("files", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before(
+                "go-orm-schema/files",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("tables", [table_prefix()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass after `tables`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `tables`, which it doesn't have"), "{error}");
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
@@ -186,35 +190,35 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }
 
-/// The shop's entities and relationships `passes` draw for a definition with `inputs`.
-fn drawn(passes: Passes, inputs: Value) -> Value {
+/// The shop's entities and relationships `pipeline` draw for a definition with `inputs`.
+fn drawn(pipeline: Pipeline, inputs: Value) -> Value {
     let extraction = extraction_with(
         &[("go.mod", GO_MOD), ("cmd/server/main.go", MAIN), ("models/models.go", MODELS)],
-        passes,
+        pipeline,
         inputs,
     );
     json!({"entities": extraction["entities"], "relationships": extraction["relationships"]})
 }
 
 #[test]
-fn the_naming_convention_gives_the_extraction_of_the_pass_it_stands_for() {
+fn the_naming_convention_gives_the_extraction_of_the_stage_it_stands_for() {
     let hand_written = drawn(compose(), json!({}));
     let convention = json!({"conventions": {"naming": {"tables": {"prefix": "shop_"}}}});
     assert_eq!(drawn(defaults(), convention), hand_written);
-    // And of the pass the library exports for it, composed in code.
-    let exported = defaults().after(PASS_MODELS, [conventions::table_prefix("shop_", "", None)]);
+    // And of the stage the library exports for it, composed in code.
+    let exported = defaults().after(STAGE_MODELS, [conventions::table_prefix("shop_", "", None)]);
     assert_eq!(drawn(exported, json!({})), hand_written);
 }
 
 #[test]
-fn a_naming_hook_gives_the_extraction_of_the_pass_it_stands_for() {
+fn a_naming_hook_gives_the_extraction_of_the_stage_it_stands_for() {
     // Hand-written: the tables of types whose name ends in `Order` get a `sales_` prefix; the rest keep the ORM's name.
-    let sales = Pass::new("sales", |database| {
+    let sales = Stage::new("sales", |database| {
         for model in database
             .models
             .iter_mut()
@@ -224,19 +228,19 @@ fn a_naming_hook_gives_the_extraction_of_the_pass_it_stands_for() {
         }
         Ok(())
     });
-    let hand_written = drawn(defaults().after(PASS_MODELS, [sales]), json!({}));
+    let hand_written = drawn(defaults().after(STAGE_MODELS, [sales]), json!({}));
     let hook = "logical.endsWith('Order') ? 'sales_' + name : null";
     let convention = json!({"conventions": {"naming": {"tables": {"name": hook}}}});
     let by_convention = drawn(defaults(), convention);
     assert_eq!(by_convention, hand_written);
     assert!(by_convention.to_string().contains("sales_orders"), "{by_convention}");
-    let exported = defaults().after(PASS_MODELS, [conventions::table_hook(hook).unwrap()]);
+    let exported = defaults().after(STAGE_MODELS, [conventions::table_hook(hook).unwrap()]);
     assert_eq!(drawn(exported, json!({})), hand_written);
 }
 
 #[test]
 fn without_conventions_the_extraction_is_the_built_ins() {
-    let built_in = extraction(defaults().without(projections_extractor_go_orm::PASS_CONVENTIONS));
+    let built_in = extraction(defaults().without(projections_extractor_go_orm::STAGE_CONVENTIONS));
     assert_eq!(extraction(defaults()), built_in);
     assert_eq!(
         drawn(defaults(), json!({"conventions": {"naming": {}}})),

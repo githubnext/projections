@@ -68,6 +68,8 @@ export interface TableMode {
   frameWidth?: number
   /** The first column is tinted (`tint`). */
   tintFirst?: boolean
+  /** The last column is tinted (`tint`), so it reaches the frame's right edge where there is no Change column. */
+  tintLast?: boolean
   /** The table on the stage on its own, as a renderer of one table draws it, not in a `Group`. */
   bare?: boolean
   /** Nine columns whose headings are longer than their values, wider together than the frame. */
@@ -409,7 +411,8 @@ globalThis.showTable = mode => {
       .map(column => (fit ? {...column, width: 'fit' as const} : column))
       .map((column, index) => (mode.endFirst && index === 0 ? {...column, align: 'end' as const} : column))
       .map((column, index) => (mode.centerFirst && index === 0 ? {...column, align: 'center' as const} : column))
-      .map((column, index) => (mode.tintFirst && index === 0 ? {...column, tint: true} : column)),
+      .map((column, index) => (mode.tintFirst && index === 0 ? {...column, tint: true} : column))
+      .map((column, index, all) => (mode.tintLast && index === all.length - 1 ? {...column, tint: true} : column)),
     rows: extraction
       ? rowsOf(mode)
           .filter(row => row.after)

@@ -172,23 +172,23 @@ home-grown line classifier. Moving to tokei changes these results:
 ## Extending
 
 A convention of your own, such as leaving out the third-party sources your team
-copies in or counting the code its generators write separately, is a pass over
+copies in or counting the code its generators write separately, is a stage over
 the files the built-in selects or the counts it adds up. The extension is a
 custom extractor: a small Rust program that runs the
 [`code-counts`](../code-counts/README.md) library's `main` with the default
-composition and your pass. It draws every language the built-in draws, under the
-same IDs, with what your pass changes:
+composition and your stage. It draws every language the built-in draws, under
+the same IDs, with what your stage changes:
 
 ```rust
-use projections_extractor_code_counts::{PASS_FILES, Pass, defaults};
+use projections_extractor_code_counts::{STAGE_FILES, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
     // The team's third-party sources are copied in, not written here, so they aren't counted.
-    let without_third_party = Pass::new("without-third-party", |statistics| {
+    let without_third_party = Stage::new("without-third-party", |statistics| {
         statistics.files.retain(|file| !file.path.starts_with("third_party/"));
         Ok(())
     });
-    projections_extractor_code_counts::main(defaults().after(PASS_FILES, [without_third_party]))
+    projections_extractor_code_counts::main(defaults().after(STAGE_FILES, [without_third_party]))
 }
 ```
 
@@ -204,7 +204,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`code-counts` README](../code-counts/README.md) describes the options,
-readers and counters, the passes and the complete example its extension
+readers and counters, the stages and the complete example its extension
 conformance test runs.
 
 ## Tests

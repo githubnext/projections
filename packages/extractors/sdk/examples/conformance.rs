@@ -4,11 +4,11 @@
 //! point's.
 
 use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::passes::{self, Plain};
+use projections_extractor_sdk::pipeline::{self, Plain};
 
-/// A composition case's state: the names of the passes that ran.
-type Pass = passes::Pass<Plain<Vec<String>>>;
-type Passes = passes::Passes<Plain<Vec<String>>>;
+/// A composition case's state: the names of the stages that ran.
+type Stage = pipeline::Stage<Plain<Vec<String>>>;
+type Pipeline = pipeline::Pipeline<Plain<Vec<String>>>;
 use projections_extractor_sdk::{Context, Diagnostic, contract, fail, schema, serve, testing};
 use serde_json::{Map, Value, json};
 use std::io::{Read, Write};
@@ -198,36 +198,36 @@ fn round_trip(case: &Value) -> Result<Value> {
     })
 }
 
-/// A composition case: its passes composed as the case says, then checked, or run (each pass records its name, and
+/// A composition case: its stages composed as the case says, then checked, or run (each stage records its name, and
 /// one named `fails` fails), with the names in order.
 fn composition(case: &Value) -> Result<Value> {
-    let pass = |name: &str| -> Pass {
+    let stage = |name: &str| -> Stage {
         let named = name.to_owned();
-        Pass::new(name, move |ran: &mut Vec<String>| {
-            ensure!(named != "fails", "the pass `fails` ran");
+        Stage::new(name, move |ran: &mut Vec<String>| {
+            ensure!(named != "fails", "the stage `fails` ran");
             ran.push(named.clone());
             Ok(())
         })
     };
     let names = |value: &Value| -> Vec<String> { serde_json::from_value(value.clone()).unwrap_or_default() };
-    let mut passes = Passes::from(names(&case["passes"]).iter().map(|name| pass(name)).collect::<Vec<_>>());
+    let mut pipeline = Pipeline::from(names(&case["stages"]).iter().map(|name| stage(name)).collect::<Vec<_>>());
     for operation in case["operations"].as_array().into_iter().flatten() {
         let name = operation[1].as_str().unwrap_or_default();
-        passes = match operation[0].as_str().unwrap_or_default() {
-            "before" => passes.before(name, names(&operation[2]).iter().map(|name| pass(name))),
-            "after" => passes.after(name, names(&operation[2]).iter().map(|name| pass(name))),
-            "replace" => passes.replace(name, pass(operation[2].as_str().unwrap_or_default())),
-            "without" => passes.without(name),
+        pipeline = match operation[0].as_str().unwrap_or_default() {
+            "before" => pipeline.before(name, names(&operation[2]).iter().map(|name| stage(name))),
+            "after" => pipeline.after(name, names(&operation[2]).iter().map(|name| stage(name))),
+            "replace" => pipeline.replace(name, stage(operation[2].as_str().unwrap_or_default())),
+            "without" => pipeline.without(name),
             other => bail!("no operation {other}"),
         };
     }
     if case["run"].as_bool().unwrap_or_default() {
         let mut ran = Vec::new();
-        passes.run(&mut ran)?;
+        pipeline.run(&mut ran)?;
         return Ok(Value::from(ran));
     }
-    passes.check()?;
-    Ok(Value::from(passes.names()))
+    pipeline.check()?;
+    Ok(Value::from(pipeline.names()))
 }
 
 /// A preservation case: the harness over the built-in's extraction and the extension's (`again` the second time).

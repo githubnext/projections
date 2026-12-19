@@ -1,0 +1,205 @@
+import assert from 'node:assert/strict'
+import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import {fileURLToPath} from 'node:url'
+import {fixtureRequest, matchGolden} from '@githubnext/projections-sdk/extractor/testing'
+import {
+  build,
+  contractRequest,
+  defaults,
+  extract,
+  NEWEST_FORMAT_VERSION,
+  parseContract,
+  type ContractRequest,
+  type Extraction,
+} from '../src/index.ts'
+
+const fixtures = fileURLToPath(new URL('fixtures/', import.meta.url))
+// prisma-schema's golden extraction of the Prisma 7 schema the prisma7 fixture's contract was emitted from.
+const rustGolden = fileURLToPath(new URL('../../../extractors/prisma-schema/tests/fixtures/goldens/schema.json', import.meta.url))
+
+const request = (fixture: string, files: string[], inputs: Record<string, unknown> = {}, trusted = false): ContractRequest => ({
+  root: path.join(fixtures, fixture),
+  files,
+  inputs,
+  trusted,
+})
+
+/** The shop fixture as the runner would send it: every file of the revision. */
+const shop = () => contractRequest(fixtureRequest(path.join(fixtures, 'shop')))
+const ids = (extraction: Pick<Extraction, 'entities' | 'relationships'>) =>
+  [...extraction.entities, ...extraction.relationships].map(item => item.id)
+const entity = (extraction: Extraction, id: string) => extraction.entities.find(item => item.id === id)
+
+/** A saved extraction's items, checked: each has an ID. */
+function itemsOf(value: unknown): Pick<Extraction, 'entities' | 'relationships'> {
+  const lists = (field: string) => {
+    const items: unknown = typeof value === 'object' && value !== null && field in value ? Reflect.get(value, field) : undefined
+    assert.ok(Array.isArray(items), `the extraction has ${field}`)
+    return items.map(item => {
+      const id: unknown = typeof item === 'object' && item !== null ? Reflect.get(item, 'id') : undefined
+      assert.equal(typeof id, 'string')
+      return {id: String(id), kind: '', label: ''}
+    })
+  }
+  return {entities: lists('entities'), relationships: lists('relationships').map(item => ({...item, from: '', to: ''}))}
+}
+
+test('the shop contract adds its tables, columns, keys, foreign keys and enum', async () => {
+  const extraction = await extract(shop())
+  assert.equal(extraction.schema, 'database/v0')
+  const kinds = extraction.entities.map(item => item.kind)
+  assert.deepEqual([...new Set(kinds)].toSorted(), ['column', 'constraint', 'enum', 'table'])
+  assert.deepEqual(entity(extraction, 'table:/orders')?.data, {namespace: null, provider: 'postgresql'})
+  assert.deepEqual(entity(extraction, 'column:table%3A%2Forders/total')?.data, {
+    table: 'table:/orders',
+    type: 'numeric',
+    nativeType: null,
+    databaseType: 'numeric(10,2)',
+    nullable: false,
+    list: false,
+    hasDefault: false,
+    default: null,
+    updatedAt: false,
+  })
+  assert.equal(entity(extraction, 'column:table%3A%2Forders/status')?.data?.type, 'enum:OrderStatus')
+  assert.deepEqual(entity(extraction, 'enum:OrderStatus')?.data, {values: ['pending', 'paid', 'shipped']})
+  // A key Prisma generated a hashed name for is identified by its columns.
+  assert.equal(
+    entity(extraction, 'constraint:table%3A%2Forders/index/%5B%22customer_id%22%5D')?.data?.databaseName,
+    'orders_customer_id_idx_e16dfa6b',
+  )
+  // The contract leaves out NO ACTION, the SQL default.
+  assert.deepEqual(entity(extraction, 'constraint:table%3A%2Forders/foreign-key/%5B%22customer_id%22%5D/table%3A%2Fcustomers')?.data, {
+    table: 'table:/orders',
+    type: 'foreign-key',
+    columns: ['customer_id'],
+    target: 'table:/customers',
+    references: ['id'],
+    onDelete: 'Cascade',
+    onUpdate: 'NoAction',
+  })
+  assert.deepEqual(extraction.metadata?.sources, ['prisma/contract.json'])
+  matchGolden(path.join(fixtures, 'shop/expected.json'), extraction)
+})
+
+test('a contract emitted from a Prisma 7 schema keeps every item prisma-schema gives that schema', async () => {
+  const extraction = await extract(request('prisma7', ['prisma/contract.json', 'prisma/schema.prisma']))
+  const golden = itemsOf(JSON.parse(await readFile(rustGolden, 'utf8')))
+  const kept = new Set(ids(extraction))
+  assert.deepEqual(
+    ids(golden).filter(id => !kept.has(id)),
+    [],
+  )
+  // The implicit many-to-many relation's join table is a table, as the database has it.
+  assert.ok(kept.has('table:/_TagToUser'))
+})
+
+test('a list column is a list, and a default with a quoted comma stays one expression', async () => {
+  const extraction = await extract(request('prisma7', ['prisma/contract.json', 'prisma/schema.prisma']))
+  const root = await mkdtemp(path.join(tmpdir(), 'prisma-contract-'))
+  try {
+    const contract = parseContract(await readFile(path.join(fixtures, 'prisma7/prisma/contract.json'), 'utf8'), 'contract.json')
+    const namespace = contract.storage.namespaces.public
+    const users = namespace?.entries.table?.users
+    assert.ok(namespace && users)
+    const {name, email_address: email} = users.columns
+    assert.ok(name && email)
+    const columns = {
+      ...users.columns,
+      name: {...name, many: {elementNullable: true}},
+      email_address: {...email, default: {kind: 'function', expression: "concat('a,b', 'c')"}},
+    }
+    const entries = {...namespace.entries, table: {...namespace.entries.table, users: {...users, columns}}}
+    const changedContract = {...contract, storage: {...contract.storage, namespaces: {public: {...namespace, entries}}}}
+    await mkdir(path.join(root, 'prisma'))
+    await writeFile(path.join(root, 'prisma/contract.json'), JSON.stringify(changedContract))
+    const changed = await extract({root, files: ['prisma/contract.json'], inputs: {}, trusted: false})
+    assert.equal(entity(extraction, 'column:table%3A%2Fusers/name')?.data?.list, false)
+    assert.equal(entity(changed, 'column:table%3A%2Fusers/name')?.data?.list, true)
+    assert.deepEqual(entity(changed, 'column:table%3A%2Fusers/email_address')?.data?.default, {
+      name: 'dbgenerated',
+      args: ["concat('a,b', 'c')"],
+    })
+  } finally {
+    await rm(root, {recursive: true, force: true})
+  }
+})
+
+test('a revision without the named contract is absent, and one with two unnamed contracts names them', async () => {
+  const missing = await extract(request('shop', ['prisma.config.ts'], {contract: 'prisma/contract.json'}))
+  assert.equal(missing.presence, 'absent')
+  assert.deepEqual(missing.missingInputs, ['prisma/contract.json'])
+  const root = await mkdtemp(path.join(tmpdir(), 'prisma-contract-'))
+  try {
+    const text = await readFile(path.join(fixtures, 'shop/prisma/contract.json'), 'utf8')
+    for (const file of ['a/contract.json', 'b/contract.json', 'migrations/snapshots/abc/contract.json']) {
+      await mkdir(path.dirname(path.join(root, file)), {recursive: true})
+      await writeFile(path.join(root, file), text)
+    }
+    const files = ['a/contract.json', 'b/contract.json', 'migrations/snapshots/abc/contract.json']
+    await assert.rejects(
+      extract({root, files, inputs: {}, trusted: false}),
+      /2 Prisma contracts \(a\/contract\.json, b\/contract\.json\): name the one/u,
+    )
+    // Migration snapshots are Prisma's own copies, never the project's contract.
+    const one = await extract({root, files: files.slice(1), inputs: {}, trusted: false})
+    assert.deepEqual(one.metadata?.sources, ['b/contract.json'])
+  } finally {
+    await rm(root, {recursive: true, force: true})
+  }
+})
+
+test('a contract format newer than the library reads, or none, is refused before anything else', () => {
+  const newer = JSON.stringify({formatVersion: NEWEST_FORMAT_VERSION + 1})
+  assert.throws(() => parseContract(newer, 'contract.json'), /formatVersion 2, newer than the 1 this version of Projections reads/u)
+  assert.throws(() => parseContract('{"targetFamily":"sql"}', 'contract.json'), /has no formatVersion: a Prisma 8 pre-release wrote it/u)
+  assert.throws(
+    () =>
+      parseContract(JSON.stringify({formatVersion: 1, targetFamily: 'mongo', target: 'mongo', storage: {namespaces: {}}}), 'contract.json'),
+    /reads SQL contracts/u,
+  )
+})
+
+test("emitting needs --trust and the project's own Prisma 8, which it never installs", async () => {
+  await assert.rejects(extract(request('shop', [], {emit: true})), /run with --trust/u)
+  const root = await mkdtemp(path.join(tmpdir(), 'prisma-contract-'))
+  try {
+    await assert.rejects(
+      extract({root, files: [], inputs: {emit: true}, trusted: true}),
+      /@prisma\/orm-toolchain\), which isn't installed in .*Projections installs nothing/su,
+    )
+  } finally {
+    await rm(root, {recursive: true, force: true})
+  }
+})
+
+test("numeric enum values are named, and a generator's parameters are kept", async () => {
+  const shopContract = await readFile(path.join(fixtures, 'shop/prisma/contract.json'), 'utf8')
+  // A numeric value set beside the shop's, and parameters on its first client-generated default.
+  const text = shopContract
+    .replace(/"valueSet":\s*\{(?=\s*"OrderStatus":\s*\{\s*"kind")/u, '$&"Priority": {"kind": "valueSet", "values": [1, 10]},')
+    .replace(/"onCreate":\s*\{/u, '$&"params": {"size": 12},')
+  const contract = parseContract(text, 'prisma/contract.json')
+  const extraction = await build({contract, source: 'prisma/contract.json', emitted: false}, defaults())
+  assert.deepEqual(entity(extraction, 'enum:Priority')?.data?.values, [
+    {name: '1', value: 1},
+    {name: '10', value: 10},
+  ])
+  assert.deepEqual(entity(extraction, 'column:table%3A%2Fcustomers/id')?.data?.default, {name: 'uuidv4', args: [], params: {size: 12}})
+})
+
+test('inputs.namespaces "all" keeps the default database schema in IDs', async () => {
+  const files = ['prisma.config.ts', 'prisma/contract.json', 'prisma/contract.prisma']
+  const named = await extract(request('shop', files, {namespaces: 'all'}))
+  assert.equal(entity(named, 'table:public/customers')?.data?.namespace, 'public')
+  assert.ok(entity(await extract(shop()), 'table:/customers'))
+  await assert.rejects(extract(request('shop', files, {namespaces: 'some'})), /inputs\.namespaces must be one of "all", "named"/u)
+  await assert.rejects(extract(request('shop', files, {snapshot: 'x'})), /inputs\.snapshot isn't an option of this extractor/u)
+  await assert.rejects(
+    extract(request('shop', [], {contract: 'c.json', emit: true})),
+    /inputs\.emit is an alternative to inputs\.contract/u,
+  )
+})

@@ -1,4 +1,6 @@
 import {useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction} from 'react'
+import {subjectDigests} from '@githubnext/projections-host'
+import type {ProjectionEngine} from '@githubnext/projections-schemas'
 import type {ControllerStore} from '../details.js'
 import type {InspectorHandle} from '../control.js'
 import type {ProjectionStatus} from '../shell/switcher.js'
@@ -22,6 +24,7 @@ export interface HandleActions {
 export function useInspectorHandle({
   handleRef,
   controllers,
+  engine,
   state,
   actions,
   setSource,
@@ -31,6 +34,8 @@ export function useInspectorHandle({
 }: {
   handleRef: ((handle: InspectorHandle | null) => void) | undefined
   controllers: ControllerStore
+  /** The engine the presented view's digests are computed with (`targetDigests`). */
+  engine: ProjectionEngine
   state: HandleState
   actions: HandleActions
   setSource: Dispatch<SetStateAction<'live' | 'artifact'>>
@@ -70,6 +75,11 @@ export function useInspectorHandle({
         setRows(current => withoutQueued(current, target, wanted))
       },
       view: () => controllers.get() ?? null,
+      onViewChange: listener => controllers.subscribe(listener),
+      targetDigests(targets) {
+        const controller = controllers.get()
+        return controller ? subjectDigests(engine, controller.subject, targets) : Promise.resolve(targets.map(() => undefined))
+      },
       results: () => keptResults(handleState.current),
       setDefinitionRevision(ref) {
         handleActions.current.chooseDefinition(ref)
@@ -104,5 +114,5 @@ export function useInspectorHandle({
     }
     handleRef(handle)
     return () => handleRef(null)
-  }, [handleRef, controllers, setSource, setMarks, dropQueued, setRows])
+  }, [handleRef, controllers, engine, setSource, setMarks, dropQueued, setRows])
 }

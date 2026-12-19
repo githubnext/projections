@@ -1,0 +1,84 @@
+# Images in the pull request comment, an opt-in step for the pull request workflow (pull-request.yml). Call it as a
+# second job of the same workflow_run workflow, after the job that calls pull-request.yml
+# (docs/setup/pull-request-comments.md#images-in-the-comment):
+#
+#   jobs:
+#     pull-request:
+#       uses: githubnext/projections/.github/workflows/pull-request.yml@v0
+#       permissions: {actions: read, contents: read, pull-requests: write}
+#     images:
+#       needs: pull-request
+#       if: ${{ !cancelled() }}
+#       uses: githubnext/projections/.github/workflows/pull-request-images.yml@v0
+#       permissions: {actions: read, contents: write, pull-requests: write}
+#
+# It is the only part of Projections on pull requests that writes to the repository, so the pull request workflow
+# needs only contents: read, and a team that doesn't add it never grants contents: write: GitHub checks a call against
+# the permissions of every job in the workflows it calls, even a job that won't run. It runs in the same workflow run
+# as the comparisons, so it adds no level to the workflow_run chain, and reads them from that run's artifacts.
+#
+# For each comparison of this run whose comment shows images (plan), publish commits them under pull/<number>/compare/
+# on a dedicated branch, and comment shows that comment again with them. Each waits in the comment jobs' queue for its
+# pull request, so it never interleaves with another run's comment, and it only adds images to the comment its own
+# comparison wrote (the comment records which wrote it): a newer run's comment, or one deleted since, is left as it
+# is. On workflow_run it runs the default branch's workflow with the base repository's token, a fork's pull requests
+# included, and commits only the images this run's compare job drew. `$/` runs each command at this workflow's commit.
+#
+# The branch only grows: every image of every pull request stays in its history, which every full clone of the
+# repository downloads, and the comments link images by commit, so deleting or rewriting the branch breaks them.
+name: Projections pull request images
+on:
+  workflow_call:
+    inputs:
+      branch:
+        description: >-
+          The dedicated branch (created without history when missing) to commit the images to, under
+          pull/<number>/compare/
+        type: string
+        default: projections-snapshots
+permissions: {}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # Only fetches this repository's own actions ($/), which a private copy of it needs.
+      contents: read
+    outputs:
+      comparisons: ${{ steps.plan.outputs.comparisons }}
+    steps:
+      - id: plan
+        uses: $/.github/actions/pull-request-images-plan
+  images:
+    needs: plan
+    if: needs.plan.outputs.comparisons != '' && needs.plan.outputs.comparisons != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.comparisons) }}
+    # The comment jobs' queue for the pull request (pull-request-run.yml), so it reads the comment the last wrote.
+    concurrency:
+      group: projections-pull-request-comment-${{ github.repository }}-${{ matrix.number }}
+      cancel-in-progress: false
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # The compared run, when a base branch's run triggered the comparison.
+      actions: read
+      # publish: the images, on the dedicated branch.
+      contents: write
+      # comment; publish reads which pull request a run from a fork ran for.
+      pull-requests: write
+    steps:
+      - id: publish
+        uses: $/publish
+        with:
+          artifact-name: projections-comparison-${{ matrix.run }}
+          branch: ${{ inputs.branch }}
+          run-id: ${{ matrix.run }}
+      - uses: $/comment
+        with:
+          artifact-name: projections-comparison-${{ matrix.run }}
+          images: ${{ steps.publish.outputs.images }}
+          images-only: true

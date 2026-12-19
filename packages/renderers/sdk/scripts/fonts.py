@@ -198,8 +198,8 @@ def freeze(ttfont, features):
     Makes the single substitutions of the GSUB `features` (stylistic sets) the font's defaults, as pyftfeatfreeze does
     and further: the cmap maps each character a set covers to its alternate, and every GSUB lookup that reads one of the
     replaced glyphs reads its alternate too (a coverage or class gains it, a substitution or ligature starting from it
-    gains one starting from the alternate), and writes the alternate where it wrote the replaced glyph (`ﬂ` decomposes
-    to `f` and the tailed `l`; `f` `l` ligates to the tailed `ﬂ`). The alternates keep their own kerning and mark
+    gains one starting from the alternate), and writes the alternate where it wrote the replaced glyph (`ﬂ` splits
+    into `f` and the tailed `l`; `f` `l` ligates to the tailed `ﬂ`). The alternates keep their own kerning and mark
     anchors. Nothing reaches the replaced glyphs afterwards, so subsetting drops them.
     """
     if not features:

@@ -33,10 +33,10 @@ model**, not the actual database, migrations, drift or generated SQL.
   [Conventions](#conventions).
 
 The built-in is composable: it is the default composition of the public
-[`prisma`](../prisma/README.md) library's passes, and this crate only describes
+[`prisma`](../prisma/README.md) library's stages, and this crate only describes
 it. A team's conventions, written in documentation comments such as `/// @pii`,
 are data in its definition ([Conventions](#conventions)) or, beyond what data
-and hooks can say, passes it adds in a small custom extractor
+and hooks can say, stages it adds in a small custom extractor
 ([Extending](#extending)).
 
 ## How schemas are read
@@ -138,11 +138,11 @@ Prisma accepts no attributes of your own, so a team's conventions live in
 documentation comments: `/// @pii` above a field that holds personal data,
 `/// @owner payments` above a model. The built-in draws no comments, but
 `inputs.conventions` turns them into data on the entities, with no code and no
-`--trust` ([Conventions](../../../docs/contracts/conventions.md)). Use the
-lowest tier that says what you mean: data, then a CEL hook, then
-[a pass of your own](#extending).
+`--trust` ([Conventions](../../../docs/contracts/conventions.md)). Use the first
+that says what you mean: data, then a CEL hook (an option of this built-in),
+then [a pass of your own](#extending).
 
-**Tier 1: a documentation tag.** `fields` names a data key, the kinds of item it
+**Data: a documentation tag.** `fields` names a data key, the kinds of item it
 is drawn on (`table`, `view`, `column` or `enum`), and its tag, without the `@`.
 The field is `true` for the tag alone and the tag's text when it has some:
 
@@ -178,8 +178,8 @@ model Customer {
 The `Customer` table gets `data.audited: true` and `data.owner: "payments"`, and
 its `email` column `data.pii: true`.
 
-**Tier 2: a CEL hook.** `value` is an expression that returns the field's value,
-or `null` to leave it out. Here `@retention 30` becomes a number of days:
+**An expression: a CEL hook.** `value` is an expression that returns the field's
+value, or `null` to leave it out. Here `@retention 30` becomes a number of days:
 
 ```json
 {
@@ -207,26 +207,26 @@ runs fails the extraction, naming the item and its line. Prisma names tables and
 columns only with `@@map` and `@map`, so the shared `naming` convention doesn't
 apply.
 
-Each convention is a pass the library exports, `conventions::tag` and
-`conventions::hook`, run by the default composition's `conventions` pass. A team
-that outgrows one moves it into its own extractor with the same result.
+Each convention is a stage the library exports, `conventions::tag` and
+`conventions::hook`, run by the default composition's `conventions` stage. A
+team that outgrows one moves it into its own extractor with the same result.
 
 ## Extending
 
 For what a convention can't say (a join across models, another file, state),
-write a pass of your own. The library keeps the documentation comments with each
-model, field and enum value, so a pass of your own after `entities` reads them
-and annotates the entities they are drawn as. The extension is a custom
+write a stage of your own. The library keeps the documentation comments with
+each model, field and enum value, so a stage of your own after `entities` reads
+them and annotates the entities they are drawn as. The extension is a custom
 extractor: a small Rust program that runs the library's `main` with the default
-composition and your pass. It draws every entity the built-in draws, under the
+composition and your stage. It draws every entity the built-in draws, under the
 same IDs, with your data beside it. This one is the `pii` convention above,
 written as code, the starting point for one that needs more:
 
 ```rust
-use projections_extractor_prisma::{PASS_ENTITIES, Pass, column_id, defaults};
+use projections_extractor_prisma::{STAGE_ENTITIES, Stage, column_id, defaults};
 
 fn main() -> std::process::ExitCode {
-    let pii = Pass::new("pii", |database| {
+    let pii = Stage::new("pii", |database| {
         let mut marked = Vec::new();
         for model in &database.schema.models {
             for field in model.fields.iter().filter(|field| field.is_column()) {
@@ -240,7 +240,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_prisma::main(defaults().after(PASS_ENTITIES, [pii]))
+    projections_extractor_prisma::main(defaults().after(STAGE_ENTITIES, [pii]))
 }
 ```
 
@@ -256,7 +256,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`prisma` README](../prisma/README.md) describes the core (the parser, the
-resolved model, the IDs entities are drawn under), the passes, and the example
+resolved model, the IDs entities are drawn under), the stages, and the example
 its extension conformance test runs.
 
 ## Tests

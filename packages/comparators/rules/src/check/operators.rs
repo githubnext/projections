@@ -1,6 +1,6 @@
 use super::suggest::suggestion;
 use super::walker::Walker;
-use super::{CEL, Signature, concrete, known, numeric};
+use super::{CEL, Signature, concrete, known, numeric, unavailable};
 use crate::library;
 use crate::types::{self, Ty, join, list};
 
@@ -21,6 +21,10 @@ impl Walker<'_> {
         }
         if let Some(ty) = self.operator(id, name, args) {
             return ty;
+        }
+        if let Some(why) = unavailable(name) {
+            self.call_error(id, name, &why);
+            return Ty::Dyn;
         }
         if let Some(ty) = builtin(name, target, args) {
             return ty;
@@ -138,7 +142,7 @@ fn builtin(name: &str, target: Option<Ty>, args: &[Ty]) -> Option<Ty> {
         "bool" => Ty::Bool,
         "bytes" => Ty::Bytes,
         "dyn" => first(),
-        "matches" | "contains" | "startsWith" | "endsWith" | "hasValue" | "math.isInf" | "math.isNaN" | "math.isFinite" => Ty::Bool,
+        "contains" | "startsWith" | "endsWith" | "hasValue" | "math.isInf" | "math.isNaN" | "math.isFinite" => Ty::Bool,
         "charAt" | "lowerAscii" | "upperAscii" | "trim" | "replace" | "substring" | "format" | "strings.quote" => Ty::String,
         "indexOf" | "lastIndexOf" => Ty::Int,
         "split" => list(Ty::String),

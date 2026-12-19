@@ -5,23 +5,23 @@
 //! Hibernate applies them; what a running persistence unit adds beyond the annotations (XML mappings, dialect types) is
 //! outside it, and the metadata says so.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_FILES`] reads and parses
-//! the selected sources, [`PASS_SCHEMA`] maps their annotations to tables with the [`Naming`] strategy, and
-//! [`PASS_ENTITIES`] draws them. A team's conventions are passes of its own: its own physical naming strategy, as a
-//! `PhysicalNamingStrategy` of its own applies it, is a [`Naming`] set before [`PASS_SCHEMA`]; a change to the tables
-//! mapped is a pass after it. [`main`] runs a composition as an extractor.
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] reads and parses
+//! the selected sources, [`STAGE_SCHEMA`] maps their annotations to tables with the [`Naming`] strategy, and
+//! [`STAGE_ENTITIES`] draws them. A team's conventions are stages of its own: its own physical naming strategy, as a
+//! `PhysicalNamingStrategy` of its own applies it, is a [`Naming`] set before [`STAGE_SCHEMA`]; a change to the tables
+//! mapped is a stage after it. [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_jpa::{PASS_SCHEMA, Pass, defaults};
+//! use projections_extractor_jpa::{STAGE_SCHEMA, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // A `PhysicalNamingStrategy` that prefixes every table, on top of the naming `inputs.naming` selects.
-//!     let prefix = Pass::new("table-prefix", |database| {
+//!     let prefix = Stage::new("table-prefix", |database| {
 //!         let naming = database.naming.clone();
 //!         database.naming = naming.clone().tables(move |logical| format!("shop_{}", naming.table(logical)));
 //!         Ok(())
 //!     });
-//!     projections_extractor_jpa::main(defaults().before(PASS_SCHEMA, [prefix]))
+//!     projections_extractor_jpa::main(defaults().before(STAGE_SCHEMA, [prefix]))
 //! }
 //! ```
 
@@ -33,14 +33,14 @@ mod map;
 mod model;
 mod naming;
 mod parse;
-mod passes;
+mod pipeline;
 mod sources;
 mod syntax;
 
 pub use index::Source;
 pub use model::{Column, Enumeration, Foreign, Key, KeyKind, Origin, Schema, Span, Table, TableKey};
 pub use naming::{NAMING_JPA, NAMING_SPRING_BOOT, Naming, snake_case};
-pub use passes::{Databases, PASS_ENTITIES, PASS_FILES, PASS_SCHEMA, Pass, Passes, defaults};
+pub use pipeline::{Databases, Pipeline, STAGE_ENTITIES, STAGE_FILES, STAGE_SCHEMA, Stage, defaults};
 pub use sources::select;
 pub use syntax::{Annotation, Arg, Expr, Field, Import, Kind as TypeKind, TypeDecl, TypeRef, Unit};
 
@@ -131,18 +131,18 @@ pub fn entities(schema: &Schema, sources: &[Source]) -> (Vec<Value>, Vec<Value>)
     emit::emit(schema, sources)
 }
 
-/// What passes share: the revision they read, the naming strategy, the parsed sources, the schema mapped from them, and
+/// What stages share: the revision they read, the naming strategy, the parsed sources, the schema mapped from them, and
 /// the entities, relationships and metadata they draw.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The physical naming strategy: `inputs.naming`'s, by [`PASS_FILES`].
+    /// The physical naming strategy: `inputs.naming`'s, by [`STAGE_FILES`].
     pub naming: Naming,
-    /// The parsed sources, by [`PASS_FILES`].
+    /// The parsed sources, by [`STAGE_FILES`].
     pub sources: Vec<Source>,
-    /// The tables, columns, keys and enums the sources map, by [`PASS_SCHEMA`].
+    /// The tables, columns, keys and enums the sources map, by [`STAGE_SCHEMA`].
     pub schema: Schema,
-    /// The extraction's entities and relationships, by [`PASS_ENTITIES`].
+    /// The extraction's entities and relationships, by [`STAGE_ENTITIES`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
     /// More metadata of the extraction, beside its framework, naming, sources, unresolved references and limitations.
@@ -150,7 +150,7 @@ pub struct Database<'c> {
 }
 
 impl<'c> Database<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Database {
             cx,
@@ -163,7 +163,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The files pass: the naming `inputs.naming` selects, and the Java and Kotlin sources `inputs.sources` selects
+    /// The files stage: the naming `inputs.naming` selects, and the Java and Kotlin sources `inputs.sources` selects
     /// (every one outside test sources by default) but those `inputs.exclude` matches, read and parsed.
     pub fn read_files(&mut self) -> Result<()> {
         let (cx, inputs) = (self.cx, &self.cx.definition()["inputs"]);
@@ -181,13 +181,13 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The schema pass: the sources' JPA mappings as tables, named by [`Database::naming`].
+    /// The schema stage: the sources' JPA mappings as tables, named by [`Database::naming`].
     pub fn map(&mut self) -> Result<()> {
         self.schema = schema(&self.sources, &self.naming);
         Ok(())
     }
 
-    /// The entities pass: each table, its columns, keys and indexes, the foreign keys between them, and the enums
+    /// The entities stage: each table, its columns, keys and indexes, the foreign keys between them, and the enums
     /// columns store.
     pub fn draw(&mut self) -> Result<()> {
         let (entities, relationships) = entities(&self.schema, &self.sources);
@@ -245,7 +245,7 @@ fn extraction(
     })
 }
 
-/// The `database/v0` extraction of `sources` (repository-relative paths and contents) by the default passes' mapping,
+/// The `database/v0` extraction of `sources` (repository-relative paths and contents) by the default stages' mapping,
 /// with physical names by `naming`, without a revision to read: what a test or a tool checks a mapping with. Its
 /// `presence` is the extractor's to report, from the subject it checked ([`extract`]).
 pub fn extract_sources(sources: &[(String, String)], naming: &Naming) -> Result<Value> {
@@ -255,17 +255,17 @@ pub fn extract_sources(sources: &[(String, String)], naming: &Naming) -> Result<
     Ok(extraction(naming, &parsed, &schema, entities, relationships, Map::new()))
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`]. With
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`]. With
 /// `inputs.snapshot`, it is the pre-exported schema, read without parsing.
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let definition = cx.definition();
     if definition["inputs"].get("snapshot").is_some() {
         return pre_exported_schema(cx, definition);
     }
     let mut database = Database::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut database)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut database)?;
     }
     let extraction = database.extraction();
     if definition["inputs"].get("sources").is_none() {
@@ -280,10 +280,10 @@ pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
     database_extraction(extraction)
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }
 
 #[cfg(test)]

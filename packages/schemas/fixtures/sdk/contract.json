@@ -270,20 +270,20 @@
       "placeholders": {"function":"the SDK's name for reporting a failure","summary":"the value, quoted as JSON"}
     },
     {
-      "name": "passMissing",
-      "when": "a composition puts a pass before, after or in place of one it doesn't have, or removes one it doesn't have",
-      "template": "the composition was to run a pass {place} `{name}`, which it doesn't have; its passes are {passes}",
+      "name": "stageMissing",
+      "when": "a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have",
+      "template": "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}",
       "placeholders": {
         "place": "`before`, `after`, `in place of` or `without`",
-        "name": "the pass's name",
-        "passes": "the composition's passes, in order, separated by `, `"
+        "name": "the stage's name",
+        "stages": "the pipeline's stages, in order, separated by `, `"
       }
     },
     {
-      "name": "passDuplicate",
-      "when": "a composition has two passes with one name",
-      "template": "the composition has two passes named `{name}`; its passes are {passes}",
-      "placeholders": {"name":"the passes' name","passes":"the composition's passes, in order, separated by `, `"}
+      "name": "stageDuplicate",
+      "when": "a pipeline has two stages with one name",
+      "template": "the pipeline has two stages named `{name}`; its stages are {stages}",
+      "placeholders": {"name":"the stages' name","stages":"the pipeline's stages, in order, separated by `, `"}
     },
     {
       "name": "extensionLostItem",
@@ -569,13 +569,13 @@
       "gaps": {"python":"not yet"}
     },
     {
-      "concept": "Compose passes",
+      "concept": "Compose a pipeline of stages",
       "cells": {
-        "typescript": ["Passes"],
+        "typescript": ["Pipeline"],
         "python": {"gap":"not yet"},
-        "rust": ["passes::Passes"],
-        "go": ["passes.Passes"],
-        "dotnet": ["Passes"]
+        "rust": ["pipeline::Pipeline"],
+        "go": ["pipeline.Pipeline"],
+        "dotnet": ["Pipeline"]
       }
     },
     {
@@ -584,7 +584,7 @@
         "typescript": ["compose()"],
         "python": {"gap":"not yet"},
         "rust": ["testing::compose"],
-        "go": ["passes.Preserve"],
+        "go": ["pipeline.Preserve"],
         "dotnet": ["Preservation.Compose()"]
       }
     },
@@ -682,9 +682,9 @@
       "description": "The token estimator's ports, against the reference's answers."
     },
     {
-      "name": "decomposition",
+      "name": "pipeline",
       "required": false,
-      "description": "Passes, their composition and what an extension preserves."
+      "description": "Pipelines of named stages, their composition and what an extension preserves."
     },
     {"name":"redaction","required":false,"description":"#1179's shared Redaction utility."}
   ],
@@ -714,13 +714,13 @@
     },
     {
       "name": "composition",
-      "tier": "decomposition",
+      "tier": "pipeline",
       "cases": "sdk/composition.json",
-      "description": "Passes and operations on them (before, after, in place of, without); the order they run in, or the shared message for a pass the composition lacks or has twice."
+      "description": "Pipelines of stages and operations on them (before, after, in place of, without); the order the stages run in, or the shared message for a stage the pipeline lacks or has twice."
     },
     {
       "name": "preservation",
-      "tier": "decomposition",
+      "tier": "pipeline",
       "cases": "sdk/preservation.json",
       "description": "A built-in's extraction and an extension's; the items the extension adds, or the shared message for one it lost or changed, another schema or another extraction when run again."
     }

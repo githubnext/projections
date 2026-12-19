@@ -13,11 +13,11 @@ built-in is this package's default composition, run as an extractor:
 publicapi.Main(publicapi.Default)
 ```
 
-An extension is the same line with passes of its own:
+An extension is the same line with stages of its own:
 
 ```go
-publicapi.Main(func(options publicapi.Options) publicapi.Passes {
-	return publicapi.Default(options).After(publicapi.PassFields, myConvention())
+publicapi.Main(func(options publicapi.Options) publicapi.Pipeline {
+	return publicapi.Default(options).After(publicapi.StageFields, myConvention())
 })
 ```
 
@@ -35,7 +35,7 @@ own `go` command ([`goprogram`](../goprogram)) and returns an `Analysis`, whose
 `Program` holds the matched packages' types. Visitors see each package's syntax
 as it loads, for facts of an extension's own.
 
-`Run(analysis, dir, options, passes)` runs a composition and returns the
+`Run(analysis, root, options, stages)` runs a pipeline and returns the
 extraction; `Extract(request, compose, visitors...)` does what the built-in does
 with a request (an absent API for a revision without the module or the patterns'
 directories, else `Analyze` and `Run`), and `Main(compose, visitors...)` runs it
@@ -46,21 +46,21 @@ own declarations compare the same way: `Contract(declaration, term, facts)`,
 `TypeRef(text)`, `TypeText(type, qualifier)` (the predeclared `any` written as
 the empty interface it stands for), `Qualifier(pkg)` and `Unnamed(signature)`.
 
-## Passes
+## Stages
 
-A `Pass` is a named step that adds declarations to the `API` they share (`Add`,
+A `Stage` is a named step that adds declarations to the `API` they share (`Add`,
 `Declaration`, `Declarations`, `Packages`, `Remove`, `Evidence`, and `Metadata`
 for the extraction's). `Default(options)` is, in order:
 
-| Pass           | What it adds                                                                                                                  |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `packages`     | Each package the API covers: `Packages(Importable)`, the matched packages other modules can import.                           |
-| `declarations` | Each exported package-level constant, variable, function and type of those packages, with its contract facts.                 |
-| `methods`      | Each exported method of their named types: an interface's methods, or the type's pointer method set with the receiver needed. |
-| `fields`       | Each exported field a selector reaches on their structs, promoted ones included.                                              |
+| Stage                        | What it adds                                                                                                                  |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `go-public-api/packages`     | Each package the API covers: `Packages(Importable)`, the matched packages other modules can import.                           |
+| `go-public-api/declarations` | Each exported package-level constant, variable, function and type of those packages, with its contract facts.                 |
+| `go-public-api/methods`      | Each exported method of their named types: an interface's methods, or the type's pointer method set with the receiver needed. |
+| `go-public-api/fields`       | Each exported field a selector reaches on their structs, promoted ones included.                                              |
 
-Compose with `Before`, `After`, `Replace` and `Without`, by pass name. A
-composition that names a pass it doesn't have, or a pass that fails or panics,
+Compose with `Before`, `After`, `Replace` and `Without`, by stage name. A
+composition that names a stage it doesn't have, or a stage that fails or panics,
 fails with an error naming it.
 
 A `Declaration` has its `ID`, `Kind`, `Label`, `Signature`, `Contract`, the
@@ -78,13 +78,13 @@ in it.
   with the built-in's. `Add` refuses a second declaration with an ID, or one
   whose parent isn't there.
 - **Order.** Change which packages the API covers by replacing `packages`, and
-  add data to declarations after the pass that adds them. The extraction is
-  sorted by ID, so passes agree without coordinating. An `Analysis` serves one
+  add data to declarations after the stage that adds them. The extraction is
+  sorted by ID, so stages agree without coordinating. An `Analysis` serves one
   `Run`.
 
 ## Extending
 
-A team's conventions are passes of its own. This one covers only its published
+A team's conventions are stages of its own. This one covers only its published
 packages, leaving out its test helpers, and marks each declaration of a package
 under `exp/` as experimental:
 
@@ -105,8 +105,8 @@ func published(pkg *types.Package) bool {
 }
 
 // stability marks each declaration of a package under exp/ as experimental.
-func stability() publicapi.Pass {
-	return publicapi.Pass{Name: "stability", Run: func(api *publicapi.API) error {
+func stability() publicapi.Stage {
+	return publicapi.Stage{Name: "stability", Run: func(api *publicapi.API) error {
 		for _, d := range api.Declarations() {
 			if slices.Contains(strings.Split(d.Package.Path(), "/"), "exp") {
 				if d.Data == nil {
@@ -120,10 +120,10 @@ func stability() publicapi.Pass {
 }
 
 func main() {
-	publicapi.Main(func(options publicapi.Options) publicapi.Passes {
+	publicapi.Main(func(options publicapi.Options) publicapi.Pipeline {
 		return publicapi.Default(options).
-			Replace(publicapi.PassPackages, publicapi.Packages(published)).
-			After(publicapi.PassFields, stability())
+			Replace(publicapi.StagePackages, publicapi.Packages(published)).
+			After(publicapi.StageFields, stability())
 	})
 }
 ```

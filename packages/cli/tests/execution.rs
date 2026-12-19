@@ -3,7 +3,10 @@
 
 #![cfg(unix)]
 
-use projections_cli::runtime::{Accepted, Runner};
+use projections_cli::{
+    runtime::{Accepted, Runner},
+    workspaces::Strategy,
+};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs, path::Path, process::Command};
 
@@ -1582,7 +1585,7 @@ fn a_verified_scope_keys_the_cache_so_edits_outside_it_are_hits() {
     unverified.show("scoped", &second, None).unwrap();
     assert_eq!(unverified.cache_hits(), 0);
     // check verifies it; then edits outside the scope are hits.
-    let (scope, variation) = runner().verify_scope("scoped").unwrap().unwrap();
+    let (scope, variation, _) = runner().verify_scope("scoped").unwrap().unwrap();
     assert_eq!(scope, ["api"]);
     assert!(variation.identical());
     assert_eq!(runner().working_identity("scoped").unwrap()["scopeVerified"], true);
@@ -1646,7 +1649,7 @@ fn a_scope_with_globs_names_what_each_revision_matches() {
         "adapters/a/package.json,adapters/b/package.json,adapters/c/package.json"
     );
     assert_eq!(label(&first), "adapters/a/package.json,adapters/b/package.json");
-    let (scope, variation) = runner().verify_scope("globbed").unwrap().unwrap();
+    let (scope, variation, _) = runner().verify_scope("globbed").unwrap().unwrap();
     assert_eq!(scope, ["adapters/*/package.json"]);
     assert!(variation.identical());
 }
@@ -1657,7 +1660,7 @@ fn a_scope_the_extractor_reads_outside_of_is_not_verified() {
     let runner = Runner::new(root.path().into(), true)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_cache_base(tempfile::tempdir().unwrap().path());
-    let (_, variation) = runner.verify_scope("scoped").unwrap().unwrap();
+    let (_, variation, _) = runner.verify_scope("scoped").unwrap().unwrap();
     assert!(!variation.identical());
     assert!(variation.describe(5).contains("entity schema (/label)"));
     assert_eq!(runner.working_identity("scoped").unwrap()["scopeVerified"], false);
@@ -2191,6 +2194,479 @@ fn check_warns_when_an_extractor_reads_files_beside_it_rather_than_through_the_r
     let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
     assert_eq!(own_files_step(&report)["status"], "pass", "{report}");
     assert!(ok, "{report}");
+}
+
+/// An extractor that imports a package installed beside it (its own
+/// `node_modules`, which Git ignores) passes: run from the copy of the
+/// definition's own files, it finds the working tree's installed packages,
+/// as it does in place.
+#[test]
+fn check_lends_an_extractor_the_packages_installed_beside_it() {
+    let root = items_repository(false, Value::Null);
+    fs::write(root.path().join(".gitignore"), "node_modules/\n").unwrap();
+    let package = root.path().join("tools/node_modules/items-helper");
+    fs::create_dir_all(&package).unwrap();
+    fs::write(
+        package.join("package.json"),
+        r#"{"name":"items-helper","type":"module","main":"index.js"}"#,
+    )
+    .unwrap();
+    fs::write(package.join("index.js"), "export const kind = 'item'\n").unwrap();
+    // A module of the extractor's own, in a declared source directory, imports the package beside it.
+    let library = root.path().join("tools/lib");
+    let modules = library.join("node_modules/items-label");
+    fs::create_dir_all(&modules).unwrap();
+    fs::write(
+        modules.join("package.json"),
+        r#"{"name":"items-label","type":"module","main":"index.js"}"#,
+    )
+    .unwrap();
+    fs::write(modules.join("index.js"), "export const label = id => id\n").unwrap();
+    fs::write(library.join("label.mjs"), "export {label} from 'items-label'\n").unwrap();
+    let script = root.path().join("tools/extract.mjs");
+    let text = fs::read_to_string(&script).unwrap();
+    fs::write(
+        &script,
+        format!(
+            "import {{kind}} from 'items-helper'\nimport {{label}} from './lib/label.mjs'\n{}",
+            text.replace("kind: 'item'", "kind").replace("label: id", "label: label(id)")
+        ),
+    )
+    .unwrap();
+    let definition = root.path().join(".projections/items.json");
+    let mut items: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
+    items["extractor"]["sources"] = json!(["tools/extract.mjs", "tools/lib"]);
+    fs::write(&definition, serde_json::to_vec(&items).unwrap()).unwrap();
+    let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
+    assert_eq!(own_files_step(&report)["status"], "pass", "{report}");
+    assert!(ok, "{report}");
+}
+
+/// `items`, its extractor importing a package installed in the working tree
+/// (`node_modules`, which Git ignores) and loading the project's module
+/// `data/label.mjs` from `request.repository.root`, which imports another;
+/// committed, then an item added in a second commit, the working tree clean.
+fn items_importing_installed_packages(execution: Value) -> tempfile::TempDir {
+    let root = items_repository(false, execution);
+    fs::write(root.path().join(".gitignore"), "node_modules/\n").unwrap();
+    for (name, module) in [
+        ("items-kind", "export const kind = 'item'\n"),
+        ("items-label", "export const label = id => `label ${id}`\n"),
+    ] {
+        let package = root.path().join("node_modules").join(name);
+        fs::create_dir_all(&package).unwrap();
+        fs::write(
+            package.join("package.json"),
+            format!(r#"{{"name":"{name}","type":"module","main":"index.js"}}"#),
+        )
+        .unwrap();
+        fs::write(package.join("index.js"), module).unwrap();
+    }
+    fs::write(root.path().join("data/label.mjs"), "export {label} from 'items-label'\n").unwrap();
+    fs::write(
+        root.path().join("tools/extract.mjs"),
+        "import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {kind} from 'items-kind'
+const request = JSON.parse(readFileSync(0, 'utf8'))
+const project = join(request.repository.root, request.repository.project)
+const {label} = await import(pathToFileURL(join(project, 'data/label.mjs')).href)
+const items = JSON.parse(readFileSync(join(project, 'data/items.json'), 'utf8'))
+process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', entities: items.map(id => ({id: `item:${id}`, kind, label: label(id)})), relationships: []}))
+",
+    )
+    .unwrap();
+    commit(root.path());
+    fs::write(root.path().join("data/items.json"), r#"["a","b","c","d"]"#).unwrap();
+    commit(root.path());
+    root
+}
+
+/// A commit that isn't checked out runs in a workspace or copy whose
+/// dependencies are borrowed from the working tree: its extractor's imports,
+/// and those of the project's modules it loads from `repository.root`,
+/// resolve the working tree's installed packages, as they do in place. The
+/// definition comes from the base side, so the head side runs its program from
+/// a copy, which borrows them too. A leased workspace keeps no link to them.
+#[test]
+fn a_borrowed_run_resolves_the_working_trees_installed_packages() {
+    let root = items_importing_installed_packages(Value::Null);
+    for strategy in ["fresh", "worktree"] {
+        let output = run_cli(
+            root.path(),
+            &[
+                "compare",
+                "HEAD~1..HEAD",
+                "-p",
+                "items",
+                "--trust",
+                "--no-cache",
+                "--json",
+                "--workspace",
+                strategy,
+            ],
+        );
+        assert!(output.status.success(), "{strategy}: {output:?}");
+        let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+        let changes = document["comparison"]["changes"].as_array().unwrap();
+        assert_eq!(changes.len(), 1, "{strategy}: {document}");
+        assert_eq!(changes[0]["id"], "item:d", "{strategy}: {document}");
+        // The base side ran in the workspace, the project's module importing its package there.
+        assert_eq!(document["before"]["provenance"]["execution"]["strategy"], strategy, "{document}");
+        assert_eq!(document["before"]["extraction"]["entities"][0]["label"], "label a", "{document}");
+    }
+    let mut pending = vec![root.path().join(".git/test-cache/workspaces")];
+    while let Some(directory) = pending.pop() {
+        for entry in fs::read_dir(&directory).unwrap().flatten() {
+            let kind = entry.file_type().unwrap();
+            assert!(
+                !kind.is_symlink() || entry.file_name() != "node_modules",
+                "{:?} was left",
+                entry.path()
+            );
+            if kind.is_dir() && entry.file_name() != ".git" {
+                pending.push(entry.path());
+            }
+        }
+    }
+    assert!(root.path().join("node_modules/items-label/index.js").is_file());
+}
+
+/// check's Scope step extracts again from a copy holding only the scope, its
+/// dependencies borrowed: a project's module the extractor loads from
+/// `repository.root` imports the working tree's installed packages there, so
+/// the scope is verified rather than blamed for them.
+#[test]
+fn check_verifies_a_scope_whose_modules_import_installed_packages() {
+    let root = items_importing_installed_packages(json!({"scope": ["data"]}));
+    let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
+    let step = report["projections"][0]["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|step| step["id"] == "scope")
+        .cloned()
+        .unwrap_or_else(|| panic!("no scope step: {report}"));
+    assert_eq!(step["status"], "pass", "{report}");
+    assert!(ok, "{report}");
+}
+
+/// [`items_importing_installed_packages`], its `items-label` an npm workspace
+/// package: the repository's own `lib/items-label`, which `node_modules` links
+/// to, committed.
+fn items_with_a_workspace_package(execution: Value) -> tempfile::TempDir {
+    let root = items_importing_installed_packages(execution);
+    make_items_label_a_workspace_package(root.path());
+    commit(root.path());
+    root
+}
+
+/// Moves the installed `items-label` to the repository's `lib/items-label`, which `node_modules` links to.
+fn make_items_label_a_workspace_package(root: &Path) {
+    let package = root.join("lib/items-label");
+    fs::create_dir_all(&package).unwrap();
+    for file in ["package.json", "index.js"] {
+        fs::rename(root.join("node_modules/items-label").join(file), package.join(file)).unwrap();
+    }
+    fs::remove_dir(root.join("node_modules/items-label")).unwrap();
+    std::os::unix::fs::symlink("../lib/items-label", root.join("node_modules/items-label")).unwrap();
+}
+
+/// A lockfile of `items`: `items-label` a workspace package, linked, and `items-kind` installed, depending on it when
+/// `dependent`.
+fn items_lockfile(root: &Path, dependent: bool) {
+    let dependencies = if dependent { json!({"items-label": "*"}) } else { json!({}) };
+    let lockfile = json!({"lockfileVersion": 3, "packages": {
+        "": {"name": "items"},
+        "lib/items-label": {"name": "items-label"},
+        "node_modules/items-label": {"resolved": "lib/items-label", "link": true},
+        "node_modules/items-kind": {"version": "1.0.0", "dependencies": dependencies}}});
+    fs::write(root.join("package-lock.json"), serde_json::to_vec(&lockfile).unwrap()).unwrap();
+}
+
+/// How many cache hits `show`ing `revision` of `items` has with the cache in `cache` (and a workspace of `strategy`),
+/// and the extraction.
+fn show_items(root: &Path, cache: &Path, revision: &str, strategy: Option<Strategy>) -> (usize, Value) {
+    let runner = Runner::new(root.into(), true)
+        .with_executable(env!("CARGO_BIN_EXE_projections"))
+        .with_workspace(strategy)
+        .with_cache_in(cache)
+        .unwrap();
+    let document = runner.show("items", revision, None).unwrap();
+    (runner.cache_hits(), document)
+}
+
+/// Whether an extraction's limitations say an installed package may load the working tree's workspace source.
+fn says_transitive(document: &Value) -> bool {
+    document["provenance"]["limitations"].as_array().unwrap().iter().any(|text| {
+        text.as_str()
+            .unwrap()
+            .contains("import the repository's own workspace packages (items-label)")
+    })
+}
+
+/// Node resolves an installed package's imports from the working tree, where it is, so one that imports a workspace
+/// package loads the working tree's source even when the copy holds that revision's. The lockfile says whether any
+/// does: when one may, the run says so. Either way, being lent packages, it isn't cached.
+#[test]
+fn a_workspace_package_an_installed_package_imports_is_said() {
+    let root = items_with_a_workspace_package(Value::Null);
+    let cache = tempfile::tempdir().unwrap();
+    // Each time, the commit examined holds the workspace package and the working tree's lockfile.
+    let mut added = 0;
+    let mut lockfile = |dependent: Option<bool>| {
+        if let Some(dependent) = dependent {
+            items_lockfile(root.path(), dependent);
+            commit(root.path());
+        }
+        added += 1;
+        let items = fs::read_to_string(root.path().join("data/items.json")).unwrap();
+        fs::write(root.path().join("data/items.json"), items.replace(']', &format!(r#","x{added}"]"#))).unwrap();
+        commit(root.path());
+    };
+    // No lockfile says, so one may.
+    lockfile(None);
+    let (hits, document) = show_items(root.path(), cache.path(), "HEAD~1", None);
+    assert!(says_transitive(&document), "{document}");
+    assert_eq!((hits, show_items(root.path(), cache.path(), "HEAD~1", None).0), (0, 0));
+    lockfile(Some(true));
+    let (hits, document) = show_items(root.path(), cache.path(), "HEAD~1", None);
+    assert!(says_transitive(&document), "{document}");
+    assert_eq!((hits, show_items(root.path(), cache.path(), "HEAD~1", None).0), (0, 0));
+    // None does.
+    lockfile(Some(false));
+    let (hits, document) = show_items(root.path(), cache.path(), "HEAD~1", None);
+    assert!(!says_transitive(&document), "{document}");
+    assert_eq!((hits, show_items(root.path(), cache.path(), "HEAD~1", None).0), (0, 0));
+}
+
+/// A workspace package whose source the workspace doesn't hold (outside a sparse workspace's scope) loads the working
+/// tree's, which the run says; being lent packages, it isn't cached.
+#[test]
+fn a_run_loading_the_working_trees_workspace_source_is_not_cached() {
+    let root = items_with_a_workspace_package(json!({"scope": ["data", "tools"]}));
+    items_lockfile(root.path(), false);
+    commit(root.path());
+    fs::write(root.path().join("data/items.json"), r#"["a"]"#).unwrap();
+    commit(root.path());
+    let cache = tempfile::tempdir().unwrap();
+    let sparse = Some(Strategy::Sparse);
+    let (hits, document) = show_items(root.path(), cache.path(), "HEAD~1", sparse);
+    assert!(
+        document["provenance"]["limitations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|text| text.as_str().unwrap().contains("items-label → lib/items-label")),
+        "{document}"
+    );
+    assert_eq!((hits, show_items(root.path(), cache.path(), "HEAD~1", sparse).0), (0, 0));
+}
+
+/// check's "Reads through repository.root" step warns when an installed package the extractor may load is the
+/// repository's own source outside the extractor's own code, and passes once it is the extractor's.
+#[test]
+fn check_warns_when_lent_packages_load_source_outside_the_extractors_own() {
+    let root = items_with_a_workspace_package(Value::Null);
+    let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
+    let step = own_files_step(&report);
+    assert_eq!(step["status"], "warn", "{report}");
+    assert!(
+        step["message"].as_str().unwrap().contains("items-label → lib/items-label"),
+        "{report}"
+    );
+    assert!(ok, "{report}");
+    let definition = root.path().join(".projections/items.json");
+    let mut items: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
+    items["extractor"]["sources"] = json!(["tools/extract.mjs", "lib/items-label"]);
+    fs::write(&definition, serde_json::to_vec(&items).unwrap()).unwrap();
+    let (report, _) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
+    assert_eq!(own_files_step(&report)["status"], "pass", "{report}");
+}
+
+/// A scope verified before a workspace package outside it was linked is no longer verified once check finds it.
+#[test]
+fn a_scope_rejected_for_linked_source_is_no_longer_verified() {
+    let root = items_importing_installed_packages(json!({"scope": ["data"]}));
+    let cache = tempfile::tempdir().unwrap();
+    let runner = || {
+        Runner::new(root.path().into(), true)
+            .with_executable(env!("CARGO_BIN_EXE_projections"))
+            .with_cache_base(cache.path())
+    };
+    let (_, variation, linked) = runner().verify_scope("items").unwrap().unwrap();
+    assert!(variation.reproducible() && linked.is_empty());
+    assert_eq!(runner().working_identity("items").unwrap()["scopeVerified"], true);
+    make_items_label_a_workspace_package(root.path());
+    let (_, _, linked) = runner().verify_scope("items").unwrap().unwrap();
+    assert_eq!(linked, ["items-label → lib/items-label"]);
+    assert_eq!(runner().working_identity("items").unwrap()["scopeVerified"], false);
+}
+
+/// A workspace package the examined commit holds loads that commit's source,
+/// not the working tree's, so a comparison shows what changed in it.
+#[test]
+fn a_workspace_package_loads_the_examined_commits_source() {
+    let root = items_with_a_workspace_package(Value::Null);
+    fs::write(
+        root.path().join("lib/items-label/index.js"),
+        "export const label = id => `new ${id}`\n",
+    )
+    .unwrap();
+    commit(root.path());
+    for strategy in ["fresh", "worktree"] {
+        let output = run_cli(
+            root.path(),
+            &[
+                "compare",
+                "HEAD~1..HEAD",
+                "-p",
+                "items",
+                "--trust",
+                "--no-cache",
+                "--json",
+                "--workspace",
+                strategy,
+            ],
+        );
+        assert!(output.status.success(), "{strategy}: {output:?}");
+        let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(
+            document["before"]["extraction"]["entities"][0]["label"], "label a",
+            "{strategy}: {document}"
+        );
+        assert_eq!(
+            document["after"]["extraction"]["entities"][0]["label"], "new a",
+            "{strategy}: {document}"
+        );
+        let changes = document["comparison"]["changes"].as_array().unwrap();
+        assert!(
+            !changes.is_empty() && changes.iter().all(|change| change["status"] == "modified"),
+            "{document}"
+        );
+    }
+}
+
+/// A scope that holds only build outputs Git ignores (`dist/label.mjs`) still
+/// has the installed packages its generated module imports lent to it.
+#[test]
+fn check_verifies_a_scope_of_build_outputs_that_import_installed_packages() {
+    let root = tempfile::tempdir().unwrap();
+    git(root.path(), &["init", "--template=", "--quiet"]);
+    fs::write(root.path().join(".gitignore"), "node_modules/\ndist/\n").unwrap();
+    let package = root.path().join("node_modules/items-label");
+    fs::create_dir_all(&package).unwrap();
+    fs::write(
+        package.join("package.json"),
+        r#"{"name":"items-label","type":"module","main":"index.js"}"#,
+    )
+    .unwrap();
+    fs::write(package.join("index.js"), "export const label = id => `label ${id}`\n").unwrap();
+    fs::create_dir_all(root.path().join("tools")).unwrap();
+    fs::write(
+        root.path().join("tools/extract.mjs"),
+        "import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {pathToFileURL} from 'node:url'
+const request = JSON.parse(readFileSync(0, 'utf8'))
+const {label} = await import(pathToFileURL(join(request.repository.root, request.repository.project, 'dist/label.mjs')).href)
+process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', entities: [{id: 'x', kind: 'item', label: label('x')}], relationships: []}))
+",
+    )
+    .unwrap();
+    let node = std::env::var("PROJECTIONS_TEST_NODE").unwrap_or_else(|_| "node".into());
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    fs::write(
+        root.path().join(".projections/items.json"),
+        serde_json::to_vec(&json!({"id":"items","renderer":"graph",
+            "extractor":{"command":[node,"tools/extract.mjs"],"sources":["tools/extract.mjs"]},
+            "execution":{"scope":["dist"],"buildOutputs":["dist/label.mjs"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    commit(root.path());
+    fs::create_dir_all(root.path().join("dist")).unwrap();
+    fs::write(root.path().join("dist/label.mjs"), "export {label} from 'items-label'\n").unwrap();
+    let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
+    let step = report["projections"][0]["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|step| step["id"] == "scope")
+        .cloned()
+        .unwrap_or_else(|| panic!("no scope step: {report}"));
+    assert_eq!(step["status"], "pass", "{report}");
+    assert!(ok, "{report}");
+}
+
+/// A package lent to the scope's copy that links to the repository's own
+/// source outside the scope (an npm workspace package) lets the scoped run read
+/// that source from the working tree, so check doesn't verify the scope, and
+/// names the package.
+#[test]
+fn check_does_not_verify_a_scope_whose_lent_packages_link_to_source_outside_it() {
+    let root = items_with_a_workspace_package(json!({"scope": ["data"]}));
+    let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
+    let step = report["projections"][0]["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|step| step["id"] == "scope")
+        .cloned()
+        .unwrap_or_else(|| panic!("no scope step: {report}"));
+    assert_eq!(step["status"], "warn", "{report}");
+    assert!(
+        step["message"].as_str().unwrap().contains("items-label → lib/items-label"),
+        "{report}"
+    );
+    assert!(ok, "{report}");
+}
+
+/// A run lent packages in both the examined commit's workspace and a copy of
+/// the program's revision says each limitation once.
+#[test]
+fn a_run_lent_packages_twice_says_each_limitation_once() {
+    let root = items_importing_installed_packages(Value::Null);
+    // Neither side is checked out: the head side runs in a workspace, its program from a copy of the base.
+    fs::write(root.path().join("data/items.json"), r#"["a"]"#).unwrap();
+    let output = run_cli(
+        root.path(),
+        &["compare", "HEAD~1..HEAD", "-p", "items", "--trust", "--no-cache", "--json"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let limitations = document["after"]["provenance"]["limitations"].as_array().unwrap();
+    let unique: std::collections::BTreeSet<_> = limitations.iter().map(Value::to_string).collect();
+    assert_eq!(unique.len(), limitations.len(), "{limitations:?}");
+    assert!(unique.iter().any(|text| text.contains("Not cached")), "{limitations:?}");
+}
+
+/// A run lent the working tree's installed packages is never read from or
+/// written to the cache, whatever its determinism or lockfile: what it loads
+/// from them is nothing its key holds. It says so.
+#[test]
+fn a_run_lent_installed_packages_is_never_cached() {
+    let root = items_importing_installed_packages(Value::Null);
+    let definition = root.path().join(".projections/items.json");
+    let mut items: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
+    items["extractor"]["access"] = json!("files");
+    items["execution"] = json!({"determinism": "pure"});
+    fs::write(&definition, serde_json::to_vec(&items).unwrap()).unwrap();
+    fs::write(root.path().join("package-lock.json"), r#"{"lockfileVersion":3}"#).unwrap();
+    commit(root.path());
+    fs::write(root.path().join("data/items.json"), r#"["a"]"#).unwrap();
+    commit(root.path());
+    let cache = tempfile::tempdir().unwrap();
+    let (hits, document) = show_items(root.path(), cache.path(), "HEAD~1", None);
+    assert!(
+        document["provenance"]["limitations"].as_array().unwrap().iter().any(|text| text
+            .as_str()
+            .unwrap()
+            .starts_with("Not cached: it borrowed the working tree's installed packages")),
+        "{document}"
+    );
+    assert_eq!((hits, show_items(root.path(), cache.path(), "HEAD~1", None).0), (0, 0));
 }
 
 /// A relative command Git ignores, such as a virtual environment's

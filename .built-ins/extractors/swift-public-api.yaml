@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/swift-public-api:
     library: [packages/extractors/swift-api]
     entry: [packages/extractors/swift-public-api/src/lib.rs]

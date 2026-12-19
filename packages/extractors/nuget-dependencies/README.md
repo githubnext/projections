@@ -79,30 +79,31 @@ Shared input, path and trust rules for native ecosystem extractors are in
 ## Extending
 
 The built-in is the default composition of the [`nuget`](../nuget/README.md)
-library's passes (`assets`, `graph`, `limitations`), so a team composes its own
-conventions on top rather than fork it. A pass before `graph` can leave projects
-out (test or sample projects) or add some, from their typed assets
-(`Project::name`, `Project::targets`); a pass after it can draw what the team's
-conventions mean, such as which team owns a package, under ID prefixes of its
-own. The extension is a custom extractor: a small Rust program that runs the
-library's `main` with the default composition and its passes:
+library's stages (`nuget-dependencies/assets`, `nuget-dependencies/graph`,
+`nuget-dependencies/limitations`), so a team composes its own conventions on top
+rather than fork it. A stage before `graph` can leave projects out (test or
+sample projects) or add some, from their typed assets (`Project::name`,
+`Project::targets`); a stage after it can draw what the team's conventions mean,
+such as which team owns a package, under ID prefixes of its own. The extension
+is a custom extractor: a small Rust program that runs the library's `main` with
+the default composition and its stages:
 
 ```rust
-use projections_extractor_nuget::{PASS_GRAPH, Pass, defaults};
+use projections_extractor_nuget::{STAGE_GRAPH, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
-    let shipped = Pass::new("shipped", |dependencies| {
+    let shipped = Stage::new("shipped", |dependencies| {
         dependencies
             .projects
             .retain(|project| !project.name().is_ok_and(|name| name.ends_with(".Tests")));
         Ok(())
     });
-    projections_extractor_nuget::main(defaults().before(PASS_GRAPH, [shipped]))
+    projections_extractor_nuget::main(defaults().before(STAGE_GRAPH, [shipped]))
 }
 ```
 
 The [`nuget` README](../nuget/README.md) describes the core (importing and
-restoring assets, and their typed facts), the passes, the built-in's IDs, and
+restoring assets, and their typed facts), the stages, the built-in's IDs, and
 the example its extension conformance test runs.
 
 ## Tests

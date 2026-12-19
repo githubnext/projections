@@ -1,4 +1,4 @@
-//! The extraction a composition draws, and the drawing utilities its passes share, so an extension's items read like
+//! The extraction a pipeline draws, and the drawing utilities its stages share, so an extension's items read like
 //! the built-in's.
 //!
 //! The built-in's IDs, each part percent-encoded and the parts joined with `/`:
@@ -111,7 +111,7 @@ impl Graph {
     }
 }
 
-/// What a composition's passes share: the facts, the graph they draw and the metadata.
+/// What a pipeline's stages share: the facts, the graph they draw and the metadata.
 #[derive(Clone, Debug, Default)]
 pub struct Schema {
     pub facts: Facts,

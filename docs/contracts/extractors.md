@@ -127,9 +127,12 @@ installed for the run—for a nested project, inside its `project` directory
 there, which `Context::checkout` returns. In `in-place` mode it is `root`
 itself; in `materialized` mode it points to the user's checkout when a temporary
 copy borrows its installed dependencies so one installation can analyze every
-compared revision, just like a toolchain on `PATH`. Treat it as read-only:
-extractors must not write to it. Container isolation and `git-objects` mode omit
-`repository.checkout`.
+compared revision, just like a toolchain on `PATH`. A copy that borrows them
+links the user's installed packages into it, beside its files (a workspace
+package to the copy's own source), so Node resolves an extractor's imports, and
+those of the project's modules it loads from `root`, as it would in place. Treat
+it as read-only: extractors must not write to it. Container isolation and
+`git-objects` mode omit `repository.checkout`.
 
 A built-in extractor that only reads files through the SDK declares
 `access: files` in its descriptor. The runner can then serve it directly from
@@ -137,7 +140,8 @@ Git objects, where `Context::root` is unavailable (calling it panics and names
 the extractor). All other extractors use `access: checkout`. A custom
 extractor's definition can declare `extractor.access: "files"` too: it then runs
 in place or in a temporary copy of another commit, never in a workspace, and
-nothing prepares it, so `repository.checkout` is absent.
+nothing prepares it, so `repository.checkout` is absent. The copy still links
+the user's installed packages for the extractor's own imports.
 
 **Breaking changes in v0** (before any public deployment): `repository.mode` is
 now required; `repository.root` is omitted in `git-objects` mode; the working
@@ -385,10 +389,15 @@ glob that names it, with `subject_exists`/`subject_matches` in the Rust SDK,
 missing anchor in `missingInputs`. At the end, the extraction is `absent` when
 no anchor checked exists and `present` otherwise. An extractor that finds none
 of its subject but still returns items fails with a message naming the anchors.
-Check auxiliary inputs, whose absence leaves the subject in place, with Rust's
-`input_exists` instead; they never affect `presence`. An extractor that checks
-no anchor reports no `presence` unless it sets it itself, and hosts read an
-unreported presence as unknown.
+A path, or a glob without a wildcard, outside the definition's declared scope is
+an error, not a missing anchor, since the revision's files there aren't listed.
+A glob with a wildcard is matched within the scope: the runner expands the
+scope's own globs against each revision, so a glob whose files a revision lacks
+no longer appears in its scope, and the subject is absent there. Check auxiliary
+inputs, whose absence leaves the subject in place, with Rust's `input_exists`
+instead; they never affect `presence`. An extractor that checks no anchor
+reports no `presence` unless it sets it itself, and hosts read an unreported
+presence as unknown.
 
 ## SDK consistency
 
@@ -447,8 +456,8 @@ rather than the table:
 | Reuse or generate a value | `Generations.generate` | — not yet | `Generations::generate` | `Generate` | `Generations.Generate()` |
 | Canonical JSON | `canonicalJson()` | `canonical_json()` | `canonical_json` | `CanonicalJSON` | `CanonicalJson.Write()` |
 | The basis limits | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | — not yet | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MaxBasisParts`, `MaxBasisPartBytes` | `MaxBasisParts`, `MaxBasisPartBytes` |
-| Compose passes | `Passes` | — not yet | `passes::Passes` | `passes.Passes` | `Passes` |
-| Check an extension preserves the built-in's items | `compose()` | — not yet | `testing::compose` | `passes.Preserve` | `Preservation.Compose()` |
+| Compose a pipeline of stages | `Pipeline` | — not yet | `pipeline::Pipeline` | `pipeline.Pipeline` | `Pipeline` |
+| Check an extension preserves the built-in's items | `compose()` | — not yet | `testing::compose` | `pipeline.Preserve` | `Preservation.Compose()` |
 | Report a warning | `warn()` | `warn()` | `Context::warn` | `Request.Warn` | `Request.Warn()` |
 | A located message | `Diagnostic` | — a dict with its fields, or a string for a message alone | `Diagnostic` | `Diagnostic` | `Diagnostic` |
 | The most warnings kept | `MAX_WARNINGS` | `MAX_WARNINGS` | `MAX_WARNINGS` | `MaxWarnings` | `MaxWarnings` |
@@ -492,7 +501,7 @@ lists both):
 | `paths-and-processes` | — none yet |
 | `generated-values` | — none yet |
 | `tokens` | `tokens` |
-| `decomposition` | `composition`, `preservation` |
+| `pipeline` | `composition`, `preservation` |
 | `redaction` | — none yet |
 
 <!-- end generated: sdk-tiers -->

@@ -24,22 +24,22 @@ Reading the file list executes nothing and does not require `--trust`.
 ## Extending
 
 A convention of your own, such as leaving out the code your generators write or
-showing the team that owns each file, is a pass over the files the built-in
+showing the team that owns each file, is a stage over the files the built-in
 selects. The extension is a custom extractor: a small Rust program that runs the
 [`repository-layout`](../repository-layout/README.md) library's `main` with the
-default composition and your pass. It draws every directory and file the
-built-in draws, under the same IDs, with what your pass changes:
+default composition and your stage. It draws every directory and file the
+built-in draws, under the same IDs, with what your stage changes:
 
 ```rust
-use projections_extractor_repository_layout::{PASS_FILES, Pass, defaults};
+use projections_extractor_repository_layout::{STAGE_FILES, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
     // The team's generators write under `generated/` directories, which aren't worth a place on the map.
-    let without_generated = Pass::new("without-generated", |layout| {
+    let without_generated = Stage::new("without-generated", |layout| {
         layout.files.retain(|file| !file.path.split('/').any(|segment| segment == "generated"));
         Ok(())
     });
-    projections_extractor_repository_layout::main(defaults().after(PASS_FILES, [without_generated]))
+    projections_extractor_repository_layout::main(defaults().after(STAGE_FILES, [without_generated]))
 }
 ```
 
@@ -55,7 +55,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`repository-layout` README](../repository-layout/README.md) describes the
-options and line counter, the passes and the complete example its extension
+options and line counter, the stages and the complete example its extension
 conformance test runs.
 
 ## Tests

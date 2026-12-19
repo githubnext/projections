@@ -1,7 +1,7 @@
 package requestflows_test
 
-// The extension conformance test (docs/design/decomposable-built-ins.md): a team's convention composed on top of the
-// built-in's default composition, through the public API alone, without changing the built-in. Its pass is the example
+// The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's convention composed on top of the
+// built-in's default composition, through the public API alone, without changing the built-in. Its stage is the example
 // README.md's "Extending" section shows.
 
 import (
@@ -31,29 +31,29 @@ const tools requestflows.Namespace = "tool"
 // toolsPass is a team's convention: each constant a capability predicate lists is a tool, and the predicate that
 // lists it says whether it reads or writes the agent's store, and a branch the predicate guards runs for each tool it
 // lists. The dispatcher's cases, those testing the Name field of a tools.Call, say what each tool runs.
-func toolsPass() requestflows.Pass {
+func toolsPass() requestflows.Stage {
 	predicates := []struct{ name, access string }{{"tools.ReadOnly", "reads"}, {"tools.Writes", "writes"}}
-	return requestflows.Pass{Name: "tools", Run: func(flow *requestflows.Flow) error {
+	return requestflows.Stage{Name: "tools", Run: func(cx *requestflows.Context) error {
 		store := requestflows.Node[requestflows.NoData]{ID: "service:agent-store", Kind: "service", Label: "Agent store"}
-		if err := requestflows.Draw(flow.Graph, store); err != nil {
+		if err := requestflows.Draw(cx.Graph, store); err != nil {
 			return err
 		}
-		name, err := flow.Field("tools.Call", "Name")
+		name, err := cx.Field("tools.Call", "Name")
 		if err != nil {
 			return err
 		}
 		for _, predicate := range predicates {
-			fn, err := flow.Function(predicate.name)
+			fn, err := cx.Function(predicate.name)
 			if err != nil {
 				return err
 			}
-			for _, test := range flow.Facts().TestsIn(fn) {
+			for _, test := range cx.Facts().TestsIn(fn) {
 				for _, value := range test.Values {
-					entry, err := flow.AddEntry(tools, value.Text, value.Text, tool{Tool: value.Text})
+					entry, err := cx.AddEntry(tools, value.Text, value.Text, tool{Tool: value.Text})
 					if err != nil {
 						return err
 					}
-					for _, guard := range flow.Facts().Guards {
+					for _, guard := range cx.Facts().Guards {
 						if guard.Predicate == fn && !guard.Negated && guard.Argument.Field() == name {
 							for _, call := range guard.Calls {
 								entry.Runs(call)
@@ -61,7 +61,7 @@ func toolsPass() requestflows.Pass {
 						}
 					}
 					edge := requestflows.Edge[capability]{Kind: predicate.access, From: entry.ID, To: store.ID, Data: capability{predicate.name}}
-					if err := requestflows.Connect(flow.Graph, edge); err != nil {
+					if err := requestflows.Connect(cx.Graph, edge); err != nil {
 						return err
 					}
 				}
@@ -72,8 +72,8 @@ func toolsPass() requestflows.Pass {
 }
 
 // compose is the convention on top of the built-in: tools, and what each runs by its dispatch.
-func compose(options requestflows.Options) requestflows.Passes {
-	return requestflows.Default(options).Before(requestflows.PassReach,
+func compose(options requestflows.Options) requestflows.Pipeline {
+	return requestflows.Default(options).Before(requestflows.StageReach,
 		toolsPass(),
 		requestflows.Dispatch(tools, requestflows.ByField("tools.Call", "Name")),
 		requestflows.Background("background"),
@@ -119,32 +119,32 @@ func TestATeamsConventionComposesOnTheDefault(t *testing.T) {
 	}
 }
 
-func TestPassesComposeByName(t *testing.T) {
-	names := func(passes requestflows.Passes) []string {
+func TestPipelinesComposeByName(t *testing.T) {
+	names := func(stages requestflows.Pipeline) []string {
 		var out []string
-		for _, pass := range passes {
-			out = append(out, pass.Name)
+		for _, stage := range stages {
+			out = append(out, stage.Name)
 		}
 		return out
 	}
-	extra := requestflows.Pass{Name: "extra"}
+	extra := requestflows.Stage{Name: "extra"}
 	defaults := requestflows.Default(requestflows.Options{})
-	want := []string{"flag-checks", "flags", "routes", "extra", "reach", "capabilities", "route-groups", "detail"}
-	if got := names(defaults.Before(requestflows.PassReach, extra)); !slices.Equal(got, want) {
+	want := []string{"go-request-flows/flag-checks", "go-request-flows/flags", "go-request-flows/routes", "extra", "go-request-flows/reach", "go-request-flows/capabilities", "go-request-flows/route-groups", "go-request-flows/detail"}
+	if got := names(defaults.Before(requestflows.StageReach, extra)); !slices.Equal(got, want) {
 		t.Errorf("Before: %v", got)
 	}
-	want = []string{"flag-checks", "flags", "routes", "reach", "capabilities", "route-groups", "detail", "extra"}
-	if got := names(defaults.After(requestflows.PassDetail, extra)); !slices.Equal(got, want) {
+	want = []string{"go-request-flows/flag-checks", "go-request-flows/flags", "go-request-flows/routes", "go-request-flows/reach", "go-request-flows/capabilities", "go-request-flows/route-groups", "go-request-flows/detail", "extra"}
+	if got := names(defaults.After(requestflows.StageDetail, extra)); !slices.Equal(got, want) {
 		t.Errorf("After: %v", got)
 	}
-	if got := names(defaults.Replace(requestflows.PassRouteGroups, extra)); got[5] != "extra" || len(got) != len(defaults) {
+	if got := names(defaults.Replace(requestflows.StageRouteGroups, extra)); got[5] != "extra" || len(got) != len(defaults) {
 		t.Errorf("Replace: %v", got)
 	}
-	if got := names(defaults.Without(requestflows.PassRouteGroups)); slices.Contains(got, requestflows.PassRouteGroups) {
+	if got := names(defaults.Without(requestflows.StageRouteGroups)); slices.Contains(got, requestflows.StageRouteGroups) {
 		t.Errorf("Without: %v", got)
 	}
 	// Composing never changes the default it starts from.
-	if got := names(defaults); !slices.Equal(got, []string{"flag-checks", "flags", "routes", "reach", "capabilities", "route-groups", "detail"}) {
+	if got := names(defaults); !slices.Equal(got, []string{"go-request-flows/flag-checks", "go-request-flows/flags", "go-request-flows/routes", "go-request-flows/reach", "go-request-flows/capabilities", "go-request-flows/route-groups", "go-request-flows/detail"}) {
 		t.Errorf("Default changed: %v", got)
 	}
 }
@@ -157,8 +157,8 @@ func TestBoundaryReachIsOptInAndDeclaredByTheConvention(t *testing.T) {
 		}
 		return requestflows.Follow, requestflows.Boundary{}
 	}
-	withReach := func(options requestflows.Options) requestflows.Passes {
-		return compose(options).After(requestflows.PassReach, requestflows.BoundaryReach(classify))
+	withReach := func(options requestflows.Options) requestflows.Pipeline {
+		return compose(options).After(requestflows.StageReach, requestflows.BoundaryReach(classify))
 	}
 	c := flowstest.Compose(t, filepath.Join("testdata", "tools"), requestflows.Options{}, withReach)
 	var reaches []string
@@ -178,7 +178,7 @@ func TestBoundaryReachIsOptInAndDeclaredByTheConvention(t *testing.T) {
 		t.Fatalf("reaches %v", reaches)
 	}
 	publish, _ := c.Relationship("reaches:tool:publish->boundary:sql-database:write")
-	// The first path breadth first, through the steps in the order the passes added them: the guarded audit first.
+	// The first path breadth first, through the steps in the order the stages added them: the guarded audit first.
 	if publish.Data["via"] != "Server.audit" || !slices.Equal(publish.Data["path"].([]any), []any{"Server.audit"}) {
 		t.Errorf("publish reaches through %v", publish.Data)
 	}

@@ -1,4 +1,4 @@
-// Reading Go source for the decomposable built-ins check, from text, without a toolchain: imports, declarations,
+// Reading Go source for the built-ins check, from text, without a toolchain: imports, declarations,
 // references and modules.
 import {parent} from './paths.mjs'
 

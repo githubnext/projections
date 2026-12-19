@@ -13,20 +13,20 @@ const listed = (label, values) => (values.length ? [`${label} ${values.join(', '
 function rendererRow(renderer) {
   const declared = renderer.nouns ? Object.keys(renderer.nouns) : []
   const first = declared.length ? renderer.nounAt(declared[0]) : undefined
-  const decomposition = renderer.decomposition ? [renderer.decomposition] : []
+  const parts = renderer.parts ? [`parts ${renderer.parts}`] : []
   return {
     id: renderer.name,
     kind: 'module',
     label: renderer.name,
     confidence: 'authoritative',
     data: {
-      signature: [`handles ${renderer.handles.join(', ')}`, `${declared.length} declared nouns`, ...decomposition].join(' · '),
+      signature: [`handles ${renderer.handles.join(', ')}`, `${declared.length} declared nouns`, ...parts].join(' · '),
       name: renderer.name,
       path: renderer.path,
       handles: renderer.handles,
       nouns: declared.length,
       ...(first ? {nounsSource: first.file} : {}),
-      ...(renderer.decomposition ? {decomposition: renderer.decomposition} : {}),
+      ...(renderer.parts ? {parts: renderer.parts} : {}),
     },
     evidence: [at(first ?? {file: renderer.config})],
   }
@@ -85,7 +85,7 @@ function extractorRow(id, extractor, renderer, rows) {
     ...listed('entities', named('entities')),
     ...listed('relationships', named('relationships')),
     ...(unnamed.length ? [`${unnamed.length} without an entry`] : []),
-    ...(extractor.decomposition ? [extractor.decomposition] : []),
+    ...(extractor.parts ? [`parts ${extractor.parts}`] : []),
   ]
   return {
     id,
@@ -102,7 +102,7 @@ function extractorRow(id, extractor, renderer, rows) {
       ...(named('entities').length ? {entityKinds: named('entities')} : {}),
       ...(named('relationships').length ? {relationshipKinds: named('relationships')} : {}),
       ...(unnamed.length ? {unnamed} : {}),
-      ...(extractor.decomposition ? {decomposition: extractor.decomposition} : {}),
+      ...(extractor.parts ? {parts: extractor.parts} : {}),
     },
     evidence: [at({file: `${extractor.path}/Cargo.toml`})],
   }

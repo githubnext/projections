@@ -1,4 +1,4 @@
-//! What passes share ([`Collection`]): the facts the helper read, the registrations drawn from them and the extraction
+//! What stages share ([`Collection`]): the facts the helper read, the registrations drawn from them and the extraction
 //! they make, and the utilities that draw an item as the built-in does, so an extension's items read alike.
 
 use crate::constants::{
@@ -21,12 +21,12 @@ pub struct Registered {
     pub registration: Registration,
 }
 
-/// What passes share: the facts the helper read, the definition's inputs, the registrations drawn so far (in the
+/// What stages share: the facts the helper read, the definition's inputs, the registrations drawn so far (in the
 /// collection's order), and the extraction's entities, relationships and metadata.
 #[derive(Debug, Default)]
 pub struct Collection {
     pub facts: Facts,
-    /// The definition's `inputs`, so an extension's pass reads inputs of its own.
+    /// The definition's `inputs`, so an extension's stage reads inputs of its own.
     pub inputs: Value,
     pub registered: Vec<Registered>,
     pub entities: Vec<Value>,
@@ -45,7 +45,7 @@ pub struct Collection {
 }
 
 impl Collection {
-    /// A collection of `facts`, for a definition with `inputs`, before any pass runs.
+    /// A collection of `facts`, for a definition with `inputs`, before any stage runs.
     pub fn new(facts: Facts, inputs: Value) -> Self {
         Collection {
             facts,
@@ -204,7 +204,7 @@ impl Collection {
     }
 
     /// Whether the service `id` is drawn and a drawn registration registers it, so it serves the dependencies that ask
-    /// for it. A service a pass removed serves none.
+    /// for it. A service a stage removed serves none.
     pub fn serves(&self, id: &str) -> bool {
         self.served.contains_key(id) && self.has_entity(id)
     }

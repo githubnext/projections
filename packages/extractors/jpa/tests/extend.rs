@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's physical naming strategy composed
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's physical naming strategy composed
 //! on top of the built-in's default composition, through the public library alone, without changing the built-in. Its
-//! pass is the example the README's "Extending" section shows.
+//! stage is the example the README's "Extending" section shows.
 
-use projections_extractor_jpa::{PASS_SCHEMA, Pass, Passes, defaults, extract};
+use projections_extractor_jpa::{Pipeline, STAGE_SCHEMA, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -44,8 +44,8 @@ public class Coupon {
 "#;
 
 /// The team's `PhysicalNamingStrategy`: Spring Boot's names, every table prefixed with `shop_`.
-fn shop_naming() -> Pass {
-    Pass::new("shop-naming", |database| {
+fn shop_naming() -> Stage {
+    Stage::new("shop-naming", |database| {
         let base = database.naming.clone();
         database.naming = base
             .clone()
@@ -56,12 +56,12 @@ fn shop_naming() -> Pass {
 }
 
 /// The convention on top of the built-in.
-fn compose() -> Passes {
-    defaults().before(PASS_SCHEMA, [shop_naming()])
+fn compose() -> Pipeline {
+    defaults().before(STAGE_SCHEMA, [shop_naming()])
 }
 
-/// The extraction `passes` make of the shop, with Spring Boot's naming.
-fn extraction(passes: Passes) -> Value {
+/// The extraction `pipeline` make of the shop, with Spring Boot's naming.
+fn extraction(pipeline: Pipeline) -> Value {
     let root = tempfile::tempdir().unwrap();
     let root = root.path().canonicalize().unwrap();
     for (name, text) in [("PurchaseOrder", ORDER), ("Customer", CUSTOMER), ("Coupon", COUPON)] {
@@ -71,7 +71,7 @@ fn extraction(passes: Passes) -> Value {
     }
     let definition = json!({"id": "schema", "extractor": "jpa-schema", "inputs": {"naming": "spring-boot"}});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
 }
 
 fn of_kind<'a>(extraction: &'a Value, kind: &'a str) -> impl Iterator<Item = &'a Value> {
@@ -162,38 +162,41 @@ fn a_teams_naming_strategy_composes_on_the_default() {
 }
 
 #[test]
-fn a_composition_naming_a_pass_it_lacks_fails() {
+fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "schema", "extractor": "jpa-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("tables", [shop_naming()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass after `tables`") && error.contains("files, schema, entities"),
+        error.contains("a stage after `tables`") && error.contains("jpa-schema/files, jpa-schema/schema, jpa-schema/entities"),
         "{error}"
     );
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "schema", "extractor": "jpa-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(
         &cx,
         defaults()
-            .before("files", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before(
+                "jpa-schema/files",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("tables", [shop_naming()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass after `tables`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `tables`, which it doesn't have"), "{error}");
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
@@ -203,13 +206,13 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }
 
 #[test]
-fn a_missing_pass_fails_before_a_snapshot_is_read() {
+fn a_missing_stage_fails_before_a_snapshot_is_read() {
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join("snapshot.json"), "not json").unwrap();
     let definition = json!({"id": "schema", "extractor": "jpa-schema", "inputs": {"snapshot": "snapshot.json"}});
@@ -218,5 +221,5 @@ fn a_missing_pass_fails_before_a_snapshot_is_read() {
     let read = format!("{:#}", extract(&cx(), defaults()).unwrap_err());
     assert!(!read.contains("which it doesn't have"), "{read}");
     let error = format!("{:#}", extract(&cx(), defaults().after("tables", [shop_naming()])).unwrap_err());
-    assert!(error.contains("a pass after `tables`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `tables`, which it doesn't have"), "{error}");
 }

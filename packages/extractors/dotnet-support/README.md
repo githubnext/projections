@@ -7,10 +7,11 @@ description: "Shared support for the .NET extractors: their helper"
 `dotnet-public-api`, `dotnet-di`, and `efcore-schema` use the slim
 `Projections.Dotnet` helper (`helper/`), not source-text patterns or an
 extractor executable found in the inspected repository. The helper ships
-**prebuilt** with Projections as three files (about 110 KB): a
+**prebuilt** with Projections as four files (about 180 KB): a
 framework-dependent `Projections.Dotnet.dll`, its `.deps.json` and its
-`.runtimeconfig.json`. It contains **only first-party code**. Everything else it
-uses already belongs to the examined project:
+`.runtimeconfig.json`, and `Projections.Dotnet.PublicApi.dll` (its only Roslyn
+code, which only `dotnet-public-api` loads). It contains **only first-party
+code**. Everything else it uses already belongs to the examined project:
 
 - **Roslyn** comes from the .NET SDK that builds the project, the one the
   repository's `global.json` (or the default SDK) selects:
@@ -41,9 +42,10 @@ the application overrides (**shared unless overridden**): the runtime's
 System.Net.Http.Json then loads into the application's context too, so it binds
 the application's System.Text.Json 11 rather than the runtime's. And **an
 assembly only the application provides loads from the application**, for the
-helper's own context too: an application whose startup reads the types of every
-loaded assembly, as assembly-scanning registration does, reaches the helper's,
-whose types reference Roslyn, and the application's own Roslyn satisfies them.
+helper's own context too. Startup that reads every loaded assembly's types (as
+assembly-scanning registration does) finds the helper's referencing only the
+runtime, and sees the application as the entry assembly (.NET 8.0.8 or later),
+as the Azure Functions worker, which reads that assembly's types, expects.
 
 When the helper fails, the error leads with its summary: the type and message of
 each exception in the failure's chain and, for an assembly that couldn't be
@@ -263,11 +265,25 @@ files in NuGet's scratch folder (`NUGET_SCRATCH`), which by default is under the
 temporary directory (or, on Linux, the NuGet home), and both are private to each
 extraction. So that concurrent extractions (a sweep's, or several projections')
 see each other's locks rather than deleting each other's half-extracted
-packages, every extraction uses one scratch folder, `.nuget/projections-scratch`
-under the same NuGet home, unless `NUGET_SCRATCH` is granted through
-`execution.environment`. Without a home, a granted `NUGET_PACKAGES` folder holds
-it (`.projections-scratch`, which no package ID can name); without either,
-packages go to a private folder and there is nothing to share.
+packages, a restore's scratch folder is inside the packages folder it restores
+into, `.projections-scratch`, which no package ID can name, unless
+`NUGET_SCRATCH` is granted through `execution.environment`. One packages folder
+so has one lock folder, whichever extraction uses it, with a home or without,
+from this library or the .NET SDK's extractors. Without a home or a granted
+`NUGET_PACKAGES`, packages go to a private folder and there is nothing to share.
+A project's `RestorePackagesPath` moves its restore without moving the lock
+folder: extractions that restore it into the same folder share locks when they
+share an environment, as one definition's do, but not when their definitions
+grant different `NUGET_PACKAGES`. Grant them one `NUGET_SCRATCH` to share them
+then. NuGet's HTTP cache, which the same locks cover, goes with the packages
+folder too, `.projections-http-cache` inside it, unless `NUGET_HTTP_CACHE_PATH`
+is granted: by default it is the user's own on Windows, where extractions
+restoring into different packages folders would share it under different locks.
+Definitions that grant one HTTP cache (`NUGET_HTTP_CACHE_PATH`) but restore into
+different packages folders should grant one `NUGET_SCRATCH` too, so they share
+its locks. A packages folder an extraction can't write, such as a cache prepared
+beforehand and mounted read-only, holds neither: NuGet keeps its own defaults
+for them.
 
 ### Helper location
 
@@ -527,7 +543,7 @@ run the helper on the oldest compatible runtime instead of the newest.
 The shared CI switch `PROJECTIONS_NATIVE_TESTS=1` also enables this suite;
 `PROJECTIONS_NATIVE_DOTNET=1` remains available for .NET-only runs. The
 installed proofs (`npm run test:installed`, and `npm run test:binary` on every
-release platform) check that the unpacked helper contains only its three files
+release platform) check that the unpacked helper contains only its four files
 and run `dotnet-public-api` from the standalone executable.
 
 An enabled native switch **fails**, rather than skips, when SDKs, NuGet

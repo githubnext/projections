@@ -39,9 +39,9 @@ directory that is removed afterwards; plan JSON is never recorded, because it
 contains variable values.
 
 The built-in is composable: it is the default composition of the public
-[`terraform-plan`](../terraform-plan/README.md) library's passes, and this crate
+[`terraform-plan`](../terraform-plan/README.md) library's stages, and this crate
 only describes it. A team's own conventions, such as the tags that say who owns
-a resource, are passes it adds in a small custom extractor; see
+a resource, are stages it adds in a small custom extractor; see
 [Extending](#extending).
 
 ## Before and after
@@ -91,17 +91,17 @@ ecosystem extractors are in
 
 A plan carries each resource's values, tags included, which teams use for their
 conventions: who owns a resource, which service it belongs to, its cost center.
-The built-in shows the tags among the values; a pass of your own after `graph`
+The built-in shows the tags among the values; a stage of your own after `graph`
 can surface the one your team relies on. The extension is a custom extractor: a
 small Rust program that runs the library's `main` with the default composition
-and your pass. It draws every resource, module and reference the built-in draws,
-under the same IDs, with your data beside theirs:
+and your stage. It draws every resource, module and reference the built-in
+draws, under the same IDs, with your data beside theirs:
 
 ```rust
-use projections_extractor_terraform_plan::{PASS_GRAPH, Pass, defaults};
+use projections_extractor_terraform_plan::{STAGE_GRAPH, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
-    let owners = Pass::new("owners", |database| {
+    let owners = Stage::new("owners", |database| {
         for entity in &mut database.entities {
             if let Some(team) = entity["data"]["values"]["tags"]["team"].as_str().map(str::to_owned) {
                 entity["data"]["owner"] = team.into();
@@ -109,7 +109,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_terraform_plan::main(defaults().after(PASS_GRAPH, [owners]))
+    projections_extractor_terraform_plan::main(defaults().after(STAGE_GRAPH, [owners]))
 }
 ```
 
@@ -126,7 +126,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`terraform-plan` README](../terraform-plan/README.md) describes the core
-(running Terraform, the graph), the passes, and the example its extension
+(running Terraform, the graph), the stages, and the example its extension
 conformance test runs.
 
 ## Tests

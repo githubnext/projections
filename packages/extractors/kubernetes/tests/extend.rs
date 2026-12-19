@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's cluster conventions composed on top
-//! of the built-in's default composition, through the public library alone, without changing the built-in. Its passes
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's cluster conventions composed on top
+//! of the built-in's default composition, through the public library alone, without changing the built-in. Its stages
 //! are the example the README's "Extending" section shows.
 
-use projections_extractor_kubernetes::{Manifest, PASS_ACCESS, Pass, Passes, Reference, collect, defaults, extract, object_id};
+use projections_extractor_kubernetes::{Manifest, Pipeline, Reference, STAGE_ACCESS, Stage, collect, defaults, extract, object_id};
 use projections_extractor_sdk::{Scratch, testing};
 use serde_json::{Map, Value};
 
@@ -29,8 +29,8 @@ metadata: {name: local, namespace: shop, annotations: {example.com/local: 'true'
 
 /// The team's conventions: an object's owner annotation is a field of its own, a VaultSecret refers to the Secret it
 /// creates, and an object only for local use isn't shown.
-fn conventions() -> Pass {
-    Pass::new("conventions", |cluster| {
+fn conventions() -> Stage {
+    Stage::new("conventions", |cluster| {
         let (mut local, mut creates) = (vec![], vec![]);
         for resource in &mut cluster.resources {
             let Some(object) = &resource.object else { continue };
@@ -58,9 +58,9 @@ fn conventions() -> Pass {
     })
 }
 
-/// The extraction `passes` make: its entities by ID, and its relationships as `from -> to`.
-fn extraction(passes: Passes) -> (Map<String, Value>, Vec<String>) {
-    let (extraction, _) = extract(&[Manifest::selected("shop.yaml", MANIFESTS.to_owned())], None, passes).unwrap();
+/// The extraction `pipeline` make: its entities by ID, and its relationships as `from -> to`.
+fn extraction(pipeline: Pipeline) -> (Map<String, Value>, Vec<String>) {
+    let (extraction, _) = extract(&[Manifest::selected("shop.yaml", MANIFESTS.to_owned())], None, pipeline).unwrap();
     let entities = extraction["entities"].as_array().unwrap();
     let relationships = extraction["relationships"].as_array().unwrap();
     (
@@ -78,7 +78,7 @@ fn extraction(passes: Passes) -> (Map<String, Value>, Vec<String>) {
 #[test]
 fn a_teams_cluster_conventions_compose_on_the_default() {
     let (mut built_in, mut built_in_relationships) = extraction(defaults());
-    let (mut extended, mut relationships) = extraction(defaults().after(PASS_ACCESS, [conventions()]));
+    let (mut extended, mut relationships) = extraction(defaults().after(STAGE_ACCESS, [conventions()]));
 
     let api = extended.get_mut("apps/Deployment:shop/api").unwrap();
     assert_eq!(api["data"].as_object_mut().unwrap().remove("owner"), Some("payments".into()));
@@ -98,22 +98,22 @@ fn a_teams_cluster_conventions_compose_on_the_default() {
 
 #[test]
 fn removing_a_namespace_removes_what_is_in_it() {
-    let drop = Pass::new("drop", |cluster| {
+    let drop = Stage::new("drop", |cluster| {
         cluster.remove("Namespace:shop");
         Ok(())
     });
-    let (entities, relationships) = extraction(defaults().after(PASS_ACCESS, [drop]));
+    let (entities, relationships) = extraction(defaults().after(STAGE_ACCESS, [drop]));
     assert!(entities.is_empty() && relationships.is_empty(), "{entities:?} {relationships:?}");
 }
 
 #[test]
-fn a_composition_naming_a_pass_it_lacks_fails() {
+fn a_composition_naming_a_stage_it_lacks_fails() {
     let manifests = [Manifest::selected("shop.yaml", MANIFESTS.to_owned())];
     let error = extract(&manifests, None, defaults().before("services", [conventions()]))
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("a pass before `services`") && error.contains("namespaces, networking, workloads, scaling, access"),
+        error.contains("a stage before `services`") && error.contains("kubernetes-resources/namespaces, kubernetes-resources/networking, kubernetes-resources/workloads, kubernetes-resources/scaling, kubernetes-resources/access"),
         "{error}"
     );
 
@@ -123,11 +123,11 @@ fn a_composition_naming_a_pass_it_lacks_fails() {
     let error = extract(&unreadable, None, defaults().before("services", [conventions()]))
         .unwrap_err()
         .to_string();
-    assert!(error.contains("a pass before `services`"), "{error}");
+    assert!(error.contains("a stage before `services`"), "{error}");
 }
 
 #[test]
-fn a_composition_naming_a_pass_it_lacks_fails_before_a_manifest_is_read() {
+fn a_composition_naming_a_stage_it_lacks_fails_before_a_manifest_is_read() {
     // A rendered manifest that isn't UTF-8, which reading fails on.
     let root = Scratch::temporary("kubernetes-compose").unwrap();
     std::fs::write(root.0.join("rendered.yaml"), [0xff, 0xfe, b'\n']).unwrap();
@@ -137,5 +137,5 @@ fn a_composition_naming_a_pass_it_lacks_fails_before_a_manifest_is_read() {
     let error = collect(&cx, || defaults().before("services", [conventions()]))
         .unwrap_err()
         .to_string();
-    assert!(error.contains("a pass before `services`"), "{error}");
+    assert!(error.contains("a stage before `services`"), "{error}");
 }

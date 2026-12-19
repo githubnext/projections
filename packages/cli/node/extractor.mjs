@@ -78,10 +78,10 @@ const messages = {
   diagnosticFieldNotPositive: "{label}'s {field} must be a whole number from 1, not {value}",
   /** Said when a failure's summary is not a nonempty string. */
   failNeedsSummary: '{function} needs a summary, a nonempty string, not {summary}',
-  /** Said when a composition puts a pass before, after or in place of one it doesn't have, or removes one it doesn't have. */
-  passMissing: "the composition was to run a pass {place} `{name}`, which it doesn't have; its passes are {passes}",
-  /** Said when a composition has two passes with one name. */
-  passDuplicate: 'the composition has two passes named `{name}`; its passes are {passes}',
+  /** Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have. */
+  stageMissing: "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}",
+  /** Said when a pipeline has two stages with one name. */
+  stageDuplicate: 'the pipeline has two stages named `{name}`; its stages are {stages}',
   /** Said when an extension's extraction lacks an item the built-in's has. */
   extensionLostItem: 'The extension lost built-in item {id}',
   /** Said when an extension's extraction has an item of the built-in's, changed. */
@@ -156,6 +156,23 @@ function anchorName(anchor, {glob = false} = {}) {
     return ''
   }
   return name
+}
+/**
+ * Fails when the anchor `name` of the project `project` is outside `scope`, when one is declared: an error, not
+ * absence, since the revision's files there aren't listed. A pattern (`glob`) with a wildcard is matched within the
+ * listed scope instead: the runner expands the scope's own globs against each revision, so one whose files the revision
+ * lacks is no longer named, and the scope can't tell such a pattern from one outside it.
+ */
+function requireInScope(name, project, scope, {glob = false} = {}) {
+  if (!name || !scope || (glob && /[*?]/u.test(name))) return
+  const repositoryPath = project ? `${project}/${name}` : name
+  if (!scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`)))
+    throw new RangeError(
+      say('anchorOutsideScope', {
+        anchor: quoted(repositoryPath),
+        scope: scope.join(', '),
+      }),
+    )
 }
 /** Records that the anchor `name` of the subject exists, or doesn't. */
 function recordAnchor(name, exists) {
@@ -421,7 +438,14 @@ function sortedItems(entities, relationships) {
  * exists, which fails if there are items, else `present`.
  */
 function extraction(fields = {}) {
-  const {schema = DEFAULT_SCHEMA, entities = [], relationships = [], ...optional} = fields
+  const {protocolVersion = 0, schema = DEFAULT_SCHEMA, entities = [], relationships = [], ...optional} = fields
+  if (protocolVersion !== 0)
+    throw new TypeError(
+      say('extractionUnknownField', {
+        field: quoted('protocolVersion'),
+        fields: [...optionalFields].join(', '),
+      }),
+    )
   if (typeof schema !== 'string' || !schema.includes('/'))
     throw new RangeError(
       say('schemaNotDomain', {
@@ -448,7 +472,8 @@ function extraction(fields = {}) {
 }
 let written = false
 /**
- * Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON, with the warnings `warn()` reported
+ * Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON (so an extraction `extraction()` built
+ * is written as it is), with the warnings `warn()` reported
  * beside it. Call it once, with everything. A value
  * JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
  */
@@ -1889,15 +1914,7 @@ var Request = class {
    */
   subjectExists(path) {
     const name = anchorName(path)
-    const scope = this.repository.scope
-    const repositoryPath = this.project ? `${this.project}/${name}` : name
-    if (name && scope && !scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`)))
-      throw new RangeError(
-        say('anchorOutsideScope', {
-          anchor: quoted(repositoryPath),
-          scope: scope.join(', '),
-        }),
-      )
+    requireInScope(name, this.project, this.repository.scope)
     const files = this.#listing()
     const exists = !name || files.some(file => file === name || file.startsWith(`${name}/`))
     recordAnchor(name, exists)
@@ -1905,10 +1922,13 @@ var Request = class {
   }
   /**
    * `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
-   * character) matches one of the project's `files()`. One that matches none is recorded as a missing input.
+   * character) matches one of the project's `files()`. One that matches none is recorded as a missing input. Like a
+   * path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched
+   * within the scope.
    */
   subjectMatches(pattern) {
     const name = anchorName(pattern, {glob: true})
+    requireInScope(name, this.project, this.repository.scope, {glob: true})
     const files = this.#listing()
     const expression = globExpression(name)
     const matches = files.some(file => expression.test(file))
@@ -1991,6 +2011,320 @@ function readRequest(fd = 0) {
 }
 /** The extractor request on stdin, read the first time it is used: `request.root`, `request.inputs`, … */
 const request = new Request()
+// src/extractor/json.ts
+/**
+ * Canonical JSON, rejecting what the extraction protocol can't represent: unpaired surrogates, numbers that aren't
+ * safe integers or finite, cycles, and objects that aren't plain. What the pipeline and its tests check item data with.
+ */
+function checkedJson(value) {
+  const ancestors = /* @__PURE__ */ new Set()
+  function encode(item) {
+    if (typeof item === 'string') {
+      if (/[\uD800-\uDFFF]/u.test(item)) throw new TypeError('JSON strings cannot contain unpaired surrogates')
+      return JSON.stringify(item)
+    }
+    if (item === null || typeof item === 'boolean') return JSON.stringify(item)
+    if (typeof item === 'number') {
+      if (!Number.isFinite(item) || Math.abs(item) > Number.MAX_SAFE_INTEGER) throw new TypeError('JSON numbers must be finite and safe')
+      return JSON.stringify(item)
+    }
+    if (typeof item !== 'object') throw new TypeError(`Not a JSON value: ${typeof item}`)
+    if (ancestors.has(item)) throw new TypeError('JSON cannot contain a cycle')
+    ancestors.add(item)
+    try {
+      if (Array.isArray(item)) return `[${Array.from(item, encode).join(',')}]`
+      if (Object.getPrototypeOf(item) !== Object.prototype && Object.getPrototypeOf(item) !== null)
+        throw new TypeError('JSON objects must be plain objects')
+      if (Object.getOwnPropertySymbols(item).length) throw new TypeError('JSON objects cannot have symbol keys')
+      return `{${Object.entries(item)
+        .toSorted(([left], [right]) => compareText(left, right))
+        .map(([key, child]) => `${encode(key)}:${encode(child)}`)
+        .join(',')}}`
+    } finally {
+      ancestors.delete(item)
+    }
+  }
+  return encode(value)
+}
+function compareText(left, right) {
+  if (left < right) return -1
+  if (left > right) return 1
+  return 0
+}
+// src/extractor/names.ts
+/** A namespace or a stage's own name: lowercase words joined by hyphens, starting with a letter (`soft-delete`). */
+const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u
+/**
+ * An extractor's stage names, to export as constants: each of `keys` under `namespace`, so
+ * `stageNames('prisma', {TABLES: 'tables'})` is `{TABLES: 'prisma/tables'}`, typed as written. Fails on a namespace or
+ * key that isn't lowercase words joined by hyphens.
+ */
+function stageNames(namespace, keys) {
+  if (!NAME.test(namespace)) throw new RangeError(`Invalid stage namespace ${JSON.stringify(namespace)}`)
+  const names = Object.fromEntries(
+    Object.entries(keys).map(([constant, key]) => {
+      if (!NAME.test(key)) throw new RangeError(`Invalid stage name ${JSON.stringify(key)} for ${constant}`)
+      return [constant, `${namespace}/${key}`]
+    }),
+  )
+  return Object.freeze(names)
+}
+/** An extractor's prefix for the IDs it adds; built-ins reserve their own prefixes. */
+var Namespace = class {
+  /** The namespace: lowercase words joined by hyphens. */
+  name
+  /** The namespace `name`; throws when it isn't lowercase words joined by hyphens, or is one of `reserved`. */
+  constructor(name, reserved) {
+    if (!NAME.test(name)) throw new RangeError(`Invalid namespace ${JSON.stringify(name)}`)
+    if (reserved.includes(name)) throw new RangeError(`Namespace ${JSON.stringify(name)} is reserved by the built-in`)
+    this.name = name
+  }
+  /** The ID `<namespace>:<key>`; throws on an empty key. */
+  id(key) {
+    if (typeof key !== 'string' || !key) throw new RangeError(`Namespace ${this.name} needs a nonempty key`)
+    return `${this.name}:${key}`
+  }
+}
+// src/extractor/pipeline.ts
+/** The same relationship ID convention as the Go pilot. */
+function relationshipId(kind, from, to) {
+  return `${kind}:${from}->${to}`
+}
+/** An extraction's items, kept once by ID and returned in ID order. */
+var Graph = class {
+  nodes = /* @__PURE__ */ new Map()
+  edges = /* @__PURE__ */ new Map()
+  /** The namespaces only the extractor's own stages add items in: `draw` rejects them. */
+  reserved
+  /** An empty graph whose `reserved` namespaces are the extractor's own. */
+  constructor(reserved) {
+    this.reserved = Object.freeze([...reserved])
+  }
+  /** Adds an entity in a namespace the extractor doesn't reserve, as a team's stage does; throws on a reserved one. */
+  draw(node) {
+    const colon = node.id.indexOf(':')
+    if (colon < 0) throw new RangeError(`Node ${JSON.stringify(node.id)} needs a namespace`)
+    new Namespace(node.id.slice(0, colon), this.reserved).id(node.id.slice(colon + 1))
+    this.entity(node)
+  }
+  /** Adds an entity in any namespace, reserved ones included: what the extractor's own stages use. */
+  entity(node) {
+    checkNode(node)
+    if (this.edges.has(node.id)) throw new Error(`Entity and relationship share ID ${JSON.stringify(node.id)}`)
+    if (!this.nodes.has(node.id)) this.nodes.set(node.id, copyNode(node))
+  }
+  /** Adds a relationship; its ID is `kind:from->to` unless the edge gives one. */
+  connect(edge) {
+    if ([edge.kind, edge.from, edge.to].some(value => typeof value !== 'string' || !value.trim()))
+      throw new TypeError('An edge needs a kind and both endpoints')
+    const {id = relationshipId(edge.kind, edge.from, edge.to), kind, from, to, label, data, evidence, confidence, previousIds} = edge
+    if (typeof id !== 'string' || !id.trim()) throw new TypeError('A relationship needs a nonempty ID')
+    if (data !== void 0) checkData(data)
+    if (this.nodes.has(id)) throw new Error(`Entity and relationship share ID ${JSON.stringify(id)}`)
+    const existing = this.edges.get(id)
+    if (existing && (existing.kind !== kind || existing.from !== from || existing.to !== to))
+      throw new Error(`Relationship ID ${JSON.stringify(id)} identifies different endpoints or kinds`)
+    if (!existing)
+      this.edges.set(
+        id,
+        structuredClone({
+          id,
+          kind,
+          from,
+          to,
+          ...(label === void 0 ? {} : {label}),
+          ...(data === void 0 ? {} : {data}),
+          ...(evidence === void 0 ? {} : {evidence}),
+          ...(confidence === void 0 ? {} : {confidence}),
+          ...(previousIds === void 0 ? {} : {previousIds}),
+        }),
+      )
+  }
+  /** Its entities, sorted by ID. */
+  entities() {
+    return [...this.nodes.values()].toSorted(compareId).map(node => structuredClone(node))
+  }
+  /** Its relationships, sorted by ID. */
+  relationships() {
+    return [...this.edges.values()].toSorted(compareId).map(edge => structuredClone(edge))
+  }
+}
+function checkData(data) {
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) throw new TypeError('Item data must be a JSON object')
+  checkedJson(data)
+}
+function checkNode(node) {
+  if (
+    typeof node.id !== 'string' ||
+    !node.id.trim() ||
+    typeof node.kind !== 'string' ||
+    !node.kind.trim() ||
+    typeof node.label !== 'string'
+  )
+    throw new TypeError('A node needs an id, kind and label')
+  if (node.data !== void 0) checkData(node.data)
+}
+function copyNode(node) {
+  const {id, kind, label, data, evidence, confidence, previousIds} = node
+  if (data !== void 0) checkData(data)
+  return structuredClone({
+    id,
+    kind,
+    label,
+    ...(data === void 0 ? {} : {data}),
+    ...(evidence === void 0 ? {} : {evidence}),
+    ...(confidence === void 0 ? {} : {confidence}),
+    ...(previousIds === void 0 ? {} : {previousIds}),
+  })
+}
+function compareId(left, right) {
+  return compareText(left.id, right.id)
+}
+/** The state the stages of one run share: the library's analysis, the graph and the entries. */
+var Context = class {
+  /** The model the extractor read the revision into, which its stages read. */
+  analysis
+  /** The items the stages add: the extraction's entities and relationships. */
+  graph
+  /** The extraction's metadata, which stages may add to. */
+  metadata = {}
+  startingPoints = /* @__PURE__ */ new Map()
+  entriesSealed = false
+  /** A context for one run over `analysis`, with a graph whose `reserved` namespaces are the extractor's own. */
+  constructor(analysis, reserved) {
+    this.analysis = analysis
+    this.graph = new Graph(reserved)
+  }
+  /**
+   * Adds an entry point `namespace:key` that runs `steps`, as a team's stage does, in a namespace the extractor doesn't
+   * reserve. An entry added again keeps its first label and data and gains the new steps.
+   */
+  addEntry(namespace, key, label, data, steps) {
+    const id = new Namespace(namespace, this.graph.reserved).id(key)
+    return this.entry(
+      {
+        id,
+        kind: namespace,
+        label,
+        data,
+      },
+      steps,
+    )
+  }
+  /** Adds an entry point in any namespace, reserved ones included: what the extractor's own stages use. */
+  entry(node, steps) {
+    if (this.entriesSealed) throw new Error('Entries cannot be added after reach; put the stage before reach')
+    checkNode(node)
+    const existing = this.startingPoints.get(node.id)
+    if (existing) {
+      for (const step of steps) existing.run(step)
+      return existing
+    }
+    const entrySteps = []
+    const entry = {
+      ...copyNode(node),
+      get steps() {
+        return [...entrySteps]
+      },
+      run: step => {
+        if (this.entriesSealed) throw new Error('Entry steps cannot be added after reach')
+        if (!entrySteps.includes(step)) entrySteps.push(step)
+      },
+    }
+    for (const step of steps) entry.run(step)
+    this.startingPoints.set(node.id, entry)
+    return entry
+  }
+  /** The entries added so far. */
+  entries() {
+    return [...this.startingPoints.values()]
+  }
+  /** Called by a reach stage before consuming entries. */
+  sealEntries() {
+    this.entriesSealed = true
+  }
+  /** Draw entries even when the pipeline has no reach stage. */
+  finish() {
+    this.sealEntries()
+    for (const {steps: _steps, run: _run, ...entry} of this.startingPoints.values()) this.graph.entity(entry)
+  }
+}
+/** Immutable, ordered named stages. */
+var Pipeline = class Pipeline {
+  /** Its stages, in the order they run. */
+  stages
+  /** A pipeline of `stages`, in order; throws when two have one name. */
+  constructor(stages = []) {
+    const names = /* @__PURE__ */ new Set()
+    for (const stage of stages) {
+      const name = stage.name
+      if (typeof name !== 'string' || !name) throw new Error('A stage needs a name')
+      if (names.has(stage.name))
+        throw new Error(
+          say('stageDuplicate', {
+            name: stage.name,
+            stages: stages.map(each => each.name).join(', '),
+          }),
+        )
+      names.add(stage.name)
+    }
+    this.stages = Object.freeze(
+      stages.map(stage => {
+        const {name, run} = stage
+        return Object.freeze({
+          name,
+          run: context => run.call(stage, context),
+        })
+      }),
+    )
+  }
+  /** The position of the stage named `name`; without one, the pipeline fails, saying where (`place`) it was to go. */
+  index(name, place) {
+    const index = this.stages.findIndex(stage => stage.name === name)
+    if (index < 0)
+      throw new Error(
+        say('stageMissing', {
+          place,
+          name,
+          stages: this.stages.map(stage => stage.name).join(', '),
+        }),
+      )
+    return index
+  }
+  /** A new pipeline with `add` before the stage named `name`; throws when it has no such stage, or a name twice. */
+  before(name, ...add) {
+    const index = this.index(name, 'before')
+    return new Pipeline([...this.stages.slice(0, index), ...add, ...this.stages.slice(index)])
+  }
+  /** A new pipeline with `add` after the stage named `name`; throws when it has no such stage, or a name twice. */
+  after(name, ...add) {
+    const index = this.index(name, 'after') + 1
+    return new Pipeline([...this.stages.slice(0, index), ...add, ...this.stages.slice(index)])
+  }
+  /** A new pipeline with `stage` in place of the one named `name`; throws when it has no such stage. */
+  replace(name, stage) {
+    const index = this.index(name, 'in place of')
+    return new Pipeline([...this.stages.slice(0, index), stage, ...this.stages.slice(index + 1)])
+  }
+  /** A new pipeline without the stage named `name`; throws when it has no such stage. */
+  without(name) {
+    const index = this.index(name, 'without')
+    return new Pipeline([...this.stages.slice(0, index), ...this.stages.slice(index + 1)])
+  }
+  /**
+   * Runs each stage over `context`, in order, awaiting each, then draws the context's entries. A stage's failure
+   * rejects with `Stage "<name>" failed`, the stage's error as its `cause`.
+   */
+  async run(context) {
+    for (const stage of this.stages)
+      try {
+        await stage.run(context)
+      } catch (error) {
+        throw new Error(`Stage ${JSON.stringify(stage.name)} failed`, {cause: error})
+      }
+    context.finish()
+  }
+}
 // src/extractor.ts
 const partName = /^[A-Za-z][\w-]{0,63}$/u
 /**
@@ -2080,11 +2414,15 @@ async function generations(request) {
   }
 }
 export {
+  Context,
   DEFAULT_SCHEMA,
+  Graph,
   MAX_BASIS_PARTS,
   MAX_BASIS_PART_BYTES,
   MAX_WARNINGS,
+  Namespace,
   PROTOCOL_VERSION,
+  Pipeline,
   Request,
   TOKEN_ESTIMATORS,
   basis,
@@ -2095,8 +2433,10 @@ export {
   fail,
   generations,
   readRequest,
+  relationshipId,
   request,
   result,
   sha256,
+  stageNames,
   warn,
 }

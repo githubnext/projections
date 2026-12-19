@@ -1,4 +1,5 @@
-using System.Runtime.CompilerServices;
+using System.Reflection;
+using System.Runtime.Loader;
 using System.Text.Json;
 
 namespace Projections.Dotnet;
@@ -20,7 +21,10 @@ internal static class Program
         {
             using var document = await JsonDocument.ParseAsync(Console.OpenStandardInput());
             var input = document.RootElement;
-            if (input.GetProperty("protocolVersion").GetInt32() != 0)
+            // The number 0 however JSON writes it (0.0, 0e10): every digit before its exponent is 0. Read as a double,
+            // 1e-400 would be 0 too.
+            var version = input.GetProperty("protocolVersion");
+            if (version.ValueKind != JsonValueKind.Number || version.GetRawText().Split('e', 'E')[0].Any(c => c is not ('0' or '.' or '-')))
                 throw new InvalidOperationException("ExtractorRequest.protocolVersion must be 0");
             if (!input.GetProperty("capabilities").GetProperty("trusted").GetBoolean())
                 throw new InvalidOperationException("Native extractors execute MSBuild/application code; pass --trust.");
@@ -55,20 +59,23 @@ internal static class Program
         }
     }
 
-    /// <summary>Registers the SDK's Roslyn before any Roslyn type is touched.</summary>
+    /// <summary>
+    /// Loads the public API reader (<see cref="Constants.PublicApiAssembly"/>), the helper's only Roslyn code, and
+    /// registers the SDK's Roslyn for it before any Roslyn type is touched. dotnet-di and efcore-schema never load it.
+    /// </summary>
     private static Graph PublicApi(string root, JsonElement options)
     {
         var build = ProjectBuild.FromEnvironment()
             ?? throw new InvalidOperationException("`PROJECTIONS_DOTNET_BUILD` must identify the project's build results");
         if (build.Arguments.Length == 0)
             throw new InvalidOperationException("The project build ran no C# compiler invocation. `dotnet-public-api` supports C# projects; select one `inputs.framework` for a multi-targeted project.");
-        Toolchain.UseRoslyn(build.Property("RoslynTargetsPath"));
-        return CollectPublicApi(root, options, build);
+        var reader = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(AppContext.BaseDirectory, Constants.PublicApiAssembly + ".dll"));
+        Toolchain.UseRoslyn(build.Property("RoslynTargetsPath"), reader);
+        var collect = reader.GetType(Constants.PublicApiType, throwOnError: true)!
+            .GetMethod(Constants.PublicApiCollect, BindingFlags.Public | BindingFlags.Static)!
+            .CreateDelegate<Func<string, JsonElement, ProjectBuild, Graph>>();
+        return collect(root, options, build);
     }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static Graph CollectPublicApi(string root, JsonElement options, ProjectBuild build) =>
-        Dotnet.PublicApi.Collect(root, options, build);
 
     internal static string Option(JsonElement options, string name, string? fallback = null) =>
         options.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())

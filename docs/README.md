@@ -54,7 +54,11 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
 
 - **Extractors** read a repository and emit an extraction. Begin with
   [write your first extractor](guides/first-extractor.md) (and
-  [estimate tokens](guides/token-estimates.md) in it), then keep the
+  [estimate tokens](guides/token-estimates.md) in it), then
+  [write an extractor in TypeScript](guides/write-an-extractor.md) as a pipeline
+  of named stages that teams can add to, and
+  [test it](guides/test-an-extractor.md) with fixtures and golden files. Keep
+  the [TypeScript extractor SDK API](reference/typescript-extractor-sdk.md), the
   [extractor SDK API](reference/extractor-sdk.md) (Rust), the
   [Go extractor SDK API](reference/go-extractor-sdk.md) and the
   [extraction schemas](reference/schemas/README.md) nearby as references.
@@ -71,6 +75,7 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [renderer kit guide](guides/renderer-kit.md) (including
   [graphs](guides/renderer-kit-graphs.md) and
   [components](guides/renderer-kit-components.md),
+  [frames](guides/renderer-kit-frames.md),
   [type and values](guides/renderer-kit-type.md),
   [tables](guides/renderer-kit-tables.md),
   [identical changes](guides/renderer-kit-change-groups.md),
@@ -119,8 +124,9 @@ single renderer and comparator can work for all of them:
 - [State machines](guides/state-machines.md) explains how the hosts and
   integrations model lifecycles, along with the checks that enforce them.
 - [Design decisions](design/) explain why things are built the way they are,
-  along with each decision's status, while [proposals](design/proposals/) hold
-  open RFCs. You can also read the
+  along with each decision's status, while
+  [proposals](design/proposals/README.md) hold open RFCs, each starting from the
+  settled decisions it touches. You can also read the
   [engine evaluation](design/engine-evaluation.md) for measured Rust adoption,
   Worker responsiveness, and maximum-case qualifications, and
   [the Engine's verification](../packages/engine/VERIFICATION.md) to see what

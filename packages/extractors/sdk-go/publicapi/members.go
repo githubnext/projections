@@ -1,6 +1,6 @@
 package publicapi
 
-// The methods and fields passes: what a selector reaches on each named type of the API.
+// The methods and fields stages: what a selector reaches on each named type of the API.
 
 import (
 	"fmt"
@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// maxEmbeddingDepth is how deep the fields pass follows embedded structs for promoted fields.
+// maxEmbeddingDepth is how deep the fields stage follows embedded structs for promoted fields.
 const maxEmbeddingDepth = 8
 
 // namedTypes are the API's named (non-alias) type declarations, each with its type.
@@ -34,8 +34,8 @@ type namedType struct {
 
 // Methods adds each exported method of each named type the API declares: an interface's methods, or the methods of
 // the type's pointer's method set, each with the receiver it needs and whether it is promoted from an embedded field.
-func Methods() Pass {
-	return Pass{Name: PassMethods, Run: func(api *API) error {
+func Methods() Stage {
+	return Stage{Name: StageMethods, Run: func(api *API) error {
 		for _, t := range namedTypes(api) {
 			if err := methods(api, t); err != nil {
 				return err
@@ -97,8 +97,8 @@ func methods(api *API, t namedType) error {
 
 // Fields adds every exported field a selector reaches on each struct the API declares: its own fields, and fields
 // promoted through embedded structs.
-func Fields() Pass {
-	return Pass{Name: PassFields, Run: func(api *API) error {
+func Fields() Stage {
+	return Stage{Name: StageFields, Run: func(api *API) error {
 		for _, t := range namedTypes(api) {
 			if structure, ok := t.named.Underlying().(*types.Struct); ok {
 				if err := fields(api, t, structure); err != nil {

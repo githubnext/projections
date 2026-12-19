@@ -61,7 +61,7 @@ pub struct Column {
     pub default: Option<Default>,
     pub identity: Option<Identity>,
     pub generated: Option<Generated>,
-    /// `comment` and `collation`, and whatever a pass adds.
+    /// `comment` and `collation`, and whatever a stage adds.
     pub options: Map<String, Value>,
     /// The comments beside it in its table's list: on the lines above it, and after it on its own line.
     pub comments: Vec<String>,

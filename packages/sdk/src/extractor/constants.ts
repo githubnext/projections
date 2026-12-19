@@ -7,3 +7,5 @@ export const MILLI_PER_TOKEN = 1000
 export const HEX_RADIX = 16
 /** The first code point past ASCII. */
 export const FIRST_NON_ASCII = 0x80
+/** Maximum extraction JSON depth, counted from the document root as depth zero. */
+export const MAX_EXTRACTION_DEPTH = 50

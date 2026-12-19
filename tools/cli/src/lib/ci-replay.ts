@@ -10,6 +10,7 @@ import {pathToFileURL} from 'node:url'
 import type {Change, CiPlan, Execution} from './ci-plan.ts'
 import type {CiRules} from './ci-rules.ts'
 import {git} from './repo.ts'
+import {harnessShard, macosBuild, macosShard, workflowMacosBuild, type MacosBuild} from './ci-harness-price.ts'
 import {ciPrices, kindExamples, kindsListed, oneDecimalPlace, plannerArchiveBytes, shortCommitLength} from '../constants.ts'
 import {isRecord, isString, parseJson, shape, type Guard} from './guards.ts'
 
@@ -33,19 +34,19 @@ function canonical(value: unknown): string {
   )
 }
 
-export function price(checks: readonly Execution[]): Priced {
+export function price(checks: readonly Execution[], build: MacosBuild = 'shared'): Priced {
   const priced: Priced = {runners: 0, minutes: 0, macos: 0, checks: checks.map(canonical).toSorted(), unpriced: []}
   for (const check of checks) {
     let minutes: number | undefined
     if (check.shard !== undefined && check.job in PRICES.shards) minutes = PRICES.shards[check.job]
-    else if (check.job === 'browser-macos') minutes = check.grepInvert ? PRICES.macos.narrowed : PRICES.macos.full
+    else if (check.job === 'browser-macos') minutes = macosShard(check, build)
     else if (check.check === 'browser (rest)') {
       const suites = check.suites ?? []
       for (const suite of suites) if (!(suite in PRICES.rest.suites)) priced.unpriced.push(`browser (rest): ${suite}`)
       minutes = PRICES.rest.setup + suites.reduce((sum, suite) => sum + (PRICES.rest.suites[suite] ?? 0), 0)
     } else if (check.job === 'browser') {
       minutes = check.project
-        ? (check.grepInvert ? PRICES.narrowed : PRICES.browser)[check.project]
+        ? (harnessShard(check) ?? (check.grepInvert ? PRICES.narrowed : PRICES.browser)[check.project])
         : PRICES.browser[check.suites?.[0] ?? '']
     } else minutes = PRICES.checks[check.check]
     if (minutes === undefined) priced.unpriced.push(check.check)
@@ -53,6 +54,11 @@ export function price(checks: readonly Execution[]): Priced {
     priced.minutes += minutes ?? 0
     if (check.job === 'browser-macos' || check.with?.os?.startsWith('macos')) priced.macos += minutes ?? 0
   }
+  const shared = macosBuild(checks, build)
+  priced.runners += shared.checks.length
+  priced.minutes += shared.minutes
+  priced.macos += shared.minutes
+  priced.checks = [...priced.checks, ...shared.checks.map(canonical)].toSorted()
   return priced
 }
 
@@ -61,6 +67,8 @@ export interface Planner {
   rules: CiRules
   plan: (change: Change) => CiPlan
   checks: (plan: CiPlan) => Execution[]
+  /** How its workflow builds for the macOS shards, which prices them. */
+  macosBuild: MacosBuild
 }
 
 interface PlannerModules {
@@ -96,14 +104,20 @@ export async function loadPlanner(
   const executions = plan.executions
   const checks = executions ?? fallback
   if (!checks) throw new Error(`${lib} has no execution plan`)
-  return {rules, plan: change => plan.ciPlan(repo, rules, change), checks: item => checks(item, rules)}
+  return {
+    rules,
+    plan: change => plan.ciPlan(repo, rules, change),
+    checks: item => checks(item, rules),
+    macosBuild: workflowMacosBuild(rulesRoot),
+  }
 }
 
 /** A copy of the planner and rules at `ref`, in a temporary directory, and how to remove it. */
 export function checkoutPlanner(root: string, ref: string): {directory: string; remove: () => void} {
   const directory = mkdtempSync(join(tmpdir(), 'ci-replay-'))
-  // All of tools/cli/src, not only lib/: the planner's modules import beyond it (`../constants.ts`).
-  const archive = spawnSync('git', ['archive', ref, 'tools/cli/src', '.github/ci-rules.json'], {
+  // All of tools/cli/src, not only lib/: the planner's modules import beyond it (`../constants.ts`). The workflow says
+  // how it builds for the macOS shards (`Planner.macosBuild`).
+  const archive = spawnSync('git', ['archive', ref, 'tools/cli/src', '.github/ci-rules.json', '.github/workflows/ci.yml'], {
     cwd: root,
     maxBuffer: plannerArchiveBytes,
   })
@@ -206,7 +220,7 @@ export function replay(
 ): Replay {
   const unpriced = new Set<string>()
   const run = (planner: Planner, change: Change) => {
-    const priced = price(planner.checks(planner.plan(change)))
+    const priced = price(planner.checks(planner.plan(change)), planner.macosBuild)
     for (const check of priced.unpriced) unpriced.add(check)
     return priced
   }

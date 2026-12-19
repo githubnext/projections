@@ -13,7 +13,7 @@ import org.springframework.core.annotation.MergedAnnotations;
 
 /**
  * The annotations on a class or method, and the annotations those are annotated with: the convention facts a team's
- * pass reads its own stereotypes and factory conventions from. Read as Spring merges them, so an attribute an
+ * stage reads its own stereotypes and factory conventions from. Read as Spring merges them, so an attribute an
  * annotation aliases ({@code @AliasFor}) has the value it was given.
  */
 final class Annotations {

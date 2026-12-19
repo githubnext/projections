@@ -28,7 +28,7 @@ the helper name, pipelines, live session, host, options and conditions it has.
   `use MyAppWeb, :router`); a file with none is an error.
 
 The built-in is composable: it is the default composition of the public
-[`phoenix-routing`](../phoenix-routing/README.md) library's passes, and this
+[`phoenix-routing`](../phoenix-routing/README.md) library's stages, and this
 crate only describes it. A team's own routing macros are macros it adds to the
 library's router DSL in a small custom extractor; see [Extending](#extending).
 
@@ -106,16 +106,16 @@ A routing macro of your own, such as `health_check` for the route every service
 has or `admin_scope "/admin" do … end` for the admin area's scope and pipelines,
 is listed as unresolved, or its block's routes as under a condition: the reader
 can't know what it does. Teach it the macro instead, as a macro of the router
-DSL defined by a pass of your own before `evaluate`. The extension is a custom
+DSL defined by a stage of your own before `evaluate`. The extension is a custom
 extractor: a small Rust program that runs the library's `main` with the default
-composition and your pass. It draws every route the built-in draws, under the
+composition and your stage. It draws every route the built-in draws, under the
 same IDs, plus your macros' routes:
 
 ```rust
-use projections_extractor_phoenix_routing::{Macro, PASS_EVALUATE, Pass, defaults};
+use projections_extractor_phoenix_routing::{Macro, STAGE_EVALUATE, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
-    let macros = Pass::new("macros", |routing| {
+    let macros = Stage::new("macros", |routing| {
         // `health_check` stands for one line of Phoenix routing, in the scope it is in.
         routing.dsl.define(
             "health_check",
@@ -127,7 +127,7 @@ fn main() -> std::process::ExitCode {
         );
         Ok(())
     });
-    projections_extractor_phoenix_routing::main(defaults().before(PASS_EVALUATE, [macros]))
+    projections_extractor_phoenix_routing::main(defaults().before(STAGE_EVALUATE, [macros]))
 }
 ```
 
@@ -144,7 +144,7 @@ fn main() -> std::process::ExitCode {
 
 The [`phoenix-routing` README](../phoenix-routing/README.md) describes the core
 (the `Evaluator`, the `Dsl` and what a macro uses: `expand`, `scope`, `route`,
-`resources`, `arguments`), the passes, and the complete example its extension
+`resources`, `arguments`), the stages, and the complete example its extension
 conformance test runs.
 
 ## Tests

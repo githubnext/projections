@@ -176,18 +176,18 @@ Migration tools' bookkeeping tables are left out: `flyway_schema_history`,
 
 Teams often encode conventions in their SQL that no database knows: an owner in
 a comment above each table, a tag beside each column that holds personal data, a
-helper function their migrations call. Read them with a pass of your own on top
+helper function their migrations call. Read them with a stage of your own on top
 of the built-in. The extension is a custom extractor: a small Rust program that
-runs the library's `main` with the default composition and your passes. It draws
+runs the library's `main` with the default composition and your stages. It draws
 every table, column and key the built-in draws, under the same IDs, plus what
-your passes add:
+your stages add:
 
 ```rust
-use projections_extractor_sql_ddl::{PASS_APPLY, Pass, defaults};
+use projections_extractor_sql_ddl::{STAGE_APPLY, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
     // `-- @owner growth` above a CREATE TABLE, and `-- @pii` beside a column.
-    let tags = Pass::new("tags", |database| {
+    let tags = Stage::new("tags", |database| {
         for table in &mut database.schema.tables {
             let owner = table.comments.iter().find_map(|c| c.strip_prefix("@owner ")).map(str::to_owned);
             if let Some(owner) = owner {
@@ -201,7 +201,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_sql_ddl::main(defaults().after(PASS_APPLY, [tags]))
+    projections_extractor_sql_ddl::main(defaults().after(STAGE_APPLY, [tags]))
 }
 ```
 
@@ -217,7 +217,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`sql-ddl` README](../sql-ddl/README.md) describes the library (parse,
-order, apply and model), the passes, statement handlers, and the complete
+order, apply and model), the stages, statement handlers, and the complete
 example its extension conformance test runs.
 
 ## Tests

@@ -9,16 +9,17 @@ import {fileURLToPath} from 'node:url'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const compiler = path.join(root, 'src/compiler.ts')
 // The entries of effect-di, nestjs-di and typescript-public-api (packages/extractors/<id>/src) and the libraries they compose, the SDK's
-// source with the SDK's pass primitives they build on: first-party sources with no imports at run time but this
+// source with the SDK's pipeline primitives they build on: first-party sources with no imports at run time but this
 // package's own.
 const sdk = path.join(root, '../../sdk/src')
 const libraries = ['effect-di', 'nestjs-di', 'typescript-public-api']
 const bundled = [
   ...libraries.flatMap(id => [path.join(root, `../${id}/src`) + path.sep, path.join(sdk, `extractors/${id}`) + path.sep]),
   path.join(sdk, 'extractors/turns.ts'),
-  path.join(sdk, 'decomposition.ts'),
-  path.join(sdk, 'decomposition') + path.sep,
-  // The shared messages the pass primitives say, and the contract they come from.
+  path.join(sdk, 'extractor/pipeline.ts'),
+  path.join(sdk, 'extractor/json.ts'),
+  path.join(sdk, 'extractor/names.ts'),
+  // The shared messages the pipeline primitives say, and the contract they come from.
   path.join(sdk, 'extractor/messages.ts'),
   path.join(sdk, 'extractor/constants/contract.generated.ts'),
 ]

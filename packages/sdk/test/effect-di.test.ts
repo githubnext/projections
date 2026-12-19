@@ -6,17 +6,15 @@ import {createRequire} from 'node:module'
 import path from 'node:path'
 import test from 'node:test'
 import {fileURLToPath} from 'node:url'
-import {compose} from '@githubnext/projections-sdk/decomposition/testing'
+import {compose} from '@githubnext/projections-sdk/extractor/testing'
 import {
+  type Analysis,
   analyze,
   defaults,
-  PASS_LAYERS,
-  PASS_PROVISIONS,
-  PASS_SERVICES,
-  run,
-  type Analysis,
+  EFFECT_DI,
   type ExtractorContext,
-  type Passes,
+  type Pipeline,
+  run,
 } from '@githubnext/projections-sdk/extractors/effect-di'
 import {stores, withStores} from './effect-di/stores.ts'
 
@@ -36,14 +34,14 @@ const request = {
   capabilities: {trusted: false, network: false},
 } as const
 
-const context = (): ExtractorContext => ({
+const extractorContext = (): ExtractorContext => ({
   extractor: 'effect-di',
   files: ['shop.ts', 'tsconfig.json'],
   toolchain: {checkout},
   input: structuredClone(request),
 })
 
-const extract = async (passes: Passes<Analysis>) => run(await analyze(context()), passes)
+const extract = async (pipeline: Pipeline<Analysis>) => run(await analyze(extractorContext()), pipeline)
 
 test('the shop convention adds its stores and keeps every item of the built-in', async () => {
   const {builtIn, extraction, added} = await compose({
@@ -73,15 +71,15 @@ test('the shop convention adds its stores and keeps every item of the built-in',
   assert.deepEqual(extraction.vocabularies, builtIn.vocabularies)
 })
 
-test('the default composition names its passes, and extensions keep to their own namespaces', async () => {
+test('the default composition names its stages, and extensions keep to their own namespaces', async () => {
   assert.deepEqual(
-    defaults().passes.map(pass => pass.name),
-    [PASS_SERVICES, PASS_PROVISIONS, PASS_LAYERS],
+    defaults().stages.map(stage => stage.name),
+    [EFFECT_DI.SERVICES, EFFECT_DI.PROVISIONS, EFFECT_DI.LAYERS],
   )
-  const claims = defaults().after(PASS_SERVICES, {
-    name: 'claims',
-    run(flow) {
-      flow.graph.draw({id: 'service:shop%2FOrders', kind: 'service', label: 'Orders'})
+  const claims = defaults().after(EFFECT_DI.SERVICES, {
+    name: 'shop/claims',
+    run(context) {
+      context.graph.draw({id: 'service:shop%2FOrders', kind: 'service', label: 'Orders'})
     },
   })
   await assert.rejects(extract(claims), (error: unknown) => {
@@ -89,7 +87,7 @@ test('the default composition names its passes, and extensions keep to their own
     assert.match(error.cause.message, /reserved/u)
     return true
   })
-  assert.throws(() => withStores({}).after(PASS_LAYERS, stores), /the composition has two passes named/u)
+  assert.throws(() => withStores({}).after(EFFECT_DI.LAYERS, stores), /the pipeline has two stages named/u)
 })
 
 // The runner's preload for an extractor it runs with `node`, which maps `@githubnext/projections-sdk/extractor` to its own.
@@ -116,9 +114,9 @@ const entityIds = (output: object): unknown[] =>
 
 test("main runs the extension as a custom extractor, sharing the runner's extractor module", () => {
   const {status, stderr, output} = runExtractor(`import {warn} from '@githubnext/projections-sdk/extractor'
-import {main, PASS_SERVICES} from '@githubnext/projections-sdk/extractors/effect-di'
+import {EFFECT_DI, main} from '@githubnext/projections-sdk/extractors/effect-di'
 import {withStores} from ${storesModule}
-await main(options => withStores(options).after(PASS_SERVICES, {name: 'noted', run: () => warn('noted by the shop')}))`)
+await main(options => withStores(options).after(EFFECT_DI.SERVICES, {name: 'noted', run: () => warn('noted by the shop')}))`)
   assert.equal(status, 0, stderr)
   assert.ok('schema' in output && output.schema === 'architecture/v0')
   assert.ok(entityIds(output).includes('store:stores'))
@@ -130,7 +128,7 @@ await main(options => withStores(options).after(PASS_SERVICES, {name: 'noted', r
 test('main reports an absent declared tsconfig without analyzing the project', () => {
   const {status, stderr, output} = runExtractor(
     `import {main} from '@githubnext/projections-sdk/extractors/effect-di'
-await main(() => { throw new Error('An absent project must not compose passes') })`,
+await main(() => { throw new Error('An absent project must not compose stages') })`,
     {tsconfig: 'missing/tsconfig.json'},
   )
   assert.equal(status, 0, stderr)
@@ -156,10 +154,10 @@ await main()`,
   assert.ok(String(output.failure.summary).trim())
 })
 
-test('main preserves a throwing pass diagnostic and its pass name', () => {
+test('main preserves a throwing stage diagnostic and its stage name', () => {
   const {status, stderr, output} =
-    runExtractor(`import {main, defaults, ExtractorFailure, PASS_SERVICES} from '@githubnext/projections-sdk/extractors/effect-di'
-await main(options => defaults(options).after(PASS_SERVICES, {
+    runExtractor(`import {defaults, EFFECT_DI, ExtractorFailure, main} from '@githubnext/projections-sdk/extractors/effect-di'
+await main(options => defaults(options).after(EFFECT_DI.SERVICES, {
   name: 'house-rules',
   run() {
     throw new ExtractorFailure('A service needs an owner', {message: 'Missing owner', path: 'shop.ts', line: 1}, 'Add an owner to the service')
@@ -173,25 +171,25 @@ await main(options => defaults(options).after(PASS_SERVICES, {
       first: {message: 'Missing owner', path: 'shop.ts', line: 1},
     },
   })
-  assert.match(stderr, /Pass "house-rules" failed/u)
+  assert.match(stderr, /Stage "house-rules" failed/u)
   assert.match(stderr, /Add an owner to the service/u)
 })
 
 test('main flushes a complete long explanation to piped stderr before failing', () => {
   const {status, stderr} =
-    runExtractor(`import {main, defaults, ExtractorFailure, PASS_SERVICES} from '@githubnext/projections-sdk/extractors/effect-di'
-await main(options => defaults(options).after(PASS_SERVICES, {
+    runExtractor(`import {defaults, EFFECT_DI, ExtractorFailure, main} from '@githubnext/projections-sdk/extractors/effect-di'
+await main(options => defaults(options).after(EFFECT_DI.SERVICES, {
   name: 'house-rules',
   run() {
     throw new ExtractorFailure('A service needs an owner', undefined, 'Add an owner to the service\\n'.repeat(8192))
   },
 }))`)
   assert.equal(status, 1)
-  assert.ok(stderr.startsWith(`Pass "house-rules" failed\n${'Add an owner to the service\n'.repeat(8192)}\n`))
+  assert.ok(stderr.startsWith(`Stage "house-rules" failed\n${'Add an owner to the service\n'.repeat(8192)}\n`))
 })
 
 test('analyze reads the configuration its options name', async () => {
-  await assert.rejects(analyze(context(), {tsconfig: 'missing/tsconfig.json'}), /effect-shop[\\/]missing/u)
+  await assert.rejects(analyze(extractorContext(), {tsconfig: 'missing/tsconfig.json'}), /effect-shop[\\/]missing/u)
 })
 
 test('analyses and runs started together take turns and match those run alone', async () => {
@@ -235,7 +233,7 @@ module.exports = {
 }
 `,
       )
-      const base = context()
+      const base = extractorContext()
       const item: ExtractorContext = {
         ...base,
         files,
@@ -256,10 +254,10 @@ module.exports = {
     const analysis = await analyze(item, {tsconfig: `${name}/tsconfig.${name}.json`})
     const extraction = await run(
       analysis,
-      defaults().after(PASS_SERVICES, {
-        name: 'compiler',
-        run(flow) {
-          flow.graph.draw({id: `compiler:${name}`, kind: 'compiler', label: flow.analysis.compiler.version})
+      defaults().after(EFFECT_DI.SERVICES, {
+        name: 'shop/compiler',
+        run(context) {
+          context.graph.draw({id: `compiler:${name}`, kind: 'compiler', label: context.analysis.compiler.version})
         },
       }),
     )

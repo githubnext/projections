@@ -33,53 +33,58 @@ fn ids_are_ordered_by_their_utf16_code_units_as_dotnet_orders_them() {
 }
 
 #[test]
-fn a_composition_that_names_a_pass_it_lacks_fails_naming_those_it_has() {
-    let passes = defaults().after("conventions", [Pass::new("mine", |_| Ok(()))]);
-    let error = build(Facts::default(), json!({}), &passes).unwrap_err();
+fn a_composition_that_names_a_stage_it_lacks_fails_naming_those_it_has() {
+    let pipeline = defaults().after("conventions", [Stage::new("mine", |_| Ok(()))]);
+    let error = build(Facts::default(), json!({}), &pipeline).unwrap_err();
     assert_eq!(
         format!("{error:#}"),
-        "the composition was to run a pass after `conventions`, which it doesn't have; its passes are registrations, implementations, dependencies, limitations"
+        "the pipeline was to run a stage after `conventions`, which it doesn't have; its stages are dotnet-di/registrations, dotnet-di/implementations, dotnet-di/dependencies, dotnet-di/limitations"
     );
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
-    let passes = defaults()
-        .before("registrations", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
-        .after("conventions", [Pass::new("mine", |_| Ok(()))]);
-    let error = build(Facts::default(), json!({}), &passes).unwrap_err();
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
+    let pipeline = defaults()
+        .before(
+            "dotnet-di/registrations",
+            [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+        )
+        .after("conventions", [Stage::new("mine", |_| Ok(()))]);
+    let error = build(Facts::default(), json!({}), &pipeline).unwrap_err();
     assert!(
-        format!("{error:#}").contains("a pass after `conventions`, which it doesn't have"),
+        format!("{error:#}").contains("a stage after `conventions`, which it doesn't have"),
         "{error:#}"
     );
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
     let error = format!("{:#}", build(Facts::default(), json!({}), &composition()).unwrap_err());
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }
 
 #[test]
-fn running_a_composition_reports_its_missing_pass_before_a_pass_an_extension_put_first() {
-    let mut passes = defaults().after("conventions", [Pass::new("mine", |_| Ok(()))]);
-    passes.0.insert(0, Pass::new("first", |_| anyhow::bail!("an earlier pass failed")));
-    let error = format!("{:#}", passes.run(&mut Collection::new(Facts::default(), json!({}))).unwrap_err());
-    assert!(error.contains("a pass after `conventions`, which it doesn't have"), "{error}");
+fn running_a_composition_reports_its_missing_stage_before_a_stage_an_extension_put_first() {
+    let mut pipeline = defaults().after("conventions", [Stage::new("mine", |_| Ok(()))]);
+    pipeline
+        .0
+        .insert(0, Stage::new("first", |_| anyhow::bail!("an earlier stage failed")));
+    let error = format!("{:#}", pipeline.run(&mut Collection::new(Facts::default(), json!({}))).unwrap_err());
+    assert!(error.contains("a stage after `conventions`, which it doesn't have"), "{error}");
 }
 
 #[test]
-fn a_missing_pass_fails_before_the_facts_load() {
+fn a_missing_stage_fails_before_the_facts_load() {
     // The snapshot is the crate's manifest, which isn't JSON: loading it fails, but the composition's failure comes first.
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let definition = json!({"id": "services", "extractor": "dotnet-services", "inputs": {"snapshot": "Cargo.toml"}});
@@ -88,9 +93,9 @@ fn a_missing_pass_fails_before_the_facts_load() {
     assert!(!loaded.contains("which it doesn't have"), "{loaded}");
     let error = format!(
         "{:#}",
-        collect(&cx(), defaults().after("conventions", [Pass::new("mine", |_| Ok(()))])).unwrap_err()
+        collect(&cx(), defaults().after("conventions", [Stage::new("mine", |_| Ok(()))])).unwrap_err()
     );
-    assert!(error.contains("a pass after `conventions`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `conventions`, which it doesn't have"), "{error}");
 }
 
 /// The facts of a `Greeter` that a constructor asks an `IClock` of, each registered by its type.
@@ -157,16 +162,16 @@ fn relationships(extraction: &Value, kind: &str) -> Vec<String> {
 }
 
 #[test]
-fn what_a_pass_removes_serves_and_draws_nothing_after_it() {
+fn what_a_stage_removes_serves_and_draws_nothing_after_it() {
     let clock = service_id("A:A.IClock", UNKEYED);
     let built_in = build(greeter(), json!({}), &defaults()).unwrap();
     assert_eq!(relationships(&built_in, DEPENDS_ON).len(), 1);
 
-    // A service a pass removes serves no constructor, so the one that asks for it can't be called.
+    // A service a stage removes serves no constructor, so the one that asks for it can't be called.
     let removed = clock.clone();
     let without_clock = defaults().before(
-        PASS_DEPENDENCIES,
-        [Pass::new("no-clock", move |collection| {
+        STAGE_DEPENDENCIES,
+        [Stage::new("no-clock", move |collection| {
             collection.remove(&removed);
             Ok(())
         })],
@@ -178,8 +183,8 @@ fn what_a_pass_removes_serves_and_draws_nothing_after_it() {
     // Registered again, it is drawn again, and serves again.
     let (removed, clock_type) = (clock.clone(), "A:A.Clock");
     let again = defaults().before(
-        PASS_IMPLEMENTATIONS,
-        [Pass::new("clock-again", move |collection| {
+        STAGE_IMPLEMENTATIONS,
+        [Stage::new("clock-again", move |collection| {
             collection.remove(&removed);
             collection.register(Registration::of_type("A:A.IClock", "Singleton", clock_type))?;
             Ok(())
@@ -196,6 +201,6 @@ fn what_a_pass_removes_serves_and_draws_nothing_after_it() {
     );
 
     // Without the implementations it would draw them from, it draws no dependencies.
-    let extraction = build(greeter(), json!({}), &defaults().without(PASS_IMPLEMENTATIONS)).unwrap();
+    let extraction = build(greeter(), json!({}), &defaults().without(STAGE_IMPLEMENTATIONS)).unwrap();
     assert!(relationships(&extraction, DEPENDS_ON).is_empty());
 }

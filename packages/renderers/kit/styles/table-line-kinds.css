@@ -1,4 +1,4 @@
-/* Each data table row's kind of line, which layers it (src/table-layers.ts, `tableLinePrecedence`). */
+/* Each data table row's kind of line, which layers it (src/layers.ts, `tableLinePrecedence`). */
 /*
  * Each row's kind of line (`tableLinePrecedence`): `--pk-table-row-lines`, the layer of the lines it draws (which also
  * decides whether a column's lines cross them, table-columns.css), and `--pk-table-row-z`, its own layer, the same but

@@ -5,7 +5,7 @@ import {
   type RendererAccepts,
   type RendererManifest,
 } from '@githubnext/projections-renderer-sdk/protocol'
-import type {ExtractionDocument, RendererBundle} from '@githubnext/projections-schemas'
+import {customRendererPath, type CustomRenderer, type ExtractionDocument} from '@githubnext/projections-schemas'
 import type {ComparisonMode} from './modes.js'
 
 /** A renderer bundle the host can load. */
@@ -202,7 +202,7 @@ function describeSubject(subject: string | RendererSubject): string {
  * Pass the extraction (its `schema` and `vocabularies`) so vocabularies are checked too.
  */
 export function resolveRenderer(
-  requested: string | RendererBundle,
+  requested: string | CustomRenderer,
   catalog: readonly RendererEntry[],
   custom?: RendererEntry | WithheldRenderer,
   extraction?: string | RendererSubject,
@@ -221,7 +221,7 @@ export function resolveRenderer(
         )
   if (typeof requested !== 'string') {
     if (custom && !('withheld' in custom)) return checked(custom)
-    return instead(custom?.withheld ?? `The custom renderer ${requested.bundle} is not available here.`)
+    return instead(custom?.withheld ?? `The custom renderer ${customRendererPath(requested)} is not available here.`)
   }
   const renderer = catalog.find(item => item.name === requested) ?? catalog.find(item => item.handles.includes(requested))
   if (renderer) return checked(renderer)

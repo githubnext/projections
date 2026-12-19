@@ -136,6 +136,18 @@ pub(super) async fn definitions(state: &Arc<ServiceState>, query: Option<&str>) 
                     if let Some((url, _)) = package.as_deref().filter(|_| runner.trust).and_then(crate::dev_server::find) {
                         policy["rendererDevServer"] = json!(url);
                     }
+                    // Another revision's renderer that its package builds isn't built here: the built-in one draws.
+                    if reference != WORKING_TREE
+                        && definition["renderer"]["source"].is_string()
+                        && let Some(id) = definition["id"].as_str()
+                        && let Ok(Some((package, source))) = runner.renderer_source(id, &reference)
+                        && let Some(build) = source.build
+                    {
+                        policy["rendererUnavailable"] = json!(format!(
+                            "The custom renderer {package} is built by `{}`, and only the working tree's is built here",
+                            build.display()
+                        ));
+                    }
                     // Its renderer package's sample scenarios, which GET /api/scenarios presents.
                     if let Some(file) = package.map(|package| package.join("scenarios.json")).filter(|file| file.is_file()) {
                         policy["scenarios"] = json!(file.strip_prefix(&runner.repo).unwrap_or(&file).to_string_lossy());

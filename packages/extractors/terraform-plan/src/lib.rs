@@ -4,18 +4,18 @@
 //! references in the configuration and grouped by module. Values Terraform marks sensitive are replaced. See
 //! `docs/models/infrastructure-model.md`.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_PLAN`] reads the plan or
-//! state document (`inputs.planJsonPath`, or `terraform plan` and `show` with trust), and [`PASS_GRAPH`] draws its
-//! resources, modules and references. A team's conventions are passes of its own: one after [`PASS_GRAPH`] can
-//! annotate the resources from their values (an owner from their tags, say); one after [`PASS_PLAN`] can change the
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_PLAN`] reads the plan or
+//! state document (`inputs.planJsonPath`, or `terraform plan` and `show` with trust), and [`STAGE_GRAPH`] draws its
+//! resources, modules and references. A team's conventions are stages of its own: one after [`STAGE_GRAPH`] can
+//! annotate the resources from their values (an owner from their tags, say); one after [`STAGE_PLAN`] can change the
 //! document. [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_terraform_plan::{PASS_GRAPH, Pass, defaults};
+//! use projections_extractor_terraform_plan::{STAGE_GRAPH, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // Each resource's `team` tag says who owns it.
-//!     let owners = Pass::new("owners", |database| {
+//!     let owners = Stage::new("owners", |database| {
 //!         for entity in &mut database.entities {
 //!             if let Some(team) = entity["data"]["values"]["tags"]["team"].as_str().map(str::to_owned) {
 //!                 entity["data"]["owner"] = team.into();
@@ -23,7 +23,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_terraform_plan::main(defaults().after(PASS_GRAPH, [owners]))
+//!     projections_extractor_terraform_plan::main(defaults().after(STAGE_GRAPH, [owners]))
 //! }
 //! ```
 
@@ -31,7 +31,7 @@ mod entity;
 mod graph;
 mod modules;
 mod native;
-mod passes;
+mod pipeline;
 mod plan;
 mod references;
 mod sensitive;
@@ -39,7 +39,7 @@ mod sensitive;
 pub use graph::infrastructure;
 pub use modules::{module_of, module_parent};
 pub use native::native;
-pub use passes::{Databases, PASS_GRAPH, PASS_PLAN, Pass, Passes, defaults};
+pub use pipeline::{Databases, Pipeline, STAGE_GRAPH, STAGE_PLAN, Stage, defaults};
 
 use anyhow::Result;
 use projections_extractor_sdk::{Context, input, read_json};
@@ -62,24 +62,24 @@ pub const VOCABULARY: &str = "infrastructure/v0";
 /// What a revision without the declared plan or configuration describes: no resources.
 static ABSENT: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| json!({"format_version": "1.0"}));
 
-/// What passes share: the revision they read, its plan or state document, and the entities, relationships and metadata
+/// What stages share: the revision they read, its plan or state document, and the entities, relationships and metadata
 /// they draw.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The `terraform show -json` document, by [`PASS_PLAN`]: a plan's or a state's, or one without resources when the
+    /// The `terraform show -json` document, by [`STAGE_PLAN`]: a plan's or a state's, or one without resources when the
     /// revision has neither the plan nor the configuration.
     pub document: Value,
-    /// The extraction's entities and relationships, by [`PASS_GRAPH`].
+    /// The extraction's entities and relationships, by [`STAGE_GRAPH`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
     /// The extraction's metadata: its source, the references not resolved, the limitations and what was destroyed, by
-    /// [`PASS_GRAPH`], and any a pass adds.
+    /// [`STAGE_GRAPH`], and any a stage adds.
     pub metadata: Map<String, Value>,
 }
 
 impl<'c> Database<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Database {
             cx,
@@ -90,7 +90,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The plan pass: the document `inputs.planJsonPath` names, else the one `terraform plan` and `terraform show`
+    /// The plan stage: the document `inputs.planJsonPath` names, else the one `terraform plan` and `terraform show`
     /// write (with trust) for `inputs.planPath` or the working directory.
     pub fn read_plan(&mut self) -> Result<()> {
         let (cx, root, definition) = (self.cx, self.cx.root(), self.cx.definition());
@@ -110,7 +110,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The graph pass: each resource after apply, its module and the references between them.
+    /// The graph stage: each resource after apply, its module and the references between them.
     pub fn draw(&mut self) -> Result<()> {
         let mut drawn = infrastructure(&self.document)?;
         for (key, items) in [("entities", &mut self.entities), ("relationships", &mut self.relationships)] {
@@ -123,12 +123,12 @@ impl<'c> Database<'c> {
     }
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut database = Database::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut database)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut database)?;
     }
     let mut extraction = projections_extractor_sdk::extraction(
         "architecture/v0",
@@ -140,10 +140,10 @@ pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
     Ok(extraction)
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }
 
 #[cfg(test)]

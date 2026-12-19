@@ -35,8 +35,8 @@ No input needs `--trust`.
 
 The built-in is composable: it is the default composition of the public
 [`terraform-configuration`](../terraform-configuration/README.md) library's
-passes, and this crate only describes it. A team's own conventions, such as the
-names its secrets go by, are passes it adds in a small custom extractor; see
+stages, and this crate only describes it. A team's own conventions, such as the
+names its secrets go by, are stages it adds in a small custom extractor; see
 [Extending](#extending).
 
 ## What is extracted
@@ -110,22 +110,22 @@ whose examples configure providers is still a module library.
 
 A string written out in full under a name your team uses for secrets, but that
 doesn't sound like one (`reporting_dsn`, `webhook_signing`), is copied by the
-built-in. Add your names to the rule with a pass of your own before
+built-in. Add your names to the rule with a stage of your own before
 `configuration`. The extension is a custom extractor: a small Rust program that
-runs the library's `main` with the default composition and your pass. It draws
+runs the library's `main` with the default composition and your stage. It draws
 every module, declaration and reference the built-in draws, with the values
 under your names replaced:
 
 ```rust
-use projections_extractor_terraform_configuration::{PASS_CONFIGURATION, Pass, defaults, sensitive_name};
+use projections_extractor_terraform_configuration::{STAGE_CONFIGURATION, Stage, defaults, sensitive_name};
 use std::rc::Rc;
 
 fn main() -> std::process::ExitCode {
-    let dsn = Pass::new("dsn", |database| {
+    let dsn = Stage::new("dsn", |database| {
         database.secret = Rc::new(|name| sensitive_name(name) || name.ends_with("_dsn"));
         Ok(())
     });
-    projections_extractor_terraform_configuration::main(defaults().before(PASS_CONFIGURATION, [dsn]))
+    projections_extractor_terraform_configuration::main(defaults().before(STAGE_CONFIGURATION, [dsn]))
 }
 ```
 
@@ -142,7 +142,7 @@ fn main() -> std::process::ExitCode {
 
 The [`terraform-configuration` README](../terraform-configuration/README.md)
 describes the core (the configuration model, the secret rule, the graph), the
-passes, and the example its extension conformance test runs.
+stages, and the example its extension conformance test runs.
 
 ## Tests
 

@@ -65,12 +65,35 @@ The build writes to `build.output` (or a directory `output`), with a
 hosts read the same manifest as before. Pass `{source: 'path/renderer.json'}`
 when the file isn't in the current directory.
 
-## What reads it today
+## Name the package in the definition
 
-The SDK's Vite integration reads it now. Definitions still name a renderer's
-built output with `{"bundle": "<dir>/dist"}`; reading a package's
-`renderer.json` and running its `build` from the CLI comes next, as the
-[design](../design/renderers-from-source.md#getting-a-renderers-output)
-describes.
+A definition names the package, and the CLI reads its `renderer.json`:
+
+```json
+"renderer": {"source": ".github/projections/outline/renderer"}
+```
+
+- **`output`** is read from whichever revision is drawn, as a committed bundle
+  is, and runs nothing.
+- **`build`** runs in the working tree, with trust (`--trust`, or a trusted
+  workspace in VS Code), like a custom extractor: from its argv, never through a
+  shell, with `PATH`, a fixed locale and time zone, and the variables the
+  definition grants (`execution.environment`). The viewer and VS Code run it
+  when a view opens the projection and its sources changed since its last build,
+  and again on save; `image` and `--html` run it first when its output is
+  missing or older than its sources. Projections installs nothing: the command
+  uses what you installed, and says what's missing in its own words.
+
+A renderer that's built is drawn only from a build that succeeded: while it
+builds, or after its build failed, the viewer says so rather than drawing what
+an earlier build left, and images draw with the built-in renderer for the
+schema, saying why. Only the working tree is built, so another revision's
+renderer that its package builds draws with the built-in renderer, with a note;
+`--ci` draws with its CI artifact's renderer instead. A definition's
+`{"bundle": "<dir>"}` keeps working as before, and `projections migrate` names a
+bundle committed in its package's `dist/` by its package instead, writing the
+package's `renderer.json` (with `build` when the package has a build script).
+`projections check` validates the package and its output and, with `--trust`,
+builds it first; `projections doctor` reports where its output comes from.
 
 Back to [Develop a renderer](develop-a-renderer.md).

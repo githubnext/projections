@@ -146,8 +146,28 @@ export {decodeTarget, encodeTarget} from './targets/encoding.js'
 export {isProjectionTarget, resolveTarget, rowTargets, sameTarget, targetExtraction, targetItem} from './targets/target.js'
 export {placeAnnotations} from './targets/annotations.js'
 export {propertyPath, readPointer} from './targets/pointer.js'
-export {targetDigest, targetDigests} from './targets/digest.js'
+export {subjectDigests, targetDigest, targetDigests} from './targets/digest.js'
 export type {ProjectionSelection, ProjectionTarget, TargetAnnotation, TargetResolution} from './targets/target.js'
+export {createEmbeddingBridge} from './embedding/bridge.js'
+export {placedAnnotations, selectionMessage} from './embedding/view.js'
+export type {EmbeddingBridge, EmbeddingBridgeOptions, EmbeddingStore, EmbeddingView, EmbeddingWindow} from './embedding/bridge.js'
+export {decodeAnchor, encodeAnchor} from './embedding/anchor.js'
+export type {DecodedAnchor} from './embedding/anchor.js'
+export {connectionMachine} from './embedding/connection.js'
+export {annotationStates, annotationStateTones, embeddingCapabilities, envelope as embeddingEnvelope} from './embedding/protocol.js'
+export {parseEmbedderMessage} from './embedding/parse.js'
+export type {
+  AnchorStatus,
+  AnnotationState,
+  ArtifactMessage,
+  EmbedderMessage,
+  EmbeddingAnnotation,
+  EmbeddingCapability,
+  EmbeddingRect,
+} from './embedding/protocol.js'
+export {embeddingTheme, embeddingThemeTokens} from './embedding/theme.js'
+export type {EmbeddingTheme} from './embedding/theme.js'
+export * as embeddingLimits from './embedding/constants.js'
 export type {ProjectionStageProps} from './stage.js'
 export type {PaneArrangement} from './stage/arrangement.js'
 export type {PaneEdge, PaneLabels} from './stage/layout.js'
@@ -188,8 +208,8 @@ export {
 } from './frame/documents.js'
 export type {RendererDocumentOpener} from './frame/documents.js'
 export type {RendererFrameEvent, RendererFrameOptions, RendererFrameStatus} from './frame/types.js'
-export {ComparisonError, compareExtractions, computeComparison, explainDefinitionMismatch, sha256} from './compare.js'
-export type {ComparatorSource, ComparisonErrorCode, ComputedComparison, RulesRuntime} from './compare.js'
+export {ComparisonError, comparatorKind, compareExtractions, computeComparison, explainDefinitionMismatch, sha256} from './compare.js'
+export type {ComparatorSource, ComparisonErrorCode, ComparisonMade, ComputedComparison, RulesRuntime} from './compare.js'
 export {catalogFailureNotice, catalogRenderers, rendererCatalog, withCatalogFailure} from './catalog.js'
 export type {RendererCatalog, RendererCatalogResult} from './catalog.js'
 export {

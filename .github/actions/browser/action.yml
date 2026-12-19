@@ -48,7 +48,9 @@ runs:
     # writes its release log to journald only for the channels WEBKIT_DEBUG names: Process says when and why one of its
     # processes ended.
     # On macOS, only the memory is sampled: a WebKit shard there once ran 1.5 times its usual time before its runner
-    # stopped answering (run 50365642082), which reads as memory running out, and nothing recorded it.
+    # stopped answering (run 50365642082), which reads as memory running out, and nothing recorded it. A runner that
+    # stops answering never reaches the report, so macOS reports its memory after every run, passing ones too: how close
+    # they come to running out is the only record there can be.
     - if: runner.os == 'Linux' || runner.os == 'macOS'
       name: Start browser diagnostics
       shell: bash
@@ -83,8 +85,8 @@ runs:
         else
           npm run test:browser --workspace "$SUITE" -- ${PROJECT:+"--project=$PROJECT"} ${SHARD:+"--shard=$SHARD"} ${GREP_INVERT:+"--grep-invert=$GREP_INVERT" --pass-with-no-tests}
         fi
-    - if: failure() && (runner.os == 'Linux' || runner.os == 'macOS')
-      name: What ended browser processes
+    - if: (failure() && runner.os == 'Linux') || (!cancelled() && runner.os == 'macOS')
+      name: What ended browser processes, and the memory at its lowest
       shell: bash
       working-directory: ${{ inputs.workspace }}
       run: node tools/scripts/browser-diagnostics.mjs report "$RUNNER_TEMP/browser-diagnostics"

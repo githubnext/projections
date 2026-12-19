@@ -1,5 +1,7 @@
 package extractor
 
+import "regexp"
+
 // maxSummaryChars is the most characters a summary of an error the extractor returns keeps, as the Rust SDK's: a
 // reason is one line someone reads, and the failure report stays well inside the runner's bound.
 const maxSummaryChars = 1000
@@ -17,12 +19,12 @@ const commandStopped = "A command was stopped by a signal"
 // commandFailed is the summary of an error holding a program that never started.
 const commandFailed = "A command failed"
 
-// fileOrCommandFailed is the summary of an error naming a path, which may be a command, before the operating system's
-// words for what went wrong.
-const fileOrCommandFailed = "A file or command failed"
+// maxFailureCauses is how many errors deep a failure's summary follows an error's Unwrap() error for its type.
+const maxFailureCauses = 16
 
-// operationCancelled is the summary of an error holding a cancelled context, a command's among them.
-const operationCancelled = "A command or operation was cancelled"
+// genericErrors are the types of Go's own errors and wrappers ([errors.New], [fmt.Errorf], [errors.Join]), which a
+// failure's summary looks past for an error's type.
+var genericErrors = []string{"*errors.errorString", "*fmt.wrapError", "*fmt.wrapErrors", "*errors.joinError"}
 
-// operationTimedOut is the summary of an error holding a context past its deadline, a command's among them.
-const operationTimedOut = "A command or operation timed out"
+// typeName is an error's type as a failure's summary may say it: a name, never text.
+var typeName = regexp.MustCompile(`^[*\[\]A-Za-z0-9_./]{1,128}$`)

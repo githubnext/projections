@@ -1,15 +1,13 @@
 package extractor
 
 import (
-	"context"
-	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"os/exec"
+	"reflect"
+	"slices"
 	"strings"
-	"syscall"
 	"unicode"
 )
 
@@ -96,75 +94,70 @@ func isFailed(err error) bool {
 	return ok && failed != nil
 }
 
-// mayRepeat is whether err is an error that names, or ends, a program in a way whose message, or a wrapper's, may
-// repeat what the program was given or wrote: one that exited ([exec.ExitError]), never started ([exec.Error]), was
-// stopped waiting for its output ([exec.ErrWaitDelay]) or cancelled or out of time ([context.Canceled],
-// [context.DeadlineExceeded]), or an error naming a path ([fs.PathError]), which may be a command: os/exec gives one for
-// a program it couldn't start, or the working directory it couldn't start it in.
-func mayRepeat(err error) bool {
-	switch named := err.(type) {
+// isProgram is whether err is a program's failure as os/exec reports it: one that exited ([exec.ExitError]) or never
+// started ([exec.Error]).
+func isProgram(err error) bool {
+	switch program := err.(type) {
 	case *exec.ExitError:
-		return named != nil
+		return program != nil
 	case *exec.Error:
-		return named != nil
-	case *fs.PathError:
-		return named != nil
+		return program != nil
 	}
-	return err == exec.ErrWaitDelay || err == context.Canceled || err == context.DeadlineExceeded
+	return false
 }
 
-// pathFailed is the summary of an error naming a path: the operating system's words for what went wrong, never the
-// path, which may be a command.
-func pathFailed(named *fs.PathError) string {
-	var errno syscall.Errno
-	if errors.As(named.Err, &errno) {
-		return fileOrCommandFailed + ": " + errno.Error()
+// typeOf is the type err is, as a summary may say it (`*fs.PathError`): the first in its chain of Unwrap() error that
+// isn't one of Go's own wrappers ([errors.New]'s, [fmt.Errorf]'s, [errors.Join]'s), or "" when none is.
+func typeOf(err error) string {
+	for depth := 0; err != nil && depth < maxFailureCauses; depth++ {
+		name := reflect.TypeOf(err).String()
+		if !slices.Contains(genericErrors, name) {
+			if typeName.MatchString(name) {
+				return name
+			}
+			return ""
+		}
+		wrapper, ok := err.(interface{ Unwrap() error })
+		if !ok {
+			return ""
+		}
+		err = wrapper.Unwrap()
 	}
-	return fileOrCommandFailed
+	return ""
 }
 
-// failedOf is the failure err reports: the [Failed] it wraps; else, for an error holding a program that failed
-// ([exec.ExitError]), only how it ended, since any other message in it could repeat what the program was given or
-// wrote; else one whose summary is its message (the messages of the errors it wraps included, as Go writes them) cut as
-// [bounded] cuts it, or the shared words for an error that says nothing or whose Error or As method panics.
+// failedOf is the failure err reports, only in the SDK's words (.decisions/0034-failure-summaries-are-the-sdks-words.md):
+// the [Failed] it wraps; else, for an error holding a program that failed, how it ended; else that the extractor failed,
+// with err's type ([typeOf]). Never a message: one could repeat what a program was given or wrote, or a secret, and the
+// summary is shared beyond the run's log, which keeps the whole error. Report a reason you want shared with [Fail].
 func failedOf(err error) (failed *Failed) {
 	defer func() {
 		if recover() != nil {
 			failed = &Failed{Summary: messageExtractorFailed}
 		}
 	}()
-	found, complete := held(err, isFailed)
-	if found != nil {
+	if found, _ := held(err, isFailed); found != nil {
 		return found.(*Failed)
 	}
-	program, searched := held(err, mayRepeat)
-	switch ended := program.(type) {
-	case *exec.ExitError:
-		if code := ended.ExitCode(); code >= 0 {
-			return &Failed{Summary: fmt.Sprintf(commandExited, code)}
-		}
-		return &Failed{Summary: commandStopped}
-	case *fs.PathError:
-		return &Failed{Summary: pathFailed(ended)}
+	if program, _ := held(err, isProgram); program != nil {
+		return &Failed{Summary: ended(program)}
 	}
-	switch program {
-	case nil:
-	case context.Canceled:
-		return &Failed{Summary: operationCancelled}
-	case context.DeadlineExceeded:
-		return &Failed{Summary: operationTimedOut}
-	default:
-		return &Failed{Summary: commandFailed}
+	if kind := typeOf(err); kind != "" {
+		return &Failed{Summary: messageExtractorFailed + " with " + kind}
 	}
-	// A failed program may be held past what was searched: any message could repeat what it was given or wrote.
-	if !complete || !searched {
-		return &Failed{Summary: messageExtractorFailed}
+	return &Failed{Summary: messageExtractorFailed}
+}
+
+// ended is how program, an error [isProgram] holds, ended.
+func ended(program error) string {
+	exited, ok := program.(*exec.ExitError)
+	if !ok {
+		return commandFailed
 	}
-	summary := strings.TrimSpace(err.Error())
-	if summary == "" {
-		summary = messageExtractorFailed
+	if code := exited.ExitCode(); code >= 0 {
+		return fmt.Sprintf(commandExited, code)
 	}
-	return &Failed{Summary: bounded(summary)}
+	return commandStopped
 }
 
 func run(extract func(*Request) (Extraction, error)) (*Request, error) {

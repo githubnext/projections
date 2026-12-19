@@ -2,7 +2,6 @@ package extractor
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -329,15 +328,18 @@ func TestNumbersKeepTheirPrecision(t *testing.T) {
 	}
 }
 
-func TestAnErrorsSummaryKeepsWholeWordsWithinAThousandCharacters(t *testing.T) {
-	words := strings.Repeat("ééé ", 300000)
-	if summary := failedOf(fmt.Errorf("%s", words)).Summary; summary != strings.Repeat("ééé ", 250)[:len(strings.Repeat("ééé ", 250))-1]+"…" {
-		t.Errorf("the summary has %d characters", len([]rune(summary)))
-	}
-	// A URL the cut lands in keeps none of itself, its credentials included.
-	cut := strings.Repeat("a", maxSummaryChars-20) + " https://user:" + strings.Repeat("t", 100) + "@example.test"
-	if summary := failedOf(fmt.Errorf("%s", cut)).Summary; strings.Contains(summary, "https") || strings.Contains(summary, "user") {
-		t.Errorf("the summary keeps part of the URL: …%s", summary[len(summary)-30:])
+// An error says only its type, never its message: one could repeat what a program was given or wrote, or a secret.
+func TestAnErrorSaysOnlyItsType(t *testing.T) {
+	_, opened := os.Open(filepath.Join(t.TempDir(), "s3cr3t-file"))
+	for err, want := range map[error]string{
+		errors.New("Authorization: Bearer s3cr3t"):                        messageExtractorFailed,
+		fmt.Errorf("Cannot read s3cr3t.yaml: %w", errors.New("the file")): messageExtractorFailed,
+		fmt.Errorf("Cannot fetch s3cr3t: %w", opened):                     messageExtractorFailed + " with *fs.PathError",
+		errors.Join(errors.New("s3cr3t"), errors.New("more")):             messageExtractorFailed,
+	} {
+		if got := failedOf(err).Summary; got != want {
+			t.Errorf("reported %q for %v, want %q", got, err, want)
+		}
 	}
 }
 
@@ -358,9 +360,9 @@ type panicking struct{}
 
 func (panicking) Error() string { panic("no message") }
 
-func TestAnErrorThatCannotSayWhatItIsHasTheSharedSummary(t *testing.T) {
-	if got := failedOf(panicking{}).Summary; got != messageExtractorFailed {
-		t.Fatalf("summary %q, want %q", got, messageExtractorFailed)
+func TestAnErrorThatCannotSayWhatItIsStillHasASummary(t *testing.T) {
+	if got, want := failedOf(panicking{}).Summary, messageExtractorFailed+" with extractor.panicking"; got != want {
+		t.Fatalf("summary %q, want %q", got, want)
 	}
 }
 
@@ -391,60 +393,16 @@ func TestAnErrorHoldingAFailedProgramSaysOnlyHowItExited(t *testing.T) {
 	}
 }
 
-// A program that never started says only that a command, or a file, failed: exec's error repeats the command it was given.
+// A program that never started says only that a command failed: exec's error repeats the command it was given.
 func TestAProgramThatNeverStartedSaysOnlyThatACommandFailed(t *testing.T) {
-	missing := filepath.Join(t.TempDir(), "TOKEN=s3cr3t-missing tool")
-	for _, command := range []*exec.Cmd{exec.Command("TOKEN=s3cr3t-missing missing-tool"), exec.Command(missing)} {
-		err := command.Run()
-		if err == nil {
-			t.Fatalf("%v started", command.Args)
-		}
-		failed := failedOf(fmt.Errorf("Cannot fetch: %w", err))
-		if strings.Contains(failed.Summary, "s3cr3t") || (failed.Summary != commandFailed && !strings.HasPrefix(failed.Summary, fileOrCommandFailed)) {
-			t.Errorf("reported %q for %v", failed.Summary, err)
-		}
+	err := exec.Command("TOKEN=s3cr3t-missing missing-tool").Run()
+	if failed := failedOf(fmt.Errorf("Cannot fetch: %w", err)); failed.Summary != commandFailed {
+		t.Errorf("reported %q for %v", failed.Summary, err)
 	}
-}
-
-// A program that waited too long for its output, or a command or operation cancelled or out of time, says only that:
-// a wrapper could quote what it wrote.
-func TestAProgramThatEndedWithoutAnExitStatusSaysOnlyHowItEnded(t *testing.T) {
-	for err, want := range map[error]string{
-		exec.ErrWaitDelay:        commandFailed,
-		context.Canceled:         operationCancelled,
-		context.DeadlineExceeded: operationTimedOut,
-	} {
-		if failed := failedOf(fmt.Errorf("Cannot fetch: Authorization: Bearer s3cr3t-ended: %w", err)); failed.Summary != want {
-			t.Errorf("reported %q for %v", failed.Summary, err)
-		}
-	}
-}
-
-// A path an error names may be a command, the working directory a program couldn't start in among them: it says only
-// the operating system's words for what went wrong.
-func TestAnErrorNamingAPathSaysOnlyWhatWentWrong(t *testing.T) {
-	command := exec.Command("sh", "-c", "exit 0")
-	command.Dir = filepath.Join(t.TempDir(), "TOKEN=s3cr3t-directory")
-	started := command.Run()
-	_, opened := os.Open(filepath.Join(t.TempDir(), "s3cr3t-file"))
-	for _, err := range []error{started, opened} {
-		failed := failedOf(fmt.Errorf("Cannot fetch: %w", err))
-		if !strings.HasPrefix(failed.Summary, fileOrCommandFailed+": ") || strings.Contains(failed.Summary, "s3cr3t") {
-			t.Errorf("reported %q for %v", failed.Summary, err)
-		}
-	}
-}
-
-// An error tree too large to search whole might hold a failed program unseen: it says only the shared words.
-func TestAnErrorTreeTooLargeToSearchHasTheSharedSummary(t *testing.T) {
-	padding := make([]error, maxHeldErrors+44)
-	for index := range padding {
-		padding[index] = errors.New("")
-	}
-	held := &exec.ExitError{ProcessState: &os.ProcessState{}}
-	joined := errors.Join(append(padding, held)...)
-	if failed := failedOf(fmt.Errorf("Cannot fetch: Authorization: Bearer s3cr3t-quoted: %w", joined)); failed.Summary != messageExtractorFailed {
-		t.Errorf("reported %q", failed.Summary)
+	// One whose path couldn't start says only its type.
+	missing := exec.Command(filepath.Join(t.TempDir(), "TOKEN=s3cr3t-missing tool")).Run()
+	if failed := failedOf(fmt.Errorf("Cannot fetch: %w", missing)); strings.Contains(failed.Summary, "s3cr3t") {
+		t.Errorf("reported %q for %v", failed.Summary, missing)
 	}
 }
 

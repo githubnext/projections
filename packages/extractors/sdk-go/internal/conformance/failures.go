@@ -110,8 +110,9 @@ func failures(text json.RawMessage) (any, error) {
 	command := exec.Command(executable, "--extract")
 	command.Env = append(os.Environ(), failureCase+"="+string(text))
 	command.Stdin = bytes.NewReader(c.Stdin)
-	var stdout bytes.Buffer
+	var stdout, stderr bytes.Buffer
 	command.Stdout = &stdout
+	command.Stderr = &stderr
 	err = command.Run()
 	var exit *exec.ExitError
 	if err != nil && !errors.As(err, &exit) {
@@ -121,7 +122,7 @@ func failures(text json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the extractor wrote no failure report: %w (%q)", err, stdout.String())
 	}
-	return map[string]any{"exit": command.ProcessState.ExitCode(), "report": report}, nil
+	return map[string]any{"exit": command.ProcessState.ExitCode(), "report": report, "stderr": stderr.String()}, nil
 }
 
 // extract is the case's extractor: it warns, then returns the error the case raises, each message wrapping the next.

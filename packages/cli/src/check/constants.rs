@@ -18,12 +18,21 @@ pub const CHECK_ALLOWANCE: Duration = Duration::from_secs(3);
 /// check (64 for 53 checks), each costing at most the first render, which also lays out what the later ones reuse.
 pub const RENDERS_PER_CHECK: u32 = 3;
 
+/// The most pages of one browser a scenario's renderer checks run in at once, each running every third check: the
+/// checks mostly wait on the frames they load, which three pages wait on together. Fewer on a machine with fewer
+/// processors, and never more than there are checks to run.
+pub const CHECK_PAGES: usize = 3;
+
 /// How often a running check run's progress is read.
 pub const PROGRESS_POLL: Duration = Duration::from_millis(250);
 
 /// How long one read of a check run's progress may take: the page answers between checks' steps, so one that takes
 /// longer is busy, not done.
 pub const PROGRESS_RESPONSE: Duration = Duration::from_secs(30);
+
+/// How long a page that didn't answer a progress read by its scenario's budget's end gets to answer once more: a page
+/// that stops answering takes the rest of the budget, and the pages read after it would otherwise be read too late.
+pub const FINAL_READ: Duration = Duration::from_secs(1);
 
 /// Below this, a report says a time to a tenth of a second: a check that just started has run for less than one.
 pub const TENTHS_BELOW: Duration = Duration::from_secs(10);

@@ -71,6 +71,9 @@ public sealed class ToolNotStartedException : ToolException
 /// </summary>
 public sealed class ToolFailedException : ToolException
 {
+    /// <summary>What a failure's summary says of one made without the tool's name and exit code.</summary>
+    internal const string Unnamed = "A tool failed";
+
     /// <summary>A failed tool, for no stated reason.</summary>
     public ToolFailedException()
     {

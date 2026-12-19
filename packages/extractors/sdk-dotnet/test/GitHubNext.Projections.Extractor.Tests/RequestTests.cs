@@ -50,6 +50,190 @@ public class RequestTests
     }
 
     [Fact]
+    public void AnUncaughtExceptionsSummaryIsItsMessagesOutermostFirst()
+    {
+        var error = new InvalidOperationException("Cannot read the schema", new IOException("the file is empty", new IOException("the file is empty")));
+        Assert.Equal("Cannot read the schema: the file is empty", Extractor.Summary(error));
+        Assert.Equal("The extractor failed", Extractor.Summary(new InvalidOperationException(" ")));
+        // A message that can't be read says nothing; the inner exception's still does.
+        Assert.Equal("the file is empty", Extractor.Summary(new Unreadable(new IOException("the file is empty"))));
+        // A lone surrogate, which JSON can't write, is U+FFFD; a pair stays.
+        Assert.Equal("schema \uFFFD missing \U0001F600", Extractor.Summary(new InvalidOperationException("schema \ud800 missing \U0001F600")));
+    }
+
+    [Fact]
+    public async Task AnUncaughtExceptionIsLoggedWhole()
+    {
+        using var stdout = new MemoryStream();
+        using var stderr = new StringWriter();
+
+        var exit = await Extractor.RunAsync(
+            _ => throw new InvalidOperationException("Cannot read the schema", new IOException("the inner detail")),
+            () => Request.Read(RequestJson()),
+            stdout,
+            stderr);
+
+        Assert.Equal(1, exit);
+        Assert.Contains("System.IO.IOException: the inner detail", stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ALoggedExceptionCutAtItsBoundKeepsNoPartOfAPassword()
+    {
+        using var stdout = new MemoryStream();
+        using var stderr = new StringWriter();
+        var message = $"{new string('x', Contract.MaxErrorBytes - 60)} https://user:{new string('s', 200)}@example.test";
+
+        await Extractor.RunAsync(_ => throw new InvalidOperationException(message), () => Request.Read(RequestJson()), stdout, stderr);
+
+        Assert.DoesNotContain("user:", stderr.ToString(), StringComparison.Ordinal);
+        Assert.Contains("xxx", stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AFailedToolSaysWhichToolAndItsExitCodeNotWhatItWrote()
+    {
+        // What it wrote can hold a token; the summary is shared beyond the run's log.
+        var failed = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("Authorization: Bearer s3cr3t\n"));
+
+        // Any other message could repeat what it wrote: an exception holding it says only the SDK's words.
+        Assert.Equal("dotnet exited with exit code 1", Extractor.Summary(new InvalidOperationException("Cannot restore", failed)));
+    }
+
+    [Fact]
+    public void AWrapperThatRepeatsAFailedToolsMessageDoesNotCarryWhatItWrote()
+    {
+        // A stage's failure repeats its inner exception's message; a failed tool's message holds its stderr's tail.
+        var failed = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("Authorization: Bearer s3cr3t\n"));
+        var stage = new StageFailedException("restore", failed);
+
+        Assert.Equal("The stage `restore` failed: dotnet exited with exit code 1", Extractor.Summary(stage));
+        Assert.Equal(
+            "The stage `restore` failed: dotnet exited with exit code 1",
+            Extractor.Summary(new InvalidOperationException("Cannot extract: " + stage.Message, stage)));
+        Assert.Equal(
+            "The stage `restore` failed: dotnet exited with exit code 1",
+            Extractor.Summary(new InvalidOperationException($"Cannot extract ({failed.Message})", stage)));
+        Assert.Equal(
+            "The stage `restore` failed: dotnet exited with exit code 1",
+            Extractor.Summary(new InvalidOperationException($"Cannot extract: {failed.Said.Trim()} (and more)", stage)));
+    }
+
+    [Fact]
+    public void AnAggregateOfFailedToolsCarriesNoneOfWhatTheyWrote()
+    {
+        var dotnet = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("Authorization: Bearer first-s3cr3t\n"));
+        var git = new ToolFailedException("git", 2, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("Authorization: Bearer second-s3cr3t\n"));
+
+        Assert.Equal("dotnet exited with exit code 1", Extractor.Summary(new AggregateException(dotnet, new StageFailedException("fetch", git))));
+        Assert.Equal(
+            "dotnet exited with exit code 1",
+            Extractor.Summary(new InvalidOperationException("Cannot fetch: " + new AggregateException(dotnet, git).Message, new AggregateException(dotnet, git))));
+    }
+
+    [Fact]
+    public void FailedToolsWhoseMessagesOverlapCarryNoneOfWhatTheyWrote()
+    {
+        var shorter = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("error\n"));
+        var longer = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("error: Authorization: Bearer s3cr3t\n"));
+        var both = new AggregateException(shorter, longer);
+
+        var summary = Extractor.Summary(new InvalidOperationException("Cannot restore: " + both.Message, both));
+
+        Assert.DoesNotContain("s3cr3t", summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AMessageIsLeftOutWhenNotEveryFailedToolCanBeFound()
+    {
+        // Past the search's bound, a failed tool can't be seen, so no message that could repeat it is kept.
+        var failed = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("Authorization: Bearer s3cr3t\n"));
+        var many = new AggregateException([.. Enumerable.Range(0, 300).Select(_ => new InvalidOperationException("")), failed]);
+
+        var summary = Extractor.Summary(new InvalidOperationException("Cannot restore: " + many.Message, many));
+
+        Assert.DoesNotContain("s3cr3t", summary, StringComparison.Ordinal);
+        Assert.DoesNotContain("Cannot restore", summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AFailedToolMadeWithoutItsNameSaysOnlyThatAToolFailed()
+    {
+        Assert.Equal("A tool failed", Extractor.Summary(new ToolFailedException("Authorization: Bearer s3cr3t")));
+    }
+
+    [Fact]
+    public void AnExceptionWhoseMessageIsNullStillHasASummary()
+    {
+        Assert.Equal("Cannot read the schema", Extractor.Summary(new NullMessage(new InvalidOperationException("Cannot read the schema"))));
+    }
+
+    [Fact]
+    public void AnAggregateWithoutAFailedToolSaysItsOwnMessageAndEachOfItsExceptions()
+    {
+        Assert.Equal("Cannot read the schema", Extractor.Summary(new AggregateException("Cannot read the schema")));
+        Assert.Equal(
+            "Cannot read the schema (the file is empty) (the folder is missing)",
+            Extractor.Summary(new AggregateException("Cannot read the schema", new IOException("the file is empty"), new IOException("the folder is missing"))));
+    }
+
+    [Fact]
+    public async Task AFailureWhoseReportCannotBeWrittenStillExitsWithStatus1AndLogsIt()
+    {
+        using var stdout = new Gone();
+        using var stderr = new StringWriter();
+
+        var exit = await Extractor.RunAsync(_ => throw new InvalidOperationException("Cannot read the schema"), () => Request.Read(RequestJson()), stdout, stderr);
+
+        Assert.Equal(1, exit);
+        Assert.Contains("Cannot read the schema", stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AFailureWhoseLogCannotBeWrittenStillReportsAndExitsWithStatus1()
+    {
+        using var stdout = new MemoryStream();
+        using var stderr = new GoneWriter();
+
+        var exit = await Extractor.RunAsync(_ => throw new InvalidOperationException("Cannot read the schema"), () => Request.Read(RequestJson()), stdout, stderr);
+
+        Assert.Equal(1, exit);
+        Assert.Contains("Cannot read the schema", System.Text.Encoding.UTF8.GetString(stdout.ToArray()), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnAggregateHoldingAStagesFailedToolSaysWhichStageFailed()
+    {
+        var failed = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("Authorization: Bearer s3cr3t\n"));
+
+        Assert.Equal(
+            "The stage `restore` failed: dotnet exited with exit code 1",
+            Extractor.Summary(new AggregateException(new StageFailedException("restore", failed))));
+    }
+
+    [Fact]
+    public void AWrapperThatRepeatsItsInnerMessageSaysItOnce()
+    {
+        Assert.Equal("The stage `read` failed: boom", Extractor.Summary(new StageFailedException("read", new InvalidOperationException("boom"))));
+    }
+
+    /// <summary>An exception whose message throws when read.</summary>
+    private sealed class Unreadable(Exception inner) : Exception("", inner)
+    {
+        public override string Message => throw new InvalidOperationException("no message");
+    }
+
+    [Fact]
+    public void ALongSummaryKeepsWholeWordsWithinAThousandCharacters()
+    {
+        Assert.Equal($"{string.Concat(Enumerable.Repeat("ééé ", 250)).TrimEnd()}…", Extractor.Summary(new InvalidOperationException(string.Concat(Enumerable.Repeat("ééé ", 300)))));
+        // No cut keeps a URL's password without the `@host` the runner's redaction finds it by, even at a character
+        // other whitespace tests take but Unicode's White_Space doesn't.
+        var cut = $"{new string('a', 980)} https://user:ttt\uFEFF{new string('t', 100)}@example.test";
+        Assert.Equal($"{new string('a', 980)}…", Extractor.Summary(new InvalidOperationException(cut)));
+    }
+
+    [Fact]
     public void TheRequestIsKeptAsItWasReceived()
     {
         var json = RequestJson(", \"future\": [1]").Replace("\"protocolVersion\": 0", "\"protocolVersion\": 0.0", StringComparison.Ordinal);
@@ -165,5 +349,29 @@ public class RequestTests
 
         Assert.Equal(["\uFF5E.txt", "\U0001F600.txt"], paths.Order(ByteOrder.Instance));
         Assert.Equal(["\U0001F600.txt", "\uFF5E.txt"], paths.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>An exception whose message is null, as an override can make it.</summary>
+    private sealed class NullMessage(Exception inner) : Exception("", inner)
+    {
+        public override string Message => null!;
+    }
+
+    /// <summary>A stdout whose reader has gone: every write fails.</summary>
+    private sealed class Gone : MemoryStream
+    {
+        public override void Write(byte[] buffer, int offset, int count) => throw new IOException("Broken pipe");
+
+        public override void Write(ReadOnlySpan<byte> buffer) => throw new IOException("Broken pipe");
+    }
+
+    /// <summary>A stderr whose reader has gone: every write fails.</summary>
+    private sealed class GoneWriter : StringWriter
+    {
+        public override void Write(char value) => throw new IOException("Broken pipe");
+
+        public override void Write(string? value) => throw new IOException("Broken pipe");
+
+        public override void Write(char[] buffer, int index, int count) => throw new IOException("Broken pipe");
     }
 }

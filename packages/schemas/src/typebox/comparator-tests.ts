@@ -18,8 +18,9 @@ export type ComparatorTestChange = ({item: string; id?: never} | {id: string; it
 export interface ComparatorTestExpectations {
   order?: string[]
   steps?: {kind?: 'remove' | 'restructure' | 'add'; summary?: string | null; changes?: string[]}[]
+  groups?: {summary?: string | null; changes?: string[]}[]
   changes?: ComparatorTestChange[]
-  count?: {changes?: number; steps?: number}
+  count?: {changes?: number; steps?: number; groups?: number}
   metadata?: Record<string, unknown>
   error?: string
 }
@@ -136,6 +137,18 @@ export const ComparatorTestsSchema = Type.Unsafe<ComparatorTests>({
             },
           },
         },
+        groups: {
+          description: "Every group of identical changes, in the comparison's order; each lists only what it checks.",
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              summary,
+              changes: {...ids, description: "Changes or items naming exactly the group's changes."},
+            },
+          },
+        },
         changes: {
           description: 'Each selects exactly one change, by `item` or `id`, and checks the fields it lists.',
           type: 'array',
@@ -182,6 +195,7 @@ export const ComparatorTestsSchema = Type.Unsafe<ComparatorTests>({
           properties: {
             changes: {type: 'integer', minimum: 0},
             steps: {type: 'integer', minimum: 0},
+            groups: {type: 'integer', minimum: 0},
           },
         },
         metadata: {

@@ -221,6 +221,45 @@ The same pattern works for telling a database migration in its safe rollout
 order (add column, backfill, then drop the old one) or walking through a service
 deployment sequence.
 
+## Groups: drawing repetition as one
+
+When a pull request adds the same middleware call to 40 routes, the comparison
+says so in its `groups`: the default comparator puts genuinely identical changes
+(the same status, kind, and before and after values) into one group, which
+viewers draw as one card that counts them and opens in place, while a call to
+another middleware stays a change of its own. A comparator file can only tighten
+this with a `groups` section: keep some changes apart (`where`), split a group
+by what your domain knows (`key`), and say what a group shares (`summary`). It
+can never join changes that differ. Grouping draws repetition compactly, and it
+is no substitute for modeling the root change in the extractor: one shared
+helper gaining a caller is one changed relationship, not a change on every path
+through it. A group needs at least 4 identical changes; fewer stay changes of
+their own. See [Groups](../design/declarative-comparators.md#groups) for the
+section.
+
+A comparator test asserts the groups a comparison has, in order. Here, 40 routes
+gain the same `auth` middleware call and one gains `rate-limit`, so there is one
+group of 40, which the file's `groups.summary` describes, and the odd one out
+stays a change of its own:
+
+```yaml
+format: projections.comparator-tests
+version: 0
+cases:
+  - name: the same middleware call on 40 routes is one group
+    before: fixtures/before.json
+    after: fixtures/after.json
+    expect:
+      count: {groups: 1}
+      groups:
+        - {summary: '40 routes now call `auth`.'}
+      changes:
+        - {item: 'uses:route:/admin->middleware:rate-limit', status: added}
+```
+
+`groups` lists every group the comparison has, in order, and each entry matches
+the fields it gives; `changes` in an entry would name exactly its members.
+
 ## When to write a comparator
 
 Each component in a projection answers a different question:

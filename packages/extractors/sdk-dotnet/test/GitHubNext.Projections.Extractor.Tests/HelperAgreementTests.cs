@@ -69,6 +69,25 @@ public class HelperAgreementTests
                 Id = "registration:0", Index = 0, Service = "A:A.IClock", Lifetime = "Singleton", Keyed = false, Key = "unkeyed", Binding = "factory",
                 Factory = new Helper.Factory { Binds = "A:A.Composition::Services:lambda", Shown = "lambda in Composition.Services" },
             },
+            new Helper.DiType
+            {
+                Id = "A:A.Clock", Label = "A.Clock", Name = "Clock", Namespace = "A", Assembly = "A", OpenGeneric = false, BaseTypes = [], Interfaces = [],
+                Attributes =
+                [
+                    new Helper.AttributeData
+                    {
+                        Type = "A:A.ModuleAttribute",
+                        Arguments = [new Helper.Constant { Type = "System.Private.CoreLib:System.String", Value = null }],
+                        Named = new() { ["Ceiling"] = new Helper.Constant { Type = "System.Private.CoreLib:System.Single", Value = "Infinity" } },
+                    },
+                ],
+                Constructors = [[]],
+            },
+            new Helper.ApiSymbol
+            {
+                Id = "symbol:A.Clock.Max", Symbol = "field", Name = "Max", Parent = "symbol:A.Clock", Signature = "public const int Max = 3",
+                Contract = Contract(),
+            },
             new Helper.SourceLocation { Of = "table:[null,\"orders\"]", Path = "Data/Orders.cs", Line = 3 },
         ];
         var json = new JsonArray([.. written.Select(fact => JsonSerializer.SerializeToNode(fact, fact.GetType()))]);
@@ -79,5 +98,23 @@ public class HelperAgreementTests
         Assert.DoesNotContain(facts, fact => fact is UnknownFact);
         Assert.Equal("lambda in Composition.Services", Assert.Single(facts.OfKind<DiRegistration>()).Factory!.Shown);
         Assert.True(JsonNode.DeepEquals(json, new JsonArray([.. facts.Write()])));
+
+        // A constant whose value is null is written with it, as null, and read as null.
+        var constant = json.Single(fact => (string?)fact!["kind"] == "di.type")!["attributes"]![0]!["arguments"]![0]!.AsObject();
+        Assert.True(constant.TryGetPropertyValue("value", out var value) && value is null);
+        Assert.Null(Assert.Single(facts.OfKind<DiType>()).Attributes[0].Arguments[0].Value);
+        // A symbol's contract is read as the object the helper wrote.
+        Assert.True(JsonNode.DeepEquals(Contract(), Assert.Single(facts.OfKind<ApiSymbol>()).Contract));
     }
+
+    /// <summary>A constant field's <c>api/v0</c> contract.</summary>
+    private static JsonObject Contract() => new()
+    {
+        ["declaration"] = "constant",
+        ["term"] = "const",
+        ["visibility"] = "public",
+        ["static"] = true,
+        ["type"] = new JsonObject { ["text"] = "int" },
+        ["value"] = "3",
+    };
 }

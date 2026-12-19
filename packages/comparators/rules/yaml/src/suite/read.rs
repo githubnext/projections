@@ -206,9 +206,11 @@ impl Reader {
         if let Some(expect) = &expect {
             let others = expect.order.is_some()
                 || expect.steps.is_some()
+                || expect.groups.is_some()
                 || !expect.changes.is_empty()
                 || expect.count_changes.is_some()
                 || expect.count_steps.is_some()
+                || expect.count_groups.is_some()
                 || expect.metadata.is_some();
             if expect.error.is_some() && (others || snapshot.is_some()) {
                 self.error(

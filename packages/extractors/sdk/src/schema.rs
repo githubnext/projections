@@ -78,6 +78,12 @@ pub struct Repository {
     /// not listed and reads fail.
     #[serde(rename = "scope", default, skip_serializing_if = "Option::is_none")]
     pub scope: Option<Vec<String>>,
+    /// The scope as the definition declares it (or its built-in's inputs imply it), repository-relative, with its globs
+    /// as written rather than resolved against this revision: `scope` names only the paths a glob matches here. Present
+    /// only when it holds a glob; otherwise it is `scope`. The SDKs check a subject anchor against both, so one a glob
+    /// declares is absent at a revision without it rather than outside the scope.
+    #[serde(rename = "declaredScope", default, skip_serializing_if = "Option::is_none")]
+    pub declared_scope: Option<Vec<String>>,
     /// Files under `root` that the definition's `execution.buildOutputs` matched, repository-relative: build output the
     /// revision doesn't track (Git may ignore them), which the extractor lists and reads with the revision's own files.
     /// Absent when the definition declares none.

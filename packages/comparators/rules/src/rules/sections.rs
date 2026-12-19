@@ -1,4 +1,4 @@
-use super::model::{Check, Classify, ContextRule, Function, Match, Metadata, NewStep, Pass, Rules, Steps};
+use super::model::{Check, Classify, ContextRule, Function, Groups, Match, Metadata, NewStep, Pass, Rules, Steps};
 use super::reader::Reader;
 use super::walk::names;
 use super::{COLLECTIONS, DEFAULT_PASSES, FORMAT, identifier};
@@ -6,6 +6,10 @@ use crate::macros;
 use projections_engine::pointer;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
+
+/// The names that bind a change's items, which are converted for an
+/// expression evaluated per change only when it reads them.
+const ITEMS: [&str; 5] = ["item", "beforeItem", "afterItem", "befores", "afters"];
 
 impl Reader<'_> {
     pub(super) fn read(&mut self, value: &Value) -> Rules {
@@ -17,6 +21,7 @@ impl Reader<'_> {
             classify: None,
             context: Vec::new(),
             steps: None,
+            groups: None,
             metadata: None,
             defaults: serde_json::Map::new(),
             uses: BTreeSet::new(),
@@ -39,6 +44,7 @@ impl Reader<'_> {
                 "classify",
                 "context",
                 "steps",
+                "groups",
                 "metadata",
             ],
             "",
@@ -67,6 +73,9 @@ impl Reader<'_> {
         }
         rules.context = self.read_context(value, &taken);
         rules.steps = value.get("steps").and_then(|section| self.read_steps(section, &taken));
+        if let Some(section) = value.get("groups") {
+            rules.groups = self.read_groups(section, &taken);
+        }
         if let Some(section) = value.get("metadata") {
             rules.metadata = self.read_metadata(section, &taken);
         }
@@ -212,9 +221,7 @@ impl Reader<'_> {
             names(&when.parsed, &mut read);
         }
         Some(Classify {
-            where_reads_items: ["item", "beforeItem", "afterItem", "befores", "afters"]
-                .iter()
-                .any(|name| read.contains(*name)),
+            where_reads_items: ITEMS.iter().any(|name| read.contains(*name)),
             when,
             variables: self.variables(section.get("variables"), "/classify/variables", &mut taken),
             summary: self.optional(section, "summary", "/classify"),
@@ -345,6 +352,28 @@ impl Reader<'_> {
             summary,
             sort,
             place,
+        })
+    }
+
+    /// `groups`: `where` and `key` per change, `summary` per group.
+    fn read_groups(&mut self, section: &Value, taken: &BTreeSet<String>) -> Option<Groups> {
+        if !self.only(section, &["variables", "where", "key", "summary"], "/groups") {
+            return None;
+        }
+        let mut taken = taken.clone();
+        let variables = self.variables(section.get("variables"), "/groups/variables", &mut taken);
+        let when = self.optional(section, "where", "/groups");
+        let key = self.optional(section, "key", "/groups");
+        let mut read = BTreeSet::new();
+        for expression in when.iter().chain(&key) {
+            names(&expression.parsed, &mut read);
+        }
+        Some(Groups {
+            variables,
+            reads_items: ITEMS.iter().any(|name| read.contains(*name)),
+            when,
+            key,
+            summary: self.optional(section, "summary", "/groups"),
         })
     }
 

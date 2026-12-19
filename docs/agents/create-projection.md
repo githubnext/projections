@@ -707,6 +707,12 @@ missing path in `missingInputs` when the subject doesn't exist.
   extractor puts in `data`, unless the definition reads the field (`sizeBy`)
   or declares it `volatile`; a sweep that marks the projection `noisy` is the
   other sign.
+- **Model the root change.** When one shared helper gains a caller, that is
+  one changed relationship, not a derived "new path" on every route through
+  the helper. Comparisons group genuinely identical changes (the same call
+  added to 40 routes is one group that viewers draw as one card), but grouping
+  only draws repetition compactly: it never makes up for an extraction that
+  repeats one change many times.
 - **Deterministic**: the same revision must give the same extraction. Sort
   output (`result()` does); never read the clock, the network, random numbers or the
   environment. `projections check` reruns it and warns, naming what varied.
@@ -1187,7 +1193,9 @@ and CEL expressions (its comparator rules) over the default comparator, run sand
 randomness). `identity` passes pair items the default matching left
 unmatched (by a `key`, or the IDs items `claims`); `classify` writes a
 `summary` and an `annotation` per change; `steps` ranks steps (`rank`) or
-gathers changes into new ones (`add`); `metadata` adds values. Expressions
+gathers changes into new ones (`add`); `groups` tightens which identical
+changes are drawn as one (`where` keeps a change apart, `key` splits a group,
+`summary` says what a group shares), never loosens it; `metadata` adds values. Expressions
 see `before`, `after`, `options` and `baseline`; `change.varied` lists the
 volatile values that differ (`{path, within, generated, because}`, `[]` when none;
 `generated.only(change, ['model'])` finds model-only regenerations), and changes
@@ -1242,6 +1250,7 @@ cases:
 
 Prefer partial expectations that say what the comparator is for: `order`,
 `steps` (every step, with the `kind`, `summary` and `changes` you list),
+`groups` (every group, with the `summary` and `changes` you list),
 `changes` (each selects one change by `item` or `id`), `count`, a subset of
 `metadata`, or `error`. Add `snapshot: snapshots/<name>.json` for regression
 over the whole comparison; `projections check -p <id> --update` writes it.

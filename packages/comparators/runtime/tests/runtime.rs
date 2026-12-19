@@ -314,6 +314,10 @@ fn rejects_malformed_output() {
             br#"{"protocolVersion":0,"changes":[],"steps":[],"order":"mirror"}"#,
             "`order` must be an object",
         ),
+        (
+            br#"{"protocolVersion":0,"changes":[],"steps":[],"groups":{}}"#,
+            "`groups` must be an array",
+        ),
     ] {
         let bytes = module(output, "");
         let error = run(&bytes, &Limits::default()).unwrap_err();

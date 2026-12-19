@@ -299,11 +299,17 @@ class FailureTest(unittest.TestCase):
             summary(subprocess.CalledProcessError(2, "TOKEN=s3cr3t GIT_ASKPASS=x git fetch")), "git exited with exit code 2"
         )
         self.assertEqual(summary(subprocess.CalledProcessError(-9, b"TOKEN=s3cr3t make")), "make was stopped by signal 9")
+        self.assertEqual(
+            summary(subprocess.CalledProcessError(1, "PASSWORD='first s3cr3t last' false")), "false exited with exit code 1"
+        )
         self.assertEqual(summary(subprocess.CalledProcessError(1, "TOKEN=s3cr3t")), "A command exited with exit code 1")
         self.assertEqual(summary(subprocess.CalledProcessError(1, "unbalanced 'quote")), "A command exited with exit code 1")
         for grouped in ("(TOKEN=s3cr3t false)", "{ TOKEN=s3cr3t; false; }", "$(echo s3cr3t)", "TOKEN=x (s3cr3t)"):
             self.assertEqual(summary(subprocess.CalledProcessError(1, grouped)), "A command exited with exit code 1")
-        self.assertEqual(summary(subprocess.CalledProcessError(1, ["C:\\Program Files\\Git\\git.exe", "fetch"])), "C:\\Program Files\\Git\\git.exe exited with exit code 1")
+        self.assertEqual(summary(subprocess.CalledProcessError(1, ["/usr/bin/git", "fetch"])), "/usr/bin/git exited with exit code 1")
+        # With shell=True, an argument list's first element is a command line.
+        for listed in (["TOKEN=s3cr3t false"], [b"TOKEN=s3cr3t false"], ["curl -H 'Authorization: Bearer s3cr3t'"]):
+            self.assertEqual(summary(subprocess.CalledProcessError(1, listed)), "A command exited with exit code 1")
 
     def test_a_message_with_an_undecodable_byte_is_escaped(self):
         summary = projections._report._failure_summary(RuntimeError("schema \udcff missing"))

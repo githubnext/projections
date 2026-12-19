@@ -129,18 +129,19 @@ def _message_of(error):
 
 
 def _program_of(command):
-    """The program a subprocess's command runs, or `None` when that can't be told safely. An argument list's is its
-    first. A command line's is its first word past any `NAME=value` it sets first, and only a plain name or path
-    (`_PROGRAM`): shell syntax around it can hold a token."""
+    """The program a subprocess's command runs, or `None` when that can't be told safely: only a plain name or path
+    (`_PROGRAM`) names it, since shell syntax around it can hold a token. An argument list's program is its first
+    element, which with `shell=True` is itself a command line. A command line's is its first word past any `NAME=value`
+    it sets first."""
     if isinstance(command, os.PathLike):
-        return os.fsdecode(command)
-    if not isinstance(command, (str, bytes)):
-        words = [os.fsdecode(word) if isinstance(word, (bytes, os.PathLike)) else str(word) for word in command or []]
-        return words[0] if words else None
-    for word in shlex.split(os.fsdecode(command)):
-        if not _ASSIGNMENT.match(word):
-            return word if _PROGRAM.fullmatch(word) else None
-    return None
+        program = os.fsdecode(command)
+    elif isinstance(command, (str, bytes)):
+        words = [word for word in shlex.split(os.fsdecode(command)) if not _ASSIGNMENT.match(word)]
+        program = words[0] if words else None
+    else:
+        first = next(iter(command or []), None)
+        program = os.fsdecode(first) if isinstance(first, (str, bytes, os.PathLike)) else None
+    return program if program is not None and _PROGRAM.fullmatch(program) else None
 
 
 def _tool_failure(error):

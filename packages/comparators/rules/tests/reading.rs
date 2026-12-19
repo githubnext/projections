@@ -48,7 +48,7 @@ fn a_rules_file_is_a_mapping_of_known_sections() {
     assert_eq!(
         errors(json!({"extra": 1})),
         [
-            "invalid-rules at /extra: Unknown field `extra`; expected one of $schema, format, version, description, defaults, checks, variables, functions, identity, classify, context, steps, metadata"
+            "invalid-rules at /extra: Unknown field `extra`; expected one of $schema, format, version, description, defaults, checks, variables, functions, identity, classify, context, steps, groups, metadata"
         ]
     );
     assert_eq!(errors(json!({"description": "d", "$schema": "s"})), Vec::<String>::new());

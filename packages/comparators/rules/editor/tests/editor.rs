@@ -483,6 +483,45 @@ fn completions_follow_the_context_() {
 }
 
 #[test]
+fn the_groups_section_has_its_names_diagnostics_and_completions() {
+    common::with_stack(the_groups_section_has_its_names_diagnostics_and_completions_);
+}
+
+fn the_groups_section_has_its_names_diagnostics_and_completions_() {
+    let source = |key: &str, summary: &str| {
+        format!(
+            "format: projections.comparator\nversion: 0\ngroups:\n  variables:\n    - name: noun\n      expression: \"'routes'\"\n  where: \"change.status == 'added'\"\n  key: {key}\n  summary: {summary}\n"
+        )
+    };
+    // Per change, what `classify` sees and the change's annotation; per group, its members.
+    let (labels, _) = complete(&source("size(", "\"'x'\""), (8, 13));
+    for expected in ["change", "item", "annotation", "variables", "changes"] {
+        assert!(labels.contains(&expected.to_owned()), "{expected}: {labels:?}");
+    }
+    assert!(!labels.contains(&"members".to_owned()), "{labels:?}");
+    let (labels, _) = complete(&source("change.id", "size("), (9, 17));
+    assert!(
+        labels.contains(&"members".to_owned()) && !labels.contains(&"change".to_owned()),
+        "{labels:?}"
+    );
+    let (labels, _) = complete(&source("change.id", "variables."), (9, 22));
+    assert_eq!(labels, ["noun"]);
+    // A summary that isn't text is an error where it is written.
+    let found = diagnostics(&source("change.id", "size(members)"));
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert_eq!(found[0]["path"], "/groups/summary");
+    assert_eq!(found[0]["message"], "Expected a string, not int");
+    // The section's variable is named where it is declared.
+    is(
+        &tokens(&source("change.id", "variables.noun")),
+        5,
+        "noun",
+        "variable",
+        &["declaration", "readonly"],
+    );
+}
+
+#[test]
 fn every_library_function_has_parameter_names_and_every_cel_function_docs() {
     use projections_rules_editor::docs;
     let named: Vec<&str> = docs::PARAMS.iter().map(|(name, _)| *name).collect();

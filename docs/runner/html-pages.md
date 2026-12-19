@@ -60,6 +60,13 @@ loaded from a Blob document made from the copy in the file. The document is
 data; the renderers are code, exactly as `--png` and the Inspector would run
 them.
 
+**Captured by a headless browser.** The page starts its Engine in a Worker after
+it has parsed, so its `load` event waits until the view has drawn (or couldn't
+start), at most 30 seconds. A tool that captures a page once it has loaded, such
+as `chrome --headless --screenshot`, `--print-to-pdf` or `--dump-dom`, captures
+the projection rather than its "Starting the shared engine…" screen. A framed
+page doesn't wait: its framing page says `hello` when it loads.
+
 **Framed by another page.** A page that shows the file in a sandboxed,
 cross-origin frame (`sandbox="allow-scripts"`) can put its comments on the
 projection's items, follow the selection and theme it with the

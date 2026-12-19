@@ -83,7 +83,7 @@
         "environment": {
           "description": "Variables passed through from the invoking environment, besides the home, cache, temporary-directory and proxy variables every step receives. Steps may use the network.",
           "type": "array",
-          "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+          "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\([A-Za-z0-9_]+\\))?$"},
           "uniqueItems": true
         },
         "timeoutMs": {

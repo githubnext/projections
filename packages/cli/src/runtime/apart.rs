@@ -18,11 +18,18 @@ impl Runner {
         request: Value,
         root: &Path,
         program: &Path,
+        running: Option<&Path>,
     ) -> Result<(Value, Vec<projections_extractor_sdk::Diagnostic>)> {
-        match self.run_attempt(definition, argv, request.clone(), root, program, BTreeMap::new()) {
+        match self.run_attempt(
+            definition,
+            argv,
+            request.clone(),
+            super::extract::Site { root, program, running },
+            BTreeMap::new(),
+        ) {
             Err(error) if asks_to_read_apart(&error) => {
                 let apart = BTreeMap::from([(projections_extractor_sdk::apart::READ_APART.to_owned(), "1".to_owned())]);
-                self.run_attempt(definition, argv, request, root, program, apart)
+                self.run_attempt(definition, argv, request, super::extract::Site { root, program, running }, apart)
                     .map_err(|error| apart_advice(definition, error))
             }
             result => result,

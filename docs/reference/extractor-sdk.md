@@ -453,6 +453,18 @@ pub const TOOLCHAIN_CACHES: &str = "PROJECTIONS_TOOLCHAIN_CACHES"
 The variable in which the runner lists, comma-separated, the toolchain cache variables it pointed at caches
 Projections keeps (`GOCACHE,GOMODCACHE`), so an extractor can tell them from a cache the user set and granted.
 
+### `WINDOWS_BASE`
+
+```rust
+pub const WINDOWS_BASE: [&str; 18] = _
+```
+
+Windows' machine-wide locations and settings, which the runner gives every
+extractor on Windows as it gives `SystemRoot`, and the empty stand-ins for the
+user's data folders (`APPDATA`, `LOCALAPPDATA`) it gives one unless the
+definition grants the real ones. A tool's base environment passes on those the
+extractor received.
+
 ## Functions
 
 ### `apart::announce_part`
@@ -1810,7 +1822,7 @@ same whoever starts it.
 | `diagnostics` | `pub fn diagnostics(&self) -> String` | The diagnostics recorded so far: their last 32 KiB. |
 | `directory` | `pub fn directory(&self) -> Option<&Path>` | The project's directory, or `None` when the revision is read from Git objects. |
 | `entry` | `pub fn entry(&self, relative: &str) -> Result<FileEntry>` | One of the revision's files: whether it is a symlink, and its size. |
-| `environment` | `pub fn environment(&self, names: &[String]) -> BTreeMap<String, String>` | The base tool environment (a UTF-8 locale, UTC, `PATH`, `SystemRoot`, and the temporary directory the runner gives the extractor in `TMPDIR`, `TMP` and `TEMP`) plus each of `names` this process received. |
+| `environment` | `pub fn environment(&self, names: &[String]) -> BTreeMap<String, String>` | The base tool environment (a UTF-8 locale, UTC, `PATH`, `SystemRoot`, the temporary directory the runner gives the extractor in `TMPDIR`, `TMP` and `TEMP`, and on Windows the machine's locations and the user folders' stand-ins in `crate::WINDOWS_BASE`) plus each of `names` this process received. |
 | `estimate_tokens` | `pub fn estimate_tokens(&self, text: &str, family: Option<&str>) -> Result<Estimate>` | Estimates how many tokens a language model counts in `text`, with the estimator version and family the definition's `tokens` names (`family` overrides its family). A definition without `tokens` is an error: the version is never implicit, so an extraction's estimates are the same in every release. |
 | `exists` | `pub fn exists(&self, relative: &str) -> Result<bool>` | Whether `relative` is a file or directory of the examined revision: one of its files, or a directory some file is inside. A path Git ignores in a checkout isn't part of the revision. |
 | `extractor` | `pub fn extractor(&self) -> &str` | The name of the extractor this process runs. |
@@ -2607,6 +2619,7 @@ Where the examined revision is and what it is.
 |---|---|---|
 | `build_outputs` | `pub build_outputs: Option<Vec<String>>` | Files under `root` that the definition's `execution.buildOutputs` matched, repository-relative: build output the revision doesn't track (Git may ignore them), which the extractor lists and reads with the revision's own files. Absent when the definition declares none. |
 | `checkout` | `pub checkout: Option<String>` | Where the repository's dependencies (such as `node_modules`) are installed for this run: the root itself in place or in a prepared workspace, or the user's checkout when a materialized revision borrows them; a nested project's are in its `project` directory there. Absent under container isolation and in `git-objects` mode. |
+| `declared_scope` | `pub declared_scope: Option<Vec<String>>` | The scope as the definition declares it (or its built-in's inputs imply it), repository-relative, with its globs as written rather than resolved against this revision: `scope` names only the paths a glob matches here. Present only when it holds a glob; otherwise it is `scope`. The SDKs check a subject anchor against both, so one a glob declares is absent at a revision without it rather than outside the scope. |
 | `files` | `pub files: Option<FileList>` | The examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones Git doesn't ignore), listed before any prepare step ran, so installed dependencies and generated files are never among them, whatever the mode. The SDKs' `files()` lists these, with `buildOutputs`, within `scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in `git-objects` mode, where the Git tree is the list. |
 | `git` | `pub git: Option<GitObjects>` | In `git-objects` mode: the Git directory and the examined tree. |
 | `mode` | `pub mode: String` | How the revision is given: the user's checkout read in place, a reused workspace, a temporary materialization, or Git objects with nothing on disk. |

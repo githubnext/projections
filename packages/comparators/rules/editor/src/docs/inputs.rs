@@ -34,11 +34,11 @@ pub const INPUTS: &[(&str, &str)] = &[
     ),
     (
         "item",
-        "In an identity pass, the item being matched; in `classify` and `context`, the after item, or the before item of a removal.",
+        "In an identity pass, the item being matched; in `classify`, `context` and `groups`, the after item, or the before item of a removal.",
     ),
     ("side", "`before` or `after`: the side of the item being matched."),
     ("pairs", "Each identity pass's one-to-one pairs, before ID to after ID."),
-    ("change", "The change being classified, given context or placed."),
+    ("change", "The change being classified, given context, placed or grouped."),
     ("origin", "The identity pass that matched the change."),
     ("beforeItem", "The change's before item, when it has one."),
     ("afterItem", "The change's after item, when it has one."),
@@ -48,7 +48,7 @@ pub const INPUTS: &[(&str, &str)] = &[
     ("changeOf", "Each item's change ID, by collection and side."),
     ("annotations", "Each change's `classify.annotation`, by change ID."),
     ("annotation", "The change's `classify.annotation`."),
-    ("members", "The step's changes."),
+    ("members", "The step's changes; in `groups`, the group's."),
     ("step", "The step being summarized."),
     ("lead", "The step's first best-ranked change."),
 ];

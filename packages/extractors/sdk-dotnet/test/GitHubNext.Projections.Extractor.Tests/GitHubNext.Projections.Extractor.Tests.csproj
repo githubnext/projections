@@ -13,6 +13,10 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The .NET extractors' private facts format, internal source they compile in, as each of them compiles it. -->
+    <Compile Include="../../GitHubNext.Projections.Extractors.Dotnet/Facts/**/*.cs" LinkBase="Dotnet/Facts" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../GitHubNext.Projections.Extractor/GitHubNext.Projections.Extractor.csproj" />
     <ProjectReference Include="../../GitHubNext.Projections.Extractor.Testing/GitHubNext.Projections.Extractor.Testing.csproj" />
   </ItemGroup>

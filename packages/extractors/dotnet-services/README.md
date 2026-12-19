@@ -34,9 +34,9 @@ serde_json = "1"
 
 ## The core
 
-The [.NET helper](../dotnet-support/README.md) builds the application's host the
-way `dotnet ef` finds it (or calls an explicit factory), without starting it,
-and reads its complete `IServiceCollection` by reflection, with the
+The [.NET helper](../dotnet-support/loading.md) builds the application's host
+the way `dotnet ef` finds it (or calls an explicit factory), without starting
+it, and reads its complete `IServiceCollection` by reflection, with the
 application's own `Microsoft.Extensions.DependencyInjection`. Whatever your own
 conventions register (an `AddAcme…()` extension method, assembly scanning) is
 already there, because it ran. The helper writes `Facts`:

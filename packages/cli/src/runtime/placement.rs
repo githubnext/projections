@@ -378,6 +378,7 @@ impl Runner {
                                     .iter()
                                     .map(|outcome| json!({"id": outcome["id"], "key": outcome["key"]}))
                                     .collect();
+                                install.record(examined, &outcomes, lease.as_ref().map(|lease| &lease.records))?;
                                 limitations.push(format!(
                                     "The workspace installed this commit's own Node packages with scripts disabled ({}), because its lockfiles differ from the working tree's ({}).",
                                     install.commands(),
@@ -431,6 +432,8 @@ impl Runner {
         // prepared there. Last, so the placement holding the lease removes the links before releasing it; a leased
         // workspace records them, so the next lease removes any this run leaves.
         if checkout == repository {
+            // A leased workspace may keep another commit's install where Node would resolve the run's imports first.
+            limitations.extend(self.retained(examined, &root, &paths, lease.as_ref().map(|lease| &lease.records))?);
             let record = lease.as_ref().map(|lease| lease.lent.as_path());
             lent.push(lending::lend(&repository, &root, &paths, record)?);
         }

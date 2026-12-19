@@ -50,14 +50,19 @@ public sealed partial class Request
     private void CheckAnchorScope(string name)
     {
         // An anchor outside a declared scope is an error, not absence: the revision's files there aren't listed.
+        // It is in the scope when Scope or DeclaredScope holds it, the latter matched as the runner matches its globs, so
+        // an anchor a glob declares is absent at a revision that lacks it.
         var repositoryPath = Project.Length == 0 ? name : $"{Project}/{name}";
-        if (name.Length > 0 && Repository.Scope is { } scope && !InScope(repositoryPath))
+        if (name.Length == 0 || Repository.Scope is not { } scope || InScope(repositoryPath)
+            || (Repository.DeclaredScope is { } declared && ScopeGlob.WithinDeclared(declared, repositoryPath)))
         {
-            throw new ArgumentException(Messages.Say(
-                Messages.AnchorOutsideScope,
-                ("anchor", Words.Quoted(repositoryPath)),
-                ("scope", string.Join(", ", scope))));
+            return;
         }
+
+        throw new ArgumentException(Messages.Say(
+            Messages.AnchorOutsideScope,
+            ("anchor", Words.Quoted(repositoryPath)),
+            ("scope", string.Join(", ", Repository.DeclaredScope ?? scope))));
     }
 
     private void Record(string name, bool exists)
@@ -141,6 +146,6 @@ public sealed partial class Request
             }
         }
 
-        return new Regex(source.Append('$').ToString(), RegexOptions.CultureInvariant);
+        return new Regex(source.Append(@"\z").ToString(), RegexOptions.CultureInvariant);
     }
 }

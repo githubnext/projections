@@ -22,11 +22,33 @@ const root = await mkdtemp(path.join(tmpdir(), 'projections-installed-proof-'))
 // Windows, which also needs SystemRoot to start any process.
 const home = path.join(root, 'home')
 const localAppData = path.join(home, 'AppData', 'Local')
+// Windows' machine-wide locations and settings, which the runner passes on to every extractor (WINDOWS_MACHINE in
+// packages/cli/src/runtime/mod.rs): a machine's, never the user's, so the proof keeps them as they are.
+const windowsMachine = [
+  'SystemDrive',
+  'windir',
+  'ProgramFiles',
+  'ProgramFiles(x86)',
+  'ProgramW6432',
+  'CommonProgramFiles',
+  'CommonProgramFiles(x86)',
+  'CommonProgramW6432',
+  'ProgramData',
+  'ALLUSERSPROFILE',
+  'PROCESSOR_ARCHITECTURE',
+  'PROCESSOR_ARCHITEW6432',
+  'PATHEXT',
+  'ComSpec',
+  'NUMBER_OF_PROCESSORS',
+  'OS',
+]
+const machine = windows ? Object.fromEntries(windowsMachine.flatMap(name => (process.env[name] ? [[name, process.env[name]]] : []))) : {}
 const isolated = {
   HOME: home,
   XDG_CACHE_HOME: path.join(home, '.cache'),
   ...(windows ? {USERPROFILE: home, LOCALAPPDATA: localAppData, APPDATA: path.join(home, 'AppData', 'Roaming')} : {}),
   ...(process.env.SystemRoot ? {SystemRoot: process.env.SystemRoot} : {}),
+  ...machine,
 }
 // npm is a .cmd shim on Windows, which can't run without a shell: run the npm running this proof, as node and its script.
 const npm = (args, options) =>
@@ -257,10 +279,9 @@ try {
     .find(existsSync)
   const dotnetPackaged = dotnetHelper !== undefined
   if (process.env.PROJECTIONS_REQUIRE_HELPERS === '1') assert.ok(dotnetPackaged, 'The executable must embed the .NET helper')
-  // On Windows, dotnet fails in the extractor's environment (PATH, SystemRoot and its own variables): "An issue was
-  // encountered verifying workloads". Open: whether extractors should get Windows' machine locations (ProgramData,
-  // ProgramFiles). The helper's embedding and size are still checked.
-  const dotnetRuns = dotnetPackaged && !windows
+  // On Windows too: extractors get the machine's locations that dotnet and NuGet read (ProgramFiles, ProgramData and
+  // the like) and empty APPDATA and LOCALAPPDATA stand-ins (.decisions/0032-extractors-get-the-machine.md).
+  const dotnetRuns = dotnetPackaged
   if (dotnetPackaged) {
     assert.deepEqual((await readdir(dotnetHelper)).toSorted(), helperFiles)
     let bytes = 0

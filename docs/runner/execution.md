@@ -291,16 +291,21 @@ self-navigation threat it mitigates. Declarations like `network: false` or
 
 The runner copies environment variables from the invocation environment rather
 than mutating `process.env`. Both built-in and custom extractors receive only
-`PATH`, Windows `SystemRoot`, deterministic locale and timezone settings, a
-private temporary directory the runner removes when they end (`TMPDIR`, `TMP`
-and `TEMP`), Projections' own Go build cache (`GOCACHE`) and module cache
-(`GOMODCACHE`), a Cargo target directory (`CARGO_TARGET_DIR`) for the projection
-and the places it builds from, or a private one for a temporary copy (see
-[toolchain caches](caches.md#toolchain-caches)), and variables explicitly listed
-in `execution.environment` (see [process](../contracts/extractors.md#process)).
-A custom extractor also gets its projection's own cache directory, kept across
-runs and revisions for what it builds and downloads, in
-`PROJECTIONS_EXTRACTOR_CACHE` and the request's `cache.directory` (see
+`PATH`, Windows `SystemRoot` and Windows' other machine-wide locations and
+settings (`ProgramFiles`, `ProgramData` and the like; see
+[the extractor's environment](../contracts/extractor-environment.md)),
+deterministic locale and timezone settings, a private temporary directory the
+runner removes when they end (`TMPDIR`, `TMP` and `TEMP`), on Windows empty
+stand-ins for `APPDATA` and `LOCALAPPDATA` inside it unless the definition
+grants the real ones, Projections' own Go build cache (`GOCACHE`) and module
+cache (`GOMODCACHE`), a Cargo target directory (`CARGO_TARGET_DIR`) for the
+projection and the places it builds from, or a private one for a temporary copy
+(see [toolchain caches](caches.md#toolchain-caches)), and variables explicitly
+listed in `execution.environment` (see
+[the extractor's environment](../contracts/extractor-environment.md)). A custom
+extractor also gets its projection's own cache directory, kept across runs and
+revisions for what it builds and downloads, in `PROJECTIONS_EXTRACTOR_CACHE` and
+the request's `cache.directory` (see
 [extractor caches](caches.md#extractor-caches)). `HOME`, tokens, proxies, loader
 hooks, and other ambient variables are never forwarded automatically. If a
 built-in extractor needs user caches or tool configuration—such as Go's module
@@ -466,7 +471,9 @@ enforced or verified:
 - **Reads through the extractor SDK** (both Git objects and in-place runs) hide
   files outside the scope and fail loudly if an extractor tries to read one
   (`read …, outside its declared scope`). The request also passes the resolved
-  repository-relative scope as `repository.scope`.
+  repository-relative scope as `repository.scope` and, when it has globs, the
+  scope as declared as `repository.declaredScope`, which subject anchors are
+  checked against too.
 - **Workspaces** using the `sparse` strategy check out only the declared scope.
 - **`projections check`** re-extracts the working tree from a copy containing
   only the scope and compares the results. If they match, the scope is recorded

@@ -6,9 +6,13 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use super::super::files::whole;
 use super::imports::{environment_file, specifiers};
 use super::install::{install_command, workspace_root};
 use super::tsconfig;
+
+/// The largest manifest or generator configuration read, in bytes.
+const MOST_CONFIG: u64 = 1024 * 1024;
 
 /// Source files followed from the entry points at most.
 const MOST_READ: usize = 2_000;
@@ -137,8 +141,9 @@ struct Generator {
     field: Option<[&'static str; 2]>,
     /// The files it generates from by default, relative to the package; any one of them is enough.
     files: &'static [&'static str],
-    /// Whether the file found, which its command reads, configures something to generate.
-    configures: fn(&Path) -> bool,
+    /// Whether the file found (project-relative, in `project`), which its command reads, configures something to
+    /// generate.
+    configures: fn(&Path, &str) -> bool,
     /// The arguments of its command that generates the code, after the program that runs a package's binary.
     run: &'static [&'static str],
 }
@@ -151,25 +156,23 @@ const GENERATORS: [Generator; 3] = [
         field: Some(["prisma", "schema"]),
         // A schema directory (`prisma/schema`) is found only where `prisma.schema` names it.
         files: &["prisma/schema.prisma", "schema.prisma"],
-        configures: |_| true,
+        configures: |_, _| true,
         run: &["prisma", "generate"],
     },
     Generator {
         name: "GraphQL Code Generator",
         package: "@graphql-codegen/cli",
         field: None,
+        // The names `graphql-codegen` finds without `--config`.
         files: &[
             "codegen.ts",
-            "codegen.mts",
-            "codegen.cts",
             "codegen.js",
-            "codegen.mjs",
-            "codegen.cjs",
+            "codegen.config.js",
             "codegen.json",
             "codegen.yml",
             "codegen.yaml",
         ],
-        configures: |_| true,
+        configures: |_, _| true,
         run: &["graphql-codegen"],
     },
     Generator {
@@ -184,9 +187,8 @@ const GENERATORS: [Generator; 3] = [
 
 /// Whether `openapitools.json` (`file`) lists a generator that isn't `disabled` under `generator-cli.generators`:
 /// without one, `openapi-generator-cli generate` has nothing to generate.
-fn configures_openapi(file: &Path) -> bool {
-    let Some(config) = std::fs::read_to_string(file)
-        .ok()
+fn configures_openapi(project: &Path, file: &str) -> bool {
+    let Some(config) = whole(project, file, MOST_CONFIG)
         .and_then(|text| serde_json::from_str::<Value>(projections_extractor_sdk::without_bom(&text)).ok())
     else {
         return false;
@@ -243,11 +245,10 @@ fn generator(project: &Path, directory: &str, manifest: &Value) -> Option<(Vec<S
             .iter()
             .any(|field| manifest[field].get(package).is_some())
     };
-    let folder = project.join(directory);
     let found = GENERATORS.iter().find(|generator| {
         let has = |file: &str| {
-            let path = folder.join(file);
-            Path::new(file).is_relative() && path.exists() && (generator.configures)(&path)
+            let relative = within(directory, file);
+            Path::new(file).is_relative() && project.join(&relative).exists() && (generator.configures)(project, &relative)
         };
         let configured = generator.field.and_then(|[section, key]| manifest[section][key].as_str());
         depends(generator.package)
@@ -264,6 +265,14 @@ fn generator(project: &Path, directory: &str, manifest: &Value) -> Option<(Vec<S
     };
     let run = program.iter().chain(found.run).map(|word| (*word).to_owned()).collect();
     Some((run, found.name))
+}
+
+/// `file` in the project-relative `directory`.
+fn within(directory: &str, file: &str) -> String {
+    match directory {
+        "" => file.to_owned(),
+        directory => format!("{directory}/{file}"),
+    }
 }
 
 /// The step that generates the code of the package in `directory` (its manifest `manifest`): its own script named for
@@ -289,8 +298,7 @@ fn step(project: &Path, directory: &str, manifest: &Value) -> Option<Step> {
     };
     found(manifest, directory, false).or_else(|| {
         let root = workspace_root(project, directory)?;
-        let manifest: Value = std::fs::read_to_string(project.join(root).join("package.json"))
-            .ok()
+        let manifest: Value = whole(project, &within(root, "package.json"), MOST_CONFIG)
             .and_then(|text| serde_json::from_str(projections_extractor_sdk::without_bom(&text)).ok())?;
         found(&manifest, root, true)
     })
@@ -398,6 +406,9 @@ mod tests {
         assert_eq!(step(project, "packages/db", &json!({})), None);
         let codegen = json!({"devDependencies": {"@graphql-codegen/cli": "5.0.0"}});
         assert_eq!(step(project, "packages/db", &codegen), None);
+        // Only a configuration `graphql-codegen` finds by itself.
+        write(project, "packages/db/codegen.mts", "export default {};");
+        assert_eq!(step(project, "packages/db", &codegen), None);
         write(project, "packages/db/codegen.ts", "export default {};");
         assert_eq!(
             step(project, "packages/db", &codegen).map(|step| step.run),
@@ -426,6 +437,13 @@ mod tests {
             step(project, "packages/db", &openapi).map(|step| step.run),
             Some(["npx", "openapi-generator-cli", "generate"].map(str::to_owned).to_vec())
         );
+        // A configuration that is a symbolic link isn't read.
+        #[cfg(unix)]
+        {
+            std::fs::rename(project.join("packages/db/openapitools.json"), project.join("openapitools.json")).unwrap();
+            std::os::unix::fs::symlink(project.join("openapitools.json"), project.join("packages/db/openapitools.json")).unwrap();
+            assert_eq!(step(project, "packages/db", &openapi), None);
+        }
     }
 
     #[test]

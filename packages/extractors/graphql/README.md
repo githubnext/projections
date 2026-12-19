@@ -60,11 +60,11 @@ A `Stage` is a named step over the `Api` stages share: the `schema`, the
 `declarations` read from it, in order, the `relationships` between them and more
 `metadata`. `defaults()` is, in order:
 
-| Stage        | What it reads                                                                                 |
-| ------------ | --------------------------------------------------------------------------------------------- |
-| `schema`     | The root operation types, as the `schema` declaration.                                        |
-| `types`      | Each named type, and the fields, input fields and enum values it declares, which it contains. |
-| `directives` | Each directive definition.                                                                    |
+| Stage                       | What it reads                                                                                 |
+| --------------------------- | --------------------------------------------------------------------------------------------- |
+| `graphql-schema/schema`     | The root operation types, as the `schema` declaration.                                        |
+| `graphql-schema/types`      | Each named type, and the fields, input fields and enum values it declares, which it contains. |
+| `graphql-schema/directives` | Each directive definition.                                                                    |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have fails, naming the stages it has.

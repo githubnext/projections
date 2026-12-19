@@ -63,11 +63,11 @@ with is public:
 
 `defaults()` runs these stages over an `AppModel`, in order:
 
-| Stage                         | What it does                                                                                                                                                                                                  |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hosts` (`STAGE_HOSTS`)       | Reads `inputs.include`, `inputs.exclude` and `inputs.includeTests`, and finds the AppHosts among the C# files they select, with their projects, the `const` fields their names may be, and their helper files |
-| `evaluate` (`STAGE_EVALUATE`) | Evaluates each AppHost's files with `AppModel::kinds` into its resources, their relationships and the calls it can't resolve                                                                                  |
-| `graph` (`STAGE_GRAPH`)       | Draws each AppHost as a boundary around its resources and relationships; a revision without one is absent                                                                                                     |
+| Stage                                          | What it does                                                                                                                                                                                                  |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `aspire-app-model/hosts` (`STAGE_HOSTS`)       | Reads `inputs.include`, `inputs.exclude` and `inputs.includeTests`, and finds the AppHosts among the C# files they select, with their projects, the `const` fields their names may be, and their helper files |
+| `aspire-app-model/evaluate` (`STAGE_EVALUATE`) | Evaluates each AppHost's files with `AppModel::kinds` into its resources, their relationships and the calls it can't resolve                                                                                  |
+| `aspire-app-model/graph` (`STAGE_GRAPH`)       | Draws each AppHost as a boundary around its resources and relationships; a revision without one is absent                                                                                                     |
 
 `Pipeline` puts a stage of a team's own `before` or `after` a named one,
 `replace`s one or runs `without` one; a composition naming a stage it lacks, or

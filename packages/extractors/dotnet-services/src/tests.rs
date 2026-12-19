@@ -38,14 +38,17 @@ fn a_composition_that_names_a_stage_it_lacks_fails_naming_those_it_has() {
     let error = build(Facts::default(), json!({}), &pipeline).unwrap_err();
     assert_eq!(
         format!("{error:#}"),
-        "the pipeline was to run a stage after `conventions`, which it doesn't have; its stages are registrations, implementations, dependencies, limitations"
+        "the pipeline was to run a stage after `conventions`, which it doesn't have; its stages are dotnet-di/registrations, dotnet-di/implementations, dotnet-di/dependencies, dotnet-di/limitations"
     );
 }
 
 #[test]
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let pipeline = defaults()
-        .before("registrations", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+        .before(
+            "dotnet-di/registrations",
+            [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+        )
         .after("conventions", [Stage::new("mine", |_| Ok(()))]);
     let error = build(Facts::default(), json!({}), &pipeline).unwrap_err();
     assert!(

@@ -7,19 +7,19 @@ use projections_extractor_sdk::pipeline;
 
 /// Reads `inputs.classes` ([`Workflows::classes`]) and finds the workflow files `inputs.paths` and `inputs.exclude`
 /// select ([`Workflows::files`]).
-pub const STAGE_FILES: &str = "files";
+pub const STAGE_FILES: &str = "github-agentic-workflows/files";
 /// Reads each workflow file: its front matter, gh-aw's renames applied, and every file it imports
 /// ([`Workflows::workflows`]).
-pub const STAGE_WORKFLOWS: &str = "workflows";
+pub const STAGE_WORKFLOWS: &str = "github-agentic-workflows/workflows";
 /// Checks each workflow's compiled lock file ([`crate::Workflow::lock`]).
-pub const STAGE_LOCKS: &str = "locks";
+pub const STAGE_LOCKS: &str = "github-agentic-workflows/locks";
 /// Derives what each workflow may do and how it runs: capabilities, permissions, triggers, safe outputs, engine,
 /// budgets, secrets, skills, and the fields gh-aw doesn't know or has renamed.
-pub const STAGE_CAPABILITIES: &str = "capabilities";
+pub const STAGE_CAPABILITIES: &str = "github-agentic-workflows/capabilities";
 /// Puts workflows in the groups `inputs.groups` declares ([`crate::Workflow::group`]).
-pub const STAGE_GROUPS: &str = "groups";
+pub const STAGE_GROUPS: &str = "github-agentic-workflows/groups";
 /// Draws each workflow and group, the workflows each one dispatches, and what each group contains.
-pub const STAGE_GRAPH: &str = "graph";
+pub const STAGE_GRAPH: &str = "github-agentic-workflows/graph";
 
 /// The family of [`Workflows`] states, whatever context they borrow.
 pub enum WorkflowsFamily {}

@@ -10,13 +10,13 @@ import (
 // The default stages' names, in the order Default runs them.
 const (
 	// StagePackages adds each package the API covers: by default, each matched package other modules can import.
-	StagePackages = "packages"
+	StagePackages = "go-public-api/packages"
 	// StageDeclarations adds each exported package-level constant, variable, function and type of those packages.
-	StageDeclarations = "declarations"
+	StageDeclarations = "go-public-api/declarations"
 	// StageMethods adds each exported method of those types: an interface's methods, or a type's method set.
-	StageMethods = "methods"
+	StageMethods = "go-public-api/methods"
 	// StageFields adds each exported field a selector reaches on those structs, promoted ones included.
-	StageFields = "fields"
+	StageFields = "go-public-api/fields"
 )
 
 // The kinds of the declarations the default stages add.

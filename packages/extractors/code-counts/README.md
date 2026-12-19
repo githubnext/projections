@@ -61,13 +61,13 @@ path, the `language` group it counts toward, whether it's a test, its `lines`
 and `bytes`), each language's `Tally` in `languages`, the files `skipped`, the
 `entities` and more `metadata`. `defaults()` is, in order:
 
-| Stage       | What it does                                                                                                |
-| ----------- | ----------------------------------------------------------------------------------------------------------- |
-| `options`   | Reads the definition's inputs.                                                                              |
-| `files`     | Selects the files to count, in UTF-16 order, each with its language and whether it's a test.                |
-| `counts`    | Reads and counts each file, skipping binary, oversize and unreadable ones.                                  |
-| `languages` | Adds each counted file to its language's tally.                                                             |
-| `entities`  | Draws an entity for each language with its counts, its tests' and its data, and up to 25 paths of evidence. |
+| Stage                       | What it does                                                                                                |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `code-statistics/options`   | Reads the definition's inputs.                                                                              |
+| `code-statistics/files`     | Selects the files to count, in UTF-16 order, each with its language and whether it's a test.                |
+| `code-statistics/counts`    | Reads and counts each file, skipping binary, oversize and unreadable ones.                                  |
+| `code-statistics/languages` | Adds each counted file to its language's tally.                                                             |
+| `code-statistics/entities`  | Draws an entity for each language with its counts, its tests' and its data, and up to 25 paths of evidence. |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

@@ -9,6 +9,20 @@ inputs:
 runs:
   using: composite
   steps:
+    # Windows' randomized ephemeral port choice (Server 2025, Windows 11) fails a bind with WSAENOBUFS whenever it picks
+    # port 65535: about one bind in 16,384, at any load, with the pool nearly free (crbug.com/572515601). Chromium
+    # reports it as net::ERR_NO_BUFFER_SPACE, a loopback page or frame that never loads, which failed the browser job's
+    # tests in runs 50375934928 and 50442318168. A dynamic range that ends at 65534 never picks it: 300,000 random binds
+    # each for TCP and UDP brought no failure there, where about 37 were expected. It needs no reboot.
+    - shell: pwsh
+      run: |
+        foreach ($ip in 'ipv4', 'ipv6') {
+          foreach ($protocol in 'tcp', 'udp') {
+            netsh int $ip set dynamicport $protocol start=49152 num=16383
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            netsh int $ip show dynamicport $protocol
+          }
+        }
     - uses: actions/setup-node@v6.5.0
       with:
         node-version-file: .node-version

@@ -56,11 +56,11 @@ context (`cx`), the `commands` to run, what each printed in `captured` (each a
 `Captured`: its `command`, its `text` and more `data` for its entity), and the
 `entities`, `limitations` and more `metadata` drawn. `defaults()` is, in order:
 
-| Stage      | What it does                                                                                                   |
-| ---------- | -------------------------------------------------------------------------------------------------------------- |
-| `commands` | Reads the commands the definition names.                                                                       |
-| `run`      | Fails unless trusted, then runs each command in order and checks what it prints; the first failure stops them. |
-| `entities` | Draws an entity for each output, `output:<id>`, with its text, presentation and data.                          |
+| Stage                     | What it does                                                                                                   |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `command-output/commands` | Reads the commands the definition names.                                                                       |
+| `command-output/run`      | Fails unless trusted, then runs each command in order and checks what it prints; the first failure stops them. |
+| `command-output/entities` | Draws an entity for each output, `output:<id>`, with its text, presentation and data.                          |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

@@ -35,7 +35,7 @@ func TestACompositionFailsSayingWhatToFix(t *testing.T) {
 		says   string
 	}{
 		{"a missing stage", defaults.Before("rech", requestflows.Stage{Name: "x", Run: func(*requestflows.Context) error { return nil }}),
-			"was to run a stage before `rech`, which it doesn't have; its stages are flag-checks, flags, routes, reach"},
+			"was to run a stage before `rech`, which it doesn't have; its stages are go-request-flows/flag-checks, go-request-flows/flags, go-request-flows/routes, go-request-flows/reach"},
 		{"a missing stage after one that fails", defaults.Before(requestflows.StageFlagChecks, requestflows.Stage{Name: "fails", Run: func(*requestflows.Context) error {
 			return errors.New("an earlier stage failed")
 		}}).After("nope"), "was to run a stage after `nope`, which it doesn't have"},
@@ -87,7 +87,7 @@ func TestACompositionFailsSayingWhatToFix(t *testing.T) {
 func TestTheFirstMissingStageIsReportedAndCannotBeLeftOut(t *testing.T) {
 	mine := requestflows.Stage{Name: "mine", Run: func(*requestflows.Context) error { return nil }}
 	stages := requestflows.Default(requestflows.Options{}).Replace("nope", mine).Without("missing nope").Before("also-nope")
-	says := "was to run a stage in place of `nope`, which it doesn't have; its stages are flag-checks, flags,"
+	says := "was to run a stage in place of `nope`, which it doesn't have; its stages are go-request-flows/flag-checks, go-request-flows/flags,"
 	if err := stages.Check(); err == nil || !strings.Contains(err.Error(), says) {
 		t.Errorf("Check: got %v, want it to say %q", err, says)
 	}

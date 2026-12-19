@@ -174,6 +174,6 @@ fn passes_are_replaced_and_left_out_by_name() {
     let error = build(facts(), &defaults().before("views", [naming()])).unwrap_err();
     assert_eq!(
         format!("{error:#}"),
-        "the pipeline was to run a stage before `views`, which it doesn't have; its stages are tables, constraints, relations, metadata"
+        "the pipeline was to run a stage before `views`, which it doesn't have; its stages are django-schema/tables, django-schema/constraints, django-schema/relations, django-schema/metadata"
     );
 }

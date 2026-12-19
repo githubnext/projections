@@ -156,7 +156,7 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let cx = testing::context(scratch.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().before("rules", [owners()])).unwrap_err().to_string();
     assert!(
-        error.contains("a stage before `rules`") && error.contains("sources, crds, policies, agent, kernels, workloads"),
+        error.contains("a stage before `rules`") && error.contains("tetragon-policies/sources, tetragon-policies/crds, tetragon-policies/policies, tetragon-policies/agent, tetragon-policies/kernels, tetragon-policies/workloads"),
         "{error}"
     );
 }
@@ -169,7 +169,10 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = extract(
         &cx,
         defaults()
-            .before("sources", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "tetragon-policies/sources",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .before("rules", [owners()]),
     )
     .unwrap_err()

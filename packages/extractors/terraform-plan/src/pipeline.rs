@@ -6,9 +6,9 @@ use crate::Database;
 use projections_extractor_sdk::pipeline;
 
 /// Reads the plan or state document, or plans with trust.
-pub const STAGE_PLAN: &str = "plan";
+pub const STAGE_PLAN: &str = "terraform-infrastructure/plan";
 /// Draws each resource after apply, its module and the references between them.
-pub const STAGE_GRAPH: &str = "graph";
+pub const STAGE_GRAPH: &str = "terraform-infrastructure/graph";
 
 /// The family of [`Database`]s, whatever context they borrow.
 pub enum Databases {}

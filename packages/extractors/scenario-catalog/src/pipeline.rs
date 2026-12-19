@@ -6,13 +6,13 @@ use crate::Catalog;
 use projections_extractor_sdk::pipeline;
 
 /// Reads the definition's inputs ([`Catalog::options`]).
-pub const STAGE_OPTIONS: &str = "options";
+pub const STAGE_OPTIONS: &str = "renderer-scenarios/options";
 /// Selects the documents to read ([`Catalog::files`]).
-pub const STAGE_FILES: &str = "files";
+pub const STAGE_FILES: &str = "renderer-scenarios/files";
 /// Reads each document with its scenarios, their extractions and comparisons ([`Catalog::documents`]).
-pub const STAGE_DOCUMENTS: &str = "documents";
+pub const STAGE_DOCUMENTS: &str = "renderer-scenarios/documents";
 /// Draws each document and the scenarios it lists ([`Catalog::entities`], [`Catalog::relationships`]).
-pub const STAGE_ENTITIES: &str = "entities";
+pub const STAGE_ENTITIES: &str = "renderer-scenarios/entities";
 
 /// The family of [`Catalog`]s, whatever context they borrow.
 pub enum Catalogs {}

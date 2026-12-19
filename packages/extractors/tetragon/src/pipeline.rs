@@ -6,17 +6,17 @@ use projections_extractor_sdk::pipeline;
 
 /// Finds the manifests to read: rendered ones, a chart or kustomization rendered with trust, or the YAML files that
 /// mention `TracingPolicy`.
-pub const STAGE_SOURCES: &str = "sources";
+pub const STAGE_SOURCES: &str = "tetragon-policies/sources";
 /// Reads the policy CRDs `inputs.crdPath` names, which policies are checked against.
-pub const STAGE_CRDS: &str = "crds";
+pub const STAGE_CRDS: &str = "tetragon-policies/crds";
 /// Reads every policy in the manifests into the model: its hooks, selectors, effects and the workloads it applies to.
-pub const STAGE_POLICIES: &str = "policies";
+pub const STAGE_POLICIES: &str = "tetragon-policies/policies";
 /// Adds the Tetragon agent from its Helm values (`inputs.agentValuesPath`), and the policies its settings stop.
-pub const STAGE_AGENT: &str = "agent";
+pub const STAGE_AGENT: &str = "tetragon-policies/agent";
 /// Adds the kernel profiles of the nodes (`inputs.kernelProfilesPath`), and what in the policies they can't load.
-pub const STAGE_KERNELS: &str = "kernels";
+pub const STAGE_KERNELS: &str = "tetragon-policies/kernels";
 /// Adds the repository's workloads (`inputs.workloadPaths`), and which policies cover them.
-pub const STAGE_WORKLOADS: &str = "workloads";
+pub const STAGE_WORKLOADS: &str = "tetragon-policies/workloads";
 
 /// The family of [`Database`]s, whatever context they borrow.
 pub enum Databases {}

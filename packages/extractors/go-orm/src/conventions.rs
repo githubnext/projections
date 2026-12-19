@@ -31,7 +31,7 @@ pub const TARGETS: Targets<'static> = Targets {
 };
 
 /// The name of the stage the `naming.tables` convention builds.
-pub const STAGE_TABLES: &str = "conventions.naming.tables";
+pub const STAGE_TABLES: &str = "go-orm-schema/conventions.naming.tables";
 
 /// The definition's table naming rule, read and checked: none without one, else every problem, each at its pointer
 /// into the definition.

@@ -64,12 +64,12 @@ context (`cx`), the `options`, the `files` to read, the `documents` read, and
 the `entities`, `relationships` and more `metadata` they draw. `defaults()` is,
 in order:
 
-| Stage       | What it does                                                                                             |
-| ----------- | -------------------------------------------------------------------------------------------------------- |
-| `options`   | Reads `inputs.include` and `inputs.exclude`.                                                             |
-| `files`     | Selects the revision's files the options name, in its order.                                             |
-| `documents` | Reads each document in turn, with its scenarios, their extractions, comparisons and reviews.             |
-| `entities`  | Draws each document's `scenarios` entity, then its `scenario` entities, each linked to it by `contains`. |
+| Stage                          | What it does                                                                                             |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `renderer-scenarios/options`   | Reads `inputs.include` and `inputs.exclude`.                                                             |
+| `renderer-scenarios/files`     | Selects the revision's files the options name, in its order.                                             |
+| `renderer-scenarios/documents` | Reads each document in turn, with its scenarios, their extractions, comparisons and reviews.             |
+| `renderer-scenarios/entities`  | Draws each document's `scenarios` entity, then its `scenario` entities, each linked to it by `contains`. |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

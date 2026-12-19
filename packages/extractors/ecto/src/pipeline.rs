@@ -6,13 +6,13 @@ use crate::Database;
 use projections_extractor_sdk::pipeline;
 
 /// Reads the sources that may declare or configure schemas.
-pub const STAGE_FILES: &str = "files";
+pub const STAGE_FILES: &str = "ecto-schema/files";
 /// Reads the schema modules the sources declare, their blocks with the schema DSL ([`Database::dsl`]).
-pub const STAGE_SCHEMAS: &str = "schemas";
+pub const STAGE_SCHEMAS: &str = "ecto-schema/schemas";
 /// Applies the migrations, in order, for their indexes and check constraints.
-pub const STAGE_MIGRATIONS: &str = "migrations";
+pub const STAGE_MIGRATIONS: &str = "ecto-schema/migrations";
 /// Draws each table, its columns, keys and indexes, and the foreign keys between them, as entities.
-pub const STAGE_ENTITIES: &str = "entities";
+pub const STAGE_ENTITIES: &str = "ecto-schema/entities";
 
 /// The family of [`Database`]s, whatever context they borrow.
 pub enum Databases {}

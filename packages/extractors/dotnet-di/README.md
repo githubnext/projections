@@ -7,12 +7,13 @@ description: .NET service registrations and their graph (dotnet-di)
 Executed .NET service registrations and the constructor graph they compose.
 Usually it needs only `inputs.project`: the application's host is found the way
 `dotnet ef` finds it (`CreateHostBuilder`, `CreateWebHostBuilder` or minimal
-hosting) and its complete service collection is captured while the host is
-built, without starting it. This runs application startup code (in the
-`Development` environment by default, where hosts can read your user secrets),
-so it requires `--trust`; an explicit factory overrides the convention.
-Dependency injection itself is the application's own version, read by
-reflection. This extractor shares the .NET helper, configuration, application
+hosting, including an isolated-worker Azure Functions app's
+`FunctionsApplication.CreateBuilder`) and its complete service collection is
+captured while the host is built, without starting it. This runs application
+startup code (in the `Development` environment by default, where hosts can read
+your user secrets), so it requires `--trust`; an explicit factory overrides the
+convention. Dependency injection itself is the application's own version, read
+by reflection. This extractor shares the .NET helper, configuration, application
 adapter contract and validation described in
 [.NET support](../dotnet-support/README.md).
 
@@ -24,11 +25,12 @@ factory your `AddAcme…()` extension method registers resolves, is a stage of
 your own composed on top of the built-in. Everything it extracts is the public
 [`dotnet-services`](../dotnet-services/README.md) library: the helper reads the
 service collection's facts (each registration, and each type's interfaces,
-attributes and constructors), and named stages (`registrations`,
-`implementations`, `dependencies`, `limitations`) draw the extraction from them.
-The extension is a custom extractor: a small Rust program that runs the
-library's `main` with the default composition and your stages. It draws every
-item the built-in draws, under the same IDs, plus your own:
+attributes and constructors), and named stages (`dotnet-di/registrations`,
+`dotnet-di/implementations`, `dotnet-di/dependencies`, `dotnet-di/limitations`)
+draw the extraction from them. The extension is a custom extractor: a small Rust
+program that runs the library's `main` with the default composition and your
+stages. It draws every item the built-in draws, under the same IDs, plus your
+own:
 
 ```rust
 use projections_extractor_dotnet_services::{STAGE_DEPENDENCIES, Stage, defaults};

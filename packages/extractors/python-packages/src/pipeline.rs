@@ -6,11 +6,11 @@ use crate::Database;
 use projections_extractor_sdk::pipeline;
 
 /// Reads the projects: the root's `pyproject.toml` and a uv workspace's members, and chooses the manager.
-pub const STAGE_PROJECTS: &str = "projects";
+pub const STAGE_PROJECTS: &str = "python-dependencies/projects";
 /// Reads the manager's lockfile, or the requirements files, and applies what it records the projects declaring.
-pub const STAGE_LOCKFILE: &str = "lockfile";
+pub const STAGE_LOCKFILE: &str = "python-dependencies/lockfile";
 /// Draws the projects, the packages and what depends on what.
-pub const STAGE_GRAPH: &str = "graph";
+pub const STAGE_GRAPH: &str = "python-dependencies/graph";
 
 /// The family of [`Database`]s, whatever context they borrow.
 pub enum Databases {}

@@ -92,7 +92,7 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let cx = testing::trusted(root.path(), json!({"id": "routes", "extractor": "rails-routes", "inputs": {}}));
     let error = extract(&cx, defaults().after("routes", [helpers()])).unwrap_err().to_string();
     assert!(
-        error.contains("a stage after `routes`") && error.contains("files, evaluate, entities"),
+        error.contains("a stage after `routes`") && error.contains("rails-routes/files, rails-routes/evaluate, rails-routes/entities"),
         "{error}"
     );
 }
@@ -104,7 +104,10 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = extract(
         &cx,
         defaults()
-            .before("files", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "rails-routes/files",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("routes", [helpers()]),
     )
     .unwrap_err()

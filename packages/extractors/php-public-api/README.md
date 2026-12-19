@@ -26,12 +26,13 @@ parser written in Rust read them without PHP. The user guide is
 ## Parts
 
 `src/lib.rs` is the descriptor and the default composition of the
-[`php-api`](../php-api/README.md) library's stages (`manifest`, `parse`,
-`declarations`), which reads `composer.json` and the sources it autoloads, reads
-each one's declarations without running PHP, and writes the public ones. The
-library's README describes each part: `composer.json`'s autoload and whether the
-package is a library, which `projections explore` calls through the catalog's
-`candidacy`; the lexer; the parser; and what is public.
+[`php-api`](../php-api/README.md) library's stages (`php-public-api/manifest`,
+`php-public-api/parse`, `php-public-api/declarations`), which reads
+`composer.json` and the sources it autoloads, reads each one's declarations
+without running PHP, and writes the public ones. The library's README describes
+each part: `composer.json`'s autoload and whether the package is a library,
+which `projections explore` calls through the catalog's `candidacy`; the lexer;
+the parser; and what is public.
 
 ## Extending
 

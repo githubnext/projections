@@ -67,12 +67,12 @@ context (`cx`), the `options`, the `apps`, the `operations`, the ordered
 content, `external` models, `notes` and more `metadata`. `defaults()` is, in
 order:
 
-| Stage        | What it does                                                                                          |
-| ------------ | ----------------------------------------------------------------------------------------------------- |
-| `files`      | Reads the options, and finds the apps `inputs.apps` and `inputs.exclude` choose and their migrations. |
-| `migrations` | Parses the migrations and orders them by their dependencies; two apps with one label fail.            |
-| `state`      | Replays their operations, in order, with `Database::operations`.                                      |
-| `entities`   | Draws each table, its columns, keys, indexes and constraints, and the keys between them.              |
+| Stage                          | What it does                                                                                          |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `django-migrations/files`      | Reads the options, and finds the apps `inputs.apps` and `inputs.exclude` choose and their migrations. |
+| `django-migrations/migrations` | Parses the migrations and orders them by their dependencies; two apps with one label fail.            |
+| `django-migrations/state`      | Replays their operations, in order, with `Database::operations`.                                      |
+| `django-migrations/entities`   | Draws each table, its columns, keys, indexes and constraints, and the keys between them.              |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

@@ -97,7 +97,7 @@ fn a_teams_convention_composes_on_the_built_in() {
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let error = collect(defaults().before("steps", [deploys()])).unwrap_err();
     assert!(
-        format!("{error:#}").contains("a stage before `steps`, which it doesn't have; its stages are workflow, jobs, graph"),
+        format!("{error:#}").contains("a stage before `steps`, which it doesn't have; its stages are github-actions-jobs/workflow, github-actions-jobs/jobs, github-actions-jobs/graph"),
         "{error:#}"
     );
 }
@@ -106,7 +106,10 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
         defaults()
-            .before("workflow", [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))])
+            .before(
+                "github-actions-jobs/workflow",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .before("steps", [deploys()]),
     )
     .unwrap_err();

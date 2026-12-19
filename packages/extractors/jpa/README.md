@@ -72,11 +72,11 @@ A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the `naming`, the parsed `sources`, the mapped `schema`, and the
 `entities`, `relationships` and more `metadata`. `defaults()` is, in order:
 
-| Stage      | What it does                                                                                   |
-| ---------- | ---------------------------------------------------------------------------------------------- |
-| `files`    | Selects the naming `inputs.naming` names, and reads and parses the selected sources.           |
-| `schema`   | Maps the sources' annotations to tables, columns, keys and enums, with the naming's names.     |
-| `entities` | Draws each table, its columns, keys and indexes, the foreign keys between them, and the enums. |
+| Stage                 | What it does                                                                                   |
+| --------------------- | ---------------------------------------------------------------------------------------------- |
+| `jpa-schema/files`    | Selects the naming `inputs.naming` names, and reads and parses the selected sources.           |
+| `jpa-schema/schema`   | Maps the sources' annotations to tables, columns, keys and enums, with the naming's names.     |
+| `jpa-schema/entities` | Draws each table, its columns, keys and indexes, the foreign keys between them, and the enums. |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

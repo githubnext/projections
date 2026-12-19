@@ -129,7 +129,8 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("a stage before `fields`") && error.contains("schema, types, directives"),
+        error.contains("a stage before `fields`")
+            && error.contains("graphql-schema/schema, graphql-schema/types, graphql-schema/directives"),
         "{error}"
     );
 }

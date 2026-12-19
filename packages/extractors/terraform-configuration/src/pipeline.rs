@@ -6,11 +6,11 @@ use crate::Database;
 use projections_extractor_sdk::pipeline;
 
 /// Selects the `.tf` files to read.
-pub const STAGE_FILES: &str = "files";
+pub const STAGE_FILES: &str = "terraform-modules/files";
 /// Reads the files into modules and their declarations, with the values of names that hold a secret replaced.
-pub const STAGE_CONFIGURATION: &str = "configuration";
+pub const STAGE_CONFIGURATION: &str = "terraform-modules/configuration";
 /// Draws each module and declaration, and the references between them.
-pub const STAGE_GRAPH: &str = "graph";
+pub const STAGE_GRAPH: &str = "terraform-modules/graph";
 
 /// The family of [`Database`]s, whatever context they borrow.
 pub enum Databases {}

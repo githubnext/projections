@@ -6,11 +6,11 @@ use crate::Dependencies;
 use projections_extractor_sdk::pipeline;
 
 /// Reads the root manifest, finds the package manager and the lockfile it reads, and reads the workspace's packages.
-pub const STAGE_WORKSPACE: &str = "workspace";
+pub const STAGE_WORKSPACE: &str = "workspace-dependencies/workspace";
 /// Parses the lockfile.
-pub const STAGE_LOCKFILE: &str = "lockfile";
+pub const STAGE_LOCKFILE: &str = "workspace-dependencies/lockfile";
 /// Draws the packages, what each declares and what the lockfile installs.
-pub const STAGE_GRAPH: &str = "graph";
+pub const STAGE_GRAPH: &str = "workspace-dependencies/graph";
 
 /// The family of [`Dependencies`] states, whatever context they borrow.
 pub enum DependenciesFamily {}

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Decisions: the repository's decision records (.decisions/, see its README.md), the records they supersede and link
-// to, and the paths they govern, as one graph/v0 extraction (rows.mjs). Everything is read from the revision's files,
-// never by running anything. rules.yaml holds the rules this extraction is judged by, and comparator.yaml says what a
-// change to it means.
+// to, and the paths they govern, as one graph/v0 extraction that a pipeline of named stages draws (rows.mjs).
+// Everything is read from the revision's files, never by running anything. rules.yaml holds the rules this extraction
+// is judged by, and comparator.yaml says what a change to it means.
 import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import path from 'node:path'
@@ -21,4 +21,4 @@ const isRecord = file =>
 const contentOf = file => readFileSync(path.join(repo, file))
 const records = files.filter(isRecord).map(file => readRecord(file, contentOf(file).toString('utf8'), parseYaml))
 
-result({schema: SCHEMA, ...extraction({records, files, contentOf})})
+result({schema: SCHEMA, ...(await extraction({records, files, contentOf}))})

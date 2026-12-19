@@ -3,17 +3,17 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {parse as parseYaml} from 'yaml'
 import {alternative, readRecord} from './record.mjs'
-import {extraction, globPattern} from './rows.mjs'
+import {STAGE_LINKS, decisionsPipeline, extraction, globPattern} from './rows.mjs'
 
 /** A record's text: front matter from `fields`, then `body`. */
 const recordText = (fields, body) => `---\n${fields}\n---\n\n${body}`
 const sections = '## Decision\n\nKeep it.\n\n## Why\n\nBecause.\n\n## Implications\n\n- None.\n'
 
 /** The extraction of a revision of files in memory, as extract.mjs reads a checkout. */
-function extract(files) {
+function extract(files, pipeline = decisionsPipeline) {
   const names = Object.keys(files).toSorted()
   const records = names.filter(file => /^\.decisions\/\d.*\.md$/u.test(file)).map(file => readRecord(file, files[file], parseYaml))
-  return extraction({records, files: names, contentOf: file => Buffer.from(files[file])})
+  return extraction({records, files: names, contentOf: file => Buffer.from(files[file]), pipeline})
 }
 
 const byId = (items, id) => items.find(item => item.id === id)
@@ -81,8 +81,8 @@ const revision = {
   'src/b.ts': 'b',
 }
 
-test('records are keyed by the IDs they declare, a second claim on one by its file name', () => {
-  const {entities} = extract(revision)
+test('records are keyed by the IDs they declare, a second claim on one by its file name', async () => {
+  const {entities} = await extract(revision)
   assert.deepEqual(
     entities.map(entity => [entity.id, entity.kind, entity.label]),
     [
@@ -101,8 +101,8 @@ test('records are keyed by the IDs they declare, a second claim on one by its fi
   ])
 })
 
-test('relationships join only records and paths that exist; the facts keep every name a record writes', () => {
-  const {entities, relationships} = extract(revision)
+test('relationships join only records and paths that exist; the facts keep every name a record writes', async () => {
+  const {entities, relationships} = await extract(revision)
   assert.deepEqual(relationships.map(relationship => relationship.id).toSorted(), [
     'governs:0001->path:src/**',
     'governs:0002->path:gone/**',
@@ -117,13 +117,26 @@ test('relationships join only records and paths that exist; the facts keep every
   )
 })
 
-test("a governed path counts the files it matches, and its digest changes with their content, not with others'", () => {
-  const paths = files => extract(files).entities.filter(entity => entity.kind === 'path')
-  const before = paths(revision)
+test("a governed path counts the files it matches, and its digest changes with their content, not with others'", async () => {
+  const paths = async files => (await extract(files)).entities.filter(entity => entity.kind === 'path')
+  const before = await paths(revision)
   assert.deepEqual(byId(before, 'path:gone/**').data, {glob: 'gone/**', files: 0})
   assert.equal(byId(before, 'path:src/**').data.files, 2)
-  const edited = paths({...revision, 'src/b.ts': 'b, edited'})
+  const edited = await paths({...revision, 'src/b.ts': 'b, edited'})
   assert.notEqual(byId(edited, 'path:src/**').data.contents, byId(before, 'path:src/**').data.contents)
-  const elsewhere = paths({...revision, 'other.ts': 'o'})
+  const elsewhere = await paths({...revision, 'other.ts': 'o'})
   assert.equal(byId(elsewhere, 'path:src/**').data.contents, byId(before, 'path:src/**').data.contents)
+})
+
+test("a team's pipeline drops or adds a stage by its name", async () => {
+  const {relationships} = await extract(revision, decisionsPipeline.without(STAGE_LINKS))
+  assert.ok(!relationships.some(relationship => relationship.kind === 'links-to'))
+  const owners = {
+    name: 'owners',
+    run({analysis: {records, ids}, graph}) {
+      for (const record of records) graph.entity({id: `owner:${ids.get(record.file)}`, kind: 'owner', label: record.name})
+    },
+  }
+  const {entities} = await extract(revision, decisionsPipeline.after(STAGE_LINKS, owners))
+  assert.ok(entities.some(entity => entity.id === 'owner:0002-twin'))
 })

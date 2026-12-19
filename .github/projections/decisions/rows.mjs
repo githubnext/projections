@@ -1,18 +1,36 @@
-// The decisions extraction from the records' facts (record.mjs): an entity per record, of the kind it declares, an
-// entity per path a record governs, and the relationships between them:
+// The decisions extraction from the records' facts (record.mjs), as a pipeline of named stages over one context
+// (`@githubnext/projections-sdk/extractor`), so a team can insert, replace or drop a stage of its own:
 //
-//   <ID>          a record, by the ID it declares; a record whose ID another record already took, or that declares
-//                 none, by its file's name instead (`0027-no-merge-queue`), so the rules can see both
-//   path:<glob>   a path a record governs, with how many of the revision's files it matches and a digest of them
-//
-//   supersedes    a record → each existing record its `supersedes` names
-//   links-to      a record → each existing record its `links` or its body link to
-//   governs       a record → each path its `paths` names
+//   records       an entity per record, of the kind it declares, by the ID it declares; a record whose ID another
+//                 record already took, or that declares none, by its file's name instead (`0027-no-merge-queue`), so
+//                 the rules can see both
+//   paths         an entity per path a record governs (`path:<glob>`), with how many of the revision's files it
+//                 matches and a digest of them
+//   supersession  `supersedes`: a record → each existing record its `supersedes` names
+//   links         `links-to`: a record → each existing record its `links` or its body link to
+//   governance    `governs`: a record → each path its `paths` names
 //
 // The facts stay as the records write them, `superseded_by` and references to records that don't exist included:
 // rules.yaml judges them, and the comparator (comparator.yaml) says what a change to them means.
 import {createHash} from 'node:crypto'
-import {CONTENTS_DIGITS, GOVERNS, LINKS_TO, PATH_ID_PREFIX, PATH_KIND, RECORD_KINDS, SUPERSEDES, UNKNOWN_RECORD_KIND} from './constants.mjs'
+import {Context, Pipeline} from '@githubnext/projections-sdk/extractor'
+import {
+  CONTENTS_DIGITS,
+  GOVERNS,
+  LINKS_TO,
+  PATH_ID_PREFIX,
+  PATH_KIND,
+  RECORD_KINDS,
+  STAGE_GOVERNANCE,
+  STAGE_LINKS,
+  STAGE_PATHS,
+  STAGE_RECORDS,
+  STAGE_SUPERSESSION,
+  SUPERSEDES,
+  UNKNOWN_RECORD_KIND,
+} from './constants.mjs'
+
+export {STAGE_GOVERNANCE, STAGE_LINKS, STAGE_PATHS, STAGE_RECORDS, STAGE_SUPERSESSION} from './constants.mjs'
 
 /** A glob as the records' `paths` write them: `*` within a path segment, `**` across them, `?` one character. */
 export function globPattern(glob) {
@@ -93,25 +111,67 @@ function pathEntities(records, files, contentOf) {
   })
 }
 
-/** The relationships a record declares, to records and paths that exist. */
-function recordRelationships(record, from, idOf, entityOfFile) {
-  const supersedes = record.supersedes.filter(id => idOf.has(id)).map(id => relationship(SUPERSEDES, from, id, record.file))
-  const links = record.references
-    .filter(reference => entityOfFile.has(reference.file))
-    .map(reference => relationship(LINKS_TO, from, entityOfFile.get(reference.file), record.file))
-  const governs = [...new Set(record.paths)].map(glob => relationship(GOVERNS, from, `${PATH_ID_PREFIX}${glob}`, record.file))
-  return [...supersedes, ...links, ...governs]
+/** A stage that adds each relationship `relationships(record, context)` gives for every record. */
+function relationshipStage(name, relationships) {
+  return {
+    name,
+    run(context) {
+      for (const record of context.analysis.records) {
+        for (const item of relationships(record, context)) context.graph.connect(item)
+      }
+    },
+  }
 }
 
+/** Each record, as the entity of its kind. */
+export const recordsStage = {
+  name: STAGE_RECORDS,
+  run({analysis: {records, ids}, graph}) {
+    for (const record of records) graph.entity(recordEntity(record, ids.get(record.file)))
+  },
+}
+
+/** Each path a record governs. */
+export const pathsStage = {
+  name: STAGE_PATHS,
+  run({analysis: {records, files, contentOf}, graph}) {
+    for (const entity of pathEntities(records, files, contentOf)) graph.entity(entity)
+  },
+}
+
+/** A record → each record its `supersedes` names that exists. */
+export const supersessionStage = relationshipStage(STAGE_SUPERSESSION, (record, {analysis: {ids, recordIds}}) =>
+  record.supersedes.filter(id => recordIds.has(id)).map(id => relationship(SUPERSEDES, ids.get(record.file), id, record.file)),
+)
+
+/** A record → each record it links to that exists. */
+export const linksStage = relationshipStage(STAGE_LINKS, (record, {analysis: {ids}}) =>
+  record.references
+    .filter(reference => ids.has(reference.file))
+    .map(reference => relationship(LINKS_TO, ids.get(record.file), ids.get(reference.file), record.file)),
+)
+
+/** A record → each path it governs. */
+export const governanceStage = relationshipStage(STAGE_GOVERNANCE, (record, {analysis: {ids}}) =>
+  [...new Set(record.paths)].map(glob => relationship(GOVERNS, ids.get(record.file), `${PATH_ID_PREFIX}${glob}`, record.file)),
+)
+
+/** The default pipeline: records and paths first, then the relationships between them. */
+export const decisionsPipeline = new Pipeline([recordsStage, pathsStage, supersessionStage, linksStage, governanceStage])
+
 /**
- * The extraction's entities and relationships from the `records` (record.mjs, in file name order) and the revision's
- * `files`, reading a governed file's content with `contentOf`.
+ * The context the stages share, from the `records` (record.mjs, in file name order) and the revision's `files`,
+ * reading a governed file's content with `contentOf`: its analysis holds them, each record's entity ID by its file
+ * (`ids`) and the set of those IDs (`recordIds`).
  */
-export function extraction({records, files, contentOf}) {
+export function decisionsContext({records, files, contentOf}) {
   const ids = entityIds(records)
-  const idOf = new Set(ids.values())
-  const entities = [...records.map(record => recordEntity(record, ids.get(record.file))), ...pathEntities(records, files, contentOf)]
-  const relationships = records.flatMap(record => recordRelationships(record, ids.get(record.file), idOf, ids))
-  const unique = new Map(relationships.map(item => [item.id, item]))
-  return {entities, relationships: [...unique.values()]}
+  return new Context({records, files, contentOf, ids, recordIds: new Set(ids.values())}, [])
+}
+
+/** The extraction's entities and relationships, as `pipeline` (the default one, unless given) draws them. */
+export async function extraction({records, files, contentOf, pipeline = decisionsPipeline}) {
+  const context = decisionsContext({records, files, contentOf})
+  await pipeline.run(context)
+  return {entities: context.graph.entities(), relationships: context.graph.relationships()}
 }

@@ -293,6 +293,18 @@ class FailureTest(unittest.TestCase):
         timed_out = subprocess.TimeoutExpired("curl -H 'Authorization: Bearer s3cr3t' https://example.test", 5)
         self.assertEqual(projections._report._failure_summary(timed_out), "curl timed out")
 
+    def test_a_message_raised_while_handling_a_failed_subprocess_does_not_repeat_it(self):
+        # Raised in its `except` without `from`, the wrapper holds the subprocess only as its context.
+        try:
+            try:
+                raise subprocess.CalledProcessError(1, ["git", "fetch", "--token=s3cr3t"])
+            except subprocess.CalledProcessError as failed:
+                raise RuntimeError(f"Cannot fetch: {failed}")  # noqa: B904 - the case is a wrapper without `from`
+        except RuntimeError as error:
+            summary = projections._report._failure_summary(error)
+        self.assertNotIn("s3cr3t", summary)
+        self.assertEqual(summary, "The extractor failed")
+
     def test_a_failed_shell_command_is_named_by_its_program_not_the_variables_it_sets(self):
         summary = projections._report._failure_summary
         self.assertEqual(

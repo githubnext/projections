@@ -3,6 +3,7 @@
 runner gives it. A protocol case runs as an extractor does, in a process of its own with the request on stdin, so
 `result()` and `fail()` write and exit as they do for the runner. Not part of the module the runner ships."""
 
+import builtins
 import io
 import json
 import os
@@ -82,6 +83,8 @@ def _tokens(case):
 
 
 def _failures(case):
+    if any("stage" in wrap for wrap in case.get("wrap", [])):
+        return {"error": "the Python SDK has no pipeline"}
     run = subprocess.run(
         [sys.executable, __file__, "--failure"],
         input=json.dumps(case["stdin"]).encode("utf-8"),
@@ -92,6 +95,50 @@ def _failures(case):
     return {"value": {"exit": run.returncode, "report": json.loads(run.stdout.decode("utf-8"))}}
 
 
+class _Group(Exception):
+    """Python before 3.11's stand-in for `ExceptionGroup`, as the `exceptiongroup` backport is one: its `exceptions`."""
+
+    def __init__(self, message, exceptions):
+        super().__init__(message)
+        self.exceptions = tuple(exceptions)
+
+    def __str__(self):
+        return f"{self.args[0]} ({len(self.exceptions)} sub-exceptions)"
+
+
+def _tool_error(tool):
+    """The error a failures case's tool ends with, as Python runs a program: `CalledProcessError`."""
+    try:
+        if "command" in tool:
+            subprocess.run(tool["command"], capture_output=True, check=True)
+        elif tool.get("list"):
+            subprocess.run([tool["shell"]], shell=True, capture_output=True, check=True)
+        else:
+            subprocess.run(tool["shell"], shell=True, capture_output=True, check=True)
+    except subprocess.CalledProcessError as error:
+        return error
+    raise AssertionError(f"the tool {tool!r} succeeded")
+
+
+def _wrapped(case):
+    """A failures case's tools' error, through each of its `wrap` in turn, each raised as Python chains them."""
+    errors = [_tool_error(tool) for tool in case["tools"]]
+    error = errors[0]
+    for wrap in case.get("wrap", []):
+        if "aggregate" in wrap:
+            group = getattr(builtins, "ExceptionGroup", _Group)
+            error = group("Several tools failed", [Exception() for _ in range(wrap["aggregate"]["padding"])] + errors)
+            continue
+        if "stage" in wrap:
+            raise AssertionError("the Python SDK has no pipeline")
+        words = wrap.get("cause") or wrap.get("repeat") or wrap.get("embed")
+        message = {"cause": words, "repeat": f"{words}: {error}", "embed": f"{words} ({error})"}[next(iter(wrap))]
+        raised = RuntimeError(message)
+        raised.__cause__ = error
+        error = raised
+    return error
+
+
 def _failing(case):
     import projections
 
@@ -100,6 +147,8 @@ def _failing(case):
         projections.warn(warning)
     if "fail" in case:
         projections.fail(*case["fail"])
+    if "tools" in case:
+        raise _wrapped(case)
     # Each message caused by the next, as Python chains exceptions.
     error = None
     for message in reversed(case["raise"]):

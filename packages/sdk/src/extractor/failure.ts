@@ -1,11 +1,9 @@
 // A failure's summary (docs/contracts/extractors.md#failures-and-warnings): what an error the extractor didn't catch
 // says, its causes' messages joined as the other SDKs join them, which report.ts writes as the failure report.
-import {isNativeError} from 'node:util/types'
-import {COMMAND_FAILED, MAX_FAILURE_CAUSES, MAX_SUMMARY_CHARS, WHITE_SPACE} from './constants.ts'
+import {toolFailure, toolLines} from './child-process.ts'
+import {MAX_FAILURE_CAUSES, MAX_SUMMARY_CHARS, WHITE_SPACE} from './constants.ts'
+import {errorMessage, isError} from './errors.ts'
 import {say} from './messages.ts'
-
-/** Whether `thrown` is an error, made in this realm or another, such as a `node:vm` context's. */
-export const isError = (thrown: unknown): thrown is Error => isNativeError(thrown) || thrown instanceof Error
 
 /**
  * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
@@ -19,16 +17,6 @@ function bounded(text: string): string {
   let end = MAX_SUMMARY_CHARS
   while (end > 0 && !WHITE_SPACE.test(characters[end] ?? ' ')) end--
   return `${characters.slice(0, end).join('').trimEnd()}…`
-}
-
-/** An error's message, when it's a string: one built by hand can hold anything, or a getter that throws. */
-function errorMessage(error: Error): string {
-  try {
-    const message: unknown = error.message
-    return typeof message === 'string' ? message : ''
-  } catch {
-    return ''
-  }
 }
 
 /** An error's cause, or none when it can't be read: the chain ends there. */
@@ -61,52 +49,24 @@ function messageOf(thrown: unknown): string {
   }
 }
 
-/**
- * What a child process that failed (`execFileSync`, `execSync`, `spawnSync`'s or `execFile`'s error) says: its program
- * and how it ended, as the Rust SDK's `Failure` says, never its command line or what it wrote. Those can hold a token,
- * and the summary is shared beyond the run's log, which keeps the whole error. Undefined for any other value.
- */
-function toolFailure(thrown: unknown): string | undefined {
-  try {
-    if (!isError(thrown)) return undefined
-    const failed = thrown as Error & {
-      output?: unknown
-      pid?: unknown
-      cmd?: unknown
-      spawnargs?: unknown
-      path?: unknown
-      status?: unknown
-      code?: unknown
-      signal?: unknown
-    }
-    // A synchronous call's error has the process's output and ID; an asynchronous one's has its command line.
-    const synchronous = Array.isArray(failed.output) && 'pid' in failed && 'status' in failed
-    if (!synchronous && typeof failed.cmd !== 'string' && !Array.isArray(failed.spawnargs)) return undefined
-    const message = errorMessage(failed)
-    const program = [
-      failed.path,
-      Array.isArray(failed.spawnargs) ? failed.spawnargs[0] : undefined,
-      typeof failed.cmd === 'string' ? failed.cmd : undefined,
-      message.startsWith(COMMAND_FAILED) ? message.slice(COMMAND_FAILED.length) : undefined,
-    ]
-      .map(command => (typeof command === 'string' ? command.trim().split(/\s/u)[0] : undefined))
-      .find((name): name is string => name !== undefined && name.length > 0)
-    const named = program ?? 'A command'
-    const status = typeof failed.status === 'number' ? failed.status : failed.code
-    if (typeof status === 'number') return `${named} exited with exit code ${status}`
-    if (typeof failed.signal === 'string') return `${named} was stopped by ${failed.signal}`
-    return `${named} failed`
-  } catch {
-    return undefined
-  }
+/** `message` without its cause's message when it repeats it, alone or after `: `: the chain says it next. */
+function ownWords(message: string, cause: unknown): string {
+  const said = cause === undefined || cause === null ? '' : messageOf(cause).trim()
+  if (!said) return message
+  if (message === said) return ''
+  return message.endsWith(`: ${said}`) ? message.slice(0, -`: ${said}`.length).trimEnd() : message
 }
 
 /**
  * A failure's summary: the error's message, then each of its causes' (`cause`), outermost first and joined with `: `,
  * as the Rust SDK joins an error's chain, cut as `bounded` cuts it; the shared words when they say nothing. A child
- * process's failure says only its program and how it ended (`toolFailure`), and ends the chain there.
+ * process's failure says only its program and how it ended (`toolFailure`), and ends the chain there. So no message
+ * that could repeat what it was given or wrote is kept: an error that repeats its cause's message after `: ` says only
+ * its own words, and one that holds a line of what a failed child process it holds was given or wrote is left out, as
+ * is every message when the failed child processes can't all be found.
  */
 export function failureSummary(error: unknown): string {
+  const {lines, complete} = toolLines(error)
   const parts: string[] = []
   let at: unknown = error
   for (let depth = 0; at !== undefined && at !== null && depth < MAX_FAILURE_CAUSES; depth++) {
@@ -115,9 +75,11 @@ export function failureSummary(error: unknown): string {
       if (!parts.includes(tool)) parts.push(tool)
       break
     }
-    const message = messageOf(at).trim()
-    if (message && !parts.includes(message)) parts.push(message)
-    at = causeOf(at)
+    const cause = causeOf(at)
+    const message = ownWords(messageOf(at).trim(), cause)
+    const safe = complete && ![...lines].some(line => message.includes(line))
+    if (safe && message && !parts.includes(message)) parts.push(message)
+    at = cause
   }
   return parts.length ? bounded(parts.join(': ')) : say('extractorFailed')
 }

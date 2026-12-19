@@ -337,6 +337,20 @@ one names a file. The Rust SDK's `main` writes a failure report for every error,
 not only `fail`'s: one that isn't is reported by its own messages, where a tool
 that failed says only that it failed.
 
+**What every SDK guarantees.** When an SDK writes the failure report for an
+error you didn't report yourself, its summary is built from the error's
+messages, so the SDK keeps out of it everything a tool was given or wrote: its
+arguments, the variables a command line sets, the command line itself, and its
+output. A failed tool or child process is said only by its program and how it
+ended (`git exited with exit code 128`). No message that could repeat what a
+failed tool was given or wrote is kept: a wrapper that quotes the tool's error,
+or an error that holds several. When an SDK can't tell, it leaves the message
+out or says it in general words (`A command exited with exit code 1`), never the
+text. How each SDK meets this is its own; the `failures` family's tool cases
+hold every SDK to the same rule. Each runs a program that is given and writes a
+secret, raises its error as the SDK's language raises a failed program's, plain,
+wrapped or held with others, and requires a failure report holding none of it.
+
 A warning is something about the revision that doesn't fail the extraction, such
 as errors in files outside what it reads. It is a diagnostic like `first`,
 written beside the extraction as one of its `warnings` (at most 20). The runner

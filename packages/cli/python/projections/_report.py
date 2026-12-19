@@ -5,14 +5,13 @@ same shapes."""
 
 import json
 import os
-import re
-import shlex
-import subprocess
 import sys
 import threading
 from collections.abc import Mapping
 
 from ._contract import MAX_WARNINGS, PROTOCOL_VERSION
+from ._errors import _message_of
+from ._failed_tools import _tool_failure, _tool_lines
 from ._messages import _described, _quoted, _say
 
 _warnings = []
@@ -102,11 +101,6 @@ def fail(summary, first=None):
 _MAX_CAUSES = 16
 # The most characters a summary of an uncaught exception keeps, as the Rust SDK's: a reason is one line someone reads.
 _MAX_SUMMARY_CHARS = 1000
-# A shell command's leading `NAME=value`, which sets the program's environment, perhaps with a token: never its name.
-_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
-# A shell command's word that can only be a program's name or path. Any other (`(TOKEN=…`, `{`, `$(…)`) is shell syntax
-# whose words can hold a token, so the command isn't named.
-_PROGRAM = re.compile(r"[\w./\\:+-]+")
 # Unicode's White_Space characters, where a summary may be cut: what ends a URL in running text for the runner's
 # credential redaction (Rust's `char::is_whitespace`). `str.isspace` also takes the information separators U+001C to
 # U+001F, which can be inside a URL's password.
@@ -119,56 +113,24 @@ _WHITE_SPACE = frozenset(
 _extracted = []
 
 
-def _message_of(error):
-    """What an exception says, or nothing when its `__str__` itself fails: the report is still written. A lone surrogate
-    (a POSIX file name's undecodable byte) is escape text, since the report must encode as UTF-8."""
-    try:
-        return str(error).encode("utf-8", "backslashreplace").decode("utf-8").strip()
-    except Exception:  # noqa: BLE001 - any failure to say it leaves the shared words
+def _own_words(message, cause):
+    """`message` without its cause's message when it repeats it, alone or after `: `: the chain says it next."""
+    said = "" if cause is None else _message_of(cause)
+    if not said:
+        return message
+    if message == said:
         return ""
-
-
-def _program_of(command):
-    """The program a subprocess's command runs, or `None` when that can't be told safely: only a plain name or path
-    (`_PROGRAM`) names it, since shell syntax around it can hold a token. An argument list's program is its first
-    element, which with `shell=True` is itself a command line. A command line's is its first word past any `NAME=value`
-    it sets first."""
-    if isinstance(command, os.PathLike):
-        program = os.fsdecode(command)
-    elif isinstance(command, (str, bytes)):
-        words = [word for word in shlex.split(os.fsdecode(command)) if not _ASSIGNMENT.match(word)]
-        program = words[0] if words else None
-    else:
-        first = next(iter(command or []), None)
-        program = os.fsdecode(first) if isinstance(first, (str, bytes, os.PathLike)) else None
-    return program if program is not None and _PROGRAM.fullmatch(program) else None
-
-
-def _tool_failure(error):
-    """What a subprocess that failed (`CalledProcessError`, `TimeoutExpired`) says: its program and how it ended, as the
-    Rust SDK's `Failure` says, never its command line or what it wrote. Those can hold a token, and the summary is shared
-    beyond the run's log, which keeps the whole error. `None` for any other exception."""
-    if not isinstance(error, subprocess.SubprocessError):
-        return None
-    try:
-        program = _program_of(getattr(error, "cmd", None))
-    except Exception:  # noqa: BLE001 - a command that can't be read is named as any command
-        program = None
-    program = program or "A command"
-    if isinstance(error, subprocess.TimeoutExpired):
-        return f"{program} timed out"
-    code = getattr(error, "returncode", None)
-    if isinstance(code, int) and code < 0:
-        return f"{program} was stopped by signal {-code}"
-    if isinstance(code, int):
-        return f"{program} exited with exit code {code}"
-    return f"{program} failed"
+    return message[: -len(f": {said}")].rstrip() if message.endswith(f": {said}") else message
 
 
 def _failure_summary(error):
     """A failure's summary: the exception's message, then each of its causes' (`raise … from …`), outermost first and
     joined with `: `, as the Rust SDK joins an error's chain, cut as `_bounded` cuts it; the shared words when they say
-    nothing. A failed subprocess says only its program and how it ended (`_tool_failure`), and ends the chain there."""
+    nothing. A failed subprocess says only its program and how it ended (`_tool_failure`), and ends the chain there. So
+    no message that could repeat what it was given or wrote is kept: one that repeats its cause's after `: ` says only
+    its own words, and one holding a line of what a failed subprocess it holds was given or wrote is left out, as is
+    every message when the failed subprocesses can't all be found."""
+    lines, complete = _tool_lines(error)
     parts = []
     at = error
     for _ in range(_MAX_CAUSES):
@@ -179,13 +141,15 @@ def _failure_summary(error):
             if tool not in parts:
                 parts.append(_message_of(tool))
             break
-        message = _message_of(at)
-        if message and message not in parts:
-            parts.append(message)
         try:
-            at = at.__cause__
+            cause = at.__cause__
         except Exception:  # noqa: BLE001 - a chain that can't be read ends here
-            break
+            cause = None
+        message = _own_words(_message_of(at), cause)
+        safe = complete and not any(line in message for line in lines)
+        if safe and message and message not in parts:
+            parts.append(message)
+        at = cause
     if not parts:
         return _say("extractor_failed")
     return _bounded(": ".join(parts))

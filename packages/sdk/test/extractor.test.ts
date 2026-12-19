@@ -424,6 +424,11 @@ test('a failed child process whose details or holder cannot be read still keeps 
   })
   // Its own words are left out, whatever its errors hold; its readable cause names the process.
   assert.equal(failureSummary(hiding), `${process.execPath} exited with exit code 3`)
+  // A shape that can't be asked about, as a revoked proxy can't, is taken for a failed child process.
+  const revoked = Proxy.revocable([], {})
+  revoked.revoke()
+  const unasked = Object.assign(new Error(`Command failed: git --token=s3cr3t\n${said}`), {output: revoked.proxy, pid: 1, status: 2})
+  assert.equal(failureSummary(unasked), 'git exited with exit code 2')
   // Errors that can't be read could hold one: its own words are left out.
   const unread = new AggregateError([], `Cannot fetch: ${said}`)
   Object.defineProperty(unread, 'errors', {

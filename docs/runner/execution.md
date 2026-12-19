@@ -168,9 +168,10 @@ directory holding the revision being examined (with the project at
 `request.repository.project` inside it). Extractors must therefore read
 repository files through `request.repository.root`. When a toolchain runs on a
 temporary copy, it borrows installed dependencies from your checkout via
-`request.repository.checkout`; there are no hidden fixture inputs or automatic
-dependency repairs, and any installed-language executable argv extractor works
-without an SDK.
+`request.repository.checkout`, and Node resolves its imports from your
+checkout's `node_modules`, linked into the copy; there are no hidden fixture
+inputs or automatic dependency repairs, and any installed-language executable
+argv extractor works without an SDK.
 
 One consequence is worth keeping in mind: **any file read relative to the
 working directory or the extractor's own location comes from the definition

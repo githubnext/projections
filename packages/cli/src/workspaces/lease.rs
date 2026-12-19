@@ -23,8 +23,14 @@ pub struct Lease {
     pub records: crate::environment::Records,
     /// Notes for provenance, such as a fallback.
     pub notes: Vec<String>,
+    /// Where a run records the links it lends the checkout ([`crate::runtime::lending`]), so the next lease removes
+    /// any it left.
+    pub lent: PathBuf,
     _lock: fs::File,
 }
+
+/// The record of the links a run lent a workspace's checkout, in its slot.
+const LENT: &str = "lent.json";
 
 /// Leases a persistent workspace of `strategy` (worktree, clone or sparse),
 /// switched to `commit`. `scope` limits a sparse one.
@@ -39,6 +45,8 @@ pub fn lease(runner: &Runner, commit: &str, strategy: Strategy, scope: Option<&[
     let base = directory(runner)?;
     crate::cache::private_directory(&base)?;
     let (home, lock) = slot(&base, &family(strategy, scope))?;
+    // Links into the working tree's packages that an interrupted run lent the checkout, before anything writes there.
+    crate::runtime::lending::reclaim(&home.join(LENT));
     let checkout = home.join("checkout");
     if !healthy(runner, &checkout) {
         create(runner, &root, &checkout, strategy, scope, commit, &mut notes)?;
@@ -75,6 +83,7 @@ pub fn lease(runner: &Runner, commit: &str, strategy: Strategy, scope: Option<&[
         root: projections_extractor_sdk::canonical(&checkout)?,
         records: crate::environment::Records::new(home.join("records")),
         notes,
+        lent: home.join(LENT),
         _lock: lock,
     })
 }
@@ -277,6 +286,7 @@ pub fn clean(runner: &Runner) -> Result<Vec<String>> {
         if lock.try_lock().is_err() {
             continue;
         }
+        crate::runtime::lending::reclaim(&home.join(LENT));
         let checkout = home.join("checkout");
         if checkout.exists()
             && let Some(path) = checkout.to_str()

@@ -2239,6 +2239,116 @@ fn check_lends_an_extractor_the_packages_installed_beside_it() {
     assert!(ok, "{report}");
 }
 
+/// `items`, its extractor importing a package installed in the working tree
+/// (`node_modules`, which Git ignores) and loading the project's module
+/// `data/label.mjs` from `request.repository.root`, which imports another;
+/// committed, then an item added in a second commit, the working tree clean.
+fn items_importing_installed_packages(execution: Value) -> tempfile::TempDir {
+    let root = items_repository(false, execution);
+    fs::write(root.path().join(".gitignore"), "node_modules/\n").unwrap();
+    for (name, module) in [
+        ("items-kind", "export const kind = 'item'\n"),
+        ("items-label", "export const label = id => `label ${id}`\n"),
+    ] {
+        let package = root.path().join("node_modules").join(name);
+        fs::create_dir_all(&package).unwrap();
+        fs::write(
+            package.join("package.json"),
+            format!(r#"{{"name":"{name}","type":"module","main":"index.js"}}"#),
+        )
+        .unwrap();
+        fs::write(package.join("index.js"), module).unwrap();
+    }
+    fs::write(root.path().join("data/label.mjs"), "export {label} from 'items-label'\n").unwrap();
+    fs::write(
+        root.path().join("tools/extract.mjs"),
+        "import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {kind} from 'items-kind'
+const request = JSON.parse(readFileSync(0, 'utf8'))
+const project = join(request.repository.root, request.repository.project)
+const {label} = await import(pathToFileURL(join(project, 'data/label.mjs')).href)
+const items = JSON.parse(readFileSync(join(project, 'data/items.json'), 'utf8'))
+process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', entities: items.map(id => ({id: `item:${id}`, kind, label: label(id)})), relationships: []}))
+",
+    )
+    .unwrap();
+    commit(root.path());
+    fs::write(root.path().join("data/items.json"), r#"["a","b","c","d"]"#).unwrap();
+    commit(root.path());
+    root
+}
+
+/// A commit that isn't checked out runs in a workspace or copy whose
+/// dependencies are borrowed from the working tree: its extractor's imports,
+/// and those of the project's modules it loads from `repository.root`,
+/// resolve the working tree's installed packages, as they do in place. The
+/// definition comes from the base side, so the head side runs its program from
+/// a copy, which borrows them too. A leased workspace keeps no link to them.
+#[test]
+fn a_borrowed_run_resolves_the_working_trees_installed_packages() {
+    let root = items_importing_installed_packages(Value::Null);
+    for strategy in ["fresh", "worktree"] {
+        let output = run_cli(
+            root.path(),
+            &[
+                "compare",
+                "HEAD~1..HEAD",
+                "-p",
+                "items",
+                "--trust",
+                "--no-cache",
+                "--json",
+                "--workspace",
+                strategy,
+            ],
+        );
+        assert!(output.status.success(), "{strategy}: {output:?}");
+        let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+        let changes = document["comparison"]["changes"].as_array().unwrap();
+        assert_eq!(changes.len(), 1, "{strategy}: {document}");
+        assert_eq!(changes[0]["id"], "item:d", "{strategy}: {document}");
+        // The base side ran in the workspace, the project's module importing its package there.
+        assert_eq!(document["before"]["provenance"]["execution"]["strategy"], strategy, "{document}");
+        assert_eq!(document["before"]["extraction"]["entities"][0]["label"], "label a", "{document}");
+    }
+    let mut pending = vec![root.path().join(".git/test-cache/workspaces")];
+    while let Some(directory) = pending.pop() {
+        for entry in fs::read_dir(&directory).unwrap().flatten() {
+            let kind = entry.file_type().unwrap();
+            assert!(
+                !kind.is_symlink() || entry.file_name() != "node_modules",
+                "{:?} was left",
+                entry.path()
+            );
+            if kind.is_dir() && entry.file_name() != ".git" {
+                pending.push(entry.path());
+            }
+        }
+    }
+    assert!(root.path().join("node_modules/items-label/index.js").is_file());
+}
+
+/// check's Scope step extracts again from a copy holding only the scope, its
+/// dependencies borrowed: a project's module the extractor loads from
+/// `repository.root` imports the working tree's installed packages there, so
+/// the scope is verified rather than blamed for them.
+#[test]
+fn check_verifies_a_scope_whose_modules_import_installed_packages() {
+    let root = items_importing_installed_packages(json!({"scope": ["data"]}));
+    let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
+    let step = report["projections"][0]["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|step| step["id"] == "scope")
+        .cloned()
+        .unwrap_or_else(|| panic!("no scope step: {report}"));
+    assert_eq!(step["status"], "pass", "{report}");
+    assert!(ok, "{report}");
+}
+
 /// A relative command Git ignores, such as a virtual environment's
 /// interpreter, runs in the working tree but not from the definition's
 /// revision: check says it couldn't start rather than blaming what it reads,

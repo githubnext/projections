@@ -275,6 +275,10 @@ impl Runner {
         // The copy's own files, listed before the build outputs join them.
         let files = Some(super::listing::files_list(&copy.files)?);
         super::build_outputs::copy_into(&repository, copy.root(), &build_outputs)?;
+        // Its dependencies are borrowed: the project's modules the extractor loads from the copy import the working
+        // tree's installed packages, as they do in place. Lent once the build outputs are copied, so none is copied
+        // through a link.
+        let lent = super::lending::lend(&repository, copy.root(), &copy.files, None)?;
         let placement = Placement {
             mode: "materialized",
             root: Some(copy.root().to_path_buf()),
@@ -293,6 +297,7 @@ impl Runner {
             install_failed: false,
             borrowed: None,
             unprepared: None,
+            _lent: vec![lent],
             _lease: None,
             _scratch: Vec::new(),
             _held: Vec::new(),

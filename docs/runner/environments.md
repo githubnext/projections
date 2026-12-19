@@ -109,6 +109,16 @@ failure of it names them. A lockfile may pin what an extractor reads unless:
 - it is outside the extraction's `execution.scope`, neither at, above nor inside
   one of its paths.
 
+The copy or workspace a borrowing extraction runs in links your working tree's
+`node_modules` (in each directory that holds its files, and above), so a Node
+extractor's imports, and those of the project's modules it loads from
+`request.repository.root`, resolve your installed packages as they would in
+place, whatever runs it (`node`, `npx tsx`). A copy of the definition's own
+files from another revision, and a copy for `extractor.access: "files"`, get the
+same links. A link never replaces a `node_modules` a commit's own install put
+there, and a workspace keeps none after the run, so nothing installed there
+later writes into yours.
+
 Extractors that read the project's Node packages install a commit's own instead,
 when you pass `--trust` (see
 [Node packages a commit installs itself](#node-packages-a-commit-installs-itself)).

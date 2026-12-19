@@ -9,8 +9,6 @@
 
 use anyhow::Result;
 use serde_json::Value;
-use std::collections::BTreeSet;
-use std::path::Path;
 
 use super::{Runner, document::Origin, placement::Placement, placement::program_paths};
 
@@ -36,7 +34,7 @@ impl Runner {
         let runner = self.uncached();
         let paths = program_paths(&definition);
         let own = self.materialize_paths("working-tree", Some(&paths))?;
-        lend_installed_packages(&self.repository_root()?, own.root(), &own.files)?;
+        let lent = super::lending::lend(&self.repository_root()?, own.root(), &own.files, None)?;
         let own_files = paths.into_iter().filter(|path| own.root().join(path).exists()).collect();
         let upstream = runner.upstream(&working, &definition, &working)?;
         let digest = self.definition_digest(&definition, &working)?;
@@ -63,6 +61,7 @@ impl Runner {
             install_failed: false,
             borrowed: None,
             unprepared: None,
+            _lent: vec![lent],
             _lease: None,
             _scratch: Vec::new(),
             _held: Vec::new(),
@@ -81,35 +80,4 @@ impl Runner {
         })();
         Ok(Some((own_files, probed)))
     }
-}
-
-/// The working tree's installed packages beside the definition's own files: each `node_modules` in a directory that
-/// holds one of `files` (the copy's, repository-relative) or is above it, linked into the copy at `copy`. Node finds an extractor's
-/// imports there, as it does in the working tree, and a workspace for another commit installs its own: what the extractor
-/// reads of the examined revision is still only what `repository.root` gives it.
-fn lend_installed_packages(repository: &Path, copy: &Path, files: &[String]) -> Result<()> {
-    let mut seen = BTreeSet::new();
-    for path in files {
-        let mut directory = Path::new(path).parent();
-        while let Some(at) = directory {
-            let modules = at.join("node_modules");
-            if seen.insert(modules.clone()) && repository.join(&modules).is_dir() && !copy.join(&modules).exists() {
-                std::fs::create_dir_all(copy.join(at))?;
-                // Without a link (Windows without the privilege to make one), the run goes ahead without them.
-                let _ = link_directory(&repository.join(&modules), &copy.join(&modules));
-            }
-            directory = at.parent();
-        }
-    }
-    Ok(())
-}
-
-#[cfg(unix)]
-fn link_directory(target: &Path, link: &Path) -> std::io::Result<()> {
-    std::os::unix::fs::symlink(target, link)
-}
-
-#[cfg(windows)]
-fn link_directory(target: &Path, link: &Path) -> std::io::Result<()> {
-    std::os::windows::fs::symlink_dir(target, link)
 }

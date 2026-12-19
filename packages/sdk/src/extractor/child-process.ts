@@ -1,6 +1,6 @@
 // A failed child process, as a failure's summary says it (failure.ts): how it ended, and nothing it was given or wrote
 // (docs/contracts/extractors.md#failures-and-warnings).
-import {A_COMMAND, MAX_FAILURE_ERRORS} from './constants.ts'
+import {A_COMMAND, MAX_FAILURE_ERRORS, NODE_REFUSED, REFUSED_VALUE_CODES} from './constants.ts'
 import {isError} from './errors.ts'
 
 /** What reading a property gives when its getter throws. */
@@ -39,13 +39,15 @@ function errorLike(value: unknown): boolean | typeof UNREADABLE {
  * run's log, which keeps the whole error. Its program isn't named either: Node's error doesn't say whether a shell ran
  * the command, so its command line can't be told from an argument list, and Projections never parses one
  * (.decisions/0033-no-shell-string-parsing.md). One whose shape can't be read whole is taken for a failed child process.
- * Undefined for any other value.
+ * Node's error refusing a value it was given, before a child process starts or anywhere else, repeats the value, so it
+ * says only its code. Undefined for any other value.
  */
 export function toolFailure(thrown: unknown): string | undefined {
   if (errorLike(thrown) !== true || !isError(thrown)) return undefined
   const [output, pid, status, cmd, spawnargs, code, signal] = ['output', 'pid', 'status', 'cmd', 'spawnargs', 'code', 'signal'].map(key =>
     property(thrown, key),
   )
+  if (typeof code === 'string' && REFUSED_VALUE_CODES.has(code)) return `${NODE_REFUSED} (${code})`
   const [outputs, argv] = [output, spawnargs].map(list)
   const unreadable = [output, pid, status, cmd, spawnargs, outputs, argv].includes(UNREADABLE)
   // A synchronous call's error has the process's output and ID; an asynchronous one's has its command line.
@@ -78,6 +80,18 @@ export function heldTool(error: unknown): {tool: unknown; complete: boolean} {
     // One that can't be asked whether it's an error, as a revoked proxy can't, may be anything.
     const like = errorLike(at)
     if (like === UNREADABLE) return unfinished
+    // A thrown array, or one among the errors or causes, holds errors too: read as far as the bound.
+    const array = like ? false : list(at)
+    if (array === UNREADABLE) return unfinished
+    if (array) {
+      try {
+        const items: unknown[] = Array.isArray(at) ? at : []
+        for (const each of items) if (!queue(each)) return unfinished
+      } catch {
+        return unfinished
+      }
+      continue
+    }
     if (!like) continue
     const errors = property(at, 'errors')
     const cause = property(at, 'cause')

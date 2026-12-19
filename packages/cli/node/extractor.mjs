@@ -233,6 +233,13 @@ const MILLI_PER_TOKEN = 1e3
 const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
 /** What a failure's summary calls a failed child process: Projections names a program only from its own tool runner. */
 const A_COMMAND = 'A command'
+/**
+ * The codes of Node's errors refusing a value it was given, a child process's argument among them, whose message
+ * repeats the value (`Received '--token=…'`): a failure's summary says only the code.
+ */
+const REFUSED_VALUE_CODES = /* @__PURE__ */ new Set(['ERR_INVALID_ARG_TYPE', 'ERR_INVALID_ARG_VALUE', 'ERR_OUT_OF_RANGE'])
+/** What a failure's summary says of Node's error refusing a value it was given, before its code. */
+const NODE_REFUSED = 'Node refused a value it was given'
 /** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
 const MAX_SUMMARY_CHARS = 1e3
 /**
@@ -286,13 +293,15 @@ function errorLike(value) {
  * run's log, which keeps the whole error. Its program isn't named either: Node's error doesn't say whether a shell ran
  * the command, so its command line can't be told from an argument list, and Projections never parses one
  * (.decisions/0033-no-shell-string-parsing.md). One whose shape can't be read whole is taken for a failed child process.
- * Undefined for any other value.
+ * Node's error refusing a value it was given, before a child process starts or anywhere else, repeats the value, so it
+ * says only its code. Undefined for any other value.
  */
 function toolFailure(thrown) {
   if (errorLike(thrown) !== true || !isError(thrown)) return void 0
   const [output, pid, status, cmd, spawnargs, code, signal] = ['output', 'pid', 'status', 'cmd', 'spawnargs', 'code', 'signal'].map(key =>
     property(thrown, key),
   )
+  if (typeof code === 'string' && REFUSED_VALUE_CODES.has(code)) return `${NODE_REFUSED} (${code})`
   const [outputs, argv] = [output, spawnargs].map(list)
   if (
     ![output, pid, status, cmd, spawnargs, outputs, argv].includes(UNREADABLE) &&
@@ -333,6 +342,17 @@ function heldTool(error) {
       }
     const like = errorLike(at)
     if (like === UNREADABLE) return unfinished
+    const array = like ? false : list(at)
+    if (array === UNREADABLE) return unfinished
+    if (array) {
+      try {
+        const items = Array.isArray(at) ? at : []
+        for (const each of items) if (!queue(each)) return unfinished
+      } catch {
+        return unfinished
+      }
+      continue
+    }
     if (!like) continue
     const errors = property(at, 'errors')
     const cause = property(at, 'cause')

@@ -36,14 +36,22 @@ test('each isolated extraction records only its own subject', () => {
 
 test('a golden file is written on request and then holds the value to', () => {
   const file = join(mkdtempSync(join(tmpdir(), 'projections-golden-')), 'expected', 'extraction.json')
-  assert.throws(() => matchGolden(file, {a: 1}), /No golden file .*PROJECTIONS_UPDATE_GOLDEN=1/u)
-  process.env[UPDATE_GOLDEN] = '1'
-  try {
-    matchGolden(file, {a: 1})
-  } finally {
-    Reflect.deleteProperty(process.env, UPDATE_GOLDEN)
+  const given = process.env[UPDATE_GOLDEN]
+  const updating = (on: boolean) => {
+    if (on) process.env[UPDATE_GOLDEN] = '1'
+    else Reflect.deleteProperty(process.env, UPDATE_GOLDEN)
   }
-  assert.equal(readFileSync(file, 'utf8'), '{\n  "a": 1\n}\n')
-  matchGolden(file, {a: 1})
-  assert.throws(() => matchGolden(file, {a: 2}), /differs from the value/u)
+  try {
+    updating(false)
+    assert.throws(() => matchGolden(file, {a: 1}), /No golden file .*PROJECTIONS_UPDATE_GOLDEN=1/u)
+    updating(true)
+    matchGolden(file, {a: 1})
+    updating(false)
+    assert.equal(readFileSync(file, 'utf8'), '{\n  "a": 1\n}\n')
+    matchGolden(file, {a: 1})
+    assert.throws(() => matchGolden(file, {a: 2}), /differs from the value/u)
+  } finally {
+    if (given === undefined) updating(false)
+    else process.env[UPDATE_GOLDEN] = given
+  }
 })

@@ -58,6 +58,9 @@ test('stage names are an extractor namespace and its own names, checked when mad
   assert.equal(audit, 'shop/audit')
   assert.deepEqual(names, {AUDIT: 'shop/audit', SOFT_DELETE: 'shop/soft-delete'})
   assert.ok(Object.isFrozen(names))
+  const keys: Record<string, string> = {}
+  Object.defineProperty(keys, '__proto__', {value: 'audit', enumerable: true})
+  assert.equal(Object.getOwnPropertyDescriptor(stageNames('shop', keys), '__proto__')?.value, 'shop/audit')
   assert.throws(() => stageNames('Shop', {AUDIT: 'audit'}), /Invalid stage namespace "Shop"/u)
   assert.throws(() => stageNames('shop', {AUDIT: 'audit trail'}), /Invalid stage name "audit trail" for AUDIT/u)
 })

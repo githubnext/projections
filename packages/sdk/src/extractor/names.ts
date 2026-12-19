@@ -27,11 +27,13 @@ export function stageNames<const Prefix extends string, const Keys extends Reado
   keys: Keys,
 ): StageNames<Prefix, Keys> {
   if (!NAME.test(namespace)) throw new RangeError(`Invalid stage namespace ${JSON.stringify(namespace)}`)
-  const names: Record<string, string> = {}
-  for (const [constant, key] of Object.entries(keys)) {
-    if (!NAME.test(key)) throw new RangeError(`Invalid stage name ${JSON.stringify(key)} for ${constant}`)
-    names[constant] = `${namespace}/${key}`
-  }
+  // Made as own properties, so a constant named `__proto__` is one too.
+  const names = Object.fromEntries(
+    Object.entries(keys).map(([constant, key]) => {
+      if (!NAME.test(key)) throw new RangeError(`Invalid stage name ${JSON.stringify(key)} for ${constant}`)
+      return [constant, `${namespace}/${key}`]
+    }),
+  )
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Each key above is `namespace/key`, as the type says.
   return Object.freeze(names) as StageNames<Prefix, Keys>
 }

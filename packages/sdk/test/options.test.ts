@@ -34,3 +34,8 @@ test('options name each problem where the definition writes it', () => {
     },
   )
 })
+
+test('a property the schema forbids outright is a problem, not an unknown option', () => {
+  const forbidding = {type: 'object', properties: {retired: false}}
+  assert.throws(() => void Reflect.apply(parseOptions, undefined, [forbidding, {retired: true}]), OptionsError)
+})

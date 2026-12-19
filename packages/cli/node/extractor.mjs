@@ -2049,11 +2049,12 @@ const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u
  */
 function stageNames(namespace, keys) {
   if (!NAME.test(namespace)) throw new RangeError(`Invalid stage namespace ${JSON.stringify(namespace)}`)
-  const names = {}
-  for (const [constant, key] of Object.entries(keys)) {
-    if (!NAME.test(key)) throw new RangeError(`Invalid stage name ${JSON.stringify(key)} for ${constant}`)
-    names[constant] = `${namespace}/${key}`
-  }
+  const names = Object.fromEntries(
+    Object.entries(keys).map(([constant, key]) => {
+      if (!NAME.test(key)) throw new RangeError(`Invalid stage name ${JSON.stringify(key)} for ${constant}`)
+      return [constant, `${namespace}/${key}`]
+    }),
+  )
   return Object.freeze(names)
 }
 /** An extractor's prefix for the IDs it adds; built-ins reserve their own prefixes. */

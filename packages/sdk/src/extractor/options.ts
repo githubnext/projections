@@ -49,17 +49,21 @@ function allowed(failures: readonly Failure[]): unknown[] | undefined {
 function problemsIn(schema: TSchema, value: unknown): OptionsProblem[] {
   const failures: Failure[] = [...Value.Errors(schema, value)]
   const found: OptionsProblem[] = []
+  const unknown = new Set<string>()
+  for (const failure of failures) {
+    if (failure.keyword !== 'additionalProperties') continue
+    const keys = failure.params.additionalProperties
+    for (const key of Array.isArray(keys) ? keys : []) {
+      const pointer = `${failure.instancePath}/${String(key).replaceAll('~', '~0').replaceAll('/', '~1')}`
+      unknown.add(pointer)
+      found.push({path: inputsPath(pointer), message: "isn't an option of this extractor"})
+    }
+  }
   const byPath = new Map<string, Failure[]>()
   for (const failure of failures) {
-    if (failure.keyword === 'additionalProperties') {
-      const keys = failure.params.additionalProperties
-      for (const key of Array.isArray(keys) ? keys : []) {
-        found.push({path: inputsPath(`${failure.instancePath}/${String(key)}`), message: "isn't an option of this extractor"})
-      }
-      continue
-    }
-    // The schema `false` an unknown property meets: reported once, above, by its object.
-    if (failure.keyword === 'boolean') continue
+    if (failure.keyword === 'additionalProperties') continue
+    // The schema `false` an unknown property meets is reported once, above, by its object; any other stands.
+    if (failure.keyword === 'boolean' && unknown.has(failure.instancePath)) continue
     byPath.set(failure.instancePath, [...(byPath.get(failure.instancePath) ?? []), failure])
   }
   for (const [pointer, [first, ...rest]] of byPath) {

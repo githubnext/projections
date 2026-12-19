@@ -10,7 +10,7 @@ import {pathToFileURL} from 'node:url'
 import type {Change, CiPlan, Execution} from './ci-plan.ts'
 import type {CiRules} from './ci-rules.ts'
 import {git} from './repo.ts'
-import {harnessShard} from './ci-harness-price.ts'
+import {harnessShard, macosBuild} from './ci-harness-price.ts'
 import {ciPrices, kindExamples, kindsListed, oneDecimalPlace, plannerArchiveBytes, shortCommitLength} from '../constants.ts'
 import {isRecord, isString, parseJson, shape, type Guard} from './guards.ts'
 
@@ -54,6 +54,10 @@ export function price(checks: readonly Execution[]): Priced {
     priced.minutes += minutes ?? 0
     if (check.job === 'browser-macos' || check.with?.os?.startsWith('macos')) priced.macos += minutes ?? 0
   }
+  const build = macosBuild(checks)
+  priced.runners += build.runners
+  priced.minutes += build.minutes
+  priced.macos += build.minutes
   return priced
 }
 

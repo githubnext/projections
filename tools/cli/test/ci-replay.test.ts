@@ -81,6 +81,16 @@ test('browser (rest) is priced by the suites it runs; sharded workflow jobs by t
       })),
     ).minutes
   assert.equal(Math.round(harness(7) - harness(4)), 3 * 14)
+  // The macOS shards build once between them: one more runner, and its minutes, whatever the shard count.
+  const macos = price(
+    ['1/2', '2/2'].map(shard => ({
+      check: `browser-macos (packages/renderers/harness, webkit-desktop, ${shard})`,
+      job: 'browser-macos',
+      shard,
+    })),
+  )
+  assert.equal(macos.runners, 3)
+  assert.equal(macos.macos, 2 * PRICES.macos.full + PRICES.macos.build)
   // A project in one job has no shard in its name, and runs all of the project's tests.
   const whole = price([
     {check: 'browser (packages/renderers/harness, chromium-desktop)', job: 'browser', project: 'chromium-desktop', shard: ''},

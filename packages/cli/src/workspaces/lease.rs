@@ -26,17 +26,11 @@ pub struct Lease {
     /// Where a run records the links it lends the checkout ([`crate::runtime::lending`]), so the next lease removes
     /// any it left.
     pub lent: PathBuf,
-    /// Where the runner records the installs of a commit's Node packages it made in the checkout
-    /// ([`crate::runtime::lending`]), so a later run that borrows the working tree's packages uses one only when it
-    /// was installed from the same lockfile.
-    pub installed: PathBuf,
     _lock: fs::File,
 }
 
 /// The record of the links a run lent a workspace's checkout, in its slot.
 const LENT: &str = "lent.json";
-/// The record of the runner's installs in a workspace's checkout, in its slot.
-const INSTALLED: &str = "installed.json";
 
 /// Leases a persistent workspace of `strategy` (worktree, clone or sparse),
 /// switched to `commit`. `scope` limits a sparse one.
@@ -91,7 +85,6 @@ pub fn lease(runner: &Runner, commit: &str, strategy: Strategy, scope: Option<&[
         records: crate::environment::Records::new(home.join("records")),
         notes,
         lent: home.join(LENT),
-        installed: home.join(INSTALLED),
         _lock: lock,
     })
 }

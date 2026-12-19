@@ -330,6 +330,7 @@ pub(super) mod retained;
 
 use cleanup::Made;
 pub(crate) use cleanup::reclaim;
+pub(crate) use retained::forget as forget_installs;
 
 #[cfg(all(test, unix))]
 mod tests;

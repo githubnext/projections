@@ -183,21 +183,24 @@ fn a_workspace_packages_executables_count_as_linked_source() {
 }
 
 /// A leased workspace keeps an install of its own only when the lockfile it was installed from is the one the run
-/// uses; any other where the run's imports resolve, recorded or not, is removed without following a link, with its
-/// record, and one the revision tracks is left alone.
+/// uses, and only the `node_modules` in the install's own directory; any other where the run's imports resolve,
+/// recorded or not, is removed without following a link, its record first and everything prepared there made due
+/// again, and one the revision tracks is left alone.
 #[test]
 fn a_workspace_keeps_only_an_install_from_the_runs_lockfile() {
     let copy = tempfile::tempdir().unwrap();
     let slot = tempfile::tempdir().unwrap();
     let elsewhere = tempfile::tempdir().unwrap();
-    let record = slot.path().join("installed.json");
+    let records = crate::environment::Records::new(slot.path().to_path_buf());
+    let prepared = slot.path().join("prepare.json");
+    fs::write(&prepared, r#"{"steps": {"node-install": {"status": "succeeded", "key": "old"}}}"#).unwrap();
     let install = |directory: &str, blob: &str| retained::Install {
         directory: directory.to_owned(),
         lockfile: format!("{directory}/yarn.lock").trim_start_matches('/').to_owned(),
         blob: blob.to_owned(),
     };
     let same = |_: &str, blob: &str| blob == "same";
-    retained::record_installed(&record, &[install("apps/web", "same"), install("apps/api", "old")]).unwrap();
+    retained::installed(Some(&records), &[install("apps/web", "same"), install("apps/api", "old")]).unwrap();
     // One no record explains, the run's own in apps/web, and another commit's in apps/api.
     for modules in ["node_modules", "apps/web/node_modules", "apps/api/node_modules"] {
         fs::create_dir_all(copy.path().join(modules).join("left-pad")).unwrap();
@@ -215,27 +218,27 @@ fn a_workspace_keeps_only_an_install_from_the_runs_lockfile() {
     ]
     .map(str::to_owned)
     .into();
-    let settled = retained::settle(copy.path(), &files, &record, same).unwrap();
+    let settled = retained::settle(copy.path(), &files, &records, same).unwrap();
     assert_eq!(
         settled.kept,
         [("apps/web/node_modules".to_owned(), "apps/web/yarn.lock".to_owned())]
     );
-    assert!(settled.removed);
     assert!(settled.limitation().unwrap().contains("apps/web/node_modules (apps/web/yarn.lock)"));
     for gone in ["node_modules", "apps/api/node_modules", "tools/node_modules"] {
         assert!(fs::symlink_metadata(copy.path().join(gone)).is_err(), "{gone}");
     }
     assert!(elsewhere.path().join("keep").is_dir() && copy.path().join("vendor/node_modules").is_dir());
-    // apps/api's record went with its install; the root's install explains a workspace package's below it.
-    retained::record_installed(&record, &[install("", "same")]).unwrap();
-    for modules in ["node_modules", "packages/a/node_modules", "apps/api/node_modules"] {
+    assert_eq!(
+        fs::read_to_string(&prepared).unwrap().split_whitespace().collect::<String>(),
+        r#"{"steps":{}}"#
+    );
+    // apps/api's record went with its install. The root's install accounts for the root's node_modules alone.
+    retained::installed(Some(&records), &[install("", "same")]).unwrap();
+    for modules in ["node_modules", "packages/a/node_modules"] {
         fs::create_dir_all(copy.path().join(modules)).unwrap();
     }
-    let settled = retained::settle(copy.path(), &files, &record, |lockfile, blob| {
-        same(lockfile, blob) && lockfile != "apps/web/yarn.lock"
-    })
-    .unwrap();
+    let settled = retained::settle(copy.path(), &files, &records, same).unwrap();
     let kept: Vec<&str> = settled.kept.iter().map(|(modules, _)| modules.as_str()).collect();
-    assert_eq!(kept, ["apps/api/node_modules", "node_modules", "packages/a/node_modules"]);
-    assert!(settled.removed && fs::symlink_metadata(copy.path().join("apps/web/node_modules")).is_err());
+    assert_eq!(kept, ["apps/web/node_modules", "node_modules"]);
+    assert!(fs::symlink_metadata(copy.path().join("packages/a/node_modules")).is_err());
 }

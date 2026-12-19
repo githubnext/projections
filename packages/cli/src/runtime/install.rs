@@ -74,13 +74,29 @@ impl Install {
             .join("; ")
     }
 
-    /// What a workspace records of these installs once they succeed ([`super::lending::retained`]): each step's
-    /// directory, with the lockfile and the blob `examined` holds of it.
-    pub(super) fn recorded(&self, examined: &Revision) -> Vec<super::lending::retained::Install> {
+    /// Records the installs that ran (their `outcomes` say so) in the leased workspace whose prepare runs `records`
+    /// holds, once they all succeeded ([`super::lending::retained`]).
+    pub(super) fn record(
+        &self,
+        examined: &Revision,
+        outcomes: &[Value],
+        records: Option<&crate::environment::Records>,
+    ) -> anyhow::Result<()> {
+        super::lending::retained::installed(records, &self.recorded(examined, outcomes))
+    }
+
+    /// The directory of each step that ran, with the lockfile and the blob `examined` holds of it.
+    fn recorded(&self, examined: &Revision, outcomes: &[Value]) -> Vec<super::lending::retained::Install> {
+        let ran = |step: &Step| {
+            outcomes
+                .iter()
+                .any(|outcome| outcome["id"] == step.id.as_str() && outcome["status"] == "succeeded")
+        };
         self.environment
             .prepare
             .iter()
             .zip(&self.lockfiles)
+            .filter(|(step, _)| ran(step))
             .filter_map(|(step, lockfile)| {
                 let (_, blob) = examined.entries.get(lockfile)?;
                 Some(super::lending::retained::Install {

@@ -259,11 +259,12 @@ Each install is a prepare step (`node-install`, or `node-install-<directory>`
 for a nested lockfile) recorded in the workspace like a declared one, so it runs
 again only when its lockfile changes, appears in
 `provenance.execution.prepared`, and is named in a limitation. A persistent
-workspace also records the lockfile each install used. When a later run there
-borrows your installation instead, it keeps a `node_modules` the workspace
-installed only if that lockfile is the same in the commit and your working tree
-(and says so in a limitation). It removes any other `node_modules` where the
-extractor's imports would resolve, one no install explains included, before
+workspace also records the lockfile each install used, until any prepare step
+runs there again. When a later run there borrows your installation instead, it
+keeps the `node_modules` in an install's own directory only if that lockfile is
+the same in the commit and your working tree (and says so in a limitation). It
+removes any other `node_modules` where the extractor's imports would resolve
+(another commit's, a workspace package's, one no install explains) before
 lending yours, without following links, so the extractor loads the packages its
 provenance names. Everything prepared in that workspace is then due again: the
 next commit that needs its own packages installs them. Installs use the package

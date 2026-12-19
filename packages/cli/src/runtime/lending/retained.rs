@@ -1,9 +1,10 @@
 //! What a leased workspace keeps of the runner's own installs between runs: each `node_modules` an install of a
-//! commit's Node packages put there, recorded with the lockfile it was installed from. A later run that borrows the
-//! working tree's packages may use one only when that lockfile is the same in the commit and the working tree; any
-//! other `node_modules` where Node would resolve its imports (another commit's install, a declared prepare step's, one
-//! no record explains) is removed before the working tree's are lent, so what Node loads is what the run says it
-//! borrowed.
+//! commit's Node packages put there, recorded beside its prepare runs ([`Records::installs`]) with the lockfile it was
+//! installed from, and forgotten whenever any prepare step runs there, since a step may change it. A later run that
+//! borrows the working tree's packages may use one only when that lockfile is the same in the commit and the working
+//! tree; any other `node_modules` where Node would resolve its imports (another commit's install, a declared prepare
+//! step's, a workspace package's, one no record explains) is removed before the working tree's are lent, so what Node
+//! loads is what the run says it borrowed.
 
 use std::{
     collections::BTreeSet,
@@ -16,8 +17,8 @@ use anyhow::{Context, Result};
 use serde_json::{Value, json};
 
 use crate::{
+    environment::Records,
     runtime::{Runner, revision::Revision},
-    workspaces::Lease,
 };
 
 /// One install the runner made in a leased workspace: the directory it ran in (repository-relative, `""` for the
@@ -29,12 +30,13 @@ pub(in crate::runtime) struct Install {
     pub(in crate::runtime) blob: String,
 }
 
-/// What [`settle`] left: the `node_modules` kept, repository-relative, each with the lockfile it was installed from.
+/// What [`settle`] kept: each `node_modules`, repository-relative, with the lockfile it was installed from.
 pub(in crate::runtime) struct Settled {
     pub(in crate::runtime) kept: Vec<(String, String)>,
-    /// Whether it removed any: what was prepared there is due again.
-    pub(in crate::runtime) removed: bool,
 }
+
+/// The `node_modules` [`settle`] removes: where it is, and the directory holding it, repository-relative.
+type Stale = Vec<(PathBuf, String)>;
 
 impl Settled {
     /// What a run's limitations say about the installs kept.
@@ -83,75 +85,44 @@ fn save(record: &Path, installs: &[Install]) -> Result<()> {
     fs::rename(&partial, record).with_context(|| format!("Cannot record the workspace's installs in {}", record.display()))
 }
 
-/// Forgets the installs in the directories of `due`, about to install there: until one succeeds, what is there is
-/// unexplained. Nothing is recorded outside a leased workspace (`lease`).
-pub(in crate::runtime) fn installing(lease: Option<&Lease>, due: &[Install]) -> Result<()> {
-    let Some(record) = lease.map(|lease| lease.installed.as_path()) else {
-        return Ok(());
-    };
-    let installs = load(record);
-    let kept: Vec<Install> = installs
-        .iter()
-        .filter(|install| !due.iter().any(|new| new.directory == install.directory))
-        .cloned()
-        .collect();
-    if kept.len() == installs.len() {
-        Ok(())
-    } else {
-        save(record, &kept)
+/// Forgets the installs recorded beside `records` ([`Records::installs`]): a prepare step is about to run there, and
+/// may change what they installed.
+pub(crate) fn forget(records: &Records) -> Result<()> {
+    let record = records.installs();
+    match fs::remove_file(&record) {
+        Err(error) if error.kind() != ErrorKind::NotFound => {
+            Err(error).with_context(|| format!("Cannot forget the installs recorded in {}", record.display()))
+        }
+        _ => Ok(()),
     }
 }
 
-/// Records `done`, installs that succeeded in the leased workspace `lease`, in place of any earlier in the same
-/// directories.
-pub(in crate::runtime) fn installed(lease: Option<&Lease>, done: &[Install]) -> Result<()> {
-    let Some(record) = lease.map(|lease| lease.installed.as_path()) else {
+/// Records `done`, installs that ran and succeeded in a leased workspace whose prepare runs are recorded in
+/// `records`, in place of any earlier in the same directories. Nothing is recorded outside one.
+pub(in crate::runtime) fn installed(records: Option<&Records>, done: &[Install]) -> Result<()> {
+    let Some(record) = records.map(Records::installs).filter(|_| !done.is_empty()) else {
         return Ok(());
     };
-    record_installed(record, done)
-}
-
-/// Records `done` at `record`, in place of any earlier in the same directories.
-pub(super) fn record_installed(record: &Path, done: &[Install]) -> Result<()> {
-    let mut installs: Vec<Install> = load(record)
+    let mut installs: Vec<Install> = load(&record)
         .into_iter()
         .filter(|install| !done.iter().any(|new| new.directory == install.directory))
         .collect();
     installs.extend(done.iter().cloned());
-    save(record, &installs)
+    save(&record, &installs)
 }
 
-/// The install recorded at `installs` that made a `node_modules` in `directory`: the nearest at or above it (npm, Yarn
-/// and pnpm workspaces put one in each workspace package too).
-fn explaining<'a>(installs: &'a [Install], directory: &str) -> Option<&'a Install> {
-    installs
-        .iter()
-        .filter(|install| {
-            install.directory.is_empty()
-                || directory == install.directory
-                || directory.strip_prefix(&install.directory).is_some_and(|rest| rest.starts_with('/'))
-        })
-        .max_by_key(|install| install.directory.len())
-}
-
-/// Prepares the leased workspace at `root`, whose installs are recorded at `record`, for a run that borrows the
-/// working tree's packages: each `node_modules` where Node resolves the imports of `files` (in a directory holding one,
-/// or above it) that isn't the revision's own is kept only when an install recorded explains it and `matches` (given
-/// its lockfile and blob) says its lockfile is the one the run uses. Any other is removed, never following a link, and
-/// only through the workspace's own directories; one reached through a link is left alone, as lending leaves it.
-/// Fails when one can't be removed: Node would load it while the run says the packages were borrowed.
-pub(in crate::runtime) fn settle(root: &Path, files: &[String], record: &Path, matches: impl Fn(&str, &str) -> bool) -> Result<Settled> {
+/// Each `node_modules` in the workspace at `root` where Node resolves the imports of `files` (in a directory holding
+/// one, or above it), reached through the workspace's own directories and not the revision's own files: kept, with
+/// the lockfile of the install in its directory recorded in `installs` that `matches` (given its lockfile and blob),
+/// or stale. An install accounts only for the `node_modules` in its own directory: a workspace package's, or an
+/// independent project's below it, is another's, or none's.
+fn sort(root: &Path, files: &[String], installs: &[Install], matches: impl Fn(&str, &str) -> bool) -> (Vec<(String, String)>, Stale) {
     let tracked = |modules: &str| {
         let inside = format!("{modules}/");
         files.iter().any(|file| file == modules || file.starts_with(&inside))
     };
-    let mut installs = load(record);
-    let mut settled = Settled {
-        kept: Vec::new(),
-        removed: false,
-    };
+    let (mut kept, mut stale) = (Vec::new(), Vec::new());
     let mut seen = BTreeSet::new();
-    let mut stale: Vec<(PathBuf, Option<Install>)> = Vec::new();
     for path in files {
         let mut directory = Path::new(path).parent();
         while let Some(at) = directory {
@@ -175,53 +146,65 @@ pub(in crate::runtime) fn settle(root: &Path, files: &[String], record: &Path, m
             if tracked(&modules) {
                 continue;
             }
-            // An install makes directories: a link (or a file) there is no install's.
-            let real = metadata.is_dir() && !metadata.is_symlink();
-            match explaining(&installs, &relative).filter(|_| real) {
-                Some(install) if matches(&install.lockfile, &install.blob) => {
-                    settled.kept.push((modules, install.lockfile.clone()));
-                }
-                install => stale.push((path, install.cloned())),
+            // An install makes a directory: a link (or a file) there is no install's.
+            let install = installs
+                .iter()
+                .find(|install| install.directory == relative)
+                .filter(|_| metadata.is_dir() && !metadata.is_symlink());
+            match install {
+                Some(install) if matches(&install.lockfile, &install.blob) => kept.push((modules, install.lockfile.clone())),
+                _ => stale.push((path, relative)),
             }
         }
     }
-    for (path, install) in stale {
-        remove(&path)?;
-        settled.removed = true;
-        if let Some(install) = install {
-            installs.retain(|recorded| *recorded != install);
-        }
+    kept.sort();
+    (kept, stale)
+}
+
+/// Prepares the leased workspace at `root`, whose prepare runs are recorded in `records`, for a run that borrows the
+/// working tree's packages: each `node_modules` where Node resolves the imports of `files` is kept only when the
+/// install recorded in its directory `matches` the lockfile the run uses ([`sort`]); any other is removed, never
+/// following a link, and only through the workspace's own directories. Before anything is removed, everything prepared
+/// there is made due again and the installs removed are unrecorded, so a removal that stops part way leaves nothing
+/// current. Fails when one can't be removed: Node would load it while the run says the packages were borrowed.
+pub(in crate::runtime) fn settle(
+    root: &Path,
+    files: &[String],
+    records: &Records,
+    matches: impl Fn(&str, &str) -> bool,
+) -> Result<Settled> {
+    let record = records.installs();
+    let mut installs = load(&record);
+    let (kept, stale) = sort(root, files, &installs, matches);
+    if !stale.is_empty() {
+        records.forget()?;
+        installs.retain(|install| !stale.iter().any(|(_, directory)| *directory == install.directory));
+        save(&record, &installs)?;
     }
-    if settled.removed {
-        save(record, &installs)?;
+    for (path, _) in &stale {
+        remove(path)?;
     }
-    settled.kept.sort();
-    Ok(settled)
+    Ok(Settled { kept })
 }
 
 impl Runner {
-    /// Settles the leased workspace at `root` ([`settle`]) for a run of `examined` that borrows the working tree's
-    /// packages, its imports from `files`: an install there is kept only when its lockfile is the same in the commit
-    /// and the working tree. When one is removed, everything prepared there is due again. What its limitations say
-    /// about those kept.
+    /// Settles the leased workspace at `root` ([`settle`]), whose prepare runs are recorded in `records`, for a run of
+    /// `examined` that borrows the working tree's packages, its imports from `files`: an install there is kept only
+    /// when its lockfile is the same in the commit and the working tree. What its limitations say about those kept.
     pub(in crate::runtime) fn retained(
         &self,
         examined: &Revision,
         root: &Path,
         files: &[String],
-        lease: Option<&Lease>,
-        records: &crate::environment::Records,
+        records: Option<&Records>,
     ) -> Result<Option<String>> {
-        let Some(lease) = lease else {
+        let Some(records) = records else {
             return Ok(None);
         };
         let differing = self.borrowed_lockfiles(examined)?;
-        let settled = settle(root, files, &lease.installed, |lockfile, blob| {
+        let settled = settle(root, files, records, |lockfile, blob| {
             !differing.iter().any(|path| path == lockfile) && examined.entries.get(lockfile).and_then(|(_, id)| id.as_deref()) == Some(blob)
         })?;
-        if settled.removed {
-            records.forget()?;
-        }
         Ok(settled.limitation())
     }
 }

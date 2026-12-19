@@ -93,11 +93,13 @@ impl Records {
 
     /// Forgets every recorded run, so each step is due again: what they prepared was removed.
     pub fn forget(&self) -> Result<()> {
-        if self.file().exists() {
-            self.save(&json!({"steps": {}}))
-        } else {
-            Ok(())
-        }
+        self.save(&json!({"steps": {}}))
+    }
+
+    /// Where the runner records the installs of a commit's Node packages it made in this checkout, with the lockfile
+    /// each used ([`crate::runtime::lending`]). Running any step forgets them: it may change what they installed.
+    pub fn installs(&self) -> PathBuf {
+        self.directory.join("installed.json")
     }
 
     fn save(&self, records: &Value) -> Result<()> {
@@ -303,6 +305,7 @@ pub fn prepare(
             .map(|other| other.id.as_str())
             .collect();
         records.due_after(&later, &step.id)?;
+        crate::runtime::lending::forget_installs(records)?;
         let cwd = root.join(&step.directory);
         ensure!(
             cwd.is_dir(),

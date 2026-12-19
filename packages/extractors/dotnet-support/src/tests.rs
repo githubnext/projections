@@ -1053,7 +1053,9 @@ fn a_dotnet_without_the_programs_runtime_is_told_the_requirement() {
     );
     let error = format!("{:#}", fixture.program(&fake).unwrap_err());
     assert!(
-        error.contains(&format!("runs on the .NET 10 runtime, which `{FAKE_DOTNET}` doesn't have")),
+        error.contains(&format!(
+            "needs the .NET 10 runtime, which `{FAKE_DOTNET}` doesn't have: install the .NET 10 runtime alongside your app's SDK"
+        )),
         "{error}"
     );
     assert!(!error.contains("You must install"), "{error}");

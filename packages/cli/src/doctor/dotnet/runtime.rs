@@ -15,6 +15,32 @@ const OPENAPI_AT_BUILD: &str = "Microsoft.Extensions.ApiDescription.Server";
 /// Projects followed at most from a built project through its project references, transitively.
 const MAX_PROJECTS: usize = 64;
 
+/// The .NET built-ins whose extraction a prebuilt C# program draws, and the .NET major version it runs on, or any later
+/// one. Interim, while the CLI bundles them (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`).
+const PROGRAMS: [&str; 1] = ["efcore-schema"];
+const PROGRAM_RUNTIME: u64 = 10;
+
+/// What `installed` has instead of a .NET runtime the C# programs run on (`PROGRAM_RUNTIME` or later), when it lacks one.
+fn program_runtime_missing(installed: &[(String, String)]) -> Option<String> {
+    const FRAMEWORK: &str = "Microsoft.NETCore.App";
+    let has: Vec<&str> = installed
+        .iter()
+        .filter(|(name, _)| name == FRAMEWORK)
+        .map(|(_, version)| version.as_str())
+        .collect();
+    if has
+        .iter()
+        .any(|version| Version::parse(version).is_some_and(|version| version.major >= PROGRAM_RUNTIME))
+    {
+        return None;
+    }
+    Some(if has.is_empty() {
+        format!("no {FRAMEWORK} runtime")
+    } else {
+        format!("only {FRAMEWORK} {}", has.join(", "))
+    })
+}
+
 /// What the .NET built-in `definition` of the project at `project`, in the checkout at `root`, needs installed to
 /// build a project whose build runs the application it builds (generating an OpenAPI document), or one that
 /// references such a project, which its build builds too (an Aspire AppHost referencing its web project): the target
@@ -29,9 +55,18 @@ pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> O
     }
     let inputs = &definition["inputs"];
     let dotnet = executable(root, inputs)?.ok()?;
+    let mut installed: Option<Option<Vec<(String, String)>>> = None;
+    if PROGRAMS.contains(&id) {
+        let listed = installed.get_or_insert_with(|| runtimes(&dotnet)).as_deref();
+        if let Some(missing) = listed.and_then(|listed| program_runtime_missing(listed)) {
+            return Some(format!(
+                "{id} runs on the .NET {PROGRAM_RUNTIME} runtime, but {} has {missing}: install the .NET {PROGRAM_RUNTIME} runtime alongside your app's SDK (https://dotnet.microsoft.com/download/dotnet/{PROGRAM_RUNTIME}.0)",
+                dotnet.display()
+            ));
+        }
+    }
     let checkout = root.canonicalize().ok()?;
     let base = project.canonicalize().ok()?;
-    let mut installed: Option<Option<Vec<(String, String)>>> = None;
     built(id, inputs)?.into_iter().find_map(|file| {
         let start = project.join(&file).canonicalize().ok()?;
         // The project built, then each project it references, nearest first: its build builds them too, for the target
@@ -212,6 +247,45 @@ mod tests {
         .unwrap();
         std::fs::set_permissions(&dotnet, std::fs::Permissions::from_mode(0o755)).unwrap();
         dotnet
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_built_in_drawn_by_a_csharp_program_needs_the_dotnet_10_runtime() {
+        let tools = tempfile::tempdir().unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let checkout = root.path();
+        std::fs::write(checkout.join("App.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />").unwrap();
+        let need = |extractor: &str, runtimes: &[&str], name: &str| {
+            let directory = tools.path().join(name);
+            std::fs::create_dir_all(&directory).unwrap();
+            let dotnet = fake_dotnet(&directory, "8.0.400", runtimes);
+            let inputs = json!({"project": "App.csproj", "dotnet": dotnet.display().to_string()});
+            super::runtime_need(checkout, checkout, &json!({"extractor": extractor, "inputs": inputs}))
+        };
+        let missing = need(
+            "efcore-schema",
+            &["Microsoft.NETCore.App 8.0.12", "Microsoft.NETCore.App 9.0.3"],
+            "eight",
+        )
+        .unwrap();
+        assert!(missing.starts_with("efcore-schema runs on the .NET 10 runtime, but "), "{missing}");
+        assert!(missing.contains("has only Microsoft.NETCore.App 8.0.12, 9.0.3"), "{missing}");
+        assert!(
+            missing.contains("install the .NET 10 runtime alongside your app's SDK"),
+            "{missing}"
+        );
+        assert_eq!(
+            need(
+                "efcore-schema",
+                &["Microsoft.NETCore.App 8.0.12", "Microsoft.NETCore.App 10.0.1"],
+                "ten"
+            ),
+            None
+        );
+        assert_eq!(need("efcore-schema", &["Microsoft.NETCore.App 11.0.0"], "eleven"), None);
+        // The built-ins the helper alone draws need only the SDK.
+        assert_eq!(need("dotnet-di", &["Microsoft.NETCore.App 8.0.12"], "helper"), None);
     }
 
     #[cfg(unix)]

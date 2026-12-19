@@ -359,7 +359,7 @@ fn program_failure(cx: &Context, id: &str, executable: &str, error: anyhow::Erro
     if stderr.contains("You must install or update .NET") || stderr.contains("The framework 'Microsoft.NETCore.App'") {
         cx.diagnose(&stderr);
         return anyhow!(
-            "`{id}` runs on the .NET {PROGRAM_RUNTIME} runtime, which `{executable}` doesn't have. Install .NET {PROGRAM_RUNTIME} beside the repository's SDK where extraction runs (for example with actions/setup-dotnet, dotnet-version {PROGRAM_RUNTIME}.0.x), or set inputs.dotnet to a dotnet that has it"
+            "`{id}` needs the .NET {PROGRAM_RUNTIME} runtime, which `{executable}` doesn't have: install the .NET {PROGRAM_RUNTIME} runtime alongside your app's SDK where extraction runs (for example with actions/setup-dotnet, dotnet-version {PROGRAM_RUNTIME}.0.x), or set inputs.dotnet to a dotnet that has it"
         );
     }
     error

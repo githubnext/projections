@@ -47,16 +47,42 @@ const shownArea = (box: DOMRect, view: DOMRect) =>
   Math.max(0, Math.min(box.bottom, view.bottom) - Math.max(box.top, view.top))
 
 /**
+ * How far `element`, and what it sits in up to `stage`, are drawn from where they are laid out by translations of their
+ * own (a transform's, or the `translate` property's, such as the offset `keptViewStyle` draws), CSS px.
+ */
+function translatedBy(element: Element, stage: Element): {x: number; y: number} {
+  let x = 0
+  let y = 0
+  for (let at: Element | null = element; at && at !== stage; at = at.parentElement) {
+    const style = getComputedStyle(at)
+    if (style.transform !== 'none') {
+      const matrix = new DOMMatrixReadOnly(style.transform)
+      x += matrix.e
+      y += matrix.f
+    }
+    if (style.translate !== 'none') {
+      const [across = '0', down = '0'] = style.translate.split(' ')
+      x += Number.parseFloat(across)
+      y += Number.parseFloat(down)
+    }
+  }
+  return {x, y}
+}
+
+/**
  * Where `drawing` is laid out in `stage`'s content, CSS px: unmoved by scrolling, which is the person's or the host's to
- * do, and by a transform of its own (the offset `keptViewStyle` draws). An HTML element's offset, or an SVG root's box
- * less its own translate, plus the scroll.
+ * do, and by translations drawn on it or what holds it (the offset `keptViewStyle` draws). Read from where it is drawn
+ * against the stage, not from offsets, whose origin is whichever ancestor is positioned or transformed: the offset
+ * itself would move it.
  */
 function placedIn(drawing: Element, stage: HTMLElement): {x: number; y: number} {
-  if (drawing instanceof HTMLElement) return {x: drawing.offsetLeft, y: drawing.offsetTop}
   const box = drawing.getBoundingClientRect()
-  const transform = getComputedStyle(drawing).transform
-  const shift = transform === 'none' ? new DOMMatrixReadOnly() : new DOMMatrixReadOnly(transform)
-  return {x: box.left - shift.e + stage.scrollLeft, y: box.top - shift.f + stage.scrollTop}
+  const frame = stage.getBoundingClientRect()
+  const shift = translatedBy(drawing, stage)
+  return {
+    x: box.left - frame.left - stage.clientLeft + stage.scrollLeft - shift.x,
+    y: box.top - frame.top - stage.clientTop + stage.scrollTop - shift.y,
+  }
 }
 
 /** The drawing as the switch began: each card's box and the canvas's, on screen. */

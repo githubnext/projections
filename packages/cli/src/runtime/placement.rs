@@ -87,6 +87,9 @@ impl Runner {
     pub(super) fn place(&self, examined: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<Placement> {
         let mut placement = self.place_anywhere(examined, program, definition, files_only)?;
         placement.scope = examined.scope(definition);
+        // Where the working tree's packages couldn't be lent, the run says so rather than claim they resolve.
+        let unlent: Vec<String> = placement._lent.iter().filter_map(Lent::limitation).collect();
+        placement.limitations.extend(unlent);
         // An extractor reading a commit's Git objects reads its blobs itself: in a partial clone, those it reads are
         // fetched first, in one batch, rather than each as it reads it, within its time.
         if let Some((_, tree)) = &placement.git
@@ -270,7 +273,7 @@ impl Runner {
         let scope = examined.scope(definition);
         let mut limitations = Vec::new();
         let mut scratches = Vec::new();
-        let (mode, source, strategy, root, records, lease, files) = match choice.strategy {
+        let (mode, source, strategy, root, records, lease, paths) = match choice.strategy {
             crate::workspaces::Strategy::None => bail!(
                 "This toolchain extractor needs commit {} checked out, and the workspace strategy is none ({}). {}",
                 short(commit),
@@ -317,11 +320,8 @@ impl Runner {
                 )
             }
         };
-        // Where a leased workspace records the links lent to it, so the next lease removes any this run leaves.
-        let record = lease.as_ref().map(|lease| lease.lent.clone());
         // The revision's own files, listed before any prepare step writes
         // dependencies or generated files beside them.
-        let paths = files;
         let files = Some(listing::files_list(&paths)?);
         // Its dependencies: prepared there by the environment's steps, or
         // borrowed from the user's checkout.
@@ -429,9 +429,11 @@ impl Runner {
         }
         limitations.extend(notes);
         // Borrowed dependencies, lent where Node resolves imports: never when the commit's own were installed or
-        // prepared there. Last, so the placement holding the lease removes the links before releasing it.
+        // prepared there. Last, so the placement holding the lease removes the links before releasing it; a leased
+        // workspace records them, so the next lease removes any this run leaves.
         if checkout == repository {
-            lent.push(lending::lend(&repository, &root, &paths, record.as_deref())?);
+            let record = lease.as_ref().map(|lease| lease.lent.as_path());
+            lent.push(lending::lend(&repository, &root, &paths, record)?);
         }
         Ok(Placement {
             mode,
@@ -526,7 +528,7 @@ fn required_paths(definition: &Value) -> Vec<String> {
 }
 
 /// The examined revision's paths a scoped definition needs: its scope, as the revision holds it, and its own files.
-fn scoped_paths(examined: &Revision, definition: &Value) -> Option<Vec<String>> {
+pub(super) fn scoped_paths(examined: &Revision, definition: &Value) -> Option<Vec<String>> {
     let mut paths = examined.scope(definition)?;
     paths.extend(program_paths(definition));
     paths.sort();

@@ -51,9 +51,12 @@ impl Runner {
             strategy: None,
             fidelity: "exact",
             tree: None,
-            limitations: vec![
-                "Run from a copy of the definition's own files, to verify that it reads the revision through repository.root.".into(),
-            ],
+            limitations: [
+                "Run from a copy of the definition's own files, to verify that it reads the revision through repository.root.".to_owned(),
+            ]
+            .into_iter()
+            .chain(lent.limitation())
+            .collect(),
             check: None,
             prepared: Vec::new(),
             build_outputs: Vec::new(),

@@ -1582,7 +1582,7 @@ fn a_verified_scope_keys_the_cache_so_edits_outside_it_are_hits() {
     unverified.show("scoped", &second, None).unwrap();
     assert_eq!(unverified.cache_hits(), 0);
     // check verifies it; then edits outside the scope are hits.
-    let (scope, variation) = runner().verify_scope("scoped").unwrap().unwrap();
+    let (scope, variation, _) = runner().verify_scope("scoped").unwrap().unwrap();
     assert_eq!(scope, ["api"]);
     assert!(variation.identical());
     assert_eq!(runner().working_identity("scoped").unwrap()["scopeVerified"], true);
@@ -1646,7 +1646,7 @@ fn a_scope_with_globs_names_what_each_revision_matches() {
         "adapters/a/package.json,adapters/b/package.json,adapters/c/package.json"
     );
     assert_eq!(label(&first), "adapters/a/package.json,adapters/b/package.json");
-    let (scope, variation) = runner().verify_scope("globbed").unwrap().unwrap();
+    let (scope, variation, _) = runner().verify_scope("globbed").unwrap().unwrap();
     assert_eq!(scope, ["adapters/*/package.json"]);
     assert!(variation.identical());
 }
@@ -1657,7 +1657,7 @@ fn a_scope_the_extractor_reads_outside_of_is_not_verified() {
     let runner = Runner::new(root.path().into(), true)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_cache_base(tempfile::tempdir().unwrap().path());
-    let (_, variation) = runner.verify_scope("scoped").unwrap().unwrap();
+    let (_, variation, _) = runner.verify_scope("scoped").unwrap().unwrap();
     assert!(!variation.identical());
     assert!(variation.describe(5).contains("entity schema (/label)"));
     assert_eq!(runner.working_identity("scoped").unwrap()["scopeVerified"], false);
@@ -2347,6 +2347,67 @@ fn check_verifies_a_scope_whose_modules_import_installed_packages() {
         .unwrap_or_else(|| panic!("no scope step: {report}"));
     assert_eq!(step["status"], "pass", "{report}");
     assert!(ok, "{report}");
+}
+
+/// A package lent to the scope's copy that links to the repository's own
+/// source outside the scope (an npm workspace package) lets the scoped run read
+/// that source from the working tree, so check doesn't verify the scope, and
+/// names the package.
+#[test]
+fn check_does_not_verify_a_scope_whose_lent_packages_link_to_source_outside_it() {
+    let root = items_importing_installed_packages(json!({"scope": ["data"]}));
+    let package = root.path().join("lib/items-label");
+    fs::create_dir_all(&package).unwrap();
+    for file in ["package.json", "index.js"] {
+        fs::rename(root.path().join("node_modules/items-label").join(file), package.join(file)).unwrap();
+    }
+    fs::remove_dir(root.path().join("node_modules/items-label")).unwrap();
+    std::os::unix::fs::symlink("../lib/items-label", root.path().join("node_modules/items-label")).unwrap();
+    commit(root.path());
+    let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
+    let step = report["projections"][0]["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|step| step["id"] == "scope")
+        .cloned()
+        .unwrap_or_else(|| panic!("no scope step: {report}"));
+    assert_eq!(step["status"], "warn", "{report}");
+    assert!(
+        step["message"].as_str().unwrap().contains("items-label → lib/items-label"),
+        "{report}"
+    );
+    assert!(ok, "{report}");
+}
+
+/// The working tree's packages lent to a run are part of its cache key: the
+/// lockfile nearest each `node_modules` lent, so a run lent other packages
+/// isn't served another's extraction, and a run lent packages no lockfile
+/// identifies isn't cached at all.
+#[test]
+fn a_run_lent_installed_packages_is_keyed_by_their_lockfile() {
+    let root = items_importing_installed_packages(Value::Null);
+    let definition = root.path().join(".projections/items.json");
+    let mut items: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
+    items["extractor"]["access"] = json!("files");
+    fs::write(&definition, serde_json::to_vec(&items).unwrap()).unwrap();
+    commit(root.path());
+    fs::write(root.path().join("data/items.json"), r#"["a"]"#).unwrap();
+    commit(root.path());
+    let cache = tempfile::tempdir().unwrap();
+    let hits = || {
+        let runner = Runner::new(root.path().into(), true)
+            .with_executable(env!("CARGO_BIN_EXE_projections"))
+            .with_cache_in(cache.path())
+            .unwrap();
+        runner.show("items", "HEAD~1", None).unwrap();
+        runner.cache_hits()
+    };
+    assert_eq!((hits(), hits()), (0, 0), "no lockfile identifies what was lent");
+    fs::write(root.path().join("package-lock.json"), r#"{"lockfileVersion":3}"#).unwrap();
+    assert_eq!((hits(), hits()), (0, 1));
+    fs::write(root.path().join("package-lock.json"), r#"{"lockfileVersion":3,"packages":{}}"#).unwrap();
+    assert_eq!(hits(), 0, "other packages were lent");
 }
 
 /// A relative command Git ignores, such as a virtual environment's

@@ -46,7 +46,7 @@ pub fn lease(runner: &Runner, commit: &str, strategy: Strategy, scope: Option<&[
     crate::cache::private_directory(&base)?;
     let (home, lock) = slot(&base, &family(strategy, scope))?;
     // Links into the working tree's packages that an interrupted run lent the checkout, before anything writes there.
-    crate::runtime::lending::reclaim(&home.join(LENT));
+    crate::runtime::lending::reclaim(&home.join(LENT))?;
     let checkout = home.join("checkout");
     if !healthy(runner, &checkout) {
         create(runner, &root, &checkout, strategy, scope, commit, &mut notes)?;
@@ -286,7 +286,8 @@ pub fn clean(runner: &Runner) -> Result<Vec<String>> {
         if lock.try_lock().is_err() {
             continue;
         }
-        crate::runtime::lending::reclaim(&home.join(LENT));
+        // Removing the slot never follows a link, so one that can't be removed first goes with it.
+        let _ = crate::runtime::lending::reclaim(&home.join(LENT));
         let checkout = home.join("checkout");
         if checkout.exists()
             && let Some(path) = checkout.to_str()

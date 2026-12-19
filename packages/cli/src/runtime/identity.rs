@@ -79,8 +79,9 @@ impl Runner {
     /// The persistent cache key of an extraction (see [`super::cache_key::KeyParts`]):
     /// who makes it, the definition digest (and a nested definition's project), the
     /// examined tree (and the definition revision's, when it differs), the access
-    /// mode, the environment the extractor receives and the executables it runs
-    /// from absolute paths.
+    /// mode, the environment the extractor receives (the working tree's packages
+    /// lent to it among it) and the executables it runs from absolute paths.
+    /// `None` when what it is lent can't be identified, so it isn't cached.
     pub(super) fn cache_key(
         &self,
         examined: &Revision,
@@ -88,15 +89,24 @@ impl Runner {
         definition: &Value,
         digest: &str,
         files_only: bool,
-    ) -> Result<String> {
+    ) -> Result<Option<String>> {
         // A pure extraction is a function of the files; an environmental one
         // also of the environment it ran in.
         let environment = match determinism(definition) {
             projections_extractor_sdk::Determinism::Pure => None,
-            _ => Some(json!([
-                self.fingerprint(definition)?,
-                self.dependencies(examined, program, definition, files_only)?
-            ])),
+            _ => {
+                let Some(lent) = self.lent_identity(examined, program, definition)? else {
+                    return Ok(None);
+                };
+                let mut parts = vec![
+                    json!(self.fingerprint(definition)?),
+                    self.dependencies(examined, program, definition, files_only)?,
+                ];
+                if !lent.is_empty() {
+                    parts.push(json!({"lent": lent}));
+                }
+                Some(Value::Array(parts))
+            }
         };
         // A custom program from another revision may read files it doesn't declare.
         let program_tree = if program.repository == examined.repository || definition["extractor"].is_string() {
@@ -117,6 +127,7 @@ impl Runner {
             project: crate::project::prefix(),
             executables,
         })
+        .map(Some)
     }
 
     /// What a toolchain extraction of `examined` would use as dependencies, for
@@ -247,9 +258,12 @@ impl Runner {
     /// Verifies projection `id`'s scope in the working tree: extracts it in
     /// full and again from a copy holding only the scope. Extractions that agree
     /// up to their declared volatile fields
-    /// record the scope as verified (cache keys may then use it); otherwise
-    /// returns how they differ. `None` when the projection declares no scope.
-    pub fn verify_scope(&self, id: &str) -> Result<Option<(Vec<String>, crate::determinism::Variation)>> {
+    /// record the scope as verified (cache keys may then use it), unless the
+    /// packages lent to the copy link to the repository's own source outside the
+    /// scope and the definition's own files, which the scoped run could read from
+    /// the working tree: those come third, as `name → path`. Returns how they
+    /// differ. `None` when the projection declares no scope.
+    pub fn verify_scope(&self, id: &str) -> Result<Option<ScopeVerification>> {
         let working = self.capture("working-tree")?;
         let definition = self.definition(&working, id)?;
         let Some(scope) = effective_scope(&definition) else {
@@ -279,6 +293,15 @@ impl Runner {
         // tree's installed packages, as they do in place. Lent once the build outputs are copied, so none is copied
         // through a link.
         let lent = super::lending::lend(&repository, copy.root(), &copy.files, None)?;
+        let own = super::placement::program_paths(&definition);
+        let definitions = super::definition_directories();
+        let linked = lent.linked_source(&repository, |path| {
+            let holds = |inner: &String| inner == path || inner.starts_with(&format!("{path}/"));
+            super::scope::within(&held, path)
+                || super::scope::within(&own, path)
+                // A package holding the extractor's declared sources is its own code.
+                || (!path.is_empty() && own.iter().filter(|inner| !definitions.contains(inner)).any(holds))
+        });
         let placement = Placement {
             mode: "materialized",
             root: Some(copy.root().to_path_buf()),
@@ -289,7 +312,10 @@ impl Runner {
             strategy: Some("sparse"),
             fidelity: "exact",
             tree: None,
-            limitations: vec!["Extracted from the scope alone, to verify it.".into()],
+            limitations: ["Extracted from the scope alone, to verify it.".to_owned()]
+                .into_iter()
+                .chain(lent.limitation())
+                .collect(),
             check: None,
             prepared: Vec::new(),
             build_outputs,
@@ -311,7 +337,7 @@ impl Runner {
         let extraction = self.run_request(&definition, &argv, request, &placement)?;
         let scoped = self.extraction_document(&copy, &working, &definition, digest, extraction, Origin::Ran(&placement))?;
         let variation = crate::determinism::variation(&full, &scoped)?;
-        if variation.reproducible() {
+        if variation.reproducible() && linked.is_empty() {
             let file = self.scopes_file()?;
             crate::cache::private_directory(file.parent().context("scopes directory")?)?;
             let mut recorded: Value = fs::read(&file)
@@ -322,7 +348,7 @@ impl Runner {
             recorded[&key] = json!({"scope": scope, "at": utc_now()});
             fs::write(&file, crate::json_text::pretty(&recorded)?)?;
         }
-        Ok(Some((scope, variation)))
+        Ok(Some((scope, variation, linked)))
     }
 
     /// The environment an extractor of `definition` runs in, as a `sha256:`
@@ -381,3 +407,7 @@ impl Runner {
             "title": definition["title"].as_str().unwrap_or(id), "renderer": definition["renderer"]});
     }
 }
+
+/// What [`Runner::verify_scope`] found: the scope, how the scoped run differed, and the lent packages linked to
+/// source outside it.
+pub type ScopeVerification = (Vec<String>, crate::determinism::Variation, Vec<String>);

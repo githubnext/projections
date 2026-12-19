@@ -75,7 +75,8 @@ impl Runner {
         let skips = self.skips_preparation(program, definition, files_only)?;
         let key = (self.cache.is_some() && !observed && !outside && !skips && (files_only || examined.is_commit()))
             .then(|| self.cache_key(examined, program, definition, &definition_digest, files_only))
-            .transpose()?;
+            .transpose()?
+            .flatten();
         // A commit's official extraction is the run its CI published: it comes
         // first, then this machine's cache. CI ran it with the commit's own
         // environment file, so it doesn't stand for a run with another one.

@@ -98,7 +98,17 @@ pub(super) fn scope_step(runner: &Runner, id: &str) -> Option<Value> {
     const TITLE: &str = "Scope";
     match runner.verify_scope(id) {
         Ok(None) => None,
-        Ok(Some((scope, variation))) if variation.reproducible() => Some(step(
+        Ok(Some((scope, variation, linked))) if variation.reproducible() && !linked.is_empty() => Some(step(
+            "scope",
+            TITLE,
+            "warn",
+            format!(
+                "Extracting only {} gives the same extraction, but installed packages it may load link to the repository's own source outside the scope ({}), which the scoped run reads from the working tree, so the scope isn't verified. Add those paths to execution.scope, or to extractor.sources when they're the extractor's own code",
+                scope.join(", "),
+                linked.join(", ")
+            ),
+        )),
+        Ok(Some((scope, variation, _))) if variation.reproducible() => Some(step(
             "scope",
             TITLE,
             "pass",
@@ -107,7 +117,7 @@ pub(super) fn scope_step(runner: &Runner, id: &str) -> Option<Value> {
                 scope.join(", ")
             ),
         )),
-        Ok(Some((scope, variation))) => Some(step(
+        Ok(Some((scope, variation, _))) => Some(step(
             "scope",
             TITLE,
             "warn",

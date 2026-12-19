@@ -472,7 +472,11 @@ enforced or verified:
   only the scope and compares the results. If they match, the scope is recorded
   as verified for that definition digest in `scopes/<repository>.json` inside
   the per-user cache; if they differ, it warns and lists what changed so you
-  know the extractor read outside its scope. CI runs `check` as well.
+  know the extractor read outside its scope. The copy borrows your installed
+  packages; when one of them links to the repository's own source outside the
+  scope and the extractor's own files (an npm workspace package), the scoped run
+  could read that source from your working tree, so `check` warns and names the
+  package rather than verifying the scope. CI runs `check` as well.
 
 When a scope is enforced (a built-in reading through the SDK) or verified, the
 [extraction cache](caches.md#extraction-cache) keys the extraction by the

@@ -30,7 +30,7 @@ pub(super) fn placement(
         tree: examined.tree.clone(),
         limitations: [
             examined.materialized_limitation().to_owned(),
-            "Its extractor only reads the revision's files (access: files), so no prepare step ran and no dependencies were installed; its imports resolve the working tree's installed packages, as they do in place."
+            "Its extractor only reads the revision's files (access: files), so no prepare step ran and no dependencies were installed."
                 .to_owned(),
         ]
         .into_iter()

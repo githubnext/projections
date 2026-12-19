@@ -115,9 +115,16 @@ extractor's imports, and those of the project's modules it loads from
 `request.repository.root`, resolve your installed packages as they would in
 place, whatever runs it (`node`, `npx tsx`). A copy of the definition's own
 files from another revision, and a copy for `extractor.access: "files"`, get the
-same links. A link never replaces a `node_modules` a commit's own install put
-there, and a workspace keeps none after the run, so nothing installed there
-later writes into yours.
+same links. The linked `node_modules` is your working tree's own, not a copy, so
+an extractor must not install or write there. A link never replaces a
+`node_modules` a commit's own install put there, and a workspace keeps none
+after the run: no prepare step, install or checkout runs while one is there, and
+when one can't be removed, the next run refuses that workspace until
+`projections workspace clean` removes it. A link is made only to a
+`node_modules` inside the repository. Where links can't be made (Windows without
+Developer Mode or the privilege to create them), the run says so in its
+limitations. The run's cache key includes the lockfile nearest each linked
+`node_modules`, and a run lent one that no lockfile pins isn't cached.
 
 Extractors that read the project's Node packages install a commit's own instead,
 when you pass `--trust` (see

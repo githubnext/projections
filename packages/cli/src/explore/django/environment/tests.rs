@@ -114,15 +114,17 @@ fn a_step_that_runs_a_shell_script_is_opaque_so_it_asks_for_inputs_python() {
     // So the proposal asks for the interpreter instead of proposing a step of its own.
     let root = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(root.path().join(".github/projections")).unwrap();
-    std::fs::write(
-        root.path().join(".github/projections/environment.json"),
-        r#"{"format": "projections.environment", "version": 0, "prepare": [
-            {"id": "windows", "run": ["cmd", "/c", "python -m venv .venv"], "key": ["requirements.txt"]},
-            {"id": "unix", "run": ["sh", "-c", "python3 -m venv venv"], "key": ["requirements.txt"]}]}"#,
-    )
-    .unwrap();
-    let mut definition = json!({"inputs": {}});
-    let needs = prepare(&mut definition, root.path(), &["requirements.txt".to_owned()]);
+    let proposal = |prepare: Value| {
+        let environment = json!({"format": "projections.environment", "version": 0, "prepare": prepare});
+        std::fs::write(root.path().join(".github/projections/environment.json"), environment.to_string()).unwrap();
+        let mut definition = json!({"inputs": {}});
+        let needs = prepare_needs(&mut definition, root.path());
+        (definition["inputs"]["python"].clone(), needs)
+    };
+    let (python, needs) = proposal(json!([
+        {"id": "windows", "run": ["cmd", "/c", "python -m venv .venv"], "key": ["requirements.txt"]},
+        {"id": "unix", "run": ["sh", "-c", "python3 -m venv venv"], "key": ["requirements.txt"]}]));
+    assert!(python.is_null(), "{python}");
     assert_eq!(needs.len(), 1, "{needs:?}");
     assert_eq!(needs[0]["kind"], "configuration");
     let message = needs[0]["message"].as_str().unwrap();
@@ -130,7 +132,23 @@ fn a_step_that_runs_a_shell_script_is_opaque_so_it_asks_for_inputs_python() {
         message.contains("(windows, unix)") && message.contains("set inputs.python"),
         "{message}"
     );
-    assert!(definition["inputs"]["python"].is_null(), "{definition}");
+    // A script may install the project's environment, so a step after it that explore locates may only install tooling.
+    let (python, needs) = proposal(json!([
+        {"id": "deps", "run": ["sh", "-c", ".venv/bin/pip install -r requirements.txt"], "key": ["requirements.txt"]},
+        {"id": "tooling", "run": ["tooling/bin/pip", "install", "ruff"], "key": ["requirements.txt"]}]));
+    assert!(python.is_null(), "{python}");
+    assert_eq!(needs[0]["kind"], "configuration", "{needs:?}");
+    // One before it is still the first locatable one.
+    let (python, needs) = proposal(json!([
+        {"id": "deps", "run": ["uv", "sync"], "key": ["uv.lock"]},
+        {"id": "web", "run": ["sh", "-c", "npm ci"], "key": ["package-lock.json"]}]));
+    assert_eq!(python, json!(interpreter(".venv")));
+    assert!(needs.is_empty(), "{needs:?}");
+}
+
+/// The environment `prepare` needs for a project with a `requirements.txt`, setting the definition's inputs.
+fn prepare_needs(definition: &mut Value, root: &std::path::Path) -> Vec<Value> {
+    prepare(definition, root, &["requirements.txt".to_owned()])
 }
 
 #[test]

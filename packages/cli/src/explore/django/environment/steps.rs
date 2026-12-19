@@ -14,10 +14,12 @@ use redirects::{REDIRECTS, redirected};
 /// with its install subcommand. A shell script (`sh -c`, `cmd /c`), which explore doesn't read, may install them, so
 /// its need says to set `inputs.python` rather than add a step.
 pub(super) fn installs(run: &[String]) -> bool {
-    match command(run) {
-        Some(command) => installer(command),
-        None => !run.is_empty(),
-    }
+    opaque(run) || command(run).is_some_and(installer)
+}
+
+/// Whether a step runs a shell script (`sh -c`, `cmd /c`), which explore doesn't read.
+pub(super) fn opaque(run: &[String]) -> bool {
+    !run.is_empty() && command(run).is_none()
 }
 
 /// Whether a command runs an installer with its install subcommand.

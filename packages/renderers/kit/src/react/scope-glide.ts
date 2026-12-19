@@ -4,7 +4,7 @@
 import {ownViewChangeAttribute, viewChangeAnimationId} from '@githubnext/projections-renderer-sdk/presentation'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 import {glideFrames, planGlide, type GlideBox, type GlideItem} from '../scope-glide.js'
-import {glideElementLimit} from '../constants.js'
+import {glideElementLimit, viewMorphLeastFrames} from '../constants.js'
 
 /** The page's blocks as the old view drew them: each element's box, its item, and what each closed fold presented. */
 export interface GlideCapture {
@@ -124,6 +124,7 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   }
   const {steps, duration} = planGlide(items)
   if (!steps.length) return
+  const animations: Animation[] = []
   for (const step of steps) {
     const frames = glideFrames(step, duration, step.arrives ? Number(getComputedStyle(step.key).opacity) : 1)
     const timing = {duration, id: viewChangeAnimationId}
@@ -131,7 +132,7 @@ export function playGlide(root: Element, captured: GlideCapture): void {
       // The offset is on screen; a translate is drawn at the scale of what the block sits in (a zoomed stage, say), and,
       // as the `translate` property, before the block's own transform, so its own scale or rotation leaves it whole.
       const {x: sx, y: sy} = drawnScale(step.key.parentElement)
-      started(
+      animations.push(
         step.key.animate(
           frames.map(({offset, x, y}) => ({offset, translate: `${x / sx}px ${y / sy}px`})),
           {...timing, composite: 'add'},
@@ -139,7 +140,7 @@ export function playGlide(root: Element, captured: GlideCapture): void {
       )
     }
     if (step.arrives) {
-      started(
+      animations.push(
         step.key.animate(
           frames.map(({offset, opacity}) => ({offset, opacity})),
           timing,
@@ -147,18 +148,38 @@ export function playGlide(root: Element, captured: GlideCapture): void {
       )
     }
   }
+  playClocked(animations, duration)
 }
 
 /**
- * Draws a just-made animation at its start in this frame: an engine may otherwise wait for its next rendering update to
- * resolve its time, and paint the page at rest, where the glide is going, for a frame before drawing it back where it was.
+ * Plays a glide's `animations` on the view change clock, as `useViewMorph` plays its moves: drawn at their start until
+ * the first frame that draws them, then stepped once a frame, each frame at most `viewMorphLeastFrames`th of `duration`
+ * on. An engine resolves a just-made animation's start from its frame clock, which a busy frame leaves behind (the
+ * time its task or frame began, before the commit that made the glide), and a frame clock that falls behind catches
+ * up in a leap: run on that clock, a glide can be all but over by its first painted frame, or cross the page between
+ * two frames. Each animation ends finished, so what waits for it (`finished`) waits for the glide.
  */
-export function startNow(animation: Animation): Animation {
-  animation.currentTime = 0
-  return animation
-}
-
-/** A glide's animation, started now (`startNow`) and noted as the glide's own (`stopGlide`). */
-function started(animation: Animation): void {
-  glides.add(startNow(animation))
+function playClocked(animations: readonly Animation[], duration: number): void {
+  for (const animation of animations) {
+    glides.add(animation)
+    animation.pause()
+    animation.currentTime = 0
+  }
+  const most = duration / viewMorphLeastFrames
+  let last: number | undefined
+  let elapsed = 0
+  const step = (now: number) => {
+    // A glide stopped (`stopGlide`) or replaced by the next one has cancelled its animations: they drop out.
+    const playing = animations.filter(animation => animation.playState === 'paused')
+    if (!playing.length) return
+    elapsed = Math.min(duration, elapsed + (last === undefined ? 0 : Math.min(now - last, most)))
+    last = now
+    if (elapsed < duration) {
+      for (const animation of playing) animation.currentTime = elapsed
+      requestAnimationFrame(step)
+      return
+    }
+    for (const animation of playing) animation.finish()
+  }
+  requestAnimationFrame(step)
 }

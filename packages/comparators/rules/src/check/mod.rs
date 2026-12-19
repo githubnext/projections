@@ -32,7 +32,6 @@ pub const CEL: &[&str] = &[
     "bytes",
     "dyn",
     "has",
-    "matches",
     "contains",
     "startsWith",
     "endsWith",
@@ -98,6 +97,31 @@ pub const CEL: &[&str] = &[
 /// Whether `name` is one of CEL's functions.
 pub fn known(name: &str) -> bool {
     CEL.contains(&name) || name.starts_with('_') || name == "!_" || name == "-_"
+}
+
+/// Standard CEL functions this implementation doesn't register, each with
+/// what to write instead. `cel` is built without its `regex` feature, which
+/// would add about a quarter to the size of `rules.wasm`, so a call to one is
+/// an error when the file loads, never one at evaluation.
+pub const UNAVAILABLE: &[(&str, &str)] = &[(
+    "matches",
+    "rules have no regular expressions; test text with `startsWith`, `endsWith`, `contains`, `charAt`, `substring`, \
+     `size` or `in` a list",
+)];
+
+/// Why a call to `name` can't be made, when it is a standard CEL function this
+/// implementation doesn't register.
+pub fn unavailable(name: &str) -> Option<String> {
+    UNAVAILABLE
+        .iter()
+        .find(|(unavailable, _)| *unavailable == name)
+        .map(|(_, instead)| format!("`{name}()` is not available: {instead}"))
+}
+
+/// Whether `name` is CEL's, registered or not: a rules file's function or a
+/// hook helper can't take it.
+pub fn reserved(name: &str) -> bool {
+    known(name) || UNAVAILABLE.iter().any(|(unavailable, _)| *unavailable == name)
 }
 
 /// Namespaces of qualified function names.

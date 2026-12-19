@@ -921,7 +921,7 @@ sandbox on the largest legal input is a trade-off we gladly make for safety.
 <!-- prettier-ignore -->
 | | Choice | Licence | WebAssembly |
 |---|---|---|---|
-| CEL | [`cel`](https://crates.io/crates/cel) 0.15 (cel-rust), without its `chrono`, `regex` and encoder features | MIT | Builds for `wasm32-unknown-unknown` with zero imports; its dependencies (`antlr4rust`, `nom`, `lazy_static`, `thiserror`, `serde`) are pure Rust |
+| CEL | [`cel`](https://crates.io/crates/cel) 0.15 (cel-rust), without its `chrono`, `regex` and encoder features, so `matches()` is an error when a file loads (`regex` would add about a quarter to `rules.wasm`) | MIT | Builds for `wasm32-unknown-unknown` with zero imports; its dependencies (`antlr4rust`, `nom`, `lazy_static`, `thiserror`, `serde`) are pure Rust |
 | YAML | [`yaml-rust2`](https://crates.io/crates/yaml-rust2) 0.13, its event parser only | MIT or Apache-2.0 | Pure Rust, zero imports |
 
 Since neither crate bundles its license file, [`notices`](../../notices) stores

@@ -235,6 +235,19 @@ fn library_and_rules_functions_check_their_arguments() {
 }
 
 #[test]
+fn matches_is_an_error_when_the_file_loads() {
+    // The interpreter is built without CEL's regular expressions, so a call to `matches` would fail at evaluation.
+    let matches = "`matches()` is not available: rules have no regular expressions; test text with `startsWith`, \
+                   `endsWith`, `contains`, `charAt`, `substring`, `size` or `in` a list";
+    assert_eq!(about("'a'.matches('^a')"), [matches]);
+    assert_eq!(about("matches('a', '^a')"), [matches]);
+    assert_eq!(
+        errors(json!({"classify": {"summary": "item.label.matches('^a') ? 'A.' : 'B.'"}})),
+        [format!("invalid-rules at /classify/summary: {matches}")]
+    );
+}
+
+#[test]
 fn unknown_functions_are_errors_and_cel_functions_are_not() {
     assert_eq!(about("jsno(1)"), ["Undeclared function `jsno`; did you mean `json`?"]);
     assert_eq!(about("frobnicate(1)"), ["Undeclared function `frobnicate`"]);

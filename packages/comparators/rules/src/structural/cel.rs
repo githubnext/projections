@@ -10,7 +10,7 @@
 //! token estimator, `tokens(text)` and `tokens(text, family)`.
 
 use super::model::{Expression, Table, TokenSettings};
-use crate::check::known;
+use crate::check::{known, unavailable};
 use crate::library;
 use crate::value::{list, object, string, to_cel};
 use cel::common::ast::{EntryExpr, Expr, IdedExpr};
@@ -83,7 +83,9 @@ fn walk(expr: &IdedExpr, variables: &[&str], tables: &[Table], bound: &mut Vec<S
                         walk(target, variables, tables, bound, problems);
                     }
                     let ours = ["entity", "tokens"].contains(&call.func_name.as_str());
-                    if call.target.is_none() && !ours && !known(&call.func_name) {
+                    if let Some(why) = unavailable(&call.func_name) {
+                        problems.push(why);
+                    } else if call.target.is_none() && !ours && !known(&call.func_name) {
                         problems.push(format!("Unknown function `{}`", call.func_name));
                     }
                 }

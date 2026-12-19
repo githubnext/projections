@@ -36,6 +36,11 @@ return Extractor.Main(request =>
   [facts](../../../docs/contracts/facts.md).
 - `GitHubNext.Projections.Extractor.Testing`: the extension conformance harness
   (`Preservation.Compose`).
+- [`GitHubNext.Projections.Extractors.Dotnet/`](GitHubNext.Projections.Extractors.Dotnet/README.md):
+  the orchestration the .NET built-ins' libraries will share around the prebuilt
+  helper (the project's build, the helper in its own process and failure
+  reporting), ported from `dotnet-support`. It is internal source, compiled into
+  each library that uses it, and into its tests.
 
 `tools/sdkgen` generates `GitHubNext.Projections.Extractor/Contract/` (the
 contract's constants, shared messages and token weights) and

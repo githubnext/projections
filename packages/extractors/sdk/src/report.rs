@@ -164,8 +164,9 @@ impl Failed {
         format!("{}{stop} First: {at}", self.summary)
     }
 
-    /// The failure `error` reports: the [`Failed`] in its chain, else one whose summary is the chain's own messages,
-    /// where a tool that failed ([`crate::Failure`]) says only that it failed, not what it wrote, which stays on stderr.
+    /// The failure `error` reports, sharing its messages ([`Summaries::Messages`]): the [`Failed`] in its chain, else
+    /// one whose summary is the chain's own messages, where a tool that failed ([`crate::Failure`]) says only that it
+    /// failed, not what it wrote, which stays on stderr.
     /// Any other message in an error that holds one could repeat what the tool was given or wrote, so that error says
     /// only the tool's program and how it ended. A message that repeats the next's after `: ` says only its own words.
     pub fn of(error: &anyhow::Error) -> Self {
@@ -176,22 +177,19 @@ impl Failed {
         {
             return failed.clone();
         }
-        let causes: Vec<_> = error.chain().collect();
         // What the extractor was doing, as its author said, leads; it is said once, there.
-        let purpose = causes.iter().find_map(|cause| cause.downcast_ref::<Purposed>());
+        let purpose = error.chain().find_map(|cause| cause.downcast_ref::<Purposed>());
         let mut parts: Vec<String> = purpose.map(ToString::to_string).into_iter().collect();
-        match causes.iter().find_map(|cause| cause.downcast_ref::<crate::Failure>()) {
-            Some(failure) => parts.push(failure.message.clone()),
-            None => {
-                for (index, cause) in causes.iter().enumerate() {
-                    if cause.is::<Purposed>() {
-                        continue;
-                    }
-                    let part = own_words(cause.to_string(), causes.get(index + 1).map(ToString::to_string));
-                    if !part.is_empty() && !parts.contains(&part) {
-                        parts.push(part);
-                    }
-                }
+        for cause in error.chain().filter(|cause| !cause.is::<Purposed>()) {
+            let part = match cause.downcast_ref::<crate::Failure>() {
+                Some(failure) => failure.message.clone(),
+                None => cause.to_string(),
+            };
+            if !part.is_empty() && !parts.contains(&part) {
+                parts.push(part);
+            }
+            if cause.is::<crate::Failure>() {
+                break;
             }
         }
         let summary = parts.join(": ");
@@ -206,18 +204,44 @@ impl Failed {
     }
 }
 
-/// `message` without the next message in the chain, `next`, when it repeats it, alone or after `: `: the chain says it
-/// next.
-fn own_words(message: String, next: Option<String>) -> String {
-    let Some(said) = next.map(|said| said.trim().to_owned()).filter(|said| !said.is_empty()) else {
-        return message;
-    };
-    if message.trim() == said {
-        return String::new();
+/// What a failure report's summary shares of an error the extractor didn't report with [`fail`]
+/// (.decisions/0034-failure-summaries-are-the-sdks-words.md). Either way the whole error goes to stderr, the run's log,
+/// which the runner's summary points to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Summaries {
+    /// Only the SDK's own words: which tool its runner ran failed and how, else that the extractor failed. Report a
+    /// reason you want shared with [`fail`].
+    #[default]
+    Sdk,
+    /// The error chain's messages, outermost first ([`Failed::of`]), with a tool's output from the SDK's runner still
+    /// left out. Choosing it designates your errors' messages for output, shared beyond the run's log (a pull request
+    /// comment, a CI artifact): you are responsible for none of them holding a tool's output or a secret.
+    Messages,
+}
+
+impl Failed {
+    /// The failure `error` reports, its summary as `summaries` says: the [`Failed`] in its chain whichever it is.
+    pub fn summarized(error: &anyhow::Error, summaries: Summaries) -> Self {
+        match summaries {
+            Summaries::Messages => Self::of(error),
+            Summaries::Sdk => Self::in_sdk_words(error),
+        }
     }
-    match message.trim_end().strip_suffix(&format!(": {said}")) {
-        Some(own) => own.trim_end().to_owned(),
-        None => message,
+
+    /// [`Summaries::Sdk`]: the [`Failed`] in `error`'s chain, else the SDK's words for a tool its runner ran
+    /// ([`crate::Failure`] and the like), else the shared words. No other message is shared.
+    fn in_sdk_words(error: &anyhow::Error) -> Self {
+        if let Some(failed) = error
+            .downcast_ref::<Failed>()
+            .or_else(|| error.chain().find_map(|cause| cause.downcast_ref::<Failed>()))
+        {
+            return failed.clone();
+        }
+        let said = error.chain().find_map(crate::process::tool_said);
+        Self {
+            summary: bounded(said.as_deref().unwrap_or(crate::contract::messages::EXTRACTOR_FAILED)),
+            first: None,
+        }
     }
 }
 
@@ -369,21 +393,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_purpose_leads_a_tool_that_never_started_once() {
-        let missing = anyhow::Error::new(std::io::Error::from(std::io::ErrorKind::NotFound));
-        let error = crate::tool_failure("npm", purposed(Some(" Reading\tthe packages "), missing));
-        let summary = Failed::of(&error).summary;
-        assert!(
-            summary.starts_with("Reading the packages failed: Extractor tool npm failed"),
-            "{summary}"
+    fn by_default_a_summary_is_only_the_sdks_words() {
+        let error = anyhow::anyhow!("the file is empty").context("Cannot read s3cr3t.yaml");
+        assert_eq!(Failed::summarized(&error, Summaries::Sdk).summary, "The extractor failed");
+        assert_eq!(
+            Failed::summarized(&error, Summaries::Messages).summary,
+            "Cannot read s3cr3t.yaml: the file is empty"
         );
-        assert_eq!(summary.matches("Reading the packages").count(), 1, "{summary}");
+        let said = fail("Nothing to read", None).context("Cannot read s3cr3t.yaml");
+        assert_eq!(Failed::summarized(&said, Summaries::Sdk).summary, "Nothing to read");
     }
 
     #[test]
-    fn a_purpose_with_nothing_in_it_is_none() {
-        let error = purposed(Some(" \n "), anyhow::anyhow!("npm exited with exit status: 1"));
-        assert_eq!(Failed::of(&error).summary, "npm exited with exit status: 1");
+    fn a_tool_that_never_started_says_only_which() {
+        let argv = ["/nonexistent/tool".to_owned()];
+        let missing = crate::spawn_bounded(&argv, std::path::Path::new("/"), None, &Default::default(), 10).unwrap_err();
+        let error = missing.context("Token s3cr3t-wrapper failed");
+        assert_eq!(
+            Failed::summarized(&error, Summaries::Sdk).summary,
+            "Could not start /nonexistent/tool"
+        );
     }
 
     #[test]
@@ -430,10 +459,15 @@ mod tests {
         };
         let error = anyhow::Error::new(tool).context("Extractor tool dotnet failed");
         assert!(format!("{error:#}").contains("pj-canary-stderr"), "the run's log keeps it");
+        // Sharing its messages, the error says the context's words and the tool's, never what the tool wrote.
         let failed = Failed::of(&error);
-        // Any other message in the error could repeat what the tool was given or wrote: only the tool's words are said.
-        assert_eq!(failed.summary, "dotnet exited with exit status: 1");
+        assert_eq!(failed.summary, "Extractor tool dotnet failed: dotnet exited with exit status: 1");
         assert!(!failed.to_string().contains("pj-canary"), "{failed}");
+        // In the SDK's words, only the tool's.
+        assert_eq!(
+            Failed::summarized(&error, Summaries::Sdk).summary,
+            "dotnet exited with exit status: 1"
+        );
         // A failure the extractor reported is reported as it is, the context around it aside.
         let reported = fail("It failed", Some(Diagnostic::new("why"))).context("outer");
         assert_eq!(Failed::of(&reported).to_string(), "It failed. First: why");

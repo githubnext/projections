@@ -78,6 +78,12 @@ focused pages), extract helpers, and simplify branching. When you split a doc
 page, keep the original path as an index linking to topic pages alongside it,
 the way [`runner.md`](../runner.md) and [`runner/`](../runner/) do.
 
+For documentation, hitting the limit always means splitting the page into
+focused topic pages, with the original path kept as their index. It never means
+condensing or cutting prose to fit, and a contributor's added text is never
+trimmed to make room for it
+([decision 0031](../../.decisions/0031-split-long-docs.md)).
+
 When keeping a file together is genuinely the cleaner design, add a variance to
 `.considered.yaml` instead of twisting the code to fit:
 

@@ -11,7 +11,7 @@ type Stage = pipeline::Stage<Plain<Vec<String>>>;
 /// How many characters of what a failed tool wrote a failures case's `quote` keeps.
 const QUOTED_CHARS: usize = 60;
 type Pipeline = pipeline::Pipeline<Plain<Vec<String>>>;
-use projections_extractor_sdk::{Context, Diagnostic, contract, fail, schema, serve, testing};
+use projections_extractor_sdk::{Context, Diagnostic, Summaries, contract, fail, schema, serve, serve_with, testing};
 use serde_json::{Map, Value, json};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -25,7 +25,11 @@ const CASE: &str = "PROJECTIONS_CONFORMANCE_CASE";
 fn main() -> ExitCode {
     if std::env::args().any(|argument| argument == "--failure") {
         let case: Value = serde_json::from_str(&std::env::var(CASE).unwrap_or_default()).unwrap_or_default();
-        return serve(Context::read("conformance"), |cx| failing(cx, &case));
+        let summaries = match case["summaries"].as_str() {
+            Some("messages") => Summaries::Messages,
+            _ => Summaries::Sdk,
+        };
+        return serve_with(summaries, Context::read("conformance"), |cx| failing(cx, &case));
     }
     if std::env::args().any(|argument| argument == "--extract") {
         let case: Value = serde_json::from_str(&std::env::var(CASE).unwrap_or_default()).unwrap_or_default();
@@ -48,7 +52,7 @@ fn answer(input: &str) -> Result<Value> {
     let given: Value = serde_json::from_str(input)?;
     let case = &given["case"];
     match given["family"].as_str().unwrap_or_default() {
-        "protocol" => protocol(case),
+        "protocol" | "scope-globs" => protocol(case),
         "round-trip" => round_trip(case),
         "failures" => failures(case),
         "composition" => composition(case),
@@ -81,14 +85,12 @@ fn protocol(case: &Value) -> Result<Value> {
         return Ok(serde_json::from_str(&stdout)?);
     }
     let stderr = String::from_utf8_lossy(&output.stderr);
-    // An error the SDK met is a failure report with status 1: its summary is the error's message.
-    if output.status.code() == Some(1) {
-        if let Some(summary) = serde_json::from_str::<Value>(&stdout)
-            .ok()
-            .and_then(|report| report["failure"]["summary"].as_str().map(str::to_owned))
-        {
-            bail!("{summary}");
-        }
+    // An error the SDK met is a failure report with status 1, its summary only the SDK's words: its message is the
+    // first line of stderr, the run's log.
+    if output.status.code() == Some(1)
+        && serde_json::from_str::<Value>(&stdout).is_ok_and(|report| report["failure"]["summary"].is_string())
+    {
+        bail!("{}", stderr.lines().next().unwrap_or_default());
     }
     // Otherwise an error is its message only from an extractor that failed and wrote nothing: one that also wrote, or
     // exited 0, broke the protocol, and the case says so.
@@ -233,7 +235,7 @@ fn failures(case: &Value) -> Result<Value> {
         .write_all(case["stdin"].to_string().as_bytes())?;
     let output = child.wait_with_output()?;
     let report: Value = serde_json::from_slice(&output.stdout).context("the extractor wrote no failure report")?;
-    Ok(json!({"exit": output.status.code(), "report": report}))
+    Ok(json!({"exit": output.status.code(), "report": report, "stderr": String::from_utf8_lossy(&output.stderr)}))
 }
 
 /// A failures case's extractor: it warns, then fails as it says, or with its error, each message the context of the next.

@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:githubnext:projections:dotnet-facts:facts",
+  "title": "The .NET extractors' facts",
+  "description": "The facts the .NET helper gathers about one revision for the .NET extractors' C# code to read: their private format, which core neither reads nor versions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["factsVersion", "gatherer", "facts"],
+  "properties": {
+    "factsVersion": {
+      "description": "The facts envelope's version, which the helper and the extractors that ship with it agree on.",
+      "type": "number",
+      "const": 0
+    },
+    "gatherer": {
+      "description": "What gathered the facts.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": {
+          "description": "The name of the program that gathered the facts, such as `dotnet-helper`.",
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "description": "The gatherer's version.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "facts": {
+      "description": "Every fact, flat, in a stable order: by kind, then ID, then each fact's canonical JSON, so the same revision gives the same bytes.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/fact"
+      }
+    }
+  },
+  "$defs": {
+    "kind": {
+      "description": "The fact's kind, namespaced by the extractor that reads it (`efcore.entity`), or shared (`source.location`).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+$"
+    },
+    "id": {
+      "description": "Identifies the fact, unique in its document: other facts refer to it by this ID.",
+      "type": "string",
+      "minLength": 1
+    },
+    "fact": {
+      "description": "A fact: its kind, its ID when other facts refer to it, and the kind's own fields. Facts refer to each other by ID, never by nesting. A reader skips kinds and keeps fields it doesn't know.",
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/kind"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    }
+  }
+}

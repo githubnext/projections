@@ -461,6 +461,18 @@ pub const TOOLCHAIN_CACHES: &str = "PROJECTIONS_TOOLCHAIN_CACHES"
 The variable in which the runner lists, comma-separated, the toolchain cache variables it pointed at caches
 Projections keeps (`GOCACHE,GOMODCACHE`), so an extractor can tell them from a cache the user set and granted.
 
+### `WINDOWS_BASE`
+
+```rust
+pub const WINDOWS_BASE: [&str; 18] = _
+```
+
+Windows' machine-wide locations and settings, which the runner gives every
+extractor on Windows as it gives `SystemRoot`, and the empty stand-ins for the
+user's data folders (`APPDATA`, `LOCALAPPDATA`) it gives one unless the
+definition grants the real ones. A tool's base environment passes on those the
+extractor received.
+
 ## Functions
 
 ### `apart::announce_part`
@@ -705,6 +717,18 @@ fn main() -> std::process::ExitCode {
     })
 }
 ```
+
+A failure's summary is only the SDK's words unless you report it with `crate::fail`
+(`Summaries::Sdk`); `main_with` can share the error's messages instead.
+
+### `main_with`
+
+```rust
+pub fn main_with(summaries: Summaries, extractor: &str, collect: impl FnOnce(&Context) -> Result<Value>) -> ExitCode
+```
+
+`main`, its failure's summary as `summaries` says: `Summaries::Messages` designates the error's messages for
+output, and you then keep them free of tool output and secrets.
 
 ### `normalize_extraction`
 
@@ -1137,6 +1161,14 @@ pub fn serve(context: Result<Context>, collect: impl FnOnce(&Context) -> Result<
 
 `main` for a context the caller prepared, for example with its helper
 directory.
+
+### `serve_with`
+
+```rust
+pub fn serve_with(summaries: Summaries, context: Result<Context>, collect: impl FnOnce(&Context) -> Result<Value>) -> ExitCode
+```
+
+`serve`, its failure's summary as `summaries` says (`main_with`).
 
 ### `sha256`
 
@@ -1819,7 +1851,7 @@ same whoever starts it.
 | `diagnostics` | `pub fn diagnostics(&self) -> String` | The diagnostics recorded so far: their last 32 KiB. |
 | `directory` | `pub fn directory(&self) -> Option<&Path>` | The project's directory, or `None` when the revision is read from Git objects. |
 | `entry` | `pub fn entry(&self, relative: &str) -> Result<FileEntry>` | One of the revision's files: whether it is a symlink, and its size. |
-| `environment` | `pub fn environment(&self, names: &[String]) -> BTreeMap<String, String>` | The base tool environment (a UTF-8 locale, UTC, `PATH`, `SystemRoot`, and the temporary directory the runner gives the extractor in `TMPDIR`, `TMP` and `TEMP`) plus each of `names` this process received. |
+| `environment` | `pub fn environment(&self, names: &[String]) -> BTreeMap<String, String>` | The base tool environment (a UTF-8 locale, UTC, `PATH`, `SystemRoot`, the temporary directory the runner gives the extractor in `TMPDIR`, `TMP` and `TEMP`, and on Windows the machine's locations and the user folders' stand-ins in `crate::WINDOWS_BASE`) plus each of `names` this process received. |
 | `estimate_tokens` | `pub fn estimate_tokens(&self, text: &str, family: Option<&str>) -> Result<Estimate>` | Estimates how many tokens a language model counts in `text`, with the estimator version and family the definition's `tokens` names (`family` overrides its family). A definition without `tokens` is an error: the version is never implicit, so an extraction's estimates are the same in every release. |
 | `exists` | `pub fn exists(&self, relative: &str) -> Result<bool>` | Whether `relative` is a file or directory of the examined revision: one of its files, or a directory some file is inside. A path Git ignores in a checkout isn't part of the revision. |
 | `extractor` | `pub fn extractor(&self) -> &str` | The name of the extractor this process runs. |
@@ -2037,7 +2069,8 @@ it knows where. Return it with `fail`; `crate::serve` writes it as the failure r
 | `first` | `pub first: Option<Diagnostic>` |  |
 | `from_json` | `pub fn from_json(value: &Value) -> Option<Self>` | One read from a failure report's `failure`: `None` unless it has a nonempty `summary`. |
 | `json` | `pub fn json(&self) -> Value` | Its JSON, the failure report's `failure`. |
-| `of` | `pub fn of(error: &Error) -> Self` | The failure `error` reports: the `Failed` in its chain, else one whose summary is the chain's own messages, where a tool that failed (`crate::Failure`) says only that it failed, not what it wrote, which stays on stderr. Any other message in an error that holds one could repeat what the tool was given or wrote, so that error says only the tool's program and how it ended. A message that repeats the next's after `: ` says only its own words. |
+| `of` | `pub fn of(error: &Error) -> Self` | The failure `error` reports, sharing its messages (`Summaries::Messages`): the `Failed` in its chain, else one whose summary is the chain's own messages, where a tool that failed (`crate::Failure`) says only that it failed, not what it wrote, which stays on stderr. Any other message in an error that holds one could repeat what the tool was given or wrote, so that error says only the tool's program and how it ended. A message that repeats the next's after `: ` says only its own words. |
+| `summarized` | `pub fn summarized(error: &Error, summaries: Summaries) -> Self` | The failure `error` reports, its summary as `summaries` says: the `Failed` in its chain whichever it is. |
 | `summary` | `pub summary: String` |  |
 
 ### `Failure`
@@ -2616,6 +2649,7 @@ Where the examined revision is and what it is.
 |---|---|---|
 | `build_outputs` | `pub build_outputs: Option<Vec<String>>` | Files under `root` that the definition's `execution.buildOutputs` matched, repository-relative: build output the revision doesn't track (Git may ignore them), which the extractor lists and reads with the revision's own files. Absent when the definition declares none. |
 | `checkout` | `pub checkout: Option<String>` | Where the repository's dependencies (such as `node_modules`) are installed for this run: the root itself in place or in a prepared workspace, or the user's checkout when a materialized revision borrows them; a nested project's are in its `project` directory there. Absent under container isolation and in `git-objects` mode. |
+| `declared_scope` | `pub declared_scope: Option<Vec<String>>` | The scope as the definition declares it (or its built-in's inputs imply it), repository-relative, with its globs as written rather than resolved against this revision: `scope` names only the paths a glob matches here. Present only when it holds a glob; otherwise it is `scope`. The SDKs check a subject anchor against both, so one a glob declares is absent at a revision without it rather than outside the scope. |
 | `files` | `pub files: Option<FileList>` | The examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones Git doesn't ignore), listed before any prepare step ran, so installed dependencies and generated files are never among them, whatever the mode. The SDKs' `files()` lists these, with `buildOutputs`, within `scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in `git-objects` mode, where the Git tree is the list. |
 | `git` | `pub git: Option<GitObjects>` | In `git-objects` mode: the Git directory and the examined tree. |
 | `mode` | `pub mode: String` | How the revision is given: the user's checkout read in place, a reused workspace, a temporary materialization, or Git objects with nothing on disk. |
@@ -2705,6 +2739,21 @@ A private build directory, removed on drop.
 | `0` | `0: PathBuf` |  |
 | `new` | `pub fn new(base: &Path, kind: &str) -> Result<Self>` | A new directory in `base`. On Unix only its owner can enter it. |
 | `temporary` | `pub fn temporary(kind: &str) -> Result<Self>` | A new directory in the system's temporary directory, outside the examined revision: build output there never shows in the user's checkout, even when a stopped extraction can't remove it. |
+
+### `Summaries`
+
+```rust
+pub enum Summaries
+```
+
+What a failure report's summary shares of an error the extractor didn't report with `fail`
+(.decisions/0034-failure-summaries-are-the-sdks-words.md). Either way the whole error goes to stderr, the run's log,
+which the runner's summary points to.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Messages` | `Messages` | The error chain's messages, outermost first (`Failed::of`), with a tool's output from the SDK's runner still left out. Choosing it designates your errors' messages for output, shared beyond the run's log (a pull request comment, a CI artifact): you are responsible for none of them holding a tool's output or a secret. |
+| `Sdk` | `Sdk` | Only the SDK's own words: which tool its runner ran failed and how, else that the extractor failed. Report a reason you want shared with `fail`. |
 
 ### `TooMuchOutput`
 

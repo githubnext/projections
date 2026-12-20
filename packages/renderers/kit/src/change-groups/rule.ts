@@ -38,9 +38,9 @@ function endsOf(model: ComparisonModel, row: EntityChange<Relationship>): {from:
 }
 
 /**
- * The kit's default rule for which changes a person reads as one (`ChangeGroup`), used when the comparison carries no
- * groups of its own (`ComparisonModel.groups`, which win): a default, not a contract, so a later rule may group less.
- * It is structural, never by text similarity:
+ * Which changes a person reads as one (`ChangeGroup`): the comparison's own groups (`ComparisonModel.groups`, which
+ * win), else, for a comparison written before groups, the kit's rule, the same as the default comparator's
+ * (`packages/comparators/default/src/groups.rs`). It is structural, never by text similarity:
  *
  * - An entity's change groups with others of the same status, kind and container whose delta is the same: each field
  *   that changed (its own and each `data` field), with the same value before and after. An added or removed entity's

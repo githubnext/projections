@@ -1,7 +1,7 @@
 {
   "version": 0,
   "description": "Per SDK, each conformance case it does not run (<family>/<case>) and why: a case about values its types rule out, or behaviour it does not implement yet. The runner (tools/scripts/sdk-conformance.mjs) fails a gap for a case that no longer exists. ceiling is how many there are: a gap can only be removed, lowering it.",
-  "ceiling": 89,
+  "ceiling": 99,
   "gaps": {
     "go": {
       "protocol/items-that-are-a-string": "Extraction.Entities is a slice",
@@ -32,11 +32,15 @@
       "failures/failed-tools-held-together": "The Go SDK's driver runs failed tools in a later change",
       "failures/failed-tools-whose-output-overlaps": "The Go SDK's driver runs failed tools in a later change",
       "failures/a-failed-tool-past-many-errors": "The Go SDK's driver runs failed tools in a later change",
+      "failures/a-quote-of-a-failed-tool-past-many-errors": "The Go SDK's driver runs failed tools in a later change",
       "failures/a-message-that-quotes-part-of-what-a-failed-tool-wrote": "The Go SDK's driver runs failed tools in a later change",
       "failures/a-failed-tool-the-sdk-ran-is-named": "The Go SDK's driver runs failed tools in a later change",
       "failures/a-failed-tool-the-sdk-ran-leads-with-its-purpose": "The Go SDK's driver runs failed tools in a later change",
+      "failures/a-tool-the-sdk-ran-that-wrote-too-much": "The Go SDK's driver runs failed tools in a later change",
       "failures/a-command-line-is-never-parsed": "The Go SDK's driver runs failed tools in a later change",
-      "failures/a-command-line-given-as-a-list-is-never-parsed": "The Go SDK's driver runs failed tools in a later change"
+      "failures/a-command-line-given-as-a-list-is-never-parsed": "The Go SDK's driver runs failed tools in a later change",
+      "failures/an-error-and-its-cause-with-messages-shared": "The Go SDK's driver runs failed tools in a later change",
+      "failures/a-failed-tool-with-messages-shared": "The Go SDK's driver runs failed tools in a later change"
     },
     "rust": {
       "protocol/items-that-are-a-string": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
@@ -60,7 +64,8 @@
       "protocol/a-warning-without-a-message": "A Rust Diagnostic always has a message, so Context::warn has nothing to refuse",
       "failures/failed-tools-held-together": "Rust has no error that holds several",
       "failures/failed-tools-whose-output-overlaps": "Rust has no error that holds several",
-      "failures/a-failed-tool-past-many-errors": "Rust has no error that holds several"
+      "failures/a-failed-tool-past-many-errors": "Rust has no error that holds several",
+      "failures/a-quote-of-a-failed-tool-past-many-errors": "Rust has no error that holds several"
     },
     "dotnet": {
       "protocol/items-that-are-a-string": "Extraction.Entities is a List<Entity>",
@@ -92,15 +97,20 @@
       "failures/failed-tools-held-together": "The Python SDK's driver runs failed tools in a later change",
       "failures/failed-tools-whose-output-overlaps": "The Python SDK's driver runs failed tools in a later change",
       "failures/a-failed-tool-past-many-errors": "The Python SDK's driver runs failed tools in a later change",
+      "failures/a-quote-of-a-failed-tool-past-many-errors": "The Python SDK's driver runs failed tools in a later change",
       "failures/a-message-that-quotes-part-of-what-a-failed-tool-wrote": "The Python SDK's driver runs failed tools in a later change",
       "failures/a-failed-tool-the-sdk-ran-is-named": "The Python SDK's driver runs failed tools in a later change",
       "failures/a-failed-tool-the-sdk-ran-leads-with-its-purpose": "The Python SDK's driver runs failed tools in a later change",
+      "failures/a-tool-the-sdk-ran-that-wrote-too-much": "The Python SDK's driver runs failed tools in a later change",
       "failures/a-command-line-is-never-parsed": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-command-line-given-as-a-list-is-never-parsed": "The Python SDK's driver runs failed tools in a later change"
+      "failures/a-command-line-given-as-a-list-is-never-parsed": "The Python SDK's driver runs failed tools in a later change",
+      "failures/an-error-and-its-cause-with-messages-shared": "The Python SDK's driver runs failed tools in a later change",
+      "failures/a-failed-tool-with-messages-shared": "The Python SDK's driver runs failed tools in a later change"
     },
     "typescript": {
       "failures/a-failed-tool-the-sdk-ran-is-named": "The TypeScript SDK has no tool runner, and a program is named only from one",
-      "failures/a-failed-tool-the-sdk-ran-leads-with-its-purpose": "The TypeScript SDK has no tool runner, which a purpose is given to"
+      "failures/a-failed-tool-the-sdk-ran-leads-with-its-purpose": "The TypeScript SDK has no tool runner, which a purpose is given to",
+      "failures/a-tool-the-sdk-ran-that-wrote-too-much": "The TypeScript SDK has no tool runner, which bounds a tool's stdout"
     }
   }
 }

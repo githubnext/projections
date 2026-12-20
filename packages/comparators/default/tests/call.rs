@@ -97,7 +97,7 @@ fn a_comparison_has_mirrored_reverse_order_and_no_extra_fields() {
     let comparison = module(&input());
     let mut keys: Vec<_> = comparison.as_object().unwrap().keys().cloned().collect();
     keys.sort();
-    assert_eq!(keys, ["changes", "order", "protocolVersion", "steps"]);
+    assert_eq!(keys, ["changes", "groups", "order", "protocolVersion", "steps"]);
     assert_eq!(comparison["protocolVersion"], 0);
     assert_eq!(comparison["order"], json!({"reverse": "mirror"}));
 }

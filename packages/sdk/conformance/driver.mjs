@@ -11,7 +11,7 @@ import * as contract from '../src/extractor/constants/contract.generated.ts'
 import {Context, Pipeline} from '../src/extractor/pipeline.ts'
 import {compose} from '../src/extractor/testing.ts'
 import {estimateTokens, tokenPieces} from '../src/extractor/tokens.ts'
-import {fail, readRequest, request, result, warn} from '../src/extractor.ts'
+import {fail, readRequest, request, result, setSummaries, warn} from '../src/extractor.ts'
 
 /** How many characters of what a failed tool wrote a failures case's `quote` keeps. */
 const QUOTED_CHARS = 60
@@ -91,14 +91,14 @@ async function preservation(testCase) {
   return {value: {added}}
 }
 
-/** A failures case, run as an extractor runs: its failure report and exit status. */
+/** A failures case, run as an extractor runs: its failure report, exit status and stderr. */
 function failures(testCase) {
   const run = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), '--failure'], {
     input: JSON.stringify(testCase.stdin),
     encoding: 'utf8',
     env: {...process.env, PROJECTIONS_CONFORMANCE_CASE: JSON.stringify(testCase)},
   })
-  return {value: {exit: run.status, report: JSON.parse(run.stdout)}}
+  return {value: {exit: run.status, report: JSON.parse(run.stdout), stderr: run.stderr}}
 }
 
 /** The error a failures case's tool ends with, as Node raises a failed child process's. */
@@ -131,7 +131,8 @@ async function wrapped(testCase) {
     } else if (wrap.embed !== undefined) {
       error = new Error(`${wrap.embed} (${error.message})`, {cause: error})
     } else if (wrap.quote !== undefined) {
-      error = new Error(`${wrap.quote}: ${`${error.stderr}`.slice(0, QUOTED_CHARS)}`, {cause: error})
+      // What the first tool wrote, wherever its error now is.
+      error = new Error(`${wrap.quote}: ${`${errors[0].stderr}`.slice(0, QUOTED_CHARS)}`, {cause: error})
     } else {
       const raised = error
       try {
@@ -153,6 +154,7 @@ async function wrapped(testCase) {
 
 /** A failures case's extractor: it reads the request, warns, then fails as it says or throws its error, uncaught. */
 async function failing(testCase) {
+  if (testCase.summaries) setSummaries(testCase.summaries)
   void request.root
   for (const warning of testCase.warnings ?? []) warn(warning)
   if (testCase.fail) fail(...testCase.fail)
@@ -163,6 +165,7 @@ async function failing(testCase) {
 
 const families = {
   protocol,
+  'scope-globs': protocol,
   'round-trip': testCase =>
     testCase.message === 'request'
       ? {value: requestFrom(JSON.stringify(testCase.value)).toJSON()}

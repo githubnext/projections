@@ -1,5 +1,5 @@
 use super::{Checker, Scope, concrete, inputs, numeric};
-use crate::rules::{Classify, ContextRule, Expression, Match, NewStep, Pass, Rules, Steps, Variable};
+use crate::rules::{Classify, ContextRule, Expression, Groups, Match, NewStep, Pass, Rules, Steps, Variable};
 use crate::types::{self, Ty, assignable, list, map};
 
 pub(super) fn run(mut checker: Checker, rules: &Rules) -> Checker {
@@ -40,6 +40,9 @@ pub(super) fn run(mut checker: Checker, rules: &Rules) -> Checker {
             ..
         }) => checker.steps_plan(variables, add, rank.as_ref(), summary.as_ref(), &stage, &annotation),
         None => {}
+    }
+    if let Some(groups) = &rules.groups {
+        checker.groups(groups, &stage);
     }
     if let Some(metadata) = &rules.metadata {
         let mut scope = stage;
@@ -115,6 +118,23 @@ impl Checker {
                 self.diagnostics
                     .push(ids.at("invalid-rules", ids.parsed.id, &format!("Context must be a list of IDs, not {ty}")));
             }
+        }
+    }
+
+    /// Checks `groups`: its variables, then `where` (a bool) and `key` per
+    /// change, and `summary` (a string) per group, with its `members`.
+    fn groups(&mut self, groups: &Groups, stage: &Scope) {
+        let mut scope = stage.clone();
+        self.variables(&mut scope, &groups.variables);
+        let change = per_change(&scope).with("annotation", self.annotation.clone());
+        if let Some(when) = &groups.when {
+            self.condition(when, &change);
+        }
+        if let Some(key) = &groups.key {
+            self.check(key, &change);
+        }
+        if let Some(summary) = &groups.summary {
+            self.text(summary, &scope.with("members", list(Ty::Object("Change"))));
         }
     }
 

@@ -12,16 +12,23 @@ namespace GitHubNext.Projections.Extractor;
 /// </summary>
 public static class Extractor
 {
+    /// <summary>The longest type name a failure's summary says.</summary>
+    private const int MaxTypeChars = 256;
+
     /// <summary>Runs <paramref name="extract"/> as the extractor and returns the process's exit code.</summary>
     /// <param name="extract">The extractor.</param>
     /// <param name="keepReceivedJson">
     /// Whether the request keeps its JSON as it was received (<see cref="Request.ReceivedJson" />), for an extractor that
     /// gives it to a tool it runs.
     /// </param>
-    public static int Main(Func<Request, Extraction> extract, bool keepReceivedJson = false)
+    /// <param name="summaries">
+    /// What a failure's summary shares of an exception the extractor doesn't throw with <see cref="Fail"/>
+    /// (<see cref="Summaries"/>): only the SDK's words by default.
+    /// </param>
+    public static int Main(Func<Request, Extraction> extract, bool keepReceivedJson = false, Summaries summaries = Summaries.Sdk)
     {
         ArgumentNullException.ThrowIfNull(extract);
-        return MainAsync(request => Task.FromResult(extract(request)), keepReceivedJson).GetAwaiter().GetResult();
+        return MainAsync(request => Task.FromResult(extract(request)), keepReceivedJson, summaries).GetAwaiter().GetResult();
     }
 
     /// <summary>Runs <paramref name="extract"/> as the extractor and returns the process's exit code.</summary>
@@ -30,11 +37,15 @@ public static class Extractor
     /// Whether the request keeps its JSON as it was received (<see cref="Request.ReceivedJson" />), for an extractor that
     /// gives it to a tool it runs.
     /// </param>
-    public static async Task<int> MainAsync(Func<Request, Task<Extraction>> extract, bool keepReceivedJson = false)
+    /// <param name="summaries">
+    /// What a failure's summary shares of an exception the extractor doesn't throw with <see cref="Fail"/>
+    /// (<see cref="Summaries"/>): only the SDK's words by default.
+    /// </param>
+    public static async Task<int> MainAsync(Func<Request, Task<Extraction>> extract, bool keepReceivedJson = false, Summaries summaries = Summaries.Sdk)
     {
         ArgumentNullException.ThrowIfNull(extract);
         using var stdout = Console.OpenStandardOutput();
-        return await RunAsync(extract, () => Request.ReadStdin(keepReceivedJson), stdout, Console.Error).ConfigureAwait(false);
+        return await RunAsync(extract, () => Request.ReadStdin(keepReceivedJson), stdout, Console.Error, summaries).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -45,7 +56,8 @@ public static class Extractor
         Func<Request, Task<Extraction>> extract,
         Func<Request> read,
         Stream stdout,
-        TextWriter stderr)
+        TextWriter stderr,
+        Summaries summaries = Summaries.Sdk)
     {
         Request? request = null;
         try
@@ -58,12 +70,14 @@ public static class Extractor
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             // A stage's failure arrives wrapped in its stage's; the report is the failure's, stderr says which stage.
-            var failure = Failure(error) ?? Fail(Summary(error));
-            // The log has all of it first: the exception's type, message, inner exceptions and stack. A stream whose
-            // reader has gone can't take what goes to it, and that mustn't stop the other or replace the failure.
+            var failure = Failure(error) ?? Fail(Summary(error, summaries));
+
+            // The report first, from the SDK's words alone: what logging the exception runs (its ToString, its
+            // Message) is its own code, which mustn't keep the report from being written. A stream whose reader has
+            // gone can't take what goes to it, and that mustn't stop the other or replace the failure.
             try
             {
-                Error(stderr, Shown(error));
+                Request.WriteJson(Request.Report(failure, request?.Warnings ?? []), stdout);
             }
             catch (IOException)
             {
@@ -71,7 +85,7 @@ public static class Extractor
 
             try
             {
-                Request.WriteJson(Request.Report(failure, request?.Warnings ?? []), stdout);
+                Error(stderr, Shown(error));
             }
             catch (IOException)
             {
@@ -82,158 +96,105 @@ public static class Extractor
     }
 
     /// <summary>
-    /// A failure's summary for <paramref name="error"/>: its message, then each inner exception's, outermost first, each
-    /// once, joined with <c>: </c> as the other SDKs join an error's chain, and cut as <see cref="Bounded"/> cuts it; the
-    /// shared words when they say nothing. A wrapper that repeats its inner exception's message after <c>: </c> says only
-    /// its own words. An exception that holds a failed tool (<see cref="ToolFailedException"/>), or may, says only the
-    /// SDK's own words: which stage failed (<see cref="StageFailedException"/>) and which tool failed and its exit code,
-    /// as the Rust SDK's <c>Failure</c> does. Any other message in it, an <see cref="AggregateException"/>'s among them,
-    /// could repeat what the tool was given or wrote, and the summary is shared beyond the run's log, which keeps it.
+    /// A failure's summary for <paramref name="error"/>, in the SDK's words alone
+    /// (.decisions/0034-failure-summaries-are-the-sdks-words.md): which stages failed (<see cref="StageFailedException"/>),
+    /// outermost first, then which tool and how (<see cref="ToolException"/>: one that failed, didn't start or wrote too
+    /// much), else that the extractor failed, with the exception's type (<see cref="TypeOf"/>). Never a message: one could
+    /// repeat what a tool was given or wrote, or a secret, and the summary is shared beyond the run's log, which keeps the
+    /// whole error and which the runner's summary points to. Throw <see cref="Fail"/> to share a reason.
     /// </summary>
-    internal static string Summary(Exception error)
+    internal static string Summary(Exception error, Summaries summaries = Summaries.Sdk)
     {
-        var (held, complete) = FailedToolIn(error);
-        var guarded = held is not null || !complete;
-        var parts = new List<string>();
-        var named = false;
-        var at = error;
-        for (var depth = 0; at is not null && depth < Limits.MaxFailureCauses; depth++, at = at.InnerException)
-        {
-            var message = at switch
-            {
-                ToolFailedException failed => ToolSummary(failed),
-                StageFailedException stage => string.Create(CultureInfo.InvariantCulture, $"The stage `{stage.StageName}` failed"),
-                _ when guarded => "",
-                // Its message holds each of its exceptions': the chain ends with it.
-                AggregateException => MessageOf(at).Trim(),
-                _ => OwnWords(MessageOf(at).Trim(), at.InnerException),
-            };
-            if (message.Length > 0 && !parts.Contains(message, StringComparer.Ordinal))
-            {
-                parts.Add(message);
-            }
-
-            if (at is ToolFailedException)
-            {
-                named = true;
-                break;
-            }
-
-            // Said, its message holds each of its exceptions'; held back, the chain goes on to a stage within it.
-            if (at is AggregateException && !guarded)
-            {
-                break;
-            }
-        }
-
-        if (!named && held is not null && !parts.Contains(ToolSummary(held), StringComparer.Ordinal))
-        {
-            parts.Add(ToolSummary(held));
-        }
-
-        // What the extractor was doing, as its author said, leads.
-        if (PurposeIn(error, held) is { } purpose)
-        {
-            parts.Insert(0, string.Create(CultureInfo.InvariantCulture, $"{purpose} failed"));
-        }
-
-        return parts.Count == 0 ? Messages.ExtractorFailed : Bounded(WellFormed(string.Join(": ", parts)));
-    }
-
-    /// <summary>
-    /// The <see cref="ToolException.Purpose" /> of the failed tool <paramref name="held" />, else of the first tool error
-    /// in <paramref name="error"/>'s chain of inner exceptions.
-    /// </summary>
-    private static string? PurposeIn(Exception error, ToolFailedException? held)
-    {
-        if (held is not null)
-        {
-            return held.Purpose;
-        }
-
-        var at = error;
-        for (var depth = 0; at is not null && depth < Limits.MaxFailureCauses; depth++, at = at.InnerException)
-        {
-            if (at is ToolException tool)
-            {
-                return tool.Purpose;
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// The first failed tool <paramref name="error"/> holds, through its inner exceptions and an
-    /// <see cref="AggregateException"/>'s, and whether the search finished within <see cref="Limits.MaxFailureExceptions"/>
-    /// exceptions: past that, or behind inner exceptions that can't be read, one may be held unseen.
-    /// </summary>
-    private static (ToolFailedException? Held, bool Complete) FailedToolIn(Exception error)
-    {
+        var stages = new List<string>();
+        var said = new List<string>();
+        string? type = null;
         var seen = new HashSet<Exception>(ReferenceEqualityComparer.Instance);
-        var pending = new Queue<Exception>([error]);
-        while (pending.TryDequeue(out var at))
+        var at = error;
+        for (var depth = 0; at is not null && depth < Limits.MaxFailureCauses && seen.Add(at); depth++, at = at.InnerException)
         {
-            if (!seen.Add(at))
+            switch (at)
             {
-                continue;
+                case ToolException tool:
+                    // With messages shared, a tool's error follows the words around it, its own never.
+                    return Bounded(WellFormed(string.Join(": ", [.. summaries == Summaries.Messages ? said : stages, ToolSummary(tool)])));
+                case StageFailedException stage:
+                    var words = string.Create(CultureInfo.InvariantCulture, $"The stage `{stage.StageName}` failed");
+                    if (!stages.Contains(words, StringComparer.Ordinal))
+                    {
+                        stages.Add(words);
+                        said.Add(words);
+                    }
+
+                    break;
+                default:
+                    type ??= TypeOf(at);
+
+                    // A message is read only when it may be shared: an override of Message can do anything.
+                    var own = summaries == Summaries.Messages ? OwnWords(MessageOf(at).Trim(), at.InnerException) : "";
+                    if (own.Length > 0 && !said.Contains(own, StringComparer.Ordinal))
+                    {
+                        said.Add(own);
+                    }
+
+                    break;
             }
 
-            if (seen.Count > Limits.MaxFailureExceptions)
+            // An aggregate's message holds each of its exceptions': with its messages shared, the chain ends with it.
+            if (summaries == Summaries.Messages && at is AggregateException)
             {
-                return (null, false);
-            }
-
-            if (at is ToolFailedException failed)
-            {
-                return (failed, true);
-            }
-
-            if (!InnerOf(at, pending))
-            {
-                return (null, false);
+                break;
             }
         }
 
-        return (null, true);
+        if (summaries == Summaries.Messages)
+        {
+            var shared = string.Join(": ", said);
+            return shared.Length == 0 ? Messages.ExtractorFailed : Bounded(WellFormed(shared));
+        }
+
+        var failed = Messages.ExtractorFailed;
+        if (stages.Count > 0)
+        {
+            failed = stages[^1];
+            stages.RemoveAt(stages.Count - 1);
+        }
+
+        stages.Add(type is null ? failed : string.Create(CultureInfo.InvariantCulture, $"{failed} with {type}"));
+        return Bounded(WellFormed(string.Join(": ", stages)));
     }
 
     /// <summary>
-    /// Queues <paramref name="error"/>'s inner exceptions, an <see cref="AggregateException"/>'s each, else its one;
-    /// false when reading them throws, so what they hold can't be known.
+    /// The type <paramref name="error"/> is (<c>System.InvalidOperationException</c>), as a failure's summary may say it:
+    /// a name, never text; <see langword="null"/> for one with no such name.
     /// </summary>
-    private static bool InnerOf(Exception error, Queue<Exception> pending)
+    private static string? TypeOf(Exception error)
     {
-        try
-        {
-            if (error is AggregateException aggregate)
-            {
-                foreach (var inner in aggregate.InnerExceptions)
-                {
-                    pending.Enqueue(inner);
-                }
-            }
-            else if (error.InnerException is { } inner)
-            {
-                pending.Enqueue(inner);
-            }
-
-            return true;
-        }
-        catch (Exception unreadable) when (unreadable is not OutOfMemoryException)
-        {
-            return false;
-        }
+        var type = error.GetType();
+        return new[] { type.FullName, type.Name }.FirstOrDefault(name => name is { Length: > 0 and <= MaxTypeChars } && name.All(TypeNameChar));
     }
+
+    /// <summary>Whether <paramref name="c"/> can be in a type's name as a summary says it.</summary>
+    private static bool TypeNameChar(char c) => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '`' or '+';
 
     /// <summary>
     /// What a failed tool says in a summary: which tool it was and its exit code; that a tool failed, for one made
     /// without them.
     /// </summary>
-    private static string ToolSummary(ToolFailedException failed) =>
-        string.IsNullOrEmpty(failed.Tool)
-            ? ToolFailedException.Unnamed
-            : string.Create(CultureInfo.InvariantCulture, $"{failed.Tool} exited with exit code {failed.ExitCode}");
+    private static string ToolSummary(ToolException failed)
+    {
+        var tool = failed.Tool;
+        var named = !string.IsNullOrEmpty(tool);
+        return failed switch
+        {
+            ToolFailedException exited when named => string.Create(CultureInfo.InvariantCulture, $"{tool} exited with exit code {exited.ExitCode}"),
+            ToolOutputTooLargeException over when named => ToolOutputTooLargeException.Described(tool!, over.Limit, over.Written),
+            ToolOutputTooLargeException => ToolOutputTooLargeException.Unnamed,
+            ToolNotStartedException when named => string.Create(CultureInfo.InvariantCulture, $"Could not start {tool}"),
+            ToolNotStartedException => ToolNotStartedException.Unnamed,
+            _ when named => string.Create(CultureInfo.InvariantCulture, $"{tool} failed"),
+            _ => ToolFailedException.Unnamed,
+        };
+    }
 
     /// <summary>
     /// <paramref name="message"/> without <paramref name="inner"/>'s message when it repeats it, alone or after

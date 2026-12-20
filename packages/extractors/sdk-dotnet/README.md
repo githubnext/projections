@@ -27,25 +27,45 @@ return Extractor.Main(request =>
 });
 ```
 
+An exception the extractor doesn't catch is reported in the SDK's words alone: a
+pull request or CI artifact shows which stage failed, how a tool `Request.Run`
+ran ended, or the exception's type
+(`The extractor failed with System.InvalidOperationException`), and where the
+whole error is, never its message, which can hold a tool's output or a secret.
+**To share why, throw `Extractor.Fail` with a reason in your own words**,
+keeping tool output and secrets out of it:
+`throw Extractor.Fail("No App.csproj in the project: set inputs.project");`.
+`Extractor.Main(extract, summaries: Summaries.Messages)` designates your
+exceptions' messages for output instead: you are then responsible for none of
+them holding a tool's output or a secret, and a tool's error still says only the
+SDK's words.
+
 - `GitHubNext.Projections.Extractor`: the entry point (`Extractor.Main`,
   `Extractor.Fail`); the request, its accessors, the revision's files and the
   subject's anchors; warnings and failures; paths read inside the revision and
-  tools run without a shell and with bounded output (`Request.ReadText`,
-  `Request.Run`, with a `ToolCommand.Purpose` a failure's summary leads with:
-  your words, never a tool's output or a secret); canonical JSON, generated
-  values and token estimates; pipelines of stages (`Pipeline<TContext>`,
-  `Stage<TContext>`, `Graph`) and [facts](../../../docs/contracts/facts.md).
+  tools run with bounded output (`Request.ReadText`, `Request.Run`); canonical
+  JSON, generated values and token estimates; pipelines of stages
+  (`Pipeline<TContext>`, `Stage<TContext>`, `Graph`).
 - `GitHubNext.Projections.Extractor.Testing`: the extension conformance harness
   (`Preservation.Compose`).
+- [`GitHubNext.Projections.Extractors.Dotnet/`](GitHubNext.Projections.Extractors.Dotnet/README.md):
+  the orchestration the .NET built-ins' libraries will share around the prebuilt
+  helper (the project's build, the helper in its own process and failure
+  reporting), ported from `dotnet-support`. It is internal source, compiled into
+  each library that uses it, and into its tests.
+
+`GitHubNext.Projections.Extractors.Dotnet/Facts/` isn't a package: it is the
+.NET extractors' private [facts](../../../docs/contracts/facts.md) format, the
+helper's JSON, read by `internal` source each of them compiles in.
 
 `tools/sdkgen` generates `GitHubNext.Projections.Extractor/Contract/` (the
 contract's constants, shared messages and token weights) and
 `GitHubNext.Projections.Extractor/Schema/` (the protocol's and domain schemas'
-types, and the facts envelope and kinds) from the SDK contract
+types) from the SDK contract
 ([`contract.json`](../../schemas/fixtures/sdk/contract.json)) and the published
-schemas; don't edit them, `tools fix --only sdkgen` regenerates them. Everything
-else is written by hand. `conformance/` is the suite's driver, and `test/` the
-SDK's own tests.
+schemas, and the facts types from their schemas in `Facts/schemas`; don't edit
+them, `tools fix --only sdkgen` regenerates them. Everything else is written by
+hand. `conformance/` is the suite's driver, and `test/` the SDK's own tests.
 
 ## Building and testing
 

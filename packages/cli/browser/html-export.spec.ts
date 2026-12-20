@@ -1,6 +1,6 @@
 // `projections compare --html`: one file that presents a comparison with its real renderer and full interaction,
 // opened from disk with every network request refused, as someone the file was sent to would open it.
-import {test, expect, type Page, type Request} from '@playwright/test'
+import {chromium, test, expect, type Page, type Request} from '@playwright/test'
 import {execFileSync, spawnSync} from 'node:child_process'
 import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -14,6 +14,8 @@ let root: string
 let page: string
 let artifact: string
 let stderr: string
+/** The longest an exported page holds its load event (`loadHoldMs` in the Inspector's constants). */
+const loadHoldMs = 30_000
 
 test.beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'projections-html-export-'))
@@ -113,6 +115,47 @@ test('an exported comparison opens from disk with no network, and hovers, select
 
   expect(fetched).toEqual([])
   expect(errors).toEqual([])
+})
+
+test('an exported page holds its load event until its view has drawn, so what captures it once loaded sees the projection', async ({
+  page: tab,
+}) => {
+  await tab.addInitScript(() => {
+    addEventListener('load', () => {
+      Reflect.set(globalThis, 'statusAtLoad', document.querySelector('.ph')?.getAttribute('data-renderer-status') ?? 'none')
+    })
+  })
+  await tab.goto(pathToFileURL(page).href)
+  expect(await tab.evaluate(() => String(Reflect.get(globalThis, 'statusAtLoad')))).toBe('ready')
+  // The frame that held it is gone: the renderer's frames are all there is.
+  await expect(tab.locator('iframe:not(.ph-frame)')).toHaveCount(0)
+})
+
+test("Chrome's one-shot headless capture of an exported page sees the drawn view, not its startup", ({browserName}) => {
+  test.skip(browserName !== 'chromium', "A capture by Chrome's own command line")
+  // As `chrome --headless --dump-dom` (or `--screenshot`) is run on a file: it captures once the page has loaded.
+  const profile = mkdtempSync(join(tmpdir(), 'projections-html-capture-'))
+  try {
+    const flags = ['--headless', '--no-sandbox', '--disable-gpu', `--user-data-dir=${profile}`, '--dump-dom']
+    const captured = spawnSync(chromium.executablePath(), [...flags, pathToFileURL(page).href], {
+      encoding: 'utf8',
+      timeout: 60_000,
+      maxBuffer: 64 * 1024 * 1024,
+    })
+    expect(captured.stdout).toMatch(/data-renderer-status="ready"/u)
+    expect(captured.stdout).not.toContain('data-projections-stage="failed"')
+  } finally {
+    rmSync(profile, {recursive: true, force: true, maxRetries: 10, retryDelay: 200})
+  }
+})
+
+test('an exported page that cannot read its data lets its load event go at once', async ({page: tab}) => {
+  const broken = join(root, 'broken.html')
+  writeFileSync(broken, readFileSync(page, 'utf8').replace('"format":"projections.html-export"', '"format":"projections.not-an-export"'))
+  const started = Date.now()
+  await tab.goto(pathToFileURL(broken).href)
+  await expect(tab.locator('#root')).toContainText('The exported page holds no projection it can read')
+  expect(Date.now() - started).toBeLessThan(loadHoldMs / 2)
 })
 
 test("selecting an item or a relationship in an exported page opens the view's detail card", async ({page: tab}) => {

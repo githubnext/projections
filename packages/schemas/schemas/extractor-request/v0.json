@@ -78,6 +78,16 @@
             "maxLength": 1024
           }
         },
+        "declaredScope": {
+          "description": "The scope as the definition declares it (or its built-in's inputs imply it), repository-relative, with its globs as written rather than resolved against this revision: `scope` names only the paths a glob matches here. Present only when it holds a glob; otherwise it is `scope`. The SDKs check a subject anchor against both, so one a glob declares is absent at a revision without it rather than outside the scope.",
+          "type": "array",
+          "items": {
+            "description": "A repository-relative file or directory, `/`-separated, without `.` or `..` segments.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        },
         "buildOutputs": {
           "description": "Files under `root` that the definition's `execution.buildOutputs` matched, repository-relative: build output the revision doesn't track (Git may ignore them), which the extractor lists and reads with the revision's own files. Absent when the definition declares none.",
           "type": "array",

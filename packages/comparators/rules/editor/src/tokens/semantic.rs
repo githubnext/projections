@@ -126,7 +126,7 @@ pub(super) fn declarations(analysis: &Analysis, out: &mut Vec<(usize, usize, usi
     };
     let value = &document.value;
     let mut lists = vec!["/variables".to_owned()];
-    for section in ["classify", "steps", "metadata"] {
+    for section in ["classify", "steps", "groups", "metadata"] {
         lists.push(format!("/{section}/variables"));
     }
     for index in 0..value["context"].as_array().map_or(0, Vec::len) {

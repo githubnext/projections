@@ -26,7 +26,9 @@ pub fn main(id: &str, helpers: Helpers) -> ExitCode {
         })
         .with_comparisons(compare)
     });
-    projections_extractor_sdk::serve(context, |cx| projections_extractor_catalog::collect(id, cx))
+    projections_extractor_sdk::serve_with(projections_extractor_sdk::Summaries::Messages, context, |cx| {
+        projections_extractor_catalog::collect(id, cx)
+    })
 }
 
 /// Compares for a built-in extractor exactly as for a projection: the default

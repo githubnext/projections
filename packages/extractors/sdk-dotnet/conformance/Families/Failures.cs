@@ -20,10 +20,11 @@ internal static class FailuresFamily
                 request => Task.FromResult(Failing(request, testCase)),
                 () => Request.Read(testCase["stdin"]!.ToJsonString()),
                 stdout,
-                stderr)
+                stderr,
+                testCase["summaries"]?.GetValue<string>() == "messages" ? Summaries.Messages : Summaries.Sdk)
             .GetAwaiter()
             .GetResult();
-        return new JsonObject { ["exit"] = exit, ["report"] = JsonNode.Parse(stdout.ToArray()) };
+        return new JsonObject { ["exit"] = exit, ["report"] = JsonNode.Parse(stdout.ToArray()), ["stderr"] = stderr.ToString() };
     }
 
     private static Extraction Failing(Request request, JsonObject testCase)
@@ -99,15 +100,18 @@ internal static class FailuresFamily
             }
             else
             {
-                error = Raised(given, error);
+                error = Raised(given, error, errors[0]);
             }
         }
 
         return error;
     }
 
-    /// <summary><paramref name="error"/> as a <c>cause</c>, <c>repeat</c>, <c>quote</c> or <c>embed</c> wrap raises it.</summary>
-    private static InvalidOperationException Raised(JsonObject wrap, Exception error)
+    /// <summary>
+    /// <paramref name="error"/> as a <c>cause</c>, <c>repeat</c>, <c>quote</c> or <c>embed</c> wrap raises it; a quote is of
+    /// what the first tool, <paramref name="tool"/>, wrote, wherever its exception now is.
+    /// </summary>
+    private static InvalidOperationException Raised(JsonObject wrap, Exception error, ToolException tool)
     {
         if (wrap["cause"] is JsonValue cause)
         {
@@ -121,7 +125,7 @@ internal static class FailuresFamily
 
         if (wrap["quote"] is JsonValue quote)
         {
-            var wrote = error is ToolFailedException failed ? System.Text.Encoding.UTF8.GetString(failed.Stderr.Span) : throw new InvalidOperationException("a quoted tool didn't fail");
+            var wrote = tool is ToolFailedException failed ? System.Text.Encoding.UTF8.GetString(failed.Stderr.Span) : throw new InvalidOperationException("a quoted tool didn't fail");
             return new InvalidOperationException($"{quote.GetValue<string>()}: {wrote[..Math.Min(wrote.Length, QuotedChars)]}", error);
         }
 

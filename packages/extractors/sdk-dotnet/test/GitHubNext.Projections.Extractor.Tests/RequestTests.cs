@@ -50,15 +50,14 @@ public class RequestTests
     }
 
     [Fact]
-    public void AnUncaughtExceptionsSummaryIsItsMessagesOutermostFirst()
+    public void AnUncaughtExceptionSaysItsTypeNeverItsMessage()
     {
-        var error = new InvalidOperationException("Cannot read the schema", new IOException("the file is empty", new IOException("the file is empty")));
-        Assert.Equal("Cannot read the schema: the file is empty", Extractor.Summary(error));
-        Assert.Equal("The extractor failed", Extractor.Summary(new InvalidOperationException(" ")));
-        // A message that can't be read says nothing; the inner exception's still does.
-        Assert.Equal("the file is empty", Extractor.Summary(new Unreadable(new IOException("the file is empty"))));
-        // A lone surrogate, which JSON can't write, is U+FFFD; a pair stays.
-        Assert.Equal("schema \uFFFD missing \U0001F600", Extractor.Summary(new InvalidOperationException("schema \ud800 missing \U0001F600")));
+        var error = new InvalidOperationException("Cannot read s3cr3t.yaml", new IOException("Authorization: Bearer s3cr3t"));
+        Assert.Equal("The extractor failed with System.InvalidOperationException", Extractor.Summary(error));
+        // One whose message can't be read says its type all the same.
+        var unreadable = Extractor.Summary(new Unreadable(new IOException("the file is empty")));
+        Assert.StartsWith("The extractor failed with ", unreadable, StringComparison.Ordinal);
+        Assert.DoesNotContain("the file", unreadable, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -163,18 +162,54 @@ public class RequestTests
     }
 
     [Fact]
-    public void AnExceptionWhoseMessageIsNullStillHasASummary()
+    public void EveryToolErrorSaysOnlyTheSdksWords()
     {
-        Assert.Equal("Cannot read the schema", Extractor.Summary(new NullMessage(new InvalidOperationException("Cannot read the schema"))));
+        // A wrapper around any error from running a tool could repeat what it was given or wrote.
+        static string Wrapped(Exception tool) => Extractor.Summary(new InvalidOperationException("Token s3cr3t-wrapper failed", tool));
+
+        Assert.Equal("Could not start sh", Wrapped(new ToolNotStartedException("Could not start sh --token=s3cr3t", "sh", null)));
+        Assert.StartsWith("sh wrote 2 bytes", Wrapped(new ToolOutputTooLargeException("sh", 1, 2)), StringComparison.Ordinal);
+        Assert.Equal("sh failed", Wrapped(new ToolException("sh said s3cr3t-own-words", "sh")));
+        Assert.Equal("A tool failed", Wrapped(new ToolException("Authorization: Bearer s3cr3t-unnamed")));
+        Assert.Equal("A tool could not start", Wrapped(new ToolNotStartedException("Could not start s3cr3t-unnamed")));
     }
 
     [Fact]
-    public void AnAggregateWithoutAFailedToolSaysItsOwnMessageAndEachOfItsExceptions()
+    public void AnExceptionWhoseMessageIsNullStillHasASummary()
     {
-        Assert.Equal("Cannot read the schema", Extractor.Summary(new AggregateException("Cannot read the schema")));
+        Assert.EndsWith("NullMessage", Extractor.Summary(new NullMessage(new InvalidOperationException("Cannot read the schema"))), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MessagesSummariesShareTheMessagesButNeverAToolsOutput()
+    {
+        var read = new InvalidOperationException("Cannot read the schema", new IOException("the file is empty"));
+        Assert.Equal("Cannot read the schema: the file is empty", Extractor.Summary(read, Summaries.Messages));
+        Assert.Equal("The stage `read` failed: boom", Extractor.Summary(new StageFailedException("read", new InvalidOperationException("boom")), Summaries.Messages));
+        var failed = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("Authorization: Bearer s3cr3t\n"));
+        Assert.Equal("Cannot restore the packages: dotnet exited with exit code 1", Extractor.Summary(new InvalidOperationException("Cannot restore the packages", failed), Summaries.Messages));
+    }
+
+    [Fact]
+    public async Task AnExceptionsOwnCodeRunsOnlyAfterTheReport()
+    {
+        using var stdout = new MemoryStream();
+        var watched = new Watched(stdout);
+
+        Assert.Equal("The extractor failed with GitHubNext.Projections.Extractor.Tests.RequestTests+Watched", Extractor.Summary(watched));
+        Assert.Equal(0, watched.MessagesRead);
+        var exit = await Extractor.RunAsync(_ => throw watched, () => Request.Read(RequestJson()), stdout, new StringWriter());
+
+        Assert.Equal(1, exit);
+        Assert.True(watched.ReportedWhenLogged > 0, "the report was on stdout before the exception was logged");
+    }
+
+    [Fact]
+    public void AnAggregateSaysOnlyItsType()
+    {
         Assert.Equal(
-            "Cannot read the schema (the file is empty) (the folder is missing)",
-            Extractor.Summary(new AggregateException("Cannot read the schema", new IOException("the file is empty"), new IOException("the folder is missing"))));
+            "The extractor failed with System.AggregateException",
+            Extractor.Summary(new AggregateException("Cannot read s3cr3t", new IOException("the file is empty"), new IOException("the folder is missing"))));
     }
 
     [Fact]
@@ -198,7 +233,7 @@ public class RequestTests
         var exit = await Extractor.RunAsync(_ => throw new InvalidOperationException("Cannot read the schema"), () => Request.Read(RequestJson()), stdout, stderr);
 
         Assert.Equal(1, exit);
-        Assert.Contains("Cannot read the schema", System.Text.Encoding.UTF8.GetString(stdout.ToArray()), StringComparison.Ordinal);
+        Assert.Contains("The extractor failed with System.InvalidOperationException", System.Text.Encoding.UTF8.GetString(stdout.ToArray()), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -212,9 +247,9 @@ public class RequestTests
     }
 
     [Fact]
-    public void AWrapperThatRepeatsItsInnerMessageSaysItOnce()
+    public void AStagesFailureSaysWhichStageAndTheType()
     {
-        Assert.Equal("The stage `read` failed: boom", Extractor.Summary(new StageFailedException("read", new InvalidOperationException("boom"))));
+        Assert.Equal("The stage `read` failed with System.InvalidOperationException", Extractor.Summary(new StageFailedException("read", new InvalidOperationException("boom"))));
     }
 
     /// <summary>An exception whose message throws when read.</summary>
@@ -224,13 +259,10 @@ public class RequestTests
     }
 
     [Fact]
-    public void ALongSummaryKeepsWholeWordsWithinAThousandCharacters()
+    public void ALongSummaryIsCutWithinAThousandCharacters()
     {
-        Assert.Equal($"{string.Concat(Enumerable.Repeat("ééé ", 250)).TrimEnd()}…", Extractor.Summary(new InvalidOperationException(string.Concat(Enumerable.Repeat("ééé ", 300)))));
-        // No cut keeps a URL's password without the `@host` the runner's redaction finds it by, even at a character
-        // other whitespace tests take but Unicode's White_Space doesn't.
-        var cut = $"{new string('a', 980)} https://user:ttt\uFEFF{new string('t', 100)}@example.test";
-        Assert.Equal($"{new string('a', 980)}…", Extractor.Summary(new InvalidOperationException(cut)));
+        var summary = Extractor.Summary(new StageFailedException(string.Concat(Enumerable.Repeat("ééé ", 300)), new InvalidOperationException("x")));
+        Assert.True(summary.Length <= 1001 && summary.EndsWith('…'), summary);
     }
 
     [Fact]
@@ -352,6 +384,29 @@ public class RequestTests
     }
 
     /// <summary>An exception whose message is null, as an override can make it.</summary>
+    /// <summary>An exception that records when its own code runs: its message, and what stdout held when it was logged.</summary>
+    private sealed class Watched(MemoryStream stdout) : Exception("Cannot read the schema")
+    {
+        public int MessagesRead { get; private set; }
+
+        public long ReportedWhenLogged { get; private set; } = -1;
+
+        public override string Message
+        {
+            get
+            {
+                MessagesRead++;
+                return base.Message;
+            }
+        }
+
+        public override string ToString()
+        {
+            ReportedWhenLogged = stdout.Length;
+            return base.ToString();
+        }
+    }
+
     private sealed class NullMessage(Exception inner) : Exception("", inner)
     {
         public override string Message => null!;

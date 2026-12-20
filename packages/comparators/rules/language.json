@@ -181,7 +181,7 @@
     "collect",
     "template"
   ],
-  "revision": 5,
+  "revision": 6,
   "types": [
     {
       "fields": [
@@ -405,6 +405,23 @@
     {
       "fields": [
         [
+          "id",
+          "string"
+        ],
+        [
+          "changes",
+          "list<string>"
+        ],
+        [
+          "summary",
+          "string"
+        ]
+      ],
+      "name": "Group"
+    },
+    {
+      "fields": [
+        [
           "protocolVersion",
           "int"
         ],
@@ -415,6 +432,10 @@
         [
           "steps",
           "list<Step>"
+        ],
+        [
+          "groups",
+          "list<Group>"
         ],
         [
           "order",

@@ -743,9 +743,14 @@ keeps items once by ID and sorts them; namespaces that extractors add items in,
 and that the built-in reserves; and the conformance harness for a team's
 extractor. In TypeScript they're exported from
 `@githubnext/projections-sdk/extractor`, and the harness from
-`/extractor/testing`. The harness runs the built-in and the team's extractor on
-the same input and checks that every built-in item is unchanged, that the team's
+`/extractor/testing`. For an additive extractor, the harness runs the built-in
+and the team's extractor on the same input and checks that every built-in item
+is unchanged, apart from the built-in's documented exceptions, that the team's
 extractor builds the same extraction twice, and that the result is well formed.
+An extractor that replaces or drops a default stage, and so changes built-in
+items on purpose, uses the contract's separate compatibility check instead: its
+output stays well formed, each built-in item it leaves alone keeps its ID, and
+it documents which defaults it changed.
 
 ### Testing helpers
 
@@ -1232,8 +1237,12 @@ readers are thousands of lines each, so those moves wait for demand.
 is their home under this proposal, not a stopgap, and a team's code over one of
 them is a local Rust extractor.
 
-After phase 1, `dotnet-di` is a C# extractor, with no Rust crate: its entry in
-`.built-ins/` names the C# library
+After phase 1, `dotnet-di` is a C# extractor. Until its package publishes to
+NuGet, its Rust crate stays as a thin bridge that runs it and the CLI bundles
+both
+([0036](../../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)).
+Once it publishes, it has no Rust crate: its entry in `.built-ins/` names the C#
+library
 (`packages/extractors/sdk-dotnet/Projections.Extractors.DotnetServices`), its
 entry (`packages/extractors/sdk-dotnet/cmd/DotnetDi/Program.cs`), its default
 pipeline (`DotnetServices.Defaults`) and its conformance test
@@ -1718,7 +1727,8 @@ to load, naming it.
 
 ### Phase 1: the .NET SDK and its libraries
 
-The first integrations to move out. Deliverables:
+The first integrations to move to their ecosystem's language, and out of the CLI
+once their packages publish to NuGet. Deliverables:
 
 - `packages/extractors/sdk-dotnet/`: `GitHubNext.Projections.Extractor` (core,
   paths and processes, generated values, tokens, pipeline) and
@@ -1740,12 +1750,17 @@ The first integrations to move out. Deliverables:
   [#1289](https://github.com/githubnext/projections/pull/1289) specified, kept
   as the extractors' private format. It moves out of the published schemas into
   the .NET SDK, and needs no compatibility gate.
-- The three built-ins move out: the CLI no longer ships them or the helper, and
-  a definition names the extractor, whose package the team references. They
-  require a .NET 10 runtime from this release, where the helper alone needed
-  .NET SDK 8.0.100 or newer. Their READMEs and the changelog say so, and on a
-  machine without it they fail with a report that names the requirement.
-  `dotnet-public-api` leaves `pending`.
+- The three built-ins move to C#, one at a time, `efcore-schema` first. Until
+  their packages publish to NuGet, the CLI keeps shipping them behind their
+  existing Rust entries, which run the prebuilt C# extractor, so no definition
+  changes
+  ([0036](../../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)).
+  Once the packages publish, they move out: the CLI no longer ships them or the
+  helper, and a definition names the extractor, whose package the team
+  references. They require a .NET 10 runtime from this release, where the helper
+  alone needed .NET SDK 8.0.100 or newer. Their READMEs and the changelog say
+  so, and on a machine without it they fail with a report that names the
+  requirement. `dotnet-public-api` leaves `pending`.
 - `dotnet-services` removed in the same release, with its migration note and its
   Extending example ported to C#. `efcore-schema` and `dotnet-public-api` become
   composable for the first time, in C#.

@@ -10,6 +10,14 @@ framework-free (the comparison model, step timeline, staged motion, graph layout
 
 ## Framework-free (`@githubnext/projections-sdk/kit`)
 
+### `alignedItems`
+
+```ts
+alignedItems<T>(before: ReadonlyArray<T>, after: ReadonlyArray<T>, steps: ReadonlyArray<AlignStep>): Array<AlignedItem<T>>
+```
+
+An alignment's steps with their items (`AlignedItem`), for a caller that reads the items rather than their indices.
+
 ### `alignItems`
 
 ```ts
@@ -20,6 +28,46 @@ The two lists aligned item by item, in order (the SDK's `alignSequences`): a lon
 items kept, each other item removed (Before's) or added (After's), a stretch's removed items before its added ones.
 Lists longer than `limit` (`listDiffMaxItems` by default) are aligned only where they start and end alike.
 
+### `Alignment`
+
+```ts
+interface Alignment
+```
+
+Two sequences aligned (`alignSequences`): every item's step, and whether the alignment is a shortest one.
+
+| Member | Signature | Description |
+|---|---|---|
+| `minimal` | `minimal: boolean` | False when the limits stopped the search and the changed middle reads as replaced whole: removed, then added. |
+| `steps` | `steps: Array<AlignStep>` | Every item of both sequences once, in order: `same` and `removed` steps spell `before`, `same` and `added` `after`. |
+
+### `AlignOptions`
+
+```ts
+interface AlignOptions extends AlignLimits
+```
+
+How `alignSequences` searches: its limits, which of several shortest alignments it keeps, and whether it trims.
+
+| Member | Signature | Description |
+|---|---|---|
+| `budget` | `budget?: number` | Upper bound on edit distance × items compared, the work the search may do. Defaults to `alignBudget`. |
+| `maxDistance` | `maxDistance?: number` | Upper bound on the edit distance searched. Defaults to `alignMaxDistance`. |
+| `ties` | `ties?: AlignTies` | Which of several equally short alignments to keep (`AlignTies`). Defaults to `reading`. |
+| `trim` | `trim?: boolean` | Keep the items both sequences start and end with first, in linear time, and search only the middle between them: fast for long texts changed in one place. The budget is spent on the middle alone. |
+
+### `alignSequences`
+
+```ts
+alignSequences<T>(before: ReadonlyArray<T>, after: ReadonlyArray<T>, key?: (item: T) => string, options?: AlignOptions): Alignment
+```
+
+Aligns two sequences: the items both keep, in order, and the ones only `before` or only `after` has, by index, in
+reading order. Items are equal when `key` gives them the same string (by default, the item as a string). The
+alignment is a shortest one (Myers' algorithm, in memory the square of the edit distance), the tie-break choosing
+among several (`ties`), unless the limits stop the search: then the changed middle reads as removed whole, then
+added whole, and `minimal` is false.
+
 ### `alignSplines`
 
 ```ts
@@ -28,6 +76,14 @@ alignSplines(before: Spline, after: Spline): [Spline, Spline]
 
 Two chains split into the same number of segments that correspond by position along each route (see `align`), so
 each control point of one has its counterpart in the other: the same curves, ready to interpolate point by point.
+
+### `AlignStep`
+
+```ts
+type AlignStep = { after: number; before: number; op: "same" } | { after: number; op: "added" } | { before: number; op: "removed" }
+```
+
+One step of an alignment: an item both sequences keep, or one only `before` or only `after` has, by its index.
 
 ### `architectureIcon`
 
@@ -1825,6 +1881,7 @@ A run of a diff card line's text in one tone.
 |---|---|---|
 | `changed` | `changed?: boolean` | A note that names what changed in a value (a summary's changed paths, `FieldLine.details`): a changed value. |
 | `context` | `context?: boolean` | A note that describes the view around the card rather than the card (see `KindLineText.context`). |
+| `font` | `font?: "code"` | `code` sets this run in the code font on a line that isn't (a data key a summary line names, see `FieldLine.field`): one line of text and code runs. |
 | `text` | `text: string` | The text, verbatim. |
 | `tone` | `tone?: "arrow" \| "note" \| "now" \| "was"` | `was` (struck, removed hue), `now` (added hue), `arrow` or `note` (muted sans). |
 
@@ -2506,6 +2563,7 @@ One field change as text, for drawing inline (see `ValueChange` and GraphCanvas 
 | `after` | `after?: string \| undefined` | The After value as written (`formatValue`); `undefined` when only Before has the field, which it then shows as removed (see `fieldStatus`). |
 | `before` | `before?: string \| undefined` | The Before value as written (`formatValue`); `undefined` when only After has the field, which it then shows as added (see `fieldStatus`). |
 | `details` | `details?: ChangedDetails` | The paths within the field's value that changed (`changedDetails`), for two values too deep or long to draw: the line is then a summary that names them after `key` (`summaryText`: `payload details changed: [5].type`). |
+| `field` | `field?: string` | The field a summary line names, as written (`payload`, `methods.add.basis`): drawn in the code font before the line's words in `key` (`changed`), so the line reads `payload changed`. |
 | `key` | `key: string` | The field's name, or a leaf's path within an object field (`hardwareProfile.vmSize`, `ingress[0].from_port`). |
 | `members` | `members?: ListMembers` | A list's change as the members it gained and lost (see `listMembers`), each as written: drawn as those members rather than the two lists whole, where one changed item hides among the rest. |
 | `of` | `of?: ReadonlyArray<string>` | The items whose change the line shows, when they aren't the card it is drawn on: a relationship into the card (see `GraphCanvasProps.changedRelationshipFields`). Its values are marked as theirs (the SDK's `changedValueOf`). |
@@ -2551,7 +2609,8 @@ fieldLineWords(line: FieldLine): string
 ```
 
 A line's change in words, for an accessible name: `version 1.6 to 1.7`, `aliases localLink added`,
-`indirect true removed` or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone.
+`indirect true removed` or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone,
+after the field it names (`payload changed`).
 
 ### `fieldStatus`
 
@@ -3587,6 +3646,16 @@ The items a folded list draws that `shown` leaves out: a lone one between two sh
 row because its fold would take as much room. An opened fold's run isn't counted: it is still folded, the person
 opened it. Report them (`useScopeKept`), so the host doesn't count a row it sees as hidden.
 
+### `keptShare`
+
+```ts
+keptShare(before: string, after: string): number
+```
+
+The share of the longer passage's words that both keep, in order (their longest common subsequence of words): 1 for
+the same words, 0 when they share none or either has none. Spaces and punctuation don't count. Passages too far
+apart to compare within `alignSequences`' default limits keep only the words they start and end with.
+
 ### `kindColorToken`
 
 ```ts
@@ -3915,6 +3984,17 @@ lerpPoint(a: Point, b: Point, mix: number): Point
 ```
 
 A point `mix` of the way from `a` to `b`.
+
+### `lineDiff`
+
+```ts
+lineDiff(beforeText: string, afterText: string, limits?: AlignLimits): LineDiff
+```
+
+A line diff of two texts. Lines are equal only when their text and their terminator match, so line-ending and
+final-newline changes show as changed lines. Common leading and trailing lines are kept in linear time and the
+middle is aligned in Myers' classic order (`alignSequences`), within `limits`, beyond which the middle shows as
+wholly replaced (`minimal: false`).
 
 ### `lineSpline`
 
@@ -4616,6 +4696,65 @@ partOwners(model: ComparisonModel | undefined): ReadonlyMap<string, string>
 The change each further part of a split or merge presents, by its row's ID: the host's filter names the change, and
 the part is kept with it (`InteractionOptions.partOf`).
 
+### `passageDiff`
+
+```ts
+passageDiff(before: string, after: string, options?: PassageDiffOptions): PassageDiffResult
+```
+
+Two versions of a passage of prose compared sentence by sentence (`sentenceTokens`, aligned by `alignSequences`):
+each run of changed sentences whole, with `context` unchanged sentences on each side of it, in hunks; the unchanged
+sentences between and around them counted rather than drawn. Runs whose context would meet share a hunk, so no count
+is ever 0. Sentences compare without the space after them, so a sentence that only moved to the passage's end is the
+same sentence. A change keeping under `rewriteShare` of the longer side's words is a rewrite (`PassagePart`).
+
+### `PassageDiffOptions`
+
+```ts
+interface PassageDiffOptions
+```
+
+How a passage diff reads: how much context it draws, and where a change becomes a rewrite.
+
+| Member | Signature | Description |
+|---|---|---|
+| `context` | `context?: number` | Unchanged sentences drawn on each side of a change, for context. Defaults to `passageContextSentences`. |
+| `rewriteShare` | `rewriteShare?: number` | The share of the longer side's words a change must keep (`keptShare`) to read word by word; below it, it is a rewrite. Defaults to `passageRewriteShare`. |
+
+### `PassageDiffResult`
+
+```ts
+interface PassageDiffResult
+```
+
+Two versions of a passage compared sentence by sentence (`passageDiff`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `hunks` | `hunks: Array<PassageHunk>` | The changed stretches, in order; none when no sentence changed. |
+| `later` | `later: number` | How many unchanged sentences come after the last hunk, not drawn: every sentence, when none changed. |
+
+### `PassageHunk`
+
+```ts
+interface PassageHunk
+```
+
+A stretch of a passage diff that is drawn: changes, with the unchanged sentences around them for context.
+
+| Member | Signature | Description |
+|---|---|---|
+| `earlier` | `earlier: number` | How many unchanged sentences come between the previous hunk (or the passage's start) and this one, not drawn. |
+| `parts` | `parts: Array<PassagePart>` | The hunk in reading order: its context and any unchanged sentences between its changes, and its changes. |
+
+### `PassagePart`
+
+```ts
+type PassagePart = { after: string; before: string; op: "changed"; rewrite: boolean } | { after: string; before: string; op: "same" }
+```
+
+One part of a passage diff's hunk: unchanged sentences drawn for context, or a change.
+
 ### `pillMethod`
 
 ```ts
@@ -4823,6 +4962,16 @@ one removed run then one added run (`gatherChanges`), spaced from the run it rep
 where it starts. A rewrite instead where the diff keeps too little (`isRewrite`), or the passages are too long to
 compare (`proseDiffMaxTokens`).
 
+### `proseDiffPieces`
+
+```ts
+proseDiffPieces(pieces: ReadonlyArray<ProsePiece>): ProseDiffResult
+```
+
+A word diff of a passage in pieces (a passage diff's sentences, `PassageDiff`): an unchanged piece's words kept as
+they are, and each changed piece compared on its own (`proseDiff`), so a rewrite, or the size limit, applies to that
+piece alone: struck through then followed by its new wording, inline, never taking the unchanged sentences around it.
+
 ### `ProseDiffResult`
 
 ```ts
@@ -4852,6 +5001,20 @@ A piece of a run: words, or inline code, as `Prose` would set it (its backticks 
 |---|---|---|
 | `code` | `code: boolean` | Whether the piece is inline code (set in the code font, wrapping only between its words). |
 | `text` | `text: string` | The piece's characters, as drawn. |
+
+### `ProsePiece`
+
+```ts
+interface ProsePiece
+```
+
+One piece of a passage diffed piece by piece (`proseDiffPieces`): its two wordings, and whether it changed.
+
+| Member | Signature | Description |
+|---|---|---|
+| `after` | `after: string` | The piece as After words it, its spaces included. |
+| `before` | `before: string` | The piece as Before words it, its spaces included. |
+| `changed` | `changed: boolean` | Whether the piece changed: an unchanged one is drawn as it is, whatever spaces its two sides differ by. |
 
 ### `ProseRun`
 
@@ -4897,6 +5060,34 @@ proseTokens(passage: string): Array<ProsePart>
 
 A passage's tokens as `Prose` reads it (`proseSpans`: backticks delimit code, an escaped or unclosed one is literal),
 each a word, spaces or punctuation, words and code apart.
+
+### `proseWordDiff`
+
+```ts
+proseWordDiff(before: string, after: string): Array<ProseWordRun> | undefined
+```
+
+A word diff of two passages of protocol prose (inline code in backtick spans, as `proseSpans` reads them), as runs
+in reading order, or `undefined` when either is too long to compare. Each code span is one token, compared whole and
+with its font, so code that became words (or words code) is a change; the text between them is compared word by word.
+Changes separated only by spaces gather into one, removed then added (`gatherRuns`), and an added run that would
+touch the removed text it replaces says it needs a space before it (`spaced`). Runs carry their text without
+backticks, for a host to set code in its code font.
+
+### `ProseWordRun`
+
+```ts
+interface ProseWordRun extends WordRun
+```
+
+One run of a prose word diff (`proseWordDiff`): its words, or one inline code span, and whether it is code.
+
+| Member | Signature | Description |
+|---|---|---|
+| `code` | `code: boolean` | Whether the run is inline code (a backtick span of the prose, its backticks gone), set in the code font. |
+| `op` | `op: "added" \| "removed" \| "same"` | `same` for text both passages have, `removed` for text only `before` has, `added` for text only `after` has. |
+| `spaced` | `spaced?: true` | Set on the first added run of a change that replaces removed text when neither has a space between them: draw a space before it, outside its mark, so the new words don't run into the old ones. |
+| `text` | `text: string` | The run's text, never empty: the `same` and `removed` runs spell `before`, the `same` and `added` runs `after`. |
 
 ### `RadiusStep`
 
@@ -5463,6 +5654,16 @@ One part of a segment (`joinedRuns`): its text, and whether it is a run of separ
 | `joined` | `joined: boolean` | Whether it is a run of two or more separators, set whole. |
 | `text` | `text: string` | The part's text. |
 
+### `sentenceTokens`
+
+```ts
+sentenceTokens(text: string): Array<string>
+```
+
+Splits a passage of prose into its sentences, each with the space after it, so they spell the passage: a sentence
+ends after `.`, `!` or `?` and a space, or at a line break, never inside inline code (a backtick span, as `Prose`
+reads it), so `` `a.b` `` stays one sentence's.
+
 ### `settle`
 
 ```ts
@@ -5668,6 +5869,14 @@ splinePath(points: Spline): string
 ```
 
 The SVG path data of a chain.
+
+### `splitLines`
+
+```ts
+splitLines(text: string): Array<Line>
+```
+
+Splits text into lines, keeping each line's terminator. A trailing terminator ends the last line rather than starting an empty one.
 
 ### `spreadPorts`
 
@@ -6860,6 +7069,23 @@ withSegments(points: Spline, segments: number): Spline
 ```
 
 A chain with exactly `segments` segments drawing the same curve.
+
+### `wordDiff`
+
+```ts
+wordDiff(before: string, after: string): Array<WordRun> | undefined
+```
+
+A word diff of two passages, as runs in reading order (removed text before the text that replaced it), or
+`undefined` when either is too long to compare. Words, spaces and punctuation are the tokens.
+
+### `wordTokens`
+
+```ts
+wordTokens(text: string): Array<string>
+```
+
+Splits text into words, runs of space and single marks of punctuation: the tokens a word diff compares, which spell the text.
 
 ### `wrapAcross`
 
@@ -8169,6 +8395,22 @@ Notice({ shown, total, noun, children }: { children?: ReactNode; noun: string; s
 A status line saying a renderer draws only `shown` of `total` items (`noun`, plural, such as `entities`), then
 `children` when given (which items it kept and what it left out), pointing to search and the host's table for the
 rest. Renders nothing when everything is shown.
+
+### `PassageDiff`
+
+```ts
+PassageDiff({ before, after, context, emphasis, paint }: { after: string; before?: string | undefined; context?: number; emphasis?: number; paint?: boolean }): Element
+```
+
+A long prose passage that changed, drawn where it changed (the SDK's `passageDiff`), as one paragraph: each run of
+changed sentences whole, with one unchanged sentence of context on each side (`context` sentences), and the
+unchanged sentences around them counted in the flow ("… 4 sentences unchanged …") rather than drawn. A light edit
+reads with its context word by word, the edit compared on its own so its context is never marked
+(`proseDiffPieces`); a rewrite, where under half of the words survive, as the old sentences struck through, then the
+new ones, rather than interleaved. Everything runs inline, one space apart, with no line break the passage doesn't
+have. A sentence never ends inside inline code. A held pane draws its own revision's sentences in the same
+paragraph. Without `before`, or when nothing changed, it is the passage as `Prose`. For a short passage, where every
+sentence fits, use `ProseDiff`.
 
 ### `PillItem`
 

@@ -2,7 +2,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {changedDetails, detailsText, fieldChanges, formatChange, formatValue, type FieldStatus} from '@githubnext/projections-renderer-kit'
 import type {ChangeLine} from './change-lines.js'
-import {fieldLabel} from './field-labels.js'
+import {fieldLabel, fieldLabels} from './field-labels.js'
 
 /** A field's value as the schema writes it: a function default as its call (`cuid(1)`, `now()`), else as extracted. */
 function fieldValue(value: unknown): string {
@@ -21,13 +21,24 @@ function fieldValue(value: unknown): string {
 export const rowShows = (line: ChangeLine, shows: (value: string) => boolean) =>
   line.after !== undefined && !line.list && !line.key.startsWith('field-') && shows(line.after)
 
-/** How a field's line words its change (`Default added`), by the kit's field presence rule (`fieldStatus`). */
+/** How a field's line words its change (`Default added`, `maxLength` `added`), by the kit's field presence rule (`fieldStatus`). */
 const fieldChangeWords: Readonly<Record<FieldStatus, string>> = {added: 'added', removed: 'removed', modified: 'changed'}
 
 /**
- * Changed `data` fields other than those already said, each a line by name: a field both versions have with its old
- * and new values (`Default changed`), and one only one version has (`fieldStatus`) as added or removed with its one
- * value (`Default added`), never a change from or to `null`.
+ * How a line names a data field: by the words declared for it (`fieldLabels`: `Default changed`, under a key's marker
+ * `Foreign key default changed`), else by its key exactly as written, in the code font (`ChangeLine.field`: `db_index`
+ * `changed`), never capitalized or split into words, since a renderer doesn't guess from a key's shape what it is.
+ */
+function fieldLine(key: string, words: string): ChangeLine {
+  if (!Object.hasOwn(fieldLabels, key)) return {key: `field-${key}`, field: key, word: words}
+  const label = fieldLabel(key)
+  return {key: `field-${key}`, word: `${label.start} ${words}`, phrase: `${label.phrase} ${words}`}
+}
+
+/**
+ * Changed `data` fields other than those already said, each a line by name (`fieldLine`): a field both versions have
+ * with its old and new values (`Default changed`), and one only one version has (`fieldStatus`) as added or removed with
+ * its one value (`Default added`), never a change from or to `null`.
  */
 export function otherFields(before: Entity, after: Entity, said: readonly string[]): ChangeLine[] {
   return (
@@ -35,15 +46,13 @@ export function otherFields(before: Entity, after: Entity, said: readonly string
       // The entity's own label, kind and confidence aren't fields here; a `data` field of one of those names is.
       .filter(change => change.source === 'data' && !said.includes(change.key))
       .map(change => {
-        const label = fieldLabel(change.key)
-        const changed = fieldChangeWords[change.status]
-        const line = {key: `field-${change.key}`, word: `${label.start} ${changed}`, phrase: `${label.phrase} ${changed}`}
+        const line = fieldLine(change.key, fieldChangeWords[change.status])
         if (change.status === 'added') return {...line, after: fieldValue(change.after)}
         if (change.status === 'removed') return {...line, before: fieldValue(change.before)}
         // Values too deep or long to write name the paths that changed in them; values that read alike though they
         // differ (`null` and `"null"`) are told apart as the kit tells them (`formatChange`), never as JSON.
         const details = changedDetails(change.before, change.after)
-        if (details) return {...line, word: `${label.start} ${detailsText(details)}`, phrase: `${label.phrase} ${detailsText(details)}`}
+        if (details) return fieldLine(change.key, detailsText(details))
         const [was, now] = [fieldValue(change.before), fieldValue(change.after)]
         return was === now ? {...line, ...formatChange(change.before, change.after)} : {...line, before: was, after: now}
       })

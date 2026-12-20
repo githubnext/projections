@@ -345,10 +345,12 @@ the canvas:
 - **Tags** renders values last as a quiet monospace line without pill borders
   (for example, where a component runs).
 
-In **Diff**, cards list only changes not shown inline. Nested objects get a
-summary (`2 more fields changed`); the details panel shows the rest. Lists with
-one or two edits show paths (`payload[5].type: string → number`). Long values
-keep the changed part and replace the rest with `…`.
+In **Diff**, cards list only changes not shown inline. A list or object with one
+or two edits shows each by path with old and new values
+(`payload.Payment.API: → int OrderId`); more, or a generated value's basis, is
+named (`capabilityModules changed`), and past two such fields counted. Fields
+are named by their key as written, in code (`testTokens`). Long values keep the
+changed part and replace the rest with `…`.
 
 The target card shows relationship changes by source
 (`← webfrontend (waits for) conditional`). Only multiple kinds between the same

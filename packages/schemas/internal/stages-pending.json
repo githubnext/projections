@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Built-ins pending the stage rules (internal)",
+  "description": "Generated from packages/schemas/src/repository; internal and unversioned, never published. Validates .built-ins/stages-pending.json (see .dollarlint.toml).",
+  "type": "object",
+  "required": ["description", "factories", "options"],
+  "properties": {
+    "description": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1, "pattern": "\\S"},
+      "minItems": 1,
+      "description": "What the lists are, one line each."
+    },
+    "factories": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1, "pattern": "\\S"},
+      "description": "Libraries with a stage name no exported factory builds."
+    },
+    "options": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1, "pattern": "\\S"},
+      "description": "Libraries that read the definition's inputs outside their options module."
+    }
+  },
+  "additionalProperties": false
+}

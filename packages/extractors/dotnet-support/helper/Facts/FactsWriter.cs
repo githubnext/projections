@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace Projections.Dotnet.Facts;
 
 /// <summary>
-/// The facts document the helper writes when <see cref="Constants.OutputVariable"/> asks for facts
+/// The facts document the helper writes for a built-in whose C# library draws its extraction
 /// (docs/contracts/facts.md): the envelope, naming this helper and its release, around every fact a gatherer collected,
 /// in the contract's stable order: by kind, then ID, then each fact's canonical JSON, so the same revision gives the
 /// same bytes.

@@ -101,11 +101,15 @@ pages, each one comparison drawn by one built-in renderer:
   the view shows. Compiling it with `-Oz` rather than `-O2` saves about 20 KB
   gzipped (5%), too little to trade for an engine optimized for size rather than
   speed on the page, so it doesn't.
-- **What the viewer and a renderer share isn't deduplicated yet.** Both carry
-  the bundled fonts (about 127 KB in each) and a React runtime: about 140 KB
-  compressed in all, 5 to 7% of a page. Sharing them means building the built-in
-  renderers without them and giving each sandboxed frame the viewer's copy as
-  text, a change to how every surface loads a renderer for a few percent, so it
-  waits.
+- **The viewer and its renderer share the bundled fonts.** The page script and
+  every built-in renderer document hold the same two fonts, about 127 KB as
+  `data:` URLs. The CLI writes each renderer document with the fonts the page
+  script holds named by a placeholder (`projections-font:<length>`), and the
+  page puts its own copy back before a frame loads the document, so the frame
+  gets the same document, sandbox and policy as before. That takes about 130 KB
+  off every page: graph 2,935 KB → 2,803 KB, database 2,042 KB → 1,910 KB. The
+  rest they share, mostly a React runtime, is about 45 KB compressed (2% of a
+  page); sharing it would mean building the built-in renderers without it, so it
+  stays.
 - **A budget.** `html-export.spec.ts` fails when a typical page (a graph
-  renderer comparison with its stills) passes 3.3 MB.
+  renderer comparison with its stills) passes 3.0 MB.

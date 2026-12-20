@@ -7,6 +7,16 @@ import {fullPercent} from '../constants.js'
 const Text = Type.String({minLength: 1, pattern: '\\S'})
 const RepositoryPath = Type.String({minLength: 1, pattern: '^[^/\\\\][^\\\\]*$', description: 'A repository-relative path.'})
 
+/**
+ * `.built-ins/stages-pending.json`: the extractor libraries that don't follow decision 0019's stage rules yet, by rule;
+ * the lists only shrink (tools/scripts/check-built-ins/stages.mjs).
+ */
+export const StagesPendingSchema = Closed({
+  description: Type.Array(Text, {minItems: 1, description: 'What the lists are, one line each.'}),
+  factories: Type.Array(Text, {description: 'Libraries with a stage name no exported factory builds.'}),
+  options: Type.Array(Text, {description: "Libraries that read the definition's inputs outside their options module."}),
+})
+
 /** `.portability.yaml`: the operating-system assumptions in shipped code that are intended (tools/scripts/check-portability.mjs). */
 export const PortabilitySchema = Closed({
   allow: Type.Array(

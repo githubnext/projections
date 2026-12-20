@@ -8,7 +8,6 @@
 //! declared step's interpreter is the virtual environment it installs into,
 //! from the project's root; one explore can't locate needs `inputs.python`.
 
-mod cmd;
 mod steps;
 #[cfg(test)]
 mod tests;
@@ -16,7 +15,7 @@ mod tests;
 use crate::environment::Step;
 use serde_json::{Value, json};
 use std::path::Path;
-use steps::{installs, venv};
+use steps::{installs, opaque, venv};
 
 /// The interpreter of the virtual environment `venv` (from the project's root), as this platform lays it out.
 pub(super) fn interpreter(venv: &str) -> String {
@@ -35,15 +34,16 @@ pub(super) fn prepare(definition: &mut Value, root: &Path, files: &[String]) -> 
     let project = crate::project::directory(root);
     let steps = super::super::typescript::prepare::steps(&project);
     let installing: Vec<&Step> = steps.iter().filter(|step| installs(&step.run)).collect();
-    // Any of them may install the project's environment (another may only install tooling): the first locatable one.
-    if let Some(venv) = installing.iter().find_map(|step| venv(step, root)) {
+    // Any of them may install the project's environment (another may only install tooling): the first locatable one,
+    // unless a shell script explore doesn't read, which may install it, comes first.
+    if let Some(venv) = installing.iter().take_while(|step| !opaque(&step.run)).find_map(|step| venv(step)) {
         definition["inputs"]["python"] = json!(interpreter(&venv));
         return Vec::new();
     }
     if !installing.is_empty() {
         let ids: Vec<&str> = installing.iter().map(|step| step.id.as_str()).collect();
         return vec![json!({"kind": "configuration", "blocking": true, "message": format!(
-            "the prepare steps that install Python packages ({}) install them into no virtual environment in the project explore can locate: set inputs.python to the interpreter they install the project's for",
+            "the prepare steps that may install Python packages ({}) install them into no virtual environment in the project explore can locate (it doesn't read a shell script): set inputs.python to the interpreter they install the project's for",
             ids.join(", ")
         )})];
     }

@@ -148,6 +148,7 @@ registry!(
     projections_extractor_phoenix_routes => STATIC_TIMEOUT_MS,
     projections_extractor_laravel_schema => STATIC_TIMEOUT_MS,
     projections_extractor_laravel_routes => STATIC_TIMEOUT_MS,
+    projections_extractor_nestjs_routes => STATIC_TIMEOUT_MS,
     projections_extractor_go_orm_schema => STATIC_TIMEOUT_MS,
     projections_extractor_sql_schema => STATIC_TIMEOUT_MS,
     projections_extractor_openapi_spec => STATIC_TIMEOUT_MS,
@@ -232,6 +233,7 @@ pub const NOUNS: &[(&str, (&str, &str))] = &[
     ("openapi-spec", ("API", "APIs")),
     ("graphql-schema", ("API", "APIs")),
     ("mcp-server", ("MCP server", "MCP servers")),
+    ("nestjs-routes", ("route", "routes")),
     ("phoenix-routes", ("route", "routes")),
     ("rails-routes", ("route", "routes")),
 ];

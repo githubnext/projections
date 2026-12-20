@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../../../schemas/schemas/comparator/v0.json
+#
+# Groups the identical-timeouts scenario's jobs by what they run (`job:lint-*`, `job:test-*`) and says what each group
+# shares: the comparison's own groups, which the graph renderer draws instead of finding groups itself.
+format: projections.comparator
+version: 0
+description: Groups identical job changes by what the jobs run, and says what each group's jobs now share.
+
+groups:
+  key: item.id.split('-')[0]
+  summary: "'The ' + members[0].id.split('-')[0].split(':')[1] + ' jobs now time out after 15 minutes.'"

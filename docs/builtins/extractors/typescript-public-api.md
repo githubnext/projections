@@ -84,12 +84,13 @@ prepare step that builds it in `.github/projections/environment.json` (see
 workspace with `--trust`, or map the package to its sources with
 `compilerOptions.paths`. Once a declared prepare step builds the package, the
 need is met for every revision and explore no longer lists it. A step builds it
-when one of its commands runs `tsc` without `--noEmit`, or runs a `build` or
+when its argument list runs `tsc` without `--noEmit`, or runs a `build` or
 `compile` task through npm, pnpm, Yarn, Bun, Turborepo, Nx or Lerna, either from
 the package's directory or above it, or for a selection (`--filter`,
 `--workspace`, `--scope`, `--projects`) that names the package or a pattern
 matching it. A selection by dependency (`pkg...`) or by change isn't resolved,
-so the need stays listed.
+and explore doesn't read a shell script (`sh -c`, `cmd /c`), so for those the
+need stays listed.
 
 Likewise, when a package's public API imports a file Git doesn't list, such as
 generated code that `.gitignore` leaves out (a Prisma client from

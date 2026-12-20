@@ -22,14 +22,16 @@ change of its own. A group of entities becomes a card in their change's style
 ("5 jobs modified") that holds the fields they changed, so the renderer's field
 lines draw the shared change once. A group of relationships folds the unchanged
 items at their other ends into one neutral card ("40 routes", its status "Added
-· 40") with one link, in the members' change, for them all. Labels count in the
-kind's declared words, as a fold's do; a kind with none is written as extracted
-with its count ("job (5) modified", "route (40)"). A group is drawn so only when
-nothing else would be hidden: members that hold other cards, or other ends that
-are changed or drawn for anything else, stay on their own cards. The card's
-`data-entity-id` starts `pk-same:` (`isIdenticalGroup`), and it lists every
-member, and the items at their ends, in `data-entity-aliases`, so nothing is
-uncounted: the summary bar and the host's counts still count each change.
+· 40") with one link, in the members' change, for them all. When the comparison
+says what a group's members share (its `summary`, which a comparator file's
+`groups` section writes), the canvas draws it as the card's subtitle. Labels
+count in the kind's declared words, as a fold's do; a kind with none is written
+as extracted with its count ("job (5) modified", "route (40)"). A group is drawn
+so only when nothing else would be hidden: members that hold other cards, or
+other ends that are changed or drawn for anything else, stay on their own cards.
+The card's `data-entity-id` starts `pk-same:` (`isIdenticalGroup`), and it lists
+every member, and the items at their ends, in `data-entity-aliases`, so nothing
+is uncounted: the summary bar and the host's counts still count each change.
 `foldIdenticalChanges` draws the groups for a renderer that lays out its own
 model, and `groupIdenticalChanges={false}` turns them off. Grouping is for
 genuine repetition, not a substitute for modeling: when one shared helper gains

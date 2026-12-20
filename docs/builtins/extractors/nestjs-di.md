@@ -220,6 +220,8 @@ apps open at a readable size near the root with pan and zoom controls.
   that draws this graph.
 - [`dotnet-di`](dotnet-di.md) and [`spring-di`](spring-di.md) produce the same
   model for .NET and Spring Boot.
+- [`nestjs-routes`](nestjs-routes.md) lists the routes the application's
+  controllers declare, read from their source without `--trust`.
 - [`typescript-public-api`](typescript-public-api.md) uses the same installed
   TypeScript toolchain.
 - [The default comparator](../comparators/default.md) compares extractions

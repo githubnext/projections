@@ -25,7 +25,7 @@ import {useSelectable} from '../shell/frame.js'
 import {useDrawnPart} from '../drawn-report.js'
 import {changedEnds, drawnSize} from '../../drawn.js'
 import {labelledPairs} from '../../graph-canvas/relationship-fields.js'
-import {labelLinks, transitionHidden} from './labelled-links.js'
+import {useCanvasLabels} from './canvas-labels.js'
 import {EdgeLabelLayer, EdgeLabelNote} from './edge-labels.js'
 /** The footer's selection strip: none where nothing is selectable, else reserved where a focus can fill it, else as needed. */
 function footerStrip(selectable: boolean, focusable: boolean): 'none' | 'reserved' | 'needed' {
@@ -62,6 +62,8 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
     hold,
     overflow,
     change,
+    leaving,
+    mix,
   } = useViewChange(scroller, drawnLast, props.anchor, transition, target, props.reducedMotion, scopeKey, folds)
   // What the graph draws once settled, after its folds, scope and cap: the target frame's cards and boundaries that
   // show, each a change when changed, holding changes folded into it, or joined by a changed relationship it draws.
@@ -133,19 +135,18 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   // Edge labels (`kindsAmbiguous`): each pair two kinds of relationship join is drawn as one route, with one label, where
   // a declared vocabulary names every kind; whether any pair is labelled holds for the whole comparison.
   const labelled = useMemo(() => labelledPairs(props.model), [props.model])
-  // In a comparison, each kind's words take their change hue as strongly as their own relationships are highlighted:
-  // in their step as it plays, none at the ends (where arrows are neutral) or with highlighting off.
-  const frameBox = {x: bounds.minX, y: bounds.minY, width: bounds.width, height: bounds.height}
-  const labelContext = {comparing, model: props.model, borders, frame: frameBox}
-  // While animated, a label with no room at either end is left out throughout (the diff is one layout).
-  const hidden = labelled && !diff ? transitionHidden(transition, {...labelContext, drawing: draw, labelsIn}) : undefined
-  const labels = labelLinks(drawnLinks(inView.edges, nodeById, draw, labelsIn, borders, blockOf), {
-    ...labelContext,
-    nodes: inView.nodes,
-    nodeById,
-    blocks: frame.blocks,
-    blockOf,
-    hidden,
+  const labels = useCanvasLabels({
+    labelled,
+    diff,
+    transition,
+    target,
+    leaving,
+    mix,
+    links: drawnLinks(inView.edges, nodeById, draw, labelsIn, borders, blockOf),
+    drawing: draw,
+    labelsIn,
+    frame: {x: bounds.minX, y: bounds.minY, width: bounds.width, height: bounds.height},
+    context: {comparing, model: props.model, borders, nodes: inView.nodes, nodeById, blocks: frame.blocks, blockOf},
   })
   const links = labels.links
   // An edge label's arrow offers each relationship it draws; the rest are inspected directly.
@@ -171,7 +172,11 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
       if (entered) return key
       return current === key ? null : current
     })
-  const holding = boundariesHoldingChanges(nodes, edges, props.emphasis)
+  // Whether a boundary holds changes is the landing's while the view moves: a card or route crossing its edge mid-move
+  // doesn't flip how it is drawn.
+  const holding = leaving
+    ? boundariesHoldingChanges(target.nodes, target.edges, props.emphasis)
+    : boundariesHoldingChanges(nodes, edges, props.emphasis)
   return (
     <div className="graph-container" data-diff={diff ? '' : undefined}>
       <div className="graph-stage">
@@ -293,7 +298,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
         />
       </div>
       {/* Under the stage, which starts at the frame's top as every renderer's content does. */}
-      <EdgeLabelNote hidden={labels.hidden} reserved={labelled && !diff} />
+      <EdgeLabelNote hidden={labels.hidden} reserved={labelled} />
       {/* Opened on one item, the notice is drawn from the first paint, before the view is measured, so the band it takes
           never shrinks the stage the item was framed in. */}
       {onItem ? (

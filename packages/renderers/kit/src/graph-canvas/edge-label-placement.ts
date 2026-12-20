@@ -4,6 +4,7 @@ import {sampleSpline, type Spline} from '../splines.js'
 import {edgeLabelMetrics} from '../constants/react.js'
 import type {EdgeLabel} from './edge-labels.js'
 import {centres} from './edge-label-runs.js'
+import {pointAlong} from './route-share.js'
 
 /** A box in layout units. */
 export interface LabelBox {
@@ -119,6 +120,16 @@ export interface EdgeLabelObstacles {
    * opens and closes while cards reflow.
    */
   hidden?: ReadonlySet<string>
+  /**
+   * Labels, by key, shown throughout a move because both its ends show them (`moveLabels`): one with no place free of
+   * the rest for a frame is drawn at its route's first place all the same, so it never blinks out and back.
+   */
+  kept?: ReadonlySet<string>
+  /**
+   * Labels, by key, a move carries along their routes: each pill centred this share of the way along its route
+   * (`shareAlong`), wherever that is, so it travels with its arrow rather than hopping between free places.
+   */
+  pinned?: ReadonlyMap<string, number>
 }
 
 /**
@@ -127,7 +138,7 @@ export interface EdgeLabelObstacles {
  * out), at the first place where it keeps `edgeLabelMetrics.gap` from every card and every label already placed,
  * covers no other relationship's line and crosses no boundary's outline. Labels are placed by key, so a frame places
  * them the same way every time. A label with no such place is never shrunk: it is left out (`hidden`), and the drawing
- * says so.
+ * says so; but one a move keeps (`EdgeLabelObstacles.kept`) is drawn at its first place.
  */
 export function placeEdgeLabels(
   requests: readonly EdgeLabelRequest[],
@@ -154,12 +165,15 @@ export function placeEdgeLabels(
     }
     const own = new Set(request.label.members)
     const size = pillSize(request.label, measure, obstacles.scale)
-    const pill = centres(request.route, size)
-      .map(centre => ({
-        centre,
-        box: {x: Math.round(centre.x - size.width / 2), y: Math.round(centre.y - size.height / 2), ...size},
-      }))
-      .find(candidate => fits(candidate.box, own))
+    const share = obstacles.pinned?.get(request.label.key)
+    const centred = share === undefined ? undefined : pointAlong(request.route, share)
+    const candidates = (centred ? [centred] : centres(request.route, size)).map(centre => ({
+      centre,
+      box: {x: Math.round(centre.x - size.width / 2), y: Math.round(centre.y - size.height / 2), ...size},
+    }))
+    // A pill a move carries along its route, or keeps, is drawn where it goes whether or not that place is free.
+    const held = centred !== undefined || obstacles.kept?.has(request.label.key) === true
+    const pill = candidates.find(candidate => fits(candidate.box, own)) ?? (held ? candidates[0] : undefined)
     if (pill) placed.push({label: request.label, ...pill})
     else hidden.push(request.label)
   }

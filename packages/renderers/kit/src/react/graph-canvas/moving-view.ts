@@ -8,6 +8,7 @@ import type {GraphAnchor} from './props.js'
 import {keptCard, keptThrough} from './kept-cards.js'
 import type {HeldScale} from '../../zoom.js'
 import {noCardsInView, useCardsInView} from './cards-in-view.js'
+import {viewMorphLeastFrames} from '../../constants.js'
 
 /** The scope key while the host hasn't said what it shows. */
 export const provisional = 'provisional'
@@ -82,7 +83,7 @@ interface Morph {
  * reach outside the new view's bounds while they move (`overflow`). A new scope keeps in place the first card in view
  * both scopes draw (see `keptCard`), changed ones first, so what the person was looking at stays where it was
  * while the rest of the scope arrives or leaves around it, rather than the view moving to another part of the drawing.
- * Without either, or for the first view, it returns `target`. `last` is what the previous render drew; `folds` are the
+ * Without either, or for the first view, it returns `target`. While it moves, `leaving` is the frame it moves from and `mix` how far along it is. `last` is what the previous render drew; `folds` are the
  * cards the new view's folds stand for (see `foldsOf`). The cards in view are read from the drawing once it rests.
  */
 export function useViewChange(
@@ -173,16 +174,21 @@ export function useViewChange(
   useEffect(() => {
     const view = scrollerRef.current?.ownerDocument.defaultView
     if (!moved || !view || duration === undefined) return undefined
-    let started: number | undefined
+    // A slow frame advances the move by at most its `viewMorphLeastFrames`th, so it still moves over several painted
+    // frames on a machine that paints few, rather than skipping most of the way in one.
+    const most = duration / viewMorphLeastFrames
+    let previousTick: number | undefined
+    let elapsed = 0
     let request = 0
     const tick = (time: number) => {
-      started ??= time
-      const mix = viewChangeMix(time - started, duration)
+      elapsed += previousTick === undefined ? 0 : Math.min(time - previousTick, most)
+      previousTick = time
+      const mix = viewChangeMix(elapsed, duration)
       setMorph(current => (current?.from === moved ? {...current, mix} : current))
       if (mix < 1) request = view.requestAnimationFrame(tick)
     }
     request = view.requestAnimationFrame(tick)
     return () => view.cancelAnimationFrame(request)
   }, [moved, duration, scrollerRef])
-  return {frame, hold: held, overflow: moving, change}
+  return {frame, hold: held, overflow: moving, change, leaving: moving ? morph.from : undefined, mix: moving ? morph.mix : 1}
 }

@@ -118,6 +118,24 @@ test('a label with no room is left out, never shrunk, and one left out at either
   assert.equal(placeEdgeLabels(request, {cards: [], lines: short, frame: card(-200, -50, 400, 140)}).placed.length, 1)
 })
 
+test('a label a move keeps is drawn with no room rather than blinking out, and one it pins rides its route', () => {
+  const short = new Map([['a', lineSpline({x: 0, y: 0}, {x: 0, y: 40})]])
+  const request = [{label: label('a', 'references · waits for'), route: short.get('a')}]
+  const crowded = {cards: [card(-200, 2, 400, 36)], lines: short}
+  assert.deepEqual(placeEdgeLabels(request, crowded).placed, [])
+  const [kept] = placeEdgeLabels(request, {...crowded, kept: new Set(['a'])}).placed
+  assert.ok(kept, 'a kept label is drawn')
+  assert.deepEqual(kept.centre, placeEdgeLabels(request, {cards: [], lines: short}).placed[0].centre, 'at its first place')
+  // Pinned a quarter of the way along, it is there wherever its route has moved to, free or not.
+  const moved = lineSpline({x: 100, y: 0}, {x: 100, y: 200})
+  const [pinned] = placeEdgeLabels([{label: label('a', 'waits for'), route: moved}], {
+    cards: [card(0, 0, 300, 200)],
+    lines: new Map([['a', moved]]),
+    pinned: new Map([['a', 0.25]]),
+  }).placed
+  assert.ok(pinned && Math.abs(pinned.centre.x - 100) < 0.5 && Math.abs(pinned.centre.y - 50) < 0.5, 'a quarter of the way along')
+})
+
 test('a label on an S-bend sits on its curve, and never covers another line or crosses a boundary outline', () => {
   // An S-bend from (0, 0) to (60, 120), with no straight run.
   const bend = [

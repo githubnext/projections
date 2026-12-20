@@ -41,6 +41,7 @@ paths:
 links:
   - "https://github.com/githubnext/projections/pull/1309"
   - docs/design/proposals/extractor-sdks.md
+  - .decisions/0045-extractions-combine-within-one-extractor.md
 ---
 
 # Within one extractor, a team may compose parts of any published extractors
@@ -51,7 +52,8 @@ Within one extractor, a team may compose any stages, utilities and primitives
 from any published extractors, however it likes. Projections doesn't prevent it
 and doesn't particularly encourage it. Extractions combine only this way, within
 one extractor: no extractor runs downstream of another, receives another's
-extraction or reads another's output.
+extraction or reads another's output
+([0045](0045-extractions-combine-within-one-extractor.md)).
 
 ## Why
 
@@ -70,7 +72,8 @@ Whether a particular mix makes sense is the team's call.
 - An extractor never runs another extractor, or reads another extractor's output
   any other way. `extractor.upstream`, which fed built-ins' finished extractions
   to a downstream extractor, is removed
-  ([extractor composition](../docs/design/extractor-composition.md)).
+  ([0045](0045-extractions-combine-within-one-extractor.md),
+  [extractor composition](../docs/design/extractor-composition.md)).
 - Each part is covered by its extractor's semantic version, and the team's
   lockfile pins every package a mix draws from
   ([0018](0018-integrations-as-extractors.md)).

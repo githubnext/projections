@@ -54,7 +54,8 @@ in its ecosystem's language.
 may compose stages, utilities and primitives from any published extractors
 however it likes; we don't prevent it and don't particularly encourage it.
 Extractions combine only that way, within one extractor. No extractor runs
-downstream of another, receives another's extraction or reads another's output.
+downstream of another, receives another's extraction or reads another's output
+([0045](../../../.decisions/0045-extractions-combine-within-one-extractor.md)).
 
 **No facts layer in core.** Core sees only extractions. How an extractor reads
 its source, and any helper it runs, are its own: the .NET extractors still run a
@@ -528,7 +529,9 @@ another, receives another's extraction or reads another's output. A team that
 wants a built-in's items with conventions of its own, or two built-ins' items
 linked, composes their stages in one extractor of its own. The earlier
 `extractor.upstream`, which fed built-ins' finished extractions to a downstream
-extractor, is removed ([extractor composition](../extractor-composition.md)).
+extractor, is removed
+([0045](../../../.decisions/0045-extractions-combine-within-one-extractor.md),
+[extractor composition](../extractor-composition.md)).
 
 ### Migration, with no big bang
 
@@ -1923,7 +1926,8 @@ The owner's decisions:
     particularly encourage it. Extractions combine only that way: no extractor
     runs downstream of another, receives another's extraction or reads another's
     output, and `extractor.upstream` is removed
-    ([extractors are self-contained](#extractors-are-self-contained)).
+    ([0045](../../../.decisions/0045-extractions-combine-within-one-extractor.md),
+    [extractors are self-contained](#extractors-are-self-contained)).
 19. **CEL isn't a central tier** (2026-12-18). Whether an extractor's options
     accept an expression language is that extractor's own design, with no
     central enforcement. We encourage CEL when an extractor wants one, and the

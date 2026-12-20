@@ -178,6 +178,38 @@ test('every layer has one baseline: cards side by side in a layer share their to
   }
 })
 
+test('in a boundary too, cards side by side in a layer share their top, however tall each is', async () => {
+  // As a service holds its endpoints, events and handlers: some reached from another service, some reaching one, some
+  // neither, each as tall as its text.
+  const members = {endpoint: 56, other: 64, event: 58, handler: 76, added: 92}
+  const nodes = [
+    ...['upstream', 'ordering', 'downstream'].map(id => ({id, kind: 'module'})),
+    {id: 'source', kind: 'component'},
+    {id: 'sink', kind: 'component'},
+    ...Object.entries(members).map(([id, height]) => ({id, kind: 'component', height})),
+  ]
+  const contains = (from, to) => ({id: `contains:${from}->${to}`, from, to, kind: 'contains'})
+  const edges = [
+    contains('upstream', 'source'),
+    contains('downstream', 'sink'),
+    ...Object.keys(members).map(id => contains('ordering', id)),
+    {id: 'calls:source->event', from: 'source', to: 'event', kind: 'calls'},
+    {id: 'calls:handler->sink', from: 'handler', to: 'sink', kind: 'calls'},
+    {id: 'calls:added->sink', from: 'added', to: 'sink', kind: 'calls'},
+  ]
+  for (const orientation of ['vertical', 'horizontal']) {
+    const layout = await layoutGraph(nodes, edges, {compound: true, orientation})
+    assert.deepEqual(layout.groups.get('ordering')?.toSorted(), Object.keys(members).toSorted(), orientation)
+    const spans = Object.keys(members).map(id => [id, flowSpan(layout, id, orientation)])
+    for (const [a, first] of spans) {
+      for (const [b, second] of spans) {
+        if (Math.min(first[1], second[1]) - Math.max(first[0], second[0]) <= 0) continue
+        assert.ok(Math.abs(first[0] - second[0]) < 0.5, `${orientation}: ${a} at ${first[0]}, ${b} at ${second[0]}`)
+      }
+    }
+  }
+})
+
 /**
  * Cards in a layer share its depth (see `layerBands`): b is taller than c (wider, left to right), and c grows to it.
  * The depths come from the union, so no card resizes while scrubbing, either way.

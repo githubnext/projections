@@ -19,6 +19,7 @@ import type {DiFold} from './modules.js'
 import {carriedStillPx, moduleFrameMetrics, routeSplineCache} from './constants.js'
 import {diMetrics} from './geometry.js'
 import {scopePresence} from './scope-presence.js'
+import {linkRecords} from './scope-links.js'
 import {samePath, translatedPath} from './route-paths.js'
 
 /** A box, layout units. */
@@ -209,12 +210,11 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
     const [top, thenTop] = [now.y - diMetrics.height / 2, then.y - diMetrics.height / 2]
     return {x: now.x + (point.x - then.x) * across - point.x, y: top + (point.y - thenTop) * down - point.y}
   }
-  // An arrow's ends as the old layout drew it, from its own record: a fold swapped for its member keeps the arrow's key.
-  const oldLinks = new Map(from.links.map(link => [link.key, link]))
-  const oldEnds = (key: string) => {
-    const link = oldLinks.get(key)
-    return link ? {from: link.fromId, to: link.toId} : ends.get(key)
-  }
+  // An arrow's ends as the old layout drew it, and whether it joins the same cards now (`linkRecords`).
+  const records = linkRecords(from.links, to.links, ends)
+  const {oldEnds, sameEnds} = records
+  // The arrows still drawn on their old course, whose old records (their ends) go with them.
+  const onOldCourse = new Set<string>()
   const routes = new Map(
     [...to.routes].map(([key, route]) => {
       const old = from.routes.get(key)
@@ -225,12 +225,13 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
       // cards or cuts a corner on the way.
       const [a, b] = [old && splineOf(old), splineOf(route)]
       const morphs = old !== undefined && (!a || !b || routesMorph(a, b))
-      if (old && morphs && (!joined || sameFaces(old, route, was, target, joined))) {
+      if (old && morphs && (!joined || (sameEnds(key, joined) && sameFaces(old, route, was, target, joined)))) {
         stays(key)
         return [key, routeBetween(old, route, mix)]
       }
       if (old && joined) {
         redrawn(key)
+        if (!showsAfter(mix)) onOldCourse.add(key)
         return [
           key,
           showsAfter(mix)
@@ -249,14 +250,13 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
     leaves(key)
     if (!gone(key)) routes.set(key, routeCarried(route, fromOld(joined?.from, route.start), fromOld(joined?.to, route.end)))
   }
-  const newLinks = new Set(to.links.map(link => link.key))
   const leavingIds = new Set(leaving.map(unit => unit.id))
   return {
     units,
     routes,
     frames,
     bounds: to.bounds,
-    links: [...to.links, ...from.links.filter(link => !newLinks.has(link.key) && routes.has(link.key))],
+    links: records.drawn(onOldCourse, key => routes.has(key)),
     folds: new Map([...to.folds, ...[...from.folds].filter(([id]) => leavingIds.has(id))]),
     arriving,
   }

@@ -317,6 +317,11 @@ test('an arrow whose fold the new layout swaps for its member leaves on its old 
   const early = morphPicture(from, to, 0.25, new Map([['k', {from: 'api', to: 'member'}]]))
   // The fold is a quarter of the way to its new place: the old course's end goes with it.
   assert.ok(Math.abs(early.routes.get('k').end.x - 175) < 1e-6, `its end at ${early.routes.get('k').end.x}`)
+  // Its record names the card its course ends on, the fold, until it is drawn on its new course.
+  assert.equal(early.links.find(each => each.key === 'k').toId, 'fold')
+  // Switched back from there: it goes back with the fold, from where it was drawn.
+  const back = morphPicture(early, from, 0.1, new Map([['k', {from: 'api', to: 'fold'}]]))
+  assert.ok(Math.abs(back.routes.get('k').end.x - 167.5) < 1, `back, its end at ${back.routes.get('k').end.x}`)
 })
 
 test('what only the old layout draws is drawn no more once it has faded out, while what arrives stays drawn', () => {
@@ -339,4 +344,23 @@ test('what only the old layout draws is drawn no more once it has faded out, whi
     early.units.some(each => each.id === 'cache'),
     'an arrival is drawn from the start',
   )
+})
+
+test('an arrow whose member the new layout swaps for a fold it already drew is drawn again, never moved between them', () => {
+  const from = picture(
+    [unit('api', 100, 100), unit('member', 100, 300), unit('fold', 400, 300)],
+    {k: route({x: 100, y: 130}, {x: 100, y: 270})},
+    [],
+    [link('k', 'api', 'member')],
+  )
+  // The same course, now into the fold, which moves under where the member was.
+  const to = picture(
+    [unit('api', 100, 100), unit('fold', 100, 300)],
+    {k: route({x: 100, y: 130}, {x: 100, y: 270})},
+    [],
+    [link('k', 'api', 'fold')],
+  )
+  const early = morphPicture(from, to, 0.25, new Map([['k', {from: 'api', to: 'fold'}]]))
+  assert.ok(early.arriving.get('k') < 1, 'it fades out on its old course into the member')
+  assert.equal(early.links.find(each => each.key === 'k').toId, 'member')
 })

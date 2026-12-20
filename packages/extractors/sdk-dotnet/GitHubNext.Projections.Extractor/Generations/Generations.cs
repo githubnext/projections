@@ -89,7 +89,8 @@ public sealed class Generations
     {
         try
         {
-            return File.ReadAllText(file).Split('\n');
+            using var reader = new StreamReader(new MemoryStream(SharedFile.ReadAllBytes(file)));
+            return reader.ReadToEnd().Split('\n');
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
         {

@@ -23,7 +23,8 @@
                   "text": "Array<string>",
                   "union": [
                     {
-                      "text": "Names"
+                      "text": "Array<string>",
+                      "array": "mutable"
                     }
                   ]
                 }
@@ -135,7 +136,8 @@
                   "text": "Array<Nested>",
                   "union": [
                     {
-                      "text": "Array<Nested>"
+                      "text": "Array<Nested>",
+                      "array": "mutable"
                     }
                   ]
                 }
@@ -188,7 +190,8 @@
                       "text": "Array<Json> | number | string | { [key: string]: Json }",
                       "union": [
                         {
-                          "text": "Array<Array<Json> | number | string | { [key: string]: Json }>"
+                          "text": "Array<Array<Json> | number | string | { [key: string]: Json }>",
+                          "array": "mutable"
                         },
                         {
                           "text": "number",

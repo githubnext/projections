@@ -885,4 +885,15 @@ public sealed class DotnetHelperTests
         Assert.True(scratch.Count <= 1, string.Join(", ", scratch));
         return scratch.SingleOrDefault();
     }
+
+    [Fact]
+    public void AGivenExtractionKeepsEveryFieldAndRefusesOneTheProtocolDoesntHave()
+    {
+        var given = DotnetValues.GivenExtraction(JsonNode.Parse(
+            """{"protocolVersion":0,"schema":"architecture/v0","entities":[{"id":"a","kind":"service","label":"A","confidence":"derived"}],"relationships":[]}"""));
+        Assert.Equal("derived", Assert.Single(given.Entities).Confidence);
+
+        Assert.ThrowsAny<System.Text.Json.JsonException>(() => DotnetValues.GivenExtraction(JsonNode.Parse(
+            """{"protocolVersion":0,"schema":"architecture/v0","entities":[{"id":"a","kind":"service","label":"A","confidnce":"derived"}],"relationships":[]}""")));
+    }
 }

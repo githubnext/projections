@@ -29,6 +29,12 @@ export const CandidateNeedSchema = define(
       }),
     ),
     prepare: Type.Optional(PrepareStepSchema),
+    steps: Type.Optional(
+      Type.Array(PrepareStepSchema, {
+        description:
+          "The prepare steps that meet it, in order, to add to the environment file's `prepare`; `prepare` holds the step when one is enough.",
+      }),
+    ),
   }),
 )
 

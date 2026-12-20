@@ -1,0 +1,96 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "",
+        "controller": null,
+        "handler": null,
+        "reason": "the routes are computed",
+        "signature": "the routes are computed: RouterModule.register(routes)",
+        "text": "RouterModule.register(routes)",
+        "verbs": []
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "src/app.module.ts"
+        }
+      ],
+      "id": "unresolved:src/app.module.ts:RouterModule.register(routes)",
+      "kind": "unresolved",
+      "label": "RouterModule.register(routes)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "",
+        "controller": "OrdersController",
+        "handler": "list",
+        "reason": "a RouterModule.register call can't be read: the routes are computed",
+        "signature": "a RouterModule.register call can't be read: the routes are computed: RouterModule.register(routes)",
+        "text": "RouterModule.register(routes)",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 6
+          },
+          "source": "src/orders.controller.ts"
+        }
+      ],
+      "id": "unresolved:src/orders.controller.ts:OrdersController.list",
+      "kind": "unresolved",
+      "label": "OrdersController.list"
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "bootstraps": [
+          "src/main.ts"
+        ],
+        "globalPrefix": {
+          "exclude": [],
+          "prefix": "api"
+        },
+        "modulePaths": {
+          "text": "RouterModule.register(routes)",
+          "unknown": "a RouterModule.register call can't be read: the routes are computed"
+        },
+        "root": "",
+        "versioning": null
+      }
+    ],
+    "authority": "NestJS controllers' decorators, read statically by Projections",
+    "controllers": [
+      {
+        "class": "OrdersController",
+        "file": "src/orders.controller.ts"
+      }
+    ],
+    "framework": "nestjs",
+    "limitations": [
+      "The routes the controllers' decorators declare, read statically: a path, version or option given as a constant, a template string with substitutions, a call or a spread isn't evaluated; a handler whose path depends on one is listed as unresolved.",
+      "Every route of an application whose global prefix, versioning or RouterModule paths the source doesn't show (a computed argument, calls that disagree, a call outside every application's directory) is unresolved, never given NestJS's default; inputs.globalPrefix supplies a prefix.",
+      "A controller is a class decorated with @Controller imported from @nestjs/common, with the handlers of the classes it extends, found by name among the files read (a base class elsewhere, or a mixin, is a warning); a handler a nearer class overrides without a decorator is unresolved.",
+      "Every controller read is listed, whether or not a module the application boots imports it; RouterModule.register paths apply to the controllers of the modules they name, matched by class name.",
+      "Each application is a file that calls NestFactory.create; the setGlobalPrefix and enableVersioning calls in its directory configure its controllers' routes. A global prefix's exclusions match `:param` segments and a trailing wildcard, as path-to-regexp does, and no other patterns.",
+      "Controllers are read from TypeScript (.ts, .mts, .cts); one in .tsx or JavaScript is a warning, not read. A file nesting brackets or template literals deeper than 256 is skipped, with a warning.",
+      "Routes added outside controllers (middleware, the HTTP adapter's own routes, a document @nestjs/swagger serves) and GraphQL resolvers, microservice message patterns and WebSocket gateways aren't listed.",
+      "Routes are listed by path, not in the order NestJS registers them; of several request method decorators on one method, the first (outermost) is read, as NestJS applies it last."
+    ],
+    "unresolved": 2
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

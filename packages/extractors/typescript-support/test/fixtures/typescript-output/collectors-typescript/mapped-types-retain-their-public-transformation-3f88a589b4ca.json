@@ -23,7 +23,7 @@
                   "text": "{ [K in keyof T]?: T[K] | undefined; }",
                   "union": [
                     {
-                      "text": "Flags<T>"
+                      "text": "{ [K in keyof T]?: T[K] | undefined; }"
                     }
                   ]
                 }
@@ -76,7 +76,7 @@
                   "text": "{ readonly [K in keyof T]: T[K]; }",
                   "union": [
                     {
-                      "text": "Flags<T>"
+                      "text": "{ readonly [K in keyof T]: T[K]; }"
                     }
                   ]
                 }

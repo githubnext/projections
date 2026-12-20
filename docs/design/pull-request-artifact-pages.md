@@ -62,3 +62,50 @@ comparison without the file. The compare job, which ran the file, is where the
 digest is checked. A page whose comparison names the right comparator but was
 altered by hand still can't show a change the extractions don't have, or hide
 one they do.
+
+## Size
+
+GitHub takes an artifact of up to 16 MiB, and shows a page only once it has all
+of it: a 10 MB page took two to three minutes to appear. So the page carries
+only what its view needs, and as little of it as it can. Measured on typical
+pages, each one comparison drawn by one built-in renderer:
+
+| Part                        | Graph (before → after)  | Database (before → after) |
+| --------------------------- | ----------------------- | ------------------------- |
+| Page script                 | 1,774 KB → 723 KB       | 1,774 KB → 723 KB         |
+| Viewer stylesheet           | 120 KB → 25 KB          | 120 KB → 25 KB            |
+| Two stills (light and dark) | 660 KB → 252 KB         | 423 KB → 174 KB           |
+| Engine (JavaScript)         | 574 KB                  | 574 KB                    |
+| Renderer                    | 1,178 KB                | 379 KB                    |
+| Notices                     | 145 KB                  | 145 KB                    |
+| Document and the rest       | 38 KB                   | 19 KB                     |
+| **Page**                    | **4,489 KB → 2,934 KB** | **3,435 KB → 2,041 KB**   |
+
+- **The page script and stylesheet are gzipped**, like everything else the page
+  carries, in base64. A small inline boot script inflates them
+  (`DecompressionStream`), adds the stylesheet and runs the script as an inline
+  module, which GitHub's policy allows (`script-src 'unsafe-inline'`). The image
+  `onload` loader still starts the boot script where GitHub's preview inserts
+  the page as `innerHTML`, where scripts never run on their own.
+- **The stills are palette PNGs.** A still is the view's flat fills, strokes and
+  text, so its thousands of colours are mostly antialiased edges between a few.
+  The CLI keeps the 64 most common colours exactly and draws the rest from a
+  256-colour palette made by median cut. About 98% of pixels are unchanged, the
+  rest move a few levels along edges, and the still fades into the live drawing
+  as before. Lossy WebP was smaller still but lost the stage's faint dot grid. A
+  good lossless WebP encoder would match the palette, but the browser's own
+  lossless WebP was larger than its PNG.
+- **The engine stays.** Checking the saved comparison needs it: it parses and
+  normalizes both extractions, checks their digests and definition, checks the
+  comparison's changes against them, and derives the attribution and the review
+  the view shows. Compiling it with `-Oz` rather than `-O2` saves about 20 KB
+  gzipped (5%), too little to trade for an engine optimized for size rather than
+  speed on the page, so it doesn't.
+- **What the viewer and a renderer share isn't deduplicated yet.** Both carry
+  the bundled fonts (about 127 KB in each) and a React runtime: about 140 KB
+  compressed in all, 5 to 7% of a page. Sharing them means building the built-in
+  renderers without them and giving each sandboxed frame the viewer's copy as
+  text, a change to how every surface loads a renderer for a few percent, so it
+  waits.
+- **A budget.** `html-export.spec.ts` fails when a typical page (a graph
+  renderer comparison with its stills) passes 3.3 MB.

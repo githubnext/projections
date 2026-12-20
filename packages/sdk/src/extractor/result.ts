@@ -4,7 +4,8 @@ import type {Entity, Extraction, Relationship} from '@githubnext/projections-sch
 import {DEFAULT_SCHEMA, PROTOCOL_VERSION} from './constants/contract.generated.ts'
 import {article, described, isObject, quoted, say} from './messages.ts'
 import {withSubject} from './subject.ts'
-import {warnings} from './report.ts'
+import {extractionWritten, stdoutTaken, warnings, wroteExtraction} from './report.ts'
+import {writeAll} from './stdout.ts'
 
 export {DEFAULT_SCHEMA, PROTOCOL_VERSION} from './constants/contract.generated.ts'
 
@@ -125,7 +126,8 @@ let written = false
  * JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
  */
 export function result(fields: ExtractionFields = {}): Extraction {
-  if (written) throw new Error(say('resultWrittenTwice', {function: 'result()'}))
+  // Once by any copy of the SDK: stdout takes one document.
+  if (written || extractionWritten()) throw new Error(say('resultWrittenTwice', {function: 'result()'}))
   const document = extraction(fields)
   const lists = new Set<unknown>([document.entities, document.relationships])
   // The warnings `warn()` reported travel beside the extraction; the runner takes them off before reading it.
@@ -142,7 +144,11 @@ export function result(fields: ExtractionFields = {}): Extraction {
     }
     return value
   })
-  process.stdout.write(text)
+  // A failure report holds stdout when an error ended the extractor first: stdout takes one document.
+  if (stdoutTaken()) return document
+  // Whole, before it returns: fail() or an uncaught error may end the process next.
+  writeAll(1, text)
   written = true
+  wroteExtraction()
   return document
 }

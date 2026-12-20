@@ -303,9 +303,10 @@ mod tests {
         assert_eq!(needs[0]["kind"], "build");
         let message = needs[0]["message"].as_str().unwrap();
         assert!(
-            message.starts_with(
-                "its public API imports packages/prisma/generated/types.js (from packages/prisma/client.ts), which Git doesn't list, generated only in this working tree: no revision a sweep or comparison reads has it, so packages/prisma gets its own proposal, and needs a prepare step that generates it (its prisma:generate script, `prisma generate`) in "
-            ),
+            message.starts_with(concat!(
+                "its public API imports packages/prisma/generated/types.js (from packages/prisma/client.ts), which Git doesn't list, generated only in this working tree: no revision a sweep or comparison reads has it, so packages/prisma gets its own proposal, ",
+                "and needs a prepare step that generates it (its prisma:generate script, `run: [\"npm\",\"run\",\"prisma:generate\"]`, `directory: packages/prisma`) in "
+            )),
             "{message}"
         );
         // Not generated at all, it says so; listed by Git (committed), it needs nothing.

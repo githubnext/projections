@@ -352,7 +352,11 @@ on a cold cache.
   diagnostic `code` where known
   ([failures and warnings](../contracts/extractors.md#failures-and-warnings)).
   Say what to do about it: which input to set, or which step (an install, a
-  build) the projection has to run after.
+  build) the projection has to run after. Built-ins run with
+  `main_with(Summaries::Messages, …)`, which designates their errors' messages
+  for output: keep a tool's output, paths from the environment and secrets out
+  of them, and prefer `fail` with a summary you wrote
+  ([0034](../../.decisions/0034-failure-summaries-are-the-sdks-words.md)).
 - **Warn about what you skipped.** Something you couldn't read, such as one
   statement, or a file outside what the extractor supports: warn with
   `Context::warn` (at most 20 warnings) rather than failing the extraction or

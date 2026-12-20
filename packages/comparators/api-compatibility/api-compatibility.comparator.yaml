@@ -1729,29 +1729,35 @@ functions:
   # TypeScript: assignability over the checker's types.
   typescriptConstituents:
     description: >-
-      `{t: text, p: primitive or null}` per union constituent; a type without constituents is
-      one opaque constituent.
+      `{t: text, p: primitive or null, a: array kind or null}` per union constituent; a type
+      without constituents is one opaque constituent.
     params: ['t']
     body: |-
-      t != null && size(t.?union.orValue([])) > 0 ? t.union.map(item, {'t': item.text, 'p': item.?primitive.orValue(null)})
-      : [{'t': textOf(t), 'p': null}]
+      t != null && size(t.?union.orValue([])) > 0 ? t.union.map(item, {'t': item.text,
+          'p': item.?primitive.orValue(null), 'a': item.?array.orValue(null)})
+      : [{'t': textOf(t), 'p': null, 'a': null}]
   typescriptAccepts:
     description: >-
       Whether a target constituent accepts the source constituent: the same text, a literal
-      widening to its primitive, or `undefined` to `void`.
+      widening to its primitive, `undefined` to `void`, or an array to a readonly array of the
+      same elements (`Array<T>` to `ReadonlyArray<T>`). The extractor marks (`array`) only an
+      array its text writes as one, with its elements, so the texts say whether they match.
     params: ['targets', 'c']
     body: |-
       targets.exists(t, t.t == c.t || (c.p != null && t.p == t.t
-          && c.p == t.t) || (c.t == 'undefined' && t.t == 'void'))
+          && c.p == t.t) || (c.t == 'undefined' && t.t == 'void')
+          || (c.a == 'mutable' && t.a == 'readonly' && t.t == 'Readonly' + c.t))
   typescriptRejected:
     description: >-
       The verdict from the source constituents no target accepts: only closed sets of
-      primitives and literals can be proven disjoint.
+      primitives and literals can be proven disjoint, and a readonly array from mutable arrays,
+      which it lacks the methods of (`push`, `splice`).
     params: ['rejected', 'targets']
     body: |-
       cond({
         size(rejected) == 0: 'yes',
         rejected.exists(c, c.p != null) && targets.all(t, t.p != null): 'no',
+        rejected.exists(c, c.a == 'readonly') && targets.all(t, t.p != null || t.a == 'mutable'): 'no',
       }, 'undecided')
   typescriptVerdict:
     params: ['sourceText', 'sources', 'targets']
@@ -1876,8 +1882,7 @@ functions:
             : 'Rest parameter ' + codes(variables.olds.filter(p, p.variadic).map(p, p.name))
               + ' was removed; calls passing more arguments fail')),
       })
-      + variables.pairs
-        .map(pair, typescriptParameter(pair[0].type, pair[1].type, pair[1].name, overload)).flatten()
+      + variables.pairs.map(pair, typescriptParameterPair(pair[0], pair[1], overload)).flatten()
       + collect({
         size(variables.news) > size(variables.olds) && typescriptRequired(variables.news) <= typescriptRequired(variables.olds):
           additive('parameter-added', typescriptAt(overload,
@@ -1889,19 +1894,58 @@ functions:
         template('Parameter {old} was renamed to {new}; arguments are passed by position',
           {'old': prose.code(pair[0].name), 'new': prose.code(pair[1].name)}))))
       + typescriptReturn(oldSignature.returns, newSignature.returns, overload)
-  typescriptParameter:
-    params: ['oldType', 'newType', 'label', 'overload']
+  typescriptParameterPair:
+    description: >-
+      A parameter's type compared for callers. A rest parameter collects its arguments into a
+      new array, so whether that array is readonly never reaches a caller: two rest parameters'
+      types are compared as mutable arrays. One that becomes or stops being a rest parameter
+      takes its arguments differently, which its type alone can't tell.
+    params: ['old', 'new', 'overload']
+    variables:
+      - name: rest
+        expression: old.variadic && new.variadic
+      - name: oldType
+        expression: 'variables.rest ? typescriptCollected(old.type) : old.type'
+      - name: newType
+        expression: 'variables.rest ? typescriptCollected(new.type) : new.type'
     body: |-
-      oldType == newType ? [] : typescriptParameterVerdict(typescriptAssignable(oldType, newType), oldType, newType, label, overload)
+      cond({
+        old.variadic != new.variadic: [unknown('parameter-rest', typescriptAt(overload, template(
+          'Parameter {name} {became} a rest parameter, so it takes its arguments differently',
+          {'name': prose.code(new.name), 'became': new.variadic ? 'became' : 'is no longer'})))],
+        old.type != new.type && variables.oldType == variables.newType: [compatible('parameter-type', typescriptAt(overload,
+          template('Rest parameter {name} changed from {old} to {new}; its arguments are collected into a new array either way',
+            {'name': prose.code(new.name), 'old': typeCode(old.type), 'new': typeCode(new.type)})))],
+      }, typescriptParameterShown(variables.oldType, variables.newType, old.type, new.type, new.name, overload))
+  typescriptCollected:
+    description: >-
+      A rest parameter's type with its readonly arrays as mutable ones: each constituent marked
+      readonly, and the whole text when it is that one constituent.
+    params: ['t']
+    body: |-
+      {'text': typescriptConstituents(t).exists(c, c.a == 'readonly' && c.t == textOf(t))
+          ? textOf(t).substring(size('Readonly')) : textOf(t),
+        'union': t.?union.orValue([]).map(c, typescriptMutable(c))}
+  typescriptMutable:
+    params: ['c']
+    body: "c.?array.orValue('') == 'readonly' ? {'text': c.text.substring(size('Readonly')), 'array': 'mutable'} : c"
+  typescriptParameterShown:
+    description: >-
+      A parameter's type compared for callers (`oldType`, `newType`), each finding naming the
+      types as declared (`oldShown`, `newShown`).
+    params: ['oldType', 'newType', 'oldShown', 'newShown', 'label', 'overload']
+    body: |-
+      oldType == newType ? [] : typescriptParameterVerdict(typescriptAssignable(oldType, newType), oldType, newType,
+        [typeCode(oldShown), typeCode(newShown)], label, overload)
   typescriptParameterVerdict:
-    params: ['verdict', 'oldType', 'newType', 'label', 'overload']
+    params: ['verdict', 'oldType', 'newType', 'shown', 'label', 'overload']
     variables:
       - name: parameter
         expression: prose.code(label)
       - name: old
-        expression: typeCode(oldType)
+        expression: shown[0]
       - name: new
-        expression: typeCode(newType)
+        expression: shown[1]
     body: |-
       match(verdict, {
         'no': [breaking('parameter-narrowed',
@@ -1968,11 +2012,25 @@ functions:
     params: ['widened', 'oldType', 'newType']
     body: |-
       match(widened, {
-        'yes': typescriptAssignable(newType, oldType) == 'yes' ? compatible('alias', 'Its type is equivalent')
-          : additive('alias-widened', template('Now also allows values outside {old}; exhaustive checks over it may fail',
-            {'old': typeCode(oldType)})),
+        'yes': cond({
+          typescriptAssignable(newType, oldType) == 'yes': compatible('alias', 'Its type is equivalent'),
+          typescriptMadeReadonly(oldType, newType): breaking('alias-readonly',
+            'An array it allowed became readonly, so code that writes to its values fails'),
+        }, additive('alias-widened', template('Now also allows values outside {old}; exhaustive checks over it may fail',
+            {'old': typeCode(oldType)}))),
         'no': breaking('alias-narrowed', 'No longer allows every value of ' + typeCode(oldType)),
       }, unknown('alias', typescriptChange(oldType, newType)))
+  typescriptMadeReadonly:
+    description: >-
+      Whether a type now allows the readonly array of an array it allowed, which it didn't
+      allow before.
+    params: ['oldType', 'newType']
+    variables:
+      - name: olds
+        expression: typescriptConstituents(oldType)
+    body: |-
+      variables.olds.exists(c, c.a == 'mutable' && !variables.olds.exists(o, o.t == 'Readonly' + c.t)
+        && typescriptConstituents(newType).exists(t, t.a == 'readonly' && t.t == 'Readonly' + c.t))
   typescriptDefined:
     description: "A type's constituent texts other than `undefined`."
     params: ['t']

@@ -370,7 +370,7 @@
                   "text": "{ [K in keyof T]?: T[K] | undefined; }",
                   "union": [
                     {
-                      "text": "Wrapped<T>"
+                      "text": "{ [K in keyof T]?: T[K] | undefined; }"
                     }
                   ]
                 }

@@ -173,6 +173,7 @@ export async function checkScenario(
     select: id => stage.select(id),
     hover: id => stage.hover(id),
     action: id => stage.action(id),
+    filter: payload => stage.filter(payload),
     state: () => stage.state(),
     measure: (call, args) => stage.measure(call, args),
     compare: (before, after) => context.engine.compare(before, after),

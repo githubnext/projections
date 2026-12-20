@@ -80,6 +80,8 @@ MESSAGES = {
     "diagnostic_field_not_positive": "{label}'s {field} must be a whole number from 1, not {value}",
     # Said when a failure's summary is not a nonempty string.
     "fail_needs_summary": "{function} needs a summary, a nonempty string, not {summary}",
+    # Said when an extractor ends with an error that says nothing, which its failure report names.
+    "extractor_failed": "The extractor failed",
     # Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have.
     "stage_missing": "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}",
     # Said when a pipeline has two stages with one name.

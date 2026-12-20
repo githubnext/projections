@@ -3,21 +3,28 @@
 use anyhow::{Result, bail};
 use serde_json::{Value, json};
 
-/// `--command`'s argv: a JSON array of strings, its program first. A shell command line in its place is suggested back
-/// as one, split at its spaces, only when it is plain words: no quotes, operators, expansions or leading assignment.
+/// `--command`'s argv: a JSON array of strings, its program first. Anything else gets a fixed example back, never the
+/// text split into words: Projections doesn't read a shell command line (`.decisions/0033-no-shell-string-parsing.md`).
 pub(super) fn command_argv(text: &str) -> Result<Value> {
     if let Ok(argv) = serde_json::from_str::<Vec<String>>(text)
         && !argv.is_empty()
     {
         return Ok(json!(argv));
     }
-    let plain = text
-        .chars()
-        .all(|c| c.is_whitespace() || c.is_alphanumeric() || "_./:@%+,=-".contains(c));
-    let words: Vec<&str> = text.split_whitespace().collect();
-    let example = match words.first() {
-        Some(program) if plain && !program.contains('=') => serde_json::to_string(&words)?,
-        _ => r#"["ruby","tools/flags.rb"]"#.to_owned(),
-    };
-    bail!("--command takes the extractor's command as a JSON array of strings, its program first, for example --command '{example}'")
+    bail!(
+        r#"--command takes the extractor's command as a JSON array of strings, its program first, for example --command '["ruby","tools/flags.rb"]'"#
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_command_line_gets_the_fixed_example_never_its_own_words_split() {
+        let message = command_argv("node tools/x.mjs").unwrap_err().to_string();
+        assert!(message.contains(r#"--command '["ruby","tools/flags.rb"]'"#), "{message}");
+        assert!(!message.contains("node") && !message.contains("tools/x.mjs"), "{message}");
+        assert_eq!(command_argv(r#"["node","tools/x.mjs"]"#).unwrap(), json!(["node", "tools/x.mjs"]));
+    }
 }

@@ -15,9 +15,13 @@ extraction it gives as it is. How the helper hands the model over is the
 extractor's own ([facts](../../../../docs/contracts/facts.md)); the model's
 types are its public API.
 
-`EfCoreSchema.Defaults` are the extractor's stages, in order: `tables`,
-`columns`, `keys`, `indexes`, `check-constraints`, `foreign-keys` and
-`limitations`. Each reads the context's `Model` and draws into its `Graph`;
+`EfCoreSchema.Defaults()` are the extractor's stages, in order:
+`efcore-schema/tables`, `columns`, `keys`, `indexes`, `check-constraints`,
+`foreign-keys` and `limitations`, each named `efcore-schema/<stage>`
+(`EfCoreSchema.StageTables` and so on) and made by a factory of its own
+(`EfCoreSchema.Tables()` and so on). Each reads the context's `Model` and draws
+into its `Graph`; the context holds data, never settings, so a stage with
+settings takes them from the factory that makes it.
 `EfCoreSchema.Draw(model, stages)` runs them and returns the extraction.
 `EfCoreSchema.Main(stages)` is the whole extractor: it reads the model, runs the
 stages and writes the extraction. The built-in is `EfCoreSchema.Main()` with
@@ -52,7 +56,7 @@ var keyed = new Stage<SchemaContext>("tables-have-primary-keys", context =>
     }
 });
 
-return EfCoreSchema.Main(EfCoreSchema.Defaults.After(EfCoreSchema.StageKeys, keyed));
+return EfCoreSchema.Main(EfCoreSchema.Defaults().After(EfCoreSchema.StageKeys, keyed));
 ```
 
 Reading isn't a stage: `ReadModel` runs before the pipeline, because a snapshot

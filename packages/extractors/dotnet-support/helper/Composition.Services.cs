@@ -1,14 +1,18 @@
 using System.Collections;
+using System.Globalization;
 using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Projections.Dotnet.Facts;
 using static Projections.Dotnet.Program;
 
 namespace Projections.Dotnet;
 
 /// <summary>
-/// The facts of an IServiceCollection (`dotnet-di`): each registration as the container holds it, with the stable
-/// identities of its service, key and binding, and the facts of each type it names. The extractor's stages
-/// (`packages/extractors/dotnet-services`) draw the service graph from them, so a team composes its own conventions on
-/// top without reading the application again.
+/// The facts of an IServiceCollection (`dotnet-di`): each registration as the container holds it (`di.registration`),
+/// with the stable identities of its service, key and binding, and the facts of each type it names (`di.type`). The
+/// DotnetServices library's stages draw the service graph from them, so a team composes its own conventions on top
+/// without reading the application again.
 /// </summary>
 internal static partial class Composition
 {
@@ -36,38 +40,62 @@ internal static partial class Composition
      * its element type, and a closed generic one by an open generic registration too, so both are named: the
      * extractor follows them to the service the container will actually resolve.
      */
-    private static ParameterFacts Parameter(ParameterInfo parameter)
+    private static Facts.Parameter Parameter(ParameterInfo parameter)
     {
         var type = parameter.ParameterType;
         var collection = type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IEnumerable<>);
         var requested = collection ? type.GetGenericArguments()[0] : type;
-        var definition = requested.IsGenericType && !requested.IsGenericTypeDefinition ? TypeId(requested.GetGenericTypeDefinition()) : null;
-        return new(parameter.Name, parameter.Position, parameter.HasDefaultValue, ServiceKeyOf(parameter), TypeId(requested), definition, collection);
+        return new()
+        {
+            Name = parameter.Name,
+            Position = parameter.Position,
+            Optional = parameter.HasDefaultValue,
+            Key = ServiceKeyOf(parameter),
+            Type = TypeId(requested),
+            Definition = requested.IsGenericType && !requested.IsGenericTypeDefinition ? TypeId(requested.GetGenericTypeDefinition()) : null,
+            Collection = collection,
+        };
     }
 
-    /// <summary>The facts of `type`, which conventions read: its names, where it is declared, what it derives from and implements, and its attributes.</summary>
-    private static TypeFacts Describe(Type type)
+    /// <summary>
+    /// The `di.type` fact of `type`, whose ID is `id`, which conventions read: its names, where it is declared, what it
+    /// derives from and implements, its attributes, and `constructors`, for a type the container constructs.
+    /// </summary>
+    private static DiType Describe(string id, Type type, List<List<Facts.Parameter>>? constructors)
     {
         var bases = new List<string>();
         for (var current = type.BaseType; current is not null && current != typeof(object); current = current.BaseType) bases.Add(TypeId(current));
-        var interfaces = type.GetInterfaces().Select(TypeId).Order(StringComparer.Ordinal).ToArray();
-        return new(type.ToString(), type.Name, type.Namespace, type.Assembly.GetName().Name ?? "", type.ContainsGenericParameters, [.. bases], interfaces, Attributes(type));
+        return new()
+        {
+            Id = id,
+            Label = type.ToString(),
+            Name = type.Name,
+            Namespace = type.Namespace,
+            Assembly = type.Assembly.GetName().Name ?? "",
+            OpenGeneric = type.ContainsGenericParameters,
+            BaseTypes = bases,
+            Interfaces = [.. type.GetInterfaces().Select(TypeId).Order(StringComparer.Ordinal)],
+            Attributes = Attributes(type),
+            Constructors = constructors,
+        };
     }
 
     /// <summary>
     /// The attributes declared on `type`, as their data: reading them never runs an attribute's constructor. An
     /// attribute whose type can't be loaded is one the application can't read either, so it is left out.
     /// </summary>
-    private static AttributeFacts[] Attributes(Type type)
+    private static List<AttributeData> Attributes(Type type)
     {
         try
         {
-            return [.. type.GetCustomAttributesData().Select(attribute => new AttributeFacts(
-                TypeId(attribute.AttributeType),
-                [.. attribute.ConstructorArguments.Select(AttributeValue)],
-                new SortedDictionary<string, object?>(
-                    attribute.NamedArguments.ToDictionary(argument => argument.MemberName, argument => AttributeValue(argument.TypedValue)),
-                    StringComparer.Ordinal)))];
+            return [.. type.GetCustomAttributesData().Select(attribute => new AttributeData
+            {
+                Type = TypeId(attribute.AttributeType),
+                Arguments = [.. attribute.ConstructorArguments.Select(Constant)],
+                Named = attribute.NamedArguments
+                    .OrderBy(argument => argument.MemberName, StringComparer.Ordinal)
+                    .ToDictionary(argument => argument.MemberName, argument => Constant(argument.TypedValue), StringComparer.Ordinal),
+            })];
         }
         catch (Exception error) when (error is FileNotFoundException or FileLoadException or TypeLoadException)
         {
@@ -78,24 +106,37 @@ internal static partial class Composition
     }
 
     /// <summary>
-    /// An attribute argument as JSON: a scalar as it is, an enum by its members' names, a type by its ID, an array by its
-    /// items, and a number JSON can't write (`double.NaN`, `float.PositiveInfinity`) as C# writes it.
+    /// An attribute argument as a typed constant: its declared type's ID, and its value: a scalar as it is, an enum by
+    /// its members' names, a type by its ID, an array by its items (each a constant), and a floating-point number JSON
+    /// can't write as .NET writes it (`NaN`, `Infinity`, `-Infinity`).
     /// </summary>
-    private static object? AttributeValue(CustomAttributeTypedArgument argument) => argument.Value switch
+    private static Constant Constant(CustomAttributeTypedArgument argument) => new()
     {
-        null => null,
-        Type type => TypeId(type),
-        IReadOnlyCollection<CustomAttributeTypedArgument> items => items.Select(AttributeValue).ToArray(),
-        var value when argument.ArgumentType.IsEnum => Enum.ToObject(argument.ArgumentType, value).ToString(),
-        char character => character.ToString(),
-        double value when !double.IsFinite(value) => "double." + NonFinite(value),
-        float value when !float.IsFinite(value) => "float." + NonFinite(value),
-        var value => value,
+        Type = TypeId(argument.ArgumentType),
+        Value = argument.Value switch
+        {
+            null => null,
+            Type type => TypeId(type),
+            IReadOnlyCollection<CustomAttributeTypedArgument> items => new JsonArray([.. items.Select(item => JsonSerializer.SerializeToNode(Constant(item)))]),
+            var value when argument.ArgumentType.IsEnum => Enum.ToObject(argument.ArgumentType, value).ToString(),
+            char character => character.ToString(),
+            double value when !double.IsFinite(value) => value.ToString(CultureInfo.InvariantCulture),
+            float value when !float.IsFinite(value) => value.ToString(CultureInfo.InvariantCulture),
+            var value => JsonSerializer.SerializeToNode(value, value.GetType()),
+        },
     };
 
-    private static ServiceFacts Services(IEnumerable services)
+    /// <summary>
+    /// The `di.registration` facts of a service collection, each identified by its place in it (`registration:3`), and
+    /// the `di.type` fact of each type they name, the public constructors of each closed type a type registration binds
+    /// included.
+    /// </summary>
+    private static List<object> GatherServices(IEnumerable services)
     {
-        var facts = new ServiceFacts();
+        var facts = new List<object>();
+        var types = new SortedDictionary<string, (Type Type, List<List<Facts.Parameter>>? Constructors)>(StringComparer.Ordinal);
+        void Name(string id, Type type) => types.TryAdd(id, (type, null));
+        var index = 0;
         foreach (var descriptor in services)
         {
             var descriptorType = descriptor.GetType();
@@ -105,83 +146,52 @@ internal static partial class Composition
             // unkeyed accessor of a keyed descriptor throws, so only the matching set is read.
             var keyed = Read("IsKeyedService") is true;
             var serviceType = (Type)Read("ServiceType")!;
-            var lifetime = Read("Lifetime")!.ToString()!;
             var serviceKey = keyed ? Read("ServiceKey") : null;
-            var registration = new RegistrationFacts(TypeId(serviceType), lifetime) { Keyed = keyed };
-            if (keyed)
+            var key = keyed ? KeyId(serviceKey) : Constants.Unkeyed;
+            var at = index++;
+            DiRegistration Registration(string? binding = null, string? implementation = null, Facts.Factory? factory = null) => new()
             {
-                registration.Key = KeyId(serviceKey);
-                if (registration.Key is null) registration.KeyType = TypeId(serviceKey!.GetType());
-                else registration.KeyLabel = KeyLabel(serviceKey);
+                Id = $"{Constants.RegistrationFact}{at}",
+                Index = at,
+                Service = TypeId(serviceType),
+                Lifetime = Read("Lifetime")!.ToString()!,
+                Keyed = keyed,
+                Key = key,
+                KeyLabel = keyed && key is not null ? KeyLabel(serviceKey) : null,
+                KeyType = key is null ? TypeId(serviceKey!.GetType()) : null,
+                Binding = binding,
+                Implementation = implementation,
+                Factory = factory,
+            };
+            // Its service is described even when its key has no stable identity, so an extension can read the type.
+            Name(TypeId(serviceType), serviceType);
+            if (key is null)
+            {
+                facts.Add(Registration());
+                continue;
             }
-            facts.Registrations.Add(registration);
-            if (registration.Key is null) continue;
-            facts.Describe(registration.Service, serviceType, Describe);
             var implementationType = (Type?)Read(keyed ? "KeyedImplementationType" : "ImplementationType");
             var instance = Read(keyed ? "KeyedImplementationInstance" : "ImplementationInstance");
             var factory = (Delegate?)Read(keyed ? "KeyedImplementationFactory" : "ImplementationFactory");
-            var implementation = implementationType ?? instance?.GetType();
-            if (implementationType is not null) registration.Kind = Constants.TypeRegistration;
-            else if (instance is not null) registration.Kind = Constants.InstanceRegistration;
-            else if (factory is not null)
+            if (implementationType is null && instance is null)
             {
-                registration.Kind = Constants.FactoryRegistration;
+                if (factory is null) throw new InvalidOperationException($"Unsupported service descriptor for {serviceType}");
                 var (binds, shown) = FactoryBinding(factory.Method);
-                registration.Factory = new(binds, shown);
+                facts.Add(Registration(Constants.FactoryRegistration, factory: new() { Binds = binds, Shown = shown }));
+                continue;
             }
-            else throw new InvalidOperationException($"Unsupported service descriptor for {serviceType}");
-            if (implementation is null) continue;
-            registration.Implementation = TypeId(implementation);
-            var described = facts.Describe(registration.Implementation, implementation, Describe);
+            var implementation = implementationType ?? instance!.GetType();
+            var implementationId = TypeId(implementation);
+            facts.Add(Registration(implementationType is null ? Constants.InstanceRegistration : Constants.TypeRegistration, implementationId));
+            Name(implementationId, implementation);
             // Only a closed type registration is constructed by the container; an instance already exists.
-            if (implementationType is not null && !implementationType.ContainsGenericParameters && described.Constructors is null)
+            if (implementationType is not null && !implementationType.ContainsGenericParameters && types[implementationId].Constructors is null)
             {
-                described.Constructors = [.. implementationType.GetConstructors(BindingFlags.Public | BindingFlags.Instance)
-                    .Select(constructor => constructor.GetParameters().Select(Parameter).ToArray())];
+                types[implementationId] = (implementation, [.. implementationType.GetConstructors(BindingFlags.Public | BindingFlags.Instance)
+                    .Select(constructor => constructor.GetParameters().Select(Parameter).ToList())]);
             }
         }
+        facts.AddRange(types.Select(type => Describe(type.Key, type.Value.Type, type.Value.Constructors)));
         return facts;
     }
 }
-
-/// <summary>The facts of a service collection: its registrations, in order, and the types they name, by ID.</summary>
-internal sealed class ServiceFacts
-{
-    public List<RegistrationFacts> Registrations { get; } = [];
-    public SortedDictionary<string, TypeFacts> Types { get; } = new(StringComparer.Ordinal);
-
-    /// <summary>The facts of `type`, whose ID is `id`, described once.</summary>
-    public TypeFacts Describe(string id, Type type, Func<Type, TypeFacts> describe)
-    {
-        if (!Types.TryGetValue(id, out var facts)) Types[id] = facts = describe(type);
-        return facts;
-    }
-}
-
-/// <summary>
-/// One registration: its service type, its key's identity (`unkeyed`, or null with its type when it has none that is
-/// stable) and how C# writes it, its lifetime, and what it binds the service to: an implementation type, an instance
-/// of a type, or a factory, by the identity and name its source gives it.
-/// </summary>
-internal sealed record RegistrationFacts(string Service, string Lifetime)
-{
-    public bool Keyed { get; init; }
-    public string? Key { get; set; } = Constants.Unkeyed;
-    public string? KeyLabel { get; set; }
-    public string? KeyType { get; set; }
-    public string? Kind { get; set; }
-    public string? Implementation { get; set; }
-    public FactoryFacts? Factory { get; set; }
-}
-
-internal sealed record FactoryFacts(string Binds, string Shown);
-
-/// <summary>A type: how it reads, where it is declared, what it derives from and implements, its attributes, and, for one the container constructs, its public constructors.</summary>
-internal sealed record TypeFacts(string Label, string Name, string? Namespace, string Assembly, bool OpenGeneric, string[] BaseTypes, string[] Interfaces, AttributeFacts[] Attributes)
-{
-    public ParameterFacts[][]? Constructors { get; set; }
-}
-
-internal sealed record AttributeFacts(string Type, object?[] Arguments, SortedDictionary<string, object?> Named);
-
-internal sealed record ParameterFacts(string? Name, int Position, bool Optional, string? Key, string Type, string? Definition, bool Collection);

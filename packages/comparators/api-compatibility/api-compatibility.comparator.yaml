@@ -1740,14 +1740,13 @@ functions:
     description: >-
       Whether a target constituent accepts the source constituent: the same text, a literal
       widening to its primitive, `undefined` to `void`, or an array to a readonly array of the
-      same elements (`Array<T>` to `ReadonlyArray<T>`), as the extractor marks the language's
-      own arrays (`array`). Text spells an alias by its name, so the same text with different
-      array facts is a different type, and only the arrays' own spellings name their elements.
+      same elements (`Array<T>` to `ReadonlyArray<T>`). The extractor marks (`array`) only an
+      array its text writes as one, with its elements, so the texts say whether they match.
     params: ['targets', 'c']
     body: |-
-      targets.exists(t, (t.t == c.t && t.a == c.a) || (c.p != null && t.p == t.t
+      targets.exists(t, t.t == c.t || (c.p != null && t.p == t.t
           && c.p == t.t) || (c.t == 'undefined' && t.t == 'void')
-          || (c.a == 'mutable' && t.a == 'readonly' && c.t.startsWith('Array<') && t.t == 'Readonly' + c.t))
+          || (c.a == 'mutable' && t.a == 'readonly' && t.t == 'Readonly' + c.t))
   typescriptRejected:
     description: >-
       The verdict from the source constituents no target accepts: only closed sets of
@@ -1772,14 +1771,8 @@ functions:
     body: |-
       cond({
         source == null || target == null: 'undecided',
-        textOf(source) == textOf(target) && typescriptArrays(source) == typescriptArrays(target): 'yes',
+        textOf(source) == textOf(target): 'yes',
       }, typescriptVerdict(textOf(source), typescriptConstituents(source), typescriptConstituents(target)))
-  typescriptArrays:
-    description: >-
-      The kinds of the language's own arrays among a type's constituents: two types named the
-      same are the same unless these differ.
-    params: ['t']
-    body: 'typescriptConstituents(t).filter(c, c.a != null).map(c, c.a)'
   typescriptAdded:
     description: >-
       What adding a member to an existing type obliges: implementations and object literals of
@@ -1904,33 +1897,38 @@ functions:
   typescriptParameterPair:
     description: >-
       A parameter's type compared for callers. A rest parameter collects its arguments into a
-      new array, so whether that array is readonly never reaches a caller: its type is compared
-      as a mutable array.
+      new array, so whether that array is readonly never reaches a caller: two rest parameters'
+      types are compared as mutable arrays. One that becomes or stops being a rest parameter
+      takes its arguments differently, which its type alone can't tell.
     params: ['old', 'new', 'overload']
     variables:
+      - name: rest
+        expression: old.variadic && new.variadic
       - name: oldType
-        expression: typescriptCollected(old)
+        expression: 'variables.rest ? typescriptCollected(old.type) : old.type'
       - name: newType
-        expression: typescriptCollected(new)
+        expression: 'variables.rest ? typescriptCollected(new.type) : new.type'
     body: |-
-      old.type != new.type && variables.oldType == variables.newType
-        ? [compatible('parameter-type', typescriptAt(overload, template(
-          'Rest parameter {name} changed from {old} to {new}; its arguments are collected into a new array either way',
-          {'name': prose.code(new.name), 'old': typeCode(old.type), 'new': typeCode(new.type)})))]
-        : typescriptParameterShown(variables.oldType, variables.newType, old.type, new.type, new.name, overload)
+      cond({
+        old.variadic != new.variadic: [unknown('parameter-rest', typescriptAt(overload, template(
+          'Parameter {name} {became} a rest parameter, so it takes its arguments differently',
+          {'name': prose.code(new.name), 'became': new.variadic ? 'became' : 'is no longer'})))],
+        old.type != new.type && variables.oldType == variables.newType: [compatible('parameter-type', typescriptAt(overload,
+          template('Rest parameter {name} changed from {old} to {new}; its arguments are collected into a new array either way',
+            {'name': prose.code(new.name), 'old': typeCode(old.type), 'new': typeCode(new.type)})))],
+      }, typescriptParameterShown(variables.oldType, variables.newType, old.type, new.type, new.name, overload))
   typescriptCollected:
-    description: A parameter's type, a rest parameter's readonly arrays as mutable ones.
-    params: ['p']
+    description: >-
+      A rest parameter's type with its readonly arrays as mutable ones: each constituent marked
+      readonly, and the whole text when it is that one constituent.
+    params: ['t']
     body: |-
-      p.variadic
-        ? {'text': typescriptMutableText(textOf(p.type)), 'union': p.type.?union.orValue([]).map(c, typescriptMutable(c))}
-        : p.type
+      {'text': typescriptConstituents(t).exists(c, c.a == 'readonly' && c.t == textOf(t))
+          ? textOf(t).substring(size('Readonly')) : textOf(t),
+        'union': t.?union.orValue([]).map(c, typescriptMutable(c))}
   typescriptMutable:
     params: ['c']
-    body: "c.?array.orValue('') == 'readonly' ? {'text': typescriptMutableText(c.text), 'array': 'mutable'} : c"
-  typescriptMutableText:
-    params: ['text']
-    body: "text.startsWith('ReadonlyArray<') ? text.substring(size('Readonly')) : text"
+    body: "c.?array.orValue('') == 'readonly' ? {'text': c.text.substring(size('Readonly')), 'array': 'mutable'} : c"
   typescriptParameterShown:
     description: >-
       A parameter's type compared for callers (`oldType`, `newType`), each finding naming the
@@ -1938,19 +1936,7 @@ functions:
     params: ['oldType', 'newType', 'oldShown', 'newShown', 'label', 'overload']
     body: |-
       oldType == newType ? [] : typescriptParameterVerdict(typescriptAssignable(oldType, newType), oldType, newType,
-        typescriptShown(oldShown, newShown), label, overload)
-  typescriptShown:
-    description: >-
-      Two types as a finding names them: a type named the same on both sides whose arrays
-      changed says which kinds of array it holds now.
-    params: ['old', 'new']
-    variables:
-      - name: arrays
-        expression: typescriptArrays(new)
-    body: |-
-      textOf(old) == textOf(new) && typescriptArrays(old) != variables.arrays
-        ? [typeCode(old), typeCode(new) + ', whose arrays are now ' + variables.arrays.distinct().join(' and ')]
-        : [typeCode(old), typeCode(new)]
+        [typeCode(oldShown), typeCode(newShown)], label, overload)
   typescriptParameterVerdict:
     params: ['verdict', 'oldType', 'newType', 'shown', 'label', 'overload']
     variables:
@@ -2026,11 +2012,20 @@ functions:
     params: ['widened', 'oldType', 'newType']
     body: |-
       match(widened, {
-        'yes': typescriptAssignable(newType, oldType) == 'yes' ? compatible('alias', 'Its type is equivalent')
-          : additive('alias-widened', template('Now also allows values outside {old}; exhaustive checks over it may fail',
-            {'old': typeCode(oldType)})),
+        'yes': cond({
+          typescriptAssignable(newType, oldType) == 'yes': compatible('alias', 'Its type is equivalent'),
+          typescriptMadeReadonly(oldType, newType): breaking('alias-readonly',
+            'An array it allowed became readonly, so code that writes to its values fails'),
+        }, additive('alias-widened', template('Now also allows values outside {old}; exhaustive checks over it may fail',
+            {'old': typeCode(oldType)}))),
         'no': breaking('alias-narrowed', 'No longer allows every value of ' + typeCode(oldType)),
       }, unknown('alias', typescriptChange(oldType, newType)))
+  typescriptMadeReadonly:
+    description: Whether an array among a type's constituents became the readonly array of the same elements.
+    params: ['oldType', 'newType']
+    body: |-
+      typescriptConstituents(oldType).exists(c, c.a == 'mutable'
+        && typescriptConstituents(newType).exists(t, t.a == 'readonly' && t.t == 'Readonly' + c.t))
   typescriptDefined:
     description: "A type's constituent texts other than `undefined`."
     params: ['t']

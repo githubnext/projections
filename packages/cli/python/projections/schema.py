@@ -448,8 +448,10 @@ ApiConstituent = TypedDict(
         "text": str,
         # The primitive it is, or a literal of it widens to, such as `string` or `undefined`; absent for other types.
         "primitive": str,
-        # The language's own array it is, as the compiler recognizes it: `mutable` (TypeScript's `T[]`) or `readonly`
-        # (`readonly T[]`); absent for other types, including a type of the project's that has an array's name.
+        # The language's own array it is, as the compiler recognizes it, when its text writes it as one with its
+        # elements: `mutable` (TypeScript's `T[]`, written `Array<T>`) or `readonly` (`readonly T[]`, written
+        # `ReadonlyArray<T>`); absent for other types, including an array written by an alias's name and a type of the
+        # project's that has an array's name.
         "array": Literal["mutable", "readonly"],
     },
     total=False,

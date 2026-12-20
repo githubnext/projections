@@ -61,8 +61,7 @@
                       "text": "Array<Growing<Growing<string>>>",
                       "union": [
                         {
-                          "text": "Array<Growing<Growing<string>>>",
-                          "array": "mutable"
+                          "text": "Array<Growing<Growing<string>>>"
                         }
                       ]
                     }
@@ -101,8 +100,7 @@
                       "text": "Names",
                       "union": [
                         {
-                          "text": "Names",
-                          "array": "mutable"
+                          "text": "Names"
                         }
                       ]
                     }
@@ -138,8 +136,7 @@
                   "text": "Array<Nested>",
                   "union": [
                     {
-                      "text": "Array<Nested>",
-                      "array": "mutable"
+                      "text": "Array<Nested>"
                     }
                   ]
                 }

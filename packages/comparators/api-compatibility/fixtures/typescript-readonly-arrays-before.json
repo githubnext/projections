@@ -252,92 +252,6 @@
       }
     },
     {
-      "id": "alias",
-      "kind": "export",
-      "label": "alias",
-      "data": {
-        "signature": "alias(items: Items): void",
-        "contract": {
-          "declaration": "function",
-          "term": "function",
-          "visibility": "public",
-          "signatures": [
-            {
-              "parameters": [
-                {
-                  "name": "items",
-                  "optional": false,
-                  "variadic": false,
-                  "passing": "value",
-                  "type": {
-                    "text": "Items",
-                    "union": [
-                      {
-                        "text": "Items",
-                        "array": "readonly"
-                      }
-                    ]
-                  }
-                }
-              ],
-              "returns": {
-                "text": "void",
-                "union": [
-                  {
-                    "text": "void",
-                    "primitive": "void"
-                  }
-                ]
-              }
-            }
-          ]
-        }
-      }
-    },
-    {
-      "id": "renamed",
-      "kind": "export",
-      "label": "renamed",
-      "data": {
-        "signature": "renamed(items: Items): void",
-        "contract": {
-          "declaration": "function",
-          "term": "function",
-          "visibility": "public",
-          "signatures": [
-            {
-              "parameters": [
-                {
-                  "name": "items",
-                  "optional": false,
-                  "variadic": false,
-                  "passing": "value",
-                  "type": {
-                    "text": "Items",
-                    "union": [
-                      {
-                        "text": "Items",
-                        "array": "mutable"
-                      }
-                    ]
-                  }
-                }
-              ],
-              "returns": {
-                "text": "void",
-                "union": [
-                  {
-                    "text": "void",
-                    "primitive": "void"
-                  }
-                ]
-              }
-            }
-          ]
-        }
-      }
-    },
-    {
       "id": "rest",
       "kind": "export",
       "label": "rest",
@@ -596,49 +510,6 @@
       }
     },
     {
-      "id": "aliasIn",
-      "kind": "export",
-      "label": "aliasIn",
-      "data": {
-        "signature": "aliasIn(items: Items): void",
-        "contract": {
-          "declaration": "function",
-          "term": "function",
-          "visibility": "public",
-          "signatures": [
-            {
-              "parameters": [
-                {
-                  "name": "items",
-                  "optional": false,
-                  "variadic": false,
-                  "passing": "value",
-                  "type": {
-                    "text": "Items",
-                    "union": [
-                      {
-                        "text": "Items",
-                        "array": "mutable"
-                      }
-                    ]
-                  }
-                }
-              ],
-              "returns": {
-                "text": "void",
-                "union": [
-                  {
-                    "text": "void",
-                    "primitive": "void"
-                  }
-                ]
-              }
-            }
-          ]
-        }
-      }
-    },
-    {
       "id": "named",
       "kind": "export",
       "label": "named",
@@ -672,6 +543,247 @@
               }
             }
           ]
+        }
+      }
+    },
+    {
+      "id": "Items",
+      "kind": "type",
+      "label": "Items",
+      "data": {
+        "signature": "type Items = Array<string>",
+        "contract": {
+          "declaration": "alias",
+          "term": "alias",
+          "visibility": "public",
+          "type": {
+            "text": "Array<string>",
+            "union": [
+              {
+                "text": "Array<string>",
+                "array": "mutable"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "Widened",
+      "kind": "type",
+      "label": "Widened",
+      "data": {
+        "signature": "type Widened = Array<string>",
+        "contract": {
+          "declaration": "alias",
+          "term": "alias",
+          "visibility": "public",
+          "type": {
+            "text": "Array<string>",
+            "union": [
+              {
+                "text": "Array<string>",
+                "array": "mutable"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "toRest",
+      "kind": "export",
+      "label": "toRest",
+      "data": {
+        "signature": "toRest(items: Array<string>): void",
+        "contract": {
+          "declaration": "function",
+          "term": "function",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "items",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "Array<string>",
+                    "union": [
+                      {
+                        "text": "Array<string>",
+                        "array": "mutable"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "void",
+                "union": [
+                  {
+                    "text": "void",
+                    "primitive": "void"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fromRest",
+      "kind": "export",
+      "label": "fromRest",
+      "data": {
+        "signature": "fromRest(...items: Array<string>): void",
+        "contract": {
+          "declaration": "function",
+          "term": "function",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "items",
+                  "optional": false,
+                  "variadic": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "Array<string>",
+                    "union": [
+                      {
+                        "text": "Array<string>",
+                        "array": "mutable"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "void",
+                "union": [
+                  {
+                    "text": "void",
+                    "primitive": "void"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "restOwn",
+      "kind": "export",
+      "label": "restOwn",
+      "data": {
+        "signature": "restOwn(...items: ReadonlyArray<string>): void",
+        "contract": {
+          "declaration": "function",
+          "term": "function",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "items",
+                  "optional": false,
+                  "variadic": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "ReadonlyArray<string>",
+                    "union": [
+                      {
+                        "text": "ReadonlyArray<string>"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "void",
+                "union": [
+                  {
+                    "text": "void",
+                    "primitive": "void"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "restUnion",
+      "kind": "export",
+      "label": "restUnion",
+      "data": {
+        "signature": "restUnion(...items: ReadonlyArray<string> | Array<number>): void",
+        "contract": {
+          "declaration": "function",
+          "term": "function",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "items",
+                  "optional": false,
+                  "variadic": true,
+                  "passing": "value",
+                  "type": {
+                    "text": "ReadonlyArray<string> | Array<number>",
+                    "union": [
+                      {
+                        "text": "ReadonlyArray<string>",
+                        "array": "readonly"
+                      },
+                      {
+                        "text": "Array<number>",
+                        "array": "mutable"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "returns": {
+                "text": "void",
+                "union": [
+                  {
+                    "text": "void",
+                    "primitive": "void"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Mixed",
+      "kind": "type",
+      "label": "Mixed",
+      "data": {
+        "signature": "type Mixed = Array<string>",
+        "contract": {
+          "declaration": "alias",
+          "term": "alias",
+          "visibility": "public",
+          "type": {
+            "text": "Array<string>",
+            "union": [
+              {
+                "text": "Array<string>",
+                "array": "mutable"
+              }
+            ]
+          }
         }
       }
     }

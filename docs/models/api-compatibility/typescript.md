@@ -30,26 +30,26 @@ Contract (`typescript`):
 Every type is shaped as `{text, union: [{text, primitive?, array?}]}` — the
 checker's canonical text plus its union constituents (a single entry for
 non-unions), with literal constituents recording the primitive they widen to,
-and the language's own arrays, as the checker recognizes them, recording whether
-they are `mutable` (`T[]`, written `Array<T>`) or `readonly` (`readonly T[]`,
-written `ReadonlyArray<T>`). A project's own type with an array's name records
-nothing. A type alias's constituent is the type it names, written out, so a
-change to it changes its constituent too.
+and the language's own arrays recording whether they are `mutable` (`T[]`,
+written `Array<T>`) or `readonly` (`readonly T[]`, written `ReadonlyArray<T>`).
+Only an array written as one, its elements in its text, records it: one written
+by an alias's name is judged where the alias is declared, and a project's own
+type with an array's name records nothing. A type alias's constituent is the
+type it names, written out, so a change to it changes its constituent too.
 
 Assignability (`S ⊑ T`) holds when the texts match, `T` contains `any` or
 `unknown`, `S` is `never`, or every constituent of `S` either matches a
-constituent of `T` (the same text and the same `array` fact: an alias spelled by
-name may change which array it is), is a literal of a primitive in `T`, or is a
-mutable array (`Array<E>`) whose readonly array of the same elements
-(`ReadonlyArray<E>`) is in `T`. It fails **provably** when a constituent of `S`
-is a primitive or literal and every constituent of `T` is too, with none
-accepting it, or when a constituent of `S` is a readonly array and every
-constituent of `T` is a primitive, a literal or a mutable array, which has
-methods that write (`push`) a readonly array lacks. So a parameter may become
-readonly, but not stop being readonly, and a return type or a written property
-may not become readonly. A rest parameter collects its arguments into a new
-array, so whether that array is readonly never reaches a caller: it is compared
-as a mutable array. Everything else stays undecided.
+constituent of `T`, is a literal of a primitive in `T`, or is a mutable array
+(`Array<E>`) whose readonly array of the same elements (`ReadonlyArray<E>`) is
+in `T`. It fails **provably** when a constituent of `S` is a primitive or
+literal and every constituent of `T` is too, with none accepting it, or when a
+constituent of `S` is a readonly array and every constituent of `T` is a
+primitive, a literal or a mutable array, which has methods that write (`push`) a
+readonly array lacks. So a parameter may become readonly, but not stop being
+readonly, and a return type or a written property may not become readonly. A
+rest parameter collects its arguments into a new array, so whether that array is
+readonly never reaches a caller: two rest parameters' types are compared as
+mutable arrays. Everything else stays undecided.
 
 <!-- prettier-ignore -->
 | Rule | Change | Level |
@@ -69,6 +69,8 @@ as a mutable array. Everything else stays undecided.
 | `property-type` | A mutable property's type changes (read and written, so it must be identical) | `breaking` when provably different, else `unknown` |
 | `alias-widened` | An alias accepts more (a union gains a member): exhaustive checks over it may fail | `additive` |
 | `alias-narrowed` | An alias accepts less | `breaking` |
+| `alias-readonly` | An array an alias allows becomes readonly: code that writes to its values fails | `breaking` |
+| `parameter-rest` | A parameter becomes, or stops being, a rest parameter, so it takes its arguments differently | `unknown` |
 | `abstract`, `static`, `protected` | A class becomes abstract, a member changes static-ness or becomes protected | `breaking` |
 | `heritage` | A base or implemented type is removed; added: `additive` | `breaking` |
 

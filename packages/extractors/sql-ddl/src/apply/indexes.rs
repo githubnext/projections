@@ -62,13 +62,16 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         if existing.is_some() && index.if_not_exists {
             return true;
         }
-        if let Some((at, _)) = existing {
-            let (name, owner) = (name.clone().unwrap_or_default(), self.schema.tables[at].name.clone());
+        if let Some((at, index)) = existing {
+            // The existing one by the name it has, which in Oracle may be without its owner.
+            let existing = &self.schema.tables[at];
+            let (owner, stored) = (existing.name.clone(), existing.constraints[index].name.clone().unwrap_or_default());
+            let name = name.clone().unwrap_or_default();
             self.note(
                 line,
                 format!("creates index {name}, which already exists; the new definition replaces it"),
             );
-            self.drop_constraint(&owner, &name, true, line);
+            self.drop_constraint(&owner, &stored, true, line);
         }
         let Some(target) = self.schema.table_mut(&table) else {
             return false;

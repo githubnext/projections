@@ -735,6 +735,16 @@ CREATE TABLE s1.u (a NUMBER, CONSTRAINT uq UNIQUE (a));\nALTER INDEX s1.uq RENAM
     assert_eq!(names, ["\"ix.whole\"", "S1.IY"]);
     assert!(constraint(&oracle, "S1.U", "UX").is_some());
     assert_eq!(oracle["metadata"]["notes"], json!([]));
+    // An index replacing a key found by its table's owner replaces it, whatever name each has.
+    let (replaced, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE s1.u (a NUMBER, CONSTRAINT uq UNIQUE (a));\nCREATE INDEX s1.uq ON s1.u (a);\n",
+        )],
+        json!({"dialect": "oracle"}),
+    );
+    assert!(constraint(&replaced, "S1.U", "UQ").is_none());
+    assert!(constraint(&replaced, "S1.U", "S1.UQ").is_some());
     assert_eq!(oracle["metadata"]["skippedCount"], 0, "{}", oracle["metadata"]["skipped"]);
 }
 

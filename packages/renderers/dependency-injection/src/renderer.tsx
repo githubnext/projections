@@ -24,6 +24,7 @@ import {
   useStageZoom,
   type RendererProps,
   useSelectControl,
+  useMedium,
 } from '@githubnext/projections-renderer-kit/react'
 import {unitParts, type DiUnit} from './model.js'
 import {createDiTransition, type DiUnitFrame} from './transition.js'
@@ -383,7 +384,11 @@ function TransitionView({
   // Opening or folding a module keeps the view on it: its scale holds and its control stays in place.
   const modules = useOpenModules(model, scroller)
   const {open, openFold, foldAgain} = modules
-  const transition = useMemo(() => createDiTransition(model, schedule, diCardHeight(comparing), open), [model, schedule, comparing, open])
+  const medium = useMedium()
+  const transition = useMemo(
+    () => createDiTransition(model, schedule, diCardHeight(comparing), open, medium),
+    [model, schedule, comparing, open, medium],
+  )
   const legend = useMemo(
     () => diLegend(transition.runtimeResolution, transition.aliases),
     [transition.runtimeResolution, transition.aliases],

@@ -32,6 +32,7 @@ import {
   useStageZoom,
   type RendererProps,
   useSelectControl,
+  useMedium,
 } from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
 import {unitParts} from './model.js'
@@ -444,7 +445,8 @@ export function DiffView({model, emphasis, selectedId, hoveredId, onSelect, repo
   // Opening or folding a module keeps the view on it: its scale holds and its control stays in place.
   const modules = useOpenModules(model, scroller)
   const {open, openFold, foldAgain} = modules
-  const diff = useMemo(() => createDiDiff(model, open), [model, open])
+  const medium = useMedium()
+  const diff = useMemo(() => createDiDiff(model, open, medium), [model, open, medium])
   const legend = useMemo(() => diLegend(diff.runtimeResolution, diff.aliases), [diff.runtimeResolution, diff.aliases])
   useLegend(reportLegend, legend)
   const markerId = useId().replaceAll(':', '')

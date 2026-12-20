@@ -1,3 +1,4 @@
+import type {RendererMedium} from '@githubnext/projections-renderer-sdk/protocol'
 import type {ChangeStatus, DependencyInjectionExtraction, Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {compareIds, type ComparisonModel} from '@githubnext/projections-renderer-kit'
@@ -198,6 +199,8 @@ export function createDiDiff(
   model: ComparisonModel<DependencyInjectionExtraction>,
   /** The folded modules the person opened, by their cards' IDs (`foldModules`). */
   open: ReadonlySet<string> = new Set(),
+  /** The medium it is drawn for (`useMedium`): in a still image fold cards have no expander, and are as wide as their words. */
+  medium: RendererMedium = 'interactive',
 ): DiDiff {
   const union = diUnion(model, undefined, undefined, open)
   const {before, after, ids, total, changesLeftOut, positions, statuses, links, oneSided, entityRows} = union
@@ -261,7 +264,7 @@ export function createDiDiff(
       text,
       listing,
       presents,
-      ...foldSize(union.folds.get(id), listing?.layout.height ?? text.height),
+      ...foldSize(union.folds.get(id), listing?.layout.height ?? text.height, medium !== 'static'),
     }
   })
   // Each layer moves down by the extra height of the tallest card above it.
@@ -317,9 +320,9 @@ export function createDiDiff(
 }
 
 /** A card's size: a fold's one line (`foldCard`), or every card's width and `height`. */
-function foldSize(fold: DiFold | undefined, height: number): {width: number; height: number} {
+function foldSize(fold: DiFold | undefined, height: number, expands: boolean): {width: number; height: number} {
   if (!fold) return {width: diMetrics.width, height}
-  const {width, height: line} = foldCard(foldCount(fold.registrations))
+  const {width, height: line} = foldCard(foldCount(fold.registrations), expands)
   return {width, height: line}
 }
 

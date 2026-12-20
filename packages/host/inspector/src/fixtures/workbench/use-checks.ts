@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {builtinRendererDocuments} from '@githubnext/projections-host'
-import {allChecks, checkTitles} from '@githubnext/projections-renderer-testing'
+import {checkTitles, selectedChecks} from '@githubnext/projections-renderer-testing'
 import type {CheckResult} from '@githubnext/projections-renderer-testing'
 import type {FixtureCatalog, FixtureScenario} from '../../types.js'
 import {checkScenario} from '../session.js'
@@ -61,7 +61,7 @@ export function useChecks({
           })
         } catch (error) {
           results.push(
-            ...allChecks
+            ...selectedChecks({})
               .filter(id => !results.some(result => result.id === id))
               .map(id => ({id, title: checkTitles[id], status: 'fail' as const, details: [errorText(error)], durationMs: 0})),
           )

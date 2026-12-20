@@ -1,3 +1,4 @@
+import type {RendererMedium} from '@githubnext/projections-renderer-sdk/protocol'
 import type {ChangeStatus, DependencyInjectionExtraction} from '@githubnext/projections-schemas'
 import {
   smoothstep,
@@ -119,6 +120,8 @@ export function createDiTransition(
   height: number = diMetrics.height,
   /** The folded modules the person opened, by their cards' IDs (`foldModules`). */
   open: ReadonlySet<string> = new Set(),
+  /** The medium it is drawn for (`useMedium`): in a still image fold cards have no expander, and are as wide as their words. */
+  medium: RendererMedium = 'interactive',
 ): DiTransition {
   const composed = diUnion(model, height, undefined, open)
   const {before: beforeUnits, after: afterUnits, ids, total, changesLeftOut, positions, statuses, links: union, entityRows} = composed
@@ -181,7 +184,7 @@ export function createDiTransition(
         const {status, renamed} = statuses.get(id)!
         const listing = listings.get(id)
         const fold = composed.folds.get(id)
-        const size = fold && foldCard(foldCount(fold.registrations))
+        const size = fold && foldCard(foldCount(fold.registrations), medium !== 'static')
         return {
           id,
           before: a,

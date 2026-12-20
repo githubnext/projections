@@ -330,3 +330,26 @@ test('the evaluated check refuses assembly references and sources other than the
     `${sdk}/cmd/shop/Shop.Program.csproj compiles shared/Helpers.cs once MSBuild evaluates it, which isn't its entry: private code of the entry`,
   ])
 })
+
+test("an entry's project may leave sources out, by Compile Remove or without its default items", () => {
+  const program = items =>
+    `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n${items.property ?? ''}  </PropertyGroup>\n  <ItemGroup>\n    <ProjectReference Include="../../GitHubNext.Projections.Extractors.Shop/GitHubNext.Projections.Extractors.Shop.csproj" />\n${items.compile ?? ''}  </ItemGroup>\n</Project>\n`
+  const helper = {[`${sdk}/cmd/shop/Unused.cs`]: 'internal static class Unused { }\n'}
+  assert.ok(
+    run({...helper, [`${sdk}/cmd/shop/Shop.Program.csproj`]: program({})}).some(problem => problem.includes('Unused.cs is compiled')),
+  )
+  assert.deepEqual(
+    run({...helper, [`${sdk}/cmd/shop/Shop.Program.csproj`]: program({compile: '    <Compile Remove="Unused.cs" />\n'})}),
+    [],
+  )
+  assert.deepEqual(
+    run({
+      ...helper,
+      [`${sdk}/cmd/shop/Shop.Program.csproj`]: program({
+        property: '    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>\n',
+        compile: '    <Compile Include="Program.cs" />\n',
+      }),
+    }),
+    [],
+  )
+})

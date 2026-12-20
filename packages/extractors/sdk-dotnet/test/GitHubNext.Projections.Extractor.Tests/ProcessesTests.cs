@@ -57,6 +57,32 @@ public sealed class ProcessesTests
     }
 
     [Fact]
+    public void AToolNamedWithoutAPathIsFoundOnTheToolsOwnPath()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var directory = Directory.CreateTempSubdirectory("projections-path-").FullName;
+        try
+        {
+            var tool = Path.Join(directory, "only-here");
+            File.WriteAllText(tool, "#!/bin/sh\nprintf found\n");
+            File.SetUnixFileMode(tool, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            var path = new Dictionary<string, string> { ["PATH"] = directory };
+
+            Assert.Equal("found", new ToolCommand("only-here") { Environment = path }.Run().Stdout);
+            var missing = Assert.Throws<ToolNotStartedException>(() => new ToolCommand("not-anywhere") { Environment = path }.Run());
+            Assert.Equal("Could not start not-anywhere", Extractor.Summary(missing));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public void AToolThatDidNotStartLeadsEitherSummaryWithItsPurpose()
     {
         var missing = Path.Join(Path.GetTempPath(), "projections-no-such-tool");

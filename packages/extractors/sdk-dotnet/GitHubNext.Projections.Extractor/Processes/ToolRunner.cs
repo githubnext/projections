@@ -53,7 +53,9 @@ internal static class ToolRunner
             throw new ArgumentException("Extractor command must be a nonempty argv without NULs", nameof(tool));
         }
 
-        var start = new ProcessStartInfo(tool)
+        // A name without a path is the tool's own PATH's to find, as every SDK finds it, never this process's.
+        var program = ToolPath.Resolved(tool, environment) ?? throw new ToolNotStartedException($"Could not start {tool}", tool, null);
+        var start = new ProcessStartInfo(program)
         {
             UseShellExecute = false,
             WorkingDirectory = workingDirectory,

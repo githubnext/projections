@@ -109,8 +109,14 @@ func messagesOf(err error, program error) string {
 			next = wrapper.Unwrap()
 		}
 		if next != nil {
-			message = strings.TrimSpace(strings.TrimSuffix(message, ": "+next.Error()))
+			// A message that is its cause's says nothing of its own; one that ends with it, only what comes before.
+			said := strings.TrimSpace(next.Error())
+			message = strings.TrimSpace(strings.TrimSuffix(message, ": "+said))
+			if message == said {
+				message = ""
+			}
 		}
+		message = withoutTool(message, program)
 		if message != "" && !slices.Contains(said, message) {
 			said = append(said, message)
 		}
@@ -132,6 +138,21 @@ func led(program error, summary string) string {
 	return bounded(oneLine(ran.Purpose) + " failed: " + summary)
 }
 
+// withoutTool is message without what program, a tool [Request.Run] ran, wrote: cut back to the part before its
+// message, or before what it said, wherever either is in it.
+func withoutTool(message string, program error) string {
+	ran, ok := program.(*ToolError)
+	if !ok {
+		return message
+	}
+	for _, text := range []string{strings.TrimSpace(ran.Error()), ran.said()} {
+		if at := strings.Index(message, text); text != "" && at >= 0 {
+			message = strings.TrimRight(message[:at], " \t\n:(")
+		}
+	}
+	return message
+}
+
 // ended is how program, an error [isProgram] holds, ended: for a tool [Request.Run] ran, which tool and how.
 func ended(program error) string {
 	if ran, ok := program.(*ToolError); ok {
@@ -144,5 +165,5 @@ func ended(program error) string {
 	if code := exited.ExitCode(); code >= 0 {
 		return fmt.Sprintf(commandExited, code)
 	}
-	return commandStopped
+	return commandStopped + stoppedBy(exited.ProcessState)
 }

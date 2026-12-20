@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -180,6 +181,46 @@ func TestOnlyTheEndOfAToolsStderrIsKeptFromTheStartOfALine(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 	if got := tail([]byte("short\n"), 8); got != "short\n" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+// stacked is a wrapper that says exactly what the error it holds says, as a stack-trace wrapper does.
+type stacked struct{ err error }
+
+func (s stacked) Error() string { return s.err.Error() }
+func (s stacked) Unwrap() error { return s.err }
+
+func TestAMessageThatHoldsAFailedToolsMessageSharesNoneOfItsText(t *testing.T) {
+	needsShell(t)
+	failed := toolErr(t, requestFor(t, nil, true), shell("echo 'Authorization: Bearer s3cr3t' >&2; exit 3"))
+	for _, err := range []error{
+		fmt.Errorf("Building failed: %w", fmt.Errorf("%w", failed)),
+		fmt.Errorf("Building failed: %w", stacked{failed}),
+		fmt.Errorf("Building failed (%w)", failed),
+		fmt.Errorf("Building failed: %s: %w", failed.Error(), fmt.Errorf("Running: %w", failed)),
+	} {
+		got := failedWith(err, SummariesMessages).Summary
+		if strings.Contains(got, "s3cr3t") {
+			t.Fatalf("summary %q", got)
+		}
+	}
+	if got := failedWith(fmt.Errorf("Building failed: %w", stacked{failed}), SummariesMessages).Summary; got != "Building failed: /bin/sh exited with exit code 3" {
+		t.Fatalf("summary %q", got)
+	}
+}
+
+func TestAToolASignalStoppedSaysWhich(t *testing.T) {
+	needsShell(t)
+	failed := toolErr(t, requestFor(t, nil, true), shell("kill -KILL $$"))
+	if got := failedOf(failed).Summary; got != "/bin/sh was stopped by SIGKILL" {
+		t.Fatalf("summary %q", got)
+	}
+	err := exec.Command("/bin/sh", "-c", "kill -KILL $$").Run()
+	if got := failedOf(fmt.Errorf("Building: %w", err)).Summary; got != "A command was stopped by SIGKILL" {
+		t.Fatalf("summary %q", got)
+	}
+	if got := stoppedBy(nil); got != "a signal" {
 		t.Fatalf("got %q", got)
 	}
 }

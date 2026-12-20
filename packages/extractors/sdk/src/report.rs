@@ -181,11 +181,23 @@ impl Failed {
         }
         // The purpose is said once, where it leads.
         let purpose = error.downcast_ref::<Purposed>().map(ToString::to_string);
+        // What a failed tool wrote, in its message or on its own: no other message may share it.
+        let wrote: Vec<String> = error
+            .chain()
+            .find_map(|cause| cause.downcast_ref::<crate::Failure>())
+            .map(|failure| [failure.to_string(), failure.said()].map(|text| text.trim().to_owned()).to_vec())
+            .unwrap_or_default();
+        let causes: Vec<_> = error.chain().collect();
         let mut parts: Vec<String> = vec![];
-        for cause in error.chain() {
+        for (index, cause) in causes.iter().enumerate() {
             let part = match cause.downcast_ref::<crate::Failure>() {
                 Some(failure) => failure.message.clone(),
-                None => cause.to_string(),
+                // Behind a failed tool, a message is its own words alone; any other chain is said as it is.
+                None if wrote.is_empty() => cause.to_string(),
+                None => without(
+                    &own_words(cause.to_string(), causes.get(index + 1).map(ToString::to_string)),
+                    &wrote,
+                ),
             };
             if !part.is_empty() && !parts.contains(&part) && purpose.as_ref() != Some(&part) {
                 parts.push(part);
@@ -248,6 +260,36 @@ impl Failed {
             first: None,
         }
     }
+}
+
+/// `message` without its cause's message, `next`: nothing when it is that message, and only what comes before it when it
+/// ends with `: ` and it.
+fn own_words(message: String, next: Option<String>) -> String {
+    let message = message.trim();
+    let Some(said) = next else {
+        return message.to_owned();
+    };
+    let said = said.trim();
+    if message == said {
+        return String::new();
+    }
+    message
+        .strip_suffix(said)
+        .and_then(|before| before.strip_suffix(": "))
+        .unwrap_or(message)
+        .trim()
+        .to_owned()
+}
+
+/// `message` cut back to before the first of `wrote`, a failed tool's text, it holds.
+fn without(message: &str, wrote: &[String]) -> String {
+    let mut message = message;
+    for text in wrote.iter().filter(|text| !text.is_empty()) {
+        if let Some(at) = message.find(text.as_str()) {
+            message = message[..at].trim_end_matches([' ', '\t', '\n', ':', '(']);
+        }
+    }
+    message.to_owned()
 }
 
 /// The [`Failed`] in `error`'s chain, if any.
@@ -447,6 +489,27 @@ mod tests {
         let wordy = ["/bin/sh", "-c", "echo too much"].map(str::to_owned);
         let over = crate::spawn_bounded(&wordy, std::path::Path::new("/"), None, &Default::default(), 1).unwrap_err();
         assert!(purposed(Some("Listing"), over).downcast_ref::<crate::TooMuchOutput>().is_some());
+    }
+
+    #[test]
+    fn a_message_that_holds_a_failed_tool_s_message_shares_none_of_its_text() {
+        let tool = crate::Failure {
+            message: "/bin/sh exited with exit status: 3".into(),
+            stdout: vec![],
+            stderr: b"Authorization: Bearer s3cr3t\n".to_vec(),
+        };
+        let failed = anyhow::Error::new(tool);
+        let whole = failed.to_string();
+        let error = failed.context(whole.clone()).context("Building failed");
+        assert_eq!(Failed::of(&error).summary, "Building failed: /bin/sh exited with exit status: 3");
+        let tool = crate::Failure {
+            message: "/bin/sh exited with exit status: 3".into(),
+            stdout: vec![],
+            stderr: b"Authorization: Bearer s3cr3t\n".to_vec(),
+        };
+        let embedded = anyhow::Error::new(tool);
+        let embedded = embedded.context(format!("Building failed ({whole}) again"));
+        assert_eq!(Failed::of(&embedded).summary, "Building failed: /bin/sh exited with exit status: 3");
     }
 
     #[test]

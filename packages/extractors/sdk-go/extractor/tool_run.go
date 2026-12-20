@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"strings"
+	"syscall"
 	"unicode/utf8"
 )
 
@@ -72,7 +74,12 @@ func (e *ToolError) Summary() string {
 		return "Extractor tool stdout is not UTF-8"
 	}
 	if e.ExitCode < 0 {
-		return e.Tool + " was stopped by a signal"
+		var exited *exec.ExitError
+		var state *os.ProcessState
+		if errors.As(e.Err, &exited) {
+			state = exited.ProcessState
+		}
+		return e.Tool + " was stopped by " + stoppedBy(state)
 	}
 	return fmt.Sprintf("%s exited with exit code %d", e.Tool, e.ExitCode)
 }
@@ -80,23 +87,51 @@ func (e *ToolError) Summary() string {
 // Error is its [ToolError.Summary] then, for a tool that exited, what it said: the end of its stderr or, when that is
 // blank, of its stdout.
 func (e *ToolError) Error() string {
+	if said := e.said(); said != "" {
+		return e.Summary() + ": " + said
+	}
+	return e.Summary()
+}
+
+// said is what a tool that exited said: the end of its stderr or, when that is blank, of its stdout, trimmed as a
+// wrapper's message is, so one that repeats it says only its own words; "" for any other failure.
+func (e *ToolError) said() string {
 	if e.Failure != ToolExited {
-		return e.Summary()
+		return ""
 	}
 	said := e.Stderr
 	if strings.TrimSpace(strings.TrimPrefix(said, toolOmitted)) == "" {
 		said = string(e.Stdout)
 	}
-	// Trimmed as a wrapper's message is, so one that repeats it says only its own words.
-	said = strings.TrimSpace(tail([]byte(strings.TrimLeft(said, "\r\n")), shownToolBytes))
-	if said == "" {
-		return e.Summary()
-	}
-	return e.Summary() + ": " + said
+	return strings.TrimSpace(tail([]byte(strings.TrimLeft(said, "\r\n")), shownToolBytes))
 }
 
 // Unwrap is os/exec's error, when it has one.
 func (e *ToolError) Unwrap() error { return e.Err }
+
+// signalNames are the signals every platform Go runs on names, by their POSIX names.
+var signalNames = map[syscall.Signal]string{
+	syscall.SIGHUP: "SIGHUP", syscall.SIGINT: "SIGINT", syscall.SIGQUIT: "SIGQUIT", syscall.SIGILL: "SIGILL",
+	syscall.SIGTRAP: "SIGTRAP", syscall.SIGABRT: "SIGABRT", syscall.SIGBUS: "SIGBUS", syscall.SIGFPE: "SIGFPE",
+	syscall.SIGKILL: "SIGKILL", syscall.SIGSEGV: "SIGSEGV", syscall.SIGPIPE: "SIGPIPE", syscall.SIGALRM: "SIGALRM",
+	syscall.SIGTERM: "SIGTERM",
+}
+
+// stoppedBy is what stopped the process that ended as state says, said after "was stopped by": its signal's name when
+// the platform knows it (SIGKILL), else "signal" and its number, or "a signal" when state doesn't say which.
+func stoppedBy(state *os.ProcessState) string {
+	if state == nil {
+		return "a signal"
+	}
+	status, ok := state.Sys().(syscall.WaitStatus)
+	if !ok || !status.Signaled() {
+		return "a signal"
+	}
+	if name, known := signalNames[status.Signal()]; known {
+		return name
+	}
+	return fmt.Sprintf("signal %d", int(status.Signal()))
+}
 
 // tooMuch is what tool writing written bytes (-1: more than [MaxStdout]) past limit says.
 func tooMuch(tool string, limit, written int) string {

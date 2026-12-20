@@ -40,6 +40,7 @@ type tool struct {
 // wrap is one way a failures case wraps its tools' error, as its one set field says.
 type wrap struct {
 	Cause     *string `json:"cause"`
+	Same      bool    `json:"same"`
 	Repeat    *string `json:"repeat"`
 	Embed     *string `json:"embed"`
 	Quote     *string `json:"quote"`
@@ -86,6 +87,8 @@ func wrapped(request *extractor.Request, c failureOf) error {
 			err = errors.Join(append(held, errs...)...)
 		case w.Cause != nil:
 			err = fmt.Errorf("%s: %w", *w.Cause, err)
+		case w.Same:
+			err = fmt.Errorf("%w", err)
 		case w.Repeat != nil:
 			err = fmt.Errorf("%s: %w", *w.Repeat, err)
 		case w.Embed != nil:

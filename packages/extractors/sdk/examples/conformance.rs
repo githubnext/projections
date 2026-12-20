@@ -283,6 +283,9 @@ fn wrapped(cx: &Context, case: &Value) -> Result<anyhow::Error> {
     for wrap in case["wrap"].as_array().into_iter().flatten() {
         error = if let Some(words) = wrap["cause"].as_str() {
             error.context(words.to_owned())
+        } else if wrap["same"].as_bool() == Some(true) {
+            let said = error.to_string();
+            error.context(said)
         } else if let Some(words) = wrap["repeat"].as_str() {
             let said = format!("{error:#}");
             error.context(format!("{words}: {said}"))

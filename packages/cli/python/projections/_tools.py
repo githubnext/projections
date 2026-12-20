@@ -6,6 +6,7 @@ bounds it by the definition's `execution.timeoutMs`; a tool stays in that tree, 
 extractor."""
 
 import os
+import signal
 import subprocess
 import threading
 from collections import namedtuple
@@ -105,6 +106,15 @@ def _one_line(purpose):
     return " ".join(words) or None
 
 
+def _stopped_by(number):
+    """What stopped a process, said after `was stopped by`: the signal `number`'s name when the platform knows it
+    (`SIGKILL`), else `signal` and its number."""
+    try:
+        return signal.Signals(number).name
+    except ValueError:
+        return f"signal {number}"
+
+
 def _size(count):
     """`count` bytes for people: `64 MiB`, `1.5 MiB`, `812 KiB`, `96 bytes`."""
     if count >= _MEBIBYTE and count % _MEBIBYTE == 0:
@@ -145,7 +155,7 @@ class ToolFailedError(ToolError):
 
     def __init__(self, tool, returncode, stdout, stderr, purpose=None):
         if returncode < 0:
-            words = f"{tool} was stopped by signal {-returncode}"
+            words = f"{tool} was stopped by {_stopped_by(-returncode)}"
         else:
             words = f"{tool} exited with exit code {returncode}"
         said = _said(stdout, stderr)

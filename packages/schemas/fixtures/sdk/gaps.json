@@ -1,7 +1,7 @@
 {
   "version": 0,
   "description": "Per SDK, each conformance case it does not run (<family>/<case>) and why: a case about values its types rule out, or behaviour it does not implement yet. The runner (tools/scripts/sdk-conformance.mjs) fails a gap for a case that no longer exists. ceiling is how many there are: a gap can only be removed, lowering it.",
-  "ceiling": 49,
+  "ceiling": 50,
   "gaps": {
     "go": {
       "protocol/items-that-are-a-string": "Extraction.Entities is a slice",
@@ -55,7 +55,8 @@
       "protocol/a-relationship-without-an-end": "Relationship.To is required, so a relationship without one doesn't compile",
       "protocol/a-field-an-extraction-has-not": "Extraction is a class",
       "protocol/missing-inputs-that-are-not-an-array-are-left-for-the-runner": "MissingInputs is a List<string>",
-      "protocol/missing-inputs-that-are-not-all-strings-are-left-for-the-runner": "MissingInputs is a List<string>"
+      "protocol/missing-inputs-that-are-not-all-strings-are-left-for-the-runner": "MissingInputs is a List<string>",
+      "failures/a-tool-the-sdk-ran-that-a-signal-stopped": "The .NET runtime gives a process a signal stopped an exit code (128 and the signal's number), never which signal it was"
     },
     "python": {
       "failures/a-failed-tool-in-a-stage": "The Python SDK's driver runs failed tools in a later change"

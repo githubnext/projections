@@ -130,6 +130,8 @@ async function wrapped(testCase) {
       error = new AggregateError(held, held.map(each => each.message).join('\n'))
     } else if (wrap.cause !== undefined) {
       error = new Error(wrap.cause, {cause: error})
+    } else if (wrap.same) {
+      error = new Error(error.message, {cause: error})
     } else if (wrap.repeat !== undefined) {
       error = new Error(`${wrap.repeat}: ${error.message}`, {cause: error})
     } else if (wrap.embed !== undefined) {

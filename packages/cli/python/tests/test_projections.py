@@ -489,7 +489,9 @@ class FailureTest(unittest.TestCase):
         summary = projections._report._failure_summary
         for command in ("git fetch", "TOKEN=s3cr3t git fetch", ["git", "fetch"], ["echo s3cr3t"], b"git fetch"):
             self.assertEqual(summary(subprocess.CalledProcessError(2, command)), "A command exited with exit code 2")
-        self.assertEqual(summary(subprocess.CalledProcessError(-9, ["make"])), "A command was stopped by signal 9")
+        self.assertEqual(summary(subprocess.CalledProcessError(-9, ["make"])), "A command was stopped by SIGKILL")
+        # A signal the platform doesn't name is said by its number.
+        self.assertEqual(summary(subprocess.CalledProcessError(-200, ["make"])), "A command was stopped by signal 200")
         self.assertEqual(summary(subprocess.TimeoutExpired(["curl", "-H", "Authorization: Bearer s3cr3t"], 5)), "A command timed out")
 
     def test_an_error_naming_a_path_never_names_it(self):

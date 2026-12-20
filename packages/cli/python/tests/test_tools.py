@@ -94,6 +94,11 @@ class ToolTest(unittest.TestCase):
             self.assertTrue(said.endswith(f"{sys.executable} exited with exit code 3"), said)
             self.assertNotIn("s3cr3t", said)
 
+    @unittest.skipIf(os.name == "nt", "a POSIX signal")
+    def test_a_tool_a_signal_stopped_says_which(self):
+        error = self.failed(request_for(self.root), *python("import os, signal; os.kill(os.getpid(), signal.SIGKILL)"))
+        self.assertEqual(summary(error), f"{sys.executable} was stopped by SIGKILL")
+
     def test_the_purpose_leads_either_summary_on_one_line_once_and_a_blank_one_is_none(self):
         def failing(purpose):
             script = "import sys; sys.stderr.write('Authorization: Bearer s3cr3t\\n'); sys.exit(1)"

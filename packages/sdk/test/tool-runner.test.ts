@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {after, test} from 'node:test'
 import type {Definition} from '@githubnext/projections-schemas'
 import {Request, ToolFailedError, ToolNotStartedError, ToolOutputTooLargeError} from '../src/extractor.ts'
+import {MAX_STDERR, MAX_STDOUT} from '../src/extractor/constants/contract.generated.ts'
 import {failureSummary} from '../src/extractor/report.ts'
 import {tail} from '../src/extractor/tool-runner.ts'
 
@@ -108,4 +109,18 @@ test('a tool runs only in a trusted run, unless it runs no repository code', () 
 test("only the end of a tool's stderr is kept, from the start of a line", () => {
   assert.equal(tail(Buffer.from('one\ntwo\nthree\n'), 8), '[earlier output omitted]\nthree\n')
   assert.equal(tail(Buffer.from('short\n'), 8), 'short\n')
+})
+
+test("a tool that writes more to stderr than stdout may hold still runs, and only stderr's end is kept", () => {
+  const script = `const line = Buffer.alloc(1023, 'x'); for (let i = 0; i <= ${MAX_STDOUT} / 1024; i++) process.stderr.write(Buffer.concat([line, Buffer.from('\\n')])); process.stderr.write('the end\\n'); process.stdout.write('ok')`
+  const output = requestFor().run(...node(script))
+  assert.equal(output.stdout, 'ok')
+  assert.ok(output.stderr.endsWith('the end\n'))
+  assert.ok(output.stderr.startsWith('[earlier output omitted]\n'))
+  assert.ok(Buffer.byteLength(output.stderr) <= MAX_STDERR + '[earlier output omitted]\n'.length)
+})
+
+test('a tool a signal stopped says which, by its name', {skip: process.platform === 'win32'}, () => {
+  const stopped = thrown(() => requestFor().run(...node("process.kill(process.pid, 'SIGKILL')")))
+  assert.equal(failureSummary(stopped, 'sdk'), `${process.execPath} was stopped by SIGKILL`)
 })

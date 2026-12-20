@@ -4,9 +4,9 @@ import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {AsyncLocalStorage} from 'node:async_hooks'
 import {inspect} from 'node:util'
-import {constants} from 'node:os'
+import {constants, tmpdir} from 'node:os'
 import {isNativeError} from 'node:util/types'
-import {lstatSync, readFileSync, readdirSync, writeSync} from 'node:fs'
+import {closeSync, fstatSync, lstatSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, writeSync} from 'node:fs'
 import {execFileSync, spawnSync} from 'node:child_process'
 import {join, sep} from 'node:path'
 import {isatty} from 'node:tty'
@@ -2728,6 +2728,31 @@ function saidBy(stdout, stderr) {
       : stderr
   return tail(Buffer.from(said.replace(/^[\r\n]+/u, ''), 'utf8'), SHOWN_TOOL_BYTES)
 }
+/**
+ * The end of what `run` writes to stderr, its last `MAX_STDERR` bytes and one more to tell whether the cut falls between
+ * lines, and what it returns: stderr goes to a file in a private temporary directory, never to a buffer `maxBuffer`
+ * bounds, so a tool may write any amount of it.
+ */
+function withStderrFile(run) {
+  const directory = mkdtempSync(join(tmpdir(), 'projections-tool-'))
+  try {
+    const descriptor = openSync(join(directory, 'stderr'), 'w+')
+    try {
+      const result = run(descriptor)
+      const size = fstatSync(descriptor).size
+      const kept = Buffer.alloc(Math.min(size, 65537))
+      readSync(descriptor, kept, 0, kept.length, size - kept.length)
+      return [result, kept]
+    } finally {
+      closeSync(descriptor)
+    }
+  } finally {
+    rmSync(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+}
 /** Fails unless `argv` is a nonempty argument list without NULs. */
 function checkArguments(tool, args) {
   if (!tool || [tool, ...args].some(part => typeof part !== 'string' || part.includes('\0')))
@@ -2753,14 +2778,17 @@ function runTool(tool, args, run) {
   checkArguments(tool, args)
   const purpose = oneLine(run.purpose)
   const limit = Math.min(Math.max(run.limit, 0), MAX_STDOUT)
-  const ran = spawnSync(tool, args, {
-    cwd: run.cwd,
-    env: run.environment,
-    input: run.stdin ?? '',
-    maxBuffer: MAX_STDOUT,
-    shell: false,
-    windowsHide: true,
-  })
+  const [ran, ending] = withStderrFile(descriptor =>
+    spawnSync(tool, args, {
+      cwd: run.cwd,
+      env: run.environment,
+      input: run.stdin ?? '',
+      maxBuffer: MAX_STDOUT,
+      stdio: ['pipe', 'pipe', descriptor],
+      shell: false,
+      windowsHide: true,
+    }),
+  )
   if (ran.error && !ran.pid)
     throw new ToolNotStartedError(tool, {
       purpose,
@@ -2769,7 +2797,7 @@ function runTool(tool, args, run) {
   const overflowed = ran.error?.code === 'ENOBUFS' && ran.stdout.length > 134217728
   if (overflowed || ran.stdout.length > limit)
     throw new ToolOutputTooLargeError(tool, limit, overflowed ? void 0 : ran.stdout.length, {purpose})
-  const stderr = tail(ran.stderr, MAX_STDERR)
+  const stderr = tail(ending, MAX_STDERR)
   if (ran.status !== 0) {
     const stdout = Buffer.from(ran.stdout).toString('utf8')
     throw new ToolFailedError(

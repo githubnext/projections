@@ -3,6 +3,9 @@
 // its stderr kept, as every SDK runs a tool. The runner supervises the extractor's whole process tree and bounds it by
 // the definition's `execution.timeoutMs`; a tool stays in that tree, so the runner's timeout stops it with the extractor.
 import {spawnSync} from 'node:child_process'
+import {closeSync, fstatSync, mkdtempSync, openSync, readSync, rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import {SHOWN_TOOL_BYTES} from './constants.ts'
 import {MAX_STDERR, MAX_STDOUT} from './constants/contract.generated.ts'
 import {ToolError, ToolFailedError, ToolNotStartedError, ToolOutputTooLargeError, oneLine} from './tool-error.ts'
@@ -70,6 +73,29 @@ function saidBy(stdout: Uint8Array, stderr: string): string {
   return tail(Buffer.from(said.replace(/^[\r\n]+/u, ''), 'utf8'), SHOWN_TOOL_BYTES)
 }
 
+/**
+ * The end of what `run` writes to stderr, its last `MAX_STDERR` bytes and one more to tell whether the cut falls between
+ * lines, and what it returns: stderr goes to a file in a private temporary directory, never to a buffer `maxBuffer`
+ * bounds, so a tool may write any amount of it.
+ */
+function withStderrFile<T>(run: (descriptor: number) => T): [T, Uint8Array] {
+  const directory = mkdtempSync(join(tmpdir(), 'projections-tool-'))
+  try {
+    const descriptor = openSync(join(directory, 'stderr'), 'w+')
+    try {
+      const result = run(descriptor)
+      const size = fstatSync(descriptor).size
+      const kept = Buffer.alloc(Math.min(size, MAX_STDERR + 1))
+      readSync(descriptor, kept, 0, kept.length, size - kept.length)
+      return [result, kept]
+    } finally {
+      closeSync(descriptor)
+    }
+  } finally {
+    rmSync(directory, {recursive: true, force: true})
+  }
+}
+
 /** Fails unless `argv` is a nonempty argument list without NULs. */
 function checkArguments(tool: string, args: readonly string[]): void {
   if (!tool || [tool, ...args].some(part => typeof part !== 'string' || part.includes('\0'))) {
@@ -95,21 +121,25 @@ export function runTool(tool: string, args: readonly string[], run: ToolRun): To
   checkArguments(tool, args)
   const purpose = oneLine(run.purpose)
   const limit = Math.min(Math.max(run.limit, 0), MAX_STDOUT)
-  const ran = spawnSync(tool, args, {
-    cwd: run.cwd,
-    env: run.environment,
-    input: run.stdin ?? '',
-    maxBuffer: MAX_STDOUT,
-    shell: false,
-    windowsHide: true,
-  })
-  // A tool that didn't start has no process; one that stopped reading stdin (EPIPE) or overflowed a pipe (ENOBUFS) did.
+  const [ran, ending] = withStderrFile(descriptor =>
+    spawnSync(tool, args, {
+      cwd: run.cwd,
+      env: run.environment,
+      input: run.stdin ?? '',
+      // Only stdout is buffered, and bounded; stderr goes to the file.
+      maxBuffer: MAX_STDOUT,
+      stdio: ['pipe', 'pipe', descriptor],
+      shell: false,
+      windowsHide: true,
+    }),
+  )
+  // A tool that didn't start has no process; one that stopped reading stdin (EPIPE) or overflowed stdout (ENOBUFS) did.
   if (ran.error && !ran.pid) throw new ToolNotStartedError(tool, {purpose, cause: ran.error})
   const overflowed = (ran.error as NodeJS.ErrnoException | undefined)?.code === 'ENOBUFS' && ran.stdout.length > MAX_STDOUT
   if (overflowed || ran.stdout.length > limit) {
     throw new ToolOutputTooLargeError(tool, limit, overflowed ? undefined : ran.stdout.length, {purpose})
   }
-  const stderr = tail(ran.stderr, MAX_STDERR)
+  const stderr = tail(ending, MAX_STDERR)
   if (ran.status !== 0) {
     const stdout = Buffer.from(ran.stdout).toString('utf8')
     throw new ToolFailedError(tool, {exitCode: ran.status, signal: ran.signal, stdout, stderr, said: saidBy(ran.stdout, stderr)}, {purpose})

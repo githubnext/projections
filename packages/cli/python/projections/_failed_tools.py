@@ -3,7 +3,7 @@
 
 import subprocess
 
-from ._tools import ToolError
+from ._tools import ToolError, _stopped_by
 
 
 # What a failure's summary calls a failed subprocess: Projections names a program only from its own tool runner
@@ -31,7 +31,7 @@ def _tool_failure(error):
         code = _stored(error, "returncode")
         # Only a plain int is said: a subclass's own comparison and text could say anything.
         if type(code) is int and code < 0:
-            return f"{_A_COMMAND} was stopped by signal {-code}"
+            return f"{_A_COMMAND} was stopped by {_stopped_by(-code)}"
         if type(code) is int:
             return f"{_A_COMMAND} exited with exit code {code}"
     except BaseException:  # noqa: BLE001 - how it ended can't be read or said: it failed

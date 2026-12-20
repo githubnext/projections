@@ -17,4 +17,9 @@ export interface MotionFrame {
   routes?: Record<string, string>
   /** The keys of items drawn part-transparent, fading in or out (`motionFadingOpacity`). */
   fading?: string[]
+  /**
+   * The labels drawn and visible near the view (`data-projections-label`), each by its key, as its box on screen, CSS
+   * px: `[x, y, width, height]`, where any are.
+   */
+  labels?: Record<string, [number, number, number, number]>
 }

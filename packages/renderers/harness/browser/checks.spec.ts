@@ -58,23 +58,37 @@ const scopeJumps: Record<string, string> = {
  */
 const unsettledScopeJumps: Record<string, string> = {
   ...Object.fromEntries(
-    ['enum-value', 'ecto-storefront', 'go-orm-forge', 'prisma-shop', 'sql-circulation'].map(id => [
+    ['drizzle-library', 'enum-value', 'ecto-storefront', 'go-orm-forge', 'prisma-shop', 'sql-circulation'].map(id => [
       `database/${id}`,
       "Switching scope, the schema draws a key's marker, a constraint row, a link or a table at its new place at once, in the frame it lays out the new scope in; the check reads it only when that frame is short enough.",
     ]),
   ),
-  'graph/module-graph-layered':
-    'Switching from All to the Changes scope under load (once in five runs, with four workers), a rewired link (`CoreNotes->BaseIndexing:before`) is drawn at its new place from one frame to the next; alone it moves. The cause is not yet found.',
-  'graph/scheduled-task-labels':
-    'Switching scope, read in WebKit in CI only: a trigger card (`trigger:interval`) drawn 472 px on in one 33 ms frame. Not yet investigated.',
-  'graph/npm-bundler-migration':
-    'Switching from the Changes scope to All, the graph canvas draws a changed dependency (webpack, drawn as its Before and After) 283 px further on in one 33 ms frame, read on Linux Chromium in CI only (two runs of many; never in 52 local runs): not yet investigated.',
-  'graph/aspire-ordering':
-    'Switching scope either way, a few cards and relationships that move 20 px or less (catalogdb and its links) are read jumping in one frame, in WebKit in CI (33 to 83 ms frames) and at times in Chromium: not yet investigated.',
-  'graph/storage-module':
-    'Switching scope, the graph canvas draws a rewired relationship (its `:after` link) at its new place at once in the frame it lays out the new scope in, read on a slow machine only (macOS WebKit and Linux Chromium in CI).',
-  'graph/composer-monorepo-update':
-    "Switching from All to the Changes scope, the graph canvas draws a dependency at its new place at once in the frame it lays out the new scope in, read on a slow machine only (Chromium's phone view in CI).",
+  // The API list lays itself out by the rows it draws, so a scope switch changes its rows' size at once: every row's
+  // padding and name when the count crosses `compactRows`, or a route's wrapping when the status column widens.
+  ...Object.fromEntries(
+    [
+      'dotnet-overloads',
+      'dotnet-payments-compatibility',
+      'go-long-import-paths',
+      'laravel-helpdesk',
+      'openapi-pet-store',
+      'openapi-swagger-inventory',
+      'python-ledgerkit-release',
+      'rails-locale-routes',
+      'rust-throttle-compatibility',
+    ].map(id => [
+      `api/${id}`,
+      "Switching scope crosses the API list's compact threshold (`compactRows`): every row's padding (8 px) and a nested declaration's name (one line, 25 px) change size at once in the frame the new scope is laid out in, while the rows glide; the check reads it where a row barely moves.",
+    ]),
+  ),
+  ...Object.fromEntries(
+    ['nestjs-orders', 'phoenix-storefront'].map(id => [
+      `api/${id}`,
+      "Switching scope changes the API list's status column width (from the longest status of the rows drawn), so a route's name wraps onto another line (17 to 40 px) at once in the frame the new scope is laid out in; the check reads it where a row barely moves.",
+    ]),
+  ),
+  'dependency-injection/nestjs-orders':
+    "Switching scope, an arrow whose cards differ between the two scopes (OrdersService's `audit` property) is redrawn on its new course at once (8 px wide becomes 156) and the view's move then carries it; the check reads its far end jumping where the switch's first frame is drawn late (WebKit).",
 }
 
 /** Whether a known issue applies on the platform the checks run on. */

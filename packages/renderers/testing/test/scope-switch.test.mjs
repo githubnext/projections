@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {mock, test} from 'node:test'
-import {jumpedItems, scopeSwitchChecks} from '../dist/src/checks/frame/scope-switch.js'
+import {blinkingLabels, hoppingLabels, jumpedItems, scopeSwitchChecks} from '../dist/src/checks/frame/scope-switch.js'
 
 const viewport = {width: 800, height: 600}
 /** A recording of one item at each of `ys` in turn, a frame every `ms`. */
@@ -37,6 +37,35 @@ test('an item that fades out where it was and back in where it goes, drawn in no
   // Drawn whole either side of a blank frame, it jumps: the view was drawn blank, and then the new one at once.
   const blank = frames.map(({fading: _fading, ...frame}) => frame)
   assert.deepEqual(jumpedItems(blank, viewport), [{item: 'row', px: 200, ms: 120}])
+})
+
+test('a box that grows at once, its corner in place, jumps as one that moves at once does', () => {
+  // A boundary, its top left still, its width gliding: it moves. Its width doubling in one frame: it jumps.
+  const box = widths => widths.map((width, index) => ({ms: index * 16, items: {boundary: [10, 10, width, 300]}}))
+  assert.deepEqual(jumpedItems(box([200, ...glide(200, 400, 25), 400]), viewport), [])
+  assert.deepEqual(jumpedItems(box([200, 200, 200, 400, 400]), viewport), [{item: 'boundary', px: 200, ms: 16}])
+})
+
+/** A recording of labels, each by its key at its box (`[x, y]`), or hidden (undefined), a frame every 16 ms. */
+const labelled = frames =>
+  frames.map((labels, index) => ({
+    ms: index * 16,
+    items: {},
+    labels: Object.fromEntries(Object.entries(labels).flatMap(([key, at]) => (at ? [[key, [at[0], at[1], 60, 20]]] : []))),
+  }))
+
+test('a label hidden mid-move and shown again blinks; one that arrives or leaves once does not', () => {
+  const blinking = labelled([{pill: [0, 0]}, {pill: [0, 0]}, {}, {pill: [0, 0]}, {pill: [0, 0]}])
+  assert.deepEqual(blinkingLabels(blinking), [{label: 'pill', changes: 2}])
+  assert.deepEqual(blinkingLabels(labelled([{pill: [0, 0]}, {pill: [0, 0]}, {}, {}])), [])
+  assert.deepEqual(blinkingLabels(labelled([{}, {}, {pill: [0, 0]}, {pill: [0, 0]}])), [])
+})
+
+test('a label that travels with its arrow moves; one that leaps along it in one frame hops', () => {
+  const travelling = labelled(glide(0, 300, 25).map(x => ({pill: [x, 100]})))
+  assert.deepEqual(hoppingLabels(travelling), [])
+  const hopping = labelled([0, 2, 4, 6, 110, 112, 114].map(x => ({pill: [x, 100]})))
+  assert.deepEqual(hoppingLabels(hopping), [{label: 'pill', px: 104, ms: 64}])
 })
 
 test('only items in view at either end that move at least a few pixels are read', () => {

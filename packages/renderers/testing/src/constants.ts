@@ -555,6 +555,15 @@ export const motionBetween = {from: 0.05, to: 0.95} as const
  * the kit's quickest view change (400 ms, `settle`d) takes to cross most of its path (about 260 ms).
  */
 export const motionJumpMs = 200
+/** The least a label moves in one frame, CSS px, for `scope-switch` to read it as hopping along its arrow. */
+export const motionLabelHopPx = 24
+/**
+ * How many times faster than in the frames either side a label moves in one frame to hop, rather than travel with its
+ * arrow: speeds, so a frame a slow machine paints late isn't read as a hop.
+ */
+export const motionHopRatio = 3
+/** The least speed, px per ms, a hop is measured against: a label at rest either side moves this slowly at least. */
+export const motionHopFloor = 0.05
 /**
  * The most an item's opacity (its own times its ancestors') may be drawn at and count as fading, in or out: an item
  * that fades out where it was and back in where it goes, drawn in no frame between, is drawn again rather than moved.

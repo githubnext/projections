@@ -25,10 +25,10 @@ function drawnAs(element: Element, id: string): string {
 /**
  * Every item drawn and visible (`data-entity-id`, each of its named drawings apart, see `drawnAs`, and the second of a
  * repeated one keyed `id#1`, and so on) within
- * `motionBand` viewports of the view, by its box on screen, CSS px: `[x, y, width, height]`; and the keys of those drawn
- * part-transparent, fading in or out (`motionFadingOpacity`).
+ * `motionBand` viewports of the view, by its box on screen, CSS px: `[x, y, width, height]`; the keys of those drawn
+ * part-transparent, fading in or out (`motionFadingOpacity`); and the labels drawn and visible (`drawnLabels`).
  */
-function drawnItems(): Pick<MotionFrame, 'items' | 'fading'> {
+function drawnItems(): Pick<MotionFrame, 'items' | 'fading' | 'labels'> {
   const items: Record<string, [number, number, number, number]> = {}
   const fading: string[] = []
   const seen = new Map<string, number>()
@@ -47,7 +47,24 @@ function drawnItems(): Pick<MotionFrame, 'items' | 'fading'> {
     items[key] = [x, y, width, height]
     if (effectiveOpacity(element, cache) < motionFadingOpacity) fading.push(key)
   }
-  return fading.length ? {items, fading} : {items}
+  const labels = drawnLabels(top, bottom)
+  return {items, ...(fading.length ? {fading} : {}), ...(Object.keys(labels).length ? {labels} : {})}
+}
+
+/**
+ * The labels drawn and visible between `top` and `bottom` on screen, CSS px (`data-projections-label`), each by its key,
+ * as its box.
+ */
+function drawnLabels(top: number, bottom: number): Record<string, [number, number, number, number]> {
+  const labels: Record<string, [number, number, number, number]> = {}
+  for (const element of document.querySelectorAll('[data-projections-label]')) {
+    const {x, y, width, height} = element.getBoundingClientRect()
+    if ((!width && !height) || y + height < top || y > bottom) continue
+    if (element.checkVisibility({visibilityProperty: true, opacityProperty: true})) {
+      labels[element.getAttribute('data-projections-label') ?? ''] = [x, y, width, height]
+    }
+  }
+  return labels
 }
 
 /** Each routed link drawn now, by its key, as its path data (see `shownRoutes`). */

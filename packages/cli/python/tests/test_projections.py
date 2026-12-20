@@ -353,6 +353,12 @@ class FailureTest(unittest.TestCase):
             held = RuntimeError("Cannot fetch the packages")
             held.__cause__ = subprocess.CalledProcessError(3, ["curl", "--token=s3cr3t"])
             self.assertEqual(projections._report._failure_summary(held), "Cannot fetch the packages: A command exited with exit code 3")
+            # A wrapper that repeats its cause whole (`raise X(str(error)) from error`, or `raise X(error)` in `except`).
+            failed = subprocess.CalledProcessError(1, ["sh", "--header=Authorization: Bearer s3cr3t"])
+            for chain in ("__cause__", "__context__"):
+                repeated = RuntimeError(str(failed))
+                setattr(repeated, chain, failed)
+                self.assertEqual(projections._report._failure_summary(repeated), "A command exited with exit code 1")
             with self.assertRaises(ValueError):
                 projections.set_summaries("everything")
         finally:

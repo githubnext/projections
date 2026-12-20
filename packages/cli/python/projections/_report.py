@@ -197,12 +197,15 @@ def _led(purpose, summary):
 
 
 def _own_words(messages, last=""):
-    """`messages`, outermost first, each without the next's when it repeats it after `: ` (the chain says it next), the
-    last without `last`'s; those left with nothing are left out. `last` itself never is one of them."""
+    """`messages`, outermost first, each without the next's when it repeats it whole or after `: ` (the chain says it
+    next: `raise X(str(error)) from error`), the last without `last`'s; those left with nothing are left out. `last`
+    itself never is one of them."""
     own = []
     for index, message in enumerate(messages):
         said = messages[index + 1] if index + 1 < len(messages) else last
-        if said and message.endswith(f": {said}"):
+        if said and message == said:
+            message = ""
+        elif said and message.endswith(f": {said}"):
             message = message[: -len(f": {said}")].rstrip()
         if message:
             own.append(message)

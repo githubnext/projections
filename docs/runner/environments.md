@@ -225,9 +225,6 @@ revision in a workspace, which only an extractor that reads a checkout does:
   [Node packages](#node-packages-a-commit-installs-itself) when it reads them;
   `extractor.access: "files"`, or selecting steps that install them, avoids that
   install.
-- A built-in a custom extractor builds on (`extractor.upstream`) that reads a
-  checkout runs the steps the definition's `execution.prepare` names, all of
-  them by default, even when the command itself declares `access: files`.
 
 `projections explore` writes `execution.prepare` for a built-in proposal when it
 can tell which steps are its own ecosystem's, by the program each step runs

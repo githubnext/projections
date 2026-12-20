@@ -133,6 +133,7 @@
     }
   },
   "devDependencies": {
+    "@githubnext/projections-comparator-runtime": "0.10.0",
     "@githubnext/projections-renderer-kit": "0.10.0",
     "@githubnext/projections-renderer-sdk": "0.10.0",
     "@githubnext/projections-renderer-testing": "0.10.0",

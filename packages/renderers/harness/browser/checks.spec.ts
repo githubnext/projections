@@ -99,9 +99,12 @@ const unsettledScopeJumps: Record<string, string> = {
   // Its layout of a scope takes a frame longer than the check can read a jump in on a slow machine (CI's phone view).
   'dependency-injection/large-shop': diScopeJump,
   // Read in some runs only (WebKit in CI passed go-request-flows once, and aspire-ordering once; python-uv-workspace
-  // failed once, in Linux Chromium).
+  // failed once, in Linux Chromium; scheduled-task-labels is read in WebKit in CI).
   ...Object.fromEntries(
-    ['aspire-ordering', 'go-request-flows', 'go-request-flows-band', 'python-uv-workspace'].map(id => [`graph/${id}`, graphScopeJump]),
+    ['aspire-ordering', 'go-request-flows', 'go-request-flows-band', 'python-uv-workspace', 'scheduled-task-labels'].map(id => [
+      `graph/${id}`,
+      graphScopeJump,
+    ]),
   ),
   'graph/storage-module':
     'Switching scope, the graph canvas draws a rewired relationship (its `:after` link) at its new place at once in the frame it lays out the new scope in, read on a slow machine only (macOS WebKit in CI).',

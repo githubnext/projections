@@ -127,8 +127,7 @@ no secret.
     kept across runs and revisions for what it builds and downloads, never its
     extractions;
   - `Trusted()`: whether the run is trusted (`--trust`); check it before running
-    repository code or ecosystem tools;
-  - `Upstream`: the upstream built-in extractions the definition names.
+    repository code or ecosystem tools.
 - `Extraction`, `Entity`, `Relationship`, `Evidence` and the rest are the
   protocol's types. An `Extraction`'s JSON always carries the protocol's version
   and its schema (`graph/v0` unless `Schema` names another), so an extractor

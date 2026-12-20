@@ -28,7 +28,17 @@
       ],
       "id": "operation:Items_List",
       "kind": "operation",
-      "label": "GET /items"
+      "label": "GET /items",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/items"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -94,7 +104,17 @@
       ],
       "id": "operation:Items_Create",
       "kind": "operation",
-      "label": "POST /items"
+      "label": "POST /items",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/items"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -124,7 +144,17 @@
       ],
       "id": "operation:Items_Get",
       "kind": "operation",
-      "label": "GET /items/{itemId}"
+      "label": "GET /items/{itemId}",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/items/{itemId}"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -154,7 +184,17 @@
       ],
       "id": "operation:Items_Delete",
       "kind": "operation",
-      "label": "DELETE /items/{itemId}"
+      "label": "DELETE /items/{itemId}",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/items/{itemId}"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -181,7 +221,17 @@
       ],
       "id": "operation:Items_SetImage",
       "kind": "operation",
-      "label": "PUT /items/{itemId}/image"
+      "label": "PUT /items/{itemId}/image",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/items/{itemId}/image"
+        }
+      ]
     },
     {
       "confidence": "authoritative",

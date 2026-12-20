@@ -36,12 +36,7 @@
     },
     {
       "name": "maxRequestBytes",
-      "description": "The largest request an extractor reads, apart from its upstream extractions.",
-      "value": {"bytes":2097152}
-    },
-    {
-      "name": "maxUpstreamBytes",
-      "description": "Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.",
+      "description": "The largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`.",
       "value": {"bytes":268435456}
     },
     {
@@ -459,16 +454,6 @@
         "rust": ["Context::run","execute"],
         "go": ["Request.Run"],
         "dotnet": ["Request.Run()"]
-      }
-    },
-    {
-      "concept": "Upstream extractions",
-      "cells": {
-        "typescript": ["Request.upstream"],
-        "python": ["Request.upstream"],
-        "rust": ["Context::upstream"],
-        "go": ["Request.Upstream"],
-        "dotnet": ["Request.UpstreamExtractions"]
       }
     },
     {

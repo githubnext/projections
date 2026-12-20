@@ -12,9 +12,6 @@ type Request struct {
 	Repository Repository `json:"repository"`
 	// Capabilities is whether the run is trusted and may use the network.
 	Capabilities Capabilities `json:"capabilities"`
-	// Upstream is the normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the
-	// definition gives them. Present only when it declares some.
-	Upstream map[string]Extraction `json:"upstream,omitempty"`
 	// Generations is earlier generated values to reuse for an equal basis. Absent when the store is empty or the run
 	// regenerates.
 	Generations *GenerationSnapshot `json:"generations,omitempty"`
@@ -137,6 +134,12 @@ type Entity struct {
 	Kind string `json:"kind"`
 	// Label is the entity's name as people read it.
 	Label string `json:"label"`
+	// LabelFormat is what the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary
+	// the extraction declares, else `code`.
+	LabelFormat LabelFormat `json:"labelFormat,omitempty"`
+	// LabelParts is the label as runs of code and text, in order, for a label that mixes them, such as a route `GET
+	// /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`.
+	LabelParts []LabelPart `json:"labelParts,omitempty"`
 	// Data is what the renderer shows, as JSON.
 	Data map[string]any `json:"data,omitempty"`
 	// PreviousIDs is iDs the item had at earlier revisions, so a rename is not a removal and an addition.
@@ -159,6 +162,12 @@ type Relationship struct {
 	To string `json:"to"`
 	// Label is the link's name as people read it, if it has one.
 	Label string `json:"label,omitempty"`
+	// LabelFormat is what the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary
+	// the extraction declares, else `code`.
+	LabelFormat LabelFormat `json:"labelFormat,omitempty"`
+	// LabelParts is the label as runs of code and text, in order, for a label that mixes them, such as a route `GET
+	// /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`.
+	LabelParts []LabelPart `json:"labelParts,omitempty"`
 	// Data is what the renderer shows, as JSON.
 	Data map[string]any `json:"data,omitempty"`
 	// PreviousIDs is iDs the item had at earlier revisions, so a rename is not a removal and an addition.
@@ -185,6 +194,14 @@ type Location struct {
 	Line int `json:"line"`
 	// Column is the column in the line, from 1.
 	Column int `json:"column,omitempty"`
+}
+
+// LabelPart is one run of a label, in one format.
+type LabelPart struct {
+	// Text is the run's text; never empty.
+	Text string `json:"text"`
+	// Format is what the run is.
+	Format LabelFormat `json:"format"`
 }
 
 // Volatile is values that may vary between runs at one revision. Without a tolerance any difference is expected

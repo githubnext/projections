@@ -68,6 +68,7 @@ export {scopeLayoutMachine, scopeLayoutStart, type ScopeLayout, type ScopeLayout
 export {useMassFolds, type MassFolding} from './react/mass-folds.js'
 export {DefinedFieldPhrases, DefinedKindNouns, KindNouns, useKindLabel, useKindNoun} from './react/kind-nouns.js'
 export {IdentifierText} from './react/identifiers.js'
+export {LabelText} from './react/label-text.js'
 export {BreakableText} from './react/breakable.js'
 export * from './react/layout-components.js'
 export type {GroupCount} from './react/group-count.js'

@@ -5,7 +5,8 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import {statusParts} from '../../emphasis.js'
 import {createGraphTransition} from '../../graph-transition/create.js'
 import type {GraphTransition} from '../../graph-transition.js'
-import {cardWidthRange, entityKindLine, graphCardWidth} from '../../card-text.js'
+import {cardWidthRange, entityKindLine} from '../../card-text.js'
+import {graphCardWidth} from '../../card-width.js'
 import {hasIcon} from '../../card-icons.js'
 import {usePaintGate} from '../shell/frame.js'
 import {diffCardText} from '../../diff-card/text.js'
@@ -36,6 +37,8 @@ import {compactCards} from './compact-cards.js'
 import {useNeighbourGroups} from './neighbour-groups.js'
 import {useIdenticalGroups} from './identical-groups.js'
 import {isMassFold} from '../../mass-fold.js'
+import {cardLabelRuns} from '../../label-runs.js'
+import {useLabelRuns} from './declared-labels.js'
 import {isIdenticalGroup} from '../../change-groups/model.js'
 import {DefinedFieldPhrases, useKindLabel} from '../kind-nouns.js'
 import {statusNode, useSettledCallbacks} from './settled-callbacks.js'
@@ -87,7 +90,8 @@ interface Laid {
 export function GraphCanvas(props: GraphCanvasProps) {
   // A card's kind line says the definition's word for its kind first, then the renderer's (`useKindLabel`).
   const kindLabel = useKindLabel(props.kindLabel)
-  const grouped = useIdenticalGroups(useMassFolds(useNeighbourGroups({...props, kindLabel})))
+  const labelRuns = useLabelRuns(props)
+  const grouped = useIdenticalGroups(useMassFolds(useNeighbourGroups({...props, kindLabel, labelRuns})))
   const latest = useStillActions(grouped)
   return <Canvas props={useSettledCallbacks(latest)} latest={latest} />
 }
@@ -163,6 +167,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     props.detail,
     props.metrics,
     props.prose,
+    props.labelRuns,
     props.method,
     props.describeStatus,
     props.statusFit,
@@ -181,7 +186,8 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   const sized = useMemo(() => model.entities.filter(row => !compact.has(row.id)), [model, compact])
   const cards = useMemo(() => {
     if (!diff) return undefined
-    const {kindLine, kindLabel, detail, prose, method, describeStatus} = text.props
+    const {kindLine, kindLabel, detail, method, describeStatus} = text.props
+    const runsOf = cardLabelRuns(text.props)
     const card = (row: EntityChange<Entity>, width?: number) => {
       const entity = (row.after ?? row.before)!
       return diffCardText({
@@ -191,7 +197,8 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
         icon: hasIcon(row, icon),
         detail,
         metrics: text.props.metrics,
-        prose: prose?.(entity) ?? false,
+        // Each revision's label run by run, in the fonts the other comparison modes draw it in.
+        labelRuns: runsOf,
         method,
         labelLines: text.props.labelLines,
         fields: fields?.get(row.id),
@@ -213,7 +220,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   const widths = useMemo(() => {
     const own = [...compact].map(([id, card]) => [id, card.width] as const)
     if (cards) return new Map([...fanInWidths(model, new Map([...cards].map(([id, card]) => [id, card.width])), orientation), ...own])
-    const {kindLine, kindLabel, detail, prose, method, describeStatus} = text.props
+    const {kindLine, kindLabel, detail, prose, labelRuns, method, describeStatus} = text.props
     const status = describeStatus && ((row: EntityChange<Entity>) => describeStatus(statusNode(row)))
     const statusFit = text.props.statusFit
     const rowText = {
@@ -222,6 +229,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
       detail,
       metrics: text.props.metrics,
       prose,
+      labelRuns,
       method,
       icon,
       status,

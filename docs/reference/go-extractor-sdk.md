@@ -26,6 +26,15 @@ const Authoritative Confidence = "authoritative"
 
 Authoritative is read from the source of truth, such as a compiler or a lockfile.
 
+### `Code`
+
+```go
+const Code LabelFormat = "code"
+```
+
+Code is an identifier, a path, a route or a package ID, set in the code font. A label that declares no format
+is code.
+
 ### `DefaultSchema`
 
 ```go
@@ -85,10 +94,10 @@ MaxErrorBytes is the most of an extractor's error its entry point writes to stde
 ### `MaxRequestBytes`
 
 ```go
-const MaxRequestBytes = 2097152
+const MaxRequestBytes = 268435456
 ```
 
-MaxRequestBytes is the largest request an extractor reads, apart from its upstream extractions.
+MaxRequestBytes is the largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`.
 
 ### `MaxStderr`
 
@@ -105,14 +114,6 @@ const MaxStdout = 134217728
 ```
 
 MaxStdout is the most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow.
-
-### `MaxUpstreamBytes`
-
-```go
-const MaxUpstreamBytes = 268435456
-```
-
-MaxUpstreamBytes is room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.
 
 ### `MaxWarnings`
 
@@ -156,6 +157,14 @@ const SummariesSDK Summaries = 0
 
 SummariesSDK, the default, shares only the SDK's words: how a program that failed ended, else the error's type.
 Report a reason you want shared with `Fail`.
+
+### `Text`
+
+```go
+const Text LabelFormat = "text"
+```
+
+Text is words people wrote, such as a display name, a task name or a schedule, set in the UI font.
 
 ### `ToolExited`
 
@@ -315,6 +324,15 @@ Engine's order (UTF-16 code units). It checks each item's basic shape (an ID, un
 relationships; an entity's kind; a relationship's kind, from and to) and that Schema names a domain schema; the
 runner checks the rest. It doesn't change e.
 
+### `Parts`
+
+```go
+func Parts(runs ...LabelPart) (label string, format LabelFormat, parts []LabelPart)
+```
+
+Parts joins runs of code and text into a label and its parts: empty runs are dropped and neighbours in one format
+joined. A label of one format comes back as that format with no parts, and an empty one as neither.
+
 ### `ReadRequest`
 
 ```go
@@ -452,6 +470,8 @@ Entity is one thing an extraction describes.
 | `ID` | `ID string` | ID identifies the item across revisions; entities and relationships share one set of IDs. |
 | `Kind` | `Kind string` | Kind is what the entity is, such as `package`, `service` or `flag`; renderers and comparators key on it. |
 | `Label` | `Label string` | Label is the entity's name as people read it. |
+| `LabelFormat` | `LabelFormat LabelFormat` | LabelFormat is what the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the extraction declares, else `code`. |
+| `LabelParts` | `LabelParts []LabelPart` | LabelParts is the label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`. |
 | `PreviousIDs` | `PreviousIDs []string` | PreviousIDs is iDs the item had at earlier revisions, so a rename is not a removal and an addition. |
 
 ### `Evidence`
@@ -487,7 +507,7 @@ write it with `Result` or `Write`, which check it and sort its items in the Engi
 | `Presence` | `Presence Presence` | Presence is whether the projection's subject exists at the revision; empty is unknown. `Request.Finish` fills it in from the subject checks. |
 | `Relationships` | `Relationships []Relationship` | Relationships are the extraction's relationships, in any order. |
 | `Schema` | `Schema string` | Schema is the domain schema, such as graph/v0 or architecture/v0; empty means DefaultSchema. |
-| `UnmarshalJSON` | `func (*Extraction) UnmarshalJSON(text []byte) error` | UnmarshalJSON reads an extraction, such as an upstream one in a request, ignoring its protocolVersion. Numbers in its data and metadata are json.Number, so an integer beyond float64's precision is kept as written. |
+| `UnmarshalJSON` | `func (*Extraction) UnmarshalJSON(text []byte) error` | UnmarshalJSON reads an extraction, ignoring its protocolVersion. Numbers in its data and metadata are json.Number, so an integer beyond float64's precision is kept as written. |
 | `Vocabularies` | `Vocabularies []string` | Vocabularies are typed conventions the extraction follows over its schema, such as dependency-injection/v0. |
 | `Volatile` | `Volatile []Volatile` | Volatile declares data that may vary between runs at the same revision, and how much. |
 | `Warnings` | `Warnings []Diagnostic` | Warnings are what the extractor reported about the revision without failing (`Request.Warn`), written beside the extraction; the runner takes them off before it reads it. `Request.Finish` fills them in. |
@@ -576,6 +596,27 @@ GitObjects is in `git-objects` mode: the Git directory and the examined tree.
 | `Directory` | `Directory string` | Directory is the Git directory. |
 | `Tree` | `Tree string` | Tree is the examined tree's object ID. |
 
+### `LabelFormat`
+
+```go
+type LabelFormat string
+```
+
+LabelFormat is what a label, or a run of one, is.
+
+### `LabelPart`
+
+```go
+type LabelPart struct
+```
+
+LabelPart is one run of a label, in one format.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Format` | `Format LabelFormat` | Format is what the run is. |
+| `Text` | `Text string` | Text is the run's text; never empty. |
+
 ### `Location`
 
 ```go
@@ -628,6 +669,8 @@ Relationship is a directed link between two entities, by their IDs.
 | `ID` | `ID string` | ID identifies the item across revisions; entities and relationships share one set of IDs. |
 | `Kind` | `Kind string` | Kind is what the link is, such as `depends-on` or `contains`. |
 | `Label` | `Label string` | Label is the link's name as people read it, if it has one. |
+| `LabelFormat` | `LabelFormat LabelFormat` | LabelFormat is what the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the extraction declares, else `code`. |
+| `LabelParts` | `LabelParts []LabelPart` | LabelParts is the label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`. |
 | `PreviousIDs` | `PreviousIDs []string` | PreviousIDs is iDs the item had at earlier revisions, so a rename is not a removal and an addition. |
 | `To` | `To string` | To is the ID of the entity the link ends at. |
 
@@ -687,7 +730,6 @@ Request is the document an extractor receives on stdin.
 | `SubjectExists` | `func (*Request) SubjectExists(path string) (bool, error)` | SubjectExists is whether path, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), is one of the project's `Request.Files` or a folder holding some. One that isn't is recorded as a missing input, and `Request.Finish` reports the subject's presence: `Absent` when no anchor checked exists (the extraction must then have no items), else `Present`. Don't check inputs whose absence leaves the subject in place this way. |
 | `SubjectMatches` | `func (*Request) SubjectMatches(pattern string) (bool, error)` | SubjectMatches is `Request.SubjectExists` for a glob anchor: whether pattern (* within a folder, ** across folders, ? one character) matches one of the project's `Request.Files`. One that matches none is recorded as a missing input. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
 | `Trusted` | `func (*Request) Trusted() bool` | Trusted is whether the run is trusted (--trust): call it before running repository code or ecosystem tools. |
-| `Upstream` | `Upstream map[string]Extraction` | Upstream is the normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the definition gives them. Present only when it declares some. |
 | `Warn` | `func (*Request) Warn(warning Diagnostic) error` | Warn reports warning about the examined revision without failing: `Request.Finish` puts it beside the extraction, among its warnings, which the runner records with the saved extraction's limitations, and it is written to stderr. At most `MaxWarnings` are kept. |
 
 ### `Revision`

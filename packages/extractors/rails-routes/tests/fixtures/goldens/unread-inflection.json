@@ -29,7 +29,17 @@
       ],
       "id": "route:/people GET",
       "kind": "route",
-      "label": "GET /people"
+      "label": "GET /people",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/people"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -60,7 +70,17 @@
       ],
       "id": "route:/people POST",
       "kind": "route",
-      "label": "POST /people"
+      "label": "POST /people",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/people"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -91,7 +111,17 @@
       ],
       "id": "route:/people/new GET",
       "kind": "route",
-      "label": "GET /people/new"
+      "label": "GET /people/new",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/people/new"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -122,7 +152,17 @@
       ],
       "id": "route:/people/:id/edit GET",
       "kind": "route",
-      "label": "GET /people/:id/edit"
+      "label": "GET /people/:id/edit",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/people/:id/edit"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -153,7 +193,17 @@
       ],
       "id": "route:/people/:id GET",
       "kind": "route",
-      "label": "GET /people/:id"
+      "label": "GET /people/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/people/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -184,7 +234,17 @@
       ],
       "id": "route:/people/:id PATCH",
       "kind": "route",
-      "label": "PATCH /people/:id"
+      "label": "PATCH /people/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/people/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -215,7 +275,17 @@
       ],
       "id": "route:/people/:id PUT",
       "kind": "route",
-      "label": "PUT /people/:id"
+      "label": "PUT /people/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/people/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -246,7 +316,17 @@
       ],
       "id": "route:/people/:id DELETE",
       "kind": "route",
-      "label": "DELETE /people/:id"
+      "label": "DELETE /people/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/people/:id"
+        }
+      ]
     }
   ],
   "metadata": {

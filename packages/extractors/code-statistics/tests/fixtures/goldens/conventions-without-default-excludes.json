@@ -26,7 +26,8 @@
       ],
       "id": "language:C#",
       "kind": "language",
-      "label": "C#"
+      "label": "C#",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -54,7 +55,8 @@
       ],
       "id": "language:CSS",
       "kind": "language",
-      "label": "CSS"
+      "label": "CSS",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -86,7 +88,8 @@
       ],
       "id": "language:Go",
       "kind": "language",
-      "label": "Go"
+      "label": "Go",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -114,7 +117,8 @@
       ],
       "id": "language:JSON",
       "kind": "language",
-      "label": "JSON"
+      "label": "JSON",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -214,7 +218,8 @@
       ],
       "id": "language:JavaScript",
       "kind": "language",
-      "label": "JavaScript"
+      "label": "JavaScript",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -242,7 +247,8 @@
       ],
       "id": "language:Python",
       "kind": "language",
-      "label": "Python"
+      "label": "Python",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -274,7 +280,8 @@
       ],
       "id": "language:Ruby",
       "kind": "language",
-      "label": "Ruby"
+      "label": "Ruby",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -322,7 +329,8 @@
       ],
       "id": "language:Rust",
       "kind": "language",
-      "label": "Rust"
+      "label": "Rust",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -354,7 +362,8 @@
       ],
       "id": "language:TypeScript",
       "kind": "language",
-      "label": "TypeScript"
+      "label": "TypeScript",
+      "labelFormat": "text"
     }
   ],
   "metadata": {

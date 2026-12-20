@@ -33,7 +33,7 @@ mod tools;
 mod values;
 mod yaml;
 
-pub use context::{ComparisonRequest, Context, EXTRACTOR_CACHE, Invocation, MAX_REQUEST_BYTES, MAX_UPSTREAM_BYTES, TOOLCHAIN_CACHES};
+pub use context::{ComparisonRequest, Context, EXTRACTOR_CACHE, Invocation, MAX_REQUEST_BYTES, TOOLCHAIN_CACHES};
 pub use contract::{DEFAULT_SCHEMA, PROTOCOL_VERSION};
 pub use descriptor::{Access, Descriptor, Determinism, Program, Trust};
 pub use entry::{main, main_with, serve, serve_with};
@@ -53,7 +53,7 @@ pub use report::{Diagnostic, Failed, MAX_WARNINGS, Summaries, fail, failure_repo
 pub use source::{FileEntry, within};
 pub use tools::{execute, execute_reporting, run};
 pub use values::{
-    array, database_extraction, exported, extraction, input, key, normalize_extraction, object, parse_json, percent, pre_exported_schema,
-    relationship, review, stable, strings, text, unique_relationships,
+    LabelFormat, array, database_extraction, exported, extraction, input, key, label_format, label_parts, normalize_extraction, object,
+    parse_json, percent, pre_exported_schema, relationship, review, stable, strings, text, unique_relationships,
 };
 pub use yaml::{parse_yaml, parse_yaml_documents};

@@ -30,7 +30,8 @@
       ],
       "id": "language:Bitbake",
       "kind": "language",
-      "label": "Bitbake"
+      "label": "Bitbake",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -58,7 +59,8 @@
       ],
       "id": "language:Markdown",
       "kind": "language",
-      "label": "Markdown"
+      "label": "Markdown",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -86,7 +88,8 @@
       ],
       "id": "language:TypeScript",
       "kind": "language",
-      "label": "TypeScript"
+      "label": "TypeScript",
+      "labelFormat": "text"
     }
   ],
   "metadata": {

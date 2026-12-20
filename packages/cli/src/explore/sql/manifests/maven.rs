@@ -3,7 +3,7 @@
 //! (whether a profile is active isn't known) declare none; nor do comments, CDATA sections or exclusions.
 
 use super::jvm_go::coordinate;
-use super::xml::{Event, Kind, events};
+use super::xml::{Event, Kind, decoded, events};
 
 /// Where a direct dependency is: its element's ancestors, from the root.
 const DIRECT: [&str; 3] = ["project", "dependencies", "dependency"];
@@ -16,23 +16,24 @@ const ARTIFACT: &str = "artifactId";
 pub(super) fn maven(text: &str) -> Vec<&'static str> {
     let mut found = Vec::new();
     let mut path: Vec<&str> = Vec::new();
-    let (mut group, mut artifact) = (None, None);
+    let (mut group, mut artifact) = (String::new(), String::new());
     for event in events(text) {
         match event {
             Event::Tag(tag) if tag.kind == Kind::Open => path.push(tag.name),
             Event::Tag(tag) if tag.kind == Kind::Close => {
                 if path == DIRECT {
-                    found.extend(group.zip(artifact).and_then(|(group, artifact)| coordinate(group, artifact)));
-                    (group, artifact) = (None, None);
+                    found.extend(coordinate(&group, &artifact));
+                    (group, artifact) = (String::new(), String::new());
                 }
                 // A close tag closes its element and any left open inside it.
                 if let Some(open) = path.iter().rposition(|name| *name == tag.name) {
                     path.truncate(open);
                 }
             }
+            // An element's text may come in pieces, around a comment.
             Event::Text(text) => match path.split_last() {
-                Some((&GROUP, parent)) if parent == DIRECT => group = Some(text),
-                Some((&ARTIFACT, parent)) if parent == DIRECT => artifact = Some(text),
+                Some((&GROUP, parent)) if parent == DIRECT => group.push_str(&decoded(text)),
+                Some((&ARTIFACT, parent)) if parent == DIRECT => artifact.push_str(&decoded(text)),
                 _ => {}
             },
             Event::Tag(_) => {}

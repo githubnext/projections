@@ -6,6 +6,7 @@
 use serde_json::Value;
 
 mod dotnet;
+mod gradle;
 mod jvm_go;
 mod maven;
 mod python;
@@ -78,7 +79,7 @@ fn format(file: &str) -> Option<Reader> {
         "pipfile" => Some(python::pipfile),
         "go.mod" => Some(jvm_go::go_mod),
         "pom.xml" => Some(maven::maven),
-        "build.gradle" | "build.gradle.kts" => Some(jvm_go::gradle),
+        "build.gradle" | "build.gradle.kts" => Some(gradle::gradle),
         _ if name.ends_with(".prisma") => Some(prisma),
         _ if python::runtime_requirements(&path) => Some(python::requirements),
         _ if name.ends_with(".csproj") || name.ends_with(".fsproj") || name.ends_with(".vbproj") => Some(dotnet::dotnet),

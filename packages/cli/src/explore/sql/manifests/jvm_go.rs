@@ -1,8 +1,7 @@
-//! Go and Gradle manifests, by the dependencies they declare: `go.mod`'s `require` directives, and Gradle's dependency
-//! coordinates, outside comments, exclusions, the build's own tooling and other directives. Maven's coordinates are
-//! matched here too.
+//! Go modules and Maven coordinates: `go.mod`'s `require` directives, outside comments and other directives, and the
+//! database drivers Maven and Gradle builds name by their coordinates.
 
-use super::{OTHER, without_blocks, without_line_comments};
+use super::{OTHER, without_line_comments};
 
 /// Go modules that are database drivers, by the start of their paths, and their families.
 const GO_MODULES: &[(&str, &str)] = &[
@@ -88,110 +87,6 @@ pub(super) fn go_mod(text: &str) -> Vec<&'static str> {
         );
     }
     found
-}
-
-/// A Gradle build's dependency coordinates, outside comments, `exclude` clauses and the build's own tooling (its
-/// `buildscript` block and `classpath` declarations): each quoted `group:artifact[:version]`, and
-/// `group: '...', name: '...'` maps.
-pub(super) fn gradle(text: &str) -> Vec<&'static str> {
-    let text = without_buildscript(&without_line_comments(&without_blocks(text, "/*", "*/"), "//"));
-    let quoted = |line: &str| -> Vec<String> { line.split(['"', '\'']).skip(1).step_by(2).map(str::to_owned).collect() };
-    let mut found = Vec::new();
-    // A declaration's inline exclusions follow it: only what comes before `exclude` on a line is declared.
-    for line in text
-        .lines()
-        .map(|line| without_classpath(line.split("exclude").next().unwrap_or(line)))
-    {
-        let line = line.as_str();
-        let strings = quoted(line);
-        if let (Some(group), Some(name)) = (named(line, "group"), named(line, "name")) {
-            found.extend(coordinate(&group, &name));
-            continue;
-        }
-        for string in strings {
-            let mut parts = string.split(':');
-            if let (Some(group), Some(artifact)) = (parts.next(), parts.next()) {
-                found.extend(coordinate(group, artifact));
-            }
-        }
-    }
-    found
-}
-
-/// The block of a Gradle build that configures the build itself, whose dependencies are its tooling.
-const BUILDSCRIPT: &str = "buildscript";
-
-/// The configuration of a build's own tooling.
-const CLASSPATH: &str = "classpath";
-
-/// Where the identifier `word` first is in `text`, a whole word.
-fn word(text: &str, word: &str) -> Option<usize> {
-    let identifier = |c: char| c.is_ascii_alphanumeric() || c == '_';
-    text.match_indices(word)
-        .map(|(at, _)| at)
-        .find(|&at| !text[..at].ends_with(identifier) && !text[at + word.len()..].starts_with(identifier))
-}
-
-/// A Gradle build without its `buildscript { … }` blocks, each to the brace that closes it outside quoted strings.
-fn without_buildscript(text: &str) -> String {
-    let mut kept = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(at) = word(rest, BUILDSCRIPT) {
-        let block = rest[at + BUILDSCRIPT.len()..].trim_start();
-        if !block.starts_with('{') {
-            kept.push_str(&rest[..at + BUILDSCRIPT.len()]);
-            rest = &rest[at + BUILDSCRIPT.len()..];
-            continue;
-        }
-        kept.push_str(&rest[..at]);
-        rest = &block[closing(block)..];
-    }
-    kept.push_str(rest);
-    kept
-}
-
-/// A line of a Gradle build without its `classpath` declarations, each to the end of the coordinate it quotes.
-fn without_classpath(line: &str) -> String {
-    let mut kept = String::with_capacity(line.len());
-    let mut rest = line;
-    while let Some(at) = word(rest, CLASSPATH) {
-        kept.push_str(&rest[..at]);
-        let declared = &rest[at + CLASSPATH.len()..];
-        let end = declared.find(['"', '\'']).and_then(|start| {
-            let quote = declared[start..].chars().next()?;
-            declared[start + 1..].find(quote).map(|end| start + end + 2)
-        });
-        rest = &declared[end.unwrap_or(declared.len())..];
-    }
-    kept.push_str(rest);
-    kept
-}
-
-/// Where the block that `block` opens with `{` ends: after its closing brace outside quoted strings, or at its end.
-fn closing(block: &str) -> usize {
-    let mut depth = 0usize;
-    let mut quote = None;
-    for (at, character) in block.char_indices() {
-        match (quote, character) {
-            (None, '"' | '\'') => quote = Some(character),
-            (Some(open), _) if open == character => quote = None,
-            (None, '{') => depth += 1,
-            (None, '}') if depth == 1 => return at + 1,
-            (None, '}') => depth = depth.saturating_sub(1),
-            _ => {}
-        }
-    }
-    block.len()
-}
-
-/// The quoted value of `key:` (or `key =`) on a Gradle `line`: `group: 'org.postgresql'`.
-fn named(line: &str, key: &str) -> Option<String> {
-    let at = line.find(&format!("{key}:")).or_else(|| line.find(&format!("{key} =")))?;
-    let rest = &line[at + key.len() + 1..];
-    let start = rest.find(['"', '\''])?;
-    let quote = rest[start..].chars().next()?;
-    let value = rest[start + 1..].split(quote).next()?;
-    Some(value.to_owned())
 }
 
 #[cfg(test)]

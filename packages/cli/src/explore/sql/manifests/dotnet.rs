@@ -30,7 +30,7 @@ const ITEM_GROUP: &str = "ItemGroup";
 /// A project's package references, outside comments: each `Include`'s packages, less those a later `Remove` removes,
 /// and none in an item or `ItemGroup` that is disabled with a literally false `Condition`.
 pub(super) fn dotnet(text: &str) -> Vec<&'static str> {
-    let mut packages: Vec<&str> = Vec::new();
+    let mut packages: Vec<String> = Vec::new();
     // Whether each enclosing `ItemGroup` is disabled.
     let mut groups: Vec<bool> = Vec::new();
     for event in events(text) {
@@ -41,15 +41,19 @@ pub(super) fn dotnet(text: &str) -> Vec<&'static str> {
                 groups.pop();
             }
             (REFERENCE, Kind::Open | Kind::Empty) if !disabled(&tag) && !groups.contains(&true) => {
-                packages.extend(tag.attribute("Include").into_iter().flat_map(items));
-                for removed in tag.attribute("Remove").into_iter().flat_map(items) {
-                    packages.retain(|package| !package.eq_ignore_ascii_case(removed));
+                if let Some(include) = tag.attribute("Include") {
+                    packages.extend(items(&include).map(str::to_owned));
+                }
+                if let Some(remove) = tag.attribute("Remove") {
+                    for removed in items(&remove) {
+                        packages.retain(|package| !package.eq_ignore_ascii_case(removed));
+                    }
                 }
             }
             _ => {}
         }
     }
-    packages.into_iter().filter_map(family).collect()
+    packages.iter().filter_map(|package| family(package)).collect()
 }
 
 /// The items of an `Include` or `Remove` list: its `;`-separated parts, trimmed.

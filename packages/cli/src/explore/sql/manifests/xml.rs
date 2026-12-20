@@ -1,6 +1,8 @@
 //! A small reader of XML manifests (Maven POMs, .NET project files): their tags and the text between them, past
-//! comments, CDATA sections, processing instructions and declarations. It checks nothing; a manifest that isn't
-//! well-formed is read as far as it goes.
+//! comments, CDATA sections, processing instructions and declarations, and their entity and character references
+//! decoded. It checks nothing; a manifest that isn't well-formed is read as far as it goes.
+
+use std::borrow::Cow;
 
 /// What a tag does: opens an element, closes one, or is a whole element (`<a/>`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -83,8 +85,8 @@ fn tag(source: &str) -> Option<Tag<'_>> {
 }
 
 impl<'a> Tag<'a> {
-    /// The value of the attribute named exactly `name`, wherever it is among the tag's attributes.
-    pub(super) fn attribute(&self, name: &str) -> Option<&'a str> {
+    /// The value of the attribute named exactly `name`, wherever it is among the tag's attributes, decoded.
+    pub(super) fn attribute(&self, name: &str) -> Option<Cow<'a, str>> {
         let mut rest = self.attributes;
         loop {
             let (key, after) = rest.trim_start().split_once('=')?;
@@ -92,11 +94,51 @@ impl<'a> Tag<'a> {
             let quote = after.chars().next().filter(|c| *c == '"' || *c == '\'')?;
             let (value, next) = after[1..].split_once(quote)?;
             if key.trim() == name {
-                return Some(value);
+                return Some(decoded(value));
             }
             rest = next;
         }
     }
+}
+
+/// XML's predefined entities, and the characters they stand for.
+const ENTITIES: [(&str, char); 5] = [("amp", '&'), ("lt", '<'), ("gt", '>'), ("quot", '"'), ("apos", '\'')];
+
+/// `text` with its entity and character references (`&apos;`, `&#39;`, `&#x27;`) decoded; one it doesn't know stays
+/// as written.
+pub(super) fn decoded(text: &str) -> Cow<'_, str> {
+    if !text.contains('&') {
+        return Cow::Borrowed(text);
+    }
+    let mut kept = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find('&') {
+        kept.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let reference = rest.find(';').and_then(|end| Some((character(&rest[1..end])?, end)));
+        let Some((character, end)) = reference else {
+            kept.push('&');
+            rest = &rest[1..];
+            continue;
+        };
+        kept.push(character);
+        rest = &rest[end + 1..];
+    }
+    kept.push_str(rest);
+    Cow::Owned(kept)
+}
+
+/// The character the reference named `name` (between `&` and `;`) stands for.
+fn character(name: &str) -> Option<char> {
+    if let Some((_, character)) = ENTITIES.iter().find(|(entity, _)| *entity == name) {
+        return Some(*character);
+    }
+    let number = name.strip_prefix('#')?;
+    let code = match number.strip_prefix(['x', 'X']) {
+        Some(hexadecimal) => u32::from_str_radix(hexadecimal, 16).ok()?,
+        None => number.parse().ok()?,
+    };
+    char::from_u32(code)
 }
 
 #[cfg(test)]

@@ -71,3 +71,13 @@ fn a_literally_false_condition_disables_an_item_or_its_group() {
     let other = "<PackageReference Include=\"Npgsql\" Condition=\"'$(Configuration)' == 'Release'\" />";
     assert_eq!(read(other), ["postgresql"]);
 }
+
+#[test]
+fn an_encoded_false_condition_is_literally_false() {
+    assert_eq!(
+        read("<PackageReference Include=\"Npgsql\" Condition=\"&apos;false&apos;\" />"),
+        Vec::<&str>::new()
+    );
+    let group = "<Project><ItemGroup Condition=\" &#39;FALSE&#x27; \"><PackageReference Include=\"Npgsql\" /></ItemGroup></Project>";
+    assert_eq!(dotnet(group), Vec::<&str>::new());
+}

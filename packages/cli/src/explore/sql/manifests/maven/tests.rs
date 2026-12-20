@@ -72,3 +72,12 @@ fn coordinates_match_exactly() {
     let oracle = dependency("com.oracle.database.jdbc", "ojdbc11");
     assert_eq!(maven(&pom(&format!("<dependencies>{oracle}</dependencies>"))), ["oracle"]);
 }
+
+#[test]
+fn a_coordinate_is_its_elements_whole_text() {
+    let split = "<dependencies><dependency><groupId>org.<!-- the driver -->postgresql</groupId>\
+                 <artifactId>postgresql<!-- driver -->\n</artifactId></dependency></dependencies>";
+    assert_eq!(maven(&pom(split)), ["postgresql"]);
+    let not = "<dependencies><dependency><groupId>org.postgresql</groupId><artifactId>not-<!-- note -->postgresql</artifactId></dependency></dependencies>";
+    assert_eq!(maven(&pom(not)), Vec::<&str>::new());
+}

@@ -24,8 +24,21 @@ fn attributes_are_read_by_their_whole_names() {
         panic!("one tag: {events:?}")
     };
     assert_eq!(tag.kind, Kind::Empty);
-    assert_eq!(tag.attribute("Include"), Some("Npgsql"));
-    assert_eq!(tag.attribute("IncludeAssets"), Some("runtime"));
-    assert_eq!(tag.attribute("Condition"), Some("'a' > 'b'"));
+    assert_eq!(tag.attribute("Include").as_deref(), Some("Npgsql"));
+    assert_eq!(tag.attribute("IncludeAssets").as_deref(), Some("runtime"));
+    assert_eq!(tag.attribute("Condition").as_deref(), Some("'a' > 'b'"));
     assert_eq!(tag.attribute("Remove"), None);
+}
+
+#[test]
+fn references_are_decoded() {
+    assert_eq!(
+        decoded("&apos;false&apos; &amp;&lt;&gt;&quot; &#39;&#x27; &unknown; & a"),
+        "'false' &<>\" '' &unknown; & a"
+    );
+    let events = events("<ItemGroup Condition=\"&apos;false&apos;\">");
+    let [Event::Tag(tag)] = events.as_slice() else {
+        panic!("one tag: {events:?}")
+    };
+    assert_eq!(tag.attribute("Condition").as_deref(), Some("'false'"));
 }

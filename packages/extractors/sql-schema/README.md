@@ -97,9 +97,9 @@ evaluates nothing a build tool would:
   one under it (`Npgsql` and `Npgsql.EntityFrameworkCore.PostgreSQL`, not
   `NpgsqlFakeTool`). A later `Remove` in the same project file removes a
   package. An item, or its `ItemGroup`, whose `Condition` is literally false
-  (`false` or `'false'`) doesn't count; any other condition isn't evaluated, so
-  the item counts. `Update` items and central `PackageVersion` pins reference
-  nothing.
+  (`false` or `'false'`, XML references such as `&apos;` decoded) doesn't count;
+  any other condition isn't evaluated, so the item counts. `Update` items and
+  central `PackageVersion` pins reference nothing.
 - **Maven.** Only direct dependencies count: each `<dependency>` directly under
   the project's `<dependencies>`. `dependencyManagement`, the build's plugins
   and their dependencies, and profiles don't count, neither for a family nor

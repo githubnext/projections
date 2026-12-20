@@ -69,7 +69,8 @@ pub(super) fn read_tail(mut pipe: Box<dyn Read + Send>, keep: usize, log: Option
     thread::spawn(move || {
         let mut kept = std::collections::VecDeque::<u8>::new();
         let mut file: Option<(fs::File, u64)> = None;
-        let mut cut = false;
+        // The last byte cut off, once anything is.
+        let mut cut: Option<u8> = None;
         let mut buffer = [0; 8192];
         while let Ok(count) = pipe.read(&mut buffer) {
             if count == 0 {
@@ -77,33 +78,42 @@ pub(super) fn read_tail(mut pipe: Box<dyn Read + Send>, keep: usize, log: Option
             }
             kept.extend(&buffer[..count]);
             if kept.len() > keep {
-                if !cut {
-                    cut = true;
+                if cut.is_none() {
                     file = log.as_deref().and_then(|path| fs::File::create(path).ok()).map(|file| (file, 0));
                 }
                 let excess: Vec<u8> = kept.drain(..kept.len() - keep).collect();
+                cut = excess.last().copied().or(cut);
                 spill(&excess, &mut file);
             }
         }
         let kept: Vec<u8> = kept.into();
-        if !cut {
+        let Some(last) = cut else {
             return kept;
-        }
+        };
         spill(&kept, &mut file);
         let marker = match (&file, &log) {
             (Some(_), Some(path)) => format!("[earlier output omitted; all of it is in {}]\n", path.display()),
             _ => "[earlier output omitted]\n".to_owned(),
         };
-        // From the start of a line, where one begins in what's kept.
-        let start = kept
-            .iter()
-            .position(|byte| *byte == b'\n')
-            .filter(|newline| newline + 1 < kept.len())
-            .map_or(0, |newline| newline + 1);
         let mut marked = marker.into_bytes();
-        marked.extend_from_slice(&kept[start..]);
+        marked.extend_from_slice(from_a_boundary(&kept, last == b'\n'));
         marked
     })
+}
+
+/// `kept`, the end of a longer output: whole when it begins a line (`at_line_start`), else from the line after the
+/// first newline in it or, when none follows, after its first whitespace, so it never begins inside a word whose start
+/// was cut off, such as a URL's userinfo without the `scheme://` that marks it as one. With nothing after either (no
+/// whitespace, or only a final newline), none of it is kept: all of it is that word.
+fn from_a_boundary(kept: &[u8], at_line_start: bool) -> &[u8] {
+    if at_line_start {
+        return kept;
+    }
+    let after = |at: Option<usize>| at.filter(|at| at + 1 < kept.len()).map(|at| at + 1);
+    let start = after(kept.iter().position(|byte| *byte == b'\n'))
+        .or_else(|| after(kept.iter().position(u8::is_ascii_whitespace)))
+        .unwrap_or(kept.len());
+    &kept[start..]
 }
 
 /// Writes `bytes` to the log `file`, if any, up to [`LOG_LIMIT`] in all.
@@ -115,4 +125,35 @@ fn spill(bytes: &[u8], file: &mut Option<(fs::File, u64)>) {
         let _ = log.write_all(b"\n[log truncated]\n");
     }
     *written += bytes.len() as u64;
+}
+
+#[cfg(test)]
+mod tests {
+    /// What [`super::read_tail`] keeps of `written`, at most `keep` bytes of it, with no log.
+    fn kept(written: &str, keep: usize) -> String {
+        let pipe = Box::new(std::io::Cursor::new(written.as_bytes().to_vec()));
+        String::from_utf8(super::read_tail(pipe, keep, None).join().unwrap()).unwrap()
+    }
+
+    #[test]
+    fn a_long_stderr_cut_inside_a_url_s_userinfo_keeps_none_of_it() {
+        // One line longer than what is kept, whose cut falls inside a URL's password: kept from there, it would begin
+        // with the end of the password and no `https://` to mark it as one.
+        let keep = 4096;
+        let url = "https://user:pj-canary-0123456789-pj-canary@example.test/x";
+        let line = format!("{url}{} the end\n", "y".repeat(keep - url.len() + 20));
+        assert_eq!(kept(&line, keep), "[earlier output omitted]\nthe end\n");
+        // With no whitespace after the cut, or only a final newline, all that is kept is the end of that word: none of it.
+        let ys = "y".repeat(keep - url.len() + 20);
+        assert_eq!(kept(&format!("{url}{ys}"), keep), "[earlier output omitted]\n");
+        assert_eq!(kept(&format!("{url}{}\n", &ys[1..]), keep), "[earlier output omitted]\n");
+        // Cut inside a line, it is kept from the next line; cut where one begins, from that line.
+        assert_eq!(
+            kept(&format!("{}\nlast\n", "a".repeat(keep)), keep),
+            "[earlier output omitted]\nlast\n"
+        );
+        let lines = format!("{}\n{}\n", "a".repeat(10), "b".repeat(keep - 1));
+        assert_eq!(kept(&lines, keep), format!("[earlier output omitted]\n{}\n", "b".repeat(keep - 1)));
+        assert_eq!(kept("short\n", keep), "short\n");
+    }
 }

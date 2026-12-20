@@ -56,7 +56,7 @@ pub use page::{PageRequest, page};
 pub use recording::{PlaybackFrame, Recording, record};
 
 pub use late::paint_timeout;
-pub use settings::{Focus, FocusOn, Frame, Look, MAX_PIXELS, Mode, Theme, matte, validate_settings};
+pub use settings::{CustomRenderer, Focus, FocusOn, Frame, Look, MAX_PIXELS, Mode, Theme, matte, validate_settings};
 pub use size::{Extent, Size};
 pub use themes::render_themes;
 pub use width::{NARROWEST, READABLE};
@@ -77,6 +77,8 @@ pub struct Request {
     /// A saved document's custom renderer as a built bundle directory (see [`crate::document_renderer`]), served
     /// instead of the repository's.
     pub renderer_bundle: Option<PathBuf>,
+    /// Whether the document's custom renderer draws it, or is left out for the built-in renderer for its schema.
+    pub custom_renderer: CustomRenderer,
     /// The Inspector's browser assets.
     pub assets: PathBuf,
     /// The comparison mode; omitted, animated when the renderer supports it, else its default.
@@ -263,9 +265,14 @@ async fn prepare(request: Request) -> Result<Prepared> {
         parameters += "&fit=1";
     }
     parameters += &subjects::parameters(&request.repo, &request.document).await?;
-    let bundle = definition(&request.document)["renderer"]["bundle"].as_str().map(str::to_owned);
-    // A bundle directory serves the document's own renderer, whatever revision the page names.
-    if bundle.is_some() && request.renderer_bundle.is_some() {
+    let bundle = crate::document_renderer::bundle(&request.document).map(str::to_owned);
+    let left_out = bundle.is_some() && request.custom_renderer == CustomRenderer::LeftOut;
+    if left_out {
+        // The page draws with the built-in renderer for the extraction's schema, as for a renderer that needs --trust.
+        withheld = true;
+        parameters += "&withheld=1";
+    } else if bundle.is_some() && request.renderer_bundle.is_some() {
+        // A bundle directory serves the document's own renderer, whatever revision the page names.
         parameters += &query("definition", "working-tree");
     } else if let Some(bundle) = &bundle {
         let revision = request
@@ -290,7 +297,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
             repo: request.repo.clone(),
             trust: request.trust,
             document: Some(request.document.clone()),
-            custom_renderers: bundle.is_some() && request.renderer_bundle.is_none(),
+            custom_renderers: bundle.is_some() && request.renderer_bundle.is_none() && !left_out,
             renderer_bundle: request.renderer_bundle.clone(),
             assets: request.assets.clone(),
             fixtures: None,

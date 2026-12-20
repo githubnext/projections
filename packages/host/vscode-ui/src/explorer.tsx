@@ -1,3 +1,4 @@
+import {customRendererPath} from '@githubnext/projections-schemas'
 import {ComparisonError, useComparisonPair, useComparisonSession, type ComparisonPairOptions} from '@githubnext/projections-host'
 import {PairPicker, type PairForm} from './blocks.js'
 import {LoadingStatus} from './loading.js'
@@ -128,7 +129,7 @@ export function VscodeComparisonExplorer(props: VscodeComparisonExplorerProps) {
           projection={{
             id: document.projection.id,
             title: document.projection.title,
-            renderer: typeof renderer === 'string' ? renderer : renderer.bundle,
+            renderer: typeof renderer === 'string' ? renderer : customRendererPath(renderer),
           }}
           renderer={resolution.renderer}
           rendererNotice={resolution.notice}

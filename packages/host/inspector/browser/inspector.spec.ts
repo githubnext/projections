@@ -607,12 +607,14 @@ test('the Before → After pair: swap, a tag or SHA by name, one revision, remem
 
 test('saving the projection re-extracts both sides; one side failing leaves the other shown with its failure', async ({page, app}) => {
   test.slow()
-  // An extractor that doesn't handle the old layout (HEAD~1 still has the legacy entity).
+  // An extractor that doesn't handle the old layout (HEAD~1 still has the legacy entity), and reports its failure with a
+  // summary, as an SDK's `fail` does; what else it writes goes to stderr.
   const picky = [
     "const fs = require('node:fs')",
     "const {repository} = JSON.parse(fs.readFileSync(0, 'utf8'))",
     "const state = fs.readFileSync(repository.root + '/state.json', 'utf8')",
-    "if (state.includes('\"legacy\"') && !state.includes('\"worker\"')) { process.stderr.write('Old layout not handled\\n'); process.exit(3) }",
+    "const failure = {protocolVersion: 0, failure: {summary: 'Old layout not handled'}}",
+    "if (state.includes('\"legacy\"') && !state.includes('\"worker\"')) { process.stdout.write(JSON.stringify(failure)); process.stderr.write('legacy has no worker\\n'); process.exit(3) }",
     'process.stdout.write(state)',
   ].join('\n')
   await writeFile(
@@ -630,10 +632,12 @@ test('saving the projection re-extracts both sides; one side failing leaves the 
   const failure = page.locator('.pi-failure[data-side="before"]')
   await expect(failure).toContainText("Before (HEAD~1) didn't extract")
   await expect(failure).toContainText('Showing after (HEAD) alone')
-  // What the extractor reported, once, without the path of the process that ran it; its stderr is in Raw output.
-  await expect(failure.locator('.pi-failure-diagnostics')).toContainText('Old layout not handled')
+  // What the extractor reported, once, without the path of the process that ran it; its stderr is in the run's log
+  // and Raw output, never in the failure.
+  await expect(failure.locator('.pi-failure-diagnostics')).toContainText("Old layout not handled. What the tool said is in the run's log")
   await expect(failure.locator('.pi-failure-stderr')).toHaveCount(0)
   expect((await failure.textContent())?.split('Old layout not handled').length).toBe(2)
+  await expect(failure).not.toContainText('legacy has no worker')
   await expect(failure).not.toContainText(process.execPath)
   // The After side is shown alone, not hidden.
   await expect(page.locator('.ph[data-mode="extraction"]')).toBeVisible()
@@ -786,14 +790,17 @@ test('extractor failures retain raw evidence, open diagnostics, and a supplied r
   await page.goto(app.url)
   await chooseProjection(page, 'Failing extractor')
   await trust(page)
-  // Each side's failure is reported in the view, with which ref failed, what failed and the extractor's stderr.
+  // Each side's failure is reported in the view, with which ref failed and what failed: how it exited, since it didn't
+  // report why, and where its stderr is, never what it wrote.
   const failure = page.locator('.pi-failure')
   await expect(failure).toHaveCount(2)
   await expect(failure.first()).toContainText("Before (HEAD~1) didn't extract")
   await expect(failure.last()).toContainText("After (HEAD) didn't extract")
   await expect(failure.first()).toContainText('RUNNER_ERROR')
-  await expect(failure.first().locator('.pi-failure-diagnostics')).toContainText('Deliberate extractor failure')
-  await expect(failure.first()).not.toContainText(' exited with ')
+  await expect(failure.first().locator('.pi-failure-diagnostics')).toContainText(
+    "sh exited with exit status: 2. It didn't report why: its stderr is in the run's log",
+  )
+  await expect(failure.first()).not.toContainText('Deliberate extractor failure')
   await expect(page.locator('.ph')).toHaveCount(0)
   // A revision outside the pair that fails is reported as an error, and the panel opens on Diagnostics.
   await sidebar(page)
@@ -952,7 +959,10 @@ test("a hugging snapshot marks its content's own width and wraps its summary bar
  * its interactive view and its snapshot page. `presentation` is the definition's (`presentation` in a definition file);
  * with `varied`, the unchanged services' latency, declared volatile, varies within its tolerance.
  */
-async function hidingHarness(context: BrowserContext, {presentation, varied = false}: {presentation?: object; varied?: boolean} = {}) {
+async function hidingHarness(
+  context: BrowserContext,
+  {presentation, varied = false, kinds = {}}: {presentation?: object; varied?: boolean; kinds?: Record<string, number>} = {},
+) {
   // The CLI refuses artifact paths through a symlink, as a temporary directory's can be (macOS's /var).
   const directory = await realpath(await mkdtemp(join(tmpdir(), 'projections-static-medium-')))
   const service = (id: string, layer = 'Application', latencyMs?: number) => ({
@@ -991,8 +1001,12 @@ async function hidingHarness(context: BrowserContext, {presentation, varied = fa
   git('init', '--quiet')
   git('add', '.')
   git('commit', '--quiet', '-m', 'definition')
-  const before = names.map(id => service(id, 'Application', 100))
-  const after = names.map(id => service(id, 'Application', 110))
+  // With `kinds`, as many unchanged items of each other kind on both sides.
+  const others = Object.entries(kinds).flatMap(([kind, count]) =>
+    Array.from({length: count}, (_, index) => ({id: `${kind}-${index}`, kind, label: `${kind} ${index}`, data: {}})),
+  )
+  const before = [...names.map(id => service(id, 'Application', 100)), ...others]
+  const after = [...names.map(id => service(id, 'Application', 110)), ...others]
   await writeFile(join(directory, 'before.json'), JSON.stringify(extraction([...before, service('checkout')])))
   await writeFile(join(directory, 'after.json'), JSON.stringify(extraction([...after, service('checkout', 'Storage')])))
   const comparison = execFileSync(
@@ -1023,7 +1037,7 @@ async function hidingHarness(context: BrowserContext, {presentation, varied = fa
   }
 }
 
-test('a snapshot says what the Changes scope hides as one of its figures, with nothing to press; the live view keeps Show all', async ({
+test('a snapshot says what the Changes scope hides as the last of its figures, with nothing to press; the live view keeps Show all', async ({
   page,
   context,
 }) => {
@@ -1034,12 +1048,12 @@ test('a snapshot says what the Changes scope hides as one of its figures, with n
     await page.goto(hiding.url)
     await expect(bar.locator('[data-scope-hidden]')).toContainText('5 unchanged services hidden')
     await expect(bar.getByRole('button', {name: 'Show all'})).toBeVisible()
-    // The snapshot, drawn for a static medium: the same words, as one more of the summary's figures, and no control at
+    // The snapshot, drawn for a static medium: the same words, as the last of the summary's figures, and no control at
     // all, in the host's chrome or in the renderer's frame, which is told its medium and that nothing can be selected.
     await page.goto(hiding.url.replace('/#', '/?view=snapshot&mode=diff#'))
     await expect(page.locator('html')).toHaveAttribute('data-projections-snapshot', 'ready')
     await expect(bar).toHaveAttribute('data-medium', 'static')
-    await expect(bar.locator('.ph-summary-figures > [data-scope-hidden]')).toHaveText('5 unchanged services hidden')
+    await expect(bar.locator('.ph-summary-figures > [data-summary-figure]').last()).toHaveText('5 unchanged services hidden')
     await expect(bar.locator('[data-summary-trail] [data-scope-hidden]')).toHaveCount(0)
     await expect(page.getByRole('button')).toHaveCount(0)
     await expect(page.getByText('Show all')).toHaveCount(0)
@@ -1106,6 +1120,34 @@ test('a narrow page-frame snapshot wraps figures wider than the page within its 
     expect((await varied.boundingBox())?.height ?? 0).toBeGreaterThan(20)
   } finally {
     await named.close()
+  }
+})
+
+/**
+ * Kinds of a tool catalog beside the shop's services, each named, as a definition may name them: one of them a noun of
+ * things the catalog leaves out, which says nothing of what the Changes scope hides.
+ */
+const catalogNouns = {
+  kinds: {
+    service: {noun: {singular: 'service', plural: 'services'}},
+    tool: {noun: {singular: 'tool offered', plural: 'tools offered'}},
+    builtin: {noun: {singular: 'built-in tool kept out', plural: 'built-in tools kept out'}},
+  },
+}
+
+test("a snapshot hiding several kinds says so once, in the live bar's words, as its last figure", async ({page, context}) => {
+  const several = await hidingHarness(context, {presentation: catalogNouns, kinds: {tool: 139, builtin: 19}})
+  try {
+    await page.goto(several.url.replace('/#', '/?view=snapshot&mode=diff#'))
+    await expect(page.locator('html')).toHaveAttribute('data-projections-snapshot', 'ready')
+    const bar = page.getByRole('group', {name: 'Summary'})
+    await expect(bar).toHaveAttribute('data-medium', 'static')
+    // Not each kind again (the figures before it count them): the only figure that says "hidden".
+    const figures = bar.locator('.ph-summary-figures > [data-summary-figure]')
+    await expect(figures.last()).toHaveText('163 unchanged items hidden')
+    await expect(figures.filter({hasText: /hidden/u})).toHaveCount(1)
+  } finally {
+    await several.close()
   }
 })
 

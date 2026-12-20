@@ -2,7 +2,6 @@
 // arguments, options and output; incur turns the definitions into --help, --llms, --schema, skills and an MCP server.
 import {join} from 'node:path'
 import {Cli, z} from 'incur'
-import {docsRead, docsSearch} from './commands/docs.ts'
 import {doctorReport} from './commands/doctor.ts'
 import {feedbackReport} from './commands/feedback.ts'
 import {contextReport, explainReport, mapReport} from './commands/info.ts'
@@ -23,9 +22,11 @@ import {cliName, linkedBin, toolsVersion} from './lib/invocation.ts'
 import {workspaceRoot} from './lib/repo.ts'
 import {exitCodes, guard, next, progress, settle} from './outcome.ts'
 import {ciCommands} from './ci.ts'
+import {decisionsCommand} from './decisions.ts'
+import {docsCommands} from './docs.ts'
 import {releaseCommands} from './release.ts'
 import {setupCommands} from './setup.ts'
-import {buildProblemLimit, docsReadMaxLines, docsSearchResults, gateProblemLimit, testFailureLimit} from './constants.ts'
+import {buildProblemLimit, gateProblemLimit, testFailureLimit} from './constants.ts'
 
 const root = process.env.TOOLS_ROOT ?? workspaceRoot
 const version = toolsVersion()
@@ -132,42 +133,9 @@ cli.command('explain', {
   run: c => guard(() => explainReport(root, c.args.path)),
 })
 
-const docs = Cli.create('docs', {description: 'Search and read the repository’s Markdown, locally'})
-docs.command('search', {
-  description: 'Rank Markdown files by the query words (titles, headings, descriptions and text)',
-  args: z.object({query: z.string().describe('Words to look for')}),
-  options: z.object({limit: z.number().default(docsSearchResults).describe('Most results')}),
-  examples: [{args: {query: 'comparator tests'}, description: 'Where comparator tests are described'}],
-  output: z.object({
-    query: z.string(),
-    hits: z.array(z.object({path: z.string(), title: z.string(), section: z.string().optional(), line: z.number(), snippet: z.string()})),
-    next,
-  }),
-  run: c => guard(() => docsSearch(root, c.args.query, c.options.limit)),
-})
-docs.command('read', {
-  description: 'Print a Markdown file by path or title, or one section of it',
-  args: z.object({target: z.string().describe('A path (or unique suffix) or a title')}),
-  options: z.object({
-    section: z.string().optional().describe('Only the section under this heading'),
-    maxLines: z.number().default(docsReadMaxLines).describe('Most lines to print; the rest is summarised by its headings'),
-  }),
-  examples: [
-    {args: {target: 'CONTRIBUTING.md'}, options: {section: 'Invariants'}, description: 'One section'},
-    {args: {target: 'contracts'}, description: 'By title'},
-  ],
-  output: z.object({
-    path: z.string(),
-    title: z.string(),
-    lines: z.number(),
-    text: z.string(),
-    truncated: z.boolean(),
-    headings: z.array(z.string()).optional(),
-    next,
-  }),
-  run: c => guard(() => docsRead(root, c.args.target, {section: c.options.section, maxLines: c.options.maxLines})),
-})
-cli.command(docs)
+cli.command(decisionsCommand(root))
+
+cli.command(docsCommands(root))
 
 cli.command('doctor', {
   description:
@@ -297,7 +265,7 @@ const workspaceCoverage = z.object({
 cli.command('test', {
   description:
     'Run workspace unit tests and Rust tests, summarising failures, first building what each workspace tests that is out of date. Browser suites run only with --browser: one project, at most 2 workers',
-  args: z.object({target: z.string().optional().describe('A workspace or crate: path, npm name or crate name')}),
+  args: z.object({target: z.string().optional().describe('A workspace or crate (path, npm or crate name), or sdk-conformance')}),
   options: z.object({
     affected: z.boolean().default(false).describe("The changed workspaces and crates and their dependants (crates' Rust tests included)"),
     since,
@@ -317,6 +285,7 @@ cli.command('test', {
     {options: {affected: true}, description: 'Test the current change'},
     {options: {coverage: true}, description: 'The coverage of every renderer workspace'},
     {args: {target: 'packages/renderers/graph'}, description: 'One workspace'},
+    {args: {target: 'sdk-conformance'}, description: "The extractor SDKs' shared conformance cases"},
     {args: {target: 'packages/engine'}, options: {rust: true}, description: 'One crate'},
     {args: {target: 'packages/renderers/graph'}, options: {filter: 'layout'}, description: 'The tests whose name matches'},
     {args: {target: 'packages/host/core'}, options: {browser: 'chromium-desktop'}, description: "One browser project of the host's suite"},

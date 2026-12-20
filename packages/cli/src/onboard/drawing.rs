@@ -152,6 +152,7 @@ impl Drawing {
             definition: DefinitionSource::Base,
             definition_revision: Some("working-tree".to_owned()),
             renderer_bundle: None,
+            custom_renderer: snapshot::CustomRenderer::Defined,
             assets: tools.assets.clone(),
             mode,
             progress: None,

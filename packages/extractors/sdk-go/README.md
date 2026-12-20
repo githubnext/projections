@@ -76,6 +76,19 @@ for a large extractor, build it once and name the executable instead.
 the revision's files, reads each `flags.txt` and links each file to the flags it
 declares, with evidence.
 
+### Say why it failed
+
+If `extract` returns an error, a pull request or CI artifact shows only the
+SDK's words (`The extractor failed with *fs.PathError`, or how a program it ran
+ended) and where the whole error is, never the error's message, which can hold a
+program's output or a secret; the whole error goes to stderr, the run's log.
+**To share why, return `extractor.Fail` with a reason in your own words**,
+keeping program output and secrets out of it:
+`return extractor.Extraction{}, extractor.Fail("No flags.txt in the project: add one", nil)`.
+`extractor.MainWith(extractor.SummariesMessages, extract)` designates your
+errors' messages for output instead: keeping program output and secrets out of
+them is then yours, and a failed program still says only how it ended.
+
 ## What it provides
 
 - `Main(extract)` runs the extractor process: it reads the request, calls
@@ -137,13 +150,13 @@ a request from another protocol version fails with a message saying so.
 
 ## Development
 
-`go test ./...` in this directory runs its tests, which include the cases the
-TypeScript and Python helpers share
-([`extractor-helpers.json`](../../schemas/fixtures/extractor-helpers.json)) and
-checks that its types match the JSON Schemas. Its constants, shared messages and
-protocol types (`contract.go`, `protocol.go`) are generated from the SDK
-contract and the schemas by `tools/sdkgen`; their methods are written by hand
-beside them. From the repository's root,
+`go test ./...` in this directory runs its tests. The cases every SDK shares run
+through its conformance driver (`internal/conformance`) with
+`npm run tools -- test sdk-conformance`; see
+[conformance](../../../docs/contracts/extractors.md#conformance). Its constants,
+shared messages and protocol types (`contract.go`, `protocol.go`) are generated
+from the SDK contract and the schemas by `tools/sdkgen`; their methods are
+written by hand beside them. From the repository's root,
 `npm run tools -- test packages/extractors/sdk-go` does the same and
 `npm run tools -- check --only go` runs gofmt and go vet.
 

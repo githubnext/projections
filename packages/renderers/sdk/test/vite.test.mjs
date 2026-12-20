@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {dirname, join} from 'node:path'
+import {dirname, join, resolve as resolvePath} from 'node:path'
 import test from 'node:test'
 import {build, createServer} from 'vite'
 import {
@@ -11,6 +11,8 @@ import {
   rendererDevServerPlugin,
   rendererEntryId,
   rendererEntrySource,
+  rendererSourceOptions,
+  parseRendererSource,
 } from '../dist/vite.js'
 import {rendererMetaContentSecurityPolicy} from '../dist/protocol.js'
 
@@ -273,8 +275,17 @@ test('the development server serves the generated entry, and makes a mounting en
     return {server, text}
   }
   try {
-    const generated = await serve({view: 'src/view.js', kit: join(root, 'kit').replaceAll('\\', '/')})
+    const generated = await serve({view: 'src/view.js', kit: join(root, 'kit').replaceAll('\\', '/'), nests: ['graph']})
     try {
+      // The manifest a development server serves is the one the build writes, declarations included.
+      assert.deepEqual(JSON.parse(await generated.text('/__projections/renderer.json')), {
+        format: 'projections.renderer',
+        version: 0,
+        name: 'flags',
+        title: 'Flags',
+        handles: [],
+        nests: ['graph'],
+      })
       const page = await generated.text('/')
       // The renderer starts once a local Inspector's check probe has loaded, so the probe listens before the renderer
       // says it's ready.
@@ -301,4 +312,106 @@ test('the development server serves the generated entry, and makes a mounting en
   } finally {
     rmSync(root, {recursive: true, force: true})
   }
+})
+
+test("a renderer's source renderer.json gives the manifest and where the output goes; the build comes from code", async () => {
+  // No framework at all: classic JSX with the renderer's own factory and a stylesheet it doesn't import, declared in code.
+  const root = stubRenderer({
+    'renderer/renderer.json': JSON.stringify({
+      format: 'projections.renderer',
+      version: 0,
+      name: 'outline',
+      title: 'Outline',
+      handles: [],
+      comparisonModes: ['side-by-side'],
+      nests: ['graph'],
+      build: {command: ['npm', 'run', 'build'], output: 'out'},
+    }),
+    'renderer/src/outline.css': '.outline { color: rebeccapurple }\n',
+    'renderer/src/main.jsx': [
+      'const Fragment = Symbol("fragment")',
+      'function h(tag, props, ...children) { return {tag, props, children} }',
+      'globalThis.drawn = <><div class="outline">Payments</div></>',
+      '',
+    ].join('\n'),
+  })
+  try {
+    const config = rendererConfig({
+      source: join(root, 'renderer/renderer.json'),
+      entry: 'src/main.jsx',
+      jsx: {factory: 'h', fragment: 'Fragment'},
+      styles: ['src/outline.css'],
+    })
+    await build({...config, root: join(root, 'renderer'), configFile: false, logLevel: 'silent'})
+    // The build writes where the source's build.output says, which is where the CLI reads it.
+    const html = readFileSync(join(root, 'renderer/out/index.html'), 'utf8')
+    assert.match(html, /\.outline\s*\{\s*color:\s*(?:#639|rebeccapurple)/u, 'the declared stylesheet is inlined')
+    // eslint-disable-next-line no-new-func -- Runs the built bundle's script, as the renderer document would.
+    new Function(html.slice(html.lastIndexOf('<script>') + '<script>'.length, html.lastIndexOf('</script>')))()
+    assert.equal(globalThis.drawn.children[0].tag, 'div', 'JSX compiled with the declared factory')
+    assert.deepEqual(JSON.parse(readFileSync(join(root, 'renderer/out/renderer.json'), 'utf8')), {
+      format: 'projections.renderer',
+      version: 0,
+      name: 'outline',
+      title: 'Outline',
+      handles: [],
+      comparisonModes: ['side-by-side'],
+      nests: ['graph'],
+    })
+  } finally {
+    delete globalThis.drawn
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test("a source's manifest fields join the build options from code, and its output sets the output directory", () => {
+  const manifest = {format: 'projections.renderer', version: 0, name: 'flags', title: 'Flags', handles: [], nests: ['graph']}
+  const code = {view: 'src/view.tsx', jsx: {importSource: 'react'}, changeHighlighting: 'none', capabilities: {drawsRelationships: true}}
+  const file = '/repo/renderer/renderer.json'
+  const built = rendererSourceOptions({...manifest, build: {command: ['npm', 'run', 'build'], output: 'dist/renderer'}}, file, code)
+  assert.deepEqual(built, {
+    ...code,
+    name: 'flags',
+    title: 'Flags',
+    handles: [],
+    nests: ['graph'],
+    outDir: resolvePath('/repo/renderer/dist/renderer').replaceAll('\\', '/'),
+  })
+  assert.deepEqual(rendererConfig(built).esbuild, {jsx: 'automatic', jsxImportSource: 'react'})
+  // A directory `output` is where the team's build writes too; a single HTML file isn't built, so Vite keeps `dist`.
+  assert.equal(
+    rendererSourceOptions({...manifest, output: 'site'}, file, code).outDir,
+    resolvePath('/repo/renderer/site').replaceAll('\\', '/'),
+  )
+  assert.equal(rendererSourceOptions({...manifest, output: 'index.html'}, file, code).outDir, undefined)
+  // `build.output` is always a directory, whatever its name.
+  const named = rendererSourceOptions({...manifest, build: {command: ['make'], output: 'out.html'}}, file, code)
+  assert.equal(named.outDir, resolvePath('/repo/renderer/out.html').replaceAll('\\', '/'))
+  // An explicit outDir wins.
+  assert.equal(rendererSourceOptions({...manifest, output: 'site'}, file, {...code, outDir: 'elsewhere'}).outDir, 'elsewhere')
+})
+
+test('a renderer source is checked strictly, naming its first problem', () => {
+  const base = {format: 'projections.renderer', version: 0, name: 'flags', title: 'Flags', handles: []}
+  assert.deepEqual(parseRendererSource({...base, output: 'index.html'}), {...base, output: 'index.html'})
+  const built = {command: ['npm', 'run', 'build'], output: 'dist'}
+  assert.deepEqual(parseRendererSource({...base, build: built}), {...base, build: built})
+  const problems = [
+    [base, /exactly one of output/u],
+    [{...base, output: 'dist', build: built}, /exactly one of output/u],
+    [{...base, output: '../outside'}, /output must be a path inside the package/u],
+    [{...base, output: '/abs'}, /output must be a path inside the package/u],
+    [{...base, output: 'a\\b'}, /output must be a path inside the package/u],
+    [{...base, build: {command: [], output: 'dist'}}, /build\.command must be an argv/u],
+    [{...base, build: {command: [''], output: 'dist'}}, /build\.command must be an argv/u],
+    [{...base, build: {command: 'npm run build', output: 'dist'}}, /build\.command must be an argv/u],
+    [{...base, build: {command: ['npm'], output: '../dist'}}, /build\.output must be a path inside the package/u],
+    [{...base, build: {command: ['npm']}}, /build\.output must be a path inside the package/u],
+    [{...base, build: {command: ['npm'], output: 'dist', shell: true}}, /build must be/u],
+    // The build fields an earlier revision took are unknown now.
+    [{...base, output: 'dist', runtime: 'sdk'}, /unknown fields/u],
+    [{...base, output: 'dist', entry: 'src/main.ts'}, /unknown fields/u],
+    [JSON.parse(`{${JSON.stringify(base).slice(1, -1)}, "output": "dist", "__proto__": {"x": 1}}`), /unknown fields/u],
+  ]
+  for (const [source, problem] of problems) assert.throws(() => parseRendererSource(source), problem, JSON.stringify(source))
 })

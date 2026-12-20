@@ -1,5 +1,5 @@
 //! The bean model: what the helper reads from the application's own bean factory once its context refreshed, as typed
-//! facts. Passes decide which beans an extraction keeps and how it draws them; a team's pass reads its conventions
+//! facts. Stages decide which beans an extraction keeps and how it draws them; a team's stage reads its conventions
 //! from the same facts (a stereotype annotation, a company's `@Bean` factory annotation) without starting the
 //! application again.
 

@@ -1,4 +1,4 @@
-// Repository paths for the decomposable built-ins check.
+// Repository paths for the built-ins check.
 
 // A repository is `{read(path), list(directory)}`: a file's text, or undefined; a directory's file
 // names (not subdirectories), or undefined. Paths are repository-relative and '/'-separated.

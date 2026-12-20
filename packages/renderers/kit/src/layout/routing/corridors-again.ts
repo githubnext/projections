@@ -2,7 +2,7 @@
 import {trackSpacing} from '../../routes/tracks.js'
 import type {Spline} from '../../splines.js'
 import {build} from './build.js'
-import type {RoutingContext, Segment} from './context.js'
+import {routing, type RoutingContext, type RoutingGeometry, type RoutingState, type Segment} from './context.js'
 import {spansOverlap} from './keys.js'
 
 /**
@@ -11,21 +11,23 @@ import {spansOverlap} from './keys.js'
  * only direct runs. Placed against them all, its turns keep a track off their runs, so the two read as lines of their
  * own rather than one line from either card.
  */
-export function rebuildCorridors(ctx: RoutingContext): void {
-  for (const list of ctx.segments.values()) {
+export function rebuildCorridors(geometry: RoutingGeometry, state: RoutingState): RoutingState {
+  const ctx = routing(geometry, state)
+  for (const list of ctx.state.segments.values()) {
     for (const segment of list) {
-      if (!ctx.polishing()) return
+      if (!ctx.state.polishing()) return state
       const route = segment.route
-      if (!route || route !== ctx.corridors.get(segment)?.route || !onOtherRuns(ctx, segment, route)) continue
-      ctx.corridors.delete(segment)
+      if (!route || route !== ctx.state.corridors.get(segment)?.route || !onOtherRuns(ctx, segment, route)) continue
+      ctx.state.corridors.delete(segment)
       build(ctx, segment)
     }
   }
+  return state
 }
 
 /** Whether a run of `route` across the layers lies on one of a route leaving another card, within half a track. */
 function onOtherRuns(ctx: RoutingContext, segment: Segment, route: Spline): boolean {
-  const others = ctx.all().flatMap(other => (other.from !== segment.from && other.route ? ctx.crossRuns(other.route) : []))
+  const others = ctx.state.all().flatMap(other => (other.from !== segment.from && other.route ? ctx.crossRuns(other.route) : []))
   return ctx
     .crossRuns(route)
     .some(run => others.some(other => Math.abs(other.along - run.along) < trackSpacing / 2 && spansOverlap(other, run)))

@@ -1,11 +1,13 @@
 // How much taller cards grow for what they hold beyond a kind line and a one-line label.
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {cardLabelLines, cardLabelWrapRoom, cardTextMetrics, cardWidthRange, labelRoom, titleLines} from '../../card-text.js'
+import {cardWidthRange, labelLinesSpan, labelRoom, methodLabelLines, titleLines} from '../../card-text.js'
 import type {GraphCanvasProps} from './props.js'
 import {cardSection, type CardBand} from '../../graph-canvas/band.js'
-import {bandMetrics, cardFooterHeight} from '../../constants.js'
-import {classifyChange} from '../../emphasis.js'
+import {bandMetrics, cardFooterHeight, statusFitMetrics} from '../../constants.js'
+import {statusFitLines} from '../../svg-status.js'
+import {classifyChange, statusParts} from '../../emphasis.js'
+import {statusNode} from './settled-callbacks.js'
 import type {GraphFrame, TransitionNode} from '../../graph-transition.js'
 import type {Point} from '../../edge-arrows.js'
 import {followEndpoints, inwardNormal} from '../../splines.js'
@@ -49,6 +51,46 @@ export function playbackFooters(frame: GraphFrame, sections: ReadonlyMap<string,
   return {frame: {...frame, nodes, edges}, sections: visible}
 }
 
+/** The height of a status footer whose explanation takes `lines` lines (`StatusFit` `fit`): one line's by default. */
+export function statusFooterHeight(lines = 1): number {
+  return cardFooterHeight + (lines - 1) * statusFitMetrics.line
+}
+
+/**
+ * The lines each card's fitting status takes (`StatusFit` `fit`) where it takes more than one, at the card's width:
+ * outside the diff a card grows for them (`statusLineGrowth`), as a diff card lays them out itself.
+ */
+export function statusLineCounts(
+  rows: readonly EntityChange<Entity>[],
+  props: Pick<GraphCanvasProps, 'describeStatus' | 'statusFit' | 'comparing'> & {laidOut: boolean},
+  widths: ReadonlyMap<string, number>,
+  scale: number,
+): Map<string, number> | undefined {
+  // Diff cards lay their status out themselves (`laidOut`); one revision has none.
+  if (props.statusFit !== 'fit' || props.laidOut || !props.comparing) return undefined
+  const counts = new Map<string, number>()
+  for (const row of rows) {
+    if (classifyChange(row) === 'unchanged') continue
+    const parts = props.describeStatus?.(statusNode(row)) ?? statusParts(row)
+    const lines = statusFitLines(parts, widths.get(row.id) ?? cardWidthRange.min, scale, row)
+    if (lines > 1) counts.set(row.id, lines)
+  }
+  return counts.size ? counts : undefined
+}
+
+/** The lines each card's fitting status takes: as its diff card laid them out (`cards`), else as it grew for them. */
+export function statusLinesOf(
+  cards: ReadonlyMap<string, {statusLines?: number}> | undefined,
+  counts: ReadonlyMap<string, number> | undefined,
+): (id: string) => number | undefined {
+  return id => cards?.get(id)?.statusLines ?? counts?.get(id)
+}
+
+/** How much taller each card grows for its status's further lines (`statusLineCounts`). */
+export function statusLineGrowth(counts: ReadonlyMap<string, number> | undefined): Map<string, number> | undefined {
+  return counts && new Map([...counts].map(([id, lines]) => [id, statusFooterHeight(lines) - cardFooterHeight]))
+}
+
 /** Measure once, then share the placed rows with the drawing. */
 export function cardSections(
   rows: readonly EntityChange<Entity>[],
@@ -58,15 +100,18 @@ export function cardSections(
   diff: boolean,
   comparing: boolean,
   locale?: string,
+  statusLines?: (id: string) => number | undefined,
 ): Map<string, MeasuredSection> | undefined {
   if (!band) return undefined
   const result = new Map<string, MeasuredSection>()
   for (const row of rows) {
     const section = cardSection(row, band, widths.get(row.id) ?? bandMetrics.width, scale, diff, locale)
     if (!section.height) continue
-    // The base comparison height already includes a footer. Reclaim it before routing if this row never has a status.
-    const footer = comparing && classifyChange(row) !== 'unchanged' ? cardFooterHeight : 0
-    const growth = section.height + footer - (comparing ? cardFooterHeight : 0)
+    // The base comparison height already includes a footer, and its status's further lines. Reclaim them before routing
+    // if this row never has a status.
+    const status = statusFooterHeight(statusLines?.(row.id))
+    const footer = comparing && classifyChange(row) !== 'unchanged' ? status : 0
+    const growth = section.height + footer - (comparing ? status : 0)
     result.set(row.id, {...section, footer, growth})
   }
   return result
@@ -80,7 +125,7 @@ export function cardSections(
  */
 export function labelGrowth(
   rows: readonly EntityChange<Entity>[],
-  props: Pick<GraphCanvasProps, 'labelLines' | 'prose'>,
+  props: Pick<GraphCanvasProps, 'labelLines' | 'prose' | 'method'>,
   widths: ReadonlyMap<string, number>,
   textScale: number,
   reserve: (row: EntityChange<Entity>) => number,
@@ -90,16 +135,17 @@ export function labelGrowth(
   const growth = new Map<string, number>()
   for (const row of rows) {
     const sides = [row.before, row.after].filter((side): side is Entity => side !== undefined && side.kind !== 'file')
-    const lines = Math.max(
-      1,
+    const span = Math.max(
+      0,
       ...sides.map(side => {
         const prose = props.prose?.(side) ?? false
         const room = labelRoom(widths.get(row.id) ?? 0, prose, textScale, reserve(row))
-        const wrap = cardLabelWrapRoom(side.label, labelRoom(cardWidthRange.max, prose, textScale), room, max)
-        return cardLabelLines(side.label, wrap, max).length
+        const widest = labelRoom(cardWidthRange.max, prose, textScale)
+        const {lines, method} = methodLabelLines(side.label, props.method?.(side), room, max, textScale, widest)
+        return labelLinesSpan(lines, method)
       }),
     )
-    if (lines > 1) growth.set(row.id, (lines - 1) * cardTextMetrics.labelLine)
+    if (span > 0) growth.set(row.id, span)
   }
   return growth
 }

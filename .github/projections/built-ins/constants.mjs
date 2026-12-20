@@ -6,6 +6,6 @@ export const paths = {
   catalogManifest: 'packages/extractors/catalog/Cargo.toml',
   /** The renderer packages, each built by its vite.config.ts. */
   renderers: 'packages/renderers',
-  /** The decomposable built-ins' ratchet, which says which built-ins are decomposed yet, when the revision has one. */
+  /** The built-ins' ratchet, which says which built-ins declare their public parts yet, when the revision has one. */
   builtInsRatchet: '.built-ins.yaml',
 }

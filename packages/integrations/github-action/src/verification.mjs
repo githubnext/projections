@@ -4,6 +4,7 @@
 // it), then stale, moved and loose exceptions (with what to do), then excepted ones.
 import {createHash} from 'node:crypto'
 import {artifactPath} from './artifact.mjs'
+import {shortened} from './shortened.mjs'
 
 // The most annotations one rule adds: GitHub shows only so many a step, and the summary lists the rest.
 const maxRuleAnnotations = 20
@@ -36,7 +37,7 @@ export function verificationEntry(id, item) {
       severity: 'error',
       code: truncate(String(value?.code || 'RUNNER_ERROR'), 100),
       path: truncate(String(value?.path ?? ''), 1024),
-      message: truncate(String(value?.message || "The projection's rules couldn't be enforced"), 4096),
+      message: shortened(String(value?.message || "The projection's rules couldn't be enforced"), 4096),
     }))
     return {entry: {enforcement: 'fail', diagnostics}}
   }

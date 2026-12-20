@@ -14,9 +14,9 @@ presented by the `infrastructure` presentation of the
 [the infrastructure model](../../../docs/models/infrastructure-model.md).
 
 The built-in is composable: it is the default composition of the public
-[`arm`](../arm/README.md) library's passes, and this crate only describes it.
+[`arm`](../arm/README.md) library's stages, and this crate only describes it.
 The references a team's tags or naming imply, and the names it gives secrets,
-are passes it adds in a small custom extractor; see [Extending](#extending).
+are stages it adds in a small custom extractor; see [Extending](#extending).
 
 ## Inputs
 
@@ -110,24 +110,24 @@ Subscription IDs are part of resource IDs, and so of entity IDs.
 Azure links resources by resource ID, and the built-in follows every one in a
 resource's properties. Teams link them in ways of their own too: a tag naming
 the Key Vault a virtual machine reads its secrets from, an app setting naming a
-queue. Teams also name secrets in ways the built-in can't recognize. A pass
-after `references` adds the references a convention implies; a pass before
+queue. Teams also name secrets in ways the built-in can't recognize. A stage
+after `references` adds the references a convention implies; a stage before
 `resources` teaches the built-in the words in its secrets' names. The extension
 is a custom extractor: a small Rust program that runs the library's `main` with
-the default composition and your passes. It draws every resource, containment
-and reference the built-in draws, under the same IDs, plus what your passes add:
+the default composition and your stages. It draws every resource, containment
+and reference the built-in draws, under the same IDs, plus what your stages add:
 
 ```rust
-use projections_extractor_arm::{PASS_REFERENCES, PASS_RESOURCES, Pass, defaults, lookup};
+use projections_extractor_arm::{STAGE_REFERENCES, STAGE_RESOURCES, Stage, defaults, lookup};
 
 fn main() -> std::process::ExitCode {
     // A property whose name has `pepper` in it holds a secret.
-    let peppers = Pass::new("peppers", |database| {
+    let peppers = Stage::new("peppers", |database| {
         database.secrets.words.push("pepper".into());
         Ok(())
     });
     // A resource's `keyVault` tag names the vault it reads its secrets from.
-    let vaults = Pass::new("vaults", |database| {
+    let vaults = Stage::new("vaults", |database| {
         for (key, resource) in &database.resources {
             let Some(name) = resource.payload["tags"]["keyVault"].as_str() else { continue };
             if let Some(vault) = lookup(&database.resources, "Microsoft.KeyVault/vaults", name) {
@@ -137,8 +137,8 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    let passes = defaults().before(PASS_RESOURCES, [peppers]).after(PASS_REFERENCES, [vaults]);
-    projections_extractor_arm::main(passes)
+    let pipeline = defaults().before(STAGE_RESOURCES, [peppers]).after(STAGE_REFERENCES, [vaults]);
+    projections_extractor_arm::main(pipeline)
 }
 ```
 
@@ -155,7 +155,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`arm` README](../arm/README.md) describes the core (resource IDs, payloads,
-secrets and template expressions), the passes and what each leaves in the
+secrets and template expressions), the stages and what each leaves in the
 `Database`, and the example its extension conformance test runs.
 
 ## Tests

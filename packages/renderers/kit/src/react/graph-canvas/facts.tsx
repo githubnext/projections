@@ -2,7 +2,7 @@
 import {useId} from 'react'
 import {identifier, keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import type {TransitionNode} from '../../graph-transition.js'
-import {cardFooterHeight} from '../../layout.js'
+import {statusFooterHeight} from './card-growth.js'
 import {cardTextMetrics} from '../../card-text.js'
 import {
   badgeKeys,
@@ -43,7 +43,8 @@ export function CardBadges({node, drawing}: {node: TransitionNode; drawing: Draw
   if (grow === undefined || grow === 0 || !props.badges) return null
   const [before, after] = [node.before, node.after].map(side => (side ? (props.badges!(side) ?? []) : []))
   const section = props.sections?.get(node.id)
-  const footer = section?.footer ?? (props.comparing ? cardFooterHeight : 0)
+  const lines = props.cards?.get(node.id)?.statusLines ?? props.statusLines?.get(node.id)
+  const footer = section?.footer ?? (props.comparing ? statusFooterHeight(lines) : 0)
   const top = node.height / 2 - footer - (section?.height ?? 0) - grow - badgeMetrics.gap
   const left = -node.width / 2 + cardTextMetrics.inset
   const room = badgeRoom(node.width)

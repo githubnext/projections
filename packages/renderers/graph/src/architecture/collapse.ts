@@ -11,7 +11,7 @@ import {boundaryKindsOf} from './boundary-kinds.js'
 
 export {besideFirstReach, foldKey, foldPrefix, type KindFold} from './folds.js'
 export {collapseAbove, kindFoldMinimum, listedKindFoldMinimum, oneRevisionCollapseAbove} from './limits.js'
-export {architectureBoundaryKinds, boundaryKindsOf} from './boundary-kinds.js'
+export {architectureBoundaryKinds, boundaryKindsOf, boundaryRows} from './boundary-kinds.js'
 
 /**
  * Summary cards, the cards that collapse an expanded boundary again, kind folds and their links: drawn, never selected.

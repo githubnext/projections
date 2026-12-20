@@ -11,6 +11,7 @@ import {
   type SummaryNoun,
 } from '@githubnext/projections-renderer-kit'
 import type {DossierGraph} from './dossier-graph.js'
+import {routeMethod} from './route-method.js'
 
 /** Which facts each card shows, and how many calls each looks. */
 export interface DossierOptions {
@@ -110,7 +111,8 @@ export function dossierBand(
     const items = entries.map(({id}) => {
       const entry = graph.entities.get(id)
       if (!entry) throw new Error(`Missing entry point: ${id}`)
-      return {name: entry.label, icon: architectureIcon(entry.kind, icons) ?? 'play', note: word(entry.kind)}
+      const method = routeMethod(entry)
+      return {name: entry.label, icon: architectureIcon(entry.kind, icons) ?? 'play', note: word(entry.kind), ...(method ? {method} : {})}
     })
     if (items.length) rows.push({label: 'Runs in', icon: 'play', items})
   }

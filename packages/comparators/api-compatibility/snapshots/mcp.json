@@ -1,0 +1,198 @@
+{
+  "changes": [
+    {
+      "after": [
+        "prompt:summarize_note"
+      ],
+      "before": [
+        "prompt:summarize_note"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "prompt:summarize_note",
+      "status": "modified",
+      "summary": "Additive: Optional argument `length` was added."
+    },
+    {
+      "after": [
+        "resource:notes://index"
+      ],
+      "before": [
+        "resource:notes://index"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "resource:notes://index",
+      "status": "modified",
+      "summary": "Compatible: Its title changed from none to `Note index`; Its description changed."
+    },
+    {
+      "after": [
+        "tool:create_note"
+      ],
+      "before": [],
+      "collection": "entities",
+      "correspondence": "none",
+      "id": "tool:create_note",
+      "status": "added",
+      "summary": "Additive: `create_note` was added."
+    },
+    {
+      "after": [
+        "tool:get_note"
+      ],
+      "before": [
+        "tool:get_note"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:get_note",
+      "status": "modified",
+      "summary": "Breaking: Input `format` is now required; calls without it fail."
+    },
+    {
+      "after": [],
+      "before": [
+        "tool:list_tags"
+      ],
+      "collection": "entities",
+      "correspondence": "none",
+      "id": "tool:list_tags",
+      "status": "removed",
+      "summary": "Breaking: `list_tags` was removed."
+    },
+    {
+      "after": [
+        "tool:search_notes"
+      ],
+      "before": [
+        "tool:search_notes"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "tool:search_notes",
+      "status": "modified",
+      "summary": "Additive: Optional input `tag` was added."
+    }
+  ],
+  "groups": [],
+  "metadata": {
+    "compatibility": {
+      "changes": {
+        "prompt:summarize_note": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Optional argument `length` was added",
+              "rule": "parameter-added"
+            },
+            {
+              "level": "compatible",
+              "reason": "Its description changed",
+              "rule": "description"
+            }
+          ],
+          "level": "additive",
+          "reason": "Optional argument `length` was added"
+        },
+        "resource:notes://index": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Its title changed from none to `Note index`",
+              "rule": "title"
+            },
+            {
+              "level": "compatible",
+              "reason": "Its description changed",
+              "rule": "description"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Its title changed from none to `Note index`; Its description changed"
+        },
+        "tool:create_note": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "`create_note` was added",
+              "rule": "added"
+            }
+          ],
+          "level": "additive",
+          "reason": "`create_note` was added"
+        },
+        "tool:get_note": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Input `format` is now required; calls without it fail",
+              "rule": "required-parameter-added"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Input `format` is now required; calls without it fail"
+        },
+        "tool:list_tags": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "`list_tags` was removed",
+              "rule": "removed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "`list_tags` was removed"
+        },
+        "tool:search_notes": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Optional input `tag` was added",
+              "rule": "parameter-added"
+            }
+          ],
+          "level": "additive",
+          "reason": "Optional input `tag` was added"
+        }
+      },
+      "counts": {
+        "additive": 3,
+        "breaking": 2,
+        "compatible": 1,
+        "unknown": 0
+      },
+      "ecosystem": "mcp",
+      "notices": [],
+      "rules": "MCP clients' calls by name, with JSON Schema types compared by assignability",
+      "version": 0
+    }
+  },
+  "order": {
+    "reverse": "mirror"
+  },
+  "protocolVersion": 0,
+  "steps": [
+    {
+      "changes": [
+        "tool:list_tags"
+      ],
+      "kind": "remove"
+    },
+    {
+      "changes": [
+        "prompt:summarize_note",
+        "resource:notes://index",
+        "tool:get_note",
+        "tool:search_notes"
+      ],
+      "kind": "restructure"
+    },
+    {
+      "changes": [
+        "tool:create_note"
+      ],
+      "kind": "add"
+    }
+  ]
+}

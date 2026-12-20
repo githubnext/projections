@@ -1,0 +1,7 @@
+parts:
+  extractors/mcp-server:
+    library: [packages/extractors/mcp]
+    entry: [packages/extractors/mcp-server/src/lib.rs]
+    composition: defaults
+    conformance: packages/extractors/mcp/tests/extend.rs
+pending: []

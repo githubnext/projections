@@ -13,9 +13,13 @@ categories = ["development-tools"]
 
 [dependencies]
 anyhow = "1"
+# The runner's scope globs, which `repository.declaredScope` holds as declared.
+globset = "0.4"
 # The Engine's strict JSON parser, which rejects duplicate keys and unsafe numbers.
-projections-engine = { path = "../../engine", version = "0.8.0", default-features = false }
-projections-tokens = { path = "../../tokens", version = "0.8.0" }
+projections-engine = { path = "../../engine", version = "0.10.0", default-features = false }
+projections-tokens = { path = "../../tokens", version = "0.10.0" }
+# CEL hooks (the `hooks` feature): the rules interpreter, linked natively.
+projections-comparator-rules = { path = "../../comparators/rules", version = "0.10.0", default-features = false, optional = true }
 regex = "1"
 # The typed `schema` module's structs.
 serde = { version = "1", features = ["derive"] }
@@ -26,8 +30,15 @@ yaml-rust2 = { version = "0.13.0", default-features = false }
 libc = "0.2"
 
 [features]
-# Test contexts and golden-file helpers for extractor tests.
+# CEL hooks for an extractor's conventions: the rules interpreter, which needs Rust 1.86.
+hooks = ["dep:projections-comparator-rules"]
+# Test contexts, golden-file helpers and the extension conformance harness for extractor tests.
 testing = []
+
+# The conformance driver (.sdks/rust.yaml) runs the harness.
+[[example]]
+name = "conformance"
+required-features = ["testing"]
 
 [dev-dependencies]
 tempfile = "3"

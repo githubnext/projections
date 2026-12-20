@@ -1,5 +1,6 @@
 // Which entity kinds the architecture renderer may draw as boundaries round what they contain.
-import type {ComparisonModel} from '@githubnext/projections-renderer-kit'
+import {moduleGroups, type ComparisonModel} from '@githubnext/projections-renderer-kit'
+import {unionGraph} from './union.js'
 
 /**
  * The entity kinds the presentation knows as boundaries, which lead with their own icon: modules, packages and Aspire
@@ -30,4 +31,15 @@ export function boundaryKindsOf(model: Pick<ComparisonModel, 'before' | 'after' 
     }
   }
   return [...kinds]
+}
+
+/**
+ * The rows the canvas draws as boundaries round their members (`moduleGroups` over the union it lays out, see
+ * `unionGraph`, with the kinds `boundaryKindsOf` allows): a heading with no field body, even in the diff. A container
+ * without members, or one with any other relationship, is drawn as a card.
+ */
+export function boundaryRows(model: ComparisonModel): (row: {id: string}) => boolean {
+  const union = unionGraph(model)
+  const groups = moduleGroups(union.nodes, union.edges, boundaryKindsOf(model))
+  return row => groups.has(row.id)
 }

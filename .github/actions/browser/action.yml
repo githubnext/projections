@@ -19,6 +19,9 @@ inputs:
   sharded:
     description: With suite `rest`, the workspace directories whose browser suites it leaves out (they run in their own jobs, or the change doesn't reach them)
     default: ''
+  prebuilt:
+    description: The name of this run's browser-build artifact (.github/actions/browser-build) to test instead of building; empty builds here. The build must be this run's, from this commit, on this runner's OS image and architecture, or the job fails
+    default: ''
 runs:
   using: composite
   steps:
@@ -47,13 +50,48 @@ runs:
     # kernel and WebKit's own log say and the memory at its lowest (tools/cli/src/lib/ci-browser-deaths.ts). WebKit
     # writes its release log to journald only for the channels WEBKIT_DEBUG names: Process says when and why one of its
     # processes ended.
-    - if: runner.os == 'Linux'
+    # On macOS, only the memory is sampled: a WebKit shard there once ran 1.5 times its usual time before its runner
+    # stopped answering (run 50365642082), which reads as memory running out, and nothing recorded it. A runner that
+    # stops answering never reaches the report, so macOS reports its memory after every run, passing ones too: how close
+    # they come to running out is the only record there can be.
+    - if: runner.os == 'Linux' || runner.os == 'macOS'
       name: Start browser diagnostics
       shell: bash
       working-directory: ${{ inputs.workspace }}
       run: |
-        echo WEBKIT_DEBUG=Process >> "$GITHUB_ENV"
+        if [ "$RUNNER_OS" = Linux ]; then echo WEBKIT_DEBUG=Process >> "$GITHUB_ENV"; fi
         node tools/scripts/browser-diagnostics.mjs start "$RUNNER_TEMP/browser-diagnostics"
+    - if: inputs.prebuilt != ''
+      uses: actions/download-artifact@v8.0.2
+      with:
+        name: ${{ inputs.prebuilt }}
+        path: ${{ runner.temp }}/prebuilt
+    # Only the build this run made for this OS and architecture is tested: anything else fails the job, which never
+    # builds instead. Another version of the same OS image (GitHub updates them weekly) is only a warning: its binaries are the
+    # same platform's.
+    - if: inputs.prebuilt != ''
+      name: Unpack the prebuilt build
+      shell: bash
+      working-directory: ${{ inputs.workspace }}
+      env:
+        RUN_ID: ${{ github.run_id }}
+        SHA: ${{ github.sha }}
+        ARCH: ${{ runner.arch }}
+      run: |
+        tar -xzf "$RUNNER_TEMP/prebuilt/browser-build.tar.gz"
+        cat browser-build.json
+        mismatch=$(jq -r --arg run "$RUN_ID" --arg sha "$SHA" --arg arch "$ARCH" --arg os "$ImageOS" \
+          '[(select(.run != $run) | "run \(.run), not \($run)"), (select(.sha != $sha) | "commit \(.sha), not \($sha)"),
+            (select(.arch != $arch) | "architecture \(.arch), not \($arch)"), (select(.os != $os) | "OS image \(.os), not \($os)")]
+           | join("; ")' browser-build.json)
+        if [ -n "$mismatch" ]; then
+          echo "::error title=Not this run's build::The prebuilt build is from $mismatch"
+          exit 1
+        fi
+        image=$(jq -r .image browser-build.json)
+        if [ "$image" != "$ImageVersion" ]; then
+          echo "::warning title=Another image version::Built on image $image, tested on $ImageVersion, of the same OS and architecture"
+        fi
     - id: run
       shell: bash
       working-directory: ${{ inputs.workspace }}
@@ -63,14 +101,23 @@ runs:
         SHARD: ${{ inputs.shard }}
         GREP_INVERT: ${{ inputs.grep-invert }}
         SHARDED: ${{ inputs.sharded }}
+        PREBUILT: ${{ inputs.prebuilt }}
+        # The renderer harness writes each test's duration here (its playwright/timings.ts), for dealing shards by time.
+        BROWSER_TIMINGS: ${{ inputs.suite == 'packages/renderers/harness' && format('{0}/browser-timings.json', runner.temp) || '' }}
       run: |
-        # Names this job's failure artifact.
+        # Names this job's failure and timings artifacts.
         name="$SUITE${PROJECT:+-$PROJECT}${SHARD:+-$SHARD}"
         echo "artifact=public-browser-failure-$RUNNER_OS-${name//\//-}" >> "$GITHUB_OUTPUT"
-        # Installs the toolchain rust-toolchain.toml pins; the build includes the native engine and CLI.
-        rustc --version
-        npm ci --no-audit --no-fund
-        npm run build
+        echo "timings=browser-timings-$RUNNER_OS-${name//\//-}" >> "$GITHUB_OUTPUT"
+        # Installs the toolchain rust-toolchain.toml pins; the build includes the native engine and CLI. A prebuilt job has
+        # the build already, and its dependencies alone to install: npm ci keeps the unpacked outputs.
+        if [ -z "$PREBUILT" ]; then
+          rustc --version
+          npm ci --no-audit --no-fund
+          npm run build
+        else
+          npm ci --no-audit --no-fund
+        fi
         tools/scripts/install-browsers.sh chromium webkit
         if [ "$SUITE" = rest ]; then
           npm run test:browser -- --except "$SHARDED"
@@ -81,11 +128,19 @@ runs:
         else
           npm run test:browser --workspace "$SUITE" -- ${PROJECT:+"--project=$PROJECT"} ${SHARD:+"--shard=$SHARD"} ${GREP_INVERT:+"--grep-invert=$GREP_INVERT" --pass-with-no-tests}
         fi
-    - if: failure() && runner.os == 'Linux'
-      name: What ended browser processes
+    - if: (failure() && runner.os == 'Linux') || (!cancelled() && runner.os == 'macOS')
+      name: What ended browser processes, and the memory at its lowest
       shell: bash
       working-directory: ${{ inputs.workspace }}
       run: node tools/scripts/browser-diagnostics.mjs report "$RUNNER_TEMP/browser-diagnostics"
+    # Every run's durations, passing or not, so main's runs build up what to deal the harness's shards by.
+    - if: ${{ !cancelled() && inputs.suite == 'packages/renderers/harness' && steps.run.outputs.timings != '' }}
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        name: ${{ steps.run.outputs.timings }}
+        path: ${{ runner.temp }}/browser-timings.json
+        if-no-files-found: ignore
+        retention-days: 30
     - if: failure()
       uses: actions/upload-artifact@v7.0.2
       with:

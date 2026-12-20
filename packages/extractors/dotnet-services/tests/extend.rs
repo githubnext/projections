@@ -8,8 +8,8 @@
 //! helper reads from `fixtures/fernhollow` (pinned by dotnet-di's native output test).
 
 use projections_extractor_dotnet_services::{
-    Binding, Collection, DEPENDS_ON, Facts, IMPLEMENTATION, IMPLEMENTS, PASS_DEPENDENCIES, PASS_LIMITATIONS, PASS_REGISTRATIONS, Pass,
-    Passes, Registration, build, defaults, implementation_id, service_id,
+    Binding, Collection, DEPENDS_ON, Facts, IMPLEMENTATION, IMPLEMENTS, Pipeline, Registration, STAGE_DEPENDENCIES, STAGE_LIMITATIONS,
+    STAGE_REGISTRATIONS, Stage, build, defaults, implementation_id, service_id,
 };
 use serde_json::{Value, json};
 use std::path::Path;
@@ -26,8 +26,8 @@ fn facts() -> Facts {
 }
 
 /// Each module a handler declares (`[Module("Billing")]`) is a `module` that provides the handler's registrations.
-fn modules() -> Pass {
-    Pass::new("fernhollow-modules", |collection| {
+fn modules() -> Stage {
+    Stage::new("fernhollow-modules", |collection| {
         let mut provided = vec![];
         for registered in &collection.registered {
             let Some(Binding::Type(implementation)) = registered.registration.binding() else {
@@ -54,8 +54,8 @@ fn modules() -> Pass {
 }
 
 /// Each typed client's factory is an implementation that depends on the shared channel it creates the client over.
-fn clients() -> Pass {
-    Pass::new("fernhollow-clients", |collection| {
+fn clients() -> Stage {
+    Stage::new("fernhollow-clients", |collection| {
         let factories: Vec<(String, String)> = collection
             .registered
             .iter()
@@ -79,8 +79,8 @@ fn clients() -> Pass {
 }
 
 /// The host's own service provider supplies the clock, which the collection doesn't hold.
-fn clock() -> Pass {
-    Pass::new("fernhollow-clock", |collection| {
+fn clock() -> Stage {
+    Stage::new("fernhollow-clock", |collection| {
         collection.register(Registration::of_type(
             CLOCK,
             "Singleton",
@@ -106,7 +106,7 @@ fn item<'a>(extraction: &'a Value, field: &str, id: &str) -> &'a Value {
 #[test]
 fn conventions_compose_on_top_of_the_built_in_without_changing_it() {
     let built_in = build(facts(), json!({}), &defaults()).unwrap();
-    let conventions = defaults().after(PASS_DEPENDENCIES, [modules(), clients()]);
+    let conventions = defaults().after(STAGE_DEPENDENCIES, [modules(), clients()]);
     let extended = build(facts(), json!({}), &conventions).unwrap();
 
     // Every item the built-in draws is there, unchanged, but the module the convention names on each handler's
@@ -176,20 +176,20 @@ fn a_registration_a_convention_adds_serves_the_containers_constructor_selection(
     assert_eq!(parameters(&built_in), ["channel"]);
     // Registered before the dependencies are drawn, the clock makes the greedier constructor the one the container
     // calls.
-    let with_clock = build(facts(), json!({}), &defaults().before(PASS_DEPENDENCIES, [clock()])).unwrap();
+    let with_clock = build(facts(), json!({}), &defaults().before(STAGE_DEPENDENCIES, [clock()])).unwrap();
     assert_eq!(parameters(&with_clock), ["channel", "clock"]);
     // After them, it is drawn, but the dependencies already are.
-    let after = build(facts(), json!({}), &defaults().after(PASS_DEPENDENCIES, [clock()])).unwrap();
+    let after = build(facts(), json!({}), &defaults().after(STAGE_DEPENDENCIES, [clock()])).unwrap();
     assert_eq!(parameters(&after), ["channel"]);
     assert!(ids(&after, "entities").contains(&service_id(CLOCK, "unkeyed")));
 }
 
 #[test]
 fn passes_are_replaced_and_left_out_by_name() {
-    let without = build(facts(), json!({}), &defaults().without(PASS_LIMITATIONS)).unwrap();
+    let without = build(facts(), json!({}), &defaults().without(STAGE_LIMITATIONS)).unwrap();
     assert!(without["metadata"].get("limitations").is_none());
-    // Only the handlers' registrations, by a registrations pass of the team's own.
-    let handlers_only = Pass::new(PASS_REGISTRATIONS, |collection: &mut Collection| {
+    // Only the handlers' registrations, by a registrations stage of the team's own.
+    let handlers_only = Stage::new(STAGE_REGISTRATIONS, |collection: &mut Collection| {
         for registration in collection.facts.registrations.clone() {
             if registration.service.contains("IMessageHandler`1[") {
                 collection.register(registration)?;
@@ -197,7 +197,7 @@ fn passes_are_replaced_and_left_out_by_name() {
         }
         Ok(())
     });
-    let replaced = build(facts(), json!({}), &defaults().replace(PASS_REGISTRATIONS, handlers_only)).unwrap();
+    let replaced = build(facts(), json!({}), &defaults().replace(STAGE_REGISTRATIONS, handlers_only)).unwrap();
     let services: Vec<&Value> = replaced["entities"]
         .as_array()
         .unwrap()
@@ -205,11 +205,11 @@ fn passes_are_replaced_and_left_out_by_name() {
         .filter(|entity| entity["kind"] == "service")
         .collect();
     assert_eq!(services.len(), 2, "{services:?}");
-    // A pass's own inputs come from the definition.
-    let read = Pass::new("inputs", |collection: &mut Collection| {
+    // A stage's own inputs come from the definition.
+    let read = Stage::new("inputs", |collection: &mut Collection| {
         anyhow::ensure!(collection.inputs["moduleAttribute"] == MODULE_ATTRIBUTE, "unexpected inputs");
         Ok(())
     });
-    let passes: Passes = defaults().after(PASS_LIMITATIONS, [read]);
-    build(facts(), json!({"moduleAttribute": MODULE_ATTRIBUTE}), &passes).unwrap();
+    let pipeline: Pipeline = defaults().after(STAGE_LIMITATIONS, [read]);
+    build(facts(), json!({"moduleAttribute": MODULE_ATTRIBUTE}), &pipeline).unwrap();
 }

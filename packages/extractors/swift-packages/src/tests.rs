@@ -50,3 +50,63 @@ fn a_product_named_without_its_package_is_the_local_package_that_declares_it() {
     // Two local packages declare `Shared`, so which one is meant is unknown.
     assert_eq!(graph.unresolved, vec![json!([from, "Shared"])]);
 }
+
+#[test]
+fn a_target_finds_a_package_by_the_identity_swiftpm_takes_from_its_credentials() {
+    use projections_extractor_swift_support::manifest::statics;
+    let root = Package {
+        dir: "".into(),
+        place: ".".into(),
+        manifest: statics::read(
+            "let package = Package(name: \"App\", dependencies: [.package(url: \"https://canary-swift@bare.example.test\", from: \"1.0.0\")], targets: [.target(name: \"App\", dependencies: [.product(name: \"Kit\", package: \"canary-swift@bare.example.test\"), \"canary-swift@bare.example.test\", .product(name: \"canary-swift@bare.example.test\")])])",
+        )
+        .unwrap(),
+        how: Read::Static,
+    };
+    let graph = graph::Graph::build(&[root], &[]);
+    assert!(graph.unresolved.is_empty(), "{:?}", graph.unresolved);
+    let written = serde_json::to_string(&graph.relationships).unwrap();
+    assert!(!written.contains("canary-swift"), "{written}");
+    assert!(written.contains("bare.example.test"), "{written}");
+    // The product, and the by-name dependency and product named without its package (one edge, as they share a
+    // name), all reach the package.
+    assert_eq!(graph.relationships.len(), 2, "{written}");
+}
+
+#[test]
+fn a_cleaned_identity_never_takes_a_name_another_package_declares() {
+    use projections_extractor_swift_support::manifest::statics;
+    let root = Package {
+        dir: "".into(),
+        place: ".".into(),
+        manifest: statics::read(
+            "let package = Package(name: \"App\", dependencies: [.package(url: \"https://canary-swift@kit.example.test\", from: \"1.0.0\"), .package(name: \"kit.example.test\", url: \"https://git.example.test/o/real.git\", from: \"2.0.0\")], targets: [.target(name: \"App\", dependencies: [.product(name: \"Real\", package: \"kit.example.test\")])])",
+        )
+        .unwrap(),
+        how: Read::Static,
+    };
+    let graph = graph::Graph::build(&[root], &[]);
+    let to: Vec<&str> = graph.relationships.iter().map(|edge| edge["to"].as_str().unwrap()).collect();
+    assert_eq!(to, ["swiftpm:package:real"], "{to:?}");
+}
+
+#[test]
+fn copies_merged_by_their_cleaned_location_keep_each_condition() {
+    use projections_extractor_swift_support::manifest::statics;
+    let root = Package {
+        dir: "".into(),
+        place: ".".into(),
+        manifest: statics::read(
+            "let package = Package(name: \"App\", dependencies: [.package(url: \"https://one@kit.example.test/o/Kit.git\", from: \"1.0.0\"), .package(url: \"https://two@kit.example.test/o/Kit.git\", from: \"1.0.0\")], targets: [.target(name: \"App\", dependencies: [.product(name: \"Kit\", package: \"kit\", condition: .when(platforms: [.iOS])), .product(name: \"Kit\", package: \"kit\", condition: .when(platforms: [.macOS]))])])",
+        )
+        .unwrap(),
+        how: Read::Static,
+    };
+    let graph = graph::Graph::build(&[root], &[]);
+    let platforms: Vec<String> = graph
+        .relationships
+        .iter()
+        .map(|edge| edge["data"]["platforms"].to_string())
+        .collect();
+    assert_eq!(platforms.len(), 2, "{platforms:?}");
+}

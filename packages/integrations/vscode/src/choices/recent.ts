@@ -1,6 +1,7 @@
 import type {SweepCell, SweepChange} from '@githubnext/projections-schemas/runner'
 import {countWords, plural} from '../plural.ts'
 import {isoDateLength, recentLimit, recentShortCommit} from '../constants.ts'
+import {isFullCommit} from '../commits.ts'
 
 /*
  * The Viewing view's model, which its quick pick shares: its rows (Current state, Uncommitted changes, Branch changes,
@@ -13,7 +14,7 @@ import {isoDateLength, recentLimit, recentShortCommit} from '../constants.ts'
 /** A revision as the Viewing view's rows show it: a commit's short SHA (7), the working tree, or a ref verbatim. */
 export function shortCommit(ref: string): string {
   if (ref === 'working-tree') return 'working tree'
-  return /^[0-9a-f]{40}$/u.test(ref) ? ref.slice(0, recentShortCommit) : ref
+  return isFullCommit(ref) ? ref.slice(0, recentShortCommit) : ref
 }
 
 /** Markdown with what a commit subject or a name could make of it escaped. */

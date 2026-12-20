@@ -3,34 +3,34 @@
 //! targets it depends on and links, the Swift package products it uses with the versions `Package.resolved` pins, and
 //! the modules its Swift sources import. Everything is read from the project files and sources; nothing runs.
 //!
-//! The built-in is [`defaults`], a composition of named passes over [`Xcode`]: [`PASS_PROJECTS`] reads the inputs and
-//! each `.xcodeproj` ([`Project`]), [`PASS_TARGETS`] finds each target with its module, dependencies and imports
-//! ([`Target`]), [`PASS_PINS`] reads and merges each project's `Package.resolved` ([`Pin`], [`Conflicts`]),
-//! [`PASS_GRAPH`] draws the targets and packages ([`Graph`]), and [`PASS_LIMITATIONS`] says what the extraction couldn't
-//! read, such as local packages outside the repository ([`local_references_outside`]). A team's conventions are passes
-//! of its own: one after [`PASS_TARGETS`] can leave targets out or add to what each one's entity shows
+//! The built-in is [`defaults`], a composition of named stages over [`Xcode`]: [`STAGE_PROJECTS`] reads the inputs and
+//! each `.xcodeproj` ([`Project`]), [`STAGE_TARGETS`] finds each target with its module, dependencies and imports
+//! ([`Target`]), [`STAGE_PINS`] reads and merges each project's `Package.resolved` ([`Pin`], [`Conflicts`]),
+//! [`STAGE_GRAPH`] draws the targets and packages ([`Graph`]), and [`STAGE_LIMITATIONS`] says what the extraction couldn't
+//! read, such as local packages outside the repository ([`local_references_outside`]). A team's conventions are stages
+//! of its own: one after [`STAGE_TARGETS`] can leave targets out or add to what each one's entity shows
 //! ([`Target::data`]). [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_xcode_project::{PASS_TARGETS, Pass, defaults};
+//! use projections_extractor_xcode_project::{STAGE_TARGETS, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // Test bundles aren't drawn: the team's reviews are about what ships.
-//!     let without_tests = Pass::new("without-tests", |xcode| {
+//!     let without_tests = Stage::new("without-tests", |xcode| {
 //!         xcode
 //!             .targets
 //!             .retain(|target| !matches!(target.kind.as_str(), "bundle.unit-test" | "bundle.ui-testing"));
 //!         Ok(())
 //!     });
-//!     projections_extractor_xcode_project::main(defaults().after(PASS_TARGETS, [without_tests]))
+//!     projections_extractor_xcode_project::main(defaults().after(STAGE_TARGETS, [without_tests]))
 //! }
 //! ```
 
 mod graph;
 mod locals;
 mod packages;
-mod passes;
 mod pins;
+mod pipeline;
 mod plist;
 mod project;
 mod settings;
@@ -39,8 +39,8 @@ mod targets;
 
 pub use graph::{Graph, build as build_graph};
 pub use packages::{Package, ProductDependency, local_folder, local_references, local_references_outside};
-pub use passes::{PASS_GRAPH, PASS_LIMITATIONS, PASS_PINS, PASS_PROJECTS, PASS_TARGETS, Pass, Passes, defaults};
 pub use pins::{Conflicts, merge as merge_pins, pins as read_pins};
+pub use pipeline::{Pipeline, STAGE_GRAPH, STAGE_LIMITATIONS, STAGE_PINS, STAGE_PROJECTS, STAGE_TARGETS, Stage, Xcodes, defaults};
 pub use plist::parse as parse_plist;
 pub use project::{Project, normalize, product_type};
 pub use projections_extractor_swift_support::{Import, Pin};
@@ -60,34 +60,34 @@ pub const EXTRACTOR: &str = "xcode-modules";
 /// The limitation of reading imports from text, whenever imports are read.
 const IMPORTS_FROM_TEXT: &str = "Imports are read from the Swift sources' text: imports inside `#if` count whichever branch they're in (marked `conditional`), and `canImport` isn't evaluated.";
 
-/// What passes share: the revision they read, the projects and their targets and pins, and the graph, limitations and
+/// What stages share: the revision they read, the projects and their targets and pins, and the graph, limitations and
 /// metadata they draw.
 pub struct Xcode<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// How targets are read, from `inputs.configuration` and `inputs.imports`, by [`PASS_PROJECTS`].
+    /// How targets are read, from `inputs.configuration` and `inputs.imports`, by [`STAGE_PROJECTS`].
     pub options: Options,
-    /// Each `.xcodeproj` read, by [`PASS_PROJECTS`]: those `inputs.projects` names that the revision has, else every
+    /// Each `.xcodeproj` read, by [`STAGE_PROJECTS`]: those `inputs.projects` names that the revision has, else every
     /// one in it.
     pub projects: Vec<Project>,
-    /// Every target of the projects, in their order, by [`PASS_TARGETS`].
+    /// Every target of the projects, in their order, by [`STAGE_TARGETS`].
     pub targets: Vec<Target>,
-    /// Each project's `Package.resolved` path, if it has one, in the projects' order, by [`PASS_PINS`].
+    /// Each project's `Package.resolved` path, if it has one, in the projects' order, by [`STAGE_PINS`].
     pub resolved: Vec<Option<String>>,
-    /// One pin per package the projects pin (the first project's), by [`PASS_PINS`].
+    /// One pin per package the projects pin (the first project's), by [`STAGE_PINS`].
     pub pins: Vec<Pin>,
-    /// What each project pins of each package the projects pin differently, by [`PASS_PINS`].
+    /// What each project pins of each package the projects pin differently, by [`STAGE_PINS`].
     pub conflicts: Conflicts,
-    /// The extraction's entities and relationships, by [`PASS_GRAPH`].
+    /// The extraction's entities and relationships, by [`STAGE_GRAPH`].
     pub graph: Graph,
-    /// What the extraction couldn't read, by [`PASS_LIMITATIONS`].
+    /// What the extraction couldn't read, by [`STAGE_LIMITATIONS`].
     pub limitations: Vec<String>,
     /// More metadata of the extraction, beside its projects, unresolved modules and products, sources and limitations.
     pub metadata: Map<String, Value>,
 }
 
 impl<'c> Xcode<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Xcode {
             cx,
@@ -106,7 +106,7 @@ impl<'c> Xcode<'c> {
         }
     }
 
-    /// [`PASS_PROJECTS`]: reads `inputs.imports` and `inputs.configuration`, and each `.xcodeproj` `inputs.projects`
+    /// [`STAGE_PROJECTS`]: reads `inputs.imports` and `inputs.configuration`, and each `.xcodeproj` `inputs.projects`
     /// names that the revision has, else every one in it. A revision without any (before the app was added) is absent.
     pub fn read_projects(&mut self) -> Result<()> {
         let cx = self.cx;
@@ -129,14 +129,14 @@ impl<'c> Xcode<'c> {
         Ok(())
     }
 
-    /// [`PASS_TARGETS`]: every target of the projects, with its module, the targets it depends on and links, the
+    /// [`STAGE_TARGETS`]: every target of the projects, with its module, the targets it depends on and links, the
     /// package products it uses and, with `options.imports`, what its Swift sources import.
     pub fn find_targets(&mut self) -> Result<()> {
         self.targets = targets::targets(self.cx, &self.projects, &self.options)?;
         Ok(())
     }
 
-    /// [`PASS_PINS`]: each project's `Package.resolved`, merged: one pin per package, and what each project pins of a
+    /// [`STAGE_PINS`]: each project's `Package.resolved`, merged: one pin per package, and what each project pins of a
     /// package they pin differently.
     pub fn read_pins(&mut self) -> Result<()> {
         let cx = self.cx;
@@ -151,7 +151,7 @@ impl<'c> Xcode<'c> {
         Ok(())
     }
 
-    /// [`PASS_GRAPH`]: each target and package and what each target depends on, links and imports. A package the
+    /// [`STAGE_GRAPH`]: each target and package and what each target depends on, links and imports. A package the
     /// projects pin differently shows each project's pin (`resolved`) in place of one version.
     pub fn draw(&mut self) -> Result<()> {
         let paths: Vec<String> = self.projects.iter().map(|project| project.path.clone()).collect();
@@ -171,7 +171,7 @@ impl<'c> Xcode<'c> {
         Ok(())
     }
 
-    /// [`PASS_LIMITATIONS`]: that imports are read from text, the listed sources the revision lacks, and each project
+    /// [`STAGE_LIMITATIONS`]: that imports are read from text, the listed sources the revision lacks, and each project
     /// with local package references outside the repository ([`local_references_outside`]).
     pub fn note_limitations(&mut self) -> Result<()> {
         if self.options.imports {
@@ -281,20 +281,22 @@ fn project_paths(cx: &Context, inputs: &Value) -> Result<Vec<String>> {
         .collect())
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut xcode = Xcode::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut xcode)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut xcode)?;
     }
     Ok(xcode.extraction())
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }
 
 /// `name` in the directory `dir` (empty for the project's root).

@@ -6,7 +6,7 @@ namespace Projections.Dotnet;
 
 /// <summary>
 /// The facts of an IServiceCollection (`dotnet-di`): each registration as the container holds it, with the stable
-/// identities of its service, key and binding, and the facts of each type it names. The extractor's passes
+/// identities of its service, key and binding, and the facts of each type it names. The extractor's stages
 /// (`packages/extractors/dotnet-services`) draw the service graph from them, so a team composes its own conventions on
 /// top without reading the application again.
 /// </summary>

@@ -1,4 +1,4 @@
-import {compareIds, portSpacing, routeTracks, spreadPorts} from '@githubnext/projections-renderer-kit'
+import {compareIds, portSpacing, routeTracks, spreadPorts, sTurn} from '@githubnext/projections-renderer-kit'
 import {anchorY} from './geometry.js'
 import {
   schemaMetrics,
@@ -10,7 +10,16 @@ import {
   type SchemaPoint,
 } from './schema.js'
 import type {FrameLink} from './frame.js'
-import {selfLoop, rowPortInset, selfLoopClearance} from './constants.js'
+import {
+  selfLoop,
+  rowPortInset,
+  selfLoopClearance,
+  linkRadius,
+  pointEpsilon,
+  rankGapGrowth,
+  trackGrowthPerLack,
+  trackSlack,
+} from './constants.js'
 export {selfLoop, turnRoom} from './constants.js'
 
 /**
@@ -84,13 +93,15 @@ export function linkPortOffsets(ends: readonly LinkEnd[]): Map<string, {from: nu
   return result
 }
 
-/**
- * Tracks for links drawn together between ranks (anchors and interior
- * waypoints in `points`, travelling along `axis`): links whose S's cross the
- * same gap at the same place take separate tracks there (see the kit's
- * `routeTracks`). One track per S, in order from the dependent.
- */
-export function linkTracks(links: readonly {key: string; points: readonly SchemaPoint[]; axis: SchemaPoint}[]): Map<string, number[]> {
+/** A link drawn between ranks: its anchors and interior waypoints in `points`, travelling along `axis`. */
+interface RankedLink {
+  key: string
+  points: readonly SchemaPoint[]
+  axis: SchemaPoint
+}
+
+/** Each link's S's, one for each gap it crosses, in order from the dependent, with the track each takes (`routeTracks`). */
+function trackedRuns(links: readonly RankedLink[]) {
   const runs = links.flatMap(({key, points, axis}) =>
     Array.from({length: points.length / 2}, (_, index) => ({
       key,
@@ -102,11 +113,51 @@ export function linkTracks(links: readonly {key: string; points: readonly Schema
     })),
   )
   const tracks = routeTracks(runs)
+  return runs.map((run, index) => ({...run, track: tracks[index]!}))
+}
+
+/**
+ * Tracks for links drawn together between ranks (anchors and interior
+ * waypoints in `points`, travelling along `axis`): links whose S's cross the
+ * same gap at the same place take separate tracks there (see the kit's
+ * `routeTracks`). One track per S, in order from the dependent.
+ */
+export function linkTracks(links: readonly RankedLink[]): Map<string, number[]> {
   const result = new Map(links.map(link => [link.key, Array.from({length: link.points.length / 2}, () => 0)]))
-  runs.forEach((run, index) => {
-    result.get(run.key)![run.index] = tracks[index]!
-  })
+  for (const run of trackedRuns(links)) result.get(run.key)![run.index] = run.track
   return result
+}
+
+/**
+ * How much wider each gap between ranks grows for every S that crosses it to keep its track (`linkTracks`), by the x of
+ * the gap's left edge. An S turns only so far from either end of its gap (the kit's `sTurn` keeps room for both turns),
+ * so in a gap that many S's cross, the outermost tracks would be drawn on their neighbours' course, a change's line
+ * hidden under an unchanged one. Widening a gap moves every S's middle across it, and their tracks' centre, half as far,
+ * so a gap grows by twice the most an S's middle falls short of its track (`trackGrowthPerLack`), up to `rankGapGrowth`.
+ */
+export function gapGrowth(links: readonly SchemaLink[], layout: SchemaLayout): Map<number, number> {
+  const growth = new Map<number, number>()
+  if (layout.mode !== 'columns') return growth
+  for (const run of trackedRuns(rankedLinks(portedLinks(links, layout), layout.mode))) {
+    const options = {lead: run.lead, radius: linkRadius}
+    const free = sTurn(run.start, run.end, run.axis, options)
+    const drawn = sTurn(run.start, run.end, run.axis, {...options, track: run.track})
+    if (!free || !drawn) continue
+    const lacking = Math.abs((free.band[0] + free.band[1]) / 2 + run.track - drawn.middle)
+    if (lacking <= trackSlack) continue
+    const edge = Math.round(Math.min(run.start.x, run.end.x))
+    growth.set(edge, Math.min(rankGapGrowth, Math.max(growth.get(edge) ?? 0, Math.ceil(trackGrowthPerLack * lacking))))
+  }
+  return growth
+}
+
+/** `layout` with each gap `growth` names (by its left edge, `gapGrowth`) wider: every card and waypoint right of it moves right. */
+export function widenGaps(layout: SchemaLayout, growth: ReadonlyMap<number, number>): SchemaLayout {
+  if (!growth.size) return layout
+  const shift = (x: number) => [...growth].reduce((sum, [edge, extra]) => (x > edge + pointEpsilon ? sum + extra : sum), 0)
+  const tables = new Map([...layout.tables].map(([id, box]) => [id, {...box, x: box.x + shift(box.x)}]))
+  const routes = new Map([...layout.routes].map(([key, points]) => [key, points.map(point => ({...point, x: point.x + shift(point.x)}))]))
+  return {...layout, tables, routes, width: Math.max(0, ...[...tables.values()].map(box => box.x + box.width))}
 }
 
 /** Extra width a self-link's loop takes to the right of its card, in columns. */
@@ -172,36 +223,56 @@ function drawnLinks(links: readonly SchemaLink[], layout: SchemaLayout) {
   })
 }
 
+/** One stage's links as drawn from its own layout, each end moved to its port: links meeting one row on one side spread over it. */
+function portedLinks(links: readonly SchemaLink[], layout: SchemaLayout) {
+  // Room about a row's anchor within the row (a header's within the header).
+  const room = (box: SchemaBox, table: string, column: string | undefined, y: number) =>
+    2 * (y - (column === undefined ? box.y : box.y + (layout.offsets.get(column) ?? 0)))
+  const drawn = drawnLinks(links, layout)
+  // Links meeting one row on one side spread over it, in the order they come from.
+  const ports = linkPortOffsets(
+    drawn.flatMap(({link, source, target, sides, fromY, toY, route}) => [
+      {
+        key: link.key,
+        end: 'from' as const,
+        group: `${link.dependent}\u0000${link.dependentColumn ?? ''}\u0000${sides[0]}`,
+        approach: route[0]?.y ?? toY,
+        room: room(source, link.dependent, link.dependentColumn, fromY),
+      },
+      {
+        key: link.key,
+        end: 'to' as const,
+        group: `${link.principal}\u0000${link.principalColumn ?? ''}\u0000${sides[1]}`,
+        approach: route.at(-1)?.y ?? fromY,
+        room: room(target, link.principal, link.principalColumn, toY),
+      },
+    ]),
+  )
+  return drawn.map(drawing => {
+    const offsets = ports.get(drawing.link.key) ?? {from: 0, to: 0}
+    return {
+      ...drawing,
+      offsets,
+      from: {x: drawing.start.x, y: drawing.start.y + offsets.from},
+      to: {x: sideX(drawing.target, drawing.sides[1]), y: drawing.toY + offsets.to},
+    }
+  })
+}
+
+/** The links a stage draws between ranks, as `linkTracks` takes them: in columns, every link but a self link's loop. */
+function rankedLinks(ported: ReturnType<typeof portedLinks>, mode: SchemaLayoutMode): RankedLink[] {
+  if (mode !== 'columns') return []
+  return ported
+    .filter(({self}) => !self)
+    .map(({link, sides, route, from, to}) => ({key: link.key, points: [from, ...route, to], axis: {x: sides[0] === 'left' ? -1 : 1, y: 0}}))
+}
+
 /** Every link's drawing in each stage (undefined where a stage doesn't draw it). */
 export function stageLinkShapes(models: readonly SchemaModel[], layouts: readonly SchemaLayout[], showLinks: boolean) {
   const shapes = new Map<string, (LinkShape | undefined)[]>()
   for (const [stage, layout] of layouts.entries()) {
-    const curved: {key: string; points: SchemaPoint[]; axis: SchemaPoint}[] = []
-    // Room about a row's anchor within the row (a header's within the header).
-    const room = (box: SchemaBox, table: string, column: string | undefined, y: number) =>
-      2 * (y - (column === undefined ? box.y : box.y + (layout.offsets.get(column) ?? 0)))
-    const drawn = drawnLinks(showLinks ? models[stage]!.links : [], layout)
-    // Links meeting one row on one side spread over it, in the order they come from.
-    const ports = linkPortOffsets(
-      drawn.flatMap(({link, source, target, sides, fromY, toY, route}) => [
-        {
-          key: link.key,
-          end: 'from' as const,
-          group: `${link.dependent}\u0000${link.dependentColumn ?? ''}\u0000${sides[0]}`,
-          approach: route[0]?.y ?? toY,
-          room: room(source, link.dependent, link.dependentColumn, fromY),
-        },
-        {
-          key: link.key,
-          end: 'to' as const,
-          group: `${link.principal}\u0000${link.principalColumn ?? ''}\u0000${sides[1]}`,
-          approach: route.at(-1)?.y ?? fromY,
-          room: room(target, link.principal, link.principalColumn, toY),
-        },
-      ]),
-    )
-    for (const {link, target, self, sides, toY, start, route} of drawn) {
-      const offsets = ports.get(link.key) ?? {from: 0, to: 0}
+    const ported = portedLinks(showLinks ? models[stage]!.links : [], layout)
+    for (const {link, sides, route, offsets, from, to} of ported) {
       const list = shapes.get(link.key) ?? Array.from({length: layouts.length}, () => undefined)
       list[stage] = {
         mode: layout.mode,
@@ -209,20 +280,13 @@ export function stageLinkShapes(models: readonly SchemaModel[], layouts: readonl
         route,
         tracks: [],
         ports: offsets,
-        start: {x: start.x, y: start.y + offsets.from},
-        end: {x: sideX(target, sides[1]), y: toY + offsets.to},
+        start: from,
+        end: to,
         signature: `${layout.mode}:${sides.join('/')}:${route.map(point => Math.round(point.x)).join(',')}`,
       }
       shapes.set(link.key, list)
-      if (layout.mode === 'columns' && !self) {
-        curved.push({
-          key: link.key,
-          points: [{x: start.x, y: start.y + offsets.from}, ...route, {x: sideX(target, sides[1]), y: toY + offsets.to}],
-          axis: {x: sides[0] === 'left' ? -1 : 1, y: 0},
-        })
-      }
     }
-    for (const [key, tracks] of linkTracks(curved)) shapes.get(key)![stage]!.tracks = tracks
+    for (const [key, tracks] of linkTracks(rankedLinks(ported, layout.mode))) shapes.get(key)![stage]!.tracks = tracks
   }
   return shapes
 }

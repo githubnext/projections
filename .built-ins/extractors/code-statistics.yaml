@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/code-statistics:
     library: [packages/extractors/code-counts]
     entry: [packages/extractors/code-statistics/src/lib.rs]

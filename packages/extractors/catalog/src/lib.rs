@@ -4,8 +4,10 @@ use anyhow::{Context as _, Result};
 use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
+pub use inputs::{Problems, check_inputs};
 pub use projections_extractor_sdk::{Program, Trust};
 
+mod inputs;
 mod phrases;
 pub use phrases::{FIELD_PHRASES, FieldPhrase, field_phrases};
 
@@ -21,6 +23,8 @@ type Collect = fn(&Context) -> Result<Value>;
 /// rules exception, say) is never read as naming the same item under another.
 /// Raise an extractor's entry in the same change as its IDs.
 const IDENTITY_VERSIONS: &[(&str, &str)] = &[
+    // Direct function-pointer parameters carry their position and type, missing from Roslyn documentation IDs.
+    ("dotnet-public-api", "2"),
     // 0.3.4 (#440): every non-local package is `cargo:<name>:<source>@<line>`.
     ("cargo-dependencies", "2"),
     // 0.4.1 (#863): a token Nest makes up on every boot is named by what doesn't change: a `mixin()` class by its
@@ -136,6 +140,7 @@ registry!(
     projections_extractor_django_schema => 180_000,
     projections_extractor_code_statistics => STATIC_TIMEOUT_MS,
     projections_extractor_prisma_schema => STATIC_TIMEOUT_MS,
+    projections_extractor_drizzle_schema => STATIC_TIMEOUT_MS,
     projections_extractor_jpa_schema => STATIC_TIMEOUT_MS,
     projections_extractor_rails_schema => STATIC_TIMEOUT_MS,
     projections_extractor_rails_routes => STATIC_TIMEOUT_MS,
@@ -143,6 +148,7 @@ registry!(
     projections_extractor_phoenix_routes => STATIC_TIMEOUT_MS,
     projections_extractor_laravel_schema => STATIC_TIMEOUT_MS,
     projections_extractor_laravel_routes => STATIC_TIMEOUT_MS,
+    projections_extractor_nestjs_routes => STATIC_TIMEOUT_MS,
     projections_extractor_go_orm_schema => STATIC_TIMEOUT_MS,
     projections_extractor_sql_schema => STATIC_TIMEOUT_MS,
     projections_extractor_openapi_spec => STATIC_TIMEOUT_MS,
@@ -150,6 +156,7 @@ registry!(
     projections_extractor_renderer_scenarios => STATIC_TIMEOUT_MS,
     projections_extractor_scip_file_references => 180_000,
     projections_extractor_command_output => 180_000,
+    projections_extractor_mcp_server => 180_000,
 );
 
 /// The data attributes that hold only versions, by built-in extractor: written into its template as
@@ -199,6 +206,7 @@ pub const NOUNS: &[(&str, (&str, &str))] = &[
     // The database renderer's schemas, which its pane called "No schema changes".
     ("django-migrations", ("schema", "schemas")),
     ("django-schema", ("schema", "schemas")),
+    ("drizzle-schema", ("schema", "schemas")),
     ("ecto-schema", ("schema", "schemas")),
     ("efcore-schema", ("schema", "schemas")),
     ("go-orm-schema", ("schema", "schemas")),
@@ -224,6 +232,8 @@ pub const NOUNS: &[(&str, (&str, &str))] = &[
     ("typescript-public-api", ("API", "APIs")),
     ("openapi-spec", ("API", "APIs")),
     ("graphql-schema", ("API", "APIs")),
+    ("mcp-server", ("MCP server", "MCP servers")),
+    ("nestjs-routes", ("route", "routes")),
     ("phoenix-routes", ("route", "routes")),
     ("rails-routes", ("route", "routes")),
 ];
@@ -243,7 +253,13 @@ pub const COMPARATORS: &[(&str, &str)] = &[
     ("graphql-schema", "api-compatibility"),
     ("rust-public-api", "api-compatibility"),
     ("typescript-public-api", "api-compatibility"),
+    // Its `mcp` rules: a removed tool or a newly required input breaks a client.
+    ("mcp-server", "api-compatibility"),
 ];
+
+/// The token estimator each extractor that estimates tokens writes into its template (`tokens.estimator`), so the
+/// definition explore proposes names the version its estimates are pinned to.
+pub const TOKEN_ESTIMATORS: &[(&str, &str)] = &[("mcp-server", projections_extractor_mcp::TOKEN_ESTIMATOR)];
 
 fn template(descriptor: &Descriptor) -> Value {
     let mut template = json!({"id":descriptor.id,"title":descriptor.title,"extractor":descriptor.id,"renderer":descriptor.renderer});
@@ -258,6 +274,9 @@ fn template(descriptor: &Descriptor) -> Value {
     }
     if let Some((_, comparator)) = COMPARATORS.iter().find(|(id, _)| *id == descriptor.id) {
         template["comparator"] = json!(comparator);
+    }
+    if let Some((_, estimator)) = TOKEN_ESTIMATORS.iter().find(|(id, _)| *id == descriptor.id) {
+        template["tokens"] = json!({"estimator": estimator});
     }
     template
 }
@@ -389,6 +408,8 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("efcore-schema", Packages::Of(&[Ecosystem::DotNet])),
     ("go-public-api", Packages::Of(&[Ecosystem::Go])),
     ("go-request-flows", Packages::Of(&[Ecosystem::Go])),
+    // A server in any language, which runs with its installed packages.
+    ("mcp-server", Packages::Any),
     ("effect-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nestjs-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nuget-dependencies", Packages::Of(&[Ecosystem::DotNet])),
@@ -455,6 +476,7 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
         "nuget-dependencies" => paths(&inputs["assetsPaths"]),
         "openrewrite-data-tables" => paths(&inputs["tables"]),
         "openapi-spec" => paths(&inputs["document"]),
+        "drizzle-schema" => inputs.get("out").and_then(paths),
         _ => None,
     }
 }
@@ -482,6 +504,7 @@ pub fn programs(definition: &Value) -> Vec<projections_extractor_sdk::Program> {
         Some(projections_extractor_nestjs_di::ID) => projections_extractor_nestjs_di::programs,
         Some(projections_extractor_spring_di::ID) => projections_extractor_spring_di::programs,
         Some(projections_extractor_command_output::ID) => projections_extractor_command_output::programs,
+        Some(projections_extractor_mcp_server::ID) => projections_extractor_mcp_server::programs,
         _ => return Vec::new(),
     };
     programs(inputs)
@@ -603,103 +626,4 @@ pub fn renderer(id: &str) -> Option<&'static str> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn descriptors_match_their_registered_ids_and_ids_are_unique() {
-        let mut seen = std::collections::BTreeSet::new();
-        for (id, extractor) in IDS.iter().zip(EXTRACTORS) {
-            assert_eq!((extractor.descriptor)().id, *id);
-            assert_eq!(extractor.id, *id);
-            assert!(seen.insert(*id), "{id} is registered twice");
-            // An extractor that only reads files is a function of them.
-            let descriptor = (extractor.descriptor)();
-            if descriptor.access == projections_extractor_sdk::Access::Files {
-                assert_eq!(descriptor.determinism, projections_extractor_sdk::Determinism::Pure, "{id}");
-            }
-        }
-        assert_eq!(IDS.len(), EXTRACTORS.len());
-    }
-
-    #[test]
-    fn every_built_in_that_may_run_a_tool_says_whose_packages_it_reads() {
-        for (id, extractor) in IDS.iter().zip(EXTRACTORS) {
-            let checkout = (extractor.descriptor)().access == projections_extractor_sdk::Access::Checkout;
-            assert!(
-                !checkout || PACKAGES.iter().any(|(listed, _)| listed == id),
-                "{id} is missing from PACKAGES"
-            );
-        }
-        for (id, _) in PACKAGES {
-            assert!(IDS.contains(id), "{id} is no built-in extractor");
-        }
-        assert_eq!(packages("dotnet-public-api"), Packages::Of(&[Ecosystem::DotNet]));
-        assert_eq!(packages("github-actions-jobs"), Packages::Of(&[]));
-        assert_eq!(packages("no-such-extractor"), Packages::Any);
-    }
-
-    #[test]
-    fn identity_versions_name_registered_extractors() {
-        for (id, version) in IDENTITY_VERSIONS {
-            assert!(IDS.contains(id), "{id} is no built-in extractor");
-            assert!(version.parse::<u32>().is_ok_and(|number| number > 1), "{id}: {version}");
-        }
-        assert_eq!(identity_version("cargo-dependencies"), "2");
-        assert_eq!(identity_version("nestjs-di"), "4");
-        assert_eq!(identity_version("spring-di"), "2");
-        assert_eq!(identity_version("dotnet-di"), "3");
-        assert_eq!(identity_version("aspire-app-model"), "2");
-        assert_eq!(identity_version("workspace-dependencies"), "1");
-    }
-
-    #[test]
-    fn extractors_that_only_read_files_keep_the_static_timeout_and_toolchains_get_minutes() {
-        for extractor in EXTRACTORS {
-            let descriptor = (extractor.descriptor)();
-            let id = extractor.id;
-            assert!(extractor.timeout_ms <= 3_600_000, "{id} exceeds the longest execution.timeoutMs");
-            if descriptor.access == projections_extractor_sdk::Access::Files && descriptor.trust == Trust::None {
-                assert_eq!(extractor.timeout_ms, STATIC_TIMEOUT_MS, "{id}");
-            } else if descriptor.trust != Trust::None {
-                // Minutes: three to five, or what a cold run on a small machine was seen to need.
-                assert!(
-                    (180_000..=300_000).contains(&extractor.timeout_ms)
-                        || [GO_PUBLIC_API_TIMEOUT_MS, NUGET_DEPENDENCIES_TIMEOUT_MS].contains(&extractor.timeout_ms),
-                    "{id}"
-                );
-            }
-            // A proposal relies on the default rather than writing a shorter timeout of its own.
-            if let Some(timeout) = descriptor
-                .template_execution
-                .as_ref()
-                .and_then(|execution| execution["timeoutMs"].as_u64())
-            {
-                assert!(timeout >= extractor.timeout_ms, "{id}'s template shortens its default");
-            }
-        }
-        assert_eq!(default_timeout_ms("dotnet-di"), Some(300_000));
-        assert_eq!(default_timeout_ms("github-actions-jobs"), Some(STATIC_TIMEOUT_MS));
-        assert_eq!(default_timeout_ms("no-such-extractor"), None);
-    }
-
-    #[test]
-    fn public_api_templates_name_the_api_compatibility_comparator() {
-        let catalog = catalog();
-        let comparator = |id: &str| {
-            catalog["extractors"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .find(|extractor| extractor["id"] == id)
-                .unwrap()["template"]["comparator"]
-                .clone()
-        };
-        for (id, _) in COMPARATORS {
-            assert_eq!(comparator(id), "api-compatibility", "{id}");
-        }
-        // Only the ecosystems the comparator has rules for.
-        assert!(comparator("swift-public-api").is_null());
-        assert!(comparator("workspace-dependencies").is_null());
-    }
-}
+mod tests;

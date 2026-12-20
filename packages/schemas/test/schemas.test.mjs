@@ -70,6 +70,7 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     'comparator-tests',
     'comparison',
     'comparison-document',
+    'conventions',
     'dag',
     'database',
     'definition',
@@ -80,6 +81,7 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     'graph',
     'metrics',
     'renderer',
+    'renderer-source',
     'rule-tests',
     'rules',
     'scenarios',
@@ -181,6 +183,9 @@ test('public schemas accept extractions, any-language extractors, component defi
     }),
     true,
   )
+  // A renderer by its package, whose own renderer.json says where its output is; never both a package and a bundle.
+  assert.equal(validate('definition', {...definition, renderer: {source: 'renderers/flags', sources: ['renderers/flags/src']}}), true)
+  assert.equal(validate('definition', {...definition, renderer: {source: 'renderers/flags', bundle: 'renderers/flags/dist'}}), false)
   assert.equal(validate('definition', {...definition, comparator: {}}), true)
   assert.equal(
     validate('definition', {
@@ -369,11 +374,55 @@ test('comparison schema bounds shapes structurally without replacing engine vali
   assert.equal(validate('comparison', {...comparison, order: {reverse: 'explicit'}}), false)
   assert.equal(validate('comparison', {...comparison, order: {reverse: 'explicit'}, reverseSteps: [{changes: ['a']}]}), true)
   assert.equal(validate('comparison', {...comparison, reverseSteps: [{changes: ['a']}]}), false)
+  assert.equal(validate('comparison', {...comparison, groups: []}), true)
+  assert.equal(validate('comparison', {...comparison, groups: [{id: 'a', changes: ['a', 'b'], summary: 'Same call'}]}), true)
+  for (const group of [{id: 'a', changes: ['a']}, {id: '', changes: ['a', 'b']}, {id: 'a', changes: ['a', 'a']}, {changes: ['a', 'b']}]) {
+    assert.equal(validate('comparison', {...comparison, groups: [group]}), false, JSON.stringify(group))
+  }
+  assert.equal(validate('comparison', {...comparison, groups: [{id: 'a', changes: ['a', 'b'], kind: 'add'}]}), false)
   assert.equal(validate('comparison', {...comparison, protocolVersion: 1}), false)
   assert.equal(
     validate('comparison-document', {format: 'projections.comparison', version: 0, before: document, after: document, comparison}),
     false,
   )
+})
+
+test('the conventions schema takes the shared sections, and rejects an unknown one, a second source or a tag with its @', () => {
+  const fields = {pii: {on: ['column'], tag: 'pii'}, retentionDays: {on: ['column'], value: 'int(field.tags.retention)'}}
+  assert.equal(validate('conventions', {fields, naming: {tables: {prefix: 'shop_'}, columns: {case: 'snake'}}}), true)
+  assert.equal(validate('conventions', {naming: {tables: {name: "logical + '_x'"}}}), true)
+  assert.equal(validate('conventions', {naming: {views: {prefix: 'v_'}}}), false)
+  assert.equal(validate('conventions', {fiedls: {}}), false)
+  // Lengths are in characters, as the built-ins count them.
+  const hook = length => ({fields: {x: {on: ['column'], value: `'${'é'.repeat(length - 2)}'`}}})
+  assert.equal(validate('conventions', hook(4096)), true)
+  assert.equal(validate('conventions', hook(4097)), false)
+  assert.equal(validate('conventions', {naming: {tables: {prefix: 'é'.repeat(128)}}}), true)
+  assert.equal(validate('conventions', {naming: {tables: {prefix: 'é'.repeat(129)}}}), false)
+  assert.equal(validate('conventions', {naming: {tables: {prefix: 'a_', name: 'name'}}}), false)
+  assert.equal(validate('conventions', {naming: {tables: {case: 'kebab'}}}), false)
+  assert.equal(validate('conventions', {naming: {tables: {}}}), false)
+  assert.equal(validate('conventions', {fields: {pii: {on: ['column'], tag: '@pii'}}}), false)
+  assert.equal(validate('conventions', {fields: {pii: {on: ['column'], tag: 'pii', value: 'true'}}}), false)
+  assert.equal(validate('conventions', {fields: {pii: {on: [], tag: 'pii'}}}), false)
+  assert.equal(validate('conventions', {fields: {'1st': {on: ['column'], tag: 'pii'}}}), false)
+})
+
+test("a definition's conventions are checked against its built-in's own sections", () => {
+  const prisma = conventions => ({id: 'database', extractor: 'prisma-schema', renderer: 'database', inputs: {conventions}})
+  assert.equal(validate('definition', prisma({fields: {pii: {on: ['column', 'enum'], tag: 'pii'}}})), true)
+  assert.equal(validate('definition', prisma({fields: {pii: {on: ['index'], tag: 'pii'}}})), false)
+  assert.equal(validate('definition', prisma({naming: {tables: {prefix: 'shop_'}}})), false)
+  // So are an upstream entry's.
+  const upstream = conventions => ({
+    id: 'database',
+    renderer: 'database',
+    extractor: {command: ['node', 'x.mjs'], upstream: {schema: {extractor: 'prisma-schema', inputs: {conventions}}}},
+  })
+  assert.equal(validate('definition', upstream({fields: {pii: {on: ['column'], tag: 'pii'}}})), true)
+  assert.equal(validate('definition', upstream({naming: {tables: {prefix: 'shop_'}}})), false)
+  // Another extractor's inputs are its own.
+  assert.equal(validate('definition', {...prisma({}), extractor: 'repository-map', inputs: {conventions: {anything: 1}}}), true)
 })
 
 test("a definition's kinds present their fields: a phrase of 1 to 64 characters for each of at most 16 fields", () => {
@@ -691,6 +740,7 @@ test('the renderer manifest schema follows parseRendererManifest: names, handles
   assert.equal(validate('renderer', valid), true)
   assert.equal(validate('renderer', {...valid, title: '🧭'.repeat(200)}), true)
   assert.equal(validate('renderer', {format: 'projections.renderer', version: 0, name: 'x', title: 'X', handles: []}), true)
+  assert.equal(validate('renderer', {...valid, nests: ['graph', 'dag']}), true)
   for (const invalid of [
     {...valid, extra: true},
     {...valid, name: 'Basic'},
@@ -704,8 +754,36 @@ test('the renderer manifest schema follows parseRendererManifest: names, handles
     {...valid, accepts: [{schema: 'graph/v9'}]},
     {...valid, accepts: [{schema: 'graph/v0', vocabulary: 'unknown/v0'}]},
     {...valid, accepts: [{schema: 'graph/v0'}, {schema: 'graph/v0'}]},
+    {...valid, nests: []},
+    {...valid, nests: ['graph', 'graph']},
+    {...valid, nests: ['a/b']},
   ]) {
     assert.equal(validate('renderer', invalid), false, JSON.stringify(invalid))
+  }
+})
+
+test('a renderer source is the manifest plus where its output is, and the manifest never takes those fields', () => {
+  const manifest = {format: 'projections.renderer', version: 0, name: 'outline', title: 'Outline', handles: []}
+  const built = {...manifest, build: {command: ['npm', 'run', 'build:renderer'], output: 'dist'}}
+  assert.equal(validate('renderer-source', built), true)
+  assert.equal(validate('renderer-source', {...manifest, output: 'index.html'}), true)
+  assert.equal(validate('renderer-source', {...manifest, nests: ['graph'], output: 'dist'}), true)
+  assert.equal(validate('renderer', built), false, 'a built manifest has no output or build')
+  for (const invalid of [
+    manifest,
+    {...built, output: 'dist'},
+    {...manifest, output: '../dist'},
+    {...manifest, output: '/dist'},
+    {...manifest, output: 'a\\b'},
+    {...manifest, build: {command: [], output: 'dist'}},
+    {...manifest, build: {command: [''], output: 'dist'}},
+    {...manifest, build: {command: 'npm run build', output: 'dist'}},
+    {...manifest, build: {command: ['npm']}},
+    {...manifest, build: {command: ['npm'], output: 'dist', shell: true}},
+    {...manifest, output: 'dist', runtime: 'sdk'},
+    {...manifest, output: 'dist', entry: 'src/main.ts'},
+  ]) {
+    assert.equal(validate('renderer-source', invalid), false, JSON.stringify(invalid))
   }
 })
 

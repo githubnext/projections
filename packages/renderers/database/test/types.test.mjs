@@ -93,3 +93,49 @@ test('real Prisma and Django retypes read as type changes', async () => {
     assert.ok(shown.includes(to), `${id} shows ${to}`)
   }
 })
+
+test("a column's type declares it is code, whatever its words: in its row and in its type and nullability changes", async () => {
+  // `timestamp with time zone?` reads as a question in words; the type the schema declares is code all the same.
+  const engine = createNativeEngine()
+  const before = fixture('sql-circulation-before'),
+    after = fixture('sql-circulation-after')
+  const model = comparisonModel(before, after, await engine.compare(before, after))
+  const html = renderToStaticMarkup(
+    createElement(DatabaseRenderer, {
+      init: {},
+      model,
+      direction: 1,
+      onOpen: noop,
+      reportSteps: noop,
+      declareControls: noop,
+      onAction: () => noop,
+      viewport: undefined,
+      schedule: [],
+      progress: 1,
+      highlighting: 1,
+      emphasis: item => (item.status === 'unchanged' ? 0 : 1),
+      comparing: true,
+      diff: true,
+      selectedId: null,
+      hoveredId: null,
+      onSelect: noop,
+      controls: {},
+      options: {},
+      reducedMotion: true,
+      locale: 'en',
+      rendererName: 'database',
+    }),
+  )
+  // Each value whose lines are declared code, its lines (where the layout wrapped it) read together.
+  const line = '<span class="database-line"[^>]*data-projections-font="code"[^>]*>[^<]*</span>'
+  const declared = new Set([...html.matchAll(new RegExp(`(?:${line})+`, 'gu'))].map(match => plain(match[0])))
+  // Rows: a multi-word type, nullable or not.
+  for (const type of ['timestamp with time zone?', 'timestamp with time zone', 'double precision?', 'character varying(255)']) {
+    assert.ok(declared.has(type), type)
+  }
+  // Change lines: the old type (`Type changed`) and the old nullable type (`Made required`).
+  assert.ok(html.includes('Type changed') && declared.has('character varying(200)'))
+  assert.ok(html.includes('Made required') && declared.has('integer?'))
+  // Names are not declared: the probe still reads them.
+  assert.ok(!declared.has('published_at'))
+})

@@ -29,7 +29,7 @@ as a projection definition—see the
 | Field | Meaning |
 |---|---|
 | `prepare[].id` | Names the step in logs, records, and failures |
-| `prepare[].run` | Command argv, executed directly without a shell |
+| `prepare[].run` | Command argv, executed directly without a shell. A relative program with a directory in it (`.venv/bin/python`) is found from the step's `directory` |
 | `prepare[].key` | Globs (`*` within a segment, `**` across segments) matching the files whose contents decide whether the step needs to re-run, typically lockfiles |
 | `prepare[].directory` | Working directory relative to the checkout (defaults to `.`) |
 | `prepare[].environment` | Extra environment variables to pass through. Every step also receives `PATH`, home, cache, temp-directory, and proxy variables so package managers can reach their global stores |
@@ -109,6 +109,36 @@ failure of it names them. A lockfile may pin what an extractor reads unless:
 - it is outside the extraction's `execution.scope`, neither at, above nor inside
   one of its paths.
 
+The copy or workspace a borrowing extraction runs in gets a `node_modules` of
+its own in each directory that holds its files, and above, where your working
+tree has one, whose entries (`@scope` packages one level deeper) link to your
+installed packages. A Node extractor's imports, and those of the project's
+modules it loads from `request.repository.root`, resolve them as they would in
+place, whatever runs it (`node`, `npx tsx`). A package that is the repository's
+own source, such as an npm workspace package linked to `packages/model`, links
+to that path in the copy instead, so it loads the examined revision's source;
+when the copy doesn't hold it, it loads your working tree's, and the run's
+limitations say so. So do they when an installed package may import a workspace
+package (unless the npm lockfile shows none does), since Node resolves that
+import from your working tree, where the installed package is, and for
+executables run through `node_modules/.bin`, which are your working tree's. A
+copy of the definition's own files from another revision, and a copy for
+`extractor.access: "files"`, get the same links.
+
+What such a run loads from your packages is nothing its cache key holds, so a
+run that borrows them is never read from or written to the extraction cache,
+whatever its `execution.determinism`, and its limitations say "Not cached". The
+linked packages are your working tree's own, not copies, so an extractor must
+not install or write there. Nothing is lent where the copy has a `node_modules`
+already (one a commit's own install put there), nor from a `node_modules`
+outside the repository, and a workspace keeps none after the run: no prepare
+step, install or checkout runs while one is there. Cleanup removes only the
+`node_modules` directories lending made, reached through real directories, never
+following a link; when one can't be removed, or isn't the one it made, the next
+run refuses that workspace until `projections workspace clean` removes it. Where
+links can't be made (Windows without Developer Mode or the privilege to create
+them), the run says so in its limitations.
+
 Extractors that read the project's Node packages install a commit's own instead,
 when you pass `--trust` (see
 [Node packages a commit installs itself](#node-packages-a-commit-installs-itself)).
@@ -163,6 +193,19 @@ Only one run holds a slot's lock at a time, so no other run uses Git in that
 workspace. If Git stops mid-switch because of a timeout or cancellation,
 Projections clears any `index.lock` left behind. If a later run still finds a
 stale lock, it deletes it and adds a note to the comparison's limitations.
+
+A run's extractor can outlive it: on Unix, killing `projections` with `SIGKILL`
+releases its slot's lock but not the extractor's process group. So a run records
+the extractor's group in its slot while it runs, with when its leader started
+and in which boot, and the next run to take the slot, or
+`projections workspace clean`, stops it if it's still running before it changes
+the slot. Prepare steps and Git aren't recorded. If Projections can't confirm a
+recorded group is the one that run started (its leader has exited, for example),
+or the run was killed while starting its extractor, it stops nothing: the run
+fails, saying which record to remove once you've checked nothing that run
+started is still running, and `workspace clean` keeps the slot and says why.
+Records from before the machine restarted are dropped. On Windows, the extractor
+ends with `projections` itself.
 
 ### Which projections run prepare steps
 
@@ -228,14 +271,25 @@ steps a revision doesn't declare); a custom extractor that declares
 Each install is a prepare step (`node-install`, or `node-install-<directory>`
 for a nested lockfile) recorded in the workspace like a declared one, so it runs
 again only when its lockfile changes, appears in
-`provenance.execution.prepared`, and is named in a limitation. Installs use the
-package manager's own cache in your home directory, and also receive the
-registry, cache and certificate settings `NPM_CONFIG_REGISTRY`,
-`NPM_CONFIG_USERCONFIG`, `NPM_CONFIG_CACHE` (and their lowercase forms),
-`YARN_REGISTRY`, `YARN_NPM_REGISTRY_SERVER`, `YARN_CACHE_FOLDER`, `PNPM_HOME`,
-`BUN_INSTALL`, `BUN_INSTALL_CACHE_DIR`, `COREPACK_HOME` and
-`NODE_EXTRA_CA_CERTS`, so repeated installs are cheap. They time out after
-fifteen minutes. The package manager must be on `PATH`.
+`provenance.execution.prepared`, and is named in a limitation. A persistent
+workspace also records the lockfile its latest install used, until any other
+prepare step runs there. When a later run there borrows your installation
+instead, it keeps the `node_modules` in an install's own directory only if that
+lockfile is the same in the commit and your working tree (and says so in a
+limitation). It removes any other `node_modules` where the extractor's imports
+would resolve (another commit's, a workspace package's, one no install explains)
+before lending yours, without following links, so the extractor loads the
+packages its provenance names. From a `node_modules` the commit tracks files in,
+it removes only what earlier runs left beside them, and lends nothing into it.
+Everything prepared in that workspace is then due again: the next commit that
+needs its own packages installs them. Installs use the package manager's own
+cache in your home directory, and also receive the registry, cache and
+certificate settings `NPM_CONFIG_REGISTRY`, `NPM_CONFIG_USERCONFIG`,
+`NPM_CONFIG_CACHE` (and their lowercase forms), `YARN_REGISTRY`,
+`YARN_NPM_REGISTRY_SERVER`, `YARN_CACHE_FOLDER`, `PNPM_HOME`, `BUN_INSTALL`,
+`BUN_INSTALL_CACHE_DIR`, `COREPACK_HOME` and `NODE_EXTRA_CA_CERTS`, so repeated
+installs are cheap. They time out after fifteen minutes. The package manager
+must be on `PATH`.
 
 If an install fails (the package manager is missing, the registry is
 unreachable, the lockfile is out of date), the extraction still runs: it borrows

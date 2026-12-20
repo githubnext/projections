@@ -18,11 +18,18 @@ impl Runner {
         request: Value,
         root: &Path,
         program: &Path,
+        running: Option<&Path>,
     ) -> Result<(Value, Vec<projections_extractor_sdk::Diagnostic>)> {
-        match self.run_attempt(definition, argv, request.clone(), root, program, BTreeMap::new()) {
+        match self.run_attempt(
+            definition,
+            argv,
+            request.clone(),
+            super::extract::Site { root, program, running },
+            BTreeMap::new(),
+        ) {
             Err(error) if asks_to_read_apart(&error) => {
                 let apart = BTreeMap::from([(projections_extractor_sdk::apart::READ_APART.to_owned(), "1".to_owned())]);
-                self.run_attempt(definition, argv, request, root, program, apart)
+                self.run_attempt(definition, argv, request, super::extract::Site { root, program, running }, apart)
                     .map_err(|error| apart_advice(definition, error))
             }
             result => result,
@@ -67,12 +74,12 @@ mod tests {
     fn a_failure_report_asking_to_read_apart_is_recognised() {
         let failure = |stdout: serde_json::Value| {
             anyhow::Error::from(super::super::ProcessFailure {
-                program: "projections".into(),
                 message: "projections exited with 1".into(),
                 stdout: stdout.to_string().into_bytes(),
                 stderr: Vec::new(),
                 timed_out: false,
                 overflow: None,
+                runner_git: false,
             })
             .context("Extractor typescript-public-api failed")
         };
@@ -92,13 +99,13 @@ mod tests {
     fn an_extractor_read_apart_that_times_out_says_which_part_it_was_reading() {
         let definition = json!({"id": "api", "extractor": "typescript-public-api", "execution": {"timeoutMs": 240_000}});
         let failure = super::super::ProcessFailure {
-            program: "projections".into(),
             message: "projections timed out after 240000 ms".into(),
             stdout: Vec::new(),
             stderr: b"Reading apart: packages/a/tsconfig.json (1 of 3)\nwarning: slow\nReading apart: packages/b/tsconfig.json (2 of 3)\n"
                 .to_vec(),
             timed_out: true,
             overflow: None,
+            runner_git: false,
         };
         let error = super::apart_advice(&definition, failure.into());
         // As an extraction's diagnostic: the runner's timeout, the fresh budget and the part, never a progress line.
@@ -119,18 +126,21 @@ mod tests {
         );
         // A failure that isn't a timeout is told by its error line, never by a part it announced.
         let failed = super::super::ProcessFailure {
-            program: "projections".into(),
             message: "projections exited with 1".into(),
             stdout: Vec::new(),
             stderr: b"Reading apart: packages/a/tsconfig.json (1 of 3)\nError: Cannot find module 'typescript'\n".to_vec(),
             timed_out: false,
             overflow: None,
+            runner_git: false,
         };
-        let reason = super::super::diagnostics::diagnostic(&failed.into())["message"]
+        let failed = anyhow::Error::from(failed);
+        assert_eq!(super::super::diagnostics::detail(&failed), "Error: Cannot find module 'typescript'");
+        // Shared, it says how the extractor exited, not what it wrote.
+        let reason = super::super::diagnostics::diagnostic(&failed)["message"]
             .as_str()
             .unwrap()
             .to_owned();
-        assert_eq!(reason, "Error: Cannot find module 'typescript'");
+        assert!(reason.starts_with("projections exited with 1. It didn't report why"), "{reason}");
         // Any other failure is as it was.
         let other = format!("{:#}", super::apart_advice(&definition, anyhow::anyhow!("TS2353")));
         assert_eq!(other, "TS2353");

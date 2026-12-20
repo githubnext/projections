@@ -1,6 +1,6 @@
 // An ordered diff of two lists of prose items (`listDiff`): each item kept, removed or added in list order, and a
 // removed item paired with the added one that rewords it.
-import {wordDiff} from '@githubnext/projections-renderer-sdk/presentation'
+import {alignedItems, alignSequences, wordDiff, type AlignOptions} from '@githubnext/projections-renderer-sdk/presentation'
 import {listDiffMaxItems, listPairComparisons, listPairedShare} from '../constants.js'
 
 /** One item of `listDiff`, in list order. */
@@ -39,53 +39,19 @@ export function itemLikeness(before: string, after: string): number {
   return kept / shorter
 }
 
+/** Aligning lists of at most `listDiffMaxItems`: no limit on the search, which that cap bounds already. */
+const wholeSearch: AlignOptions = {budget: Infinity, maxDistance: Infinity}
+/** Aligning longer lists: only where they start and end alike, everything between removed then added. */
+const endsOnly: AlignOptions = {trim: true, maxDistance: 0}
+
 /**
- * The two lists aligned item by item, in order: a longest common subsequence of equal items kept, each other item
- * removed (Before's) or added (After's), a stretch's removed items before its added ones. Lists longer than `limit`
- * (`listDiffMaxItems` by default) are aligned only where they start and end alike.
+ * The two lists aligned item by item, in order (the SDK's `alignSequences`): a longest common subsequence of equal
+ * items kept, each other item removed (Before's) or added (After's), a stretch's removed items before its added ones.
+ * Lists longer than `limit` (`listDiffMaxItems` by default) are aligned only where they start and end alike.
  */
 export function alignItems(before: readonly string[], after: readonly string[], limit = listDiffMaxItems): Step[] {
-  if (before.length > limit || after.length > limit) return alignEnds(before, after)
-  const width = after.length + 1
-  const lengths = new Uint32Array((before.length + 1) * width)
-  // How many items the lists from `i` and `j` on keep in common.
-  const common = (i: number, j: number) => lengths[i * width + j] ?? 0
-  for (let i = before.length - 1; i >= 0; i--) {
-    for (let j = after.length - 1; j >= 0; j--) {
-      lengths[i * width + j] = before[i] === after[j] ? common(i + 1, j + 1) + 1 : Math.max(common(i + 1, j), common(i, j + 1))
-    }
-  }
-  const steps: Step[] = []
-  let i = 0
-  let j = 0
-  for (let was = before[i], now = after[j]; was !== undefined || now !== undefined; was = before[i], now = after[j]) {
-    if (was !== undefined && was === now) {
-      steps.push({op: 'same', text: was})
-      i++
-      j++
-    } else if (was !== undefined && (now === undefined || common(i + 1, j) >= common(i, j + 1))) {
-      steps.push({op: 'removed', text: was})
-      i++
-    } else if (now !== undefined) {
-      steps.push({op: 'added', text: now})
-      j++
-    }
-  }
-  return steps
-}
-
-/** The lists kept where they start and end alike, everything between removed then added: for lists too long to align. */
-function alignEnds(before: readonly string[], after: readonly string[]): Step[] {
-  let start = 0
-  while (start < before.length && start < after.length && before[start] === after[start]) start++
-  let end = 0
-  while (end < before.length - start && end < after.length - start && before.at(-1 - end) === after.at(-1 - end)) end++
-  return [
-    ...before.slice(0, start).map(text => ({op: 'same' as const, text})),
-    ...before.slice(start, before.length - end).map(text => ({op: 'removed' as const, text})),
-    ...after.slice(start, after.length - end).map(text => ({op: 'added' as const, text})),
-    ...before.slice(before.length - end).map(text => ({op: 'same' as const, text})),
-  ]
+  const options = before.length > limit || after.length > limit ? endsOnly : wholeSearch
+  return alignedItems(before, after, alignSequences(before, after, String, options).steps).map(({op, item}) => ({op, text: item}))
 }
 
 /** How many word-diff comparisons `pairRewords` may still make, across every stretch of one `listDiff`. */

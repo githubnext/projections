@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's conventions composed on top of the
-//! built-in's default composition, through the public library alone, without changing the built-in. Its passes are the
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's conventions composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its stages are the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_command_results::{PASS_RUN, Pass, Passes, defaults, extract};
+use projections_extractor_command_results::{Pipeline, STAGE_RUN, Stage, defaults, extract};
 use projections_extractor_sdk::{Output, testing};
 use serde_json::{Map, Value, json};
 
@@ -17,8 +17,8 @@ fn printed(argv: &[String]) -> &'static str {
 
 /// The team's CLI stamps each build it prints the version of, which changes on every build and isn't the change a
 /// reviewer looks for.
-fn without_build_stamp() -> Pass {
-    Pass::new("without-build-stamp", |results| {
+fn without_build_stamp() -> Stage {
+    Stage::new("without-build-stamp", |results| {
         for captured in &mut results.captured {
             let kept: Vec<&str> = captured
                 .text
@@ -32,8 +32,8 @@ fn without_build_stamp() -> Pass {
 }
 
 /// Each output shows how many lines it has.
-fn line_count() -> Pass {
-    Pass::new("line-count", |results| {
+fn line_count() -> Stage {
+    Stage::new("line-count", |results| {
         for captured in &mut results.captured {
             captured.data.insert("lines".into(), json!(captured.text.lines().count()));
         }
@@ -42,17 +42,17 @@ fn line_count() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults().after(PASS_RUN, [without_build_stamp(), line_count()])
+fn compose() -> Pipeline {
+    defaults().after(STAGE_RUN, [without_build_stamp(), line_count()])
 }
 
-/// The extraction `passes` make of the team's commands, run by a stand-in for its CLI.
-fn collect(passes: Passes) -> anyhow::Result<Value> {
-    collect_with(passes, true)
+/// The extraction `pipeline` make of the team's commands, run by a stand-in for its CLI.
+fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
+    collect_with(pipeline, true)
 }
 
-/// The extraction `passes` make of the team's commands, by a stand-in for its CLI, or with the CLI missing.
-fn collect_with(passes: Passes, installed: bool) -> anyhow::Result<Value> {
+/// The extraction `pipeline` make of the team's commands, by a stand-in for its CLI, or with the CLI missing.
+fn collect_with(pipeline: Pipeline, installed: bool) -> anyhow::Result<Value> {
     let root = tempfile::tempdir().unwrap();
     let commands = json!([
         {"id": "version", "label": "shop --version", "command": ["shop", "--version"]},
@@ -67,7 +67,7 @@ fn collect_with(passes: Passes, installed: bool) -> anyhow::Result<Value> {
             stderr: String::new(),
         })
     });
-    testing::extract(&cx, |cx| extract(cx, passes))
+    testing::extract(&cx, |cx| extract(cx, pipeline))
 }
 
 fn by_id(extraction: &Value) -> Map<String, Value> {
@@ -111,34 +111,35 @@ fn a_teams_conventions_compose_on_the_built_in() {
 }
 
 #[test]
-fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
-    // Before any pass runs: with the CLI missing, running the commands would fail first.
+fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
+    // Before any stage runs: with the CLI missing, running the commands would fail first.
     for installed in [true, false] {
         let error = collect_with(defaults().after("stamps", [line_count()]), installed)
             .unwrap_err()
             .to_string();
         assert!(
-            error.contains("a pass after `stamps`") && error.contains("commands, run, entities"),
+            error.contains("a stage after `stamps`")
+                && error.contains("command-output/commands, command-output/run, command-output/entities"),
             "{error}"
         );
     }
-    // Without a missing pass, the missing CLI is the failure.
+    // Without a missing stage, the missing CLI is the failure.
     let error = collect_with(defaults(), false).unwrap_err().to_string();
-    assert!(!error.contains("a pass after"), "{error}");
+    assert!(!error.contains("a stage after"), "{error}");
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
     let error = format!("{:#}", collect_with(composition(), false).unwrap_err());
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

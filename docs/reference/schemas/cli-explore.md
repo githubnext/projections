@@ -27,6 +27,7 @@ No other properties are allowed.
 | `blocking` | boolean |  | Whether the definition can't extract as proposed until it is met; `projections adopt` refuses such a candidate. |
 | `fails` | boolean |  | Whether every extraction of the working tree as proposed fails until it is met, though the definition can still be adopted to configure. Older revisions may still extract, so a sweep and `projections adopt` still try it. |
 | `prepare` | [`step`](environment.md#step) |  |  |
+| `steps` | array of [`step`](environment.md#step) |  | The prepare steps that meet it, in order, to add to the environment file's `prepare`; `prepare` holds the step when one is enough. |
 
 No other properties are allowed.
 

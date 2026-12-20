@@ -1,0 +1,1092 @@
+{
+  "protocolVersion": 0,
+  "schema": "database/v0",
+  "entities": [
+    {
+      "id": "column:table%3A%2Fcustomers/created_at",
+      "kind": "column",
+      "label": "created_at",
+      "data": {
+        "table": "table:/customers",
+        "type": "timestamptz",
+        "nativeType": null,
+        "databaseType": null,
+        "nullable": false,
+        "list": false,
+        "hasDefault": true,
+        "default": {
+          "name": "now",
+          "args": []
+        },
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "column:table%3A%2Fcustomers/deleted_at",
+      "kind": "column",
+      "label": "deleted_at",
+      "data": {
+        "table": "table:/customers",
+        "type": "timestamptz",
+        "nativeType": null,
+        "databaseType": null,
+        "nullable": true,
+        "list": false,
+        "hasDefault": false,
+        "default": null,
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "column:table%3A%2Fcustomers/email",
+      "kind": "column",
+      "label": "email",
+      "data": {
+        "table": "table:/customers",
+        "type": "text",
+        "nativeType": null,
+        "databaseType": null,
+        "nullable": false,
+        "list": false,
+        "hasDefault": false,
+        "default": null,
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "column:table%3A%2Fcustomers/id",
+      "kind": "column",
+      "label": "id",
+      "data": {
+        "table": "table:/customers",
+        "type": "uuid",
+        "nativeType": null,
+        "databaseType": null,
+        "nullable": false,
+        "list": false,
+        "hasDefault": true,
+        "default": {
+          "name": "uuidv4",
+          "args": []
+        },
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "column:table%3A%2Fcustomers/name",
+      "kind": "column",
+      "label": "name",
+      "data": {
+        "table": "table:/customers",
+        "type": "text",
+        "nativeType": null,
+        "databaseType": null,
+        "nullable": true,
+        "list": false,
+        "hasDefault": false,
+        "default": null,
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "column:table%3A%2Forder_lines/order_id",
+      "kind": "column",
+      "label": "order_id",
+      "data": {
+        "table": "table:/order_lines",
+        "type": "uuid",
+        "nativeType": null,
+        "databaseType": null,
+        "nullable": false,
+        "list": false,
+        "hasDefault": false,
+        "default": null,
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "column:table%3A%2Forder_lines/quantity",
+      "kind": "column",
+      "label": "quantity",
+      "data": {
+        "table": "table:/order_lines",
+        "type": "int4",
+        "nativeType": null,
+        "databaseType": null,
+        "nullable": false,
+        "list": false,
+        "hasDefault": true,
+        "default": 1,
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "column:table%3A%2Forder_lines/sku",
+      "kind": "column",
+      "label": "sku",
+      "data": {
+        "table": "table:/order_lines",
+        "type": "text",
+        "nativeType": null,
+        "databaseType": null,
+        "nullable": false,
+        "list": false,
+        "hasDefault": false,
+        "default": null,
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "column:table%3A%2Forders/customer_id",
+      "kind": "column",
+      "label": "customer_id",
+      "data": {
+        "table": "table:/orders",
+        "type": "uuid",
+        "nativeType": null,
+        "databaseType": null,
+        "nullable": false,
+        "list": false,
+        "hasDefault": false,
+        "default": null,
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "column:table%3A%2Forders/id",
+      "kind": "column",
+      "label": "id",
+      "data": {
+        "table": "table:/orders",
+        "type": "uuid",
+        "nativeType": null,
+        "databaseType": null,
+        "nullable": false,
+        "list": false,
+        "hasDefault": true,
+        "default": {
+          "name": "uuidv4",
+          "args": []
+        },
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "column:table%3A%2Forders/placed_at",
+      "kind": "column",
+      "label": "placed_at",
+      "data": {
+        "table": "table:/orders",
+        "type": "timestamptz",
+        "nativeType": null,
+        "databaseType": null,
+        "nullable": false,
+        "list": false,
+        "hasDefault": true,
+        "default": {
+          "name": "now",
+          "args": []
+        },
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "column:table%3A%2Forders/status",
+      "kind": "column",
+      "label": "status",
+      "data": {
+        "table": "table:/orders",
+        "type": "enum:OrderStatus",
+        "nativeType": null,
+        "databaseType": null,
+        "nullable": false,
+        "list": false,
+        "hasDefault": true,
+        "default": "pending",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "column:table%3A%2Forders/total",
+      "kind": "column",
+      "label": "total",
+      "data": {
+        "table": "table:/orders",
+        "type": "numeric",
+        "nativeType": null,
+        "databaseType": "numeric(10,2)",
+        "nullable": false,
+        "list": false,
+        "hasDefault": false,
+        "default": null,
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "constraint:table%3A%2Fcustomers/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)",
+      "data": {
+        "table": "table:/customers",
+        "type": "primary-key",
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "databaseName": null
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "constraint:table%3A%2Fcustomers/unique/%5B%22email%22%5D",
+      "kind": "constraint",
+      "label": "unique (email)",
+      "data": {
+        "table": "table:/customers",
+        "type": "unique",
+        "fields": [
+          {
+            "name": "email"
+          }
+        ],
+        "databaseName": "customers_email_key"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "constraint:table%3A%2Forder_lines/foreign-key/%5B%22order_id%22%5D/table%3A%2Forders",
+      "kind": "constraint",
+      "label": "foreign-key (order_id)",
+      "data": {
+        "table": "table:/order_lines",
+        "type": "foreign-key",
+        "columns": [
+          "order_id"
+        ],
+        "target": "table:/orders",
+        "references": [
+          "id"
+        ],
+        "onDelete": "Cascade",
+        "onUpdate": "NoAction"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "constraint:table%3A%2Forder_lines/index/%5B%22order_id%22%5D",
+      "kind": "constraint",
+      "label": "index (order_id)",
+      "data": {
+        "table": "table:/order_lines",
+        "type": "index",
+        "indexType": "normal",
+        "fields": [
+          {
+            "name": "order_id"
+          }
+        ],
+        "databaseName": "order_lines_order_id_idx_39ad19ad"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "constraint:table%3A%2Forder_lines/primary-key/%5B%22order_id%22%2C%22sku%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (order_id, sku)",
+      "data": {
+        "table": "table:/order_lines",
+        "type": "primary-key",
+        "fields": [
+          {
+            "name": "order_id"
+          },
+          {
+            "name": "sku"
+          }
+        ],
+        "databaseName": "order_lines_pkey"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "constraint:table%3A%2Forders/foreign-key/%5B%22customer_id%22%5D/table%3A%2Fcustomers",
+      "kind": "constraint",
+      "label": "foreign-key (customer_id)",
+      "data": {
+        "table": "table:/orders",
+        "type": "foreign-key",
+        "columns": [
+          "customer_id"
+        ],
+        "target": "table:/customers",
+        "references": [
+          "id"
+        ],
+        "onDelete": "Cascade",
+        "onUpdate": "NoAction"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "constraint:table%3A%2Forders/index/%5B%22customer_id%22%5D",
+      "kind": "constraint",
+      "label": "index (customer_id)",
+      "data": {
+        "table": "table:/orders",
+        "type": "index",
+        "indexType": "normal",
+        "fields": [
+          {
+            "name": "customer_id"
+          }
+        ],
+        "databaseName": "orders_customer_id_idx_e16dfa6b"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "constraint:table%3A%2Forders/index/%5B%22placed_at%22%5D",
+      "kind": "constraint",
+      "label": "index (placed_at)",
+      "data": {
+        "table": "table:/orders",
+        "type": "index",
+        "indexType": "normal",
+        "fields": [
+          {
+            "name": "placed_at"
+          }
+        ],
+        "databaseName": "orders_placed_at_idx"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "constraint:table%3A%2Forders/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)",
+      "data": {
+        "table": "table:/orders",
+        "type": "primary-key",
+        "fields": [
+          {
+            "name": "id"
+          }
+        ],
+        "databaseName": null
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "enum:OrderStatus",
+      "kind": "enum",
+      "label": "OrderStatus",
+      "data": {
+        "values": [
+          "pending",
+          "paid",
+          "shipped"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "table:/customers",
+      "kind": "table",
+      "label": "customers",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "table:/order_lines",
+      "kind": "table",
+      "label": "order_lines",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "table:/orders",
+      "kind": "table",
+      "label": "orders",
+      "data": {
+        "namespace": null,
+        "provider": "postgresql"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "constrains:constraint%3Atable%253A%252Fcustomers%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fcustomers%2Fid/",
+      "kind": "constrains",
+      "from": "constraint:table%3A%2Fcustomers/primary-key/%5B%22id%22%5D",
+      "to": "column:table%3A%2Fcustomers/id",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "constrains:constraint%3Atable%253A%252Fcustomers%2Funique%2F%255B%2522email%2522%255D/column%3Atable%253A%252Fcustomers%2Femail/",
+      "kind": "constrains",
+      "from": "constraint:table%3A%2Fcustomers/unique/%5B%22email%22%5D",
+      "to": "column:table%3A%2Fcustomers/email",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "constrains:constraint%3Atable%253A%252Forder_lines%2Fforeign-key%2F%255B%2522order_id%2522%255D%2Ftable%253A%252Forders/column%3Atable%253A%252Forder_lines%2Forder_id/",
+      "kind": "constrains",
+      "from": "constraint:table%3A%2Forder_lines/foreign-key/%5B%22order_id%22%5D/table%3A%2Forders",
+      "to": "column:table%3A%2Forder_lines/order_id",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "constrains:constraint%3Atable%253A%252Forder_lines%2Findex%2F%255B%2522order_id%2522%255D/column%3Atable%253A%252Forder_lines%2Forder_id/",
+      "kind": "constrains",
+      "from": "constraint:table%3A%2Forder_lines/index/%5B%22order_id%22%5D",
+      "to": "column:table%3A%2Forder_lines/order_id",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "constrains:constraint%3Atable%253A%252Forder_lines%2Fprimary-key%2F%255B%2522order_id%2522%252C%2522sku%2522%255D/column%3Atable%253A%252Forder_lines%2Forder_id/",
+      "kind": "constrains",
+      "from": "constraint:table%3A%2Forder_lines/primary-key/%5B%22order_id%22%2C%22sku%22%5D",
+      "to": "column:table%3A%2Forder_lines/order_id",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "constrains:constraint%3Atable%253A%252Forder_lines%2Fprimary-key%2F%255B%2522order_id%2522%252C%2522sku%2522%255D/column%3Atable%253A%252Forder_lines%2Fsku/",
+      "kind": "constrains",
+      "from": "constraint:table%3A%2Forder_lines/primary-key/%5B%22order_id%22%2C%22sku%22%5D",
+      "to": "column:table%3A%2Forder_lines/sku",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522customer_id%2522%255D%2Ftable%253A%252Fcustomers/column%3Atable%253A%252Forders%2Fcustomer_id/",
+      "kind": "constrains",
+      "from": "constraint:table%3A%2Forders/foreign-key/%5B%22customer_id%22%5D/table%3A%2Fcustomers",
+      "to": "column:table%3A%2Forders/customer_id",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Findex%2F%255B%2522customer_id%2522%255D/column%3Atable%253A%252Forders%2Fcustomer_id/",
+      "kind": "constrains",
+      "from": "constraint:table%3A%2Forders/index/%5B%22customer_id%22%5D",
+      "to": "column:table%3A%2Forders/customer_id",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Findex%2F%255B%2522placed_at%2522%255D/column%3Atable%253A%252Forders%2Fplaced_at/",
+      "kind": "constrains",
+      "from": "constraint:table%3A%2Forders/index/%5B%22placed_at%22%5D",
+      "to": "column:table%3A%2Forders/placed_at",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Forders%2Fid/",
+      "kind": "constrains",
+      "from": "constraint:table%3A%2Forders/primary-key/%5B%22id%22%5D",
+      "to": "column:table%3A%2Forders/id",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Fcustomers/column%3Atable%253A%252Fcustomers%2Fcreated_at/",
+      "kind": "contains",
+      "from": "table:/customers",
+      "to": "column:table%3A%2Fcustomers/created_at",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Fcustomers/column%3Atable%253A%252Fcustomers%2Fdeleted_at/",
+      "kind": "contains",
+      "from": "table:/customers",
+      "to": "column:table%3A%2Fcustomers/deleted_at",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Fcustomers/column%3Atable%253A%252Fcustomers%2Femail/",
+      "kind": "contains",
+      "from": "table:/customers",
+      "to": "column:table%3A%2Fcustomers/email",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Fcustomers/column%3Atable%253A%252Fcustomers%2Fid/",
+      "kind": "contains",
+      "from": "table:/customers",
+      "to": "column:table%3A%2Fcustomers/id",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Fcustomers/column%3Atable%253A%252Fcustomers%2Fname/",
+      "kind": "contains",
+      "from": "table:/customers",
+      "to": "column:table%3A%2Fcustomers/name",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Fcustomers/constraint%3Atable%253A%252Fcustomers%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "from": "table:/customers",
+      "to": "constraint:table%3A%2Fcustomers/primary-key/%5B%22id%22%5D",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Fcustomers/constraint%3Atable%253A%252Fcustomers%2Funique%2F%255B%2522email%2522%255D/",
+      "kind": "contains",
+      "from": "table:/customers",
+      "to": "constraint:table%3A%2Fcustomers/unique/%5B%22email%22%5D",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Forder_lines/column%3Atable%253A%252Forder_lines%2Forder_id/",
+      "kind": "contains",
+      "from": "table:/order_lines",
+      "to": "column:table%3A%2Forder_lines/order_id",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Forder_lines/column%3Atable%253A%252Forder_lines%2Fquantity/",
+      "kind": "contains",
+      "from": "table:/order_lines",
+      "to": "column:table%3A%2Forder_lines/quantity",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Forder_lines/column%3Atable%253A%252Forder_lines%2Fsku/",
+      "kind": "contains",
+      "from": "table:/order_lines",
+      "to": "column:table%3A%2Forder_lines/sku",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Forder_lines/constraint%3Atable%253A%252Forder_lines%2Fforeign-key%2F%255B%2522order_id%2522%255D%2Ftable%253A%252Forders/",
+      "kind": "contains",
+      "from": "table:/order_lines",
+      "to": "constraint:table%3A%2Forder_lines/foreign-key/%5B%22order_id%22%5D/table%3A%2Forders",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Forder_lines/constraint%3Atable%253A%252Forder_lines%2Findex%2F%255B%2522order_id%2522%255D/",
+      "kind": "contains",
+      "from": "table:/order_lines",
+      "to": "constraint:table%3A%2Forder_lines/index/%5B%22order_id%22%5D",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Forder_lines/constraint%3Atable%253A%252Forder_lines%2Fprimary-key%2F%255B%2522order_id%2522%252C%2522sku%2522%255D/",
+      "kind": "contains",
+      "from": "table:/order_lines",
+      "to": "constraint:table%3A%2Forder_lines/primary-key/%5B%22order_id%22%2C%22sku%22%5D",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fcustomer_id/",
+      "kind": "contains",
+      "from": "table:/orders",
+      "to": "column:table%3A%2Forders/customer_id",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fid/",
+      "kind": "contains",
+      "from": "table:/orders",
+      "to": "column:table%3A%2Forders/id",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fplaced_at/",
+      "kind": "contains",
+      "from": "table:/orders",
+      "to": "column:table%3A%2Forders/placed_at",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fstatus/",
+      "kind": "contains",
+      "from": "table:/orders",
+      "to": "column:table%3A%2Forders/status",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Ftotal/",
+      "kind": "contains",
+      "from": "table:/orders",
+      "to": "column:table%3A%2Forders/total",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522customer_id%2522%255D%2Ftable%253A%252Fcustomers/",
+      "kind": "contains",
+      "from": "table:/orders",
+      "to": "constraint:table%3A%2Forders/foreign-key/%5B%22customer_id%22%5D/table%3A%2Fcustomers",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Findex%2F%255B%2522customer_id%2522%255D/",
+      "kind": "contains",
+      "from": "table:/orders",
+      "to": "constraint:table%3A%2Forders/index/%5B%22customer_id%22%5D",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Findex%2F%255B%2522placed_at%2522%255D/",
+      "kind": "contains",
+      "from": "table:/orders",
+      "to": "constraint:table%3A%2Forders/index/%5B%22placed_at%22%5D",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "from": "table:/orders",
+      "to": "constraint:table%3A%2Forders/primary-key/%5B%22id%22%5D",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "enum-type:column%3Atable%253A%252Forders%2Fstatus/enum%3AOrderStatus/",
+      "kind": "enum-type",
+      "from": "column:table%3A%2Forders/status",
+      "to": "enum:OrderStatus",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "foreign-key:column%3Atable%253A%252Forder_lines%2Forder_id/column%3Atable%253A%252Forders%2Fid/constraint%3Atable%253A%252Forder_lines%2Fforeign-key%2F%255B%2522order_id%2522%255D%2Ftable%253A%252Forders",
+      "kind": "foreign-key",
+      "from": "column:table%3A%2Forder_lines/order_id",
+      "to": "column:table%3A%2Forders/id",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "foreign-key:column%3Atable%253A%252Forders%2Fcustomer_id/column%3Atable%253A%252Fcustomers%2Fid/constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522customer_id%2522%255D%2Ftable%253A%252Fcustomers",
+      "kind": "foreign-key",
+      "from": "column:table%3A%2Forders/customer_id",
+      "to": "column:table%3A%2Fcustomers/id",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "references:constraint%3Atable%253A%252Forder_lines%2Fforeign-key%2F%255B%2522order_id%2522%255D%2Ftable%253A%252Forders/table%3A%2Forders/",
+      "kind": "references",
+      "from": "constraint:table%3A%2Forder_lines/foreign-key/%5B%22order_id%22%5D/table%3A%2Forders",
+      "to": "table:/orders",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    },
+    {
+      "id": "references:constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522customer_id%2522%255D%2Ftable%253A%252Fcustomers/table%3A%2Fcustomers/",
+      "kind": "references",
+      "from": "constraint:table%3A%2Forders/foreign-key/%5B%22customer_id%22%5D/table%3A%2Fcustomers",
+      "to": "table:/customers",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "confidence": "authoritative"
+    }
+  ],
+  "metadata": {
+    "framework": "prisma",
+    "authority": "Prisma 8 contract (formatVersion 1), as Prisma emitted it",
+    "sources": [
+      "prisma/contract.json"
+    ],
+    "target": "postgres",
+    "storageHash": "b6cb1eb89bc78143d093295f0a38e729480c54efb16adf81c8ed7a06b2bb232c",
+    "limitations": [
+      "Prisma 8's contract (contract.json), not a live database or migration history; no database connection is involved.",
+      "The contract records no source locations, so evidence names the contract file without a line.",
+      "Columns read as the database stores them (int4, varchar(160)); the contract records no Prisma scalar type names or native type attributes.",
+      "A join table is a table, as the database has it; documentation comments are not in the contract."
+    ]
+  }
+}

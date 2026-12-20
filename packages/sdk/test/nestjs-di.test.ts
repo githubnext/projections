@@ -6,18 +6,16 @@ import {createRequire} from 'node:module'
 import path from 'node:path'
 import test from 'node:test'
 import {fileURLToPath} from 'node:url'
-import {compose} from '@githubnext/projections-sdk/decomposition/testing'
+import {compose} from '@githubnext/projections-sdk/extractor/testing'
 import {
+  type Analysis,
   analyze,
   defaults,
   extract,
-  PASS_DEPENDENCIES,
-  PASS_MODULES,
-  PASS_REGISTRATIONS,
-  run,
-  type Analysis,
   type ExtractorContext,
-  type Passes,
+  NESTJS_DI,
+  type Pipeline,
+  run,
 } from '@githubnext/projections-sdk/extractors/nestjs-di'
 import {queues, withQueues} from './nestjs-di/queues.ts'
 
@@ -48,7 +46,7 @@ const request = {
   capabilities: {trusted: true, network: false},
 } as const
 
-const context = (trusted = true, inputs: Record<string, string> = {}): ExtractorContext => {
+const extractorContext = (trusted = true, inputs: Record<string, string> = {}): ExtractorContext => {
   const input = structuredClone(request)
   return {
     extractor: 'nestjs-di',
@@ -62,7 +60,7 @@ const context = (trusted = true, inputs: Record<string, string> = {}): Extractor
   }
 }
 
-const extractWith = async (passes: Passes<Analysis>) => run(await analyze(context()), passes)
+const extractWith = async (pipeline: Pipeline<Analysis>) => run(await analyze(extractorContext()), pipeline)
 
 test('the shop convention adds its queues and keeps every item of the built-in', async () => {
   const {builtIn, extraction, added} = await compose({
@@ -92,15 +90,15 @@ test('the shop convention adds its queues and keeps every item of the built-in',
   assert.deepEqual(extraction.metadata, builtIn.metadata)
 })
 
-test('the default composition names its passes, and extensions keep to their own namespaces', async () => {
+test('the default composition names its stages, and extensions keep to their own namespaces', async () => {
   assert.deepEqual(
-    defaults().passes.map(pass => pass.name),
-    [PASS_MODULES, PASS_REGISTRATIONS, PASS_DEPENDENCIES],
+    defaults().stages.map(stage => stage.name),
+    [NESTJS_DI.MODULES, NESTJS_DI.REGISTRATIONS, NESTJS_DI.DEPENDENCIES],
   )
-  const claims = defaults().after(PASS_MODULES, {
-    name: 'claims',
-    run(flow) {
-      flow.graph.draw({id: 'module:OrdersModule', kind: 'module', label: 'OrdersModule'})
+  const claims = defaults().after(NESTJS_DI.MODULES, {
+    name: 'shop/claims',
+    run(context) {
+      context.graph.draw({id: 'module:OrdersModule', kind: 'module', label: 'OrdersModule'})
     },
   })
   await assert.rejects(extractWith(claims), (error: unknown) => {
@@ -108,21 +106,21 @@ test('the default composition names its passes, and extensions keep to their own
     assert.match(error.cause.message, /reserved/u)
     return true
   })
-  assert.throws(() => withQueues({}).after(PASS_DEPENDENCIES, queues), /unique/u)
+  assert.throws(() => withQueues({}).after(NESTJS_DI.DEPENDENCIES, queues), /the pipeline has two stages named/u)
 })
 
 test('loading the application needs a trusted run, checked before its inputs', async () => {
-  await assert.rejects(analyze(context(false)), /pass --trust/u)
-  await assert.rejects(analyze(context(false, {include: 'some'})), /pass --trust/u)
-  await assert.rejects(extract(context(false, {include: 'some'})), /pass --trust/u)
-  await assert.rejects(extract(context(true, {include: 'some'})), /inputs\.include must be "application" or "all"/u)
+  await assert.rejects(analyze(extractorContext(false)), /pass --trust/u)
+  await assert.rejects(analyze(extractorContext(false, {include: 'some'})), /pass --trust/u)
+  await assert.rejects(extract(extractorContext(false, {include: 'some'})), /pass --trust/u)
+  await assert.rejects(extract(extractorContext(true, {include: 'some'})), /inputs\.include must be "application" or "all"/u)
 })
 
-test("extract runs the passes while the application is loaded, in the project's directory", async () => {
+test("extract runs the stages while the application is loaded, in the project's directory", async () => {
   const seen: string[] = []
-  await extract(context(), options =>
-    defaults(options).after(PASS_MODULES, {
-      name: 'directory',
+  await extract(extractorContext(), options =>
+    defaults(options).after(NESTJS_DI.MODULES, {
+      name: 'shop/directory',
       run() {
         seen.push(process.cwd())
       },
@@ -133,10 +131,10 @@ test("extract runs the passes while the application is loaded, in the project's 
 })
 
 test('analyze reads the root module its options name', async () => {
-  const analysis = await analyze(context(), {module: 'src/orders/orders.module.ts#OrdersModule'})
+  const analysis = await analyze(extractorContext(), {module: 'src/orders/orders.module.ts#OrdersModule'})
   assert.equal(analysis.rootModule, 'OrdersModule')
   assert.equal(analysis.entry, undefined)
-  assert.equal((await analyze(context())).entry, 'src/main.ts')
+  assert.equal((await analyze(extractorContext())).entry, 'src/main.ts')
 })
 
 /** The shop as native ES modules: its package's `"type"` is `module`, and its imports name `.js` files. */
@@ -178,7 +176,7 @@ test('an application that runs as native ES modules keeps its own modules when i
   const root = await mkdtemp(path.join(checkout, 'tmp/nestjs-esm-'))
   t.after(() => rm(root, {recursive: true, force: true}))
   await write(root, esmShop)
-  const base = context()
+  const base = extractorContext()
   const esm: ExtractorContext = {
     ...base,
     files: Object.keys(esmShop),
@@ -257,7 +255,7 @@ test("two applications that import one ES module package each know its classes a
   const ids = async (name: string) => {
     const root = path.join(shared, name)
     await write(root, libraryApplication)
-    const base = context()
+    const base = extractorContext()
     const application: ExtractorContext = {
       ...base,
       files: Object.keys(libraryApplication),
@@ -319,7 +317,7 @@ await main()`)
 test('main reports a declared root module absent from the revision without loading the application', () => {
   const {status, stderr, output} = runExtractor(
     `import {main} from '@githubnext/projections-sdk/extractors/nestjs-di'
-await main(() => { throw new Error('An absent application must not compose passes') })`,
+await main(() => { throw new Error('An absent application must not compose stages') })`,
     {module: 'src/missing.module.ts#MissingModule', tsconfig: 'tsconfig.json'},
   )
   assert.equal(status, 0, stderr)

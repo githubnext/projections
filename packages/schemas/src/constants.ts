@@ -146,6 +146,30 @@ export const maxRendererHandles = 100
 export const maxRendererAccepts = 32
 /** The most kinds one renderer bundle declares nouns for (`nouns`). */
 export const maxRendererNouns = 256
+/** The most built-in renderers one renderer bundle declares it nests (`nests`). */
+export const maxRendererNests = 32
+/** The capabilities a renderer declares as plain flags in its `ready` message. */
+export const rendererCapabilityFlags = [
+  'toggleableRelationships',
+  'drawsRelationships',
+  'ownTimeline',
+  'hover',
+  'anchors',
+  'scrollSync',
+  'filter',
+  'changesScope',
+  'context',
+  'groups',
+  'annotations',
+  'annotationShapes',
+  'properties',
+] as const
+/** The shortest step a renderer's `pace` declares, in milliseconds. */
+export const minRendererPaceStepMs = 300
+/** The longest step a renderer's `pace` declares, in milliseconds. */
+export const maxRendererPaceStepMs = 5000
+/** The longest path a renderer's source names (`output`, `build.output`), in characters. */
+export const maxRendererSourcePathLength = 512
 
 // Definitions
 
@@ -226,6 +250,11 @@ export const maxVariedValues = 60_000
 export const maxContextIds = 1_000
 /** The most changes a comparison lists, and so the most a step or a comparison's steps hold. */
 export const maxComparisonChanges = 120_000
+/**
+ * The most groups a comparison lists: each holds two or more changes and a change is in at most one, so half of
+ * `maxComparisonChanges`.
+ */
+export const maxComparisonGroups = maxComparisonChanges / 2
 
 // Saved documents and CI artifacts
 
@@ -269,6 +298,15 @@ export const maxArtifactExtractionBytes = 320 * mebibyte
 /** The largest verification document in an artifact, in bytes: what enforcing rules found is far smaller than its extraction. */
 export const maxArtifactVerificationBytes = 32 * mebibyte
 
+/**
+ * The bounds of a definition's `inputs.conventions` (docs/contracts/conventions.md), as the built-ins check them
+ * (`packages/extractors/conventions/src/constants.rs`): the most `fields` entries, the longest hook, and the longest
+ * data key, tag, prefix or suffix, in characters.
+ */
+export const maxConventionFields = 256
+export const maxConventionHookLength = 4096
+export const maxConventionNameLength = 128
+
 // The extractor SDK contract's numbers (src/sdk.ts says what each is for every SDK).
 /** A kibibyte, in bytes: the unit the SDK contract's limits are stated in. */
 const kibibyte = 1024
@@ -290,3 +328,9 @@ export const sdkMaxStdout = 128 * mebibyte
 export const sdkMaxStderr = 64 * kibibyte
 /** The most of an extractor's error its entry point writes to stderr. */
 export const sdkMaxErrorBytes = 16 * kibibyte
+
+/**
+ * The name of an environment variable a definition or prepare step passes through: a letter or underscore, then
+ * letters, digits and underscores, optionally followed by a parenthesized suffix as in Windows' `ProgramFiles(x86)`.
+ */
+export const environmentVariableName = String.raw`^[A-Za-z_][A-Za-z0-9_]*(\([A-Za-z0-9_]+\))?$`

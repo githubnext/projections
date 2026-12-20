@@ -1,4 +1,4 @@
-//! What passes share ([`Cluster`]): the resources the manifests declare and the relationships between them.
+//! What stages share ([`Cluster`]): the resources the manifests declare and the relationships between them.
 
 use crate::object::Object;
 use crate::values::values;
@@ -67,10 +67,10 @@ pub struct Reference {
     pub attribute: String,
 }
 
-/// What passes share: the resources, in the order they were read, the relationships between them, and more metadata.
+/// What stages share: the resources, in the order they were read, the relationships between them, and more metadata.
 pub struct Cluster {
     pub resources: Vec<Resource>,
-    /// The relationships passes add themselves, such as a namespace's around what is in it; references are added with
+    /// The relationships stages add themselves, such as a namespace's around what is in it; references are added with
     /// [`Cluster::refer`].
     pub relationships: Vec<Value>,
     /// More metadata of the extraction, beside its source, counts and limitations.

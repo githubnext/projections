@@ -39,12 +39,39 @@ test('only the comparator can mark a card modified, with a specific reason befor
   const after = entity('save', 'function', {implementationDigest: 'new', parameters: ['user']})
   const row = {id: 'save', before, after, status: 'modified'}
   const status = architectureStatus(() => undefined)
-  assert.equal(status(row)[0].label, 'Implementation modified')
+  assert.equal(status(row)[0].label, 'Code changed')
   const declared = architectureStatus(() => 'query plan')
   assert.equal(declared(row)[0].label, 'Modified · query plan')
   after.data.parameters.push('account')
   assert.equal(status(row)[0].label, 'Parameters changed')
   assert.equal(status({...row, status: 'unchanged'}), undefined)
+})
+
+test("in the diff, a card's status leaves out a mechanical reason its body already lists", () => {
+  const row = (before, after) => ({
+    id: 'api',
+    before: entity('api', 'service', before),
+    after: entity('api', 'service', after),
+    status: 'modified',
+  })
+  const language = row({language: 'Python'}, {language: 'Go'})
+  const code = row({implementationDigest: 'old'}, {implementationDigest: 'new'})
+  const diff = architectureStatus(() => undefined, undefined, {diff: true})
+  // The body lists `language Python → Go`, so the status says only Modified; a changed implementation it never lists.
+  assert.equal(diff(language), undefined)
+  assert.equal(diff(code)[0].label, 'Code changed')
+  // The body moves a changed object after its plain fields before its three-line limit: a reason naming it stays.
+  const object = row({aConfig: {retries: 1}, b: 1, c: 1, d: 1}, {aConfig: {retries: 2}, b: 2, c: 2, d: 2})
+  assert.equal(diff(object)[0].label, 'Field a config changed')
+  // A boundary draws no field body, so its reason stays in the diff too.
+  const boundary = architectureStatus(() => undefined, undefined, {diff: true, bodyless: () => true})
+  assert.equal(boundary(language)[0].label, 'Field language changed')
+  // Played or side by side, the body lists no fields, so the reason stays.
+  assert.equal(architectureStatus(() => undefined)(language)[0].label, 'Field language changed')
+  // The definition's and the comparator's own words stay in the diff too.
+  assert.equal(architectureStatus(() => 'ported', undefined, {diff: true})(language)[0].label, 'Modified · ported')
+  const changes = [{id: 'api', status: 'modified', collection: 'entities', summary: 'ported to Go'}]
+  assert.equal(architectureStatus(() => undefined, {changes}, {diff: true})(language)[0].label, 'Modified · ported to Go')
 })
 
 /**
@@ -236,6 +263,18 @@ test("a component's band preserves all entries, overrides their icons and descri
   assert.equal(empty.empty, 'nothing outside within 0 calls')
   assert.deepEqual(dossierBand(graph, graph.entities.get('route:POST /orders'), options, noun), [])
   assert.deepEqual(dossierBand(graph, charge, dossierOptions({}), noun), [])
+})
+
+test('a route a component runs in names its request method, which the band draws as a pill', () => {
+  const document = flows()
+  document.entities = document.entities.map(item => (item.kind === 'route' ? {...item, label: 'POST /orders'} : item))
+  const graph = dossierGraph(document)
+  const options = {runsIn: true, reaches: false, reachCalls: 5, flags: false, flagCalls: 3}
+  const [entry] = dossierBand(graph, graph.entities.get('orders.charge'), options, () => undefined)
+  assert.deepEqual(entry.items, [
+    {name: 'POST /orders', note: 'route', icon: 'route', method: 'POST'},
+    {name: 'background:retry', note: 'background', icon: 'refresh-cw'},
+  ])
 })
 
 test('the facts are offered when a revision can say them, off until asked for, and a card can name its source line', () => {

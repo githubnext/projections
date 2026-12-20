@@ -6,18 +6,18 @@
 //! `@timestamps_opts` and `@schema_prefix` (set in the module, or by a used module's `__using__`). Migrations under
 //! `priv/<repo>/migrations` are applied in order for their indexes, unique indexes and check constraints.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_FILES`] reads the sources
-//! that may declare or configure schemas, [`PASS_SCHEMAS`] reads their schema modules with the schema [`Dsl`],
-//! [`PASS_MIGRATIONS`] applies the migrations and [`PASS_ENTITIES`] draws the tables. A team's field macros are macros
-//! of its own in that DSL ([`Dsl::define`], built from [`Reader::expand`] and the others' readings), defined by a pass
-//! before [`PASS_SCHEMAS`]; [`main`] runs a composition as an extractor.
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] reads the sources
+//! that may declare or configure schemas, [`STAGE_SCHEMAS`] reads their schema modules with the schema [`Dsl`],
+//! [`STAGE_MIGRATIONS`] applies the migrations and [`STAGE_ENTITIES`] draws the tables. A team's field macros are macros
+//! of its own in that DSL ([`Dsl::define`], built from [`Reader::expand`] and the others' readings), defined by a stage
+//! before [`STAGE_SCHEMAS`]; [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_ecto::{Macro, PASS_SCHEMAS, Pass, defaults};
+//! use projections_extractor_ecto::{Macro, STAGE_SCHEMAS, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // `soft_delete()` is the team's macro for the column every soft-deleted table has.
-//!     let macros = Pass::new("macros", |database| {
+//!     let macros = Stage::new("macros", |database| {
 //!         database.dsl.define(
 //!             "soft_delete",
 //!             Macro::new(|reader, schema, call, within| {
@@ -28,18 +28,18 @@
 //!         );
 //!         Ok(())
 //!     });
-//!     projections_extractor_ecto::main(defaults().before(PASS_SCHEMAS, [macros]))
+//!     projections_extractor_ecto::main(defaults().before(STAGE_SCHEMAS, [macros]))
 //! }
 //! ```
 
 mod build;
 mod migrations;
-mod passes;
+mod pipeline;
 mod read;
 
 pub use build::extraction;
 pub use migrations::{Index, Migrations, default_index_name};
-pub use passes::{PASS_ENTITIES, PASS_FILES, PASS_MIGRATIONS, PASS_SCHEMAS, Pass, Passes, defaults};
+pub use pipeline::{Databases, Pipeline, STAGE_ENTITIES, STAGE_FILES, STAGE_MIGRATIONS, STAGE_SCHEMAS, Stage, defaults};
 pub use projections_extractor_elixir_support::{Arg, Block, Call, Expr, Kind, parse};
 pub use read::{
     Aliases, Association, AssociationKind, Column, Defaults, Dsl, Invocation, Macro, PrimaryKey, Reader, Schema, Within, schemas,
@@ -140,23 +140,23 @@ pub struct Source {
 /// A statement not read, by its file and line (0 for a whole file), and why.
 pub type Skipped = (String, usize, String);
 
-/// What passes share: the revision they read, the schema DSL, the sources, the schemas they declare, the migrations
+/// What stages share: the revision they read, the schema DSL, the sources, the schemas they declare, the migrations
 /// applied, and the entities, relationships and metadata they draw.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The schema DSL schema blocks are read with: Ecto's own, [`Dsl::ecto`], until a pass changes it.
+    /// The schema DSL schema blocks are read with: Ecto's own, [`Dsl::ecto`], until a stage changes it.
     pub dsl: Dsl,
-    /// The sources that may declare or configure schemas, by [`PASS_FILES`].
+    /// The sources that may declare or configure schemas, by [`STAGE_FILES`].
     pub sources: Vec<Source>,
-    /// The schemas they declare, by [`PASS_SCHEMAS`].
+    /// The schemas they declare, by [`STAGE_SCHEMAS`].
     pub schemas: Vec<Schema>,
-    /// The migrations applied, in order, and their files, by [`PASS_MIGRATIONS`].
+    /// The migrations applied, in order, and their files, by [`STAGE_MIGRATIONS`].
     pub migrations: Migrations,
     pub migration_files: Vec<String>,
     /// What wasn't read: whole files (line 0, a diagnostic each) and migration statements (in `metadata.skipped`).
     pub skipped: Vec<Skipped>,
-    /// The extraction's entities and relationships, by [`PASS_ENTITIES`].
+    /// The extraction's entities and relationships, by [`STAGE_ENTITIES`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
     /// More metadata of the extraction, beside its framework, sources, migrations, skipped statements and limitations.
@@ -164,7 +164,7 @@ pub struct Database<'c> {
 }
 
 impl<'c> Database<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Database {
             cx,
@@ -180,7 +180,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The files pass: the sources `inputs.paths` selects (every `lib` directory's by default) that declare a schema,
+    /// The files stage: the sources `inputs.paths` selects (every `lib` directory's by default) that declare a schema,
     /// and those anywhere in `lib` that define a `__using__` macro, parsed. A revision without schema modules has no
     /// schema.
     pub fn read_files(&mut self) -> Result<()> {
@@ -238,7 +238,7 @@ impl<'c> Database<'c> {
             .collect()
     }
 
-    /// The schemas pass: the schema modules the sources declare, their blocks read with the DSL, configured by the
+    /// The schemas stage: the schema modules the sources declare, their blocks read with the DSL, configured by the
     /// `__using__` macros any source defines.
     pub fn read_schemas(&mut self) -> Result<()> {
         let mut using = BTreeMap::new();
@@ -252,7 +252,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The migrations pass: the migrations `inputs.migrations` names (every `priv/<repo>/migrations` by default),
+    /// The migrations stage: the migrations `inputs.migrations` names (every `priv/<repo>/migrations` by default),
     /// applied in their timestamps' order.
     pub fn apply_migrations(&mut self) -> Result<()> {
         let (cx, files) = (self.cx, self.cx.files()?);
@@ -277,7 +277,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The entities pass: each table, its columns, keys and indexes, and the foreign keys between them.
+    /// The entities stage: each table, its columns, keys and indexes, and the foreign keys between them.
     pub fn draw(&mut self) -> Result<()> {
         let (entities, relationships, unmatched) = build::extraction(&self.schemas, &self.migrations);
         self.entities.extend(entities);
@@ -335,20 +335,22 @@ impl<'c> Database<'c> {
     }
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut database = Database::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut database)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut database)?;
     }
     database.extraction()
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }
 
 /// Whether a migration is under a directory that holds other applications' files (a dependency's, a test's).

@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/sql-schema:
     library: [packages/extractors/sql-ddl]
     entry: [packages/extractors/sql-schema/src/lib.rs]

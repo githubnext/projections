@@ -187,18 +187,20 @@ fn says_which_dialect_it_assumed_when_the_syntax_is_ambiguous() {
     assert!(diagnostics.is_empty(), "{diagnostics}");
 }
 
-/// The `database` renderer's `sql-billing` scenario fixtures are the billing fixture's extractions, as the runner
-/// normalizes them.
+/// The `database` renderer's `sql-billing` and `sql-circulation` scenario fixtures are the billing and circulation
+/// fixtures' extractions, as the runner normalizes them.
 #[test]
-fn the_database_renderer_scenario_is_this_extractor_s_output() {
-    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/billing");
+fn the_database_renderer_scenarios_are_this_extractor_s_output() {
     let renderer = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../renderers/database/fixtures");
-    for (revision, name) in [("v1", "sql-billing-before.json"), ("v2", "sql-billing-after.json")] {
-        let root = fixtures.join(revision).canonicalize().unwrap();
-        let definition = json!({"id": "schema", "extractor": "sql-schema", "inputs": {}});
-        let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-        let extraction = normalize_extraction(&testing::extract(&cx, collect).unwrap()).unwrap();
-        testing::golden(&renderer.join(name), &extraction);
+    for fixture in ["billing", "circulation"] {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(fixture);
+        for (revision, side) in [("v1", "before"), ("v2", "after")] {
+            let root = fixtures.join(revision).canonicalize().unwrap();
+            let definition = json!({"id": "schema", "extractor": "sql-schema", "inputs": {}});
+            let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
+            let extraction = normalize_extraction(&testing::extract(&cx, collect).unwrap()).unwrap();
+            testing::golden(&renderer.join(format!("sql-{fixture}-{side}.json")), &extraction);
+        }
     }
 }
 

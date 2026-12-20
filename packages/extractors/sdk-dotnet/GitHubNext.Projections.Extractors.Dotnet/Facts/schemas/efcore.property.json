@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:githubnext:projections:dotnet-facts:efcore.property",
+  "title": "The .NET extractors' fact: efcore.property",
+  "description": "A property of an entity type, and the columns it maps to. Its ID is `property:` and its entity type's name and its own as JSON (`property:[\"Fixture.Order\",\"Total\"]`).",
+  "type": "object",
+  "required": ["kind", "id", "entity", "name", "clrType", "columns"],
+  "properties": {
+    "kind": {
+      "description": "The fact's kind.",
+      "type": "string",
+      "const": "efcore.property"
+    },
+    "id": {
+      "$ref": "urn:githubnext:projections:dotnet-facts:facts#/$defs/id"
+    },
+    "entity": {
+      "$ref": "urn:githubnext:projections:dotnet-facts:facts#/$defs/id",
+      "description": "The entity type it belongs to, by its `efcore.entity`'s ID."
+    },
+    "name": {
+      "description": "The property's name.",
+      "type": "string",
+      "minLength": 1
+    },
+    "clrType": {
+      "description": "The property's CLR type, by its full name.",
+      "type": "string",
+      "minLength": 1
+    },
+    "columns": {
+      "description": "The columns it maps to, by their IDs, in ID order: a column in each table it is mapped to, which need not be every table its entity maps to (entity splitting maps a property to one of them), and none when it maps to no column.",
+      "type": "array",
+      "items": {
+        "$ref": "urn:githubnext:projections:dotnet-facts:facts#/$defs/id",
+        "description": "A column, by its `efcore.column`'s ID."
+      }
+    }
+  }
+}

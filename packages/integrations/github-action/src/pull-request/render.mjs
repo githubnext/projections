@@ -11,7 +11,7 @@ import {appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileS
 import {randomUUID} from 'node:crypto'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
-import {drawThemes, projectionId, refusedOption, sha256, snapshotIndex} from '../lib.mjs'
+import {drawThemes, predatesPlainPrArtifact, projectionId, refusedOption, sha256, snapshotIndex} from '../lib.mjs'
 import {maxWidthInput} from '../max-width.mjs'
 import {animateProjection, publishedAnimations} from './animations.mjs'
 import {
@@ -20,6 +20,7 @@ import {
   keepNotes,
   changeCounts,
   comparisonIndex,
+  failureText,
   htmlName,
   imageName,
   maxChangeText,
@@ -53,9 +54,14 @@ const exportsHtml = environment.INPUT_HTML === 'true'
 // With apng, each changed projection's playback too, as animated PNGs beside its images; a CLI from before --apng
 // turns it off for the rest of the run.
 let animates = environment.INPUT_APNG === 'true'
+// Testing the recording itself: fewer frames a second than the CLI's default, so a test records a real animated PNG
+// without recording every frame of a long playback.
+const testFps = environment.PROJECTIONS_TEST_APNG_FPS ? ['--fps', environment.PROJECTIONS_TEST_APNG_FPS] : []
 // With pr-artifacts, each drawn projection's page for the pull request's Artifacts tab, in the comparison itself, for the
 // artifact command to publish.
 const exportsPrArtifacts = environment.INPUT_PR_ARTIFACTS === 'true'
+// Each page's source opens with the Projections mark, drawn in text, unless pr-artifact-art is 'false'.
+const prArtifactArt = environment.INPUT_PR_ARTIFACT_ART !== 'false'
 // The most each image's width is; empty, they hug their content.
 const maxWidth = maxWidthInput(environment.INPUT_MAX_WIDTH)
 rmSync(out, {recursive: true, force: true})
@@ -181,10 +187,18 @@ async function exportHtml(id, document) {
   return {path: name, sha256: sha256(readFileSync(path.join(htmlOut, name)))}
 }
 
-/** Writes `document`'s page for the pull request's Artifacts tab (`writePrArtifact`); the CLI draws its stills itself. */
+/**
+ * Writes `document`'s page for the pull request's Artifacts tab (`writePrArtifact`); the CLI draws its stills itself.
+ * Without pr-artifact-art, a CLI from before `--no-pr-artifact-art` writes the page without it: its pages have no mark.
+ */
 function exportPrArtifact(id, document) {
+  const write = async page => {
+    if (prArtifactArt) return show(document, ['--pr-artifact', page])
+    const result = await show(document, ['--pr-artifact', page, '--no-pr-artifact-art'])
+    return predatesPlainPrArtifact(result) ? show(document, ['--pr-artifact', page]) : result
+  }
   return writePrArtifact(out, id, {
-    write: page => show(document, ['--pr-artifact', page]),
+    write,
     describe: failure,
     warn: message => console.log(annotation('warning', `Projection ${id}`, message)),
   })
@@ -216,7 +230,7 @@ for (const id of ids) {
   if (saved.problem) console.log(annotation('warning', `Projection ${id}`, `Its saved document isn't JSON: ${saved.problem}`))
   const title = saved.document?.projection?.title ?? (head ?? base)?.title
   if (typeof title === 'string' && title) projection.title = title.slice(0, 200)
-  if (decision.status === 'failed') projection.message = String(head.diagnostics?.[0]?.message ?? '').slice(0, 500)
+  if (decision.status === 'failed') projection.message = failureText(head.diagnostics)
   let drawing = decision.draw === 'head' ? headDocument : undefined
   const sides = decision.status === 'compare' ? [documentFile('base', base), headDocument].map(file => savedDocument(file).document) : []
   // A custom comparator's projection the pull request redefines shows the head alone, as any redefined one does.
@@ -261,7 +275,7 @@ for (const id of ids) {
     if (images.length) projection.images = images
     if (text && projection.status === 'changed') projection.text = changeList(text).slice(0, maxChangeText)
     if (animates) {
-      const recorded = await animateProjection(out, projection, (options, limits) => show(drawing, options, limits), {
+      const recorded = await animateProjection(out, projection, (options, limits) => show(drawing, [...options, ...testFps], limits), {
         maxWidth,
         notes,
         failure,

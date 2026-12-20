@@ -2,10 +2,17 @@
 import {portInset, spreadPorts} from '../../routes/ports.js'
 import {hubPortSpacing} from '../../graph-canvas/fan-in.js'
 import {compareIds} from '../model.js'
-import type {RoutingContext, Segment} from './context.js'
+import {routing, type RoutingContext, type RoutingGeometry, type RoutingState, type Segment} from './context.js'
 import {replan} from './segment.js'
 import {build} from './build.js'
 import {layoutEpsilon} from '../../constants.js'
+
+/** The ports pass (see `passes`): every route into a card gets a port, in the order the routes leave their sources. */
+export function assignPorts(geometry: RoutingGeometry, state: RoutingState): RoutingState {
+  const ctx = routing(geometry, state)
+  for (const [target, list] of state.incoming) assign(ctx, target, byLeaving(ctx, list))
+  return state
+}
 
 /**
  * Ports for the routes into one card, in the given order (where they

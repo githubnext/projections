@@ -71,7 +71,7 @@ pub fn projection(runner: &Runner, id: &str, source: &Result<runtime::RulesSourc
                 "projection": id,
                 "rules": path,
                 "enforcement": "fail",
-                "error": runtime::diagnostic(&error),
+                "error": runtime::logged_diagnostic(id, &error),
                 "problems": if rules_failure { unenforceable(&error, &path, &texts) } else { Vec::new() },
             })
         }

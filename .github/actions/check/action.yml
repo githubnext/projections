@@ -75,10 +75,19 @@ runs:
       uses: taiki-e/install-action@v2.90.0
       with:
         tool: cargo-nextest@0.9.152
+    # The native suites' .NET fixtures build with .NET 8, and the .NET built-ins' programs run on .NET 10, the SDK
+    # sdk-dotnet's global.json pins.
     - if: inputs.native == 'true'
       uses: actions/setup-dotnet@v6.0.0
       with:
         dotnet-version: 8.0.x
+        global-json-file: ${{ inputs.workspace }}/packages/extractors/sdk-dotnet/global.json
+    # The .NET SDK's conformance driver (the Node part's npm run test:sdk-conformance) builds on the .NET SDK its
+    # global.json pins, restoring through the package proxy (nuget.config).
+    - if: contains(inputs.part, 'node')
+      uses: actions/setup-dotnet@v6.0.0
+      with:
+        global-json-file: ${{ inputs.workspace }}/packages/extractors/sdk-dotnet/global.json
     - if: inputs.native == 'true'
       uses: actions/setup-python@v7.0.0
       with:
@@ -138,6 +147,12 @@ runs:
           # The static checks, the build, types and lint. The build includes the Storybook's (tools/storybook/),
           # which fails on any story or config error.
           npm run check:no-test
+        elif [ "$PART" = rust ] && [ "$PROJECTIONS_CHECK_NATIVE" != true ]; then
+          # The Rust suites run the CLI's test build (CARGO_BIN_EXE_projections), which embeds the workspace's outputs,
+          # never its release build or what builds on that alone (the VS Code extension, the Storybook), which the
+          # build:rust-suites script leaves out. A native job builds in full: its container suite runs the release
+          # CLI, and its native .NET suites share the helper the release build publishes before they start.
+          npm run build:rust-suites
         else
           npm run build
         fi
@@ -146,6 +161,8 @@ runs:
           npm test -- --except packages/cli
           (cd packages/cli && node --test test/*.test.mjs)
           npm run test:go
+          # Every extractor SDK against the shared conformance cases (.sdks/, docs/contracts/extractors.md#conformance).
+          npm run test:sdk-conformance
         fi
         # The opt-in native tool suites (packages/cli/tests/native_tools/) run once, with the Rust tests.
         if [ "$PROJECTIONS_CHECK_NATIVE" = true ]; then
@@ -230,7 +247,7 @@ runs:
       shell: bash
       working-directory: ${{ inputs.workspace }}
       env:
-        PROJECTIONS_CONTAINER_IMAGE: node:26.12.1-bookworm-slim@sha256:88e480776c6149ff1d098cd304f44bf18057fb5d284a3329b78162d29821e28c
+        PROJECTIONS_CONTAINER_IMAGE: node:26.15.1-bookworm-slim@sha256:7aca44a7e957ff8170d0ea1fcfdc4c5828cd31927abd829007d4e5b668ad207e
       run: |
         docker pull "$PROJECTIONS_CONTAINER_IMAGE"
         npm run test:container

@@ -56,6 +56,7 @@ pub(crate) fn declared_files(definition: &Value) -> Vec<String> {
     let renderer = &definition["renderer"];
     if renderer.is_object() {
         files.extend(renderer["bundle"].as_str());
+        files.extend(renderer["source"].as_str());
         files.extend(strings(&renderer["sources"]));
     }
     let mut paths: Vec<String> = files

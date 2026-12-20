@@ -1,4 +1,5 @@
 import {expect, test} from '@playwright/test'
+import {readFileSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import {openRenderer, samples} from '@githubnext/projections-renderer-harness/playwright'
 
@@ -40,26 +41,39 @@ function linksBehindCards(content: Element, [reach, slack]: readonly [number, nu
   return problems
 }
 
-test('a link never runs behind a card: in every scenario, layout (ranks, stacked, phone) and frame of the animation and the diff', async ({
-  page,
-}) => {
-  const read = async (path: string): Promise<unknown> => JSON.parse(await readFile(new URL(`../${path}`, import.meta.url), 'utf8'))
-  const load = (value: unknown) => (typeof value === 'string' ? read(value) : Promise.resolve(value))
-  const {scenarios} = JSON.parse(await readFile(new URL('../scenarios.json', import.meta.url), 'utf8')) as {
+/**
+ * The renderer's scenarios (scenarios.json), each checked by a test of its own, as the whole-text check is
+ * (database.spec.ts): a single test over every scenario ran out of its 23 minutes on CI's Linux WebKit 95% of the way
+ * through (run 50439109915), with no step stuck, and a slow runner would fail it again as scenarios are added.
+ */
+const scenarios = (
+  JSON.parse(readFileSync(new URL('../scenarios.json', import.meta.url), 'utf8')) as {
     scenarios: {id: string; before?: unknown; after?: unknown; extraction?: unknown}[]
   }
-  // Every scenario at four widths, each frame of its animation and its diff: a minute each, the slowest engine included.
-  test.setTimeout(60_000 * scenarios.length)
-  let checked = 0
-  for (const scenario of scenarios) {
+).scenarios
+
+/** Widths a scenario is checked at: side by side in ranks, the narrowest ranks, stacked in one column with lanes at the left, and a phone. */
+const widths = [1440, 1000, 640, 390]
+/** Frames of the animation checked at each width. */
+const frames = 24
+
+for (const scenario of scenarios) {
+  test(`${scenario.id}: a link never runs behind a card, in every layout (ranks, stacked, phone) and frame of the animation and the diff`, async ({
+    page,
+  }) => {
+    // The slowest scenario took 151 s on CI's Linux WebKit (drizzle-library, in run 50439109915), the median 55 s.
+    test.setTimeout(300_000)
+    const read = async (path: string): Promise<unknown> => JSON.parse(await readFile(new URL(`../${path}`, import.meta.url), 'utf8'))
+    const load = (value: unknown) => (typeof value === 'string' ? read(value) : Promise.resolve(value))
     const subject =
       scenario.extraction !== undefined
         ? {extraction: await load(scenario.extraction)}
         : {before: await load(scenario.before), after: await load(scenario.after)}
-    // Side by side in ranks, the narrowest ranks, stacked in one column with lanes at the left, and a phone.
-    for (const width of [1440, 1000, 640, 390]) {
+    const modes = scenario.extraction !== undefined ? [undefined] : [undefined, 'diff' as const]
+    let checked = 0
+    for (const width of widths) {
       await page.setViewportSize({width: width + 80, height: 1000})
-      for (const comparisonMode of scenario.extraction !== undefined ? [undefined] : [undefined, 'diff' as const]) {
+      for (const comparisonMode of modes) {
         const renderer = await openRenderer(page, {
           renderer: 'database',
           ...subject,
@@ -67,7 +81,7 @@ test('a link never runs behind a card: in every scenario, layout (ranks, stacked
           width,
           ...(comparisonMode ? {comparisonMode} : {}),
         } as Parameters<typeof openRenderer>[1])
-        const progresses = comparisonMode !== undefined || scenario.extraction !== undefined ? [1] : samples(24)
+        const progresses = comparisonMode !== undefined || scenario.extraction !== undefined ? [1] : samples(frames)
         for (const progress of progresses) {
           if (comparisonMode) await renderer.measure('settle')
           else await renderer.seek(progress)
@@ -77,6 +91,6 @@ test('a link never runs behind a card: in every scenario, layout (ranks, stacked
         }
       }
     }
-  }
-  expect(checked).toBeGreaterThan(100)
-})
+    expect(checked).toBe(widths.length * (scenario.extraction !== undefined ? 1 : samples(frames).length + 1))
+  })
+}

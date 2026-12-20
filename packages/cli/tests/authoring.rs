@@ -174,15 +174,16 @@ fn read(root: &Path, path: &str) -> Value {
     serde_json::from_slice(&fs::read(root.join(path)).unwrap()).unwrap()
 }
 
-/// `--command` takes a JSON argv: given a shell command line, init says what it takes, suggesting that line as one,
-/// without an extraction's diagnostics or hint; given a JSON argv, it uses it.
+/// `--command` takes a JSON argv: given a shell command line, init says what it takes with a fixed example, never that
+/// line split into words, without an extraction's diagnostics or hint; given a JSON argv, it uses it.
 #[test]
 fn init_says_what_command_takes_when_given_a_shell_line() {
     let repository = repository(None);
     let root = repository.path();
     let error = fail(cli(root, &["init", "flags", "--command", "php tools/flags.php", "--no-skill"]));
     assert!(
-        error.contains(r#"--command takes the extractor's command as a JSON array of strings, its program first, for example --command '["php","tools/flags.php"]'"#)
+        error.contains(r#"--command takes the extractor's command as a JSON array of strings, its program first, for example --command '["ruby","tools/flags.rb"]'"#)
+            && !error.contains("tools/flags.php")
             && !error.contains("extraction")
             && !error.contains("invalid-json"),
         "{error}"
@@ -231,6 +232,7 @@ fn init_adds_a_custom_renderer_and_comparator_to_an_existing_projection() {
     assert!(report.contains("Projections: Open Renderer Scenarios…"), "{report}");
     for path in [
         "package.json",
+        "renderer.json",
         "vite.config.ts",
         "tsconfig.json",
         ".gitignore",
@@ -253,7 +255,8 @@ fn init_adds_a_custom_renderer_and_comparator_to_an_existing_projection() {
     );
     // The starter only reads the revision's files, so the environment's prepare steps never run for it.
     assert_eq!(definition["extractor"]["access"], "files");
-    assert_eq!(definition["renderer"]["bundle"], ".github/projections/flags/renderer/dist");
+    // The renderer by its package, whose renderer.json builds it: nobody commits its dist/.
+    assert_eq!(definition["renderer"]["source"], ".github/projections/flags/renderer");
     assert_eq!(definition["comparator"], ".github/projections/flags/comparator.yaml");
     assert!(
         root.join(".github/projections/flags/comparator.test.yaml").is_file(),
@@ -263,21 +266,25 @@ fn init_adds_a_custom_renderer_and_comparator_to_an_existing_projection() {
     assert_eq!(manifest["name"], "flags-renderer");
     assert_eq!(manifest["projections"]["renderer"], "dist");
     let config = fs::read_to_string(root.join(".github/projections/flags/renderer/vite.config.ts")).unwrap();
-    // The build generates the entry from the view and the capabilities declared here.
-    assert!(config.contains("view: 'src/view.tsx',"), "{config}");
+    // The build generates the entry from the view; the manifest's fields come from renderer.json.
+    assert!(config.contains("rendererConfig({view: 'src/view.tsx'})"), "{config}");
     assert!(
         !root.join(".github/projections/flags/renderer/src/main.tsx").exists(),
         "a scaffolded renderer has no entry of its own"
     );
-    assert!(config.contains("name: 'flags',"), "{config}");
-    assert!(config.contains(r#"title: 'Feature flags: Bob\u0027s \"best\"',"#), "{config}");
-    assert!(config.contains("comparisonModes: ['diff',"), "{config}");
+    let source = read(root, ".github/projections/flags/renderer/renderer.json");
+    assert_eq!(
+        (&source["name"], &source["title"]),
+        (&json!("flags"), &json!("Feature flags: Bob's \"best\""))
+    );
+    assert_eq!(source["comparisonModes"][0], "diff");
+    assert_eq!(source["build"], json!({"command": ["npm", "run", "build"], "output": "dist"}));
     let scenarios = read(root, ".github/projections/flags/renderer/scenarios.json");
     assert_eq!(scenarios["renderer"], "flags");
     succeed(cli(root, &["validate", ".github/projections/flags/renderer/scenarios.json"]));
 
-    // The bundle and the package's files are committed, even in a repository that ignores dist/ or package.json: a
-    // projection reads its declared sources from Git.
+    // The package's files are committed, even in a repository that ignores package.json and the like: a projection
+    // reads its declared sources from Git. Its dist/ never is: renderer.json's build writes it.
     let gitignore = fs::read_to_string(root.join(".gitignore")).ok();
     fs::write(
         root.join(".gitignore"),
@@ -285,8 +292,8 @@ fn init_adds_a_custom_renderer_and_comparator_to_an_existing_projection() {
     )
     .unwrap();
     for path in [
-        "dist/index.html",
         "package.json",
+        "renderer.json",
         "vite.config.ts",
         "tsconfig.json",
         "scenarios.json",
@@ -304,6 +311,19 @@ fn init_adds_a_custom_renderer_and_comparator_to_an_existing_projection() {
             .unwrap();
         assert_eq!(ignored.code(), Some(1), "{path} is ignored");
     }
+    fs::write(root.join(".gitignore"), "").unwrap();
+    let built = Command::new("git")
+        .args([
+            "check-ignore",
+            "-q",
+            "--no-index",
+            ".github/projections/flags/renderer/dist/index.html",
+        ])
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .status()
+        .unwrap();
+    assert_eq!(built.code(), Some(0), "dist/ is ignored");
     match gitignore {
         Some(text) => fs::write(root.join(".gitignore"), text).unwrap(),
         None => fs::remove_file(root.join(".gitignore")).unwrap(),
@@ -1082,6 +1102,70 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
         .unwrap()
         .clone();
     assert_eq!(prisma["adopted"], "data");
+}
+
+#[test]
+fn explore_proposes_an_mcp_server_its_configuration_starts_and_lists_its_surface_when_trusted() {
+    // A Node package that depends on the MCP SDK, and VS Code's configuration starting its committed server: the
+    // fixture server mcp-server's own tests start.
+    let repo = repository(None);
+    let root = repo.path();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/mcp-server/tests/fixtures/notes/after");
+    fs::write(
+        root.join("package.json"),
+        r#"{"name": "notes", "dependencies": {"@modelcontextprotocol/sdk": "^1.20.0"}}"#,
+    )
+    .unwrap();
+    fs::copy(fixture.join("server.mjs"), root.join("server.mjs")).unwrap();
+    fs::create_dir_all(root.join(".vscode")).unwrap();
+    fs::copy(fixture.join(".vscode/mcp.json"), root.join(".vscode/mcp.json")).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let proposed: Vec<&Value> = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|item| item["extractor"] == "mcp-server")
+        .collect();
+    assert_eq!(proposed.len(), 1, "{listed:#}");
+    let definition = &proposed[0]["definition"];
+    assert_eq!(proposed[0]["requiresTrust"], true);
+    assert_eq!(
+        definition["inputs"],
+        json!({"configuration": {"file": ".vscode/mcp.json", "server": "notes"}})
+    );
+    assert_eq!(definition["comparator"], "api-compatibility");
+    assert_eq!(definition["tokens"], json!({"estimator": "1"}));
+
+    // Untrusted, the trial doesn't start the server; trusted, it lists its tools.
+    let trial = |trust: bool| {
+        projections_cli::runtime::Runner::new(root.to_path_buf(), trust)
+            .with_executable(env!("CARGO_BIN_EXE_projections"))
+            .with_trials(vec![definition.clone()])
+            .unwrap()
+            .show("mcp-server", "HEAD", None)
+    };
+    let refused = format!("{:#}", trial(false).unwrap_err());
+    assert!(refused.contains("--trust"), "{refused}");
+    if !Command::new("node")
+        .arg("--version")
+        .output()
+        .is_ok_and(|output| output.status.success())
+    {
+        eprintln!("skipping the MCP server's trusted run: node is not on PATH");
+        return;
+    }
+    let shown = trial(true).unwrap();
+    let tools: Vec<&str> = shown["extraction"]["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["kind"] == "tool")
+        .map(|entity| entity["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(tools, ["create_note", "delete_note", "get_note", "search_notes"]);
 }
 
 #[test]
@@ -2825,7 +2909,10 @@ fn a_spring_di_failure_is_summarized_by_its_diagnosis_not_the_builds_warnings() 
         .unwrap();
     assert!(!output.status.success());
     let swept: Value = serde_json::from_slice(&output.stdout).unwrap();
-    let reported = format!("Extractor spring-di: {diagnosis}");
+    // spring-di reports the diagnosis as its first error, and a sweep, read where it runs, says it whole.
+    let reported = format!(
+        "spring-di couldn't start the application's context; its diagnosis, with what to do, is in the run's log. First: {diagnosis}"
+    );
     assert_eq!(swept["cells"][0]["error"], reported, "{swept}");
     assert_eq!(swept["cells"][0]["reason"], reported, "{swept}");
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -4784,6 +4871,53 @@ fn adopt_and_doctor_warn_when_git_ignores_the_bookmarks() {
     .unwrap();
     let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json"]).stdout).unwrap();
     assert!(!flagged(&doctor), "{doctor}");
+}
+
+/// Adopting a candidate that fails the same way on 3 consecutive revisions skips its other revisions, as the sweep
+/// does, rather than extracting each only to fail again: here a TypeScript package whose own TypeScript isn't
+/// installed, which fails identically on every change.
+#[test]
+fn adopt_skips_the_rest_of_a_candidate_that_fails_the_same_way_three_times_running() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::write(
+        root.join("package.json"),
+        r#"{"name": "lib", "version": "1.0.0", "types": "src/index.ts", "devDependencies": {"typescript": "^5.6.0"}}"#,
+    )
+    .unwrap();
+    fs::write(
+        root.join("tsconfig.json"),
+        r#"{"compilerOptions": {"strict": true}, "include": ["src"]}"#,
+    )
+    .unwrap();
+    fs::create_dir_all(root.join("src")).unwrap();
+    let mut source = String::new();
+    for number in 0..8 {
+        source.push_str(&format!("export const value{number} = {number};\n"));
+        fs::write(root.join("src/index.ts"), &source).unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", &format!("Add value {number} (#{})", number + 1)]);
+    }
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let id = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|candidate| candidate["extractor"] == "typescript-public-api")
+        .and_then(|candidate| candidate["id"].as_str())
+        .unwrap_or_else(|| panic!("{listed}"))
+        .to_owned();
+
+    for _ in 0..2 {
+        let adopted = fail(cli(root, &["adopt", &id, "--dry-run"]));
+        assert!(
+            adopted.contains(&format!(
+                "{id} failed the same way on 3 consecutive revisions, so the sweep skipped its other "
+            )) && adopted.contains(&format!("{id} isn't adopted: every extraction of it adopt just made failed"))
+                && adopted.contains("isn't installed"),
+            "{adopted}"
+        );
+    }
 }
 
 /// A candidate explore reports an unmet need for (here, a TypeScript package whose own TypeScript isn't installed)

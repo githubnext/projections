@@ -4,7 +4,7 @@
 //! analyzers can write thousands of warnings after its first error, so the end
 //! of its output, which a failure otherwise keeps, can hold only warnings.
 
-use projections_extractor_sdk::Failure;
+use projections_extractor_sdk::{Diagnostic, Failed, Failure};
 use std::collections::HashSet;
 
 /// Bytes of the rewritten output at most: inside the 3 KiB a failure shows, so
@@ -21,14 +21,37 @@ const TRACE_MARKER: &str = "Projections.Dotnet trace:";
 const FAILURE_MARKER: &str = "Projections.Dotnet failure:";
 
 /// Leads the output of the failed helper in `error`'s chain with the summary it
-/// wrote of its exception ([`summary_first`]), when it wrote one.
+/// wrote of its exception ([`summary_first`]), when it wrote one, and reports the
+/// failure by the exception's type. Its message quotes the application, which can
+/// hold what it read from its configuration, so it is the failure's first error:
+/// the run's log shows it, shared diagnostics leave it out.
 pub(crate) fn helper_summary_first(mut error: anyhow::Error) -> anyhow::Error {
-    if let Some(failure) = error.downcast_mut::<Failure>()
-        && let Some(shown) = summary_first(&String::from_utf8_lossy(&failure.stderr))
-    {
-        failure.stderr = shown.into_bytes();
+    let Some(failure) = error.downcast_mut::<Failure>() else {
+        return error;
+    };
+    let Some(shown) = summary_first(&String::from_utf8_lossy(&failure.stderr)) else {
+        return error;
+    };
+    let first = shown.lines().next().unwrap_or_default().to_owned();
+    failure.stderr = shown.into_bytes();
+    let failed = Failed {
+        summary: helper_failed(&first),
+        first: Some(Diagnostic::new(first)),
+    };
+    error.context(failed)
+}
+
+/// What a helper that failed with an exception whose summary's first line is `first` reports: the exception's type,
+/// never its message.
+fn helper_failed(first: &str) -> String {
+    let exception = first
+        .split_once(": ")
+        .map(|(kind, _)| kind)
+        .filter(|kind| !kind.is_empty() && kind.chars().all(|c| c.is_alphanumeric() || "._`+".contains(c)));
+    match exception {
+        Some(kind) => format!("The .NET helper failed with {kind}"),
+        None => "The .NET helper failed".to_owned(),
     }
-    error
 }
 
 /// The helper's failure summary (each exception's type and message, and the
@@ -39,9 +62,10 @@ pub(crate) fn helper_summary_first(mut error: anyhow::Error) -> anyhow::Error {
 /// the end of a long output; a trace long enough to cut its own marker from
 /// that end leaves only trace before the summary.
 pub(crate) fn summary_first(stderr: &str) -> Option<String> {
-    let stderr = stderr.replace("\r\n", "\n");
-    let (before, summary) = stderr.rsplit_once(FAILURE_MARKER)?;
-    let (application, trace) = before.rsplit_once(TRACE_MARKER).unwrap_or(("", before));
+    // Each marker is a line of its own: one quoted inside a message is the message's.
+    let stderr = format!("\n{}", stderr.replace("\r\n", "\n"));
+    let (before, summary) = stderr.rsplit_once(&format!("\n{FAILURE_MARKER}\n"))?;
+    let (application, trace) = before.rsplit_once(&format!("\n{TRACE_MARKER}\n")).unwrap_or(("", before));
     let mut text = String::new();
     let mut shown = 0;
     let lines = written(summary).chain(written(trace)).collect::<Vec<_>>();
@@ -70,17 +94,19 @@ fn written(text: &str) -> impl Iterator<Item = &str> {
     text.lines().filter(|line| !line.trim().is_empty())
 }
 
-/// Everything a failed `dotnet` command in `error`'s chain said, rather than the
-/// end of it its message keeps: for telling why it failed.
+/// Everything a failed `dotnet` command in `error`'s chain said, its stdout then
+/// its stderr, rather than the end of it its message keeps, which can start past
+/// its first error: for telling why it failed. `error`'s message when the command
+/// said nothing or none failed.
 pub fn said_in_full(error: &anyhow::Error) -> String {
-    let mut said = format!("{error:#}");
-    if let Some(failure) = error.downcast_ref::<Failure>() {
-        for output in [&failure.stdout, &failure.stderr] {
-            said.push('\n');
-            said.push_str(&String::from_utf8_lossy(output));
-        }
+    match error.downcast_ref::<Failure>() {
+        Some(failure) if !failure.stdout.is_empty() || !failure.stderr.is_empty() => format!(
+            "{}\n{}",
+            String::from_utf8_lossy(&failure.stdout),
+            String::from_utf8_lossy(&failure.stderr)
+        ),
+        _ => format!("{error:#}"),
     }
-    said
 }
 
 /// Rewrites the output of the failed `dotnet` command in `error`'s chain to
@@ -191,7 +217,8 @@ pub(crate) fn kind(line: &str) -> Kind {
 }
 
 /// Where `word` marks a diagnostic in `line`: at its start or after a `:`, then
-/// an optional code (`CS0103`, `NU1301`, `MSB4018`) and a `:`.
+/// an optional code (`CS0103`, `NU1301`, `MSB4018`, or an application's own, such as `MissingVersion` or `ERR_CONFIG`:
+/// a capital, then letters, digits and underscores) and a `:`.
 pub(crate) fn marker(line: &str, word: &str) -> Option<usize> {
     let mut from = 0;
     while let Some(found) = line[from..].find(word) {
@@ -203,12 +230,10 @@ pub(crate) fn marker(line: &str, word: &str) -> Option<usize> {
         }
         let rest = line[from..].trim_start();
         let length = rest
-            .find(|character: char| !character.is_ascii_alphanumeric())
+            .find(|character: char| !(character.is_ascii_alphanumeric() || character == '_'))
             .unwrap_or(rest.len());
         let code = &rest[..length];
-        let coded = code.is_empty()
-            || (code.starts_with(|character: char| character.is_ascii_uppercase())
-                && code.ends_with(|character: char| character.is_ascii_digit()));
+        let coded = code.is_empty() || code.starts_with(|character: char| character.is_ascii_uppercase());
         if coded && rest[length..].trim_start().starts_with(':') {
             return Some(at);
         }
@@ -247,7 +272,33 @@ pub fn without_credentials(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, errors_first, kind, summary_first};
+    use super::{Kind, errors_first, helper_summary_first, kind, summary_first};
+    use projections_extractor_sdk::{Failed, Failure};
+
+    #[test]
+    fn a_helper_s_exception_is_reported_by_its_type_and_its_message_stays_in_the_log() {
+        let stderr = "app log\nProjections.Dotnet failure:\nSystem.InvalidOperationException: Login failed: Password=pj-canary-dotnet;\n";
+        let error = helper_summary_first(
+            Failure {
+                message: "dotnet exited with exit status: 1".into(),
+                stdout: vec![],
+                stderr: stderr.as_bytes().to_vec(),
+            }
+            .into(),
+        );
+        let failed = Failed::of(&error);
+        assert_eq!(failed.summary, "The .NET helper failed with System.InvalidOperationException");
+        assert!(!failed.envelope().contains("pj-canary"), "{}", failed.envelope());
+        assert!(format!("{error:#}").contains("pj-canary-dotnet"), "the run's log keeps it");
+    }
+
+    #[test]
+    fn a_marker_quoted_in_a_message_is_the_messages() {
+        let shown =
+            summary_first("Projections.Dotnet failure:\nSystem.InvalidOperationException: it said Projections.Dotnet failure: inline\n")
+                .unwrap();
+        assert!(shown.starts_with("System.InvalidOperationException: it said"), "{shown}");
+    }
 
     #[test]
     fn output_without_the_helpers_summary_is_left_as_it_is() {

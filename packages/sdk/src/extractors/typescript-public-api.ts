@@ -1,5 +1,5 @@
 // `@githubnext/projections-sdk/extractors/typescript-public-api`: the typescript-public-api built-in's public library
-// (its analysis, model, convention utilities, passes and default composition, ./typescript-public-api/library.ts), and
+// (its analysis, model, convention utilities, stages and default composition, ./typescript-public-api/library.ts), and
 // `main`, which runs a composition as a custom extractor. Node only. The library uses the examined project's own
 // `typescript`, loaded from its checkout, as the built-in does; installing `typescript` adds its types.
 import {realpathSync} from 'node:fs'
@@ -14,7 +14,7 @@ import {
   type ExtractorContext,
   type Json,
   type Options,
-  type Passes,
+  type Pipeline,
 } from './typescript-public-api/library.ts'
 // By its public name, kept external: an extension's own `warn()` then records into the same module, the one the runner
 // preloads for an extractor it runs with `node`, or else the installed SDK's.
@@ -74,14 +74,14 @@ function inRevision(request: Request, declaredPath: string, missing: Set<string>
 }
 
 /**
- * Run a composition of typescript-public-api's passes as a custom extractor: read the request on stdin, extract, and
+ * Run a composition of typescript-public-api's stages as a custom extractor: read the request on stdin, extract, and
  * write the extraction (with its warnings) to stdout, or the failure report. `compose` gets the definition's options
- * and returns the passes; by default, the built-in's. It takes the built-in's inputs. A revision with none of the
+ * and returns the stages; by default, the built-in's. It takes the built-in's inputs. A revision with none of the
  * declared tsconfigs, entry point sources and patterns (one before they were added) gives an empty extraction with absent
  * presence, without loading the project's compiler; the built-in also leaves out the ones a revision lacks of several,
  * and reads a group that runs out of memory one package at a time, which a composition doesn't.
  */
-export async function main(compose: (options: Options) => Passes<Api> = defaults): Promise<void> {
+export async function main(compose: (options: Options) => Pipeline<Api> = defaults): Promise<void> {
   try {
     const request = readRequest()
     const paths = declared(request)

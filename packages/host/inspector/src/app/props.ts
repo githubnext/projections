@@ -1,6 +1,6 @@
 import type {ComponentProps, ComponentType, ReactNode} from 'react'
 import type {ComparisonDocument, ExtractionDocument, ProjectionEngine} from '@githubnext/projections-schemas'
-import type {ComputedComparison, LoadingStatusProps, RendererEntry, RulesRuntime} from '@githubnext/projections-host'
+import type {ComparisonMade, ComputedComparison, LoadingStatusProps, RendererEntry, RulesRuntime} from '@githubnext/projections-host'
 import type {ProjectionView} from '@githubnext/projections-host/ui'
 import type {InspectorApi} from '../client/api.js'
 import type {InspectorHandle, InspectorKeptResult, InspectorRunning} from '../control.js'
@@ -58,6 +58,12 @@ export interface InspectorAppProps {
    * frame, instead of the view's card floating over the stage: a pull request artifact's page.
    */
   detailsPanel?: boolean
+  /**
+   * Where a saved document's comparison was made, for the comparator's sentence in About this projection
+   * (`ComparisonMade`): `with-page` for a page that presents its comparison as saved and holds no comparator (a pull
+   * request artifact's), so it never says it compared in this browser. `here` by default.
+   */
+  comparisonMade?: ComparisonMade
   /**
    * In a bare view, what a one-revision view shows, at its toolbar's start where a comparison's mode switch sits, so
    * the toolbar spans the view in every state (the viewer's shows a commit's short hash there, or nothing).

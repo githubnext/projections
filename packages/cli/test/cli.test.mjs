@@ -183,6 +183,7 @@ test('extractor list/init work without execution; invalid flags, duplicate outpu
       'django-schema',
       'code-statistics',
       'prisma-schema',
+      'drizzle-schema',
       'jpa-schema',
       'rails-schema',
       'rails-routes',
@@ -190,6 +191,7 @@ test('extractor list/init work without execution; invalid flags, duplicate outpu
       'phoenix-routes',
       'laravel-schema',
       'laravel-routes',
+      'nestjs-routes',
       'go-orm-schema',
       'sql-schema',
       'openapi-spec',
@@ -197,6 +199,7 @@ test('extractor list/init work without execution; invalid flags, duplicate outpu
       'renderer-scenarios',
       'scip-file-references',
       'command-output',
+      'mcp-server',
     ],
   )
   await cli(root, ['init', 'files', '--extractor', 'repository-map'])

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:githubnext:projections:dotnet-facts:efcore.table",
+  "title": "The .NET extractors' fact: efcore.table",
+  "description": "A table of the application's relational model, as EF Core maps it. Its ID is `table:` and its schema and name as JSON (`table:[\"dbo\",\"Orders\"]`).",
+  "type": "object",
+  "required": ["kind", "id", "name"],
+  "properties": {
+    "kind": {
+      "description": "The fact's kind.",
+      "type": "string",
+      "const": "efcore.table"
+    },
+    "id": {
+      "$ref": "urn:githubnext:projections:dotnet-facts:facts#/$defs/id"
+    },
+    "name": {
+      "description": "The table's name.",
+      "type": "string",
+      "minLength": 1
+    },
+    "schema": {
+      "description": "The table's schema, when it has one, as EF Core gives it.",
+      "type": "string"
+    },
+    "comment": {
+      "description": "The table's comment.",
+      "type": "string"
+    }
+  }
+}

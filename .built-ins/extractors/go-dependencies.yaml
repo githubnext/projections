@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/go-dependencies:
     library: [packages/extractors/go-modules]
     entry: [packages/extractors/go-dependencies/src/lib.rs]

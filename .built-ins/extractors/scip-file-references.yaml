@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/scip-file-references:
     library: [packages/extractors/scip]
     entry: [packages/extractors/scip-file-references/src/lib.rs]

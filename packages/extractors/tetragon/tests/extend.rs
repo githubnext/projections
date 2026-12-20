@@ -1,24 +1,24 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's conventions composed on top of the
-//! built-in's default composition, through the public library alone, without changing the built-in. Its passes are the
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's conventions composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its stages are the
 //! examples the README's "Extending" section shows.
 
 use projections_extractor_sdk::{repository_files, testing};
-use projections_extractor_tetragon::{PASS_POLICIES, PASS_WORKLOADS, Pass, Passes, WorkloadKind, defaults, extract};
+use projections_extractor_tetragon::{Pipeline, STAGE_POLICIES, STAGE_WORKLOADS, Stage, WorkloadKind, defaults, extract};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
 
 /// The team's platform runs services as its own `Microservice` resources, whose pod template is `spec.pod`.
-fn microservices() -> Pass {
-    Pass::new("microservices", |database| {
+fn microservices() -> Stage {
+    Stage::new("microservices", |database| {
         database.workload_kinds.push(WorkloadKind::new("Microservice", &["spec", "pod"]));
         Ok(())
     })
 }
 
 /// The team's convention: a policy's `security.example.com/owner` annotation names the team that owns it.
-fn owners() -> Pass {
-    Pass::new("owners", |database| {
+fn owners() -> Stage {
+    Stage::new("owners", |database| {
         let model = &mut database.model;
         for entity in model.entities.iter_mut().filter(|entity| entity["kind"] == "policy") {
             let id = entity["id"].as_str().unwrap_or_default();
@@ -32,10 +32,10 @@ fn owners() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
+fn compose() -> Pipeline {
     defaults()
-        .after(PASS_POLICIES, [owners()])
-        .before(PASS_WORKLOADS, [microservices()])
+        .after(STAGE_POLICIES, [owners()])
+        .before(STAGE_WORKLOADS, [microservices()])
 }
 
 const LEDGER: &str = "apiVersion: platform.example.com/v1
@@ -67,9 +67,9 @@ fn copy(from: &Path, to: &Path) {
     }
 }
 
-/// The extraction `passes` make of the deployment fixture's head, with the team's `Microservice` and an owner on
+/// The extraction `pipeline` make of the deployment fixture's head, with the team's `Microservice` and an owner on
 /// `protect-credentials`.
-fn extraction(passes: Passes) -> Value {
+fn extraction(pipeline: Pipeline) -> Value {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tetragon-policies/tests/fixtures/deployment");
     let scratch = tempfile::tempdir().unwrap();
     let root = scratch.path().canonicalize().unwrap();
@@ -84,7 +84,7 @@ fn extraction(passes: Passes) -> Value {
     let inputs: Value = serde_json::from_str(&fs::read_to_string(fixture.join("inputs.json")).unwrap()).unwrap();
     let definition = json!({"id": "runtime-policies", "extractor": "tetragon-policies", "inputs": inputs});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
 }
 
 fn entities<'a>(extraction: &'a Value, kind: &str, label: &str) -> Vec<&'a Value> {
@@ -150,38 +150,41 @@ fn a_teams_workload_kind_and_owner_annotation_compose_on_the_default() {
 }
 
 #[test]
-fn a_composition_naming_a_pass_it_lacks_fails() {
+fn a_composition_naming_a_stage_it_lacks_fails() {
     let scratch = tempfile::tempdir().unwrap();
     let definition = json!({"id": "runtime-policies", "extractor": "tetragon-policies", "inputs": {}});
     let cx = testing::context(scratch.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().before("rules", [owners()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass before `rules`") && error.contains("sources, crds, policies, agent, kernels, workloads"),
+        error.contains("a stage before `rules`") && error.contains("tetragon-policies/sources, tetragon-policies/crds, tetragon-policies/policies, tetragon-policies/agent, tetragon-policies/kernels, tetragon-policies/workloads"),
         "{error}"
     );
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let scratch = tempfile::tempdir().unwrap();
     let definition = json!({"id": "runtime-policies", "extractor": "tetragon-policies", "inputs": {}});
     let cx = testing::context(scratch.path(), definition).with_files(vec![]);
     let error = extract(
         &cx,
         defaults()
-            .before("sources", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before(
+                "tetragon-policies/sources",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .before("rules", [owners()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass before `rules`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage before `rules`, which it doesn't have"), "{error}");
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
@@ -191,13 +194,13 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let cx = testing::context(scratch.path(), definition).with_files(vec![]);
     let error = extract(&cx, composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }
 
 #[test]
-fn a_missing_pass_fails_before_the_inputs_are_read() {
+fn a_missing_stage_fails_before_the_inputs_are_read() {
     let scratch = tempfile::tempdir().unwrap();
     let definition = json!({"id": "runtime-policies", "extractor": "tetragon-policies", "inputs": {"namespace": 5}});
     let cx = || testing::context(scratch.path(), definition.clone()).with_files(vec![]);
@@ -205,5 +208,5 @@ fn a_missing_pass_fails_before_the_inputs_are_read() {
     let read = format!("{:#}", extract(&cx(), defaults()).unwrap_err());
     assert!(read.contains("inputs.namespace"), "{read}");
     let error = format!("{:#}", extract(&cx(), defaults().before("rules", [owners()])).unwrap_err());
-    assert!(error.contains("a pass before `rules`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage before `rules`, which it doesn't have"), "{error}");
 }

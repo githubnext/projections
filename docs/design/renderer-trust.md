@@ -214,6 +214,10 @@ Any of these would be a reason to revisit:
   from CI artifacts ("Hosted views never load custom renderers from artifacts",
   `docs/guides/how-it-works.md`).
 
+[Renderers from source, in artifacts and hosted views](renderers-from-source.md)
+proposes such an exception for CI consumers and hosted views: the base branch's
+push run supplies a renderer it built, and its `trust: true` is the grant.
+
 ## Options for the future
 
 Whatever comes back should be decided lazily, when a projection's renderer is

@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's conventions composed on top of the
-//! built-in's default composition, through the public library alone, without changing the built-in. Its passes are the
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's conventions composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its stages are the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_go_modules::{PASS_REQUIREMENTS, Pass, Passes, defaults, extract};
+use projections_extractor_go_modules::{Pipeline, STAGE_REQUIREMENTS, Stage, defaults, extract};
 use projections_extractor_sdk::{key, repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -23,8 +23,8 @@ replace github.com/acme/ledger => ../ledger
 ";
 
 /// The team's own modules (`github.com/acme/...`, of any major version) are marked internal.
-fn ours() -> Pass {
-    Pass::new("ours", |modules| {
+fn ours() -> Stage {
+    Stage::new("ours", |modules| {
         for requirement in &mut modules.requirements {
             if requirement.require.path.starts_with("github.com/acme/") {
                 requirement.data.insert("internal".into(), true.into());
@@ -35,8 +35,8 @@ fn ours() -> Pass {
 }
 
 /// A sibling module of the repository, required through a directory replacement, is drawn by its own projection.
-fn without_siblings() -> Pass {
-    Pass::new("without-siblings", |modules| {
+fn without_siblings() -> Stage {
+    Stage::new("without-siblings", |modules| {
         modules
             .requirements
             .retain(|requirement| requirement.replace.as_ref().is_none_or(|replace| replace.new_version.is_some()));
@@ -45,17 +45,17 @@ fn without_siblings() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults().after(PASS_REQUIREMENTS, [ours(), without_siblings()])
+fn compose() -> Pipeline {
+    defaults().after(STAGE_REQUIREMENTS, [ours(), without_siblings()])
 }
 
-/// The extraction `passes` make of a module whose go.mod is `GO_MOD`.
-fn collect(passes: Passes) -> anyhow::Result<Value> {
+/// The extraction `pipeline` make of a module whose go.mod is `GO_MOD`.
+fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join("go.mod"), GO_MOD).unwrap();
     let definition = json!({"id": "go", "extractor": "go-dependencies", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes))
+    testing::extract(&cx, |cx| extract(cx, pipeline))
 }
 
 fn by_id(extraction: &Value, field: &str) -> Map<String, Value> {
@@ -104,38 +104,42 @@ fn a_teams_conventions_compose_on_the_built_in() {
 }
 
 #[test]
-fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
+fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let error = collect(defaults().after("lockfile", [ours()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass after `lockfile`") && error.contains("manifest, requirements, graph"),
+        error.contains("a stage after `lockfile`")
+            && error.contains("go-dependencies/manifest, go-dependencies/requirements, go-dependencies/graph"),
         "{error}"
     );
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
         defaults()
-            .before("manifest", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before(
+                "go-dependencies/manifest",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("lockfile", [ours()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass after `lockfile`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `lockfile`, which it doesn't have"), "{error}");
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
     let error = collect(composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

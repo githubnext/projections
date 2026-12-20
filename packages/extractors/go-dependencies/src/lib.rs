@@ -1,4 +1,4 @@
-//! The `go-dependencies` built-in: [`projections_extractor_go_modules`]'s default composition of passes, which a team
+//! The `go-dependencies` built-in: [`projections_extractor_go_modules`]'s default pipeline of stages, which a team
 //! composes its own conventions on top of (see that library).
 
 use anyhow::Result;

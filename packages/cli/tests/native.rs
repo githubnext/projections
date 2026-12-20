@@ -28,8 +28,16 @@ fn git(root: &Path, args: &[&str]) -> String {
 }
 
 fn fixture() -> tempfile::TempDir {
+    fixture_in("sha1")
+}
+
+/// The fixture in a repository of Git's `format` object format (`sha1` or `sha256`).
+fn fixture_in(format: &str) -> tempfile::TempDir {
     let root = tempfile::tempdir().unwrap();
-    git(root.path(), &["init", "--template=", "--quiet"]);
+    git(
+        root.path(),
+        &["init", "--template=", "--quiet", &format!("--object-format={format}")],
+    );
     git(root.path(), &["config", "user.name", "Native fixture"]);
     git(root.path(), &["config", "user.email", "native@example.invalid"]);
     fs::write(root.path().join("file.txt"), "first").unwrap();
@@ -665,7 +673,19 @@ fn artifacts_reject_duplicate_keys_and_no_overwrite_outputs() {
 #[test]
 #[cfg_attr(windows, ignore = "Uses /bin/sh gh and git stand-ins")]
 fn native_pr_acquires_actual_immutable_git_objects_and_never_grants_trust() {
-    let root = fixture();
+    acquires_pull_request("sha1");
+}
+
+#[test]
+#[cfg_attr(windows, ignore = "Uses /bin/sh gh and git stand-ins")]
+fn native_pr_acquires_a_sha256_repository_s_commits() {
+    acquires_pull_request("sha256");
+}
+
+/// `projections pr` on a repository of Git's `format` object format: it fetches the pull request's actual commits
+/// into its cache and compares them, running nothing it wasn't trusted to.
+fn acquires_pull_request(format: &str) {
+    let root = fixture_in(format);
     let marker = root.path().join("must-not-execute");
     fs::create_dir_all(root.path().join(".projections")).unwrap();
     fs::write(
@@ -800,6 +820,17 @@ fn sigterm_cancels_the_native_cli_and_reaps_its_collector() {
 /// items, and no second error document.
 fn first_document(stdout: &str) -> Value {
     serde_json::from_str(stdout).unwrap()
+}
+
+/// A saved document's notices, which a viewer draws as bands above the stage.
+fn artifact_notices(document: &Value) -> Vec<String> {
+    document["notices"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect()
 }
 
 fn run(root: &Path, path: &Path, args: &[&str]) -> (bool, String, String) {
@@ -1135,11 +1166,6 @@ fn v2_show_compare_definition_source_and_comparators() {
     );
     assert!(ok && text.contains("Added entity Second [two]"), "{stderr}");
     // Each side is named by its file and the commit it was extracted from, not as the working tree.
-    let sides = format!(
-        "a.json (extracted from commit {}), after is b.json (extracted from commit {})",
-        &a[..12],
-        &b[..12]
-    );
     assert!(
         text.contains(&format!(
             "Comparing a.json (extracted from commit {}) with b.json (extracted from commit {}).",
@@ -1164,10 +1190,14 @@ fn v2_show_compare_definition_source_and_comparators() {
         ],
     );
     assert!(ok, "{stderr}");
+    // Only the text names the files: the document holds no notice of them for a viewer to draw as a band.
     let compared: Value = serde_json::from_str(&json).unwrap();
-    assert_eq!(
-        compared["notices"][0],
-        json!(format!("Compared saved extractions: before is {sides}."))
+    let notices = artifact_notices(&compared);
+    assert!(
+        notices
+            .iter()
+            .all(|notice| !notice.contains("a.json") && !notice.contains("b.json")),
+        "{notices:?}"
     );
     let (ok, _, stderr) = run(repo, path.path(), &["show", &b, "-p", "svc", "--trust", "--output", "b-own.json"]);
     assert!(ok, "{stderr}");
@@ -1266,9 +1296,9 @@ fn v2_show_compare_definition_source_and_comparators() {
     assert!(!json.contains(repo.to_str().unwrap()), "{json}");
     assert!(json.contains("Supplied as extractor output in raw-a.json;"), "{json}");
 
-    // Saved from the working tree, clean and then with an uncommitted change: each named by its file and the commit
-    // the working tree was on, in the text as given and in the JSON document by its name alone, since a saved document
-    // holds no path of the machine that made it.
+    // Saved from the working tree, clean and then with an uncommitted change: each named in the text by its file as
+    // given and the commit the working tree was on. The JSON document names neither file, nor any path of the machine
+    // that made it.
     let saved = tempfile::tempdir().unwrap();
     let (clean, dirty) = (saved.path().join("clean.json"), saved.path().join("dirty.json"));
     let head = commit(repo);
@@ -1310,13 +1340,12 @@ fn v2_show_compare_definition_source_and_comparators() {
     assert!(ok && text.contains(&format!("Comparing {sides}.")), "{text}{stderr}");
     let (ok, json, stderr) = compare(true);
     assert!(ok, "{stderr}");
-    assert_eq!(
-        serde_json::from_str::<Value>(&json).unwrap()["notices"][0],
-        json!(format!(
-            "Compared saved extractions: before is clean.json (extracted from the working tree at {}), after is dirty.json (extracted from uncommitted changes on {}).",
-            &head[..12],
-            &head[..12]
-        ))
+    let notices = artifact_notices(&serde_json::from_str(&json).unwrap());
+    assert!(
+        notices
+            .iter()
+            .all(|notice| !notice.contains("clean.json") && !notice.contains("dirty.json")),
+        "{notices:?}"
     );
     // Neither the files' directory nor the repository is anywhere in the document.
     let directory = saved.path().to_str().unwrap();

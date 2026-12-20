@@ -1,7 +1,7 @@
 import type {Extraction, Relationship} from '@githubnext/projections-schemas'
 export {openingFloorPx} from './constants.js'
 export * from './generated.js'
-export * from './word-diff.js'
+export * from './text-diff/index.js'
 export * from './quantities.js'
 export * from './steps.js'
 export * from './schedule.js'
@@ -19,6 +19,7 @@ export * from './presentation/review.js'
 export * from './presentation/no-changes.js'
 export * from './presentation/presence.js'
 export * from './presentation/code-text.js'
+export * from './presentation/view-change.js'
 
 /**
  * Marks an element whose text is a code identifier or symbol (a function,

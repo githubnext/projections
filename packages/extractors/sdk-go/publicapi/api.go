@@ -1,10 +1,10 @@
 // Package publicapi is the core of the go-public-api built-in, public so a team composes its own conventions on top of
 // it rather than fork it: the exported API of a Go module's importable packages, read with go/types, as api/v0.
 //
-// Analyze loads and type-checks the module once. Passes, each a named step, turn the analysis into declarations: the
+// Analyze loads and type-checks the module once. Stages, each a named step, turn the analysis into declarations: the
 // packages the API covers, their exported package-level declarations, the methods and fields of their types. Default
 // is the built-in's composition; Main runs a composition as an extractor, so the built-in is Main(Default) and an
-// extension is Main with passes of its own put before or after a named one, or one replaced.
+// extension is Main with stages of its own put before or after a named one, or one replaced.
 package publicapi
 
 import (
@@ -19,7 +19,7 @@ import (
 	"github.com/githubnext/projections/packages/extractors/sdk-go/goprogram"
 )
 
-// Analysis is the loaded, type-checked program the passes read. An Analysis serves one Run.
+// Analysis is the loaded, type-checked program the stages read. An Analysis serves one Run.
 type Analysis struct {
 	// Program is the type-checked program: the packages the patterns matched, in `go list` order.
 	Program *goprogram.Program
@@ -67,7 +67,7 @@ type Declaration struct {
 	Position token.Pos
 }
 
-// API is what passes share: the analysis they read and the declarations they draw.
+// API is what stages share: the analysis they read and the declarations they draw.
 type API struct {
 	*Analysis
 	Options Options
@@ -98,10 +98,10 @@ func (a *API) Add(d *Declaration) error {
 // Declaration is the declaration with the ID id, or nil.
 func (a *API) Declaration(id string) *Declaration { return a.byID[id] }
 
-// Declarations are the declarations, in the order passes added them.
+// Declarations are the declarations, in the order stages added them.
 func (a *API) Declarations() []*Declaration { return slices.Clone(a.declarations) }
 
-// Packages are the declarations of the packages the API covers, in the order passes added them.
+// Packages are the declarations of the packages the API covers, in the order stages added them.
 func (a *API) Packages() []*Declaration {
 	var packages []*Declaration
 	for _, d := range a.declarations {

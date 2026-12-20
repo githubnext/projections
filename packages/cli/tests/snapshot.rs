@@ -1914,6 +1914,48 @@ fn a_card_grown_after_its_renderer_painted_shows_the_drawing_at_its_height() {
     );
 }
 
+/// A renderer that opens WebRTC connections, as one sending data out would: through a STUN server on loopback (UDP),
+/// and a TURN server over TCP at an address other than `127.0.0.1`, the one host the browser reaches: IPv6's loopback,
+/// where the machine has it. The CLI's browser sends neither, though no content security policy directive governs
+/// WebRTC.
+#[test]
+fn a_renderer_s_webrtc_reaches_nothing_from_the_cli_s_browser() {
+    if prerequisites("snapshot of a renderer using WebRTC").is_none() {
+        return;
+    }
+    let udp = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let stun = udp.local_addr().unwrap().port();
+    // Loopback only, so the test never listens on the network.
+    let tcp = std::net::TcpListener::bind("[::1]:0");
+    let turn = tcp
+        .as_ref()
+        .ok()
+        .and_then(|tcp| tcp.local_addr().ok())
+        .map(|address| format!("{{urls: 'turn:{address}?transport=tcp', username: 'u', credential: 'p'}}, "));
+    let script = format!(
+        "(() => {{ const connection = new RTCPeerConnection({{iceServers: [{}{{urls: 'stun:127.0.0.1:{stun}'}}]}}); \
+         connection.createDataChannel('out'); connection.createOffer().then(offer => connection.setLocalDescription(offer)); \
+         window.kept = connection }})();",
+        turn.unwrap_or_default()
+    );
+    let (.., notes, status) = slow_graph_comparison(&[&script], &[]);
+    assert!(status.success(), "{notes}");
+    udp.set_nonblocking(true).unwrap();
+    let mut buffer = [0u8; 1500];
+    let received = std::iter::from_fn(|| udp.recv(&mut buffer).ok()).count();
+    assert_eq!(received, 0, "the renderer's STUN requests reached the network: {notes}");
+    match tcp {
+        Ok(tcp) => {
+            tcp.set_nonblocking(true).unwrap();
+            assert!(
+                tcp.accept().is_err(),
+                "the renderer's TURN connection over TCP reached the network: {notes}"
+            );
+        }
+        Err(error) => eprintln!("not checking WebRTC over TCP: no IPv6 loopback to listen on ({error})"),
+    }
+}
+
 /// As above, but the renderer's frame hears of its resizes late (`LATE_RESIZE`), as on a busy machine: it acknowledges a
 /// paint at the frame's first height, and the page grows the frame only then, which the renderer lays out and draws
 /// again seconds later. However often the page is opened again, each opening's renderer painted at the old height
@@ -2294,6 +2336,54 @@ fn html_pages_hold_custom_renderers_under_the_trust_rule() {
     assert!(marked(&custom, "changed"), "the renderer of the definition that applied");
 }
 
+/// `--pr-artifact` leaves a custom renderer out and draws the page's stills with the built-in renderer for the
+/// extraction's schema, as the page's own view draws it, from the document as saved: the stills are there for a
+/// projection with a custom renderer too, with --trust or without.
+#[test]
+fn a_pr_artifact_of_a_custom_renderer_has_its_stills() {
+    let Some(browser) = prerequisites("pull request artifact of a custom renderer") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    let path = repo.path();
+    fs::create_dir_all(path.join("ui")).unwrap();
+    fs::copy(assets().join("renderers/file-packing/index.html"), path.join("ui/index.html")).unwrap();
+    fs::copy(assets().join("renderers/file-packing/renderer.json"), path.join("ui/renderer.json")).unwrap();
+    fs::write(
+        definition_file(path.join(".projections/files/projection.json")),
+        serde_json::to_vec(&json!({"id": "files", "extractor": "repository-map", "renderer": {"sources": ["ui"], "bundle": "ui"}}))
+            .unwrap(),
+    )
+    .unwrap();
+    git(path, &["add", "--all"]);
+    git(path, &["commit", "--quiet", "-m", "custom renderer"]);
+    fs::write(path.join("src/added.ts"), "export {}\n").unwrap();
+    git(path, &["add", "--all"]);
+    git(path, &["commit", "--quiet", "-m", "a file"]);
+    let output = tempfile::tempdir().unwrap();
+    for (name, trust) in [("untrusted.html", &[][..]), ("trusted.html", &["--trust"][..])] {
+        let page = output.path().join(name);
+        let result = cli(
+            path,
+            &browser,
+            &[
+                &["compare", "HEAD~1..HEAD", "-p", "files", "--pr-artifact", &page.to_string_lossy()],
+                trust,
+            ]
+            .concat(),
+        );
+        succeeded(&result);
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert!(!stderr.contains("no still images"), "{stderr}");
+        let html = fs::read_to_string(&page).unwrap();
+        assert_eq!(
+            html.matches("data:image/png;base64,").count(),
+            2,
+            "{name} has its light and dark stills"
+        );
+    }
+}
+
 /// A saved document's custom renderer draws where the document's commit (or its definition there) is missing, as when
 /// a trial's documents are replayed: from the working tree's definition, from a projections folder beside the
 /// documents, or from one --projections names. It never waits out the renderer frame's timeout.
@@ -2424,6 +2514,7 @@ async fn the_port_and_pipe_transports_render_the_same_image() {
         definition: DefinitionSource::Base,
         definition_revision: None,
         renderer_bundle: None,
+        custom_renderer: snapshot::CustomRenderer::Defined,
         assets: assets(),
         mode: Some(snapshot::Mode::SideBySide),
         progress: None,
@@ -2467,6 +2558,7 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
         definition: DefinitionSource::Base,
         definition_revision: None,
         renderer_bundle: None,
+        custom_renderer: snapshot::CustomRenderer::Defined,
         assets: assets(),
         mode: Some(snapshot::Mode::SideBySide),
         progress: None,
@@ -2860,7 +2952,7 @@ fn definition_file(path: std::path::PathBuf) -> std::path::PathBuf {
 }
 
 /// `--pr-artifact` is refused before anything is extracted or written: beside `--all`, which writes no page, and at a
-/// path another output (the image or `--html`) also writes, or that already exists.
+/// path another output (the image or `--html`) also writes, or that already exists. Its own options need it.
 #[test]
 fn a_pr_artifact_path_is_checked_before_anything_is_written() {
     let (repo, base, head) = repository();
@@ -2878,6 +2970,10 @@ fn a_pr_artifact_path_is_checked_before_anything_is_written() {
         &["compare", &range, "--all", "--pr-artifact", &file("all.html")],
         "cannot be used with",
     );
+    // The page's options need the page.
+    for command in [["show", head.as_str(), "-p", "files"], ["compare", range.as_str(), "-p", "files"]] {
+        refused(&[&command[..], &["--no-pr-artifact-art"]].concat(), "--pr-artifact <FILE>");
+    }
     let page = file("page.html");
     refused(
         &["show", &head, "-p", "files", "--png", &page, "--pr-artifact", &page],
@@ -2905,6 +3001,7 @@ fn a_pr_artifact_path_is_checked_before_anything_is_written() {
             "--timeout",
             "5",
             "--browser-no-sandbox",
+            "--no-pr-artifact-art",
         ],
         "--pr-artifact never overwrites files",
     );
@@ -2950,6 +3047,7 @@ async fn an_unfitted_bare_frame_is_the_stage_at_its_size() {
         definition: DefinitionSource::Base,
         definition_revision: None,
         renderer_bundle: None,
+        custom_renderer: snapshot::CustomRenderer::Defined,
         assets: assets(),
         mode: None,
         progress: None,

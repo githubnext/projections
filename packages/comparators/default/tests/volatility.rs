@@ -119,7 +119,7 @@ fn without_variation_nothing_changes() {
     let comparison = compare(&before, &before, &json!({})).unwrap();
     assert_eq!(
         comparison,
-        json!({"protocolVersion": 0, "changes": [], "steps": [], "order": {"reverse": "mirror"}})
+        json!({"protocolVersion": 0, "changes": [], "steps": [], "order": {"reverse": "mirror"}, "groups": []})
     );
     let mut undeclared = before.clone();
     undeclared.as_object_mut().unwrap().remove("volatile");

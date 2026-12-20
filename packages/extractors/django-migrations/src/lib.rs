@@ -1,7 +1,7 @@
 //! Django migrations: the schema a Django project's or library's committed migrations build, read without running
 //! Python or a database.
 //!
-//! The built-in is composable (see docs/design/decomposable-built-ins.md): everything it extracts is the public
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public
 //! `projections-extractor-django` library, and its extraction is that library's default composition,
 //! `extract(cx, defaults())`, as a custom extractor that composes its own conventions on top runs it. This crate only
 //! describes it.
@@ -55,7 +55,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     apps.iter().flat_map(|app| under(app, &["migrations"])).collect()
 }
 
-/// The default composition of the `django` library's passes.
+/// The default pipeline of the `django` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

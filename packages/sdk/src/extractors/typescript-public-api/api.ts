@@ -12,7 +12,7 @@ import {
   type Renderer,
   type Unresolved,
 } from '@githubnext/projections-typescript-support/api'
-import type {Flow} from '../../decomposition.ts'
+import type {Context} from '../../extractor/pipeline.ts'
 import type {Analysis} from './analysis.ts'
 
 /** The namespace of the built-in's entities: an export's ID is `ts-api:<package>:<subpath>:<name>`, a member's below it. */
@@ -42,7 +42,7 @@ export interface Export {
   /**
    * Whether this entry reports it: a declaration a wildcard subpath (`./*`) reaches is reported once, under a subpath
    * of its own when one exports it, else under the wildcard subpath of the module declaring it, else under the first
-   * that re-exports it. `declarations` decides it again among the exports the passes kept, so leaving one out never
+   * that re-exports it. `declarations` decides it again among the exports the stages kept, so leaving one out never
    * leaves out a declaration another that is kept exports.
    */
   readonly reported: boolean
@@ -58,7 +58,7 @@ export interface Resolved extends Export {
 export interface Declaration {
   readonly exported: Resolved
   readonly description: ExportDescription
-  /** Its entity, which a pass may annotate (its `data`) before the extraction is written. */
+  /** Its entity, which a stage may annotate (its `data`) before the extraction is written. */
   readonly entity: Entity
 }
 
@@ -72,8 +72,8 @@ export interface Member {
 }
 
 /**
- * The public API as passes read and draw it: the entry points, what they export, and the entities drawn from them. A
- * pass may replace `entries` (before `exports`) or `exports` (before `declarations`), annotate a drawn entity's data, or
+ * The public API as stages read and draw it: the entry points, what they export, and the entities drawn from them. A
+ * stage may replace `entries` (before `exports`) or `exports` (before `declarations`), annotate a drawn entity's data, or
  * `remove` an entity it doesn't want; an export removed before `declarations` is never read.
  */
 export class Api {
@@ -87,7 +87,7 @@ export class Api {
   /** Exported namespaces' members, by their namespace's name (`API.Left`). */
   qualified = new Map<ts.Symbol, string>()
   /**
-   * The entry points `exports` listed any export of. One a pass then left every export of out of `exports` declares
+   * The entry points `exports` listed any export of. One a stage then left every export of out of `exports` declares
    * none of the API, so an error in its file doesn't fail the extraction.
    */
   readonly listed = new Set<Entry>()
@@ -130,7 +130,7 @@ export class Api {
     return created
   }
 
-  /** Draw an export's entity. A built-in pass's step: an extension draws its own items with `flow.graph`. */
+  /** Draw an export's entity. A built-in stage's step: an extension draws its own items with `context.graph`. */
   draw(declaration: Declaration): void {
     this.drawn.set(declaration.entity.id, declaration)
     this.nodes.set(declaration.entity.id, declaration.entity)
@@ -200,5 +200,5 @@ export class Api {
   }
 }
 
-/** The state typescript-public-api's passes share: its `Api` as `flow.analysis`, and an extension's own items. */
-export type ApiFlow = Flow<Api>
+/** The state typescript-public-api's stages share: its `Api` as `context.analysis`, and an extension's own items. */
+export type ApiContext = Context<Api>

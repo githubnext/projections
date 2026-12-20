@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:githubnext:projections:dotnet-facts:di.registration",
+  "title": "The .NET extractors' fact: di.registration",
+  "description": "One registration of the application's service collection, as the container holds it: its service, lifetime and key, and what it binds the service to. Its ID (`registration:3`) is its position in the collection, from 0.",
+  "type": "object",
+  "required": ["kind", "id", "index", "service", "lifetime", "keyed"],
+  "properties": {
+    "kind": {
+      "description": "The fact's kind.",
+      "type": "string",
+      "const": "di.registration"
+    },
+    "id": {
+      "$ref": "urn:githubnext:projections:dotnet-facts:facts#/$defs/id"
+    },
+    "index": {
+      "description": "The registration's position in the collection, from 0.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "service": {
+      "$ref": "urn:githubnext:projections:dotnet-facts:facts#/$defs/id",
+      "description": "The service type, by its `di.type`'s ID."
+    },
+    "lifetime": {
+      "description": "`Singleton`, `Scoped` or `Transient`, as the container names it.",
+      "type": "string",
+      "minLength": 1
+    },
+    "keyed": {
+      "description": "Whether it was registered with a key (`AddKeyedSingleton`), even `null`.",
+      "type": "boolean"
+    },
+    "key": {
+      "description": "The key's identity: `unkeyed`, or a keyed registration's (`System.Private.CoreLib:System.String:blue`). Absent when the key has none that is stable across runs, such as an object compared by reference.",
+      "type": "string",
+      "minLength": 1
+    },
+    "keyLabel": {
+      "description": "How C# writes a keyed registration's key (`\"blue\"`, `42L`, `typeof(Gateway)`), when it has an identity.",
+      "type": "string",
+      "minLength": 1
+    },
+    "keyType": {
+      "description": "The type of a key without an identity, by its ID.",
+      "type": "string",
+      "minLength": 1
+    },
+    "binding": {
+      "description": "What it binds its service to, when its key has an identity: an implementation type, an instance, or a factory.",
+      "enum": ["type", "instance", "factory"]
+    },
+    "implementation": {
+      "$ref": "urn:githubnext:projections:dotnet-facts:facts#/$defs/id",
+      "description": "A type binding's implementation type, or an instance binding's instance's type, by its `di.type`'s ID."
+    },
+    "factory": {
+      "$ref": "#/$defs/factory"
+    }
+  },
+  "$defs": {
+    "factory": {
+      "description": "A factory binding's factory, named by its source, never by a name the compiler makes up.",
+      "type": "object",
+      "required": ["binds", "shown"],
+      "properties": {
+        "binds": {
+          "description": "The factory's identity, from its source (`Fixture:Fixture.Composition::Services:lambda`).",
+          "type": "string",
+          "minLength": 1
+        },
+        "shown": {
+          "description": "How the factory reads (`lambda in Composition.Services`).",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

@@ -13,12 +13,12 @@ this crate's default composition:
 projections_extractor_python_api::extract(cx, projections_extractor_python_api::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_python_api::main(defaults().after(PASS_PARSE, [internal()]))
+    projections_extractor_python_api::main(defaults().after(STAGE_PARSE, [internal()]))
 }
 ```
 
@@ -50,7 +50,7 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   tells whether an interpreter is older than its lowest bound. A parse failure
   names it, and `projections explore` and `doctor` call it through the catalog's
   `candidacy` to report the interpreter to install as a need.
-- `src/lib.rs` holds the `Api` the passes build: the packages (`Package`), their
+- `src/lib.rs` holds the `Api` the stages build: the packages (`Package`), their
   modules with their sources (`Module`), read through the Context (so the runner
   can serve them from Git objects, `access: files`), then the declarations the
   helper writes. `Api::retain` keeps the declarations a predicate accepts and
@@ -70,24 +70,25 @@ normalizes annotations and defaults, so the extraction is the same whatever the
 source's formatting, and the same with every Python from 3.9 (the tests' golden
 files hold on Python 3.9 and 3.14 alike).
 
-## Passes
+## Stages
 
-`defaults()` runs these passes over an `Api`, in order:
+`defaults()` runs these stages over an `Api`, in order:
 
-| Pass                         | What it does                                                                                                                                                                                                                      |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages` (`PASS_PACKAGES`) | Reads `inputs.root`, `inputs.packages` and `pyproject.toml`, and finds the packages (`layout::locate`). A revision without the manifest, or without every package `inputs.packages` names, is absent, and later passes do nothing |
-| `modules` (`PASS_MODULES`)   | Lists each package's modules (`modules::modules`) and reads their sources into `Api::modules`                                                                                                                                     |
-| `parse` (`PASS_PARSE`)       | Has the helper parse the modules into the public declarations (`Api::entities`) and the `contains` relationships between them (`Api::relationships`); a module it can't parse fails, naming its line                              |
+| Stage                                           | What it does                                                                                                                                                                                                                      |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `python-public-api/packages` (`STAGE_PACKAGES`) | Reads `inputs.root`, `inputs.packages` and `pyproject.toml`, and finds the packages (`layout::locate`). A revision without the manifest, or without every package `inputs.packages` names, is absent, and later stages do nothing |
+| `python-public-api/modules` (`STAGE_MODULES`)   | Lists each package's modules (`modules::modules`) and reads their sources into `Api::modules`                                                                                                                                     |
+| `python-public-api/parse` (`STAGE_PARSE`)       | Has the helper parse the modules into the public declarations (`Api::entities`) and the `contains` relationships between them (`Api::relationships`); a module it can't parse fails, naming its line                              |
 
-`Passes` puts a pass of a team's own `before` or `after` a named one, `replace`s
-one or runs `without` one; a composition naming a pass it lacks fails, listing
-the passes it has. `extract(cx, passes)` runs a composition and writes the
-extraction, `main(passes)` runs it as an extractor process.
+`Pipeline` puts a stage of a team's own `before` or `after` a named one,
+`replace`s one or runs `without` one; a composition naming a stage it lacks, or
+with two stages of one name, fails, listing the stages it has.
+`extract(cx, pipeline)` runs the pipeline and writes the extraction,
+`main(pipeline)` runs it as an extractor process.
 
 ## Extending
 
-A team's conventions are passes. One after `modules` changes what is parsed: it
+A team's conventions are stages. One after `modules` changes what is parsed: it
 removes modules from `Api::modules`, or adds generated ones. A module removed is
 left out of the API entirely (`Api::excluded`): what another module imports from
 it, and re-exports, isn't a declaration either, rather than a re-export of an
@@ -98,15 +99,15 @@ This one leaves out every `experimental` subpackage and hides what a team marks
 `@internal`, with all it contains:
 
 ```rust
-use projections_extractor_python_api::{PASS_MODULES, PASS_PARSE, Pass, defaults};
+use projections_extractor_python_api::{STAGE_MODULES, STAGE_PARSE, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
-    let experimental = Pass::new("experimental", |api| {
+    let experimental = Stage::new("experimental", |api| {
         api.modules
             .retain(|module| !module.name.split('.').any(|part| part == "experimental"));
         Ok(())
     });
-    let internal = Pass::new("internal", |api| {
+    let internal = Stage::new("internal", |api| {
         api.retain(|declaration| {
             let decorators = declaration["data"]["contract"]["attributes"].as_array();
             !decorators.into_iter().flatten().any(|decorator| decorator == "@internal")
@@ -115,8 +116,8 @@ fn main() -> std::process::ExitCode {
     });
     projections_extractor_python_api::main(
         defaults()
-            .after(PASS_MODULES, [experimental])
-            .after(PASS_PARSE, [internal]),
+            .after(STAGE_MODULES, [experimental])
+            .after(STAGE_PARSE, [internal]),
     )
 }
 ```
@@ -124,7 +125,7 @@ fn main() -> std::process::ExitCode {
 Every other declaration is the built-in's, under the same ID, so a comparison
 with the built-in's extraction lines up. `tests/extend.rs` is this extension's
 conformance test: it runs it through `extract`, checks what it hides and that
-the rest is unchanged, and that a composition naming a pass it lacks fails.
+the rest is unchanged, and that a composition naming a stage it lacks fails.
 
 ## Tests
 

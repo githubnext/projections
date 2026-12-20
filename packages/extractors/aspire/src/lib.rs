@@ -7,10 +7,10 @@
 //! `.WithReference(x)` and `.WaitFor(x)` a relationship, and each AppHost a boundary around its resources. See `model`
 //! for how far the source is evaluated.
 //!
-//! The built-in is [`defaults`], a composition of named passes over an [`AppModel`]: [`PASS_HOSTS`] finds the
-//! AppHosts and what they read, [`PASS_EVALUATE`] evaluates their source with [`AppModel::kinds`], and [`PASS_GRAPH`]
-//! draws them. A team's conventions are passes of its own: the methods of its own integration packages are kinds it
-//! defines before [`PASS_EVALUATE`], and a pass after it changes the resources read. [`main`] runs a composition as an
+//! The built-in is [`defaults`], a composition of named stages over an [`AppModel`]: [`STAGE_HOSTS`] finds the
+//! AppHosts and what they read, [`STAGE_EVALUATE`] evaluates their source with [`AppModel::kinds`], and [`STAGE_GRAPH`]
+//! draws them. A team's conventions are stages of its own: the methods of its own integration packages are kinds it
+//! defines before [`STAGE_EVALUATE`], and a stage after it changes the resources read. [`main`] runs a composition as an
 //! extractor.
 
 mod constants;
@@ -20,12 +20,12 @@ mod lexer;
 mod model;
 mod msbuild;
 mod parse;
-mod passes;
+mod pipeline;
 mod scope;
 
 pub use kinds::Kinds;
 pub use model::{AppHost, Edge, Resource, Unresolved};
-pub use passes::{PASS_EVALUATE, PASS_GRAPH, PASS_HOSTS, Pass, Passes, defaults};
+pub use pipeline::{AppModels, Pipeline, STAGE_EVALUATE, STAGE_GRAPH, STAGE_HOSTS, Stage, defaults};
 pub use scope::scope;
 
 use anyhow::{Context as _, Result};
@@ -46,7 +46,7 @@ pub fn declares_app_host(source: &str) -> bool {
     model::declares_app_host(source)
 }
 
-/// One AppHost, as [`PASS_HOSTS`] finds it: its app model, the files that declare it with their sources, and the other
+/// One AppHost, as [`STAGE_HOSTS`] finds it: its app model, the files that declare it with their sources, and the other
 /// files of its project whose helper methods its calls are followed into.
 #[derive(Debug)]
 pub struct Host {
@@ -55,16 +55,16 @@ pub struct Host {
     pub helpers: Vec<(String, String)>,
 }
 
-/// What the passes read and build: the AppHosts, their resources, then the extraction.
+/// What the stages read and build: the AppHosts, their resources, then the extraction.
 pub struct AppModel<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// What kind of resource each `Add*` method adds: [`Kinds::aspire`], unless a pass defines more before
-    /// [`PASS_EVALUATE`].
+    /// What kind of resource each `Add*` method adds: [`Kinds::aspire`], unless a stage defines more before
+    /// [`STAGE_EVALUATE`].
     pub kinds: Kinds,
-    /// The AppHosts, by directory, by [`PASS_HOSTS`]; their resources and relationships by [`PASS_EVALUATE`].
+    /// The AppHosts, by directory, by [`STAGE_HOSTS`]; their resources and relationships by [`STAGE_EVALUATE`].
     pub hosts: Vec<Host>,
-    /// The extraction, by [`PASS_GRAPH`].
+    /// The extraction, by [`STAGE_GRAPH`].
     pub extraction: Value,
 }
 
@@ -79,7 +79,7 @@ impl<'c> AppModel<'c> {
         }
     }
 
-    /// [`PASS_HOSTS`]: reads `inputs.include`, `inputs.exclude` and `inputs.includeTests`, finds the AppHosts among the
+    /// [`STAGE_HOSTS`]: reads `inputs.include`, `inputs.exclude` and `inputs.includeTests`, finds the AppHosts among the
     /// C# files they select (skipping test projects unless `includeTests`), and reads each one's project, the
     /// constants its names may be, and its helper files.
     pub fn find_hosts(&mut self) -> Result<()> {
@@ -163,7 +163,7 @@ impl<'c> AppModel<'c> {
         Ok(())
     }
 
-    /// [`PASS_EVALUATE`]: evaluates each AppHost's files in order, with [`AppModel::kinds`], into its resources, their
+    /// [`STAGE_EVALUATE`]: evaluates each AppHost's files in order, with [`AppModel::kinds`], into its resources, their
     /// relationships and what can't be resolved statically.
     pub fn evaluate(&mut self) -> Result<()> {
         for host in &mut self.hosts {
@@ -175,7 +175,7 @@ impl<'c> AppModel<'c> {
         Ok(())
     }
 
-    /// [`PASS_GRAPH`]: draws each AppHost as a boundary around its resources and their relationships. A revision without
+    /// [`STAGE_GRAPH`]: draws each AppHost as a boundary around its resources and their relationships. A revision without
     /// an AppHost is absent; calls that couldn't be resolved are reported.
     pub fn draw(&mut self) -> Result<()> {
         let hosts: Vec<&AppHost> = self.hosts.iter().map(|host| &host.app).collect();
@@ -197,20 +197,22 @@ impl<'c> AppModel<'c> {
     }
 }
 
-/// The extraction `passes` build from the revision `cx` examines.
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` build from the revision `cx` examines.
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut model = AppModel::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut model)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut model)?;
     }
     Ok(model.extraction)
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }
 
 /// The other C# files of an AppHost's project (none for a file-based AppHost, which is one file), whose helper methods

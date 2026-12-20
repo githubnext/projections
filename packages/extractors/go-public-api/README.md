@@ -12,7 +12,7 @@ the method sets and selectable fields of its types, and the contract facts
 inspect. The built-in
 [`api-compatibility` comparator](../../comparators/api-compatibility), which
 explore proposes it with, classifies changes from them; see
-[API compatibility](../../../docs/models/api-compatibility.md#go-apidiffs-rules).
+[API compatibility](../../../docs/models/api-compatibility/go.md).
 
 ```json
 {
@@ -106,20 +106,20 @@ conformance test.
 ## Extending
 
 A convention the built-in can't know, such as "packages under `exp/` are
-experimental" or "our `*test` packages are test helpers, not API", is a pass of
+experimental" or "our `*test` packages are test helpers, not API", is a stage of
 your own composed on top of the built-in. The extension is a custom extractor: a
 small Go program that runs `publicapi.Main` with the default composition and
-your passes. It writes the built-in's declarations unchanged, under the same
-IDs, with what your passes add:
+your stages. It writes the built-in's declarations unchanged, under the same
+IDs, with what your stages add:
 
 ```go
 func main() {
-	publicapi.Main(func(options publicapi.Options) publicapi.Passes {
+	publicapi.Main(func(options publicapi.Options) publicapi.Pipeline {
 		return publicapi.Default(options).
 			// The packages the team publishes: importable ones, but its test helpers.
-			Replace(publicapi.PassPackages, publicapi.Packages(published)).
+			Replace(publicapi.StagePackages, publicapi.Packages(published)).
 			// Each declaration of a package under exp/ says it is experimental.
-			After(publicapi.PassFields, stability())
+			After(publicapi.StageFields, stability())
 	})
 }
 ```
@@ -143,6 +143,6 @@ func main() {
 
 The [`publicapi` README](../sdk-go/publicapi/README.md) has the complete
 example, and describes the core (`Analyze`, `Run`, the contract helpers), the
-passes and how to write one. Its
+stages and how to write one. Its
 [`extend_test.go`](../sdk-go/publicapi/extend_test.go) is the extension
 conformance test.

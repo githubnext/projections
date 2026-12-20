@@ -33,7 +33,7 @@ export const proseDiffMaxTokens = 2000
 export const listPairComparisons = 4000
 
 /**
- * How much crossing work each routing pass may spend polishing its routes, in samples walked (`crossingWork.walked`:
+ * How much crossing work each routing pass may spend polishing its routes, in samples walked (its run's meter's `walked`:
  * both routes' samples for each pair whose bounds meet): a corridor between cards, tracks ordered to cross least,
  * converging routes untangled, trunks swapped and hidden lines moved off. Each weighs a route against the others it
  * may cross, so around hubs hundreds of long routes share (a module every example calls, a variable every resource
@@ -70,9 +70,6 @@ export const bundleCrossingRadius = 6
 
 /** The cell, in layout units, crossings of bundled routes are counted in: crossings this close are one place. */
 export const bundleCrossingCell = 4
-
-/** How many crossings elsewhere one crossing of routes into or out of one card outweighs when bundles are ordered. */
-export const convergingCrossingWeight = 1000
 
 /** The least presence (`rowPresence`) a table row or a group's heading is drawn at; at or below it, it is absent. */
 export const tablePresentFrom = 0.01
@@ -153,6 +150,7 @@ export const cardTextMetrics = {
  * text longer than the widest card holds is cut short with an ellipsis, and the card's tooltip has it whole.
  */
 export const cardWidthRange = {min: 112, max: 216} as const
+export {httpMethodPill, svgMethodMetrics} from './constants/http-method.js'
 /** A recessed card section: room for a leading icon, rows, and overlapping system discs. */
 export const bandMetrics = {
   width: 320,
@@ -278,6 +276,14 @@ export const svgIcon = 12,
   svgIconGap = 2.5,
   svgPartGap = 10,
   svgWordAdvance = 6.5
+/** How far a status line's icon reaches below its text's baseline, so it sits on the line as its words do. */
+export const svgIconDrop = 2
+/**
+ * A status that fits its explanation (`StatusFit` `fit`): a card widens for it on one line up to `widest` units (the
+ * widest a label makes a card, `cardWidthRange.max`), then breaks it between words onto at most `lines` lines, each
+ * `line` units below the last.
+ */
+export const statusFitMetrics = {lines: 2, line: 14, widest: cardWidthRange.max} as const
 /** The most columns `tableSortControls` offers sorts by, and the longest a sort's label is before it is shortened. */
 export const tableSortLimits = {columns: 24, label: 80} as const
 /** The balanced wrap search is exhaustive, so it runs only on rows of at most `widths` items wrapped onto at most `lines` lines. */
@@ -374,6 +380,23 @@ export const viewChangeOpening = {start: 0.1, end: 0.7} as const
 export const viewChangeRewired = 0.6
 /** How long the view rests after a scroll or resize before the cards in it are read again, ms. */
 export const cardsInViewSettleMs = 120
+
+// scope-glide.ts
+
+/** The least a block of a page moves in a view change, CSS px: less is rounding, drawn in place. */
+export const glideLeastMovePx = 0.5
+/** How many frames a block's glide is written as, evenly spaced in time, for a player that interpolates between them. */
+export const glideKeyframes = 24
+/**
+ * The most elements a page's view change measures: a page with more lands at once, as measuring every element of it
+ * would hold up the frame the change starts in.
+ */
+export const glideElementLimit = 4000
+
+// react/view-morph.ts
+
+/** The fewest frames a renderer's own view change is drawn in: a slow frame advances it by at most this share of it. */
+export const viewMorphLeastFrames = 8
 
 // graph-transition/collisions.ts
 
@@ -699,6 +722,8 @@ export const massFoldMinimum = 12
 /**
  * The fewest identical changes that group into one card (`identicalChangeGroups`): below it, the cards are as quick to
  * read one by one as one card is to open, and a group of two or three would hide which items changed behind a click.
+ * The default comparator's `groups::MINIMUM` (`packages/comparators/default/src/groups.rs`), which makes a comparison's
+ * own groups, is the same number; keep them equal.
  */
 export const identicalGroupMinimum = 4
 

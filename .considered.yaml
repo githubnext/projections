@@ -47,10 +47,15 @@ exclude:
     - 'packages/cli/python/projections/_contract.py'
     - 'packages/extractors/sdk-go/extractor/token_weights.go'
     - 'packages/extractors/sdk-go/extractor/contract.go'
+    - 'packages/extractors/sdk-go/extractor/pipeline/contract.go'
     - 'packages/extractors/sdk/src/contract.rs'
     - 'packages/extractors/sdk/src/schema.rs'
     - 'packages/extractors/sdk-go/extractor/protocol.go'
     - 'packages/cli/python/projections/schema.py'
+    - 'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract/Contract.cs'
+    - 'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract/Messages.cs'
+    - 'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract/TokenWeights.cs'
+    - 'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/**'
     - '.github/workflows/release.yml'
     - '.github/ci-rules.schema.json'
     - 'tools/cli/test/ci-plan.cases.schema.json'
@@ -89,6 +94,12 @@ warnings:
   percentBelowMax: 10
   percentAboveMin: 10
 variances:
+  .github/workflows/ci.yml:
+    kind: declarative
+    reason: "The Projections workflow's jobs: GitHub Actions resolves a job's `needs` only within its own workflow, so every job ci-ok aggregates, its plan output and its ci-ok and ci-miss entries live here. Each job's steps live in a composite action under .github/actions/, except windows-node's suites, each a line that adds its failure to the job's."
+    metrics:
+      scc.code_lines:
+        max: 526
   packages/cli/src/tools/catalog.rs:
     kind: declarative
     reason: "Agent tool descriptions: each tool's description is one literal that MCP clients and the VS Code extension's language model tools receive verbatim (packages/integrations/vscode/package.json is generated from it). rustfmt can't wrap a literal."
@@ -227,12 +238,6 @@ variances:
     metrics:
       filesystem.longest_line:
         max: 490
-  CONTRIBUTING.md:
-    kind: cohesion
-    reason: "The repository's contributor entry point, which GitHub links from every pull request and issue form; it stays one page, and links out to focused guides such as docs/guides/contribute-a-built-in-extractor.md rather than holding their detail."
-    metrics:
-      scc.code_lines:
-        max: 502
   packages/engine/verified/src/components.rs:
     kind: cohesion
     reason: &verus-proofs 'Verus proofs: scc counts every `&&`, `||`, `==>` and `if` in a `requires`, `ensures`, invariant or spec function as a branch, though these are logical formulas Verus checks and erases, not code that runs. A proof stays beside the function it proves, as Verus requires. packages/engine/VERIFICATION.md measures proof against code.'

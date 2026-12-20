@@ -45,6 +45,19 @@ export const selfLoop = 20
 export const turnRoom = 32
 /** Least distance from a link's port to its row's top or bottom, when several links meet one row on one side. */
 export const rowPortInset = 6
+/**
+ * The most a gap between ranks grows so that every S crossing it keeps a track of its own (`gapGrowth`): as much as the
+ * graphs' layer gap grows for their parallel runs (the kit's `layerGapGrowth`). A gap that needs more keeps its tracks as
+ * far apart as this allows.
+ */
+export const rankGapGrowth = 60
+/**
+ * How far, CSS px, an S's middle may fall short of its track and still be on it: the kit's `sTurn` rounds a stub of half
+ * a unit into its turn, which moves the middle by as much.
+ */
+export const trackSlack = 1
+/** How much a gap grows for each pixel an S's middle falls short of its track: the middle moves half as far as the gap grows. */
+export const trackGrowthPerLack = 2
 
 // schema.ts
 

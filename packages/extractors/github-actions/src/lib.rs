@@ -2,16 +2,16 @@
 //! its jobs and their `needs`, and what each job runs on, how long it may take, the actions it uses and the runs its
 //! matrix expands to).
 //!
-//! Each step is a named [`Pass`] over a [`Workflow`]; [`defaults`] composes the built-in, and a team puts its own
-//! passes before or after them ([`Passes`]). Reading a workflow runs nothing.
+//! Each step is a named [`Stage`] over a [`Workflow`]; [`defaults`] composes the built-in, and a team puts its own
+//! stages before or after them ([`Pipeline`]). Reading a workflow runs nothing.
 
 pub mod constants;
 pub mod expression;
 pub mod job;
 pub mod matrix;
-mod passes;
+mod pipeline;
 
-pub use passes::{PASS_GRAPH, PASS_JOBS, PASS_WORKFLOW, Pass, Passes, defaults};
+pub use pipeline::{Pipeline, STAGE_GRAPH, STAGE_JOBS, STAGE_WORKFLOW, Stage, Workflows, defaults};
 
 use anyhow::{Result, bail, ensure};
 use constants::*;
@@ -23,7 +23,7 @@ use std::process::ExitCode;
 /// The extractor the built-in is, which names its failures.
 pub const EXTRACTOR: &str = "github-actions-jobs";
 
-/// One job of the workflow, as [`PASS_JOBS`] reads it.
+/// One job of the workflow, as [`STAGE_JOBS`] reads it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Job {
     /// Its key under `jobs`, which its entity's ID is made from (`job:<id>`).
@@ -50,25 +50,25 @@ impl Job {
     }
 }
 
-/// What the passes read and build: the workflow, what starts it and its jobs, then the graph.
+/// What the stages read and build: the workflow, what starts it and its jobs, then the graph.
 pub struct Workflow<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The workflow file, relative to the repository (`inputs.workflowPath`), by [`PASS_WORKFLOW`].
+    /// The workflow file, relative to the repository (`inputs.workflowPath`), by [`STAGE_WORKFLOW`].
     pub path: String,
-    /// Whether the revision lacks the workflow (before it was added): later passes do nothing, and the extraction is
+    /// Whether the revision lacks the workflow (before it was added): later stages do nothing, and the extraction is
     /// absent.
     pub absent: bool,
-    /// The workflow as parsed, by [`PASS_WORKFLOW`].
+    /// The workflow as parsed, by [`STAGE_WORKFLOW`].
     pub document: Value,
-    /// What starts it: each event its `on` names, `{event, filters}` ([`job::events`]), by [`PASS_WORKFLOW`].
+    /// What starts it: each event its `on` names, `{event, filters}` ([`job::events`]), by [`STAGE_WORKFLOW`].
     pub events: Vec<Value>,
-    /// Its jobs, by key, by [`PASS_JOBS`].
+    /// Its jobs, by key, by [`STAGE_JOBS`].
     pub jobs: Vec<Job>,
-    /// The extraction's entities and relationships, by [`PASS_GRAPH`].
+    /// The extraction's entities and relationships, by [`STAGE_GRAPH`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
-    /// The extraction's metadata: its source, the workflow and its limitations, by [`PASS_WORKFLOW`].
+    /// The extraction's metadata: its source, the workflow and its limitations, by [`STAGE_WORKFLOW`].
     pub metadata: Map<String, Value>,
 }
 
@@ -88,7 +88,7 @@ impl<'c> Workflow<'c> {
         }
     }
 
-    /// [`PASS_WORKFLOW`]: reads `inputs.workflowPath`, parses the workflow and reads its events. Malformed YAML and
+    /// [`STAGE_WORKFLOW`]: reads `inputs.workflowPath`, parses the workflow and reads its events. Malformed YAML and
     /// duplicate keys fail.
     pub fn read(&mut self) -> Result<()> {
         let cx = self.cx;
@@ -107,7 +107,7 @@ impl<'c> Workflow<'c> {
         Ok(())
     }
 
-    /// [`PASS_JOBS`]: reads each job. A job that isn't a mapping, `needs` naming an expression or a job the workflow
+    /// [`STAGE_JOBS`]: reads each job. A job that isn't a mapping, `needs` naming an expression or a job the workflow
     /// doesn't declare, and `needs` that form a cycle fail, as a declared graph can't hold them.
     pub fn read_jobs(&mut self) -> Result<()> {
         if self.absent {
@@ -158,7 +158,7 @@ impl<'c> Workflow<'c> {
         Ok(())
     }
 
-    /// [`PASS_GRAPH`]: draws a `trigger` entity for the workflow's events, which `triggers` every job that needs none,
+    /// [`STAGE_GRAPH`]: draws a `trigger` entity for the workflow's events, which `triggers` every job that needs none,
     /// one `job` entity per job, and a `precedes` relationship from each job to every job that needs it.
     pub fn draw(&mut self) -> Result<()> {
         if self.absent {
@@ -211,20 +211,22 @@ impl<'c> Workflow<'c> {
     }
 }
 
-/// The extraction `passes` build from the revision `cx` examines.
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` build from the revision `cx` examines.
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut workflow = Workflow::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut workflow)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut workflow)?;
     }
     Ok(workflow.extraction())
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }
 
 /// One cycle among the jobs' `needs`, as job IDs from its first job back to it.

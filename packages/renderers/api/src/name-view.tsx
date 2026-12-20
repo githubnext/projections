@@ -17,12 +17,17 @@ import {BreakableText, HttpMethod} from '@githubnext/projections-renderer-kit/re
  * A route's name (`method`, `routeMethod`) leads with its method in the kit's pill (`HttpMethod`), beside the button
  * rather than in it, so a name cut at its start never cuts the method; the button shows its path, and is named by the
  * pill and its path together (`aria-labelledby`), so it is still the whole name it shows (`GET /pets`, not `/pets`).
+ * In the diff the pill shows its route's own change (`change`) as the row's other changed values do: green on an added
+ * route, red and struck through on a removed one. A route whose method alone changed (`was`) shows the kit's change
+ * pills, the old method struck through, an arrow, then the new.
  */
 export function DeclarationName({
   label,
   qualified,
   shown,
   method,
+  change,
+  was,
   select,
   onClick,
 }: {
@@ -31,6 +36,10 @@ export function DeclarationName({
   shown: string | undefined
   /** A route's request method, which its name starts with (`GET /pets`): drawn as a pill before the rest. */
   method?: string | undefined
+  /** The route's own change in the diff, which its pill takes; none elsewhere. */
+  change?: 'added' | 'removed' | undefined
+  /** The method it had, where its method alone changed: drawn as the kit's change pills (`HttpMethod`'s `was`). */
+  was?: string | undefined
   /** The SDK's selection attributes (`useSelectControl`). */
   select: HTMLAttributes<HTMLButtonElement>
   onClick: () => void
@@ -40,8 +49,12 @@ export function DeclarationName({
   if (method !== undefined && text.startsWith(`${method} `)) {
     return (
       <span className="api-route-name">
-        <span className="api-route-method" id={`${id}-method`}>
-          <HttpMethod method={method} />
+        <span
+          className="api-route-method"
+          id={`${id}-method`}
+          {...(change ? {'data-route-change': change, 'data-change-hue': change} : {})}
+        >
+          <HttpMethod method={method} was={was} />
         </span>{' '}
         <NameButton
           label={label}

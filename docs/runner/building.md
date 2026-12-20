@@ -3,7 +3,7 @@
 ## Building from source
 
 To build the CLI from a clean public workspace, make sure you are on Node
-`>=26.12.1`, then run `npm ci` followed by `npm run build`. Node is only used to
+`>=26.15.1`, then run `npm ci` followed by `npm run build`. Node is only used to
 build the browser UI, helpers, and packages—not to run the CLI itself. The
 resulting binary at `packages/cli/dist/projections` is the same self-contained
 executable shipped in releases for your platform. If you want to cross-compile
@@ -81,7 +81,7 @@ and install its `tools/gh-projections` directory:
 
 ```sh
 cd /path/to/projections
-# Activate the Node version from .node-version (at least 26.12.1).
+# Activate the Node version from .node-version (at least 26.15.1).
 npm ci
 npm run build
 cd tools/gh-projections && gh extension install .

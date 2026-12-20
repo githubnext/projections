@@ -22,12 +22,12 @@ const Ecosystem = "go"
 // AnalysisText says what the built-in reads, as its metadata.analysis.
 const AnalysisText = "`go/types` exported package-level declarations, method sets and selectable fields of importable packages"
 
-// Run runs passes over analysis, whose module is in options.Module below root (the directory evidence is relative to),
+// Run runs a pipeline over analysis, whose module is in options.Module below root (the directory evidence is relative to),
 // and returns the extraction: a `package`, `constant`, `variable`, `function`, `type`, `method` or `field` entity for
 // each declaration, a `contains` relationship from each to its parent, and metadata naming the ecosystem and the
 // analysis. An Analysis serves one Run.
-func Run(analysis *Analysis, root string, options Options, passes Passes) (extractor.Extraction, error) {
-	if err := passes.Check(); err != nil {
+func Run(analysis *Analysis, root string, options Options, stages Pipeline) (extractor.Extraction, error) {
+	if err := stages.Check(); err != nil {
 		return extractor.Extraction{}, err
 	}
 	if analysis.used {
@@ -39,26 +39,26 @@ func Run(analysis *Analysis, root string, options Options, passes Passes) (extra
 		return extractor.Extraction{}, err
 	}
 	api := &API{Analysis: analysis, Options: options, Metadata: map[string]any{}, root: absolute, byID: map[string]*Declaration{}}
-	for _, pass := range passes {
-		if err := api.run(pass); err != nil {
+	for _, stage := range stages {
+		if err := api.run(stage); err != nil {
 			return extractor.Extraction{}, err
 		}
 	}
 	return api.extraction(), nil
 }
 
-// run runs pass, its failure (or panic) an error naming it.
-func (a *API) run(pass Pass) (err error) {
-	if pass.Run == nil {
-		return fmt.Errorf("pass %q has no Run function", pass.Name)
+// run runs stage, its failure (or panic) an error naming it.
+func (a *API) run(stage Stage) (err error) {
+	if stage.Run == nil {
+		return fmt.Errorf("stage %q has no Run function", stage.Name)
 	}
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("pass %q failed: %v", pass.Name, recovered)
+			err = fmt.Errorf("stage %q failed: %v", stage.Name, recovered)
 		}
 	}()
-	if err := pass.Run(a); err != nil {
-		return fmt.Errorf("pass %q: %w", pass.Name, err)
+	if err := stage.Run(a); err != nil {
+		return fmt.Errorf("stage %q: %w", stage.Name, err)
 	}
 	return nil
 }
@@ -99,16 +99,16 @@ func (a *API) extraction() extractor.Extraction {
 // Extract is a composition's extraction of the project the request names: absent when the revision has no module (its
 // go.mod, or at the root a go.work) or none of the patterns' directories, else compose(options) run over the module,
 // loading only the patterns whose directories exist. visitors see each package's syntax as it loads.
-func Extract(request *extractor.Request, compose func(Options) Passes, visitors ...goprogram.Visitor) (extractor.Extraction, error) {
+func Extract(request *extractor.Request, compose func(Options) Pipeline, visitors ...goprogram.Visitor) (extractor.Extraction, error) {
 	options, err := ReadOptions(request)
 	if err != nil {
 		return extractor.Extraction{}, err
 	}
 	// The composition is checked before the module loads, so its own failure comes first.
-	// The composition and its passes see options of their own, so what they change doesn't change what loads.
+	// The composition and its stages see options of their own, so what they change doesn't change what loads.
 	composed := options.own()
-	passes := compose(composed)
-	if err := passes.Check(); err != nil {
+	stages := compose(composed)
+	if err := stages.Check(); err != nil {
 		return extractor.Extraction{}, err
 	}
 	absent := extractor.Extraction{Schema: Schema, Metadata: map[string]any{"ecosystem": Ecosystem}}
@@ -146,7 +146,7 @@ func Extract(request *extractor.Request, compose func(Options) Passes, visitors 
 	if err != nil {
 		return extractor.Extraction{}, err
 	}
-	return Run(analysis, directory, composed, passes)
+	return Run(analysis, directory, composed, stages)
 }
 
 // presentPatterns are the patterns whose directories the revision has, as written. `./pkg/...` and `./pkg` name a
@@ -179,10 +179,10 @@ func presentPatterns(request *extractor.Request, options Options) ([]string, err
 }
 
 // Main runs a composition as an extractor process: it reads the request on stdin and writes the extraction on stdout
-// (see extractor.Main). The go-public-api built-in is Main(Default); an extension passes Default with passes of its
+// (see extractor.Main). The go-public-api built-in is Main(Default); an extension passes Default with stages of its
 // own, and visitors for syntax facts of its own.
-func Main(compose func(Options) Passes, visitors ...goprogram.Visitor) {
-	extractor.Main(func(request *extractor.Request) (extractor.Extraction, error) {
+func Main(compose func(Options) Pipeline, visitors ...goprogram.Visitor) {
+	extractor.MainWith(extractor.SummariesMessages, func(request *extractor.Request) (extractor.Extraction, error) {
 		return Extract(request, compose, visitors...)
 	})
 }

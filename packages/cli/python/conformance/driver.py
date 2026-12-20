@@ -1,0 +1,195 @@
+"""The Python module's conformance driver (docs/contracts/extractors.md#conformance): reads one case,
+`{"family", "case"}`, on stdin and writes `{"value"}` or `{"error"}` on stdout, with the module on PYTHONPATH as the
+runner gives it. A protocol case runs as an extractor does, in a process of its own with the request on stdin, so
+`result()` and `fail()` write and exit as they do for the runner. Not part of the module the runner ships."""
+
+import builtins
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+
+CASE = "PROJECTIONS_CONFORMANCE_CASE"
+# How many characters of what a failed tool wrote, as Python holds it, a failures case's `quote` keeps.
+_QUOTED_CHARS = 60
+
+
+def _snake(name):
+    return re.sub("([A-Z])", r"_\1", name).lower()
+
+
+def _extract(case):
+    import projections
+
+    if "accessors" in case:
+        values = {name: getattr(projections.request, _snake(name)) for name in case["accessors"]}
+        sys.stdout.write(json.dumps(values, ensure_ascii=False))
+        return
+    checked = [getattr(projections.request, _snake(name))(argument) for name, argument in case.get("checks", [])]
+    for warning in case.get("warnings", []):
+        projections.warn(warning)
+    if "fail" in case:
+        projections.fail(*case["fail"])
+    if "result" in case:
+        projections.result(**case["result"])
+    else:
+        sys.stdout.write(json.dumps(checked, ensure_ascii=False))
+
+
+def _protocol(case):
+    given = case["stdinText"] if "stdinText" in case else json.dumps(case["stdin"])
+    run = subprocess.run(
+        [sys.executable, __file__, "--extract"],
+        input=given.encode("utf-8"),
+        capture_output=True,
+        env={**os.environ, CASE: json.dumps(case), "PYTHONIOENCODING": "utf8"},
+        check=False,
+    )
+    stdout = run.stdout.decode("utf-8")
+    # Python writes stderr in text mode, which ends each line with \r\n on Windows.
+    stderr = run.stderr.decode("utf-8").replace("\r\n", "\n")
+    # fail() writes its report on stdout and exits with status 1; anything else that writes exits with 0.
+    expected = 1 if "fail" in case else 0
+    if run.returncode == expected and stdout:
+        return {"value": json.loads(stdout)}
+    # An error is its message only from an extractor that failed and wrote nothing: one that also wrote, or exited 0,
+    # broke the protocol, and the case says so.
+    error = re.search(r"^error: (.*)$", stderr, re.MULTILINE) if run.returncode != 0 and not stdout else None
+    if error:
+        return {"error": error[1]}
+    return {"error": f"the extractor exited with {run.returncode}, stdout {json.dumps(stdout)}: {stderr}"}
+
+
+def _round_trip(case):
+    import projections
+
+    if case["message"] == "request":
+        return {"value": dict(projections.read_request(io.StringIO(json.dumps(case["value"]))))}
+    return {"value": json.loads(json.dumps(case["value"]))}
+
+
+def _contract(case):
+    from projections import _contract
+
+    return {"value": getattr(_contract, _snake(case["name"]).upper(), None)}
+
+
+def _tokens(case):
+    from projections import estimate_tokens
+    from projections._tokens import _token_pieces
+
+    expected = estimate_tokens(case["text"], estimator=case["estimator"], family=case.get("family"))
+    return {"value": {"expected": expected, "pieces": _token_pieces(case["text"], case["estimator"])}}
+
+
+def _failures(case):
+    if any("stage" in wrap for wrap in case.get("wrap", [])):
+        return {"error": "the Python SDK has no pipeline"}
+    run = subprocess.run(
+        [sys.executable, __file__, "--failure"],
+        input=json.dumps(case["stdin"]).encode("utf-8"),
+        capture_output=True,
+        env={**os.environ, CASE: json.dumps(case), "PYTHONIOENCODING": "utf8"},
+        check=False,
+    )
+    report = json.loads(run.stdout.decode("utf-8"))
+    return {"value": {"exit": run.returncode, "report": report, "stderr": run.stderr.decode("utf-8", "replace")}}
+
+
+class _Group(Exception):
+    """Python before 3.11's stand-in for `ExceptionGroup`, as the `exceptiongroup` backport is one: its `exceptions`."""
+
+    def __init__(self, message, exceptions):
+        super().__init__(message)
+        self.exceptions = tuple(exceptions)
+
+    def __str__(self):
+        return f"{self.args[0]} ({len(self.exceptions)} sub-exceptions)"
+
+
+def _tool_error(tool):
+    """The error a failures case's tool ends with, as Python runs a program: `CalledProcessError`."""
+    try:
+        if "command" in tool:
+            subprocess.run(tool["command"], capture_output=True, check=True)
+        elif tool.get("list"):
+            subprocess.run([tool["shell"]], shell=True, capture_output=True, check=True)
+        else:
+            subprocess.run(tool["shell"], shell=True, capture_output=True, check=True)
+    except subprocess.CalledProcessError as error:
+        return error
+    raise AssertionError(f"the tool {tool!r} succeeded")
+
+
+def _wrapped(case):
+    """A failures case's tools' error, through each of its `wrap` in turn, each raised as Python chains them."""
+    errors = [_tool_error(tool) for tool in case["tools"]]
+    error = errors[0]
+    for wrap in case.get("wrap", []):
+        if "aggregate" in wrap:
+            group = getattr(builtins, "ExceptionGroup", _Group)
+            held = [Exception() for _ in range(wrap["aggregate"]["padding"])] + errors
+            error = group("\n".join(str(each) for each in held), held)
+            continue
+        if "stage" in wrap:
+            raise AssertionError("the Python SDK has no pipeline")
+        words = wrap.get("cause") or wrap.get("repeat") or wrap.get("embed") or wrap.get("quote")
+        # What the first tool wrote, wherever its error now is.
+        quoted = str(getattr(errors[0], "stderr", ""))[:_QUOTED_CHARS]
+        kinds = {"cause": words, "repeat": f"{words}: {error}", "embed": f"{words} ({error})", "quote": f"{words}: {quoted}"}
+        message = kinds[next(iter(wrap))]
+        raised = RuntimeError(message)
+        raised.__cause__ = error
+        error = raised
+    return error
+
+
+def _failing(case):
+    import projections
+
+    if "summaries" in case:
+        projections.set_summaries(case["summaries"])
+    projections.request.root  # noqa: B018 - reading the request is the point
+    for warning in case.get("warnings", []):
+        projections.warn(warning)
+    if "fail" in case:
+        projections.fail(*case["fail"])
+    if "tools" in case:
+        raise _wrapped(case)
+    # Each message caused by the next, as Python chains exceptions.
+    error = None
+    for message in reversed(case["raise"]):
+        raised = RuntimeError(message)
+        raised.__cause__ = error
+        error = raised
+    raise error
+
+
+FAMILIES = {
+    "protocol": _protocol,
+    "scope-globs": _protocol,
+    "round-trip": _round_trip,
+    "failures": _failures,
+    "contract": _contract,
+    "tokens": _tokens,
+}
+
+if __name__ == "__main__":
+    if "--failure" in sys.argv:
+        _failing(json.loads(os.environ[CASE]))
+    elif "--extract" in sys.argv:
+        try:
+            _extract(json.loads(os.environ[CASE]))
+        except Exception as error:  # noqa: BLE001 - every error is the case's message
+            sys.stderr.write(f"error: {error}\n")
+            sys.exit(1)
+    else:
+        given = json.load(sys.stdin)
+        family = FAMILIES.get(given["family"])
+        try:
+            answer = family(given["case"]) if family else {"error": f"this driver has no family {given['family']}"}
+        except Exception as error:  # noqa: BLE001 - every error is the case's message
+            answer = {"error": str(error)}
+        sys.stdout.write(json.dumps(answer, ensure_ascii=False))

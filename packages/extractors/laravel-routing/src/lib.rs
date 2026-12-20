@@ -11,38 +11,38 @@
 //! settings the application configures are listed too. Anything that needs the running application is listed as
 //! unresolved rather than guessed.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Routing`]: [`PASS_APPLICATIONS`] finds the
-//! applications, [`PASS_READ`] reads each one's routes with the team's [`Macros`] and [`PASS_ENTITIES`] draws them.
+//! The built-in is [`defaults`], a composition of named stages over a [`Routing`]: [`STAGE_APPLICATIONS`] finds the
+//! applications, [`STAGE_READ`] reads each one's routes with the team's [`Macros`] and [`STAGE_ENTITIES`] draws them.
 //! A team's `Route::macro`s are macros of its own ([`Macros::define`]), each the PHP a call to it stands for, defined
-//! by a pass before [`PASS_READ`]; a pass after it can change the routes read. [`main`] runs a composition as an
+//! by a stage before [`STAGE_READ`]; a stage after it can change the routes read. [`main`] runs a composition as an
 //! extractor.
 //!
 //! ```no_run
-//! use projections_extractor_laravel_routing::{Macro, PASS_READ, Pass, defaults};
+//! use projections_extractor_laravel_routing::{Macro, STAGE_READ, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // `Route::healthCheck()` is the team's macro for the route every service has.
-//!     let macros = Pass::new("macros", |routing| {
+//!     let macros = Stage::new("macros", |routing| {
 //!         routing.macros.define(
 //!             "healthCheck",
 //!             Macro::new(|_| Ok("Route::get('/up', \\App\\Http\\Controllers\\HealthController::class)->name('health');".into())),
 //!         );
 //!         Ok(())
 //!     });
-//!     projections_extractor_laravel_routing::main(defaults().before(PASS_READ, [macros]))
+//!     projections_extractor_laravel_routing::main(defaults().before(STAGE_READ, [macros]))
 //! }
 //! ```
 
 mod bootstrap;
 mod build;
 mod middleware;
-mod passes;
+mod pipeline;
 mod resources;
 mod route;
 mod router;
 
 pub use build::{entities, signature};
-pub use passes::{PASS_APPLICATIONS, PASS_ENTITIES, PASS_READ, Pass, Passes, defaults};
+pub use pipeline::{Pipeline, Routings, STAGE_APPLICATIONS, STAGE_ENTITIES, STAGE_READ, Stage, defaults};
 pub use projections_extractor_php_support::{Literal, Macro, MacroCall, Macros};
 pub use resources::{Names as ResourceNames, Resource, expand};
 pub use route::{Action, Group, Middleware, Route, Unresolved};
@@ -136,25 +136,25 @@ fn has_routes(files: &[String], root: &str) -> bool {
     })
 }
 
-/// What passes share: the revision they read, the team's macros, the applications found and read, and the entities and
+/// What stages share: the revision they read, the team's macros, the applications found and read, and the entities and
 /// metadata they draw.
 pub struct Routing<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The team's `Route::macro`s, by name: none until a pass defines them.
+    /// The team's `Route::macro`s, by name: none until a stage defines them.
     pub macros: Macros,
-    /// Each application's directory (`""` or ending in `/`) with route files, by [`PASS_APPLICATIONS`].
+    /// Each application's directory (`""` or ending in `/`) with route files, by [`STAGE_APPLICATIONS`].
     pub roots: Vec<String>,
-    /// Each application's routes, middleware and unresolved declarations, by [`PASS_READ`].
+    /// Each application's routes, middleware and unresolved declarations, by [`STAGE_READ`].
     pub applications: Vec<Application>,
-    /// The extraction's entities, by [`PASS_ENTITIES`].
+    /// The extraction's entities, by [`STAGE_ENTITIES`].
     pub entities: Vec<Value>,
     /// More metadata of the extraction, beside its framework, applications, unresolved count and limitations.
     pub metadata: Map<String, Value>,
 }
 
 impl<'c> Routing<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Routing {
             cx,
@@ -166,7 +166,7 @@ impl<'c> Routing<'c> {
         }
     }
 
-    /// The applications pass: `inputs.application`, or each application whose composer.json requires
+    /// The applications stage: `inputs.application`, or each application whose composer.json requires
     /// laravel/framework, that has route files or a registration of them.
     pub fn find_applications(&mut self) -> Result<()> {
         let (cx, files, definition) = (self.cx, self.cx.files()?, self.cx.definition());
@@ -212,7 +212,7 @@ impl<'c> Routing<'c> {
         Ok(())
     }
 
-    /// The read pass: each application's routes, middleware and unresolved declarations, with the team's macros.
+    /// The read stage: each application's routes, middleware and unresolved declarations, with the team's macros.
     pub fn read(&mut self) -> Result<()> {
         let (cx, files) = (self.cx, self.cx.files()?);
         let read = |path: &str| -> Option<String> {
@@ -225,7 +225,7 @@ impl<'c> Routing<'c> {
         Ok(())
     }
 
-    /// The entities pass: each application's routes, middleware and unresolved declarations as entities.
+    /// The entities stage: each application's routes, middleware and unresolved declarations as entities.
     pub fn draw(&mut self) -> Result<()> {
         for application in &self.applications {
             let app = application.root.trim_end_matches('/');
@@ -295,18 +295,20 @@ impl<'c> Routing<'c> {
     }
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut routing = Routing::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut routing)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut routing)?;
     }
     Ok(routing.extraction())
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }

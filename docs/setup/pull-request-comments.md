@@ -23,9 +23,16 @@ jobs:
     uses: githubnext/projections/.github/workflows/pull-request.yml@v0
     permissions:
       actions: read # compare: the runs and their artifacts
-      contents: write # publish: the images, on projections-snapshots
+      contents: read # compare: merge commits; comment: the workflow's own actions
       pull-requests: write # comment
 ```
+
+The comment says what each projection the pull request changes and links the
+comparison artifact, which holds the images. Nothing in this workflow writes to
+the repository. To show the images in the comment itself, add the
+[images step](#images-in-the-comment). For an interactive view on the pull
+request that needs no storage in Git, use
+[pull request artifacts](pull-request-artifacts.md).
 
 **Already calling it?** Earlier versions of this page showed the job with
 `if: github.event.workflow_run.event == 'pull_request'` and a concurrency group
@@ -42,7 +49,7 @@ as that run finishes. A pull request whose merge commit merges into another
 commit is left to that commit's run: it's never compared with a different
 ancestor. A first `plan` job (`actions: read`, `pull-requests: read`) picks the
 runs from the event and GitHub's API alone, at most 20 for one base branch run,
-the most recently updated first. Each comparison then runs three jobs, each with
+the most recently updated first. Each comparison then runs two jobs, each with
 only the permissions it needs:
 
 1. **compare** (`actions: read`, `pull-requests: read`, plus `contents: read`
@@ -57,15 +64,10 @@ only the permissions it needs:
    newer of the two CLI releases that produced them, and draws each changed
    projection light and dark, in the browser's sandbox, with the built-in
    renderer for its schema. Only its first step gets the token.
-2. **publish** (`contents: write`, `pull-requests: read`, and `actions: read` to
-   read the compared run) commits the images under `pull/<number>/compare/` on
-   the `snapshots-branch` input's dedicated branch (by default
-   `projections-snapshots`; empty skips it, and the comment links the comparison
-   artifact instead).
-3. **comment** (`pull-requests: write`, `actions: read` to read the compared
+2. **comment** (`pull-requests: write`, `actions: read` to read the compared
    run, and `contents: read` to load the workflow's own actions) creates or
-   updates the one sticky comment, or deletes it when the pull request changes
-   no projection.
+   updates the one sticky comment, linking the comparison artifact, or deletes
+   it when the pull request changes no projection.
 
 So the workflow that runs the Action must run on `push` to the base branch as
 well as on `pull_request`, as [the step](ci.md#the-step) does. When the base
@@ -127,16 +129,17 @@ PNG, light and dark (`<id>.<theme>.animated.png`), with the same built-in
 renderer, sandbox and `max-width` as the still images. They go where the stills
 go: into the comparison directory and artifact, listed in `comparison.json`
 (each projection's `animations`, `[{theme, path, sha256}]`, like its `images`)
-and in `snapshots.json` (marked `animated: true`), so publish commits them
-beside the stills and its `images` output maps their names to their URLs. The
-comment shows the animation in place of the still image, with a **Still image**
-link under it: one image a projection keeps the comment short, and a reader that
-doesn't play animated PNGs, such as an email client, shows the first frame, the
-before side. A reader who asks for reduced motion sees the light still image in
-place of the animation, whatever their theme. A projection drawn at the head
-alone (new, or redefined) doesn't play, so it stays still. It's off by default
-because it costs time: each theme is a recording of its own, about a second for
-each frame it records at 12 frames a second, so a few minutes a projection. The
+and in `snapshots.json` (marked `animated: true`), so the
+[images step](#images-in-the-comment) commits them beside the stills and its
+`images` output maps their names to their URLs. The comment shows the animation
+in place of the still image, with a **Still image** link under it: one image a
+projection keeps the comment short, and a reader that doesn't play animated
+PNGs, such as an email client, shows the first frame, the before side. A reader
+who asks for reduced motion sees the light still image in place of the
+animation, whatever their theme. A projection drawn at the head alone (new, or
+redefined) doesn't play, so it stays still. It's off by default because it costs
+time: each theme is a recording of its own, about a second for each frame it
+records at 12 frames a second, so a few minutes a projection. The
 [saved comparison example](../../examples/saved-comparison/README.md), 111
 frames a theme, took four minutes for both on a busy machine. compare starts no
 recording after 15 minutes, so the job finishes with its stills well within its
@@ -153,7 +156,7 @@ animated.
 each projection the pull request changes as a
 [pull request artifact](pull-request-artifacts.md), an interactive viewer in the
 pull request's **Artifacts** tab, and the comment links each one. The comment
-and its images stay as they are.
+stays as it is.
 
 **Image width.** Each image hugs what it draws, up to the CLI's limit of 4000
 CSS pixels. `max-width` (an input of the workflow and of the compare command)
@@ -163,9 +166,10 @@ images at the comment column's width anyway, so lowering it mainly changes the
 full-size image you get when you click one.
 
 To arrange the jobs yourself, use the commands directly, for example
-`githubnext/projections/compare@v0` in a job with `actions: read`, and
-`pull-requests: read` for the current merge. Add `contents: read` for v0/v1
-custom comparators, historical merges or `expected-base`. Then use
+`githubnext/projections/compare@v0` in a job with `actions: read`,
+`pull-requests: read` for the current merge, and `contents: read`, which a
+private repository needs to read the merge commit it compares, the current one
+included, and every repository needs for v0/v1 custom comparators. Then use
 `githubnext/projections/comment@v0` in a job with `pull-requests: write` (and
 `actions: read` outside `workflow_run`, to read the compared run). Each binds
 the pull request an artifact names to the one GitHub associates with the run,
@@ -178,3 +182,63 @@ To post a Mermaid diagram instead of images, or beside them, draw the compare
 command's comparisons with a script of your own:
 [Draw a comparison as Mermaid](../guides/mermaid.md#on-pull-requests) has one,
 and a workflow that posts it.
+
+## Images in the comment
+
+The comment links the comparison artifact, so a reader downloads it to see the
+images. To show them in the comment, add the images step, the
+`pull-request-images.yml` workflow, as a second job of the same workflow. It is
+the only part that needs `contents: write`. It commits the images to a dedicated
+branch in your repository, and that has a lasting cost, so read this first.
+
+**What the branch costs.** The images go to a branch of their own, by default
+`projections-snapshots`, under `pull/<number>/compare/`. The branch only grows:
+nothing prunes it, and every image of every pull request stays in its history.
+Every ordinary full clone of the repository downloads that history, so every
+clone downloads every image from every pull request, forever, and more with each
+one. A clone of one branch, such as CI's default checkout (`actions/checkout`
+fetches one commit) or `git clone --single-branch`, doesn't download it, and
+neither does a fork created with the default of copying only the default branch.
+You can't take the cost back later without breaking the comments: each comment
+links its images at the commit that holds them, so deleting or rewriting the
+branch breaks the images in every past comment. If that cost is too high, use
+[pull request artifacts](pull-request-artifacts.md): an interactive view in each
+pull request's **Artifacts** tab, which stores nothing in Git.
+
+To accept it, add the `images` job:
+
+```yaml
+jobs:
+  pull-request:
+    uses: githubnext/projections/.github/workflows/pull-request.yml@v0
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+  images:
+    needs: pull-request
+    if: ${{ !cancelled() }}
+    uses: githubnext/projections/.github/workflows/pull-request-images.yml@v0
+    permissions:
+      actions: read # the compared runs
+      contents: write # the images, on projections-snapshots
+      pull-requests: write # the comment
+```
+
+Its `branch` input names another branch. The comment goes out first, linking the
+artifact, and gains its images when the images step finishes, shortly after. For
+each comparison in the run whose comment shows images, the step commits them
+with the publish command, then shows that comment again with the images. It
+waits in the same queue as the comment jobs for that pull request, and it only
+changes a comment its own comparison wrote: if a newer run has commented since,
+or the comment was deleted, it leaves it as it is. Like the pull request
+workflow, it runs from the default branch with the base repository's token, a
+fork's pull requests included, and commits only the images its own run's compare
+job drew.
+
+**Upgrading from 0.9 or earlier.** The pull request workflow used to commit the
+images itself, to the branch its `snapshots-branch` input named. It no longer
+does: `snapshots-branch` is ignored (a run that sets it warns), and the comment
+links the comparison artifact. To keep images in the comment, add the `images`
+job above, with `branch` set to the branch you used, and remove
+`snapshots-branch`. The pull request workflow then needs only `contents: read`.

@@ -1,6 +1,14 @@
 import Type from 'typebox'
 import {Closed, define} from './support.js'
-import {maxKeyGlobs, maxPathLength, maxPrepareSteps, maxStepArguments, maxTimeoutMs, maxToolchainCommands} from '../constants.js'
+import {
+  environmentVariableName,
+  maxKeyGlobs,
+  maxPathLength,
+  maxPrepareSteps,
+  maxStepArguments,
+  maxTimeoutMs,
+  maxToolchainCommands,
+} from '../constants.js'
 
 const document = 'environment'
 
@@ -39,7 +47,7 @@ export const PrepareStepSchema = define(
       }),
       directory: Type.Optional({...RelativePath, description: 'The working directory, relative to the checkout. Default `.`.'}),
       environment: Type.Optional(
-        Type.Array(Type.String({pattern: '^[A-Za-z_][A-Za-z0-9_]*$'}), {
+        Type.Array(Type.String({pattern: environmentVariableName}), {
           uniqueItems: true,
           description:
             'Variables passed through from the invoking environment, besides the home, cache, temporary-directory and proxy variables every step receives. Steps may use the network.',

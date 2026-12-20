@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's convention composed on top of the
-//! built-in's default composition, through the public library alone, without changing the built-in. Its pass is the
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's convention composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its stage is the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_aspire::{PASS_EVALUATE, Pass, Passes, defaults, extract};
+use projections_extractor_aspire::{Pipeline, STAGE_EVALUATE, Stage, defaults, extract};
 use projections_extractor_sdk::testing;
 use serde_json::{Value, json};
 use std::fs;
@@ -29,8 +29,8 @@ builder.Build().Run();
 "#;
 
 /// The team's own integration package adds its message bus and its ledger database with methods Aspire doesn't name.
-fn integrations() -> Pass {
-    Pass::new("integrations", |model| {
+fn integrations() -> Stage {
+    Stage::new("integrations", |model| {
         model
             .kinds
             .define("AddAcmeBus", "broker")
@@ -40,11 +40,11 @@ fn integrations() -> Pass {
 }
 
 /// The convention on top of the built-in.
-fn compose() -> Passes {
-    defaults().before(PASS_EVALUATE, [integrations()])
+fn compose() -> Pipeline {
+    defaults().before(STAGE_EVALUATE, [integrations()])
 }
 
-fn collect(passes: Passes) -> anyhow::Result<Value> {
+fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
     let root = tempfile::tempdir().unwrap();
     for (path, text) in [
         ("AppHost/AppHost.csproj", PROJECT),
@@ -60,7 +60,7 @@ fn collect(passes: Passes) -> anyhow::Result<Value> {
         .map(str::to_owned)
         .to_vec();
     let definition = json!({"id": "app-model", "extractor": "aspire-app-model", "inputs": {}});
-    testing::extract(&testing::context(&root, definition).with_files(files), |cx| extract(cx, passes))
+    testing::extract(&testing::context(&root, definition).with_files(files), |cx| extract(cx, pipeline))
 }
 
 fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
@@ -93,40 +93,43 @@ fn a_teams_integrations_compose_on_the_built_in() {
 }
 
 #[test]
-fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
+fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let error = collect(defaults().before("parse", [integrations()])).unwrap_err();
     assert!(
-        format!("{error:#}").contains("a pass before `parse`, which it doesn't have; its passes are hosts, evaluate, graph"),
+        format!("{error:#}").contains("a stage before `parse`, which it doesn't have; its stages are aspire-app-model/hosts, aspire-app-model/evaluate, aspire-app-model/graph"),
         "{error:#}"
     );
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
         defaults()
-            .before("hosts", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before(
+                "aspire-app-model/hosts",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .before("parse", [integrations()]),
     )
     .unwrap_err();
     assert!(
-        format!("{error:#}").contains("a pass before `parse`, which it doesn't have"),
+        format!("{error:#}").contains("a stage before `parse`, which it doesn't have"),
         "{error:#}"
     );
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
     let error = format!("{:#}", collect(composition()).unwrap_err());
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }
@@ -143,7 +146,7 @@ builder.Build().Run();
 /// a secret parameter's value redacted, as the method's own kind says.
 #[test]
 fn a_defined_kind_keeps_how_the_methods_arguments_are_read() {
-    let collect = |passes: Passes| {
+    let collect = |pipeline: Pipeline| {
         let root = tempfile::tempdir().unwrap();
         for (path, text) in [
             ("AppHost/AppHost.csproj", PROJECT),
@@ -159,14 +162,14 @@ fn a_defined_kind_keeps_how_the_methods_arguments_are_read() {
             .map(str::to_owned)
             .to_vec();
         let definition = json!({"id": "app-model", "extractor": "aspire-app-model", "inputs": {}});
-        testing::extract(&testing::context(&root, definition).with_files(files), |cx| extract(cx, passes)).unwrap()
+        testing::extract(&testing::context(&root, definition).with_files(files), |cx| extract(cx, pipeline)).unwrap()
     };
-    let redefine = Pass::new("redefine", |model| {
+    let redefine = Stage::new("redefine", |model| {
         model.kinds.define("AddParameter", "credential").define("AddProject", "service");
         Ok(())
     });
     let built_in = collect(defaults());
-    let redefined = collect(defaults().before(PASS_EVALUATE, [redefine]));
+    let redefined = collect(defaults().before(STAGE_EVALUATE, [redefine]));
     for (id, kind) in [("AppHost:token", "credential"), ("AppHost:orders", "service")] {
         assert_eq!(entity(&redefined, id)["kind"], kind);
         assert_eq!(entity(&redefined, id)["data"], entity(&built_in, id)["data"], "{id}");

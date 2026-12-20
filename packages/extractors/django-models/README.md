@@ -13,12 +13,12 @@ this crate's default composition:
 projections_extractor_django_models::collect(cx, projections_extractor_django_models::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_django_models::main(defaults().after(PASS_TABLES, [encrypted()]))
+    projections_extractor_django_models::main(defaults().after(STAGE_TABLES, [encrypted()]))
 }
 ```
 
@@ -84,28 +84,28 @@ form is null.
 `read(cx)` runs the helper for the definition `cx` runs: it returns
 `Read::Facts`, or `Read::Extraction` for a pre-exported `inputs.snapshot` and
 for a revision without the settings module, which need no drawing.
-`Facts::from_value` reads facts, `build(facts, &passes)` draws an extraction
-from them, `collect(cx, passes)` does both as the built-in does, and
-`main(passes)` runs a composition as an extractor process.
+`Facts::from_value` reads facts, `build(facts, &pipeline)` draws an extraction
+from them, `collect(cx, pipeline)` does both as the built-in does, and
+`main(pipeline)` runs the pipeline as an extractor process.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Schema` passes share: the `facts`, the
+A `Stage` is a named step over the `Schema` stages share: the `facts`, the
 `graph` drawn so far (`entities` and `relationships`, by ID) and the `metadata`.
 `defaults()` is, in order:
 
-| Pass                               | What it does                                                                                                     |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `tables` (`PASS_TABLES`)           | Draws each model's table, its columns, and each column's own primary key, unique key or index                    |
-| `constraints` (`PASS_CONSTRAINTS`) | Draws each model's composite primary key, `unique_together` and `index_together` groups, indexes and constraints |
-| `relations` (`PASS_RELATIONS`)     | Draws each foreign key (`foreign-key`, or `relation` without `db_constraint`) and what it references             |
-| `metadata` (`PASS_METADATA`)       | Writes the framework, its versions, the settings, the backend and the limitations                                |
+| Stage                                             | What it does                                                                                                     |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `django-schema/tables` (`STAGE_TABLES`)           | Draws each model's table, its columns, and each column's own primary key, unique key or index                    |
+| `django-schema/constraints` (`STAGE_CONSTRAINTS`) | Draws each model's composite primary key, `unique_together` and `index_together` groups, indexes and constraints |
+| `django-schema/relations` (`STAGE_RELATIONS`)     | Draws each foreign key (`foreign-key`, or `relation` without `db_constraint`) and what it references             |
+| `django-schema/metadata` (`STAGE_METADATA`)       | Writes the framework, its versions, the settings, the backend and the limitations                                |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Each default pass is a public function too (`tables`, `constraints`,
-`relations`, `metadata`), and so are the steps they draw with (`table`,
-`column`).
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Each default stage is a public function too
+(`tables`, `constraints`, `relations`, `metadata`), and so are the steps they
+draw with (`table`, `column`).
 
 The graph draws as the built-in does, so an extension's items read alike:
 `Graph::add_entity` draws an entity with the model's evidence (an ID drawn
@@ -126,18 +126,18 @@ collide with these.
 
 ## Extending
 
-A team's conventions are passes. One after `tables` annotates tables and
+A team's conventions are stages. One after `tables` annotates tables and
 columns; one after `metadata` can add limitations. This one is an invented
 company's: Thistledown encrypts some columns with a custom field type, keeps
 deleted rows with a soft-delete mixin, and names each table after its app:
 
 ```rust
-use projections_extractor_django_models::{PASS_METADATA, PASS_TABLES, Pass, column_id, defaults, table_id};
+use projections_extractor_django_models::{STAGE_METADATA, STAGE_TABLES, Stage, column_id, defaults, table_id};
 use serde_json::json;
 
 /// Marks each encrypted column, and whether it names a key of its own (`key_id`).
-fn encrypted() -> Pass {
-    Pass::new("encrypted", |schema| {
+fn encrypted() -> Stage {
+    Stage::new("encrypted", |schema| {
         for model in &schema.facts.models {
             for field in model.fields.iter().filter(|field| field.is_a("ledger.fields.EncryptedTextField")) {
                 if let Some(column) = schema.graph.entity(&column_id(&model.table, &field.column)) {
@@ -151,8 +151,8 @@ fn encrypted() -> Pass {
 
 /// Marks each soft-deleted table with the column that stamps a deleted row, and whether it says how long such rows
 /// are kept (`retention_days`).
-fn soft_delete() -> Pass {
-    Pass::new("soft-delete", |schema| {
+fn soft_delete() -> Stage {
+    Stage::new("soft-delete", |schema| {
         for model in schema.facts.models.iter().filter(|model| model.inherits("ledger.models.SoftDeleteModel")) {
             let retention = model.has_attribute("retention_days");
             if let Some(table) = schema.graph.entity(&table_id(&model.table)) {
@@ -164,8 +164,8 @@ fn soft_delete() -> Pass {
 }
 
 /// Each table a model names itself must start with its app's label.
-fn naming() -> Pass {
-    Pass::new("naming", |schema| {
+fn naming() -> Stage {
+    Stage::new("naming", |schema| {
         for model in schema.facts.models.iter().filter(|model| model.declares("db_table")) {
             if !model.table.starts_with(&format!("{}_", model.app)) {
                 if let Some(table) = schema.graph.entity(&table_id(&model.table)) {
@@ -180,19 +180,19 @@ fn naming() -> Pass {
 fn main() -> std::process::ExitCode {
     projections_extractor_django_models::main(
         defaults()
-            .after(PASS_TABLES, [encrypted(), soft_delete()])
-            .after(PASS_METADATA, [naming()]),
+            .after(STAGE_TABLES, [encrypted(), soft_delete()])
+            .after(STAGE_METADATA, [naming()]),
     )
 }
 ```
 
 Every other item is the built-in's, under the same ID, so a comparison with the
 built-in's extraction lines up. `tests/extend.rs` is this extension's
-conformance test: it composes these passes over the facts the helper wrote for
+conformance test: it composes these stages over the facts the helper wrote for
 [`django-schema/tests/fixtures/thistledown`](../django-schema/tests/fixtures/thistledown),
 checks what they add and that everything the built-in draws is unchanged, and
-that passes are replaced and left out by name, and a composition naming a pass
-it lacks fails.
+that stages are replaced and left out by name, and a pipeline naming a stage it
+lacks fails.
 
 ## Tests
 

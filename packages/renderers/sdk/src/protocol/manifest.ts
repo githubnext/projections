@@ -1,7 +1,7 @@
 // A renderer's manifest and the extractions it accepts.
 import {domainSchemas, vocabularyNames, type DomainSchema, type ExtractionOf, type Vocabulary} from '@githubnext/projections-schemas'
 import {parseComparisonModes, type ComparisonMode} from './comparison-modes.js'
-import {record, keys} from './validation.js'
+import {record, keys, rendererNamePattern} from './validation.js'
 import {parseDeclaredNouns} from './declared-nouns.js'
 import type {DeclaredNouns} from './summary/figure.js'
 import {protocolLimits} from '../constants.js'
@@ -24,6 +24,12 @@ export interface RendererManifest {
   accepts?: RendererAccepts[]
   /** The renderer's words for the kinds it draws; absent means it declares none. See `DeclaredNouns`. */
   nouns?: DeclaredNouns
+  /**
+   * The built-in renderers this one runs in frames of its own (`document-request`), by name or a name one handles.
+   * Hosts supply a custom renderer only these, and a page that carries a custom renderer carries only these besides
+   * the built-in renderer for its schema; absent, it nests none.
+   */
+  nests?: string[]
 }
 
 /**
@@ -93,7 +99,7 @@ export function parseAccepts(value: unknown): RendererAccepts[] | undefined {
  */
 export function parseRendererManifest(value: unknown): RendererManifest {
   if (!record(value) || value.format !== 'projections.renderer' || value.version !== 0) throw new Error('Unsupported renderer manifest')
-  if (!keys(value, ['format', 'version', 'name', 'title', 'handles', 'comparisonModes', 'accepts', 'nouns'])) {
+  if (!keys(value, ['format', 'version', 'name', 'title', 'handles', 'comparisonModes', 'accepts', 'nouns', 'nests'])) {
     throw new Error('Renderer manifest has unknown fields')
   }
   const name = value.name
@@ -118,6 +124,9 @@ export function parseRendererManifest(value: unknown): RendererManifest {
   if (value.nouns !== undefined && !nouns) {
     throw new Error('Renderer manifest nouns must map kinds to a singular and plural noun, or to false')
   }
+  if (value.nests !== undefined && !nestedNames(value.nests)) {
+    throw new Error(`Renderer manifest nests must be 1-${protocolLimits.nests} distinct built-in renderer names`)
+  }
   return {
     format: 'projections.renderer',
     version: 0,
@@ -127,7 +136,19 @@ export function parseRendererManifest(value: unknown): RendererManifest {
     ...(modes ? {comparisonModes: modes} : {}),
     ...(accepts ? {accepts} : {}),
     ...(nouns ? {nouns} : {}),
+    ...(value.nests === undefined ? {} : {nests: [...value.nests]}),
   }
+}
+
+/** 1 to `protocolLimits.nests` distinct names a `document-request` can ask for: what a manifest's `nests` lists. */
+export function nestedNames(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= protocolLimits.nests &&
+    new Set(value).size === value.length &&
+    value.every(item => typeof item === 'string' && rendererNamePattern.test(item))
+  )
 }
 
 /** At most 100 renderer names: what a manifest's `handles` lists. */

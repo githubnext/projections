@@ -162,31 +162,11 @@ to it. A changed `EntityCard` acting as a change region colors its own border,
 and a pill containing a `ValueChange` draws no outer frame around its two inner
 pills.
 
-## Frames: borders drawn over their contents
+## Frames
 
-`Group` is the kit's frame: a bordered, rounded box with filled contents. A fill
-that meets the border's curve, even one concentric with it, dilutes the border's
-antialiased pixels, so the arc comes out thinner than the sides (runtime
-policy's header band did this). So a group draws its border a second time over
-everything it holds, as an overlay on `--pk-layer-frame`, and change runs draw
-their edges above that on `--pk-layer-change-edge`, so the change color still
-wins the boundary. Two rules keep this working:
-
-- Nothing between a group and the runs inside it may form a stacking context
-  (`isolation`, a `z-index` on a positioned wrapper, `opacity` below 1,
-  `transform`, `filter`), or the runs' edges sink under the group's.
-- While the SDK rings a group, the ring is its edge: the overlay steps aside and
-  the runs inside drop under the group's paint, since an outline paints under
-  positioned descendants. The SDK publishes the state as `--projections-ringed`
-  (1 on a ringed HTML unit, never inherited). A unit with positioned rows can
-  query it with `@container style(--projections-ringed: 1)`, as runtime policy's
-  hook lanes do.
-
-`DataTable` draws its frame's top again outside its scroll box, from a box that
-never scrolls, because the scroll box's rounded clip thins any line inside it
-that follows the same curve. The harness `frames` spec checks every scenario's
-groups and tables in pixels, light and dark: each corner's arc stays within 93%
-to 160% of its sides, and no stacking context sits between a group and its runs.
+`Group` is the kit's frame. Its border is drawn over everything it holds, and a
+change run's edge over that; see [frames](renderer-kit-frames.md) for why, the
+rules that keep it working, and how the kit layers what a frame holds.
 
 ## Item rings
 
@@ -323,24 +303,24 @@ accept token scale steps rather than raw lengths or colors—this is how
   path) in monospace while keeping prose titles in the UI font. `icon` places a
   muted subject icon (`file`, `table`, any of `subjectIconNames`) before the
   title, centered on its capitals—use icons on every group in a view or none at
-  all. `meta` adds muted trailing text and `actions` places buttons at the end
-  of the header band. To show how many items the group lists, pass
-  `count={{entries, noun}}` with the folded entries its rows are drawn from,
-  never a count of your own: the group counts them (`listedCount`, each closed
-  fold's items included), so the header always matches the rows. Mark each row
-  `listedMark()` (`EntityCard` and `Fold` mark themselves). A list cut short by
-  a limit also passes `source`, the row IDs it is cut from, and the header reads
-  `500 of 600`. The `header-counts` renderer check holds every counted header to
-  what it visibly lists, in the diff, each pane and the extraction. In
-  comparisons, `change` and `emphasis` render status text in a reserved
-  `--pk-status-width` cell, and in diff mode `mark` styles the group and strikes
-  through removed titles. Passing `id`, `selected`, and `onSelect` turns the
-  group itself into a selectable ring unit whose title acts as the select
-  button. Set `padded` to inset the whole body as one block (prose, chips, a
-  short list) by the header band's own inset, so it lines up with the title. Set
-  `flush` when the body is your own rows, which pad their cells and run edge to
-  edge as a table's do. The `frame-edges` check fails text that touches the
-  sides of the group or card that frames it.
+  all. `meta` adds muted text on a line of its own under the title, and
+  `actions` places buttons at the end of the title's line. To show how many
+  items the group lists, pass `count={{entries, noun}}` with the folded entries
+  its rows are drawn from, never a count of your own: the group counts them
+  (`listedCount`, each closed fold's items included), so the header always
+  matches the rows. Mark each row `listedMark()` (`EntityCard` and `Fold` mark
+  themselves). A list cut short by a limit also passes `source`, the row IDs it
+  is cut from, and the header reads `500 of 600`. The `header-counts` renderer
+  check holds every counted header to what it visibly lists, in the diff, each
+  pane and the extraction. In comparisons, `change` and `emphasis` render status
+  text in a reserved `--pk-status-width` cell, and in diff mode `mark` styles
+  the group and strikes through removed titles. Passing `id`, `selected`, and
+  `onSelect` turns the group itself into a selectable ring unit whose title acts
+  as the select button. Set `padded` to inset the whole body as one block
+  (prose, chips, a short list) by the header band's own inset, so it lines up
+  with the title. Set `flush` when the body is your own rows, which pad their
+  cells and run edge to edge as a table's do. The `frame-edges` check fails text
+  that touches the sides of the group or card that frames it.
 - `CardGrid` lays cards out in as many columns as fit, collapsing to one column
   on phones, folding [mass changes](renderer-kit-graphs.md).
 - `EntityCard` renders a single entity as a ring unit with `data-entity-id`, a
@@ -509,22 +489,22 @@ leave or change.
 
 ## HTTP routes
 
-`HttpRoute({method, path, was?, tint?})` draws a route as its method in a pill,
-then its path in the code font on one line, cut short where it doesn't fit (the
-whole route is its tooltip); `HttpMethod` is the pill alone. `parseHttpRoute`
+`HttpRoute({method, path, was?})` draws a route as its method in a pill, then
+its path in the code font on one line, cut short where it doesn't fit (the whole
+route is its tooltip); `HttpMethod` is the pill alone. `parseHttpRoute`
 (framework-free) splits `GET /api/orders/{id}` into `{method, path}`, or returns
 `undefined` for a label that doesn't start with one of `httpMethods`. A route
 several methods share (`POST|PUT /webhooks/:provider`) gets a pill for each.
 
-- **Tint.** Neutral by default. `tint` colors writes (POST, PUT, PATCH) indigo
-  and deletes pink, from the categorical palette, which avoids the change hues;
-  reads stay neutral, and the method's name always says which it is.
+- **Surface.** The pill is a chip: its fill takes its surface's hue faintly (an
+  added item's green, a removed one's red, neutral elsewhere) under a hairline
+  of the text color, which its method keeps.
 - **Change.** The route's change is its container's (a `ValueList` item's
-  `change`, an `EntityCard`'s `mark`); the pill never takes that hue. In a
-  removed item it follows the text around it: struck through, muted on a faint
-  neutral veil, its tint set aside.
+  `change`, an `EntityCard`'s `mark`); a removed item's pill is struck, muted.
 - **A changed method.** With `was`, the old pill is struck through, then the
   change arrow and the new pill, said in words. A held pane shows its own side.
+- **In SVG.** `SvgHttpMethod` and `SvgHttpMethodChange` draw these in graph
+  cards: see `method` in [graphs](renderer-kit-graphs.md).
 
 ## Data tables
 

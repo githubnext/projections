@@ -1,7 +1,7 @@
 //! NuGet dependencies: the resolved NuGet `project.assets.json` graph of a revision's .NET projects, imported from the
 //! revision or restored for it with the repository's own `dotnet`.
 //!
-//! The built-in is composable (see docs/design/decomposable-built-ins.md): everything it extracts is the public
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public
 //! `projections-extractor-nuget` library, and its extraction is that library's default composition,
 //! `extract(cx, defaults())`, as a custom extractor that composes its own conventions on top runs it. This crate only
 //! describes it.
@@ -57,7 +57,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     named_or(inputs, &["assetsPaths"], hints)
 }
 
-/// The default composition of the `nuget` library's passes.
+/// The default pipeline of the `nuget` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

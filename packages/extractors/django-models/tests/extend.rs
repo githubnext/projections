@@ -1,12 +1,12 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's conventions composed on top of the
-//! built-in's default composition, through the public library alone, without changing the built-in. Its passes are
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's conventions composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its stages are
 //! the example the README's "Extending" section shows.
 //!
 //! The facts are the helper's of an invented company's ledger, `django-schema/tests/fixtures/thistledown`, as
 //! `django-schema/tests/output.rs` pins them, so this test needs no Django.
 
 use projections_extractor_django_models::{
-    Facts, PASS_CONSTRAINTS, PASS_METADATA, PASS_RELATIONS, PASS_TABLES, Pass, Passes, build, column_id, defaults, table_id,
+    Facts, Pipeline, STAGE_CONSTRAINTS, STAGE_METADATA, STAGE_RELATIONS, STAGE_TABLES, Stage, build, column_id, defaults, table_id,
 };
 use serde_json::{Value, json};
 use std::path::Path;
@@ -19,8 +19,8 @@ const ENCRYPTED: &str = "ledger.fields.EncryptedTextField";
 const SOFT_DELETE: &str = "ledger.models.SoftDeleteModel";
 
 /// Marks each encrypted column, and whether it names a key of its own.
-fn encrypted() -> Pass {
-    Pass::new("encrypted", |schema| {
+fn encrypted() -> Stage {
+    Stage::new("encrypted", |schema| {
         for model in &schema.facts.models {
             for field in model.fields.iter().filter(|field| field.is_a(ENCRYPTED)) {
                 if let Some(column) = schema.graph.entity(&column_id(&model.table, &field.column)) {
@@ -34,8 +34,8 @@ fn encrypted() -> Pass {
 
 /// Marks each soft-deleted table with the column that stamps a deleted row, and whether it says how long such rows
 /// are kept.
-fn soft_delete() -> Pass {
-    Pass::new("soft-delete", |schema| {
+fn soft_delete() -> Stage {
+    Stage::new("soft-delete", |schema| {
         for model in schema.facts.models.iter().filter(|model| model.inherits(SOFT_DELETE)) {
             let retention = model.has_attribute("retention_days");
             if let Some(table) = schema.graph.entity(&table_id(&model.table)) {
@@ -48,8 +48,8 @@ fn soft_delete() -> Pass {
 
 /// Thistledown names each table after its app (`ledger_…`): one a model names otherwise breaks the rule. A table Django
 /// names itself (`ledger_invoice`) always keeps it.
-fn naming() -> Pass {
-    Pass::new("naming", |schema| {
+fn naming() -> Stage {
+    Stage::new("naming", |schema| {
         let mut broken = vec![];
         for model in schema.facts.models.iter().filter(|model| model.declares("db_table")) {
             if !model.table.starts_with(&format!("{}_", model.app)) {
@@ -75,10 +75,10 @@ fn facts() -> Facts {
 }
 
 /// Thistledown's conventions on top of the built-in.
-fn thistledown() -> Passes {
+fn thistledown() -> Pipeline {
     defaults()
-        .after(PASS_TABLES, [encrypted(), soft_delete()])
-        .after(PASS_METADATA, [naming()])
+        .after(STAGE_TABLES, [encrypted(), soft_delete()])
+        .after(STAGE_METADATA, [naming()])
 }
 
 fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
@@ -87,7 +87,7 @@ fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
         .unwrap_or_else(|| panic!("no {id}"))
 }
 
-/// `extraction` without what Thistledown's passes add to it.
+/// `extraction` without what Thistledown's stages add to it.
 fn without_conventions(mut extraction: Value) -> Value {
     for entity in extraction["entities"].as_array_mut().unwrap() {
         if let Some(data) = entity["data"].as_object_mut() {
@@ -160,20 +160,20 @@ fn a_model_declares_only_the_meta_options_of_its_own_meta() {
 #[test]
 fn passes_are_replaced_and_left_out_by_name() {
     // Without relations, no foreign key is drawn; everything else is.
-    let keyless = build(facts(), &defaults().without(PASS_RELATIONS)).unwrap();
+    let keyless = build(facts(), &defaults().without(STAGE_RELATIONS)).unwrap();
     let types: Vec<&Value> = (keyless["entities"].as_array().unwrap().iter())
         .map(|entity| &entity["data"]["type"])
         .collect();
     assert!(!types.contains(&&json!("foreign-key")));
     assert!(types.contains(&&json!("primary-key")));
 
-    // Thistledown's models declare no keys, indexes or constraints of their own, so without that pass it draws the same.
-    let replaced = build(facts(), &defaults().replace(PASS_CONSTRAINTS, Pass::new("none", |_| Ok(())))).unwrap();
+    // Thistledown's models declare no keys, indexes or constraints of their own, so without that stage it draws the same.
+    let replaced = build(facts(), &defaults().replace(STAGE_CONSTRAINTS, Stage::new("none", |_| Ok(())))).unwrap();
     assert_eq!(replaced, build(facts(), &defaults()).unwrap());
 
     let error = build(facts(), &defaults().before("views", [naming()])).unwrap_err();
     assert_eq!(
         format!("{error:#}"),
-        "the composition was to run a pass before `views`, which it doesn't have; its passes are tables, constraints, relations, metadata"
+        "the pipeline was to run a stage before `views`, which it doesn't have; its stages are django-schema/tables, django-schema/constraints, django-schema/relations, django-schema/metadata"
     );
 }

@@ -1,7 +1,10 @@
 //! The anchors of an extraction's subject, and the `presence` they give it.
 
 use super::Context;
-use anyhow::{Result, ensure};
+use crate::contract::messages;
+use crate::declared_scope::within_declared;
+use crate::say::{quoted, say};
+use anyhow::{Result, bail, ensure};
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
 
@@ -25,7 +28,20 @@ impl Context {
     /// when any exists. Check auxiliary inputs, whose absence leaves the
     /// subject in place, with [`Context::input_exists`].
     pub fn subject_exists(&self, relative: &str) -> Result<bool> {
-        let exists = self.exists(relative)?;
+        let name = anchor_name(relative, false)?;
+        // An anchor may leave the project (`..`) but not the repository.
+        let path = self.anchor_path(relative, &name)?;
+        self.require_in_scope(relative, &name, false)?;
+        // One only the declared scope holds is checked among the listed files, as reading it would be refused.
+        let listed = name.is_empty() || self.scope().is_none_or(|scope| crate::within(scope, &path));
+        let exists = if listed {
+            self.exists(relative)?
+        } else {
+            let inside = format!("{path}/");
+            self.repository_files()?
+                .iter()
+                .any(|file| *file == path || file.starts_with(&inside))
+        };
         self.subject_found(relative, exists);
         Ok(exists)
     }
@@ -45,10 +61,13 @@ impl Context {
 
     /// [`Context::subject_exists`] for a glob anchor (in the grammar of
     /// [`crate::glob`]): whether it matches one of `files`, as the extractor
-    /// lists them. One that matches none is recorded as a missing input.
+    /// lists them. One that matches none is recorded as a missing input. Like a
+    /// path anchor, a pattern without a wildcard outside a declared scope is an
+    /// error; one with a wildcard is matched within the scope.
     pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool> {
-        let pattern = pattern.trim_start_matches("./").trim_end_matches('/');
-        ensure!(!pattern.is_empty(), "An anchor of the subject is a nonempty project-relative glob");
+        let original = pattern;
+        let pattern = &anchor_name(pattern, true)?;
+        self.require_in_scope(original, pattern, true)?;
         let glob = crate::glob(pattern)?;
         let matches = files.iter().any(|file| glob.is_match(file));
         self.subject_found(pattern, matches);
@@ -59,13 +78,24 @@ impl Context {
     /// its subject with when its inputs don't name it, such as `**/*.csproj` and
     /// `**/*.fsproj`: whether any matches one of `files`. Those that match are the
     /// anchors, so an alternative the revision doesn't use isn't recorded as
-    /// missing; when none matches, every one is.
+    /// missing; when none matches, every one is. An alternative without a
+    /// wildcard outside a declared scope isn't one this extractor can check, so
+    /// it is left out, and it is an error only when every one is.
     pub fn subject_matches_any(&self, patterns: &[&str], files: &[String]) -> Result<bool> {
         // As subject_matches normalizes them, so an alternative is matched as it is anchored.
         let patterns: Vec<&str> = patterns
             .iter()
             .map(|pattern| pattern.trim_start_matches("./").trim_end_matches('/'))
             .collect();
+        // Only an alternative outside the scope is left out: one that isn't a valid anchor is still an error.
+        let mut reachable = vec![];
+        for pattern in &patterns {
+            let name = anchor_name(pattern, true)?;
+            if self.outside_scope(pattern, &name, true)?.is_none() {
+                reachable.push(*pattern);
+            }
+        }
+        let patterns = if reachable.is_empty() { patterns } else { reachable };
         let mut matching = vec![];
         for pattern in &patterns {
             let glob = crate::glob(pattern)?;
@@ -78,6 +108,52 @@ impl Context {
             self.subject_matches(pattern, files)?;
         }
         Ok(!matching.is_empty())
+    }
+
+    /// The anchor `name`, as `relative` gave it, as a repository path: an
+    /// error when it leaves the repository.
+    fn anchor_path(&self, relative: &str, name: &str) -> Result<String> {
+        let outside = || say(messages::ANCHOR_OUTSIDE_PROJECT, &[("anchor", &quoted(&Value::from(relative)))]);
+        self.repository_path(name).map_err(|_| anyhow::anyhow!(outside()))
+    }
+
+    /// Fails when the anchor `name`, as `relative` gave it, is outside a
+    /// declared scope: an error, not absence, since the revision's files there
+    /// aren't listed. It is in the scope when [`Context::scope`] or the scope as
+    /// declared holds it, the latter matched as the runner matches its globs, so
+    /// an anchor a glob declares is absent at a revision that lacks it. A
+    /// pattern (`glob`) with a wildcard is matched within the
+    /// listed scope instead: the runner expands the scope's own globs against
+    /// each revision, so the scope can't tell a pattern whose files the
+    /// revision lacks from one outside it.
+    fn require_in_scope(&self, relative: &str, name: &str, glob: bool) -> Result<()> {
+        if let Some(message) = self.outside_scope(relative, name, glob)? {
+            bail!(message);
+        }
+        Ok(())
+    }
+
+    /// What [`Context::require_in_scope`] fails with for the anchor `name`, or
+    /// `None` when it's in the scope; an error when it isn't a repository path.
+    fn outside_scope(&self, relative: &str, name: &str, glob: bool) -> Result<Option<String>> {
+        let Some(scope) = self.scope() else { return Ok(None) };
+        if name.is_empty() || glob && name.contains(['*', '?']) {
+            return Ok(None);
+        }
+        let path = self.anchor_path(relative, name)?;
+        // The scope as declared, with its globs as written, when it has any.
+        let declared: Option<Vec<String>> = self.request["repository"]["declaredScope"]
+            .as_array()
+            .map(|paths| paths.iter().filter_map(|path| path.as_str().map(str::to_owned)).collect());
+        let declared = declared.as_deref();
+        if crate::within(scope, &path) || declared.is_some_and(|declared| within_declared(declared, &path)) {
+            return Ok(None);
+        }
+        let named = declared.unwrap_or(scope);
+        Ok(Some(say(
+            messages::ANCHOR_OUTSIDE_SCOPE,
+            &[("anchor", &quoted(&Value::from(path))), ("scope", &named.join(", "))],
+        )))
     }
 
     fn anchor(&self, input: &str, exists: bool) {
@@ -102,9 +178,10 @@ impl Context {
                     .any(|key| object.get(*key).and_then(Value::as_array).is_some_and(|items| !items.is_empty()));
                 ensure!(
                     !items,
-                    "{} found none of its subject ({}) but returned items; return none when its subject is absent",
-                    self.extractor,
-                    subject.missing.iter().cloned().collect::<Vec<_>>().join(", ")
+                    say(
+                        messages::SUBJECT_ABSENT_WITH_ITEMS,
+                        &[("missing", &subject.missing.iter().cloned().collect::<Vec<_>>().join(", "))]
+                    )
                 );
             }
             let presence = if subject.found { "present" } else { "absent" };
@@ -112,4 +189,28 @@ impl Context {
         }
         Ok(())
     }
+}
+
+/// An anchor as the extraction names it: without a leading `./` or a trailing `/`; `""` for the project itself, which
+/// only a path anchor (`glob` false) may name, as `""` itself. One that is blank otherwise, or absolute, is an error; a
+/// path anchor may leave the project with `..`, but not the repository, which [`Context::subject_exists`] checks.
+fn anchor_name(anchor: &str, glob: bool) -> Result<String> {
+    if anchor.is_empty() && !glob {
+        return Ok(String::new());
+    }
+    let invalid = || say(messages::ANCHOR_INVALID, &[("anchor", &quoted(&Value::from(anchor)))]);
+    ensure!(!anchor.trim().is_empty(), invalid());
+    if anchor.starts_with('/') {
+        bail!(say(messages::ANCHOR_OUTSIDE_PROJECT, &[("anchor", &quoted(&Value::from(anchor)))]));
+    }
+    let mut name = anchor;
+    while let Some(rest) = name.strip_prefix("./") {
+        name = rest;
+    }
+    let name = name.trim_end_matches('/');
+    if name.is_empty() || name == "." {
+        ensure!(!glob, invalid());
+        return Ok(String::new());
+    }
+    Ok(name.to_owned())
 }

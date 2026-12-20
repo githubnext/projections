@@ -12,11 +12,11 @@ import {
   type Registration,
   type Wrapper,
 } from '@githubnext/projections-typescript-support/nestjs'
-import type {Flow, Relationship} from '../../decomposition.ts'
+import type {Context, Relationship} from '../../extractor/pipeline.ts'
 import type {Analysis} from './analysis.ts'
 
-/** The flow nestjs-di's passes share. */
-export type NestFlow = Flow<Analysis>
+/** The context nestjs-di's stages share. */
+export type NestContext = Context<Analysis>
 
 /**
  * The ID prefixes nestjs-di's items use; an extension's own items use others. Registrations are under their service,
@@ -140,11 +140,11 @@ export function moduleId(analysis: Analysis, module: NestModule): string {
 }
 
 /** Draw a module, and its declared imports of the modules the extraction keeps. Returns its ID. */
-export function drawModule(flow: NestFlow, module: NestModule): string {
-  const {analysis} = flow
+export function drawModule(context: NestContext, module: NestModule): string {
+  const {analysis} = context
   const id = moduleId(analysis, module)
   const application = applicationModule(analysis, module)
-  flow.graph.entity({
+  context.graph.entity({
     id,
     kind: ENTITY.module,
     label: moduleName(module),
@@ -161,7 +161,7 @@ export function drawModule(flow: NestFlow, module: NestModule): string {
     // Nest adds every global module to every module's imports; only declared imports are boundaries.
     if (imported.isGlobal && !declaredImportsOf(module).has(imported.metatype)) continue
     const to = moduleId(analysis, imported)
-    flow.graph.connect({
+    context.graph.connect({
       id: `${id}:${RELATIONSHIP.imports}:${analysis.moduleKeys.get(imported)}`,
       kind: RELATIONSHIP.imports,
       from: id,
@@ -173,13 +173,13 @@ export function drawModule(flow: NestFlow, module: NestModule): string {
 }
 
 /** Draw a registration: its service, the registration and what implements it, each related to the next. */
-export function register(flow: NestFlow, registration: Registration): void {
-  const {analysis} = flow
+export function register(context: NestContext, registration: Registration): void {
+  const {analysis} = context
   const {wrapper, module, moduleKey} = registration
   const {tokenLabel, tokenId, tokenKind} = analysis.tokens
   const token = wrapper.token
   const exported = module.exports.has(token)
-  flow.graph.entity({
+  context.graph.entity({
     id: registration.service,
     kind: ENTITY.service,
     label: tokenLabel(token),
@@ -201,28 +201,28 @@ export function register(flow: NestFlow, registration: Registration): void {
   if (wrapper.durable) data.durable = true
   const implementation = implementationOf(analysis, registration)
   if (implementation) Object.assign(data, implementationField(implementation))
-  flow.graph.entity({id: registration.registration, kind: ENTITY.registration, label: `${tokenLabel(token)} (${moduleKey})`, data})
-  flow.graph.connect({
+  context.graph.entity({id: registration.registration, kind: ENTITY.registration, label: `${tokenLabel(token)} (${moduleKey})`, data})
+  context.graph.connect({
     id: `${registration.registration}:binds`,
     kind: RELATIONSHIP.registration,
     from: registration.service,
     to: registration.registration,
   })
-  flow.graph.connect({
+  context.graph.connect({
     id: `${ENTITY.module}:${moduleKey}:${RELATIONSHIP.provides}:${registration.registration}`,
     kind: RELATIONSHIP.provides,
     from: `${ENTITY.module}:${moduleKey}`,
     to: registration.registration,
   })
   if (!implementation) return
-  flow.graph.entity({
+  context.graph.entity({
     id: implementation.id,
     kind: ENTITY.implementation,
     label: implementation.label,
     data: implementation.data,
     ...evidenceOf(analysis, implementation.source),
   })
-  flow.graph.connect({
+  context.graph.connect({
     id: `${registration.registration}:${RELATIONSHIP.implements}`,
     kind: RELATIONSHIP.implements,
     from: registration.registration,
@@ -265,9 +265,9 @@ export function dependencyOf(analysis: Analysis, link: Link): Relationship | und
 }
 
 /** Draw an injection's relationship (see {@link dependencyOf}), unless it draws none. */
-export function depend(flow: NestFlow, link: Link): void {
-  const relationship = dependencyOf(flow.analysis, link)
-  if (relationship) flow.graph.connect(relationship)
+export function depend(context: NestContext, link: Link): void {
+  const relationship = dependencyOf(context.analysis, link)
+  if (relationship) context.graph.connect(relationship)
 }
 
 /**

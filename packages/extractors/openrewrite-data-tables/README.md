@@ -16,9 +16,9 @@ build, download, third-party code or call to Moderne. See
 for how to produce the tables and configure the projection.
 
 The built-in is composable: it is the default composition of the public
-[`openrewrite`](../openrewrite/README.md) library's passes, and this crate only
+[`openrewrite`](../openrewrite/README.md) library's stages, and this crate only
 describes it. The data tables a team's own recipes export, which the built-in
-ignores, are passes it adds in a small custom extractor; see
+ignores, are stages it adds in a small custom extractor; see
 [Extending](#extending).
 
 ## Inputs
@@ -35,21 +35,21 @@ ignores, are passes it adds in a small custom extractor; see
 
 A team's own recipes export data tables of their own beside OpenRewrite's: one
 that finds the feature flags each source file checks, say. The built-in ignores
-them. A pass after `uses` reads them, from the CSV files beside the tables, with
-the library's CSV reader and draws what they say about the source files the
+them. A stage after `uses` reads them, from the CSV files beside the tables,
+with the library's CSV reader and draws what they say about the source files the
 built-in drew. The extension is a custom extractor: a small Rust program that
-runs the library's `main` with the default composition and your passes. It draws
+runs the library's `main` with the default composition and your stages. It draws
 every module, source, package and artifact the built-in draws, under the same
-IDs, plus what your passes add:
+IDs, plus what your stages add:
 
 ```rust
-use projections_extractor_openrewrite::{PASS_USES, Pass, comments, defaults, parse, project_source, source_id};
+use projections_extractor_openrewrite::{STAGE_USES, Stage, comments, defaults, parse, project_source, source_id};
 use projections_extractor_sdk::{key, relationship};
 use serde_json::json;
 
 fn main() -> std::process::ExitCode {
     // The team's `FindFeatureFlags` recipe exports which flags each source file checks.
-    let flags = Pass::new("feature-flags", |database| {
+    let flags = Stage::new("feature-flags", |database| {
         for path in &database.beside {
             let text = database.cx.read_source(path)?;
             if !comments(&text).0.iter().any(|comment| comment == "@name com.example.table.FeatureFlagChecks") {
@@ -68,7 +68,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_openrewrite::main(defaults().after(PASS_USES, [flags]))
+    projections_extractor_openrewrite::main(defaults().after(STAGE_USES, [flags]))
 }
 ```
 
@@ -91,7 +91,7 @@ build outputs in the revision's files (see
 [the user guide](../../../docs/builtins/extractors/openrewrite-data-tables.md)).
 
 The [`openrewrite` README](../openrewrite/README.md) describes the core (the CSV
-reader, the tables, and the graph's rules), the passes and what each leaves in
+reader, the tables, and the graph's rules), the stages and what each leaves in
 the `Database`, and the example its extension conformance test runs.
 
 ## Tests

@@ -1,6 +1,6 @@
 //! The Aspire app model: the resources an AppHost declares and how they depend on each other, read from its C# source
-//! without the .NET SDK. The built-in is the default composition of the [`projections_extractor_aspire`] library's
-//! passes.
+//! without the .NET SDK. The built-in is the default pipeline of the [`projections_extractor_aspire`] library's
+//! stages.
 
 use anyhow::Result;
 use projections_extractor_aspire::{defaults, extract};

@@ -5,7 +5,7 @@
  * edits change again (their `editKey`). A definition that isn't committed at all has no committed version: it is `new`,
  * and tabs use it as it is. Nothing here imports VS Code (or anything at run time but `project-paths.ts` and the schemas' `customComparator`).
  */
-import {customComparator} from '@githubnext/projections-schemas'
+import {customComparator, customRendererPath} from '@githubnext/projections-schemas'
 import type {Definition} from './projections/definitions.js'
 import {inRepository} from './project-paths.ts'
 import {porcelainPathStart} from './constants.ts'
@@ -31,7 +31,7 @@ export function declaredFiles(definition: Definition, prefix = ''): string[] {
     ...(script && !script.startsWith('-') ? [script] : []),
     ...(command?.sources ?? []),
     ...(comparator ? [comparator.file, ...(comparator.sources ?? [])] : []),
-    ...(typeof renderer === 'string' ? [] : [renderer.bundle, ...(renderer.sources ?? [])]),
+    ...(typeof renderer === 'string' ? [] : [customRendererPath(renderer), ...(renderer.sources ?? [])]),
   ]
   return [...new Set(files.map(path => inRepository(prefix, path)).filter((path): path is string => Boolean(path)))]
 }
@@ -47,7 +47,7 @@ export function presentationFiles(definition: Definition, prefix = ''): string[]
   const comparator = customComparator(definition.comparator)
   const files: (string | undefined)[] = [comparator?.file, ...(comparator?.sources ?? [])].map(path => inRepository(prefix, path))
   if (typeof renderer !== 'string') {
-    const bundle = inRepository(prefix, renderer.bundle)
+    const bundle = inRepository(prefix, customRendererPath(renderer))
     files.push(bundle)
     if (bundle?.split('/').at(-1) === 'dist' && bundle.includes('/')) files.push(bundle.split('/').slice(0, -1).join('/'))
     files.push(...(renderer.sources ?? []).map(source => inRepository(prefix, source)))

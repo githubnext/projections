@@ -13,12 +13,12 @@ is this crate's default composition:
 projections_extractor_active_record::extract(cx, projections_extractor_active_record::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_active_record::main(defaults().before(PASS_SCHEMAS, [timescale()]))
+    projections_extractor_active_record::main(defaults().before(STAGE_SCHEMAS, [timescale()]))
 }
 ```
 
@@ -62,38 +62,40 @@ and the application's `inflections`) into the `Schema`: it can change a table
 it can't read. `foreign_key(from, to, call, line, inflections)` builds a foreign
 key by Rails' defaults.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Database` passes share: the extractor's
+A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the schema files' `sources`, the `inflections` (and the
 initializer they came from), the `dsl`, the `schemas` read, and the `entities`,
 `relationships` and more `metadata`. `defaults()` is, in order:
 
-| Pass       | What it does                                                                                            |
-| ---------- | ------------------------------------------------------------------------------------------------------- |
-| `files`    | Finds the schema files (`inputs.schema`, `inputs.schemas`, or the application's) and its inflections.   |
-| `schemas`  | Reads each file's declarations, `db/schema.rb`'s with `Database::dsl`.                                  |
-| `entities` | Draws each table and view, its columns, keys and indexes, the foreign keys between them, and the enums. |
+| Stage                   | What it does                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------- |
+| `rails-schema/files`    | Finds the schema files (`inputs.schema`, `inputs.schemas`, or the application's) and its inflections.   |
+| `rails-schema/schemas`  | Reads each file's declarations, `db/schema.rb`'s with `Database::dsl`.                                  |
+| `rails-schema/entities` | Draws each table and view, its columns, keys and indexes, the foreign keys between them, and the enums. |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Define statements before `schemas`; change the schemas read (add the foreign
-keys your naming implies, say) after it, or the entities after `entities`. With
-`inputs.snapshot`, the extraction is the pre-exported schema and no pass runs.
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Define statements before `schemas`; change the
+schemas read (add the foreign keys your naming implies, say) after it, or the
+entities after `entities`. With `inputs.snapshot`, the extraction is the
+pre-exported schema and no stage runs.
 
 ## Extending
 
 A gem's statements in `db/schema.rb`, such as TimescaleDB's `create_hypertable`,
-are skipped by the built-in. This pass teaches the reader the statement, kept in
-the table's data, and a second adds the foreign key a team's naming implies but
-the database doesn't declare (`created_by_id` is the user who created the row):
+are skipped by the built-in. This stage teaches the reader the statement, kept
+in the table's data, and a second adds the foreign key a team's naming implies
+but the database doesn't declare (`created_by_id` is the user who created the
+row):
 
 ```rust
-use projections_extractor_active_record::{Declaration, ForeignKey, PASS_SCHEMAS, Pass, defaults};
+use projections_extractor_active_record::{Declaration, ForeignKey, STAGE_SCHEMAS, Stage, defaults};
 use serde_json::{Map, json};
 
-fn timescale() -> Pass {
-    Pass::new("timescale", |database| {
+fn timescale() -> Stage {
+    Stage::new("timescale", |database| {
         database.dsl.define(
             "create_hypertable",
             Declaration::new(|schema, statement| {
@@ -113,8 +115,8 @@ fn timescale() -> Pass {
     })
 }
 
-fn authors() -> Pass {
-    Pass::new("authors", |database| {
+fn authors() -> Stage {
+    Stage::new("authors", |database| {
         for schema in &mut database.schemas {
             let mut keys = Vec::new();
             for table in schema.tables.iter().filter(|table| !table.view) {
@@ -145,13 +147,13 @@ fn authors() -> Pass {
 
 fn main() -> std::process::ExitCode {
     projections_extractor_active_record::main(
-        defaults().before(PASS_SCHEMAS, [timescale()]).after(PASS_SCHEMAS, [authors()]),
+        defaults().before(STAGE_SCHEMAS, [timescale()]).after(STAGE_SCHEMAS, [authors()]),
     )
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes these passes on top of the default and checks that every
+test: it composes these stages on top of the default and checks that every
 table, column and key the built-in draws is there, unchanged, beside the
 hypertable's data and the convention's foreign key.
 

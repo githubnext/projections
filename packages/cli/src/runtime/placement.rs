@@ -10,6 +10,7 @@ use tempfile::TempDir;
 use super::{
     Runner,
     in_place::Check,
+    lending::{self, Lent},
     listing,
     revision::{Revision, named_paths, unwritable_limitation},
     short,
@@ -55,6 +56,9 @@ pub(super) struct Placement {
     /// The environment's prepare steps that didn't run because they need `--trust`: what they prepare (a build, an
     /// install) is missing, so the run is approximate, isn't cached, and a failure says so.
     pub(super) unprepared: Option<String>,
+    /// The working tree's installed packages lent to a copy or workspace whose dependencies are borrowed
+    /// ([`super::lending`]), until the run is recorded: declared before what holds them, so they are removed first.
+    pub(super) _lent: Vec<Lent>,
     /// The workspace, locked until the run is recorded.
     pub(super) _lease: Option<crate::workspaces::Lease>,
     /// Temporary directories kept until the run is recorded.
@@ -83,6 +87,8 @@ impl Runner {
     pub(super) fn place(&self, examined: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<Placement> {
         let mut placement = self.place_anywhere(examined, program, definition, files_only)?;
         placement.scope = examined.scope(definition);
+        // Where the working tree's packages couldn't be lent, or load its source, the run says so.
+        lending::say(&placement._lent, &mut placement.limitations);
         // An extractor reading a commit's Git objects reads its blobs itself: in a partial clone, those it reads are
         // fetched first, in one batch, rather than each as it reads it, within its time.
         if let Some((_, tree)) = &placement.git
@@ -137,6 +143,7 @@ impl Runner {
                 install_failed: false,
                 borrowed: None,
                 unprepared: None,
+                _lent: Vec::new(),
                 _lease: None,
                 _scratch: Vec::new(),
                 _held: [Some(copy), definition].into_iter().flatten().collect(),
@@ -170,13 +177,16 @@ impl Runner {
                 install_failed: false,
                 borrowed: None,
                 unprepared: None,
+                _lent: Vec::new(),
                 _lease: None,
                 _scratch: Vec::new(),
                 _held: Vec::new(),
                 scope: None,
             });
         }
-        let program_directory = |held: &mut Vec<Revision>, notes: &mut Vec<String>| -> Result<PathBuf> {
+        // The definition's program, from another revision: a copy of its own files, which nothing installs for, so the
+        // extractor's imports resolve the working tree's installed packages, lent to it.
+        let program_directory = |held: &mut Vec<Revision>, lent: &mut Vec<Lent>, notes: &mut Vec<String>| -> Result<PathBuf> {
             if program.repository == examined.repository {
                 return Ok(PathBuf::new());
             }
@@ -185,12 +195,14 @@ impl Runner {
             }
             let copy = self.materialize_noting(program, Some(&program_paths(definition)), Some(definition), notes)?;
             let root = copy.root().to_path_buf();
+            lent.push(lending::lend(&repository, &root, &copy.files, None)?);
             held.push(copy);
             Ok(root)
         };
         let mut held = Vec::new();
+        let mut lent = Vec::new();
         if let Some(check) = self.in_place_for(examined, program, definition, files_only)? {
-            let mut cwd = program_directory(&mut held, &mut notes)?;
+            let mut cwd = program_directory(&mut held, &mut lent, &mut notes)?;
             if cwd.as_os_str().is_empty() {
                 cwd = repository.clone();
             }
@@ -228,6 +240,7 @@ impl Runner {
                 install_failed: false,
                 borrowed: None,
                 unprepared: None,
+                _lent: lent,
                 _lease: None,
                 _scratch: Vec::new(),
                 _held: held,
@@ -240,9 +253,11 @@ impl Runner {
             let holds_program = (examined.repository == program.repository).then_some(definition);
             let copy = self.materialize_noting(examined, scoped_paths(examined, definition).as_deref(), holds_program, &mut notes)?;
             let (root, files) = (copy.root().to_path_buf(), listing::files_list(&copy.files)?);
+            // Nothing is installed in it, so it borrows the working tree's installed packages for the extractor's imports.
+            lent.push(lending::lend(&repository, &root, &copy.files, None)?);
             held.push(copy);
-            let cwd = program_directory(&mut held, &mut notes)?;
-            return Ok(super::files_access::placement(examined, root, files, cwd, held, notes));
+            let cwd = program_directory(&mut held, &mut lent, &mut notes)?;
+            return Ok(super::files_access::placement(examined, root, files, cwd, held, lent, notes));
         }
         // A toolchain on a commit that isn't checked out: the only case that
         // needs files on disk, in a workspace the strategy chooses. The
@@ -257,7 +272,7 @@ impl Runner {
         let scope = examined.scope(definition);
         let mut limitations = Vec::new();
         let mut scratches = Vec::new();
-        let (mode, source, strategy, root, records, lease, files) = match choice.strategy {
+        let (mode, source, strategy, root, records, lease, paths) = match choice.strategy {
             crate::workspaces::Strategy::None => bail!(
                 "This toolchain extractor needs commit {} checked out, and the workspace strategy is none ({}). {}",
                 short(commit),
@@ -306,7 +321,7 @@ impl Runner {
         };
         // The revision's own files, listed before any prepare step writes
         // dependencies or generated files beside them.
-        let files = Some(listing::files_list(&files)?);
+        let files = Some(listing::files_list(&paths)?);
         // Its dependencies: prepared there by the environment's steps, or
         // borrowed from the user's checkout.
         let mut prepared = Vec::new();
@@ -363,6 +378,7 @@ impl Runner {
                                     .iter()
                                     .map(|outcome| json!({"id": outcome["id"], "key": outcome["key"]}))
                                     .collect();
+                                install.record(examined, &outcomes, lease.as_ref().map(|lease| &lease.records))?;
                                 limitations.push(format!(
                                     "The workspace installed this commit's own Node packages with scripts disabled ({}), because its lockfiles differ from the working tree's ({}).",
                                     install.commands(),
@@ -407,11 +423,20 @@ impl Runner {
                 checkout
             }
         };
-        let mut cwd = program_directory(&mut held, &mut notes)?;
+        let mut cwd = program_directory(&mut held, &mut lent, &mut notes)?;
         if cwd.as_os_str().is_empty() {
             cwd = root.clone();
         }
         limitations.extend(notes);
+        // Borrowed dependencies, lent where Node resolves imports: never when the commit's own were installed or
+        // prepared there. Last, so the placement holding the lease removes the links before releasing it; a leased
+        // workspace records them, so the next lease removes any this run leaves.
+        if checkout == repository {
+            // A leased workspace may keep another commit's install where Node would resolve the run's imports first.
+            limitations.extend(self.retained(examined, &root, &paths, lease.as_ref().map(|lease| &lease.records))?);
+            let record = lease.as_ref().map(|lease| lease.lent.as_path());
+            lent.push(lending::lend(&repository, &root, &paths, record)?);
+        }
         Ok(Placement {
             mode,
             root: Some(root),
@@ -430,6 +455,7 @@ impl Runner {
             install_failed,
             borrowed,
             unprepared,
+            _lent: lent,
             _lease: lease,
             _scratch: scratches,
             _held: held,
@@ -504,7 +530,7 @@ fn required_paths(definition: &Value) -> Vec<String> {
 }
 
 /// The examined revision's paths a scoped definition needs: its scope, as the revision holds it, and its own files.
-fn scoped_paths(examined: &Revision, definition: &Value) -> Option<Vec<String>> {
+pub(super) fn scoped_paths(examined: &Revision, definition: &Value) -> Option<Vec<String>> {
     let mut paths = examined.scope(definition)?;
     paths.extend(program_paths(definition));
     paths.sort();

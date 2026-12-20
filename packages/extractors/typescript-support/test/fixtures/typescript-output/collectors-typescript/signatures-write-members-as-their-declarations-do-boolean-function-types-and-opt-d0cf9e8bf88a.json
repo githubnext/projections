@@ -23,7 +23,7 @@
                   "text": "[number, ((() => number) | undefined)?, ...(() => number)[]]",
                   "union": [
                     {
-                      "text": "Callbacks"
+                      "text": "[number, ((() => number) | undefined)?, ...(() => number)[]]"
                     }
                   ]
                 }
@@ -159,7 +159,7 @@
                   "text": "[boolean, ...(number | string)[]]",
                   "union": [
                     {
-                      "text": "Mixed"
+                      "text": "[boolean, ...(number | string)[]]"
                     }
                   ]
                 }
@@ -698,7 +698,8 @@
                           "text": "Array<string>",
                           "union": [
                             {
-                              "text": "Array<string>"
+                              "text": "Array<string>",
+                              "array": "mutable"
                             }
                           ]
                         },
@@ -712,7 +713,8 @@
                           "text": "Array<number>",
                           "union": [
                             {
-                              "text": "Array<number>"
+                              "text": "Array<number>",
+                              "array": "mutable"
                             }
                           ]
                         },
@@ -842,7 +844,7 @@
                   "text": "[number, ((() => number) | undefined)?, ...(() => number)[]]",
                   "union": [
                     {
-                      "text": "Callbacks"
+                      "text": "[number, ((() => number) | undefined)?, ...(() => number)[]]"
                     }
                   ]
                 }
@@ -978,7 +980,7 @@
                   "text": "[boolean, ...(number | string)[]]",
                   "union": [
                     {
-                      "text": "Mixed"
+                      "text": "[boolean, ...(number | string)[]]"
                     }
                   ]
                 }
@@ -1526,7 +1528,8 @@
                           "text": "Array<string>",
                           "union": [
                             {
-                              "text": "Array<string>"
+                              "text": "Array<string>",
+                              "array": "mutable"
                             }
                           ]
                         },
@@ -1540,7 +1543,8 @@
                           "text": "Array<number>",
                           "union": [
                             {
-                              "text": "Array<number>"
+                              "text": "Array<number>",
+                              "array": "mutable"
                             }
                           ]
                         },

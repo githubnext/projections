@@ -77,7 +77,7 @@ changed relationship, however many routes reach that function.
   LaunchDarkly, OpenFeature, Unleash, GrowthBook, Split, ConfigCat, Flagsmith or
   PostHog, with `data.provider`, named by a constant key, also one passed
   through the module's own wrapper; and through the module's own checks that
-  `inputs.flagChecks` names (sugar over the `FlagChecks` pass), each with its
+  `inputs.flagChecks` names (sugar over the `FlagChecks` stage), each with its
   first string parameter as the key and itself as the provider.
 - **Relationships**: `calls` (route to handler or middleware, with `data.role`,
   and function to function); `reads` and `writes` from a function to a storage
@@ -111,9 +111,9 @@ it can't see.
 ## Extending
 
 A convention the built-in can't know, such as "a tool's capability is the
-predicate whose case list names its constant", is a pass of your own composed on
-top of the built-in. The extension is a custom extractor: a small Go program
-that runs `requestflows.Main` with the default composition and your passes. It
+predicate whose case list names its constant", is a stage of your own composed
+on top of the built-in. The extension is a custom extractor: a small Go program
+that runs `requestflows.Main` with the default composition and your stages. It
 writes the built-in's items unchanged, under the same IDs, plus its own items in
 a namespace of their own.
 
@@ -145,15 +145,15 @@ func classify(_, callee *types.Func) (requestflows.Verdict, requestflows.Boundar
 }
 
 func main() {
-	requestflows.Main(func(options requestflows.Options) requestflows.Passes {
+	requestflows.Main(func(options requestflows.Options) requestflows.Pipeline {
 		return requestflows.Default(options).
-			Before(requestflows.PassReach,
+			Before(requestflows.StageReach,
 				// Each constant a case of `call.Name` tests is a tool that runs what the case calls.
 				requestflows.Dispatch(tools, requestflows.ByField("internal/tools.Call", "Name")),
 				// Each goroutine the module starts is a background entry point.
 				requestflows.Background("background"),
 			).
-			After(requestflows.PassReach, requestflows.BoundaryReach(classify))
+			After(requestflows.StageReach, requestflows.BoundaryReach(classify))
 	})
 }
 ```
@@ -179,7 +179,7 @@ otherwise. A classifier can specify its own `Category` and optional `Icon`
 ```
 
 The [`requestflows` README](../sdk-go/requestflows/README.md) describes the core
-(`Analyze`, the convention facts in `Facts`), the passes and how to write one,
+(`Analyze`, the convention facts in `Facts`), the stages and how to write one,
 typed data (`Node`, `Edge`), opt-in boundary reach (`BoundaryReach`) and the
 conformance kit (`flowstest.Compose`) that an extension's test runs.
 
@@ -194,7 +194,7 @@ gorilla/mux, gin, echo or fiber, or imports `net/http` and registers a handler
 
 Unit tests cover relevance and how the program is started, with a fake one;
 `cd packages/extractors/sdk-go && go test ./requestflows/...` covers the core,
-the passes and the extension conformance test.
+the stages and the extension conformance test.
 `PROJECTIONS_NATIVE_ECOSYSTEMS=1 cargo test -p projections-cli --test native_tools native_go_request_flows`
 runs the built-in over `tests/fixtures`: one module per router library, the
 `shop` service before and after a change (whose extractions are the graph

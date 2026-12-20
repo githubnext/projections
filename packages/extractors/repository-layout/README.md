@@ -13,12 +13,12 @@ this crate's default composition:
 projections_extractor_repository_layout::extract(cx, projections_extractor_repository_layout::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_repository_layout::main(defaults().after(PASS_FILES, [without_generated()]))
+    projections_extractor_repository_layout::main(defaults().after(STAGE_FILES, [without_generated()]))
 }
 ```
 
@@ -49,47 +49,47 @@ serde_json = "1"
   symlink (`file:<path>`); each relationship from a directory to what's in it is
   `contains:<child's ID>`.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Layout` passes share: the extractor's context
-(`cx`), the `options`, the `files` selected (each a `File`: its `path`, its
-`size` in bytes, whether it's a `symlink`, its `lines` and more `data` for its
-entity), the `entities`, `relationships` and `metadata` drawn, and the error the
-files `stopped` at, if any. `defaults()` is, in order:
+A `Stage` is a named step over the `Layout` stages share: the extractor's
+context (`cx`), the `options`, the `files` selected (each a `File`: its `path`,
+its `size` in bytes, whether it's a `symlink`, its `lines` and more `data` for
+its entity), the `entities`, `relationships` and `metadata` drawn, and the error
+the files `stopped` at, if any. `defaults()` is, in order:
 
-| Pass      | What it does                                                                                                                                              |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `options` | Lists the revision's files, then reads the definition's inputs and entity limit.                                                                          |
-| `files`   | Selects the files to map, in the revision's order, each with its size; they stop at a path that leaves the repository.                                    |
-| `lines`   | When `inputs.lines` asks, counts each file's lines, but a symlink's, up to the file that passes the entity limit; they stop at a file that can't be read. |
-| `tree`    | Draws the root, each directory some file is in and each file, inside its parent; fails past the entity limit, else where the files stopped.               |
+| Stage                    | What it does                                                                                                                                              |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repository-map/options` | Lists the revision's files, then reads the definition's inputs and entity limit.                                                                          |
+| `repository-map/files`   | Selects the files to map, in the revision's order, each with its size; they stop at a path that leaves the repository.                                    |
+| `repository-map/lines`   | When `inputs.lines` asks, counts each file's lines, but a symlink's, up to the file that passes the entity limit; they stop at a file that can't be read. |
+| `repository-map/tree`    | Draws the root, each directory some file is in and each file, inside its parent; fails past the entity limit, else where the files stopped.               |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Leave files out after `files`: the directories only they were in aren't drawn,
-and no relationship points at them. Add to what a file's entity shows before
-`tree` (`File::data`). The files stop at an error rather than fail there, so the
-extraction fails with the error the earliest file meets, the entity limit
-included, as when each file is read and drawn in turn. A pass after `files` can
-call `Layout::check_file_limit` to fail before any file is read when the files
-alone are more than the limit allows; the built-in doesn't. Items an extension
-adds use an ID prefix of its own, never the built-in's (`directory:`, `file:`
-and `contains:`).
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Leave files out after `files`: the directories
+only they were in aren't drawn, and no relationship points at them. Add to what
+a file's entity shows before `tree` (`File::data`). The files stop at an error
+rather than fail there, so the extraction fails with the error the earliest file
+meets, the entity limit included, as when each file is read and drawn in turn. A
+stage after `files` can call `Layout::check_file_limit` to fail before any file
+is read when the files alone are more than the limit allows; the built-in
+doesn't. Items an extension adds use an ID prefix of its own, never the
+built-in's (`directory:`, `file:` and `contains:`).
 
 ## Extending
 
-A team's conventions are passes of its own. This one leaves out the code the
+A team's conventions are stages of its own. This one leaves out the code the
 team's generators write under `generated/` directories, after `files`, and
 before `tree` gives each file the team that owns it, read from the `OWNERS` file
 at the repository's root (a path prefix and a team on each line; the longest
 prefix wins):
 
 ```rust
-use projections_extractor_repository_layout::{PASS_FILES, PASS_TREE, Pass, defaults};
+use projections_extractor_repository_layout::{STAGE_FILES, STAGE_TREE, Stage, defaults};
 use serde_json::json;
 
-fn without_generated() -> Pass {
-    Pass::new("without-generated", |layout| {
+fn without_generated() -> Stage {
+    Stage::new("without-generated", |layout| {
         layout
             .files
             .retain(|file| !file.path.split('/').any(|segment| segment == "generated"));
@@ -97,8 +97,8 @@ fn without_generated() -> Pass {
     })
 }
 
-fn owners() -> Pass {
-    Pass::new("owners", |layout| {
+fn owners() -> Stage {
+    Stage::new("owners", |layout| {
         let owners = layout.cx.read_source("OWNERS")?;
         let rules: Vec<(&str, &str)> = owners
             .lines()
@@ -121,14 +121,14 @@ fn owners() -> Pass {
 fn main() -> std::process::ExitCode {
     projections_extractor_repository_layout::main(
         defaults()
-            .after(PASS_FILES, [without_generated()])
-            .before(PASS_TREE, [owners()]),
+            .after(STAGE_FILES, [without_generated()])
+            .before(STAGE_TREE, [owners()]),
     )
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes these passes on top of the default and checks that each file
+test: it composes these stages on top of the default and checks that each file
 shows the team that owns it, that the generated code is off the map with the
 directories only it was in and no relationship pointing at them, and that every
 other directory and file the built-in draws is there, unchanged but for its

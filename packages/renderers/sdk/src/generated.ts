@@ -1,5 +1,5 @@
 // Generated values in presentation: which of an item's values an extraction declares generated, how a regenerated
-// value's change reads, and (word-diff.ts) a word diff for the optional comparison of two passages. See
+// value's change reads, and (text-diff/word-diff.ts) a word diff for the optional comparison of two passages. See
 // docs/design/generated-values.md.
 import type {Varied} from '@githubnext/projections-schemas'
 import {compareIds} from './order.js'

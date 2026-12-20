@@ -92,10 +92,15 @@ declares it (`InspectorHost.revisionsNamed`, or the host's own toolbar leaves
 the pair out), and no revision pair is drawn beside the title. The CLI viewer
 and the canvas say nothing of the sort, so their header keeps the pair. The
 stage's chips still label side by side's and swipe's panes on every surface:
-they say which pane is which, not what is compared. For the same reason a pull
-request's page keeps a saved comparison's notice naming its two files and
-commits ("Compared saved extractions: …") in About this projection rather than
-in a band above the stage.
+they say which pane is which, not what is compared.
+
+A band above the stage is for what needs the reader's attention: a warning, a
+degraded or partial result, or an override that changes what is shown. Routine
+provenance, such as which saved files or CI artifacts a comparison read, is
+never a band: the CLI says it in its text, and the document's own provenance
+keeps it. A comparison saved by an earlier CLI can still hold a notice naming
+its two files ("Compared saved extractions: …"); the Inspector keeps that one in
+About this projection.
 
 ## How a renderer keeps clear of it
 

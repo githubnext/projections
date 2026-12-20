@@ -105,10 +105,11 @@ flat, tagged array that changes kind by kind. No questions remain open.
 
 A team that extends a built-in writes a custom extractor that composes the
 built-in's public library with passes of its own
-([decomposable built-ins](../decomposable-built-ins.md)). Today that library is
-almost always a Rust crate. Only two ecosystems have another choice: TypeScript
-(`@githubnext/projections-sdk`, for `typescript-public-api`, `effect-di` and
-`nestjs-di`) and Go (`sdk-go`, for `go-request-flows` and `go-public-api`).
+([decomposable built-ins](../built-ins-from-public-parts.md)). Today that
+library is almost always a Rust crate. Only two ecosystems have another choice:
+TypeScript (`@githubnext/projections-sdk`, for `typescript-public-api`,
+`effect-di` and `nestjs-di`) and Go (`sdk-go`, for `go-request-flows` and
+`go-public-api`).
 
 | Built-in                                                                   | Library                                                 | Language of the library | Where the facts come from               |
 | -------------------------------------------------------------------------- | ------------------------------------------------------- | ----------------------- | --------------------------------------- |
@@ -123,6 +124,7 @@ almost always a Rust crate. Only two ecosystems have another choice: TypeScript
 | `django-migrations`                                                        | `django`                                                | Rust                    | Rust reads migrations                   |
 | `rails-routes`, `rails-schema`                                             | `rails-routing`, `active-record`                        | Rust                    | Rust reads Ruby                         |
 | `phoenix-routes`, `ecto-schema`                                            | `phoenix-routing`, `ecto`                               | Rust                    | Rust reads Elixir                       |
+| `nestjs-routes`                                                            | `nestjs-routing`                                        | Rust                    | Rust reads TypeScript controllers       |
 | `swift-public-api`                                                         | `swift-api`                                             | Rust                    | Rust reads Swift symbol graphs          |
 | `prisma-schema`, `go-orm-schema`                                           | `prisma`, `go-orm`                                      | Rust                    | Rust reads the schema or Go source      |
 | `github-actions-jobs`, `terraform-*` and the other configuration built-ins | see [configuration](#built-ins-that-read-configuration) | Rust                    | Rust reads configuration                |
@@ -196,8 +198,8 @@ its codes become generated constants. #1179's shared `Redaction` utility and its
   objects with nothing on disk, and the SDK reads blobs with one
   `git cat-file --batch` process.
 - Subject anchors: `subjectExists`, `subjectMatches`; `presence` and
-  `missingInputs` are derived from them. An anchor outside the scope is an
-  error.
+  `missingInputs` are derived from them. A path or a glob without a wildcard
+  outside the scope is an error; a glob with one is matched within it.
 - `checkout`, where the project's dependencies are installed; `trusted`.
 
 ### Source locations
@@ -243,7 +245,7 @@ with `[earlier output omitted]`). A tool that failed is a `Failure`.
 
 ### Decomposition primitives
 
-From the [pass contract](../extractor-passes.md): a named `Pass` over a shared
+From the [pass contract](../extractor-stages.md): a named `Pass` over a shared
 state; `Passes` with `before`, `after`, `replace` and `without`, each returning
 a new composition; `defaults()`, the built-in; a `Graph` that keeps items once
 by ID and sorts them; namespaces that extensions draw in, and that the built-in
@@ -392,7 +394,7 @@ changes the recommendation for constants, messages and weights.
 
 ### What exists
 
-- [`extractor-helpers.json`](../../../packages/schemas/fixtures/extractor-helpers.json):
+- [`extractor-helpers.json`](../../../packages/schemas/fixtures/sdk/protocol.json):
   49 cases of requests, accessors, subject checks, warnings, failures and
   extractions. TypeScript and Python run them through a driver process each
   (`packages/cli/test/extractor-helpers/driver.mjs`, `driver.py`), Go in process
@@ -715,7 +717,8 @@ extraction with the SDK's entry point.
 
 ### Changes to the design doc
 
-[Decomposable built-ins](../decomposable-built-ins.md) changes in four places:
+[Decomposable built-ins](../built-ins-from-public-parts.md) changes in four
+places:
 
 - **The library** may be a package of any SDK registered in `.sdks/` that passes
   the decomposition tier, not only a Go package, a Rust crate or an SDK export.
@@ -846,8 +849,12 @@ tiers, and a team uses the lowest one that can say what it means:
    manifest as `object`, as it would here. A hook sees one item and the facts,
    which it queries by kind and ID the same way in every built-in
    (`facts.ofKind('efcore.property')`, `facts.byId(id)`; an unknown field is
-   absent to `has()`, never an error). It runs in the same sandbox, and needs no
-   `--trust`: it can't read files, run tools or reach the network.
+   absent to `has()`, never an error). It runs on the same interpreter and cost
+   meter as comparators, linked into the extractor natively rather than in their
+   WebAssembly sandbox, and needs no `--trust`: there are no I/O functions by
+   construction, so it can't read files, run tools or reach the network. A test
+   holds the native interpreter to `rules.wasm`'s results. Natively, a team that
+   moves a convention into a tier 3 library keeps its other hooks.
 3. **A code library**, the deep fallback: a convention that joins across items,
    reads another file in the repository, follows calls, or needs state. It is a
    custom extractor, needs `--trust`, and is written in the library's language:
@@ -862,8 +869,9 @@ convention builds a named pass that the tier 3 library also exports, so a team
 that outgrows a convention moves it into code without changing the extraction.
 Each built-in's conformance test gains an equivalence check: the convention and
 the hand-written pass it builds give the same extraction. Conventions and hooks
-are part of the definition, so its digest covers them, and the rules
-interpreter's identity joins the cache key, as it does for comparator files.
+are part of the definition, so its digest covers them. The interpreter is linked
+into the built-in, so the Projections build that the cache key already names
+covers it, as a custom extractor's sources cover the library it links.
 
 There is one `inputs.conventions` shape across built-ins: shared sections
 (`fields`, `groups`, `references`, `exclude`, `mark`) mean the same everywhere,
@@ -1136,9 +1144,9 @@ anywhere else.
 
 ### Request flows
 
-| Built-in           | Tiers | Existing               | Tier 3                                                                                                                                                                                                   |
-| ------------------ | ----- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `go-request-flows` | 1, 3  | `flagChecks`, `detail` | entry points that aren't routes (tools dispatched by a `switch` on constants, as in [the motivating example](../decomposable-built-ins.md#why)), path dispatch, injected functions; Go, whose SDK exists |
+| Built-in           | Tiers | Existing               | Tier 3                                                                                                                                                                                                        |
+| ------------------ | ----- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `go-request-flows` | 1, 3  | `flagChecks`, `detail` | entry points that aren't routes (tools dispatched by a `switch` on constants, as in [the motivating example](../built-ins-from-public-parts.md#why)), path dispatch, injected functions; Go, whose SDK exists |
 
 ### What it says about the order
 
@@ -1469,6 +1477,15 @@ The owner's decisions on the open questions of earlier revisions:
     gate checks stable kinds against the last release, and only the envelope has
     a document version ([the shape of facts](#the-shape-of-facts),
     [how facts change](#how-facts-change)).
+16. **Hooks run natively.** A built-in's tier 2 hooks run on the rules
+    interpreter linked into its library: the same crate, standard library,
+    checker and cost meter as `rules.wasm`, which a test holds to the same
+    results, with no I/O functions by construction. A comparator runs in the
+    WebAssembly sandbox because a pull request's base judges its head in the
+    reviewer's process; a convention is the extracted commit's own
+    configuration, read by the extractor that reads that commit, so it is in the
+    extractor's position. Linking natively keeps tier 2 working inside a tier 3
+    library, so a team that moves one convention into code keeps the others.
 
 ## Open questions
 

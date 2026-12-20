@@ -119,7 +119,13 @@ export function sTurn(start: Point, end: Point, axis: Point, options: RouteOptio
   // ends at the band's edge instead.
   if (middle - largest - low > 0 && middle - largest - low <= shortestStretch) middle = low + largest
   if (high - middle - largest > 0 && high - middle - largest <= shortestStretch) middle = high - largest
-  const radius = Math.min(largest, middle - low, high - middle)
+  let radius = Math.min(largest, middle - low, high - middle)
+  // An offset just past both quarter circles would leave a run across too short to draw (\`sBend\` absorbs any of half a
+  // unit or less), and the S would end that far off its finish: the turns tighten to leave a run of a unit.
+  const leftover = Math.abs(across) - 2 * radius
+  if (leftover > 0 && leftover <= shortestStretch && Math.abs(across) > 2 * shortestStretch) {
+    radius = Math.abs(across) / 2 - shortestStretch
+  }
   // Two quarter circles and a run when the offset allows; otherwise two shallower arcs that meet.
   const angle = Math.abs(across) >= 2 * radius ? Math.PI / 2 : Math.acos(1 - Math.abs(across) / (2 * radius))
   return {middle, radius, angle, across, band: [low, high]}

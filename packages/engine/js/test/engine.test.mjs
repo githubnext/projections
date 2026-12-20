@@ -88,7 +88,7 @@ for (const [name, engine] of Object.entries(engines)) {
       ['small', 1e-7],
       ['fixed', 1e-6],
       ['é', 'composed'],
-      ['e\u0301', 'decomposed'],
+      ['e\u0301', 'combining accent'],
     ])
     const before = state([{...node('\ue000'), data}, node('😀')])
     const canonical = await engine.canonicalize(before)

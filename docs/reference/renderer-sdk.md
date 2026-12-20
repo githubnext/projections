@@ -124,7 +124,7 @@ are rounded to hundredths of a pixel.
 | `annotation` | `annotation: (id: string) => void` | Reports that the person activated the annotation marker on an item (capability `annotations`); call `select(id)` first. |
 | `aspect` | `aspect: (ratio: number) => void` | Reports the shape (width / height) of the content the renderer fits to its stage, over the whole transition, so a host can arrange held panes for the larger fitted scale. Clamped to `rendererLimits.aspect`. |
 | `channel` | `readonly channel: string` | The frame's channel nonce, from the URL fragment. |
-| `declareOptions` | `declareOptions: (controls: Array<RendererControl>) => void` | Replaces the controls the host draws for this renderer (initially those in `capabilities.controls`). Throws if a declaration is invalid. |
+| `declareOptions` | `declareOptions: (controls: ReadonlyArray<RendererControl>) => void` | Replaces the controls the host draws for this renderer (initially those in `capabilities.controls`). Throws if a declaration is invalid. |
 | `details` | `details: (details: RendererDetails) => void` | Gives the host the renderer's own presentation of a selected item (`RendererDetails`), which it shows in its details of the item instead of its raw data. Send it for the selection whenever the selection, the document or the options change what it says; no sections says the renderer has nothing of its own for the item. Text is cut to its limits and items past what fits one message dropped (`fittingDetails`). Hosts before it ignore it. |
 | `dispose` | `dispose: () => void` | Stops listening for host messages. |
 | `drawn` | `drawn: (size: DrawnSize) => void` | Tells the host how much the renderer draws now (`DrawnSize`): what it lays out after its folds and the Changes scope, and how much of that is drawn as a change. Required: call it for every document before acknowledging its first paint (`rendered`), and again whenever it changes; a picture that draws nothing says `{items: 0, changes: 0}`. Counts are rounded to whole numbers, none negative, with no more `changes` than `items`. Opened on an item (`RendererFocus.id`), say whether the picture draws it (`focused`). |
@@ -136,10 +136,10 @@ are rounded to hundredths of a pixel.
 | `open` | `open: (path: string, line?: number) => void` | Asks the host to open a repository file; the host decides whether to navigate. |
 | `rendered` | `rendered: (progress: number, init?: InitPayload) => void` | Acknowledges that the frame for `progress` has been painted. Pass the `init` payload it painted when the acknowledgement is deferred (after a paint, say), so that a paint of a document the host has since replaced isn't taken for the new one; without it, the latest `init` is assumed. To a host that reads it (`paintSize`), it reports the size the frame was last painted at, and acknowledges again once a resize is painted (see `acknowledgeResizes`). |
 | `requestDocument` | `requestDocument: (name: string) => Promise<string>` | Asks the host for the document of the built-in renderer `name` (for example `graph`), to run in a frame nested in this one (`embedRenderer` does both). Resolves with its `index.html` text, as the host runs it; rejects with the host's reason when it supplies none (an unknown or custom renderer, or a host without documents), or after `rendererLimits.documentTimeoutMs` without an answer. Repeated requests for one name share one answer. |
-| `scope` | `scope: (context: Array<string>) => void` | Tells the host which unchanged items the renderer draws in the Changes scope beyond the comparison's own (the context it adds to place the changes), so the host doesn't count them as hidden; an empty list says it adds none. The host lists them in its own views of the scope, but the `filter`'s `scope` it sends stays the comparison's. Empty IDs are dropped, and the list is cut to what fits one message (`rendererLimits.filterIds` and `messageBytes`). |
+| `scope` | `scope: (context: ReadonlyArray<string>) => void` | Tells the host which unchanged items the renderer draws in the Changes scope beyond the comparison's own (the context it adds to place the changes), so the host doesn't count them as hidden; an empty list says it adds none. The host lists them in its own views of the scope, but the `filter`'s `scope` it sends stays the comparison's. Empty IDs are dropped, and the list is cut to what fits one message (`rendererLimits.filterIds` and `messageBytes`). |
 | `select` | `select: (id: null \| string, path?: string) => void` | Reports the renderer's selection, or `null` when it clears it. `path`, an RFC 6901 pointer such as `/data/owner`, selects a property of the item (capability `properties`); it is ignored with a `null` ID and throws if invalid. |
 | `setControl` | `setControl: (id: string, value: ControlValue) => void` | Sets a declared control's value from the renderer's own content, as the person changed it there (a sortable column header, say). The host applies it as if they had set it in its settings and answers with `options`; it ignores a value the control doesn't accept. |
-| `steps` | `steps: (ends: Array<number>, slots?: number) => void` | Declares progress values at which the host may hold during playback, and optionally how many step slots the presentation spans (`timelineSlots`), for the host's default pace. |
+| `steps` | `steps: (ends: ReadonlyArray<number>, slots?: number) => void` | Declares progress values at which the host may hold during playback, and optionally how many step slots the presentation spans (`timelineSlots`), for the host's default pace. |
 | `subscribe` | `subscribe: (listener: (message: HostMessage) => void) => () => void` | Observes every valid host message after the handlers run. Returns a function that stops observing. |
 | `summary` | `summary: (summary: RendererSummary) => void` | Gives the host the words for its summary bar: a figure per extraction kind in the renderer's vocabulary (`SummaryItem`), in display order; an empty list returns the bar to the host's own words. Throws when the summary is invalid. |
 | `viewport` | `viewport: (position: ScrollPosition) => void` | Reports that the person scrolled a container (capability `scrollSync`). |
@@ -457,6 +457,98 @@ The Linguist release the language table was generated from, for example `v9.7.0`
 
 ## Presentation (`@githubnext/projections-sdk/renderer`)
 
+### `AlignedItem`
+
+```ts
+interface AlignedItem<T>
+```
+
+An alignment step with its item: one both sequences keep or `before` alone has (from `before`), or one `after` adds.
+
+| Member | Signature | Description |
+|---|---|---|
+| `item` | `item: T` | The item, from `before` unless it was added. |
+| `op` | `op: AlignStep["op"]` | `same` for an item both sequences keep, `removed` for one only `before` has, `added` for one only `after` has. |
+
+### `alignedItems`
+
+```ts
+alignedItems<T>(before: ReadonlyArray<T>, after: ReadonlyArray<T>, steps: ReadonlyArray<AlignStep>): Array<AlignedItem<T>>
+```
+
+An alignment's steps with their items (`AlignedItem`), for a caller that reads the items rather than their indices.
+
+### `AlignLimits`
+
+```ts
+interface AlignLimits
+```
+
+How much work an alignment may do before it gives up on a shortest one (`Alignment.minimal`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `budget` | `budget?: number` | Upper bound on edit distance × items compared, the work the search may do. Defaults to `alignBudget`. |
+| `maxDistance` | `maxDistance?: number` | Upper bound on the edit distance searched. Defaults to `alignMaxDistance`. |
+
+### `Alignment`
+
+```ts
+interface Alignment
+```
+
+Two sequences aligned (`alignSequences`): every item's step, and whether the alignment is a shortest one.
+
+| Member | Signature | Description |
+|---|---|---|
+| `minimal` | `minimal: boolean` | False when the limits stopped the search and the changed middle reads as replaced whole: removed, then added. |
+| `steps` | `steps: Array<AlignStep>` | Every item of both sequences once, in order: `same` and `removed` steps spell `before`, `same` and `added` `after`. |
+
+### `AlignOptions`
+
+```ts
+interface AlignOptions extends AlignLimits
+```
+
+How `alignSequences` searches: its limits, which of several shortest alignments it keeps, and whether it trims.
+
+| Member | Signature | Description |
+|---|---|---|
+| `budget` | `budget?: number` | Upper bound on edit distance × items compared, the work the search may do. Defaults to `alignBudget`. |
+| `maxDistance` | `maxDistance?: number` | Upper bound on the edit distance searched. Defaults to `alignMaxDistance`. |
+| `ties` | `ties?: AlignTies` | Which of several equally short alignments to keep (`AlignTies`). Defaults to `reading`. |
+| `trim` | `trim?: boolean` | Keep the items both sequences start and end with first, in linear time, and search only the middle between them: fast for long texts changed in one place. The budget is spent on the middle alone. |
+
+### `alignSequences`
+
+```ts
+alignSequences<T>(before: ReadonlyArray<T>, after: ReadonlyArray<T>, key?: (item: T) => string, options?: AlignOptions): Alignment
+```
+
+Aligns two sequences: the items both keep, in order, and the ones only `before` or only `after` has, by index, in
+reading order. Items are equal when `key` gives them the same string (by default, the item as a string). The
+alignment is a shortest one (Myers' algorithm, in memory the square of the edit distance), the tie-break choosing
+among several (`ties`), unless the limits stop the search: then the changed middle reads as removed whole, then
+added whole, and `minimal` is false.
+
+### `AlignStep`
+
+```ts
+type AlignStep = { after: number; before: number; op: "same" } | { after: number; op: "added" } | { before: number; op: "removed" }
+```
+
+One step of an alignment: an item both sequences keep, or one only `before` or only `after` has, by its index.
+
+### `AlignTies`
+
+```ts
+type AlignTies = "classic" | "reading"
+```
+
+Which of several equally short alignments to keep. `reading` (the default) reads from the start, keeping each item
+as soon as it can and removing before it adds: the longest-common-subsequence order the word diffs read in.
+`classic` keeps the alignment of Myers' own backtrack, which line diffs read in.
+
 ### `BasisValue`
 
 ```ts
@@ -468,7 +560,7 @@ A basis value as the extraction records it: named parts.
 ### `changeContext`
 
 ```ts
-changeContext(rows: Array<ScopeRow>, revisions: { after: ContainmentSource; before: ContainmentSource }, changes?: Iterable<string>): ChangesScope
+changeContext(rows: ReadonlyArray<ScopeRow>, revisions: { after: ContainmentSource; before: ContainmentSource }, changes?: Iterable<string>): ChangesScope
 ```
 
 The context of a comparison's changes: each change's own (`Change.context`, the Engine's core context and what
@@ -503,7 +595,7 @@ relationship's label drawn over the cards.
 ### `changedValueOf`
 
 ```ts
-changedValueOf(ids: Array<string>): { "data-projections-changed-value": string }
+changedValueOf(ids: ReadonlyArray<string>): { "data-projections-changed-value": string }
 ```
 
 Marks an element that shows the change of the items `ids` names, wherever it is drawn (see `changedValueAttribute`).
@@ -562,7 +654,7 @@ Which code-statistics count to show: lines of code, comment lines, blank lines, 
 ### `codeStatisticsMeasures`
 
 ```ts
-codeStatisticsMeasures: Array<{ id: CodeStatisticsMeasure; label: string; unit: string }>
+codeStatisticsMeasures: ReadonlyArray<{ id: CodeStatisticsMeasure; label: string; unit: string }>
 ```
 
 Every measure with its display label and the unit its rows carry, in menu order.
@@ -593,7 +685,7 @@ Which files a count covers: every file, files the extractor classified as tests,
 ### `codeStatisticsScopes`
 
 ```ts
-codeStatisticsScopes: Array<{ id: CodeStatisticsScope; label: string }>
+codeStatisticsScopes: ReadonlyArray<{ id: CodeStatisticsScope; label: string }>
 ```
 
 Every scope with its display label, in menu order.
@@ -601,7 +693,7 @@ Every scope with its display label, in menu order.
 ### `compileTimeline`
 
 ```ts
-compileTimeline<T>(steps: Array<T>, options?: { lead?: (step: T) => boolean; tail?: (step: T) => boolean }): Array<T & { hold: number; lead: number; radius: number; slots: number; tail: number; time: number }>
+compileTimeline<T>(steps: ReadonlyArray<T>, options?: { lead?: (step: T) => boolean; tail?: (step: T) => boolean }): Array<T & { hold: number; lead: number; radius: number; slots: number; tail: number; time: number }>
 ```
 
 Turns ordered steps into windows on [0, 1], separated by holds. Comparisons
@@ -737,12 +829,12 @@ by the comparison. This is presentation state, not a protocol document.
 | `previousId` | `previousId?: string` | The `before` item's ID when `renamed`, for showing what it was called. |
 | `renamed` | `renamed?: boolean` | True when the item kept its identity under another ID (a `declared`, `split` or `merge` correspondence). |
 | `status` | `status: ChangeStatus` | The comparison's status for the item; `unchanged` for items it doesn't mention and in a snapshot. |
-| `varied` | `varied?: Array<Varied>` | The comparison's `change.varied`: volatile values that differ between the two sides, each within its tolerance or beyond it. An `unchanged` row with `varied` varied only within tolerance and is presented as unchanged; a `modified` one with a value beyond tolerance carries the volatile marker (`variedBeyond`). |
+| `varied` | `varied?: ReadonlyArray<Varied>` | The comparison's `change.varied`: volatile values that differ between the two sides, each within its tolerance or beyond it. An `unchanged` row with `varied` varied only within tolerance and is presented as unchanged; a `modified` one with a value beyond tolerance carries the volatile marker (`variedBeyond`). |
 
 ### `entityLabels`
 
 ```ts
-entityLabels(...extractions: Array<Pick<Extraction, "entities"> | undefined>): (id: string) => string | undefined
+entityLabels(...extractions: ReadonlyArray<Pick<Extraction, "entities"> | undefined>): (id: string) => string | undefined
 ```
 
 Looks up entity labels in extractions, the first that has the entity winning (for example after, then before).
@@ -777,7 +869,7 @@ How `createFrame` times a comparison.
 | Member | Signature | Description |
 |---|---|---|
 | `direction` | `direction?: -1 \| 1` | The direction of travel this transition presents, from a `DirectionLatch` (default 1). It matters only for a comparison with explicit `reverseSteps`. |
-| `schedule` | `schedule?: Array<ScheduledStep>` | A schedule to time the frame by; defaults to `scheduleSteps(changes, direction)`. |
+| `schedule` | `schedule?: ReadonlyArray<ScheduledStep>` | A schedule to time the frame by; defaults to `scheduleSteps(changes, direction)`. |
 
 ### `generatedLabel`
 
@@ -803,7 +895,7 @@ One generated value of an item: its concrete pointer, and its basis's.
 ### `generatedPaths`
 
 ```ts
-generatedPaths(extraction: { readonly volatile?: Array<{ basis?: string; collection?: string; generated?: boolean; kinds?: Array<string>; path: string }> | undefined }, item: undefined | { readonly [key: string]: unknown; readonly kind?: string }, collection?: "entities" | "relationships"): Array<GeneratedPath>
+generatedPaths(extraction: { readonly volatile?: ReadonlyArray<{ basis?: string; collection?: string; generated?: boolean; kinds?: ReadonlyArray<string>; path: string }> | undefined }, item: undefined | { readonly [key: string]: unknown; readonly kind?: string }, collection?: "entities" | "relationships"): Array<GeneratedPath>
 ```
 
 An item's generated values, from the extraction's `volatile` declarations: each concrete pointer (under `/data/`)
@@ -938,7 +1030,7 @@ Whether a row is one of a comparison's changes: its status, or its identity (a r
 ### `keyed`
 
 ```ts
-keyed<T>(items: Array<T>, keyOf: (item: T) => string): Array<[string, T]>
+keyed<T>(items: ReadonlyArray<T>, keyOf: (item: T) => string): Array<[string, T]>
 ```
 
 Each item with a React key: its occurrence among the items with the same `keyOf`, then that (`1:a`, `1:b`, `2:a`).
@@ -972,6 +1064,45 @@ kindNoteAttribute: "data-projections-kind-note"
 ```
 
 Marks the note after a card's kind label (`Inferred`, `Replace`), in the kind's parent element (see `kindAttribute`).
+
+### `Line`
+
+```ts
+interface Line
+```
+
+One line of text and the terminator that ended it (`''` for a final line without one).
+
+| Member | Signature | Description |
+|---|---|---|
+| `eol` | `eol: "" \| "\n" \| "\r" \| "\r\n"` | The terminator that ended the line: LF, CRLF, CR, or none for a final line without one. |
+| `text` | `text: string` | The line's text, without its terminator. |
+
+### `lineDiff`
+
+```ts
+lineDiff(beforeText: string, afterText: string, limits?: AlignLimits): LineDiff
+```
+
+A line diff of two texts. Lines are equal only when their text and their terminator match, so line-ending and
+final-newline changes show as changed lines. Common leading and trailing lines are kept in linear time and the
+middle is aligned in Myers' classic order (`alignSequences`), within `limits`, beyond which the middle shows as
+wholly replaced (`minimal: false`).
+
+### `LineDiff`
+
+```ts
+interface LineDiff
+```
+
+A line diff of two texts (`lineDiff`): both texts' lines, and the steps that align them.
+
+| Member | Signature | Description |
+|---|---|---|
+| `after` | `after: Array<Line>` | The lines of the text after. |
+| `before` | `before: Array<Line>` | The lines of the text before. |
+| `minimal` | `minimal: boolean` | False when the limits replaced the changed middle wholesale instead of finding a minimal diff. |
+| `steps` | `steps: Array<AlignStep>` | Every line of both sides once, by index, in order; within a run of changes, removals precede additions. |
 
 ### `matchesFilter`
 
@@ -1047,6 +1178,24 @@ shows everything, however small. The kit's `useStageZoom` applies it and the
 built-in `opens-fitted` check verifies it. Added on 2026-11-10, the day
 always fitting was adopted, after fitting drew the largest graphs' text at
 2-6 px.
+
+### `ownViewChange`
+
+```ts
+ownViewChange: { "data-projections-own-view-change": "" }
+```
+
+Spread onto the root of a subtree that moves itself across a view change (`ownViewChangeAttribute`).
+
+### `ownViewChangeAttribute`
+
+```ts
+ownViewChangeAttribute: "data-projections-own-view-change"
+```
+
+Marks the root of a subtree that moves itself across a view change, such as a canvas laid out by the renderer: the
+kit's page glide carries the element only as far as the block it sits in moves, and leaves its own move, and what is
+inside it, to the renderer. Spread `ownViewChange` onto it.
 
 ### `phaseProgress`
 
@@ -1210,7 +1359,7 @@ own label.
 ### `presentOrder`
 
 ```ts
-presentOrder(rows: { entities: Array<{ after?: undefined | { id: string }; before?: undefined | { id: string }; id: string; status: string }>; relationships: Array<{ after?: undefined | { id: string }; before?: undefined | { id: string }; id: string; status: string }> }, comparison: Comparison): PresentedOrder
+presentOrder(rows: { entities: ReadonlyArray<{ after?: undefined | { id: string }; before?: undefined | { id: string }; id: string; status: string }>; relationships: ReadonlyArray<{ after?: undefined | { id: string }; before?: undefined | { id: string }; id: string; status: string }> }, comparison: Comparison): PresentedOrder
 ```
 
 Resolves a comparison's steps (and explicit `reverseSteps`) from change IDs
@@ -1314,7 +1463,7 @@ Where a bar sits on a zero-anchored track, as fractions of the track's length fr
 ### `quantityShares`
 
 ```ts
-quantityShares(values: Array<number | undefined>): Array<number> | undefined
+quantityShares(values: ReadonlyArray<number | undefined>): Array<number> | undefined
 ```
 
 Each value's share of their total, summing to 1, for share charts; all zeros when every value is 0. `undefined`
@@ -1351,7 +1500,7 @@ an expression (`name in (api, web)`) is not prose.
 ### `regenerated`
 
 ```ts
-regenerated(change: { status?: string | undefined; varied?: Array<Varied> | undefined }): boolean
+regenerated(change: { status?: string | undefined; varied?: ReadonlyArray<Varied> | undefined }): boolean
 ```
 
 Whether a change only regenerated generated values from the same inputs: `unchanged`, with a generated `varied`
@@ -1380,6 +1529,15 @@ label, then its own `label` when it has one, for example "api → serde (depends
 (a version range such as `*`, a port) rarely says what it connects, so a control named by it alone reads
 "Inspect relationship *".
 
+### `removalsFirst`
+
+```ts
+removalsFirst(steps: ReadonlyArray<AlignStep>): Array<AlignStep>
+```
+
+Steps with each run of changes (the steps between two `same` ones) reordered to its removals, then its additions:
+the conventional reading order of a line diff.
+
 ### `reviewSentence`
 
 ```ts
@@ -1403,12 +1561,12 @@ A change row's context: the rows that give it context, and the comparator rules 
 |---|---|---|
 | `derived` | `derived: boolean` | Whether it was derived from the comparison's structure because the comparison carries no context at all (one saved before comparisons had context). |
 | `rows` | `rows: Array<string>` | The row IDs of its context, in the order found. |
-| `rules` | `rules: Array<string>` | The comparator `context` rules that added to it (`ChangeContext.rules`). |
+| `rules` | `rules: ReadonlyArray<string>` | The comparator `context` rules that added to it (`ChangeContext.rules`). |
 
 ### `rowContexts`
 
 ```ts
-rowContexts(rows: Array<ScopeRow>, revisions: { after: ContainmentSource; before: ContainmentSource }): (row: ScopeRow) => RowContext
+rowContexts(rows: ReadonlyArray<ScopeRow>, revisions: { after: ContainmentSource; before: ContainmentSource }): (row: ScopeRow) => RowContext
 ```
 
 The context of each change row of a comparison: the comparison's own (`Change.context`), none for a row it gives
@@ -1451,7 +1609,7 @@ to leave is emphasized and read before it goes.
 ### `scheduleSteps`
 
 ```ts
-scheduleSteps<S extends PresentedStep = PresentedStep>(order: { reverse: "explicit" | "mirror"; reverseSteps?: Array<S> | undefined; steps: Array<S> }, direction?: -1 | 1): Array<S & { hold: number; lead: number; radius: number; tail: number; time: number; travel: -1 | 1 }>
+scheduleSteps<S extends PresentedStep = PresentedStep>(order: { reverse: "explicit" | "mirror"; reverseSteps?: ReadonlyArray<S> | undefined; steps: ReadonlyArray<S> }, direction?: -1 | 1): Array<S & { hold: number; lead: number; radius: number; tail: number; time: number; travel: -1 | 1 }>
 ```
 
 The steps placed on the progress axis, in ascending time. Playing forward,
@@ -1473,8 +1631,8 @@ A row as `changeContext` reads it: a host row, or a presented change (`scopeRows
 
 | Member | Signature | Description |
 |---|---|---|
-| `after` | `after: Array<string>` | The row's item IDs in the after extraction. |
-| `before` | `before: Array<string>` | The row's item IDs in the before extraction. |
+| `after` | `after: ReadonlyArray<string>` | The row's item IDs in the after extraction. |
+| `before` | `before: ReadonlyArray<string>` | The row's item IDs in the before extraction. |
 | `collection` | `collection: "entities" \| "relationships"` | Whether the row is an entity or a relationship. |
 | `context` | `context?: ChangeContext \| undefined` | The comparison's context for the change (`Change.context`); absent for a comparison saved without it. |
 | `correspondence` | `correspondence?: Correspondence \| undefined` | How the comparison matched the row's items; anything but `exact` is an identity change. |
@@ -1508,10 +1666,18 @@ Whether a side's subject is absent: `before` or `after` of a comparison, or (`un
 ### `snapshotChanges`
 
 ```ts
-snapshotChanges<T extends { id: string }>(entities: Array<T>): Array<EntityChange<T>>
+snapshotChanges<T extends { id: string }>(entities: ReadonlyArray<T>): Array<EntityChange<T>>
 ```
 
 Rows for a single extraction's items: each `unchanged`, with only `after`, under its own ID, in the given order.
+
+### `splitLines`
+
+```ts
+splitLines(text: string): Array<Line>
+```
+
+Splits text into lines, keeping each line's terminator. A trailing terminator ends the last line rather than starting an empty one.
 
 ### `statisticsCount`
 
@@ -1560,7 +1726,7 @@ Aggregates collected counts for presentation, each language at its own step (`lo
 ### `stepEnds`
 
 ```ts
-stepEnds(schedule: Array<Pick<ScheduledStep, "hold" | "radius" | "time">>, direction?: -1 | 1): Array<number>
+stepEnds(schedule: ReadonlyArray<Pick<ScheduledStep, "hold" | "radius" | "time">>, direction?: -1 | 1): Array<number>
 ```
 
 Progress values where a host may hold between steps: for each step, the
@@ -1572,7 +1738,7 @@ Report them with `client.steps`.
 ### `stepHolds`
 
 ```ts
-stepHolds(schedule: Array<Pick<ScheduledStep, "radius" | "time">>): Array<{ end: number; start: number }>
+stepHolds(schedule: ReadonlyArray<Pick<ScheduledStep, "radius" | "time">>): Array<{ end: number; start: number }>
 ```
 
 The still intervals of a schedule, in ascending order: before the first
@@ -1771,7 +1937,7 @@ Either way, the summary shows kinds in count order (`summaryCounts`), whatever o
 ### `summarySentence`
 
 ```ts
-summarySentence(items: Array<{ added?: number | undefined; count: number; kind?: string | undefined; modified?: number | undefined; noun?: SummaryNoun | undefined; removed?: number | undefined }>, locale?: string): string
+summarySentence(items: ReadonlyArray<{ added?: number | undefined; count: number; kind?: string | undefined; modified?: number | undefined; noun?: SummaryNoun | undefined; removed?: number | undefined }>, locale?: string): string
 ```
 
 The summary as one sentence, the same words the summary bar shows: `12 workspaces · 18 dependencies` for one
@@ -1788,7 +1954,7 @@ What a summary counts: one extraction, or a comparison of two (the shape of `Ini
 ### `sumQuantities`
 
 ```ts
-sumQuantities(values: Array<number | undefined>): number | undefined
+sumQuantities(values: ReadonlyArray<number | undefined>): number | undefined
 ```
 
 The total of `values`, or `undefined` when any is missing or the sum isn't finite: a partial total would mislead.
@@ -1806,7 +1972,7 @@ time, so nothing moves while the host holds.
 ### `timelineSlots`
 
 ```ts
-timelineSlots(schedule: Array<Pick<ScheduledStep, "hold" | "lead" | "tail"> & { slots?: number }>): number
+timelineSlots(schedule: ReadonlyArray<Pick<ScheduledStep, "hold" | "lead" | "tail"> & { slots?: number }>): number
 ```
 
 How many step slots a schedule spans: each step's (`PresentedStep.slots`, one
@@ -1852,7 +2018,7 @@ A row with the comparison's status and volatile values (`EntityChange`, a host r
 | Member | Signature | Description |
 |---|---|---|
 | `status` | `status?: ChangeStatus \| undefined` | The row's change status; `variedWithin` looks for `unchanged` and `variedBeyond` for `modified`. |
-| `varied` | `varied?: Array<Varied> \| undefined` | The comparison's volatile values for the row (`change.varied`), each within or beyond its tolerance. |
+| `varied` | `varied?: ReadonlyArray<Varied> \| undefined` | The comparison's volatile values for the row (`change.varied`), each within or beyond its tolerance. |
 
 ### `variedName`
 
@@ -1884,7 +2050,7 @@ or motion.
 ### `variedWithinTolerance`
 
 ```ts
-variedWithinTolerance(change: { status?: string | undefined; varied?: Array<Varied> | undefined }): boolean
+variedWithinTolerance(change: { status?: string | undefined; varied?: ReadonlyArray<Varied> | undefined }): boolean
 ```
 
 Whether a change is `unchanged` with a volatile value other than a generated one varied within its tolerance,
@@ -1897,6 +2063,16 @@ variedWords(within: boolean): string
 ```
 
 How a varied value relates to its tolerance, in words: `within tolerance` or `beyond tolerance (volatile)`.
+
+### `viewChangeAnimationId`
+
+```ts
+viewChangeAnimationId: "projections-view-change"
+```
+
+The Web Animations `id` of a renderer's view change, on every animation the kit's page glide plays. The renderer
+checks' `settle` waits for animations with it to finish, so a check measures a view once it has landed; give a view
+change a renderer plays with the Web Animations API itself the same `id`.
 
 ### `ViewerAction`
 
@@ -1951,7 +2127,7 @@ The scopes of a comparison view: every item, the changes and their context, or t
 ### `viewScopes`
 
 ```ts
-viewScopes: Array<ViewScope>
+viewScopes: ReadonlyArray<ViewScope>
 ```
 
 Every `ViewScope`, in the order a host offers them.
@@ -2005,6 +2181,14 @@ One run of a word diff: text both passages share, or text only one has.
 | `op` | `op: "added" \| "removed" \| "same"` | `same` for text both passages have, `removed` for text only `before` has, `added` for text only `after` has. |
 | `text` | `text: string` | The run's text, never empty: the `same` and `removed` runs spell `before`, the `same` and `added` runs `after`. |
 
+### `wordTokens`
+
+```ts
+wordTokens(text: string): Array<string>
+```
+
+Splits text into words, runs of space and single marks of punctuation: the tokens a word diff compares, which spell the text.
+
 ### `wrapAttribute`
 
 ```ts
@@ -2031,7 +2215,7 @@ Spread onto each line of a wrapped value: `<text {...wrapped('label')}>`.
 ### `AcceptedExtraction`
 
 ```ts
-type AcceptedExtraction<A extends Array<RendererAccepts>> = { [I in keyof A]: A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabulary: infer V extends "agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0"; } ? ExtractionOf<S, V> : A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; } ? ExtractionOf<S, never> : never; }[number]
+type AcceptedExtraction<A extends ReadonlyArray<RendererAccepts>> = { [I in keyof A]: A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabulary: infer V extends "agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0"; } ? ExtractionOf<S, V> : A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; } ? ExtractionOf<S, never> : never; }[number]
 ```
 
 The typed extraction a renderer that accepts `A` receives: the union of what each entry guarantees.
@@ -2039,7 +2223,7 @@ The typed extraction a renderer that accepts `A` receives: the union of what eac
 ### `acceptsExtraction`
 
 ```ts
-acceptsExtraction(accepts: Array<RendererAccepts> | undefined, extraction: { schema: string; vocabularies?: Array<string> | undefined }): boolean
+acceptsExtraction(accepts: ReadonlyArray<RendererAccepts> | undefined, extraction: { schema: string; vocabularies?: ReadonlyArray<string> | undefined }): boolean
 ```
 
 Whether a renderer that accepts `accepts` presents `extraction`. Every renderer without `accepts` does.
@@ -2122,7 +2306,7 @@ A badge's disc by default (`--projections-icon-badge`): a solid circle filling t
 ### `badgeIconNames`
 
 ```ts
-badgeIconNames: Array<"added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload">
+badgeIconNames: ReadonlyArray<"added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "check" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "search" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" | "x">
 ```
 
 The icons drawn as badges by default, a solid disc with the glyph cut out of it so they read as marks rather than
@@ -2132,7 +2316,7 @@ A note asks for an outline icon of its own, never a change kind's.
 ### `bareIconValues`
 
 ```ts
-bareIconValues: Readonly<Record<"added" | "blocked" | "breaking" | "changed" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "upgraded", string>>
+bareIconValues: Readonly<Record<"added" | "blocked" | "breaking" | "changed" | "check" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "search" | "upgraded" | "x", string>>
 ```
 
 Each drawn icon's bare glyph as an icon image: its badge's glyph drawn again on the outline icons' grid, at their
@@ -2206,7 +2390,7 @@ A control's value: a choice's `value`, a toggle's boolean or a range's number.
 ### `controlValues`
 
 ```ts
-controlValues(controls: Array<RendererControl>, options?: RendererOptions): Record<string, ControlValue>
+controlValues(controls: ReadonlyArray<RendererControl>, options?: RendererOptions): Record<string, ControlValue>
 ```
 
 Each control's value from `options`, or its default when absent or invalid.
@@ -2233,7 +2417,7 @@ built-ins projection reads them as source; a renderer's `nounsOf` only refines t
 ### `defaultComparisonMode`
 
 ```ts
-defaultComparisonMode(modes: Array<"animated" | "diff" | "side-by-side" | "swipe">): "animated" | "diff" | "side-by-side" | "swipe"
+defaultComparisonMode(modes: ReadonlyArray<"animated" | "diff" | "side-by-side" | "swipe">): "animated" | "diff" | "side-by-side" | "swipe"
 ```
 
 The mode a comparison opens in: the renderer's first supported mode in
@@ -2243,7 +2427,7 @@ renderer chooses only which modes it supports.
 ### `defaultComparisonModes`
 
 ```ts
-defaultComparisonModes: Array<"animated" | "diff" | "side-by-side" | "swipe">
+defaultComparisonModes: ReadonlyArray<"animated" | "diff" | "side-by-side" | "swipe">
 ```
 
 The modes a renderer supports when it declares none: every progress-driven mode.
@@ -2267,7 +2451,7 @@ The default value of every token for a color mode.
 ### `defineControls`
 
 ```ts
-defineControls<T extends Array<RendererControl>>(controls: T): T
+defineControls<T extends ReadonlyArray<RendererControl>>(controls: T): T
 ```
 
 Validates control declarations up front, typed for `capabilities.controls`. Throws when any is invalid.
@@ -2275,7 +2459,7 @@ Validates control declarations up front, typed for `capabilities.controls`. Thro
 ### `describeAccepts`
 
 ```ts
-describeAccepts(accepts: Array<RendererAccepts>): string
+describeAccepts(accepts: ReadonlyArray<RendererAccepts>): string
 ```
 
 `accepts` in words: `` `database/v0` `` or `` `architecture/v0` with `dependency-injection/v0` ``.
@@ -2484,16 +2668,6 @@ Every message a host sends a renderer, without its envelope (`HostEnvelope`), as
 `connectRenderer` hands each to the matching `RendererHandlers` member; a renderer receives `init` first and again
 whenever the document changes, and every other message may arrive at any time after it.
 
-### `iconGlyphScale`
-
-```ts
-iconGlyphScale(name: string, variant?: "bare" | "filled" | "outline"): number
-```
-
-How much icon `name` in `variant` (by default its own) scales its glyph from its token's size, about the centre: the
-outline variant draws its badge's glyph, drawn at `badgeStrokeWidth`, scaled to `outlineIconStrokeWidth` inside its
-ring. 1 for every other variant and every other icon: a badge's glyph is its token's size, and a bare glyph its own.
-
 ### `iconMaskStyle`
 
 ```ts
@@ -2512,7 +2686,7 @@ background. A name the theme lacks draws nothing.
 ### `IconName`
 
 ```ts
-type IconName = "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"
+type IconName = "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "check" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "search" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" | "x"
 ```
 
 A name in the icon vocabulary (`iconNames`); validate untrusted input with `isIconName`.
@@ -2520,7 +2694,7 @@ A name in the icon vocabulary (`iconNames`); validate untrusted input with `isIc
 ### `iconNames`
 
 ```ts
-iconNames: readonly ["added", "removed", "modified", "renamed", "moved", "warning", "error", "breaking", "info", "unknown", "additive", "compatible", "upgraded", "downgraded", "changed", "enforced", "unenforced", "include", "exclude", "visible", "hidden", "expand", "collapse", "rescoped", "settings", "agent", "replace", "redeploy", "import", "read", "blocked", "varied", "generated", "host", "policy", "workload", "credential", "process", "file", "network", "module", "bytecode", "namespace", "application", "route", "command", "package", "table", "schema", "event", "job", "symbol", "page", "plugin", "setting", "other", "extractor", "comparator", "renderer", "rules"]
+iconNames: readonly ["added", "removed", "modified", "renamed", "moved", "warning", "error", "breaking", "info", "unknown", "additive", "compatible", "upgraded", "downgraded", "changed", "enforced", "unenforced", "include", "exclude", "visible", "hidden", "expand", "collapse", "rescoped", "settings", "agent", "replace", "redeploy", "import", "read", "blocked", "check", "search", "x", "varied", "generated", "host", "policy", "workload", "credential", "process", "file", "network", "module", "bytecode", "namespace", "application", "route", "command", "package", "table", "schema", "event", "job", "symbol", "page", "plugin", "setting", "other", "extractor", "comparator", "renderer", "rules"]
 ```
 
 The icon vocabulary: semantic names a renderer asks for, never a specific
@@ -2537,6 +2711,8 @@ never carries meaning alone: it always accompanies its word.
   `visible`, `hidden`, `expand`, `collapse`, `rescoped` (a scope changed
   either way), `settings`, `agent`.
 - Planned actions: `replace`, `redeploy`, `import`, `read`, `blocked`.
+- Marks, plain answers in a table's cells and its legend: `check` (yes: present, offered or passed), `search` (found
+  by searching, such as a tool an agent finds through tool search) and `x` (no: absent or not offered).
 - Volatile data: `varied`, a volatile value (one an extraction declares may
   vary between runs) that changed beyond its tolerance. Neutral, never a
   change kind: draw it in the text color beside the change's own status.
@@ -2563,9 +2739,10 @@ never carries meaning alone: it always accompanies its word.
   (extract), two dots sit either side of a dashed divider (compare),
   strokes leave it (render), and three arcs ring it (the rules judge it).
 
-The change kinds, the version changes, the planned actions and `breaking`
-are drawn by Projections in three variants (`iconVariants`, `variantIconNames`):
-filled (a badge, by default), outline (in a ring) and bare (the glyph alone).
+The change kinds, the version changes, the planned actions, `breaking` and
+the marks are drawn by Projections in three variants (`iconVariants`,
+`variantIconNames`): filled (a badge, by default), outline (in a ring) and
+bare (the glyph alone).
 
 ### `iconRingValue`
 
@@ -2579,7 +2756,7 @@ stroke (`outlineIconStrokeWidth`), its outer edge on the badge's disc's.
 ### `iconToken`
 
 ```ts
-iconToken(name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"): "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-rules" | "icon-schema" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload"
+iconToken(name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "check" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "search" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" | "x"): "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-check" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-rules" | "icon-schema" | "icon-search" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload" | "icon-x"
 ```
 
 The theme token that holds an icon's image.
@@ -2595,7 +2772,7 @@ The longest icon token value a host may send (an SVG data URL), in UTF-16 code u
 ### `IconTokenName`
 
 ```ts
-type IconTokenName = "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-rules" | "icon-schema" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload"
+type IconTokenName = "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-check" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-rules" | "icon-schema" | "icon-search" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload" | "icon-x"
 ```
 
 The theme token that holds an icon's image, `icon-<name>` (`iconToken`).
@@ -2617,7 +2794,8 @@ iconVariants: readonly ["filled", "outline", "bare"]
 How an icon Projections draws itself (`variantIconNames`) is drawn, each from the same glyph:
 
 - `filled`: a badge, a solid disc with the glyph cut out of it, so it reads as a mark rather than text;
-- `outline`: the glyph inside an unfilled ring, both at the outline icons' stroke (`outlineIconStrokeWidth`);
+- `outline`: the glyph inside an unfilled ring, both at the outline icons' stroke (`outlineIconStrokeWidth`), the
+  glyph its badge's drawn smaller about the centre in an image of its own (`outlineIconValues`);
 - `bare`: the glyph alone, drawn again on the outline icons' grid (`bareIconValues`) so that it matches them, as
   Lucide draws its icons: the same stroke, padding and optical size.
 
@@ -2626,7 +2804,7 @@ Every other icon has one form, its glyph alone, which is `bare`.
 ### `iconVariantsOf`
 
 ```ts
-iconVariantsOf(name: string): Array<"bare" | "filled" | "outline">
+iconVariantsOf(name: string): ReadonlyArray<"bare" | "filled" | "outline">
 ```
 
 The variants an icon can be drawn in: all of them for a drawn icon (`variantIconNames`), else only `bare`.
@@ -2678,7 +2856,7 @@ Whether a value is an envelope for this protocol version and channel.
 ### `isIconName`
 
 ```ts
-isIconName(value: unknown): value is "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload"
+isIconName(value: unknown): value is "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "check" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "search" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" | "x"
 ```
 
 Whether a value is in the icon vocabulary.
@@ -2712,7 +2890,7 @@ Whether a value names a subject icon (`subjectIconNames`).
 ### `isVariantIconName`
 
 ```ts
-isVariantIconName(name: string): name is "added" | "blocked" | "breaking" | "changed" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "upgraded"
+isVariantIconName(name: string): name is "added" | "blocked" | "breaking" | "changed" | "check" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "search" | "upgraded" | "x"
 ```
 
 Whether an icon is drawn in every variant (`variantIconNames`).
@@ -2773,11 +2951,19 @@ app's own quiet rule rather than a 3:1 edge; renderers fall back to `color-divid
 ### `orderComparisonModes`
 
 ```ts
-orderComparisonModes(modes: Array<"animated" | "diff" | "side-by-side" | "swipe">): Array<"animated" | "diff" | "side-by-side" | "swipe">
+orderComparisonModes(modes: ReadonlyArray<"animated" | "diff" | "side-by-side" | "swipe">): Array<"animated" | "diff" | "side-by-side" | "swipe">
 ```
 
 Modes in the order hosts show them, whatever order a renderer declares
 them in: diff, side by side, animated, then swipe (`comparisonModes`).
+
+### `outlineIconValues`
+
+```ts
+outlineIconValues: Readonly<Record<"added" | "blocked" | "breaking" | "changed" | "check" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "search" | "upgraded" | "x", string>>
+```
+
+Each drawn icon's outline glyph as an icon image (`outlineIconValue`).
 
 ### `parseAccepts`
 
@@ -2947,6 +3133,7 @@ declared capability to its contract. Optional flags default to off, except `draw
 | `controls` | `controls?: Array<RendererControl>` | Controls the host draws for the renderer, in display order. Values arrive in `options` under each control's `id`; actions arrive as `action`. A renderer may replace them later with a `controls` message. |
 | `drawsRelationships` | `drawsRelationships?: boolean` | Whether the renderer draws relationships as elements marked with the relationship's ID in `data-entity-id`. Defaults to true; declare `false` only when it deliberately draws none, or shows them only as structure (nesting, order), so the renderer checks don't expect them. |
 | `filter` | `filter?: boolean` | Whether the renderer honors the host's `filter`. |
+| `groups` | `groups?: boolean` | Whether the renderer reads the comparison's `groups` (`Comparison.groups`), the changes it reads as one. Hosts strip `groups` from the comparison a renderer without it is sent, so a renderer that checks comparisons against an older schema, which closes `Comparison`, keeps working. Kit renderers declare it. |
 | `hover` | `hover?: boolean` | Whether the renderer reports and shows hover (`hover` in both directions). |
 | `ownTimeline` | `ownTimeline?: boolean` | Whether the renderer presents its own timeline; the host still owns progress. |
 | `pace` | `pace?: RendererPace` | The pace the renderer's motion reads best at: `stepMs`, how long one comparison step should take during playback (an integer from `rendererLimits.paceStepMs.min` to `.max`). Hosts that size playback by the step count use it in place of their default; the person's own speed setting still applies on top, and the host still owns progress. |
@@ -3127,6 +3314,7 @@ Manifest each renderer bundle ships as `renderer.json` beside its `index.html`.
 | `format` | `format: "projections.renderer"` | Identifies the file as a renderer manifest. |
 | `handles` | `handles: Array<string>` | Definition renderer names this bundle presents, for example `["graph", "dag"]`. |
 | `name` | `name: string` | Bundle directory name, for example `basic`. |
+| `nests` | `nests?: Array<string>` | The built-in renderers this one runs in frames of its own (`document-request`), by name or a name one handles. Hosts supply a custom renderer only these, and a page that carries a custom renderer carries only these besides the built-in renderer for its schema; absent, it nests none. |
 | `nouns` | `nouns?: Readonly<Record<string, DeclaredNoun \| false>>` | The renderer's words for the kinds it draws; absent means it declares none. See `DeclaredNouns`. |
 | `title` | `title: string` | The renderer's human-readable name, which hosts show in their messages and menus; 1 to 200 characters. |
 | `version` | `version: 0` | The manifest format version; hosts reject any other. |
@@ -3418,7 +3606,7 @@ A noun of the renderer's domain, for one item and for any other count: `{singula
 ### `supportedComparisonModes`
 
 ```ts
-supportedComparisonModes(declared: undefined | { comparisonModes?: Array<"animated" | "diff" | "side-by-side" | "swipe"> | undefined }): Array<"animated" | "diff" | "side-by-side" | "swipe">
+supportedComparisonModes(declared: undefined | { comparisonModes?: ReadonlyArray<"animated" | "diff" | "side-by-side" | "swipe"> | undefined }): ReadonlyArray<"animated" | "diff" | "side-by-side" | "swipe">
 ```
 
 The comparison modes a renderer supports, in canonical order (see `defaultComparisonMode`).
@@ -3434,7 +3622,7 @@ An SVG document as a CSS image value, for an icon token.
 ### `ThemeTokenName`
 
 ```ts
-type ThemeTokenName = "border-width" | "border-width-thick" | "chart-1" | "chart-10" | "chart-11" | "chart-12" | "chart-13" | "chart-14" | "chart-15" | "chart-16" | "chart-2" | "chart-3" | "chart-4" | "chart-5" | "chart-6" | "chart-7" | "chart-8" | "chart-9" | "color-accent" | "color-accent-emphasis" | "color-accent-muted" | "color-added" | "color-added-border" | "color-added-emphasis" | "color-added-highlight" | "color-added-inset" | "color-added-muted" | "color-bg" | "color-bg-inset" | "color-bg-overlay" | "color-bg-subtle" | "color-border" | "color-border-emphasis" | "color-border-muted" | "color-divider" | "color-fg" | "color-fg-muted" | "color-fg-on-emphasis" | "color-fg-subtle" | "color-focus" | "color-highlight" | "color-modified" | "color-modified-border" | "color-modified-emphasis" | "color-modified-highlight" | "color-modified-inset" | "color-modified-muted" | "color-moved" | "color-moved-border" | "color-moved-emphasis" | "color-moved-highlight" | "color-moved-inset" | "color-moved-muted" | "color-removed" | "color-removed-border" | "color-removed-emphasis" | "color-removed-highlight" | "color-removed-inset" | "color-removed-muted" | "color-surface-canvas" | "color-surface-header" | "color-surface-inset" | "color-surface-raised" | "control-height" | "control-height-lg" | "control-height-sm" | "focus-ring-offset" | "focus-ring-width" | "font-family" | "font-family-mono" | "font-size" | "font-size-lg" | "font-size-sm" | "font-size-xl" | "font-size-xs" | "font-weight-bold" | "font-weight-medium" | "font-weight-normal" | "font-weight-semibold" | "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-rules" | "icon-schema" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload" | "label-font-size" | "label-font-weight" | "label-height" | "label-padding-x" | "label-radius" | "line-height" | "line-height-relaxed" | "line-height-tight" | "radius" | "radius-full" | "radius-lg" | "radius-sm" | "shadow-lg" | "shadow-md" | "shadow-sm" | "space-1" | "space-2" | "space-3" | "space-4" | "space-5" | "space-6" | "space-7" | "space-8"
+type ThemeTokenName = "border-width" | "border-width-thick" | "chart-1" | "chart-10" | "chart-11" | "chart-12" | "chart-13" | "chart-14" | "chart-15" | "chart-16" | "chart-2" | "chart-3" | "chart-4" | "chart-5" | "chart-6" | "chart-7" | "chart-8" | "chart-9" | "color-accent" | "color-accent-emphasis" | "color-accent-muted" | "color-added" | "color-added-border" | "color-added-emphasis" | "color-added-highlight" | "color-added-inset" | "color-added-muted" | "color-bg" | "color-bg-inset" | "color-bg-overlay" | "color-bg-subtle" | "color-border" | "color-border-emphasis" | "color-border-muted" | "color-divider" | "color-fg" | "color-fg-muted" | "color-fg-on-emphasis" | "color-fg-subtle" | "color-focus" | "color-highlight" | "color-modified" | "color-modified-border" | "color-modified-emphasis" | "color-modified-highlight" | "color-modified-inset" | "color-modified-muted" | "color-moved" | "color-moved-border" | "color-moved-emphasis" | "color-moved-highlight" | "color-moved-inset" | "color-moved-muted" | "color-removed" | "color-removed-border" | "color-removed-emphasis" | "color-removed-highlight" | "color-removed-inset" | "color-removed-muted" | "color-surface-canvas" | "color-surface-header" | "color-surface-inset" | "color-surface-raised" | "control-height" | "control-height-lg" | "control-height-sm" | "focus-ring-offset" | "focus-ring-width" | "font-family" | "font-family-mono" | "font-size" | "font-size-lg" | "font-size-sm" | "font-size-xl" | "font-size-xs" | "font-weight-bold" | "font-weight-medium" | "font-weight-normal" | "font-weight-semibold" | "icon-added" | "icon-additive" | "icon-agent" | "icon-application" | "icon-blocked" | "icon-breaking" | "icon-bytecode" | "icon-changed" | "icon-check" | "icon-collapse" | "icon-command" | "icon-comparator" | "icon-compatible" | "icon-credential" | "icon-downgraded" | "icon-enforced" | "icon-error" | "icon-event" | "icon-exclude" | "icon-expand" | "icon-extractor" | "icon-file" | "icon-generated" | "icon-hidden" | "icon-host" | "icon-import" | "icon-include" | "icon-info" | "icon-job" | "icon-modified" | "icon-module" | "icon-moved" | "icon-namespace" | "icon-network" | "icon-other" | "icon-package" | "icon-page" | "icon-plugin" | "icon-policy" | "icon-process" | "icon-read" | "icon-redeploy" | "icon-removed" | "icon-renamed" | "icon-renderer" | "icon-replace" | "icon-rescoped" | "icon-route" | "icon-rules" | "icon-schema" | "icon-search" | "icon-setting" | "icon-settings" | "icon-symbol" | "icon-table" | "icon-unenforced" | "icon-unknown" | "icon-upgraded" | "icon-varied" | "icon-visible" | "icon-warning" | "icon-workload" | "icon-x" | "label-font-size" | "label-font-weight" | "label-height" | "label-padding-x" | "label-radius" | "line-height" | "line-height-relaxed" | "line-height-tight" | "radius" | "radius-full" | "radius-lg" | "radius-sm" | "shadow-lg" | "shadow-md" | "shadow-sm" | "space-1" | "space-2" | "space-3" | "space-4" | "space-5" | "space-6" | "space-7" | "space-8"
 ```
 
 The name of a theme token in the current set (`themeTokenNames`), without its `--projections-` prefix: a color,
@@ -3479,7 +3667,7 @@ tokenVar(name: ThemeTokenName): string
 ### `VariantIconName`
 
 ```ts
-type VariantIconName = "added" | "blocked" | "breaking" | "changed" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "upgraded"
+type VariantIconName = "added" | "blocked" | "breaking" | "changed" | "check" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "search" | "upgraded" | "x"
 ```
 
 A drawn icon's name (`variantIconNames`): one Projections draws itself, in every variant.
@@ -3487,21 +3675,76 @@ A drawn icon's name (`variantIconNames`): one Projections draws itself, in every
 ### `variantIconNames`
 
 ```ts
-variantIconNames: Array<"added" | "blocked" | "breaking" | "changed" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "upgraded">
+variantIconNames: ReadonlyArray<"added" | "blocked" | "breaking" | "changed" | "check" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "search" | "upgraded" | "x">
 ```
 
 The icons Projections draws itself, each in every variant (`iconVariants`): the change kinds (`added` to `moved`,
-and a version's `upgraded`, `downgraded` or `changed`), the planned actions (`replace` to `blocked`) and
-`breaking`, which sits beside them in a change's status. Each glyph is drawn for its disc at one stroke, so it fits
-the disc and the ring alike. Every other icon (severity, compatibility levels, the notes a comparator adds after a
+and a version's `upgraded`, `downgraded` or `changed`), the planned actions (`replace` to `blocked`),
+`breaking`, which sits beside them in a change's status, and the marks (`check`, `search` and `x`). Each glyph is
+drawn for its disc at one stroke, so it fits the disc and the ring alike. Every other icon (severity, compatibility levels, the notes a comparator adds after a
 change's status, `varied`, the subjects and the projection parts) has one form, its glyph alone.
 
 ## React (`@githubnext/projections-sdk/renderer/react`)
 
+### `ChangeMark`
+
+```ts
+ChangeMark({ change }: { change: "added" | "modified" | "removed" }): ReactNode
+```
+
+`change`'s mark, `+`, `−` or `~`, in the text's color, to set before a change count inside the count's text: the
+kit's change glyphs without their disc, drawn for their size on whole pixels (`changeMarkDrawing`), crisp at 1× and 2×
+where a font's signs blur (its `~` into a dash). It takes no height in the line: its bars start a whole
+`changeMarkRise` pixels above the baseline, about the text's mid-cap, so the count keeps its baseline, and `changeMarkGap` separates it from the count. Hidden from
+assistive technology, which hears the count's words (`summaryDeltaWords`).
+
+### `ChangeMarkBar`
+
+```ts
+interface ChangeMarkBar
+```
+
+A solid bar of a change mark, in CSS px from its box's top left: whole pixels, so it draws crisp.
+
+| Member | Signature | Description |
+|---|---|---|
+| `height` | `height: number` | Its height: the mark's stroke across, or its length down. |
+| `width` | `width: number` | Its width: the mark's length across, or its stroke down. |
+| `x` | `x: number` | Its left edge. |
+| `y` | `y: number` | Its top edge. |
+
+### `changeMarkDrawing`
+
+```ts
+changeMarkDrawing(change: "added" | "modified" | "removed"): ChangeMarkDrawing
+```
+
+The drawing of `change`'s mark (`ChangeMark` draws it).
+
+### `ChangeMarkDrawing`
+
+```ts
+interface ChangeMarkDrawing
+```
+
+A change mark drawn for its size, in CSS px: `+` two bars and `−` one, each on whole pixels; `~` one period of a sine
+through `wave`, its ends level on the bars' centre line. `width` ends at its ink (the gap after it is the drawer's),
+`height` is its box, and `centre` the height of the bars' centre line from its top; the drawer sets the bars'
+lower edge `changeMarkRise` above the baseline.
+
+| Member | Signature | Description |
+|---|---|---|
+| `bars` | `bars: ReadonlyArray<ChangeMarkBar>` | Its solid bars: two for `+`, one for `−`, none for `~`. |
+| `centre` | `centre: number` | The height of the bars' centre line from the box's top, which the wave swings about. |
+| `height` | `height: number` | Its box's height. |
+| `stroke` | `stroke: number` | The width of its strokes: the bars' thickness and the wave's line. |
+| `wave` | `wave?: ReadonlyArray<readonly [number, number]>` | The points `~`'s line passes through, left to right; absent for `+` and `−`. |
+| `width` | `width: number` | Its width, from its box's left edge to the end of its ink. |
+
 ### `ExtractionAccepted`
 
 ```ts
-type ExtractionAccepted<A extends Array<RendererAccepts> | undefined> = A extends readonly RendererAccepts[] ? AcceptedExtraction<A> : Extraction
+type ExtractionAccepted<A extends ReadonlyArray<RendererAccepts> | undefined> = A extends readonly RendererAccepts[] ? AcceptedExtraction<A> : Extraction
 ```
 
 The extraction a renderer that accepts `A` receives: any extraction when it declares nothing.
@@ -3538,7 +3781,7 @@ without the kit provides `renderer.environment?.medium ?? 'interactive'` around 
 ### `refusal`
 
 ```ts
-refusal(accepts: Array<RendererAccepts> | undefined, init: InitPayload): string | undefined
+refusal(accepts: ReadonlyArray<RendererAccepts> | undefined, init: InitPayload): string | undefined
 ```
 
 Why a renderer that accepts `accepts` refuses `init`, or undefined when it presents it.
@@ -3568,7 +3811,7 @@ The host state `useRenderer` keeps, each field as the host last sent it.
 ### `useDeclaredOptions`
 
 ```ts
-useDeclaredOptions(client: RendererClient | undefined, controls: Array<RendererControl>, options: RendererOptions): Record<string, ControlValue>
+useDeclaredOptions(client: RendererClient | undefined, controls: ReadonlyArray<RendererControl>, options: RendererOptions): Record<string, ControlValue>
 ```
 
 Declares controls after connecting, for example when they depend on the
@@ -3601,7 +3844,7 @@ scrolled, else `interactive`. Read it, never guess it.
 ### `useRenderer`
 
 ```ts
-useRenderer<A extends Array<RendererAccepts> | undefined = undefined>(options: UseRendererOptions<A>): RendererState<ExtractionAccepted<A>> & { client: RendererClient | undefined; controlValues: Record<string, ControlValue>; failure: string | undefined }
+useRenderer<A extends ReadonlyArray<RendererAccepts> | undefined = undefined>(options: UseRendererOptions<A>): RendererState<ExtractionAccepted<A>> & { client: RendererClient | undefined; controlValues: Record<string, ControlValue>; failure: string | undefined }
 ```
 
 React binding for the renderer frame protocol. Connects once on mount (`connectRenderer`), keeps the latest host
@@ -3613,7 +3856,7 @@ refuses. Disconnects on unmount.
 ### `UseRendererOptions`
 
 ```ts
-interface UseRendererOptions<A extends Array<RendererAccepts> | undefined = undefined>
+interface UseRendererOptions<A extends ReadonlyArray<RendererAccepts> | undefined = undefined>
 ```
 
 What `useRenderer` declares and how it behaves.
@@ -3770,6 +4013,14 @@ The units' selector, for an entity attribute.
 
 ## Vite build (`@githubnext/projections-sdk/vite`)
 
+### `defaultRendererSource`
+
+```ts
+defaultRendererSource: "renderer.json"
+```
+
+Where `rendererConfig()` reads a renderer's source when given none: the package's own `renderer.json`.
+
 ### `lintRendererStyles`
 
 ```ts
@@ -3777,6 +4028,22 @@ lintRendererStyles(css: string, file?: string): StyleLintResult
 ```
 
 Lints one stylesheet's source. `file` names it in messages.
+
+### `parseRendererSource`
+
+```ts
+parseRendererSource(value: unknown): RendererSource
+```
+
+Validates a renderer package's source `renderer.json` strictly, as `renderer-source/v0.json` describes it.
+
+### `readRendererSource`
+
+```ts
+readRendererSource(file: string): RendererSource
+```
+
+Reads and validates the renderer source at `file` (relative to the current directory; see `parseRendererSource`).
 
 ### `RendererBuildOptions`
 
@@ -3795,16 +4062,19 @@ A renderer bundle's build. Give exactly one of `view` and `entry`:
 
 | Member | Signature | Description |
 |---|---|---|
-| `accepts` | `accepts?: Array<RendererAccepts>` | The extractions the bundle presents, written to `renderer.json` (and, with `view`, passed to `mountRenderer`): hosts don't send it others, and `AcceptedExtraction<typeof accepts>` types what it receives. Omit it for a renderer of any extraction. |
+| `accepts` | `accepts?: ReadonlyArray<RendererAccepts>` | The extractions the bundle presents, written to `renderer.json` (and, with `view`, passed to `mountRenderer`): hosts don't send it others, and `AcceptedExtraction<typeof accepts>` types what it receives. Omit it for a renderer of any extraction. |
 | `capabilities` | `capabilities?: Omit<RendererCapabilities, "changeHighlighting" \| "comparisonModes">` | With `view`: the generated entry's other capabilities (`drawsRelationships`, `pace`, …); `changeHighlighting` and `comparisonModes` are options of their own. |
 | `changeHighlighting` | `changeHighlighting?: RendererCapabilities["changeHighlighting"]` | With `view`: whether the view visibly emphasizes changes using `highlighting` (default `supported`), for the generated entry's capabilities. |
-| `comparisonModes` | `comparisonModes?: Array<"animated" \| "diff" \| "side-by-side" \| "swipe">` | Comparison modes the bundle supports, written to `renderer.json` and, with `view`, to the generated entry's capabilities. With `entry`, declare the same list in its `mountRenderer` capabilities. Omit it for the default (`animated`, `side-by-side`, `swipe`). |
+| `comparisonModes` | `comparisonModes?: ReadonlyArray<"animated" \| "diff" \| "side-by-side" \| "swipe">` | Comparison modes the bundle supports, written to `renderer.json` and, with `view`, to the generated entry's capabilities. With `entry`, declare the same list in its `mountRenderer` capabilities. Omit it for the default (`animated`, `side-by-side`, `swipe`). |
 | `entry` | `entry?: string` | Script entry of your own, for example `src/main.tsx`, in place of `view`. |
 | `handles` | `handles?: Array<string>` | Definition renderer names this bundle presents, for example `["graph", "dag"]`. |
+| `jsx` | `jsx?: RendererJsx` | How to compile JSX; absent, Vite reads `tsconfig.json`. |
 | `kit` | `kit?: string` | With `view`: the renderer kit the generated entry mounts with (default `@githubnext/projections-sdk/kit`): it imports `mountRenderer` from its `/react` entry and its styles from `/react.css`. |
 | `name` | `name: string` | Bundle name, a lowercase identifier; the host serves the bundle at `renderers/<name>/`. |
+| `nests` | `nests?: ReadonlyArray<string>` | The built-in renderers this one runs in frames of its own (`embedRenderer`, `document-request`), written to `renderer.json`. Hosts supply a custom renderer only these; absent, it nests none. |
 | `nouns` | `nouns?: Readonly<Record<string, DeclaredNoun \| false>>` | The renderer's words for the kinds it draws (see `DeclaredNouns`), written to `renderer.json` and, with `view`, passed to `mountRenderer` unless the view's `options` give nouns of their own. With `entry`, pass the same object to `mountRenderer`, where function nouns may refine it. |
 | `outDir` | `outDir?: string` | Output directory (default `dist`). |
+| `styles` | `styles?: ReadonlyArray<string>` | Plain CSS stylesheets to include besides those the renderer's modules import, relative to the package. |
 | `title` | `title: string` | Human-readable title the host shows when this renderer is active. |
 | `view` | `view?: string` | The view module, for example `src/view.tsx`: the build generates the entry that mounts its `View` export. |
 
@@ -3823,7 +4093,7 @@ security policy) and writes `renderer.json` beside it, plus
 ### `rendererConfig`
 
 ```ts
-rendererConfig(options: RendererBuildOptions): UserConfig
+rendererConfig(options?: RendererBuildOptions | RendererSourceBuildOptions): UserConfig
 ```
 
 Vite configuration for a renderer bundle: `dist/index.html`, one
@@ -3834,6 +4104,12 @@ request anything, not even files from its own bundle. `vite` (development)
 serves the renderer with hot updates instead; see `rendererDevServerPlugin`.
 The capabilities are declared here once: `renderer.json` and, with `view`,
 the generated entry both take them from these options.
+
+With `{source}`, or without `name`, it reads the manifest's fields from the
+package's source `renderer.json` instead (see `RendererSource`), the file the
+CLI reads too, and takes the rest of the build from these options:
+`rendererConfig({view: 'src/view.tsx'})`. Its default output directory is the
+source's `build.output`.
 
 ```ts
 // vite.config.ts
@@ -3907,6 +4183,15 @@ The entry module `rendererConfig` generates for the view module at `path` (absol
 React styles, the view's `View` (or default) export mounted with `mountRenderer`, the capabilities from the build
 options and the view's own `options` export (`ViewOptions`), and a hot update that remounts it in place.
 
+### `RendererJsx`
+
+```ts
+type RendererJsx = { factory: string; fragment?: string } | { importSource: string }
+```
+
+How a renderer's JSX compiles: `importSource`, the package whose automatic JSX runtime it uses (`react`, `preact`,
+…), or `factory` and an optional `fragment`, the functions classic JSX calls (`h`, `Fragment`).
+
 ### `rendererOwnConfigPlugin`
 
 ```ts
@@ -3920,6 +4205,68 @@ the renderer's root alone (its own configuration, else none), and `.env` files a
 renderer's Vite configuration says otherwise. The rest of what Vite reads is found from the renderer's own files:
 the tsconfig.json nearest each module (the scaffold has its own), and no browserslist or Babel configuration, since
 the build sets its target and transforms with esbuild.
+
+### `RendererSource`
+
+```ts
+interface RendererSource extends RendererManifest
+```
+
+A renderer package's source `renderer.json`: its manifest, and exactly one of `output` and `build`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `accepts` | `accepts?: Array<RendererAccepts>` | The extractions the bundle presents; absent means any. See `RendererAccepts`. |
+| `build` | `build?: RendererSourceBuild` | A command the team's toolchain runs to build the renderer, and the directory it writes. |
+| `comparisonModes` | `comparisonModes?: Array<"animated" \| "diff" \| "side-by-side" \| "swipe">` | Comparison modes the bundle supports (see `RendererCapabilities.comparisonModes`); absent means `defaultComparisonModes`. |
+| `format` | `format: "projections.renderer"` | Identifies the file as a renderer manifest. |
+| `handles` | `handles: Array<string>` | Definition renderer names this bundle presents, for example `["graph", "dag"]`. |
+| `name` | `name: string` | Bundle directory name, for example `basic`. |
+| `nests` | `nests?: Array<string>` | The built-in renderers this one runs in frames of its own (`document-request`), by name or a name one handles. Hosts supply a custom renderer only these, and a page that carries a custom renderer carries only these besides the built-in renderer for its schema; absent, it nests none. |
+| `nouns` | `nouns?: Readonly<Record<string, DeclaredNoun \| false>>` | The renderer's words for the kinds it draws; absent means it declares none. See `DeclaredNouns`. |
+| `output` | `output?: string` | Output that's already there: a built directory, or a single HTML file (a raw HTML renderer). |
+| `title` | `title: string` | The renderer's human-readable name, which hosts show in their messages and menus; 1 to 200 characters. |
+| `version` | `version: 0` | The manifest format version; hosts reject any other. |
+
+### `RendererSourceBuild`
+
+```ts
+interface RendererSourceBuild
+```
+
+A command the team's own toolchain runs to build the renderer, and the directory it writes.
+
+| Member | Signature | Description |
+|---|---|---|
+| `command` | `command: Array<string>` | The argv the CLI runs in the package's directory, never through a shell, such as `["npm", "run", "build"]`. |
+| `output` | `output: string` | The directory the command writes, relative to the package. |
+
+### `rendererSourceBuildFields`
+
+```ts
+rendererSourceBuildFields: readonly ["output", "build"]
+```
+
+The fields a source adds to the manifest; the build leaves them out of the manifest it writes.
+
+### `RendererSourceBuildOptions`
+
+```ts
+type RendererSourceBuildOptions = Omit<RendererBuildOptions, "accepts" | "comparisonModes" | "handles" | "name" | "nests" | "nouns" | "outDir" | "title"> & { outDir?: string; source?: string }
+```
+
+A renderer build whose manifest comes from the package's source `renderer.json` (see `RendererSource`), and whose
+view or entry, JSX settings, stylesheets and capabilities come from code, in the team's Vite config, where its dev
+server reads them too.
+
+### `rendererSourceOptions`
+
+```ts
+rendererSourceOptions(source: RendererSource, file: string, options?: Omit<RendererSourceBuildOptions, "source">): RendererBuildOptions
+```
+
+The build options for the renderer source read from `file`: its manifest's fields, with `options` (the view or
+entry, and the rest of the build) from code.
 
 ### `rendererStyleLintPlugin`
 

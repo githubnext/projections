@@ -1,0 +1,5 @@
+# Build output
+bin/
+obj/
+# Output of packages/extractors/dotnet-support/scripts/publish.mjs: the built-ins' programs a source checkout runs.
+cmd/publish/

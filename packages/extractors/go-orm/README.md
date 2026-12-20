@@ -13,12 +13,12 @@ is this crate's default composition:
 projections_extractor_go_orm::extract(cx, projections_extractor_go_orm::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_go_orm::main(defaults().after(PASS_MODELS, [prefix()]))
+    projections_extractor_go_orm::main(defaults().after(STAGE_MODELS, [prefix()]))
 }
 ```
 
@@ -38,7 +38,7 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   `Struct`s and their `Field`s, `TableName()` methods, `Registration`s and the
   ORM naming it configures (`MapperTarget`). `declares(files)` says which
   registrations declare models, and `registers_models(source)` whether a file
-  registers any. A pass after `files` can add the registrations a house wrapper
+  registers any. A stage after `files` can add the registrations a house wrapper
   makes to `Database::sources`.
 - `tag_value(tag, key)` reads a struct tag's key as Go does, `orm_of(tag)` the
   ORM it is written for, and `tag_spec(tag, orm)` the `Spec` it declares.
@@ -50,41 +50,53 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 - `extraction(models, infer)` draws the tables, with the foreign keys
   associations declare and, when `infer`, those a `<table>_id` column's name
   implies. A column names a table by its current name or the name it was given,
-  so a table a pass renamed keeps its inferred foreign keys.
+  so a table a stage renamed keeps its inferred foreign keys.
 - The ORMs' naming is at hand for a naming strategy of your own: `gorm_name`
   (GORM's `toDBName`), `plural` (its pluralizer) and xorm's `Mapper`s.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Database` passes share: the extractor's
+A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the Go `sources` read and the `registering` ones, the `modules`,
 whether to `infer` foreign keys, the `models` and the `unresolved` references,
-and the `entities`, `relationships` and more `metadata`. `defaults()` is, in
-order:
+the `entities`, `relationships` and more `metadata`, and the `budget` its
+conventions' hooks share. `defaults()` is, in order:
 
-| Pass       | What it does                                                                                  |
-| ---------- | --------------------------------------------------------------------------------------------- |
-| `files`    | Reads the selected Go sources and the modules `go.mod` files declare.                         |
-| `models`   | Resolves the registered models into tables, named by their `TableName()` or the ORM's naming. |
-| `entities` | Draws each table, its columns, keys and indexes, and the foreign keys between them.           |
+| Stage                       | What it does                                                                                  |
+| --------------------------- | --------------------------------------------------------------------------------------------- |
+| `go-orm-schema/files`       | Reads the selected Go sources and the modules `go.mod` files declare.                         |
+| `go-orm-schema/models`      | Resolves the registered models into tables, named by their `TableName()` or the ORM's naming. |
+| `go-orm-schema/conventions` | Applies the definition's `inputs.conventions` (a table naming rule); nothing without them.    |
+| `go-orm-schema/entities`    | Draws each table, its columns, keys and indexes, and the foreign keys between them.           |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Rename tables, or change their columns, after `models`; change the entities
-after `entities`.
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Rename tables, or change their columns, after
+`models`; change the entities after `entities`.
+
+## Conventions
+
+The built-in's tier 1 and 2 conventions (`inputs.conventions`; see the
+[`go-orm-schema` README](../go-orm-schema/README.md#conventions)) are the
+`conventions` module: `conventions::read` checks a definition's, and each rule
+builds a stage, `conventions::table_prefix(prefix, suffix, case)` for data and
+`conventions::table_hook(source)` for a CEL hook, which a custom extractor
+composes as it would its own. The `conventions` stage runs a definition's. The
+extension conformance test checks each against the hand-written stage it stands
+for.
 
 ## Extending
 
 GORM's `NamingStrategy{TablePrefix: "shop_"}` prefixes every table it names, but
 the reader can't run the Go that configures it, so the built-in draws the
-unprefixed names. This pass applies it after `models`, leaving the tables a
+unprefixed names. This stage applies it after `models`, leaving the tables a
 `TableName()` names as they are:
 
 ```rust
-use projections_extractor_go_orm::{PASS_MODELS, Pass, defaults};
+use projections_extractor_go_orm::{STAGE_MODELS, Stage, defaults};
 
-fn prefix() -> Pass {
-    Pass::new("table-prefix", |database| {
+fn prefix() -> Stage {
+    Stage::new("table-prefix", |database| {
         for model in database.models.iter_mut().filter(|model| !model.named) {
             model.table = format!("shop_{}", model.table);
         }
@@ -93,14 +105,14 @@ fn prefix() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_go_orm::main(defaults().after(PASS_MODELS, [prefix()]))
+    projections_extractor_go_orm::main(defaults().after(STAGE_MODELS, [prefix()]))
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes this pass on top of the default and checks that the extraction
-is the built-in's with the ORM-named tables renamed, their declared and inferred
-foreign keys following them.
+test: it composes this stage on top of the default and checks that the
+extraction is the built-in's with the ORM-named tables renamed, their declared
+and inferred foreign keys following them.
 
 ## Tests
 

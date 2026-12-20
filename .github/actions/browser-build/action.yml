@@ -1,0 +1,49 @@
+name: Projections browser build
+description: Build the workspace once and upload its outputs, stamped with the run and runner, for the browser action's `prebuilt` jobs on the same OS
+inputs:
+  name:
+    description: The artifact's name, which the browser action's `prebuilt` takes
+    required: true
+runs:
+  using: composite
+  steps:
+    # As the browser action builds: no incremental caches, line tables only.
+    - shell: bash
+      run: |
+        echo CARGO_INCREMENTAL=0 >> "$GITHUB_ENV"
+        echo CARGO_PROFILE_DEV_DEBUG=line-tables-only >> "$GITHUB_ENV"
+    - uses: actions/setup-node@v6.5.0
+      with:
+        node-version-file: .node-version
+        cache: npm
+        cache-dependency-path: package-lock.json
+    # The build's outputs are everything it leaves that the checkout doesn't have, outside dependencies and Rust's target
+    # directory: every workspace's dist, the engine's artifacts, the native CLI (packages/cli/dist/projections), and any
+    # tracked file it rewrote. A tarball keeps the CLI executable, which an artifact's zip doesn't. The stamp says which
+    # run, commit, OS image and architecture made it, which the browser action checks before it tests the build.
+    - shell: bash
+      env:
+        RUN_ID: ${{ github.run_id }}
+        SHA: ${{ github.sha }}
+        ARCH: ${{ runner.arch }}
+      run: |
+        rustc --version
+        npm ci --no-audit --no-fund
+        npm run build
+        test -x packages/cli/dist/projections
+        jq -n --arg run "$RUN_ID" --arg sha "$SHA" --arg arch "$ARCH" --arg os "$ImageOS" --arg image "$ImageVersion" \
+          '{run: $run, sha: $sha, arch: $arch, os: $os, image: $image}' > browser-build.json
+        list="$RUNNER_TEMP/browser-build.txt"
+        { git ls-files --others --directory; git diff --name-only; } | grep -vE '(^|/)node_modules/|^target/' > "$list"
+        tar -czf "$RUNNER_TEMP/browser-build.tar.gz" -T "$list"
+        echo "Built $(wc -l < "$list") paths, $(du -h "$RUNNER_TEMP/browser-build.tar.gz" | cut -f1) compressed, stamped:"
+        cat browser-build.json
+    - uses: actions/upload-artifact@v7.0.2
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ runner.temp }}/browser-build.tar.gz
+        if-no-files-found: error
+        compression-level: 0
+        # A rerun of every job builds again, over the earlier attempt's; a rerun of the failed shards alone tests it.
+        overwrite: true
+        retention-days: 3

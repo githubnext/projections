@@ -10,6 +10,25 @@ the [security architecture](security.md) explains where each piece runs.
 
 ---
 
+## Where code runs
+
+Projections reads your repository with **extractors** (see
+[below](#how-projections-works)), and an extractor can run your repository's
+code: your build, your toolchain, your dependencies, a custom extractor. So
+extraction runs only on compute you already run that code on:
+
+- **Your machine**, when you run the `projections` CLI.
+- **Your CI**, as the last step of the job that built and tested the commit. A
+  pull request from a fork is extracted in the fork's own restricted job, the
+  same one that runs its tests.
+
+Everything else only reads the artifacts your CI published, as data: the pull
+request comment, the viewers, hosted views and any other service. None of them
+checks out your repository or runs an extractor. See [security](security.md) for
+how each layer enforces this, and
+[the decision record](../../.decisions/0001-extraction-on-owners-compute.md) for
+why.
+
 ## How Projections works
 
 Source code shows you a system one file at a time. Projections steps back and

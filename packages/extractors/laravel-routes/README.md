@@ -121,17 +121,17 @@ A `Route::macro` of your own, such as `Route::healthCheck()` for the route every
 service has or `Route::tenantResource('invoices', InvoiceController::class)` for
 a resource under the tenant's prefix, is listed as unresolved: only running the
 application would define it. Teach the reader the macro instead, as the PHP a
-call to it stands for, defined by a pass of your own before `read`. The
+call to it stands for, defined by a stage of your own before `read`. The
 extension is a custom extractor: a small Rust program that runs the library's
-`main` with the default composition and your pass. It draws every route the
+`main` with the default composition and your stage. It draws every route the
 built-in draws, under the same IDs, plus your macros' routes, each read in the
 call's group and at its line:
 
 ```rust
-use projections_extractor_laravel_routing::{Macro, PASS_READ, Pass, defaults};
+use projections_extractor_laravel_routing::{Macro, STAGE_READ, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
-    let macros = Pass::new("macros", |routing| {
+    let macros = Stage::new("macros", |routing| {
         // `Route::healthCheck()` stands for one route, in the group it is in.
         routing.macros.define(
             "healthCheck",
@@ -139,7 +139,7 @@ fn main() -> std::process::ExitCode {
         );
         Ok(())
     });
-    projections_extractor_laravel_routing::main(defaults().before(PASS_READ, [macros]))
+    projections_extractor_laravel_routing::main(defaults().before(STAGE_READ, [macros]))
 }
 ```
 
@@ -155,7 +155,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`laravel-routing` README](../laravel-routing/README.md) describes the core
-(`read_application`, `Route`, `Macros` and what a macro is given), the passes,
+(`read_application`, `Route`, `Macros` and what a macro is given), the stages,
 and the complete example its extension conformance test runs.
 
 ## Tests

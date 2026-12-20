@@ -1,6 +1,6 @@
 {
   "name": "@githubnext/projections-comparator-runtime",
-  "version": "0.8.0",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -42,10 +42,10 @@
     "prepack": "npm run build"
   },
   "devDependencies": {
-    "@githubnext/projections-engine": "0.8.0",
+    "@githubnext/projections-engine": "0.10.0",
     "playwright": "^1.56.1"
   },
   "engines": {
-    "node": ">=26.12.1"
+    "node": ">=26.15.1"
   }
 }

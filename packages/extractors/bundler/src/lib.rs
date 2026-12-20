@@ -2,19 +2,19 @@
 //! rather than fork it: the gems a Bundler project locks, read from its `Gemfile.lock` (or `gems.locked`) with no Ruby,
 //! no Bundler and no network, or what a gem's `*.gemspec` declares when it tracks no lockfile.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_FILES`] chooses the lockfile
-//! or the gemspec, [`PASS_READ`] reads it into a [`Lockfile`] or a [`Gemspec`], and [`PASS_GRAPH`] draws the project,
-//! each gem and what depends on what. A team's conventions are passes of its own: one before [`PASS_GRAPH`] can change
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] chooses the lockfile
+//! or the gemspec, [`STAGE_READ`] reads it into a [`Lockfile`] or a [`Gemspec`], and [`STAGE_GRAPH`] draws the project,
+//! each gem and what depends on what. A team's conventions are stages of its own: one before [`STAGE_GRAPH`] can change
 //! what was read; one after it can annotate the gems, with [`Database::locked`] saying which spec and source each
 //! package was drawn from. [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_bundler::{PASS_GRAPH, Pass, defaults};
+//! use projections_extractor_bundler::{STAGE_GRAPH, Stage, defaults};
 //! use serde_json::json;
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // Gems from the company's own gem server are its own.
-//!     let internal = Pass::new("internal-gems", |database| {
+//!     let internal = Stage::new("internal-gems", |database| {
 //!         let internal: Vec<String> = database
 //!             .entities
 //!             .iter()
@@ -29,19 +29,20 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_bundler::main(defaults().after(PASS_GRAPH, [internal]))
+//!     projections_extractor_bundler::main(defaults().after(STAGE_GRAPH, [internal]))
 //! }
 //! ```
 
 mod gemspec;
 mod lockfile;
-mod passes;
+mod pipeline;
 
 pub use gemspec::{Declared, Gemspec, beside as gemspec_beside, graph as gemspec_graph, parse as parse_gemspec};
 pub use lockfile::{Lockfile, Requirement, Source, SourceKind, Spec, parse as parse_lockfile};
-pub use passes::{PASS_FILES, PASS_GRAPH, PASS_READ, Pass, Passes, defaults};
+pub use pipeline::{Databases, Pipeline, STAGE_FILES, STAGE_GRAPH, STAGE_READ, Stage, defaults};
 
 use anyhow::{Context as _, Result};
+use projections_extractor_sdk::redaction::url_without_credentials;
 use projections_extractor_sdk::{Context, extraction, input, key, parent, repository_path};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -62,7 +63,7 @@ pub enum Subject {
     Gemspec(String),
 }
 
-/// What the graph pass draws: [`lockfile_graph`]'s or [`gemspec_graph`]'s.
+/// What the graph stage draws: [`lockfile_graph`]'s or [`gemspec_graph`]'s.
 #[derive(Debug, Default)]
 pub struct Graph {
     pub entities: Vec<Value>,
@@ -72,30 +73,30 @@ pub struct Graph {
     pub gems: BTreeMap<String, usize>,
 }
 
-/// What passes share: the revision they read, what they read of it, and the entities, relationships and metadata they
+/// What stages share: the revision they read, what they read of it, and the entities, relationships and metadata they
 /// draw.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// What the extraction reads, by [`PASS_FILES`]; none for a revision without a lockfile or a gemspec, whose
+    /// What the extraction reads, by [`STAGE_FILES`]; none for a revision without a lockfile or a gemspec, whose
     /// extraction is absent.
     pub subject: Option<Subject>,
-    /// The lockfile, by [`PASS_READ`] when the subject is one.
+    /// The lockfile, by [`STAGE_READ`] when the subject is one.
     pub lockfile: Option<Lockfile>,
-    /// The gemspec, by [`PASS_READ`] when the subject is one.
+    /// The gemspec, by [`STAGE_READ`] when the subject is one.
     pub gemspec: Option<Gemspec>,
     /// Each locked gem's entity ID, with the index into [`Lockfile::specs`] of the spec it is drawn from, by
-    /// [`PASS_GRAPH`].
+    /// [`STAGE_GRAPH`].
     pub gems: BTreeMap<String, usize>,
-    /// The extraction's entities and relationships, by [`PASS_GRAPH`]. [`extract`] sorts both by ID.
+    /// The extraction's entities and relationships, by [`STAGE_GRAPH`]. [`extract`] sorts both by ID.
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
-    /// The extraction's metadata, by [`PASS_GRAPH`].
+    /// The extraction's metadata, by [`STAGE_GRAPH`].
     pub metadata: Map<String, Value>,
 }
 
 impl<'c> Database<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Database {
             cx,
@@ -109,7 +110,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The files pass: `inputs.lockfile`, else `Gemfile.lock` (or `gems.locked` when only it exists) beside the gemspec
+    /// The files stage: `inputs.lockfile`, else `Gemfile.lock` (or `gems.locked` when only it exists) beside the gemspec
     /// `inputs.gemspec` names, or at the root. When that lockfile isn't tracked, the gemspec is the subject: the one
     /// named, or the one beside the lockfile (several there fail, for `inputs.gemspec` to choose).
     pub fn find_files(&mut self) -> Result<()> {
@@ -148,7 +149,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The read pass: the subject's lockfile or gemspec. A lockfile Bundler can't have written fails, naming it.
+    /// The read stage: the subject's lockfile or gemspec. A lockfile Bundler can't have written fails, naming it.
     pub fn read(&mut self) -> Result<()> {
         match &self.subject {
             Some(Subject::Lockfile(path)) => {
@@ -160,7 +161,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The graph pass: the lockfile's graph ([`lockfile_graph`]), or the gemspec's ([`gemspec_graph`]).
+    /// The graph stage: the lockfile's graph ([`lockfile_graph`]), or the gemspec's ([`gemspec_graph`]).
     pub fn draw(&mut self) -> Result<()> {
         let graph = match (&self.subject, &self.lockfile, &self.gemspec) {
             (Some(Subject::Lockfile(path)), Some(lockfile), _) => lockfile_graph(lockfile, path),
@@ -189,13 +190,13 @@ pub fn package_id(name: &str) -> String {
     key(&["package", name])
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`]. Its entities and
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`]. Its entities and
 /// relationships are sorted by ID.
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut database = Database::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut database)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut database)?;
     }
     database.entities.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
     database.relationships.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
@@ -203,10 +204,12 @@ pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
     Ok(extraction("graph/v0", database.entities, database.relationships, metadata))
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }
 
 /// The object `value` is, or an empty one.
@@ -322,7 +325,12 @@ pub fn lockfile_graph(lockfile: &Lockfile, path: &str) -> Graph {
     for (index, gem) in gems.iter().enumerate() {
         let spec = first(gem);
         let source = &lockfile.sources[spec.source];
-        let remote = source.remotes.join(" ");
+        let remote = source
+            .remotes
+            .iter()
+            .map(|remote| url_without_credentials(remote))
+            .collect::<Vec<_>>()
+            .join(" ");
         let mut data = json!({"version": spec.version});
         match source.kind {
             SourceKind::Gem => data["source"] = json!(remote),
@@ -452,5 +460,17 @@ mod tests {
         assert_eq!(manifest("apps/web/Gemfile.lock"), "Gemfile");
         assert_eq!(manifest("gems.locked"), "gems.rb");
         assert_eq!(manifest("gemfiles/rails_7.gemfile.lock"), "rails_7.gemfile");
+    }
+
+    #[test]
+    fn remotes_lose_their_credentials() {
+        let text = "GIT\n  remote: https://ghp_canary@example.test/o/tool.git\n  revision: abc123\n  specs:\n    tool (0.1.0)\n\nGEM\n  remote: https://user:canary-gem@gems.example.test/\n  specs:\n    rack (3.0.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  rack\n  tool!\n";
+        let graph = lockfile_graph(&parse_lockfile(text).unwrap(), "Gemfile.lock");
+        let written = serde_json::to_string(&graph.entities).unwrap();
+        assert!(!written.contains("canary"), "{written}");
+        assert!(
+            written.contains("git+https://example.test/o/tool.git") && written.contains("https://gems.example.test/"),
+            "{written}"
+        );
     }
 }

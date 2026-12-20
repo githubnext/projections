@@ -4,7 +4,8 @@ publish = false
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-rust-version.workspace = true
+# The rules interpreter its conventions' hooks run on requires Rust 1.86.
+rust-version = "1.86"
 
 [dependencies]
 anyhow = "1"
@@ -13,10 +14,12 @@ projections-extractor-azure-what-if = { path = "../azure-what-if" }
 projections-extractor-bundler-dependencies = { path = "../bundler-dependencies" }
 projections-extractor-cargo-dependencies = { path = "../cargo-dependencies" }
 projections-extractor-code-statistics = { path = "../code-statistics" }
+projections-extractor-conventions = { path = "../conventions" }
 projections-extractor-django-migrations = { path = "../django-migrations" }
 projections-extractor-django-schema = { path = "../django-schema" }
 projections-extractor-dotnet-di = { path = "../dotnet-di" }
 projections-extractor-dotnet-public-api = { path = "../dotnet-public-api" }
+projections-extractor-drizzle-schema = { path = "../drizzle-schema" }
 projections-extractor-ecto-schema = { path = "../ecto-schema" }
 projections-extractor-efcore-schema = { path = "../efcore-schema" }
 projections-extractor-github-actions-jobs = { path = "../github-actions-jobs" }
@@ -37,6 +40,7 @@ projections-extractor-mix-dependencies = { path = "../mix-dependencies" }
 projections-extractor-composer-dependencies = { path = "../composer-dependencies" }
 projections-extractor-effect-di = { path = "../effect-di" }
 projections-extractor-nestjs-di = { path = "../nestjs-di" }
+projections-extractor-nestjs-routes = { path = "../nestjs-routes" }
 projections-extractor-nuget-dependencies = { path = "../nuget-dependencies" }
 projections-extractor-openrewrite-data-tables = { path = "../openrewrite-data-tables" }
 projections-extractor-openapi-spec = { path = "../openapi-spec" }
@@ -58,6 +62,8 @@ projections-extractor-terraform-infrastructure = { path = "../terraform-infrastr
 projections-extractor-terraform-modules = { path = "../terraform-modules" }
 projections-extractor-tetragon-policies = { path = "../tetragon-policies" }
 projections-extractor-command-output = { path = "../command-output" }
+projections-extractor-mcp = { path = "../mcp" }
+projections-extractor-mcp-server = { path = "../mcp-server" }
 projections-extractor-xcode-modules = { path = "../xcode-modules" }
 projections-extractor-typescript-public-api = { path = "../typescript-public-api" }
 projections-extractor-workspace-dependencies = { path = "../workspace-dependencies" }

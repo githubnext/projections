@@ -3,7 +3,9 @@
 // extraction to stdout (`extraction()` builds it), with the protocol's fields filled in and its items sorted. For
 // extractors that write generated values (see docs/design/generated-values.md), `basis()` records what a value was
 // generated from, `basisDigest()` names it, and `generations()` reuses a value the runner's generation store already
-// holds for the same declared path and basis, so equal inputs give byte-identical text. Node only.
+// holds for the same declared path and basis, so equal inputs give byte-identical text. An extractor library is a
+// pipeline of named stages sharing a context (`Pipeline`, `Stage`, `Context`), which a team composes with stages of
+// its own; `/extractor/testing` checks such a composition. Node only.
 //
 // The runner gives a custom extractor run with `node` this module under `@githubnext/projections-sdk/extractor`, so it
 // needs nothing installed (packages/cli/node); installing the package adds its types.
@@ -15,11 +17,14 @@ import {say} from './extractor/messages.ts'
 export {DEFAULT_SCHEMA, PROTOCOL_VERSION, extraction, result} from './extractor/result.ts'
 export type {ExtractionFields, Items} from './extractor/result.ts'
 export {Request, readRequest, request} from './extractor/request.ts'
-export {MAX_WARNINGS, fail, warn} from './extractor/report.ts'
-export type {Diagnostic} from './extractor/report.ts'
+export {MAX_WARNINGS, fail, setSummaries, warn} from './extractor/report.ts'
+export type {Diagnostic, Summaries} from './extractor/report.ts'
 export {TOKEN_ESTIMATORS, estimateTokens} from './extractor/tokens.ts'
 export type {TokenEstimate, TokenSettings} from './extractor/tokens.ts'
-export type {ExtractorRequest} from '@githubnext/projections-schemas'
+export type {Extraction, ExtractorRequest} from '@githubnext/projections-schemas'
+export type {Data} from './extractor/json.ts'
+export {Context, Graph, Namespace, Pipeline, relationshipId, stageNames} from './extractor/pipeline.ts'
+export type {Edge, Entry, Node, Relationship, Stage, StageName, StageNames} from './extractor/pipeline.ts'
 
 /** A generated value's basis: named parts, each a nonempty string of at most 256 UTF-8 bytes. */
 export type Basis = Readonly<Record<string, string>>
@@ -37,7 +42,7 @@ const partName = /^[A-Za-z][\w-]{0,63}$/u
  */
 export function canonicalJson(value: Json): string {
   if (value === null || typeof value !== 'object') {
-    if (typeof value === 'number' && !Number.isFinite(value)) throw new TypeError('JSON numbers are finite')
+    if (typeof value === 'number' && !Number.isFinite(value)) throw new TypeError(say('numberNotFinite', {value: String(value)}))
     return JSON.stringify(value)
   }
   if (Array.isArray(value)) return `[${value.map(item => canonicalJson(item as Json)).join(',')}]`

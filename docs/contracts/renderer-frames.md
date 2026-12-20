@@ -3,9 +3,10 @@
 Every renderer ships as a static bundle: a single self-contained `index.html`
 and a `renderer.json` manifest
 (`{"format": "projections.renderer", "version": 0, "name", "title", "handles"}`,
-with optional `comparisonModes` and `accepts`). `accepts` declares which
-extractions the renderer can display, with each entry naming a domain `schema`
-and an optional `vocabulary` the extraction must declare (for example,
+with optional `comparisonModes`, `accepts`, `nouns` and `nests`). `accepts`
+declares which extractions the renderer can display, with each entry naming a
+domain `schema` and an optional `vocabulary` the extraction must declare (for
+example,
 `[{"schema": "architecture/v0", "vocabulary": "dependency-injection/v0"}]`). If
 `accepts` is omitted, the renderer accepts any extraction. Hosts never send a
 renderer an extraction it doesn't accept—instead, they explain what the renderer
@@ -88,7 +89,7 @@ handshake by sending `ready`.
 **Renderer to host messages:**
 
 - `ready` announces the frame is ready along with
-  `capabilities {changeHighlighting: "supported" | "none", toggleableRelationships?, drawsRelationships?, ownTimeline?, hover?, anchors?, scrollSync?, filter?, changesScope?, context?, annotations?, properties?, controls?}`.
+  `capabilities {changeHighlighting: "supported" | "none", toggleableRelationships?, drawsRelationships?, ownTimeline?, hover?, anchors?, scrollSync?, filter?, changesScope?, context?, groups?, annotations?, properties?, controls?}`.
 - `controls` replaces the declared `controls` list.
 - `control` reports that someone changed a declared control from inside the
   renderer (`id`, `value`), which the host applies as a settings change.
@@ -215,6 +216,14 @@ from inside the document before it connects. Since built-in renderers are
 Projections' own code and only receive data the outer renderer already has,
 nesting them introduces no new trust requirement.
 
+A custom renderer declares the built-in renderers it nests in its manifest's
+`nests` (by name, or a name one handles; `rendererConfig`'s `nests` writes it).
+A page that carries a custom renderer for a pull request's Artifacts tab, which
+GitHub limits to 16 MiB, carries only those built-in renderers besides the one
+for the extraction's schema, so a request for an undeclared one gets an `error`
+there. An `--html` page, and the CLI's own hosts, still carry and supply every
+built-in renderer.
+
 **Summary bar.** Hosts render a compact summary bar across every projection
 view, whether showing a single revision (`12 workspaces · 18 dependencies`) or a
 comparison (`12 workspaces +1 −1 · 18 dependencies +2`). Clicking any figure
@@ -303,16 +312,17 @@ send `anchor` only when declaring `anchors` (for selected, hovered, and
 annotated items) and `annotation` only when declaring `annotations`. Without
 these capabilities, comparison modes still share selection and simply skip hover
 sync, connectors, and scroll mirroring. Hosts include a comparison's change
-`context` in `init` only for renderers declaring `context`, stripping it for
-others that may validate against an older closed schema. Hosts open a comparison
-on the Changes scope, offer the scope switch and say what the scope hides only
-for renderers declaring `changesScope` (with `filter`); others open on All, as a
-renderer that ignores the filter's `scope` draws everything. Selection and hover
-IDs are always comparison row IDs—either a change's ID or an unchanged item's
-own ID—so the same entity shares one ID across before and after frames, while
-items present in only one revision have no counterpart. A scroll `key` is the
-scrolled element's `data-projections-scroll` value or a structural path, and is
-omitted for the document itself.
+`context` in `init` only for renderers declaring `context`, and its `groups`
+only for renderers declaring `groups`, stripping them for others that may
+validate against an older closed schema. Hosts open a comparison on the Changes
+scope, offer the scope switch and say what the scope hides only for renderers
+declaring `changesScope` (with `filter`); others open on All, as a renderer that
+ignores the filter's `scope` draws everything. Selection and hover IDs are
+always comparison row IDs—either a change's ID or an unchanged item's own ID—so
+the same entity shares one ID across before and after frames, while items
+present in only one revision have no counterpart. A scroll `key` is the scrolled
+element's `data-projections-scroll` value or a structural path, and is omitted
+for the document itself.
 
 **Targets.** Hosts convert between selection IDs and
 _targets_—`{kind: "entity" | "relationship", id, side: "before" | "after", path?}`—which

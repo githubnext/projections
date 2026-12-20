@@ -1,11 +1,11 @@
 //! Go request flows: each HTTP route a Go module registers (net/http, chi, gorilla/mux, gin, echo and fiber), the
 //! module functions its handler and middleware reach, and the storage and outside services those reach.
 //!
-//! The built-in is composable (see docs/design/decomposable-built-ins.md): everything it extracts is the Go SDK's public
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the Go SDK's public
 //! `requestflows` package, and the program it runs, `cmd/go-request-flows` in the Go SDK module, is that package's
 //! default composition, `requestflows.Main(requestflows.Default)`. This crate only describes it and starts that program
 //! with the project's own Go toolchain, passing it the extractor request, as the runner passes one to a custom
-//! extractor that composes its own passes on top.
+//! extractor that composes its own stages on top.
 
 use anyhow::Result;
 use projections_extractor_go_support::{module, package_sources, run_program};

@@ -3,34 +3,34 @@
 //! its synthetic extraction, or its before and after, their comparison and the Engine's review of it, as `graph/v0`
 //! with the `scenarios/v0` vocabulary. The `gallery` renderer presents them, nested; nothing here runs repository code.
 //!
-//! The built-in is [`defaults`], a composition of named passes over [`Catalog`]: [`PASS_OPTIONS`] reads the
-//! definition's inputs ([`Options`]), [`PASS_FILES`] selects the documents to read, [`PASS_DOCUMENTS`] reads each one
+//! The built-in is [`defaults`], a composition of named stages over [`Catalog`]: [`STAGE_OPTIONS`] reads the
+//! definition's inputs ([`Options`]), [`STAGE_FILES`] selects the documents to read, [`STAGE_DOCUMENTS`] reads each one
 //! in turn ([`Document`]) with its scenarios ([`Scenario`]), their extractions and comparisons ([`Content`]), and
-//! [`PASS_ENTITIES`] draws each document and the scenarios it lists. A team's conventions are passes of its own: one
-//! after [`PASS_FILES`] can leave documents out, and one after [`PASS_DOCUMENTS`] can leave scenarios out or add to what
+//! [`STAGE_ENTITIES`] draws each document and the scenarios it lists. A team's conventions are stages of its own: one
+//! after [`STAGE_FILES`] can leave documents out, and one after [`STAGE_DOCUMENTS`] can leave scenarios out or add to what
 //! each scenario's or document's entity shows ([`Scenario::data`], [`Document::data`]). [`main`] runs a composition as
 //! an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_scenario_catalog::{PASS_DOCUMENTS, Pass, defaults};
+//! use projections_extractor_scenario_catalog::{STAGE_DOCUMENTS, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // The team's work-in-progress scenarios have IDs starting `wip-`; they aren't shown.
-//!     let without_wip = Pass::new("without-wip", |catalog| {
+//!     let without_wip = Stage::new("without-wip", |catalog| {
 //!         for document in &mut catalog.documents {
 //!             document.scenarios.retain(|scenario| !scenario.id.starts_with("wip-"));
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_scenario_catalog::main(defaults().after(PASS_DOCUMENTS, [without_wip]))
+//!     projections_extractor_scenario_catalog::main(defaults().after(STAGE_DOCUMENTS, [without_wip]))
 //! }
 //! ```
 
 mod documents;
-mod passes;
+mod pipeline;
 
 pub use documents::{Source, is_comparator_file, is_renderer_identifier, is_renderer_name, is_scenario_id, optional_text, read_document};
-pub use passes::{PASS_DOCUMENTS, PASS_ENTITIES, PASS_FILES, PASS_OPTIONS, Pass, Passes, defaults};
+pub use pipeline::{Catalogs, Pipeline, STAGE_DOCUMENTS, STAGE_ENTITIES, STAGE_FILES, STAGE_OPTIONS, Stage, defaults};
 
 use anyhow::Result;
 use projections_extractor_sdk::{Context, extraction, glob, globs, key, relationship};
@@ -187,7 +187,7 @@ pub struct Scenario {
     /// Its `presentation` object (host and renderer settings), as it is.
     pub presentation: Option<Value>,
     pub content: Content,
-    /// More data its entity shows, after what the built-in draws; a pass of a team's own adds to it.
+    /// More data its entity shows, after what the built-in draws; a stage of a team's own adds to it.
     pub data: Map<String, Value>,
 }
 
@@ -240,7 +240,7 @@ pub struct Document {
     pub renderer: Option<Renderer>,
     /// Its scenarios, in its order.
     pub scenarios: Vec<Scenario>,
-    /// More data its entity shows, after what the built-in draws; a pass of a team's own adds to it.
+    /// More data its entity shows, after what the built-in draws; a stage of a team's own adds to it.
     pub data: Map<String, Value>,
 }
 
@@ -276,27 +276,27 @@ impl Document {
     }
 }
 
-/// What passes share: the revision they read, the options, the documents selected and read, and the entities,
+/// What stages share: the revision they read, the options, the documents selected and read, and the entities,
 /// relationships and metadata they draw.
 pub struct Catalog<'c> {
     /// The extractor's context: the revision's files, the definition's inputs and the comparison service.
     pub cx: &'c Context,
-    /// The definition's inputs, by [`PASS_OPTIONS`].
+    /// The definition's inputs, by [`STAGE_OPTIONS`].
     pub options: Options,
-    /// The project-relative paths of the documents to read, in the revision's order, by [`PASS_FILES`].
+    /// The project-relative paths of the documents to read, in the revision's order, by [`STAGE_FILES`].
     pub files: Vec<String>,
-    /// Each document read, in order, by [`PASS_DOCUMENTS`].
+    /// Each document read, in order, by [`STAGE_DOCUMENTS`].
     pub documents: Vec<Document>,
-    /// The extraction's entities, by [`PASS_ENTITIES`].
+    /// The extraction's entities, by [`STAGE_ENTITIES`].
     pub entities: Vec<Value>,
-    /// The extraction's relationships, by [`PASS_ENTITIES`].
+    /// The extraction's relationships, by [`STAGE_ENTITIES`].
     pub relationships: Vec<Value>,
     /// More metadata of the extraction, after its source, the documents read and its limitations.
     pub metadata: Map<String, Value>,
 }
 
 impl<'c> Catalog<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Catalog {
             cx,
@@ -309,19 +309,19 @@ impl<'c> Catalog<'c> {
         }
     }
 
-    /// [`PASS_OPTIONS`]: reads the definition's inputs.
+    /// [`STAGE_OPTIONS`]: reads the definition's inputs.
     pub fn read_options(&mut self) -> Result<()> {
         self.options = Options::read(&self.cx.definition()["inputs"])?;
         Ok(())
     }
 
-    /// [`PASS_FILES`]: the revision's files the options select, in its order.
+    /// [`STAGE_FILES`]: the revision's files the options select, in its order.
     pub fn select_files(&mut self) -> Result<()> {
         self.files = self.cx.files()?.iter().filter(|path| self.options.selects(path)).cloned().collect();
         Ok(())
     }
 
-    /// [`PASS_DOCUMENTS`]: reads each file in turn ([`read_document`]), and each `projections.scenarios` document's
+    /// [`STAGE_DOCUMENTS`]: reads each file in turn ([`read_document`]), and each `projections.scenarios` document's
     /// scenarios with their extractions and comparisons ([`Source::document`]); a file of another format is left out.
     pub fn read_documents(&mut self) -> Result<()> {
         for path in &self.files {
@@ -334,8 +334,8 @@ impl<'c> Catalog<'c> {
         Ok(())
     }
 
-    /// [`PASS_ENTITIES`]: each document's entity, then its scenarios' entities, each `contains`ed by it. A document or
-    /// scenario a pass left out is drawn nowhere.
+    /// [`STAGE_ENTITIES`]: each document's entity, then its scenarios' entities, each `contains`ed by it. A document or
+    /// scenario a stage left out is drawn nowhere.
     pub fn draw(&mut self) -> Result<()> {
         for document in &self.documents {
             let id = document.key();
@@ -374,18 +374,20 @@ impl<'c> Catalog<'c> {
     }
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut catalog = Catalog::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut catalog)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut catalog)?;
     }
     Ok(catalog.extraction())
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }

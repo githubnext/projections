@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The .NET SDK's conformance driver (docs/contracts/extractors.md#conformance): reads one case on stdin, answers
+       on stdout. tools/scripts/sdk-conformance.mjs builds it once and runs it per case (.sdks/dotnet.yaml). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>GitHubNext.Projections.Extractor.Conformance</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../GitHubNext.Projections.Extractor/GitHubNext.Projections.Extractor.csproj" />
+    <ProjectReference Include="../GitHubNext.Projections.Extractor.Testing/GitHubNext.Projections.Extractor.Testing.csproj" />
+  </ItemGroup>
+</Project>

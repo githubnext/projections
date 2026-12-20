@@ -1,10 +1,10 @@
 // `projections compare --html`: one file that presents a comparison with its real renderer and full interaction,
 // opened from disk with every network request refused, as someone the file was sent to would open it.
-import {test, expect, type Request} from '@playwright/test'
+import {chromium, test, expect, type Page, type Request} from '@playwright/test'
 import {execFileSync, spawnSync} from 'node:child_process'
-import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {gunzipSync} from 'node:zlib'
+import {gunzipSync, gzipSync} from 'node:zlib'
 import {join, resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
@@ -14,6 +14,8 @@ let root: string
 let page: string
 let artifact: string
 let stderr: string
+/** The longest an exported page holds its load event (`loadHoldMs` in the Inspector's constants). */
+const loadHoldMs = 30_000
 
 test.beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'projections-html-export-'))
@@ -115,6 +117,47 @@ test('an exported comparison opens from disk with no network, and hovers, select
   expect(errors).toEqual([])
 })
 
+test('an exported page holds its load event until its view has drawn, so what captures it once loaded sees the projection', async ({
+  page: tab,
+}) => {
+  await tab.addInitScript(() => {
+    addEventListener('load', () => {
+      Reflect.set(globalThis, 'statusAtLoad', document.querySelector('.ph')?.getAttribute('data-renderer-status') ?? 'none')
+    })
+  })
+  await tab.goto(pathToFileURL(page).href)
+  expect(await tab.evaluate(() => String(Reflect.get(globalThis, 'statusAtLoad')))).toBe('ready')
+  // The frame that held it is gone: the renderer's frames are all there is.
+  await expect(tab.locator('iframe:not(.ph-frame)')).toHaveCount(0)
+})
+
+test("Chrome's one-shot headless capture of an exported page sees the drawn view, not its startup", ({browserName}) => {
+  test.skip(browserName !== 'chromium', "A capture by Chrome's own command line")
+  // As `chrome --headless --dump-dom` (or `--screenshot`) is run on a file: it captures once the page has loaded.
+  const profile = mkdtempSync(join(tmpdir(), 'projections-html-capture-'))
+  try {
+    const flags = ['--headless', '--no-sandbox', '--disable-gpu', `--user-data-dir=${profile}`, '--dump-dom']
+    const captured = spawnSync(chromium.executablePath(), [...flags, pathToFileURL(page).href], {
+      encoding: 'utf8',
+      timeout: 60_000,
+      maxBuffer: 64 * 1024 * 1024,
+    })
+    expect(captured.stdout).toMatch(/data-renderer-status="ready"/u)
+    expect(captured.stdout).not.toContain('data-projections-stage="failed"')
+  } finally {
+    rmSync(profile, {recursive: true, force: true, maxRetries: 10, retryDelay: 200})
+  }
+})
+
+test('an exported page that cannot read its data lets its load event go at once', async ({page: tab}) => {
+  const broken = join(root, 'broken.html')
+  writeFileSync(broken, readFileSync(page, 'utf8').replace('"format":"projections.html-export"', '"format":"projections.not-an-export"'))
+  const started = Date.now()
+  await tab.goto(pathToFileURL(broken).href)
+  await expect(tab.locator('#root')).toContainText('The exported page holds no projection it can read')
+  expect(Date.now() - started).toBeLessThan(loadHoldMs / 2)
+})
+
 test("selecting an item or a relationship in an exported page opens the view's detail card", async ({page: tab}) => {
   await tab.goto(pathToFileURL(page).href)
   const frame = tab.locator('iframe.ph-frame').first().contentFrame()
@@ -154,6 +197,20 @@ test("selecting an item or a relationship in an exported page opens the view's d
   await graph.click({position: {x: target.x, y: target.y}})
   await expect(card).toHaveAttribute('data-detail-card', target.id)
   await expect(card.getByRole('button', {name: /^From: /u})).toBeVisible()
+})
+
+/**
+ * The most a typical pull request artifact page may weigh: one comparison drawn by the graph renderer, the largest
+ * built-in one, with its two stills. GitHub shows nothing until it has the whole page, so a page that grows past this
+ * opens later for every reader; it was 2.9 MB when this was set, and 4.5 MB before its script and stills shrank.
+ */
+const typicalPageBytes = 3_300_000
+
+test('a typical pull request artifact page stays within its size budget', () => {
+  const html = readFileSync(artifact, 'utf8')
+  // The budget counts the stills: without them, the page would pass for the wrong reason.
+  expect(html.match(/data:image\/png;base64,/gu)).toHaveLength(2)
+  expect(statSync(artifact).size).toBeLessThanOrEqual(typicalPageBytes)
 })
 
 /** How long a pull request artifact page's loading indicators wait while it holds a still (INDICATOR_DELAY). */
@@ -277,28 +334,19 @@ test("a pull request artifact page presents the comparison from disk in GitHub's
   expect(errors).toEqual([])
 })
 
-test("the notice naming the saved files is a band of the exported page, and About this projection's on a pull request's", async ({
-  page: tab,
-}) => {
-  const saved = /Compared saved extractions: before is npm-workspace-v1\.json/u
-  const about = tab.getByRole('dialog', {name: 'About this projection'})
-  await tab.goto(pathToFileURL(page).href)
-  const band = tab.locator('[data-band="notices"]')
-  await expect(band).toContainText(saved, {timeout: 30_000})
-  // Dismissed, it moves to About this projection for as long as the page is open.
-  await band.getByRole('button', {name: /^Dismiss/u}).click()
-  await expect(band).toHaveCount(0)
-  await tab.getByRole('button', {name: 'About this projection'}).click()
-  await expect(about.getByRole('region', {name: 'Notices'})).toContainText(saved)
-  await tab.reload()
-  await expect(tab.locator('[data-band="notices"]')).toContainText(saved, {timeout: 30_000})
-
-  // A pull request names its base and head, so its artifact page says which files they were only there.
-  await tab.goto(pathToFileURL(artifact).href)
-  await expect(tab.locator('iframe.ph-frame').first()).toHaveAttribute('srcdoc', /.+/u, {timeout: 30_000})
-  await expect(tab.getByText(saved)).toHaveCount(0)
-  await tab.getByRole('button', {name: 'About this projection'}).click()
-  await expect(about.getByRole('region', {name: 'Notices'})).toContainText(saved)
+test('which saved files were compared is never a band, on the exported page or a pull request artifact', async ({page: tab}) => {
+  const saved = /npm-workspace-v[12]\.json/u
+  for (const file of [page, artifact]) {
+    await tab.goto(pathToFileURL(file).href)
+    // Once the renderer has drawn, every band the view has is up.
+    const drawn = tab.locator('iframe.ph-frame').first().contentFrame().locator('[data-entity-id^="package:"]')
+    await expect(drawn.first()).toBeVisible({timeout: 30_000})
+    // A notice that needs attention keeps its band (these old fixtures' attribution note), and it doesn't name the files.
+    const band = tab.locator('[data-band="notices"]')
+    await expect(band).toContainText('saved before Projections recorded what produced them')
+    await expect(band).not.toContainText(saved)
+    await expect(tab.getByText(saved)).toHaveCount(0)
+  }
 })
 
 test('a pull request artifact page whose scripts never run shows its still and its change list, after a moment', async ({browser}) => {
@@ -312,4 +360,145 @@ test('a pull request artifact page whose scripts never run shows its still and i
   await expect(fallback.locator('img')).toHaveAttribute('width', /^\d+$/u)
   await expect(fallback.locator('pre')).toContainText('change')
   await context.close()
+})
+
+/** `json` parsed, when it is an object. */
+function object(json: string): Record<string, unknown> {
+  const value: unknown = JSON.parse(json)
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new TypeError('Not a JSON object')
+  return Object.fromEntries(Object.entries(value))
+}
+
+/** The page's export data with its document changed by `edit`: the page as someone who altered its comparison would publish it. */
+function withDocument(html: string, edit: (document: Record<string, unknown>) => void): string {
+  const element = /(<script type="application\/json" id="projections-export">)([^<]+)(<\/script>)/u
+  const [, open = '', text = '', close = ''] = element.exec(html) ?? []
+  const data = object(text)
+  if (typeof data.document !== 'string') throw new TypeError('The page holds no document')
+  const document = object(gunzipSync(Buffer.from(data.document, 'base64')).toString('utf8'))
+  edit(document)
+  data.document = gzipSync(JSON.stringify(document)).toString('base64')
+  return html.replace(element, () => `${open}${JSON.stringify(data).replaceAll('<', '\\u003c')}${close}`)
+}
+
+/** What the page's About this projection says of the comparator, and where the comparison was made. */
+async function comparatorSentence(tab: Page): Promise<string> {
+  await expect(tab.locator('iframe.ph-frame').first().contentFrame().locator('[data-entity-id^="package:"]').first()).toBeVisible({
+    timeout: 30_000,
+  })
+  await tab.getByRole('button', {name: 'About this projection'}).click()
+  const line = tab.getByRole('dialog').getByText(/^Compared /u)
+  await expect(line).toBeVisible()
+  return (await line.textContent()) ?? ''
+}
+
+test('a pull request artifact says its comparison was made with the page, and the --html page that it was made in the browser', async ({
+  page: tab,
+}) => {
+  await tab.goto(pathToFileURL(artifact).href)
+  expect(await comparatorSentence(tab)).toMatch(
+    /^Compared when this page was made, with the default comparator \(sha256:[0-9a-f]+…\), and checked here against both extractions\.$/u,
+  )
+  await tab.goto(pathToFileURL(page).href)
+  expect(await comparatorSentence(tab)).toMatch(/^Compared in this browser with the default comparator \(sha256:[0-9a-f]+…\)\.$/u)
+})
+
+test('a pull request artifact holds no comparator and names none but the one its comparison records', () => {
+  const data = /<script type="application\/json" id="projections-export">([^<]+)<\/script>/u.exec(readFileSync(artifact, 'utf8'))?.[1]
+  const {engine} = object(data ?? '{}')
+  expect(Object.keys(typeof engine === 'object' && engine !== null ? engine : {})).toEqual(['script'])
+})
+
+test('a pull request artifact of a comparison its definition never made is refused', async ({page: tab}) => {
+  // The definition uses the default comparator; the comparison says a built-in comparator made it.
+  const altered = join(root, 'altered.artifact.html')
+  writeFileSync(
+    altered,
+    withDocument(readFileSync(artifact, 'utf8'), document => {
+      document.comparator = {id: 'api-compatibility', digest: `sha256:${'0'.repeat(64)}`}
+    }),
+  )
+  await tab.goto(pathToFileURL(altered).href)
+  await expect(tab.locator('.pi-error')).toContainText(
+    'The comparison names api-compatibility, but its definition uses the default comparator',
+    {timeout: 30_000},
+  )
+  await expect(tab.locator('iframe.ph-frame')).toHaveCount(0)
+})
+
+test.describe('a pull request artifact of a projection with a custom comparator', () => {
+  let custom: string
+
+  test.beforeAll(() => {
+    // The same projection, with a comparator file that its definition names; both sides are raw extractor output, which
+    // the working tree's definition normalizes, so they carry it.
+    const repository = join(root, 'custom')
+    mkdirSync(join(repository, '.github/projections/deps'), {recursive: true})
+    mkdirSync(join(repository, 'tools'), {recursive: true})
+    writeFileSync(
+      join(repository, 'tools/deps.comparator.yaml'),
+      'format: projections.comparator\nversion: 0\ndescription: Dependencies, compared as the default comparator compares them.\n',
+    )
+    writeFileSync(
+      join(repository, '.github/projections/deps/projection.json'),
+      JSON.stringify({
+        id: 'deps',
+        title: 'Dependencies',
+        extractor: {command: ['node', 'extract.mjs']},
+        renderer: 'dependencies',
+        comparator: 'tools/deps.comparator.yaml',
+      }),
+    )
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=Export', '-c', 'user.email=export@example.invalid', '-c', 'commit.gpgsign=false', ...args], {
+        cwd: repository,
+        stdio: 'pipe',
+      })
+    git('init', '-q', '--initial-branch=main')
+    git('commit', '-q', '--allow-empty', '-m', 'Start')
+    custom = join(root, 'custom.artifact.html')
+    const compared = spawnSync(
+      cli,
+      [
+        'compare',
+        '--before-extraction',
+        join(fixtures, 'npm-workspace-v1.json'),
+        '--after-extraction',
+        join(fixtures, 'npm-workspace-v2.json'),
+        '-p',
+        'deps',
+        '--json',
+        '--pr-artifact',
+        custom,
+      ],
+      {cwd: repository, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
+    )
+    if (compared.status !== 0) throw new Error(`projections compare --pr-artifact failed: ${compared.stderr}`)
+    expect(JSON.parse(compared.stdout)).toMatchObject({comparator: {id: 'tools/deps.comparator.yaml'}})
+  })
+
+  test('it presents the comparison its comparator file made, and says which comparator made it', async ({page: tab}) => {
+    await tab.goto(pathToFileURL(custom).href)
+    expect(await comparatorSentence(tab)).toMatch(
+      /^Compared when this page was made, with the custom comparator tools\/deps\.comparator\.yaml \(sha256:[0-9a-f]+…\), and checked here against both extractions\.$/u,
+    )
+    await expect(tab.locator('.ph-comparator')).toHaveAttribute('data-comparator', 'tools/deps.comparator.yaml')
+  })
+
+  test('it refuses a comparison that names another comparator than its definition does', async ({page: tab}) => {
+    const altered = join(root, 'custom-altered.artifact.html')
+    writeFileSync(
+      altered,
+      withDocument(readFileSync(custom, 'utf8'), document => {
+        // The default comparator's: what the page would have named had it substituted one.
+        document.comparator = {id: 'default', digest: `sha256:${'0'.repeat(64)}`}
+      }),
+    )
+    await tab.goto(pathToFileURL(altered).href)
+    await expect(tab.locator('.pi-error')).toContainText(
+      'The comparison names default, but its definition uses the comparator tools/deps.comparator.yaml',
+      {timeout: 30_000},
+    )
+    await expect(tab.locator('iframe.ph-frame')).toHaveCount(0)
+  })
 })

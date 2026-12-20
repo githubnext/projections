@@ -39,11 +39,25 @@ impl Loader<'_> {
             self.watched.push(directory.join(crate::dev_server::RECORD));
             crate::dev_server::find(&directory)
         });
-        if package && !RENDERER_FILES.iter().any(|name| directory.join(name).exists()) {
+        // A package's own renderer.json (a source, with `output` or `build`) says where its output is; a bundle's is
+        // its manifest.
+        let source = std::fs::read(directory.join(crate::renderer_source::SOURCE_FILE))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+            .filter(|value| value.get("output").is_some() || value.get("build").is_some());
+        let bundled =
+            directory.join("index.html").exists() || (source.is_none() && RENDERER_FILES.iter().any(|name| directory.join(name).exists()));
+        if package && !bundled {
             let manifest = directory.join("package.json");
             self.watched
                 .extend(RENDERER_FILES.iter().map(|name| directory.join(name)).chain([manifest.clone()]));
-            match package_bundle(&manifest) {
+            let output = source
+                .and_then(|value| crate::renderer_source::parse(&value).ok())
+                .and_then(|source| match source.output {
+                    crate::renderer_source::Output::Directory(output) => Some(output),
+                    crate::renderer_source::Output::Document(_) => None,
+                });
+            match output.map_or_else(|| package_bundle(&manifest), Ok) {
                 Ok(bundle) => directory = lexical(&directory.join(bundle)),
                 Err(failure) => error = Some(format!("{failure:#}")),
             }

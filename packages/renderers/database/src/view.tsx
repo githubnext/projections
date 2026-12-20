@@ -15,10 +15,12 @@ import {
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
 import {rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
+import {ownViewChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {accepts} from './accepts.js'
 import {createDatabaseTransition} from './transition.js'
 import {createDatabaseDiff} from './diff.js'
 import {useTextMeasure} from './measure.js'
+import {withoutStatus} from './text.js'
 import {admittedTagIds, DatabaseTags, tagLimit} from './tags.js'
 import {changesStart, focusStart, tablesStart} from './diff-start.js'
 import {Link, LinkHead, linkCrossings, RaisedLink, raisedLinks} from './links-view.js'
@@ -107,6 +109,8 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
   const diff = props.diff && props.comparing
   const links = props.controls.showRelationships !== false
   const text = useTextMeasure()
+  // A single extraction has no change status to show, so its rows reserve no room for one.
+  const chrome = useMemo(() => (props.comparing ? text.chrome : withoutStatus(text.chrome)), [props.comparing, text.chrome])
   const transition = useMemo(
     () =>
       diff
@@ -115,9 +119,9 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
             available,
             links,
             ...(text.measure ? {measure: text.measure} : {}),
-            chrome: text.chrome,
+            chrome,
           }),
-    [diff, model, schedule, available, links, text.measure, text.chrome],
+    [diff, model, schedule, available, links, text.measure, chrome],
   )
   const union = useMemo(
     () =>
@@ -195,6 +199,8 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
     <div
       className="database-view pk-stage"
       ref={view}
+      // The schema moves its own tables across a view change (`useFrameMorph`), not the page's glide.
+      {...ownViewChange}
       data-projections-scroll="database"
       data-layout={frame.mode}
       data-zoom={zoom}

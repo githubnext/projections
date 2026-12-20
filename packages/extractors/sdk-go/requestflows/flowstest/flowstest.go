@@ -1,4 +1,4 @@
-// Package flowstest checks a composition of requestflows' passes the way the built-in's own conformance test does, so a
+// Package flowstest checks a composition of requestflows' stages the way the built-in's own conformance test does, so a
 // team's extension test is a few lines: compose the convention, run it over a small synthetic module, and assert what
 // it draws.
 //
@@ -12,11 +12,13 @@ package flowstest
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
+	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor/pipeline"
 	"github.com/githubnext/projections/packages/extractors/sdk-go/goprogram"
 	"github.com/githubnext/projections/packages/extractors/sdk-go/requestflows"
 )
@@ -26,10 +28,11 @@ type Composition struct {
 	extractor.Extraction
 	BuiltIn extractor.Extraction
 	ids     map[string]bool
+	added   []string
 }
 
 // Compose runs the built-in (requestflows.Default) and compose over the Go module in dir (patterns from options,
-// default ./...), and fails t unless the composition:
+// default ./...) with the extension conformance harness (pipeline.Preserve), and fails t unless the composition:
 //   - keeps every item the built-in draws, unchanged, so it builds on the built-in rather than changing what it finds:
 //     each entity's label, evidence and data, and each relationship's ends and data. Only what new entry points
 //     legitimately change may differ: a function's kind (the role an entry point runs it in, handler for one) and the
@@ -39,95 +42,51 @@ type Composition struct {
 //
 // It returns the composition's extraction for the test's own assertions. visitors, for an extension that gathers facts
 // of its own (see requestflows.Main), each make a fresh visitor for every run, since a visitor keeps what it saw.
-func Compose(t testing.TB, dir string, options requestflows.Options, compose func(requestflows.Options) requestflows.Passes,
+func Compose(t testing.TB, dir string, options requestflows.Options, compose func(requestflows.Options) requestflows.Pipeline,
 	visitors ...func() goprogram.Visitor) *Composition {
 	t.Helper()
 	if options.Patterns == nil {
 		options.Patterns = []string{"./..."}
 	}
-	run := func(passes requestflows.Passes) extractor.Extraction {
-		t.Helper()
+	run := func(composed requestflows.Pipeline) (extractor.Extraction, error) {
 		var fresh []goprogram.Visitor
 		for _, visitor := range visitors {
 			fresh = append(fresh, visitor())
 		}
 		analysis, err := requestflows.Analyze(dir, options.Patterns, fresh...)
 		if err != nil {
-			t.Fatalf("analyzing %s: %v", dir, err)
+			return extractor.Extraction{}, fmt.Errorf("analyzing %s: %w", dir, err)
 		}
-		extraction, err := requestflows.Run(analysis, dir, options, passes)
-		if err != nil {
-			t.Fatalf("running the composition: %v", err)
-		}
-		normalized, err := extractor.Normalize(extraction)
-		if err != nil {
-			t.Fatalf("the composition's extraction isn't well formed: %v", err)
-		}
-		return normalized
+		return requestflows.Run(analysis, dir, options, composed)
 	}
-	c := &Composition{BuiltIn: run(requestflows.Default(options)), Extraction: run(compose(options)), ids: map[string]bool{}}
+	composition, err := pipeline.Preserve(
+		func() (extractor.Extraction, error) { return run(requestflows.Default(options)) },
+		func() (extractor.Extraction, error) { return run(compose(options)) },
+		rolesAndFolds,
+	)
+	if err != nil {
+		t.Errorf("%v: compose on top of requestflows.Default with items of your own, and keep every stage deterministic (sort what you range over a map)", err)
+		return &Composition{ids: map[string]bool{}}
+	}
+	c := &Composition{BuiltIn: composition.BuiltIn, Extraction: composition.Extraction, ids: map[string]bool{}, added: composition.Added}
 	for _, id := range ids(c.Extraction) {
 		c.ids[id] = true
-	}
-	for _, id := range ids(c.BuiltIn) {
-		if !c.ids[id] {
-			t.Errorf("the composition lost %s, which the built-in draws: compose on top of requestflows.Default rather than changing it", id)
-		}
-	}
-	for _, problem := range changed(c.BuiltIn, c.Extraction) {
-		t.Error(problem)
-	}
-	if again := run(compose(options)); !equal(t, again, c.Extraction) {
-		t.Error("the composition drew a different extraction when run again: keep every pass deterministic (sort what you range over a map)")
-	}
-	ends := map[string]bool{}
-	for _, entity := range c.Entities {
-		ends[entity.ID] = true
-	}
-	for _, relationship := range c.Relationships {
-		for _, end := range []string{relationship.From, relationship.To} {
-			if !ends[end] {
-				t.Errorf("%s relates %s, which the composition doesn't draw", relationship.ID, end)
-			}
-		}
 	}
 	return c
 }
 
-// changed says how the composition changed the items it shares with the built-in, beyond a function's role and folds.
-func changed(builtIn, composed extractor.Extraction) []string {
-	var problems []string
-	entities := map[string]extractor.Entity{}
-	for _, entity := range composed.Entities {
-		entities[entity.ID] = entity
+// rolesAndFolds is the built-in's documented exception to exact preservation: a function's kind and the functions
+// drawn inside it (data.folds) may differ, since new entry points legitimately change them.
+func rolesAndFolds(before, after any) bool {
+	was, ok := before.(extractor.Entity)
+	is, isEntity := after.(extractor.Entity)
+	if !ok || !isEntity || !strings.HasPrefix(was.ID, "func:") {
+		return false
 	}
-	for _, before := range builtIn.Entities {
-		after, ok := entities[before.ID]
-		if !ok {
-			continue
-		}
-		if after.Label != before.Label || !jsonEqual(after.Evidence, before.Evidence) || !jsonEqual(withoutFolds(after.Data), withoutFolds(before.Data)) {
-			problems = append(problems, "the composition changed the built-in's "+before.ID+": add items of your own rather than changing its")
-		}
-		function := strings.HasPrefix(before.ID, "func:")
-		if after.Kind != before.Kind && !function {
-			problems = append(problems, "the composition changed the kind of the built-in's "+before.ID)
-		}
-	}
-	relationships := map[string]extractor.Relationship{}
-	for _, relationship := range composed.Relationships {
-		relationships[relationship.ID] = relationship
-	}
-	for _, before := range builtIn.Relationships {
-		after, ok := relationships[before.ID]
-		if !ok {
-			continue
-		}
-		if after.Kind != before.Kind || after.From != before.From || after.To != before.To || !jsonEqual(after.Data, before.Data) {
-			problems = append(problems, "the composition changed the built-in's "+before.ID+": add relationships of your own rather than changing its")
-		}
-	}
-	return problems
+	// Everything else of the entity, its identity, confidence and previous IDs among them, as it was.
+	was.Kind, is.Kind = "", ""
+	was.Data, is.Data = withoutFolds(was.Data), withoutFolds(is.Data)
+	return jsonEqual(is, was)
 }
 
 // withoutFolds is data without the functions drawn inside the function (data.folds), which new entry points change.
@@ -152,20 +111,7 @@ func jsonEqual(a, b any) bool {
 func (c *Composition) Has(id string) bool { return c.ids[id] }
 
 // Added are the IDs of the items the composition draws that the built-in doesn't, sorted.
-func (c *Composition) Added() []string {
-	builtIn := map[string]bool{}
-	for _, id := range ids(c.BuiltIn) {
-		builtIn[id] = true
-	}
-	var out []string
-	for _, id := range ids(c.Extraction) {
-		if !builtIn[id] {
-			out = append(out, id)
-		}
-	}
-	slices.Sort(out)
-	return out
-}
+func (c *Composition) Added() []string { return c.added }
 
 // Entity is the entity the composition draws with id.
 func (c *Composition) Entity(id string) (extractor.Entity, bool) {
@@ -194,18 +140,4 @@ func ids(e extractor.Extraction) []string {
 		out = append(out, relationship.ID)
 	}
 	return out
-}
-
-// equal reports whether two extractions encode identically.
-func equal(t testing.TB, a, b extractor.Extraction) bool {
-	t.Helper()
-	left, err := json.Marshal(a)
-	if err != nil {
-		t.Fatal(err)
-	}
-	right, err := json.Marshal(b)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(left) == string(right)
 }

@@ -1,4 +1,4 @@
-// Reading Go source for the decomposable built-ins check, from text, without a toolchain: imports, declarations,
+// Reading Go source for the built-ins check, from text, without a toolchain: imports, declarations,
 // references and modules.
 import {parent} from './paths.mjs'
 
@@ -130,4 +130,11 @@ export function goModule(repo, directory) {
     if (manifest !== undefined) return {directory: at, path: /^module\s+(\S+)/mu.exec(manifest)?.[1]}
     if (!at) return undefined
   }
+}
+
+/** The Go import path of a library package directory, or undefined outside a module. */
+export function goImportPath(repo, directory) {
+  const module = goModule(repo, directory)
+  if (!module?.path) return undefined
+  return directory === module.directory ? module.path : `${module.path}/${directory.slice(module.directory.length + 1)}`
 }

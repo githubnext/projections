@@ -41,6 +41,15 @@
       "comparator": "../../comparators/api-compatibility/api-compatibility.comparator.yaml"
     },
     {
+      "id": "mcp-notes-compatibility",
+      "title": "Notes MCP server 1.1",
+      "group": "Compatibility",
+      "description": "An MCP server's surface, listed by starting it: a tool is added and one removed, one tool's input becomes required and another gains an optional one, and a prompt and a resource are reworded. Each table shows its rows' changes inline, with each definition's estimated tokens, and the MCP rules classify every change for a client that calls the server.",
+      "before": "fixtures/mcp-before.json",
+      "after": "fixtures/mcp-after.json",
+      "comparator": "../../comparators/api-compatibility/api-compatibility.comparator.yaml"
+    },
+    {
       "id": "python-ledgerkit-release",
       "title": "Ledger kit 2.0 (Python)",
       "description": "The python-public-api extraction of a src-layout package, parsed without importing it: Ledger's constructor gains a keyword-only strict flag and makes name positional-only, post gains an overload, label gains a setter and an async sync method arrives; open_ledger gains a Literal mode, *readers and **options, merge is removed, the Entry dataclass trades note for keyword-only tags and memo after KW_ONLY, Kind gains a member, MAX_ENTRIES doubles, and the formats package re-exports a new JSON writer and its TypedDict options.",
@@ -201,6 +210,13 @@
       "description": "The laravel-routes extraction of a Laravel 11 helpdesk, read from bootstrap/app.php's withRouting and its route files: tickets gain destroy behind a can:delete,ticket middleware and a close route, admin routes also require password.confirm, a v2 API arrives behind an ability middleware with only index and show, login gains a throttle, webhooks gain an SES route from a loop over providers, the web middleware group gains a member and the ability alias arrives. A group's members are recorded once, on it, so adding one modifies the group, not its routes.",
       "before": "fixtures/laravel-before.json",
       "after": "fixtures/laravel-after.json"
+    },
+    {
+      "id": "nestjs-orders",
+      "title": "Orders routes (NestJS)",
+      "description": "The nestjs-routes extraction of a NestJS orders service's controllers, read from their decorators under the global prefix, URI versioning and a RouterModule path: the orders controller gains GET and DELETE /api/orders/:id (the delete returns 204 and requires the admin role), cancel moves from PATCH to POST, admin reports gain a CSV export with its Content-Type header, and an events controller arrives with a server-sent events stream. Guards and interceptors on a controller are recorded on each of its routes.",
+      "before": "fixtures/nestjs-before.json",
+      "after": "fixtures/nestjs-after.json"
     },
     {
       "id": "long-type-one-property",

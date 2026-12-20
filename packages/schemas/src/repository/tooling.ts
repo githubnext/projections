@@ -63,11 +63,11 @@ const OneOrMore = <T extends ReturnType<typeof Type.String>>(item: T) =>
   Type.Union([item, Type.Array(item, {minItems: 1, uniqueItems: true})])
 
 /**
- * `.built-ins/`: each decomposed built-in's parts, and the built-ins not decomposed yet, a list that only shrinks
- * (tools/scripts/check-built-ins.mjs, docs/design/decomposable-built-ins.md).
+ * `.built-ins/`: each built-in's public parts, and the built-ins without public parts yet, a list that only shrinks
+ * (tools/scripts/check-built-ins.mjs, docs/design/built-ins-from-public-parts.md).
  */
 export const BuiltInsSchema = Closed({
-  decomposed: Dictionary(
+  parts: Dictionary(
     Closed({
       library: OneOrMore(LibraryPath),
       entry: OneOrMore(RepositoryPath),
@@ -82,6 +82,35 @@ export const BuiltInsSchema = Closed({
     {propertyNames: {pattern: '^(extractors|renderers)/[a-z0-9]+(-[a-z0-9]+)*$'}},
   ),
   pending: Type.Array(BuiltIn, {uniqueItems: true}),
+})
+
+const Argv = Type.Array(Type.String({minLength: 1}), {minItems: 1})
+/** A command: its argv, run from `cwd` (repository-relative, the root by default), with `env` added. */
+const SdkCommand = Closed({
+  argv: Argv,
+  cwd: Type.Optional(RepositoryPath),
+  env: Type.Optional(Dictionary(Type.String())),
+})
+
+/**
+ * `.sdks/<language>.yaml`: an extractor SDK, as `.built-ins/` declares each built-in. Its root, packages, published
+ * name and manifest; its conformance driver (built once, then run once per case, `{out}` naming a directory the runner
+ * makes for its build, `{cargo-target}` Cargo's target directory and `{python}` the Python 3 launcher the runner finds);
+ * the conformance tiers it implements (docs/contracts/extractors.md#conformance); and the built-ins check's
+ * adapter for its language (`gate`), when a built-in's library may be in it. The
+ * conformance runner (tools/scripts/sdk-conformance.mjs) and extractor-sdks.test.mjs read it.
+ */
+export const SdkSchema = Closed({
+  language: Type.Enum(['typescript', 'python', 'rust', 'go', 'dotnet']),
+  title: Text,
+  root: RepositoryPath,
+  packages: Type.Array(RepositoryPath, {minItems: 1, description: "The directories of the SDK's public sources."}),
+  published: Type.Optional(Text),
+  manifest: Type.Optional(RepositoryPath),
+  driver: Closed({build: Type.Optional(SdkCommand), run: SdkCommand}),
+  tiers: Type.Array(Type.String({pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'}), {minItems: 1, uniqueItems: true}),
+  /** The built-ins check's adapter for the language, when a built-in's library may be in this SDK. */
+  gate: Type.Optional(Type.String({pattern: '^tools/scripts/check-built-ins/languages/[a-z]+\\.mjs$'})),
 })
 
 /** `packages/cli/clippy.toml`: the methods Clippy refuses in the CLI crate (`disallowed_methods`). */

@@ -11,11 +11,11 @@ pub const SCHEMA: &str = "graph/v0";
 pub const SOURCE: &str = "NuGet project.assets.json";
 
 /// Imports the assets files `inputs.assetsPaths` names, or restores each project of the revision.
-pub const PASS_ASSETS: &str = "assets";
+pub const STAGE_ASSETS: &str = "nuget-dependencies/assets";
 /// Draws each project, its target frameworks, the packages and project references each resolves, and their links.
-pub const PASS_GRAPH: &str = "graph";
+pub const STAGE_GRAPH: &str = "nuget-dependencies/graph";
 /// Says how the assets were read, and which projects a restore skipped and why.
-pub const PASS_LIMITATIONS: &str = "limitations";
+pub const STAGE_LIMITATIONS: &str = "nuget-dependencies/limitations";
 
 /// The ID prefix of a project, `nuget-project:<path>`; of a target framework, `nuget-target:<path>:<target>`; and of a
 /// resolved package or project reference, `nuget-library:<path>:<target>:<lowercase name>`. Each part is

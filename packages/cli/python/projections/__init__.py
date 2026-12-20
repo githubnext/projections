@@ -26,12 +26,13 @@ import json
 import os
 import sys
 
+from ._canonical import canonical_json
 from ._contract import DEFAULT_SCHEMA, MAX_WARNINGS, PROTOCOL_VERSION
 from ._extraction import extraction
 from ._files import _listed, _listed_before, _walk
 from ._messages import _quoted, _say
-from ._report import _warnings, fail, warn
-from ._subject import _anchor, _anchor_name, _glob
+from ._report import _extracted, _report_failures, _stdout_lock, _warnings, fail, set_summaries, warn
+from ._subject import _anchor, _anchor_name, _glob, _require_in_scope
 from ._tokens import TOKEN_ESTIMATORS, estimate_tokens
 
 __all__ = [
@@ -40,12 +41,14 @@ __all__ = [
     "PROTOCOL_VERSION",
     "TOKEN_ESTIMATORS",
     "Request",
+    "canonical_json",
     "estimate_tokens",
     "extraction",
     "fail",
     "read_request",
     "request",
     "result",
+    "set_summaries",
     "warn",
 ]
 
@@ -116,11 +119,7 @@ class Request(dict):
         absence leaves the subject in place this way.
         """
         name = _anchor_name(path)
-        # As the Rust SDK does, an anchor outside a declared scope is an error, not absence: the revision's files there aren't listed.
-        scope = self.repository.get("scope")
-        repository_path = f"{self.project}/{name}" if self.project else name
-        if name and scope is not None and not any(repository_path == entry or repository_path.startswith(entry + "/") for entry in scope):
-            raise ValueError(_say("anchor_outside_scope", anchor=_quoted(repository_path), scope=", ".join(scope)))
+        _require_in_scope(name, self.project, self.repository)
         files = self._listing()
         exists = not name or any(file == name or file.startswith(name + "/") for file in files)
         _anchor(name, exists)
@@ -128,8 +127,11 @@ class Request(dict):
 
     def subject_matches(self, pattern):
         """`subject_exists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
-        character) matches one of the project's `files()`. One that matches none is recorded as a missing input."""
+        character) matches one of the project's `files()`. One that matches none is recorded as a missing input. Like a
+        path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched
+        within the scope."""
         name = _anchor_name(pattern, glob=True)
+        _require_in_scope(name, self.project, self.repository, glob=True)
         expression = _glob(name)
         matches = any(expression.match(file) for file in self._listing())
         _anchor(name, matches)
@@ -194,7 +196,11 @@ def _within(directory, project):
 
 def read_request(stream=None):
     """Reads the extractor request from `stream` (default: stdin) and returns it as a `Request`."""
-    stream = sys.stdin if stream is None else stream
+    if stream is None:
+        stream = sys.stdin
+    if stream is sys.stdin:
+        # An extractor reads its request from stdin; from there on, an exception it doesn't catch is its failure report.
+        _report_failures()
     if stream.isatty():
         raise RuntimeError(_say("no_request"))
     data = stream.buffer.read() if hasattr(stream, "buffer") else stream.read()
@@ -239,15 +245,23 @@ def result(entities=(), relationships=(), *, schema=None, **fields):
     document = extraction(entities, relationships, schema=schema, **fields)
     # The warnings travel beside the extraction; Projections takes them off before reading it.
     text = _json(dict(document, warnings=_warnings) if _warnings else document)
-    sys.stdout.flush()
-    buffer = getattr(sys.stdout, "buffer", None)
-    if buffer is not None:
-        buffer.write(text.encode("utf-8"))
-        buffer.flush()
-    else:
-        sys.stdout.write(text)
+    with _stdout_lock:
+        if _extracted:
+            # A failure report holds stdout: the extractor is ending with it, and stdout takes one document.
+            return document
+        # Encoded, so a failure to encode leaves stdout to the failure report; then claimed before it's written, so an
+        # interrupt part-way through doesn't let one follow it.
+        encoded = text.encode("utf-8")
+        _written = True
+        _extracted.append(True)
         sys.stdout.flush()
-    _written = True
+        buffer = getattr(sys.stdout, "buffer", None)
+        if buffer is not None:
+            buffer.write(encoded)
+            buffer.flush()
+        else:
+            sys.stdout.write(text)
+            sys.stdout.flush()
     return document
 
 

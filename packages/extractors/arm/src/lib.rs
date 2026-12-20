@@ -7,19 +7,19 @@
 //! parent), [`Secrets`] says which properties hold secrets by their names, [`resource_ids`] finds the resource IDs in a
 //! payload, and [`Expressions`] evaluates the literal template expressions Bicep emits in names and `dependsOn`.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_WHAT_IF`] reads the
-//! what-if result and the compiled template (`inputs.whatIfJsonPath`, or `az` with trust), [`PASS_RESOURCES`] lists the
-//! resources, [`PASS_CONTAINMENT`] puts each inside its container, [`PASS_REFERENCES`] joins them by the resource IDs
-//! in their payloads and [`PASS_DEPENDENCIES`] adds the template's `dependsOn`. A team's conventions are passes of its
-//! own: one before [`PASS_RESOURCES`] can teach [`Database::secrets`] the names it gives secrets; one after
-//! [`PASS_REFERENCES`] can add the references its naming or tags imply. [`main`] runs a composition as an extractor.
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_WHAT_IF`] reads the
+//! what-if result and the compiled template (`inputs.whatIfJsonPath`, or `az` with trust), [`STAGE_RESOURCES`] lists the
+//! resources, [`STAGE_CONTAINMENT`] puts each inside its container, [`STAGE_REFERENCES`] joins them by the resource IDs
+//! in their payloads and [`STAGE_DEPENDENCIES`] adds the template's `dependsOn`. A team's conventions are stages of its
+//! own: one before [`STAGE_RESOURCES`] can teach [`Database::secrets`] the names it gives secrets; one after
+//! [`STAGE_REFERENCES`] can add the references its naming or tags imply. [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_arm::{PASS_REFERENCES, Pass, defaults, lookup};
+//! use projections_extractor_arm::{STAGE_REFERENCES, Stage, defaults, lookup};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // A resource's `keyVault` tag names the vault it reads its secrets from.
-//!     let vaults = Pass::new("vaults", |database| {
+//!     let vaults = Stage::new("vaults", |database| {
 //!         for (key, resource) in &database.resources {
 //!             let Some(name) = resource.payload["tags"]["keyVault"].as_str() else { continue };
 //!             if let Some(vault) = lookup(&database.resources, "Microsoft.KeyVault/vaults", name) {
@@ -29,7 +29,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_arm::main(defaults().after(PASS_REFERENCES, [vaults]))
+//!     projections_extractor_arm::main(defaults().after(STAGE_REFERENCES, [vaults]))
 //! }
 //! ```
 
@@ -37,8 +37,8 @@ mod constants;
 mod expressions;
 mod graph;
 mod native;
-mod passes;
 mod payload;
+mod pipeline;
 mod resource_id;
 
 pub use constants::MAX_EXPRESSION_DEPTH;
@@ -48,10 +48,12 @@ pub use graph::{
     reference_edges, references, resolve, resource_entity, resource_group_entity, succeeded, template_dependencies,
 };
 pub use native::native;
-pub use passes::{PASS_CONTAINMENT, PASS_DEPENDENCIES, PASS_REFERENCES, PASS_RESOURCES, PASS_WHAT_IF, Pass, Passes, defaults};
 pub use payload::{
     BACK_REFERENCES, BOOKKEEPING, IDENTIFIER_SUFFIXES, KNOWN_AFTER_DEPLOYMENT, SECRET_WORDS, SENSITIVE, Secrets, remove_path, resource_ids,
     template_expression,
+};
+pub use pipeline::{
+    Databases, Pipeline, STAGE_CONTAINMENT, STAGE_DEPENDENCIES, STAGE_REFERENCES, STAGE_RESOURCES, STAGE_WHAT_IF, Stage, defaults,
 };
 pub use resource_id::{ResourceId, ancestors, is_ancestor, parse_id};
 
@@ -78,40 +80,40 @@ pub const LIMITATIONS: [&str; 4] = [
 /// What a revision without the declared what-if result or template describes: no changes.
 static ABSENT: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| json!({"status": "Succeeded", "changes": []}));
 
-/// What passes share: the revision they read, its what-if result and compiled template, the rules for reading
+/// What stages share: the revision they read, its what-if result and compiled template, the rules for reading
 /// payloads, and the resources, entities, relationships, references and metadata they draw.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The what-if result, by [`PASS_WHAT_IF`]: the CLI's or the REST response, or one without changes when the
+    /// The what-if result, by [`STAGE_WHAT_IF`]: the CLI's or the REST response, or one without changes when the
     /// revision has neither the result nor the template.
     pub document: Value,
-    /// The compiled template whose `dependsOn` adds dependencies, by [`PASS_WHAT_IF`], if there is one.
+    /// The compiled template whose `dependsOn` adds dependencies, by [`STAGE_WHAT_IF`], if there is one.
     pub template: Option<Value>,
-    /// Which properties hold secrets, whose values [`PASS_RESOURCES`] replaces: the built-in's rule, unless a pass
+    /// Which properties hold secrets, whose values [`STAGE_RESOURCES`] replaces: the built-in's rule, unless a stage
     /// changes it.
     pub secrets: Secrets,
     /// The read-only properties pointing back at what uses a resource, which are neither its values nor references:
-    /// [`BACK_REFERENCES`], unless a pass changes them. Each is a property path as [`resource_ids`] writes it
+    /// [`BACK_REFERENCES`], unless a stage changes them. Each is a property path as [`resource_ids`] writes it
     /// (`settings.owner` for `properties.settings.owner.id`).
     pub back_references: Vec<String>,
-    /// The resources the deployment leaves, by key, and the raw IDs of those it deletes, by [`PASS_RESOURCES`].
+    /// The resources the deployment leaves, by key, and the raw IDs of those it deletes, by [`STAGE_RESOURCES`].
     pub resources: Resources,
     pub destroyed: Vec<String>,
-    /// The extraction's entities by ID, by [`PASS_CONTAINMENT`]: each resource's, and each resource group's that
+    /// The extraction's entities by ID, by [`STAGE_CONTAINMENT`]: each resource's, and each resource group's that
     /// contains them.
     pub entities: BTreeMap<String, Value>,
-    /// The extraction's relationships besides the references: the `contains` edges, by [`PASS_CONTAINMENT`], and any a
-    /// pass adds. A relationship's ID is kept once, the first time it is drawn.
+    /// The extraction's relationships besides the references: the `contains` edges, by [`STAGE_CONTAINMENT`], and any a
+    /// stage adds. A relationship's ID is kept once, the first time it is drawn.
     pub relationships: Vec<Value>,
-    /// The references between resources, by [`PASS_REFERENCES`] and [`PASS_DEPENDENCIES`], drawn after every pass as
+    /// The references between resources, by [`STAGE_REFERENCES`] and [`STAGE_DEPENDENCIES`], drawn after every stage as
     /// [`reference_edges`] (after [`Database::relationships`]).
     pub references: References,
-    /// How many resource IDs in payloads name resources outside the deployment, by [`PASS_REFERENCES`].
+    /// How many resource IDs in payloads name resources outside the deployment, by [`STAGE_REFERENCES`].
     pub external_references: usize,
-    /// How many of the template's `dependsOn` match no listed resource, by [`PASS_DEPENDENCIES`] with a template.
+    /// How many of the template's `dependsOn` match no listed resource, by [`STAGE_DEPENDENCIES`] with a template.
     pub unmatched_dependencies: Option<usize>,
-    /// The extraction's `metadata.limitations`: [`LIMITATIONS`], and any a pass adds.
+    /// The extraction's `metadata.limitations`: [`LIMITATIONS`], and any a stage adds.
     pub limitations: Vec<String>,
     /// More metadata of the extraction, beside its source, references, limitations, unmatched dependencies and what is
     /// destroyed.
@@ -119,7 +121,7 @@ pub struct Database<'c> {
 }
 
 impl<'c> Database<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Database {
             cx,
@@ -139,7 +141,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The what-if pass: the result `inputs.whatIfJsonPath` names, with the template `inputs.templateJsonPath` names,
+    /// The what-if stage: the result `inputs.whatIfJsonPath` names, with the template `inputs.templateJsonPath` names,
     /// else the ones `az` writes (with trust) for `inputs.templateFile`.
     pub fn read_what_if(&mut self) -> Result<()> {
         let (cx, root, definition) = (self.cx, self.cx.root(), self.cx.definition());
@@ -170,7 +172,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The resources pass: each resource the changes leave, with its change and safe values, and those they delete.
+    /// The resources stage: each resource the changes leave, with its change and safe values, and those they delete.
     /// A result that isn't an object, failed, or lists a change what-if doesn't document fails.
     pub fn list_resources(&mut self) -> Result<()> {
         object(&self.document, "what-if result")?;
@@ -179,7 +181,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The containment pass: each resource's entity, inside its nearest listed ancestor or else its resource group.
+    /// The containment stage: each resource's entity, inside its nearest listed ancestor or else its resource group.
     pub fn contain(&mut self) -> Result<()> {
         let (entities, edges) = contain(&self.resources);
         self.entities.extend(entities);
@@ -187,7 +189,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The references pass: the resource IDs in each resource's payload, attached to the nearest listed resource.
+    /// The references stage: the resource IDs in each resource's payload, attached to the nearest listed resource.
     pub fn find_references(&mut self) -> Result<()> {
         let (found, external) = references(&self.resources, &self.back_references);
         for (pair, reference) in found {
@@ -199,7 +201,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The dependencies pass: with a compiled template, the dependencies its `dependsOn` declares between listed
+    /// The dependencies stage: with a compiled template, the dependencies its `dependsOn` declares between listed
     /// resources.
     pub fn add_dependencies(&mut self) -> Result<()> {
         if let Some(template) = &self.template {
@@ -245,20 +247,22 @@ impl<'c> Database<'c> {
     }
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut database = Database::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut database)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut database)?;
     }
     database.extraction()
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }
 
 #[cfg(test)]

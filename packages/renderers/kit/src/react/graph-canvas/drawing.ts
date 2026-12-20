@@ -27,6 +27,8 @@ export type LaidOutGraphProps = GraphCanvasProps & {
   sections?: ReadonlyMap<string, MeasuredSection> | undefined
   /** How much each card grows for its subtitle (see `GraphCanvasProps.subtitle`). */
   subtitleGrowth: ReadonlyMap<string, number> | undefined
+  /** The lines each card's fitting status takes outside the diff, where more than one (see `statusLineCounts`). */
+  statusLines?: ReadonlyMap<string, number> | undefined
   /**
    * Whether `transition` is the layout of earlier props, drawn while the current ones are laid out: a new scope, say,
    * whose items the layout may not place yet. The view keeps the focus it opened on until its own layout arrives.
@@ -51,7 +53,7 @@ export interface Drawing {
   statusOf: (node: TransitionNode) => StatusPart[] | undefined
   /** A card's or boundary's accessible name. */
   label: (node: TransitionNode, entity: Entity) => string
-  /** A change's mark in the diff: its status and emphasis. */
+  /** A change's mark: its emphasis in every mode, and its status in the diff. */
   mark: (change: ChangeClassification | TransitionNode, emphasis: number) => object
   /** Selects `id` on Enter or Space. */
   select: (id: string) => (event: {key: string; preventDefault: () => void}) => void
@@ -105,8 +107,12 @@ export function drawing(props: LaidOutGraphProps, diff: boolean, inset: number, 
       onSelect(id)
     }
   }
-  const mark = (change: ChangeClassification | TransitionNode, emphasis: number) =>
-    diff ? {...changeMark(change), style: {'--emphasis': emphasis} as CSSProperties} : {}
+  // Its emphasis in every mode, so what fades with a card (its chips) fades in a transition as in the diff; its change
+  // mark in the diff alone.
+  const mark = (change: ChangeClassification | TransitionNode, emphasis: number) => ({
+    ...(diff ? changeMark(change) : {}),
+    style: {'--emphasis': emphasis} as CSSProperties,
+  })
   return {props, diff, inset, stroke, kindOf, statusOf, label, mark, select, receded, selectable}
 }
 

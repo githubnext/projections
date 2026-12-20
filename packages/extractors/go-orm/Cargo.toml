@@ -4,10 +4,12 @@ publish = false
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-rust-version.workspace = true
+# The rules interpreter its conventions' hooks run on requires Rust 1.86.
+rust-version = "1.86"
 
 [dependencies]
 anyhow = "1"
+projections-extractor-conventions = { path = "../conventions" }
 projections-extractor-sdk = { path = "../sdk" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 

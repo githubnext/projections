@@ -1,0 +1,1682 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:authors",
+        "type": "date"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aauthors/born_on",
+      "kind": "column",
+      "label": "born_on"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:authors",
+        "type": "serial"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aauthors/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:authors",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aauthors/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:book_authors",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Abook_authors/author_id",
+      "kind": "column",
+      "label": "author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:book_authors",
+        "type": "uuid"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Abook_authors/book_id",
+      "kind": "column",
+      "label": "book_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:books",
+        "type": "book_format"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Abooks/format",
+      "kind": "column",
+      "label": "format"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:books",
+        "type": "uuid"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Abooks/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:books",
+        "type": "double precision"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Abooks/list_price",
+      "kind": "column",
+      "label": "list_price"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:books",
+        "type": "timestamp with time zone"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Abooks/published_at",
+      "kind": "column",
+      "label": "published_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:books",
+        "type": "character varying(200)"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Abooks/title",
+      "kind": "column",
+      "label": "title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:circulation.checkouts",
+        "type": "uuid"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Acirculation.checkouts/book_id",
+      "kind": "column",
+      "label": "book_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:circulation.checkouts",
+        "type": "timestamp with time zone"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Acirculation.checkouts/due_at",
+      "kind": "column",
+      "label": "due_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:circulation.checkouts",
+        "type": "serial"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Acirculation.checkouts/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:circulation.checkouts",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Acirculation.checkouts/patron_id",
+      "kind": "column",
+      "label": "patron_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": "'out'",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:circulation.checkouts",
+        "type": "circulation.checkout_state"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Acirculation.checkouts/state",
+      "kind": "column",
+      "label": "state"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:patrons",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 30
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Apatrons/email",
+      "kind": "column",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:patrons",
+        "type": "serial"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Apatrons/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:patrons",
+        "type": "timestamp without time zone"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "column:table%3Apatrons/joined_at",
+      "kind": "column",
+      "label": "joined_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:authors",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Aauthors/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "author_id"
+        ],
+        "databaseName": null,
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:book_authors",
+        "target": "table:authors",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Abook_authors/foreign-key/%5B%22author_id%22%5D%2Ftable%3Aauthors",
+      "kind": "constraint",
+      "label": "foreign-key (author_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "book_id"
+        ],
+        "databaseName": null,
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:book_authors",
+        "target": "table:books",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Abook_authors/foreign-key/%5B%22book_id%22%5D%2Ftable%3Abooks",
+      "kind": "constraint",
+      "label": "foreign-key (book_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "book_id",
+          "author_id"
+        ],
+        "databaseName": null,
+        "table": "table:book_authors",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Abook_authors/primary-key/%5B%22book_id%22%2C%22author_id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (book_id, author_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:books",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Abooks/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "book_id"
+        ],
+        "databaseName": null,
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:circulation.checkouts",
+        "target": "table:books",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Acirculation.checkouts/foreign-key/%5B%22book_id%22%5D%2Ftable%3Abooks",
+      "kind": "constraint",
+      "label": "foreign-key (book_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "patron_id"
+        ],
+        "databaseName": null,
+        "onDelete": "set null",
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:circulation.checkouts",
+        "target": "table:patrons",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Acirculation.checkouts/foreign-key/%5B%22patron_id%22%5D%2Ftable%3Apatrons",
+      "kind": "constraint",
+      "label": "foreign-key (patron_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:circulation.checkouts",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Acirculation.checkouts/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:patrons",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Apatrons/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "email"
+        ],
+        "databaseName": null,
+        "table": "table:patrons",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 30
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Apatrons/unique/%5B%22email%22%5D",
+      "kind": "constraint",
+      "label": "unique (email)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "values": [
+          "print",
+          "ebook",
+          "audio"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "enum:book_format",
+      "kind": "enum",
+      "label": "book_format"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "values": [
+          "out",
+          "returned",
+          "lost"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "enum:circulation.checkout_state",
+      "kind": "enum",
+      "label": "circulation.checkout_state"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "table:authors",
+      "kind": "table",
+      "label": "authors"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "table:book_authors",
+      "kind": "table",
+      "label": "book_authors"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "table:books",
+      "kind": "table",
+      "label": "books"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "table:circulation.checkouts",
+      "kind": "table",
+      "label": "circulation.checkouts"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "id": "table:patrons",
+      "kind": "table",
+      "label": "patrons"
+    }
+  ],
+  "metadata": {
+    "authority": "SQL DDL, read by Projections with sqlparser",
+    "dialect": {
+      "detected": true,
+      "name": "postgresql",
+      "signals": [
+        "SERIAL",
+        "AS ENUM",
+        "DOUBLE PRECISION"
+      ]
+    },
+    "extensions": [],
+    "ignored": [],
+    "layout": null,
+    "limitations": [
+      "The schema the SQL files declare, applied in order without a database: not a live database's, and nothing is executed.",
+      "Functions, procedures, packages, triggers, policies, grants and statements that change rows are listed in metadata.skipped, not interpreted; so are statements the dialect's parser doesn't read. Sequences are listed in metadata.sequences.",
+      "Column types and defaults are shown as the SQL writes them, types lower-cased; a type a domain or another statement defines isn't resolved.",
+      "A migration tool's own bookkeeping tables (flyway_schema_history, schema_migrations, goose_db_version and the like) are left out."
+    ],
+    "migrations": [],
+    "notes": [],
+    "sequences": [],
+    "skipped": [],
+    "skippedCount": 0,
+    "sources": [
+      "db/schema.sql"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Aauthors/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aauthors%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aauthors%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aauthors/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Abook_authors/foreign-key/%5B%22author_id%22%5D%2Ftable%3Aauthors",
+      "id": "constrains:constraint%3Atable%253Abook_authors%2Fforeign-key%2F%255B%2522author_id%2522%255D%252Ftable%253Aauthors/column%3Atable%253Abook_authors%2Fauthor_id/",
+      "kind": "constrains",
+      "to": "column:table%3Abook_authors/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Abook_authors/foreign-key/%5B%22book_id%22%5D%2Ftable%3Abooks",
+      "id": "constrains:constraint%3Atable%253Abook_authors%2Fforeign-key%2F%255B%2522book_id%2522%255D%252Ftable%253Abooks/column%3Atable%253Abook_authors%2Fbook_id/",
+      "kind": "constrains",
+      "to": "column:table%3Abook_authors/book_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Abook_authors/primary-key/%5B%22book_id%22%2C%22author_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Abook_authors%2Fprimary-key%2F%255B%2522book_id%2522%252C%2522author_id%2522%255D/column%3Atable%253Abook_authors%2Fauthor_id/",
+      "kind": "constrains",
+      "to": "column:table%3Abook_authors/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Abook_authors/primary-key/%5B%22book_id%22%2C%22author_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Abook_authors%2Fprimary-key%2F%255B%2522book_id%2522%252C%2522author_id%2522%255D/column%3Atable%253Abook_authors%2Fbook_id/",
+      "kind": "constrains",
+      "to": "column:table%3Abook_authors/book_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Abooks/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Abooks%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Abooks%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Abooks/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Acirculation.checkouts/foreign-key/%5B%22book_id%22%5D%2Ftable%3Abooks",
+      "id": "constrains:constraint%3Atable%253Acirculation.checkouts%2Fforeign-key%2F%255B%2522book_id%2522%255D%252Ftable%253Abooks/column%3Atable%253Acirculation.checkouts%2Fbook_id/",
+      "kind": "constrains",
+      "to": "column:table%3Acirculation.checkouts/book_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Acirculation.checkouts/foreign-key/%5B%22patron_id%22%5D%2Ftable%3Apatrons",
+      "id": "constrains:constraint%3Atable%253Acirculation.checkouts%2Fforeign-key%2F%255B%2522patron_id%2522%255D%252Ftable%253Apatrons/column%3Atable%253Acirculation.checkouts%2Fpatron_id/",
+      "kind": "constrains",
+      "to": "column:table%3Acirculation.checkouts/patron_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Acirculation.checkouts/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Acirculation.checkouts%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Acirculation.checkouts%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Acirculation.checkouts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Apatrons/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Apatrons%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Apatrons%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Apatrons/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 30
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Apatrons/unique/%5B%22email%22%5D",
+      "id": "constrains:constraint%3Atable%253Apatrons%2Funique%2F%255B%2522email%2522%255D/column%3Atable%253Apatrons%2Femail/",
+      "kind": "constrains",
+      "to": "column:table%3Apatrons/email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:authors",
+      "id": "contains:table%3Aauthors/column%3Atable%253Aauthors%2Fborn_on/",
+      "kind": "contains",
+      "to": "column:table%3Aauthors/born_on"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:authors",
+      "id": "contains:table%3Aauthors/column%3Atable%253Aauthors%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aauthors/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:authors",
+      "id": "contains:table%3Aauthors/column%3Atable%253Aauthors%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3Aauthors/name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:authors",
+      "id": "contains:table%3Aauthors/constraint%3Atable%253Aauthors%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aauthors/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:book_authors",
+      "id": "contains:table%3Abook_authors/column%3Atable%253Abook_authors%2Fauthor_id/",
+      "kind": "contains",
+      "to": "column:table%3Abook_authors/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:book_authors",
+      "id": "contains:table%3Abook_authors/column%3Atable%253Abook_authors%2Fbook_id/",
+      "kind": "contains",
+      "to": "column:table%3Abook_authors/book_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:book_authors",
+      "id": "contains:table%3Abook_authors/constraint%3Atable%253Abook_authors%2Fforeign-key%2F%255B%2522author_id%2522%255D%252Ftable%253Aauthors/",
+      "kind": "contains",
+      "to": "constraint:table%3Abook_authors/foreign-key/%5B%22author_id%22%5D%2Ftable%3Aauthors"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:book_authors",
+      "id": "contains:table%3Abook_authors/constraint%3Atable%253Abook_authors%2Fforeign-key%2F%255B%2522book_id%2522%255D%252Ftable%253Abooks/",
+      "kind": "contains",
+      "to": "constraint:table%3Abook_authors/foreign-key/%5B%22book_id%22%5D%2Ftable%3Abooks"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:book_authors",
+      "id": "contains:table%3Abook_authors/constraint%3Atable%253Abook_authors%2Fprimary-key%2F%255B%2522book_id%2522%252C%2522author_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Abook_authors/primary-key/%5B%22book_id%22%2C%22author_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:books",
+      "id": "contains:table%3Abooks/column%3Atable%253Abooks%2Fformat/",
+      "kind": "contains",
+      "to": "column:table%3Abooks/format"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:books",
+      "id": "contains:table%3Abooks/column%3Atable%253Abooks%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Abooks/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:books",
+      "id": "contains:table%3Abooks/column%3Atable%253Abooks%2Flist_price/",
+      "kind": "contains",
+      "to": "column:table%3Abooks/list_price"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:books",
+      "id": "contains:table%3Abooks/column%3Atable%253Abooks%2Fpublished_at/",
+      "kind": "contains",
+      "to": "column:table%3Abooks/published_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:books",
+      "id": "contains:table%3Abooks/column%3Atable%253Abooks%2Ftitle/",
+      "kind": "contains",
+      "to": "column:table%3Abooks/title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:books",
+      "id": "contains:table%3Abooks/constraint%3Atable%253Abooks%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Abooks/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:circulation.checkouts",
+      "id": "contains:table%3Acirculation.checkouts/column%3Atable%253Acirculation.checkouts%2Fbook_id/",
+      "kind": "contains",
+      "to": "column:table%3Acirculation.checkouts/book_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:circulation.checkouts",
+      "id": "contains:table%3Acirculation.checkouts/column%3Atable%253Acirculation.checkouts%2Fdue_at/",
+      "kind": "contains",
+      "to": "column:table%3Acirculation.checkouts/due_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:circulation.checkouts",
+      "id": "contains:table%3Acirculation.checkouts/column%3Atable%253Acirculation.checkouts%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Acirculation.checkouts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:circulation.checkouts",
+      "id": "contains:table%3Acirculation.checkouts/column%3Atable%253Acirculation.checkouts%2Fpatron_id/",
+      "kind": "contains",
+      "to": "column:table%3Acirculation.checkouts/patron_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:circulation.checkouts",
+      "id": "contains:table%3Acirculation.checkouts/column%3Atable%253Acirculation.checkouts%2Fstate/",
+      "kind": "contains",
+      "to": "column:table%3Acirculation.checkouts/state"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:circulation.checkouts",
+      "id": "contains:table%3Acirculation.checkouts/constraint%3Atable%253Acirculation.checkouts%2Fforeign-key%2F%255B%2522book_id%2522%255D%252Ftable%253Abooks/",
+      "kind": "contains",
+      "to": "constraint:table%3Acirculation.checkouts/foreign-key/%5B%22book_id%22%5D%2Ftable%3Abooks"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:circulation.checkouts",
+      "id": "contains:table%3Acirculation.checkouts/constraint%3Atable%253Acirculation.checkouts%2Fforeign-key%2F%255B%2522patron_id%2522%255D%252Ftable%253Apatrons/",
+      "kind": "contains",
+      "to": "constraint:table%3Acirculation.checkouts/foreign-key/%5B%22patron_id%22%5D%2Ftable%3Apatrons"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:circulation.checkouts",
+      "id": "contains:table%3Acirculation.checkouts/constraint%3Atable%253Acirculation.checkouts%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Acirculation.checkouts/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 30
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:patrons",
+      "id": "contains:table%3Apatrons/column%3Atable%253Apatrons%2Femail/",
+      "kind": "contains",
+      "to": "column:table%3Apatrons/email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:patrons",
+      "id": "contains:table%3Apatrons/column%3Atable%253Apatrons%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Apatrons/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:patrons",
+      "id": "contains:table%3Apatrons/column%3Atable%253Apatrons%2Fjoined_at/",
+      "kind": "contains",
+      "to": "column:table%3Apatrons/joined_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:patrons",
+      "id": "contains:table%3Apatrons/constraint%3Atable%253Apatrons%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Apatrons/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 30
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "table:patrons",
+      "id": "contains:table%3Apatrons/constraint%3Atable%253Apatrons%2Funique%2F%255B%2522email%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Apatrons/unique/%5B%22email%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "column:table%3Abooks/format",
+      "id": "enum-type:column%3Atable%253Abooks%2Fformat/enum%3Abook_format/",
+      "kind": "enum-type",
+      "to": "enum:book_format"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "column:table%3Acirculation.checkouts/state",
+      "id": "enum-type:column%3Atable%253Acirculation.checkouts%2Fstate/enum%3Acirculation.checkout_state/",
+      "kind": "enum-type",
+      "to": "enum:circulation.checkout_state"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "column:table%3Abook_authors/author_id",
+      "id": "foreign-key:column%3Atable%253Abook_authors%2Fauthor_id/column%3Atable%253Aauthors%2Fid/constraint%3Atable%253Abook_authors%2Fforeign-key%2F%255B%2522author_id%2522%255D%252Ftable%253Aauthors",
+      "kind": "foreign-key",
+      "to": "column:table%3Aauthors/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "column:table%3Abook_authors/book_id",
+      "id": "foreign-key:column%3Atable%253Abook_authors%2Fbook_id/column%3Atable%253Abooks%2Fid/constraint%3Atable%253Abook_authors%2Fforeign-key%2F%255B%2522book_id%2522%255D%252Ftable%253Abooks",
+      "kind": "foreign-key",
+      "to": "column:table%3Abooks/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "column:table%3Acirculation.checkouts/book_id",
+      "id": "foreign-key:column%3Atable%253Acirculation.checkouts%2Fbook_id/column%3Atable%253Abooks%2Fid/constraint%3Atable%253Acirculation.checkouts%2Fforeign-key%2F%255B%2522book_id%2522%255D%252Ftable%253Abooks",
+      "kind": "foreign-key",
+      "to": "column:table%3Abooks/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "column:table%3Acirculation.checkouts/patron_id",
+      "id": "foreign-key:column%3Atable%253Acirculation.checkouts%2Fpatron_id/column%3Atable%253Apatrons%2Fid/constraint%3Atable%253Acirculation.checkouts%2Fforeign-key%2F%255B%2522patron_id%2522%255D%252Ftable%253Apatrons",
+      "kind": "foreign-key",
+      "to": "column:table%3Apatrons/id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Abook_authors/foreign-key/%5B%22author_id%22%5D%2Ftable%3Aauthors",
+      "id": "references:constraint%3Atable%253Abook_authors%2Fforeign-key%2F%255B%2522author_id%2522%255D%252Ftable%253Aauthors/table%3Aauthors/",
+      "kind": "references",
+      "to": "table:authors"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Abook_authors/foreign-key/%5B%22book_id%22%5D%2Ftable%3Abooks",
+      "id": "references:constraint%3Atable%253Abook_authors%2Fforeign-key%2F%255B%2522book_id%2522%255D%252Ftable%253Abooks/table%3Abooks/",
+      "kind": "references",
+      "to": "table:books"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Acirculation.checkouts/foreign-key/%5B%22book_id%22%5D%2Ftable%3Abooks",
+      "id": "references:constraint%3Atable%253Acirculation.checkouts%2Fforeign-key%2F%255B%2522book_id%2522%255D%252Ftable%253Abooks/table%3Abooks/",
+      "kind": "references",
+      "to": "table:books"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "db/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Acirculation.checkouts/foreign-key/%5B%22patron_id%22%5D%2Ftable%3Apatrons",
+      "id": "references:constraint%3Atable%253Acirculation.checkouts%2Fforeign-key%2F%255B%2522patron_id%2522%255D%252Ftable%253Apatrons/table%3Apatrons/",
+      "kind": "references",
+      "to": "table:patrons"
+    }
+  ],
+  "schema": "database/v0"
+}

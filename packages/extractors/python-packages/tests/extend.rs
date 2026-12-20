@@ -1,9 +1,9 @@
-//! The library composed as a team's extension would compose it: the default passes plus a convention of its own. A uv
+//! The library composed as a team's extension would compose it: the default stages plus a convention of its own. A uv
 //! workspace's members record their owning team in `[tool.acme]`, and the company serves its own packages from a
-//! private index. A pass after `graph` draws each member's owner and marks the index's packages as internal, while
+//! private index. A stage after `graph` draws each member's owner and marks the index's packages as internal, while
 //! every other package, every relationship and the metadata stay as the built-in draws them.
 
-use projections_extractor_python_packages::{Database, PASS_GRAPH, Pass, Passes, defaults, extract};
+use projections_extractor_python_packages::{Database, Pipeline, STAGE_GRAPH, Stage, defaults, extract};
 use projections_extractor_sdk::{Context, repository_files, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -14,8 +14,8 @@ use std::path::Path;
 const INDEX: &str = "https://pypi.acme.test/simple";
 
 /// The team's convention: a member's owner, and the private index's packages as internal.
-fn ownership() -> Pass {
-    Pass::new("acme-ownership", |database: &mut Database| {
+fn ownership() -> Stage {
+    Stage::new("acme-ownership", |database: &mut Database| {
         let mut marks: BTreeMap<String, Value> = BTreeMap::new();
         for entity in &database.entities {
             let Some(id) = entity["id"].as_str() else { continue };
@@ -105,8 +105,8 @@ fn context(root: &Path) -> Context {
     testing::context(root, definition).with_files(files)
 }
 
-fn run(root: &Path, passes: Passes) -> anyhow::Result<Value> {
-    testing::extract(&context(root), |cx| extract(cx, passes))
+fn run(root: &Path, pipeline: Pipeline) -> anyhow::Result<Value> {
+    testing::extract(&context(root), |cx| extract(cx, pipeline))
 }
 
 fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
@@ -119,13 +119,13 @@ fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
 }
 
 #[test]
-fn a_pass_after_graph_draws_owners_and_internal_packages_and_keeps_the_built_in_s_graph() {
+fn a_stage_after_graph_draws_owners_and_internal_packages_and_keeps_the_built_in_s_graph() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     workspace(root);
 
     let builtin = run(root, defaults()).unwrap();
-    let extended = run(root, defaults().after(PASS_GRAPH, [ownership()])).unwrap();
+    let extended = run(root, defaults().after(STAGE_GRAPH, [ownership()])).unwrap();
 
     assert_eq!(entity(&extended, "project:billing")["data"]["owner"], "payments");
     assert_eq!(entity(&extended, "project:web")["data"]["owner"], "storefront");
@@ -146,37 +146,43 @@ fn a_pass_after_graph_draws_owners_and_internal_packages_and_keeps_the_built_in_
 }
 
 #[test]
-fn a_composition_naming_a_missing_pass_fails() {
+fn a_composition_naming_a_missing_stage_fails() {
     let directory = tempfile::tempdir().unwrap();
     workspace(directory.path());
     let error = run(directory.path(), defaults().before("resolve", [ownership()])).unwrap_err();
     let message = format!("{error:#}");
     assert!(message.contains("`resolve`"), "{message}");
-    assert!(message.contains("projects, lockfile, graph"), "{message}");
+    assert!(
+        message.contains("python-dependencies/projects, python-dependencies/lockfile, python-dependencies/graph"),
+        "{message}"
+    );
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let directory = tempfile::tempdir().unwrap();
     workspace(directory.path());
     let error = run(
         directory.path(),
         defaults()
-            .before("projects", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before(
+                "python-dependencies/projects",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .before("resolve", [ownership()]),
     )
     .unwrap_err();
     assert!(
-        format!("{error:#}").contains("a pass before `resolve`, which it doesn't have"),
+        format!("{error:#}").contains("a stage before `resolve`, which it doesn't have"),
         "{error:#}"
     );
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
@@ -185,7 +191,7 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     workspace(directory.path());
     let error = format!("{:#}", run(directory.path(), composition()).unwrap_err());
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

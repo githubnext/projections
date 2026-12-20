@@ -4,7 +4,7 @@
  * pair and a selection. It grants no trust; extraction still needs the runner's `--trust` for repository code.
  */
 
-import type {ContextItems, ProjectionController} from '@githubnext/projections-host'
+import type {ContextItems, ProjectionController, ProjectionTarget} from '@githubnext/projections-host'
 
 /** The Before → After pair (or one revision) a host asks the Inspector to show (`InspectorHandle.setPair`). */
 export interface InspectorPairRequest {
@@ -97,6 +97,13 @@ export interface InspectorHandle {
    * those controls itself, for example as an editor's title actions; `null` until a projection is presented.
    */
   view: () => ProjectionController | null
+  /** Calls `listener` whenever the presented view's controller changes (its selection, where items are drawn). */
+  onViewChange: (listener: () => void) => () => void
+  /**
+   * The digests of targets in the presented extractions (`targetDigests`), in their order: `undefined` for one that
+   * isn't there, and for all while nothing is presented.
+   */
+  targetDigests: (targets: readonly ProjectionTarget[]) => Promise<(string | undefined)[]>
   /** Extracts the shown pair again and compares it, as a host's Refresh does when it refreshes by hand. */
   refresh: () => void
   /** The shown pair's extractions, by ref, for a host to keep and present again later (`initialResults`). */

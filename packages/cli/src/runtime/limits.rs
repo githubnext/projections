@@ -19,6 +19,33 @@ pub const DEFAULT_ENTITIES: u64 = 50_000;
 /// The most `execution.maxEntities` may allow: the Engine's ceiling.
 pub const MAX_ENTITIES: u64 = projections_engine::MAX_ENTITIES as u64;
 
+/// How much memory a built-in extractor's own process may hold, unless [`MEMORY_VARIABLE`] says otherwise: far above
+/// any built-in's peak on its fixtures (measured in docs/runner/execution.md), and below what a developer machine or a CI
+/// runner has, so a runaway one (a convention's hook, say) fails its extraction rather than the machine.
+pub const DEFAULT_EXTRACTOR_MEMORY_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+/// The environment variable that sets [`DEFAULT_EXTRACTOR_MEMORY_BYTES`]'s ceiling, in bytes.
+pub const MEMORY_VARIABLE: &str = "PROJECTIONS_EXTRACTOR_MEMORY_BYTES";
+
+/// How much memory a built-in extractor's own process may hold, and how to change it: [`MEMORY_VARIABLE`], else
+/// [`DEFAULT_EXTRACTOR_MEMORY_BYTES`]. The tools it starts aren't counted.
+pub fn extractor_memory() -> Result<(u64, String)> {
+    match std::env::var(MEMORY_VARIABLE) {
+        Ok(value) => {
+            let bytes: u64 = value
+                .trim()
+                .parse()
+                .ok()
+                .filter(|bytes| *bytes > 0)
+                .ok_or_else(|| anyhow::anyhow!("{MEMORY_VARIABLE} must be a positive number of bytes, not {value:?}"))?;
+            Ok((bytes, format!("as {MEMORY_VARIABLE} sets")))
+        }
+        Err(_) => Ok((
+            DEFAULT_EXTRACTOR_MEMORY_BYTES,
+            format!("by default; {MEMORY_VARIABLE} raises it, in bytes"),
+        )),
+    }
+}
+
 /// What the extractor may write to stdout: the definition's
 /// `execution.maxOutputBytes`, else [`DEFAULT_OUTPUT_BYTES`], never over
 /// [`MAX_OUTPUT_BYTES`].

@@ -47,6 +47,8 @@ declare global {
     below: boolean
     inset: number
     iconBeside: boolean | undefined
+    statusOffset: number
+    actionsOffset: number
   }[]
 }
 
@@ -335,6 +337,15 @@ globalThis.showMeta = width => {
                 change: modified,
                 children: h('p', null, 'Body'),
               }),
+              // An action as tall as the kit's buttons, taller than the title's line: centred on it all the same.
+              h(Group, {
+                key: 'actions',
+                title: 'Releases',
+                meta: 'tagged on main',
+                actions: h('button', {type: 'button', className: 'pk-button'}, 'Expand all'),
+                change: modified,
+                children: h('p', null, 'Body'),
+              }),
             ],
           }),
         ),
@@ -363,6 +374,16 @@ globalThis.metaBoxes = () =>
     // The title's first line beside its icon, not under it.
     const icon = meta.parentElement?.querySelector('.pk-group-icon')?.getBoundingClientRect()
     const iconBeside = icon && words.length > 0 ? Math.min(...words.map(box => box.top)) < icon.bottom : undefined
+    // How far the status cell's middle is from the heading's: 0 where the band's first line is centred as a band of one
+    // line is, the meta under it taking no part.
+    const header = meta.closest('.pk-group-header')
+    const heading = header?.querySelector('.pk-group-title')?.getBoundingClientRect()
+    const middle = (box: DOMRect) => (box.top + box.bottom) / 2
+    const status = header?.querySelector('.pk-group-status')?.getBoundingClientRect()
+    const statusOffset = status && heading ? middle(status) - middle(heading) : Number.NaN
+    // So for an action, where the group has one.
+    const action = header?.querySelector('.pk-group-actions button')?.getBoundingClientRect()
+    const actionsOffset = action && heading ? middle(action) - middle(heading) : 0
     return {
       text: meta.textContent,
       lines: new Set(lines.map(box => Math.round(box.top))).size,
@@ -371,6 +392,8 @@ globalThis.metaBoxes = () =>
       below,
       inset: Math.min(...lines.map(box => box.left)) - Math.min(...words.map(box => box.left)),
       iconBeside,
+      statusOffset,
+      actionsOffset,
     }
   })
 

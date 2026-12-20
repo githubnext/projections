@@ -3,14 +3,11 @@ import {allChecks} from '@githubnext/projections-renderer-testing'
 import {checkScenario, type CheckId} from '@githubnext/projections-renderer-testing/playwright'
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
 import {everyScenario, stress} from './scenarios.js'
+import {scopeJumpDetail} from './scope-jumps.js'
 
 /** Why the graph canvas's compound scenarios fail `link-craft`, until its router keeps to boundaries. */
 const canvasBoundaries =
   "The graph canvas routes relationships round cards, not yet round its compound boundaries: some run along a boundary's outline, over its heading or through a boundary that holds neither end. routeBoxEdge keeps to boundaries; the canvas's router doesn't use them yet."
-
-/** Why every database scenario fails `extraction-status`, until its layout drops the status cells outside a comparison. */
-const databaseStatusRoom =
-  "The database renderer's absolute layout measures a status glyph cell into every column row, and a status cell into each table's name bar, in an extraction too: dropping them there changes the widths its layout engine measures and shares, a change of its own."
 
 /**
  * Why the dependency-injection renderer fails `wrap-before-cut`, until its cards wrap: it draws its own SVG cards at a
@@ -23,8 +20,19 @@ const diFixedCards =
 const filePackingCells =
   "The file-packing renderer sizes each cell by its data, so a label can't grow its cell, and cuts a file or folder's name to one line even in a cell tall enough to hold it on two or three."
 
-/** Every database scenario: each presents an extraction with that room (`databaseStatusRoom`). */
-const databaseScenarios = everyScenario.filter(({directory}) => directory === 'database').map(({key}) => key)
+/**
+ * Why the dependency-injection renderer fails `scope-switch`, until it moves its own picture: it lays out its SVG cards
+ * for each scope and draws the new layout at once, rather than with the kit's `useScopeMorph`.
+ */
+const diScopeJump =
+  "The dependency-injection renderer lays out its own SVG cards and arrows for each scope and draws the new scope's layout at once when the host switches between Changes and All, rather than moving its cards there with the kit's useScopeMorph."
+
+/**
+ * Why the GitHub Actions renderer fails `scope-switch`, until it moves its own picture: its cards are laid out for each
+ * scope in the background and placed at once, its stage refitted and scrolled to the new layout's opening view.
+ */
+const actionsScopeJump =
+  "The GitHub Actions renderer lays out its job cards for each scope in the background and places them at once when the host switches between Changes and All, refitting its stage and scrolling it to the new layout's opening view, rather than moving the cards there with the kit's useViewMorph and keeping the view where it was."
 
 /**
  * A known failure of a scoped part of a check: only the failure details `waives` accepts are waived, so any other
@@ -35,6 +43,66 @@ interface ScopedIssue {
   waives: (detail: string) => boolean
   /** The platforms whose fonts it fails with, when only some: elsewhere it isn't listed, so it isn't expected to fail. */
   platforms?: readonly NodeJS.Platform[]
+}
+
+/** Why the graph canvas jumps switching back to the Changes scope (`scopeJumps`, `unsettledScopeJumps`). */
+const graphScopeJump =
+  "Switching from All back to the Changes scope, the graph canvas draws some cards and relationships at their new places in one frame (from Changes to All they move). Its view change (useViewChange) runs, its mix stepping from 0 to 1 over the move, with the same card kept in view as the other way, yet the cards are drawn where they end from its first frame; the cause between the move and its drawing isn't yet found."
+
+/**
+ * The scenarios whose switch between the Changes scope and All still jumps (`scope-switch`), each with what jumps and
+ * why, until its renderer moves it. Merged into `knownIssues`.
+ */
+const scopeJumps: Record<string, string> = {
+  ...Object.fromEntries(
+    [
+      'captive-fixed',
+      'captive-introduced',
+      'cycle',
+      'forwarded-headers',
+      'grouped-modules',
+      'keyed-generic',
+      'large-shop',
+      'long-names',
+      'orders',
+      'orders-priority',
+      'scoring',
+      'scoring-priority',
+      'several-registrations',
+      'spring-orders',
+      'wide',
+    ].map(id => [`dependency-injection/${id}`, diScopeJump]),
+  ),
+  ...Object.fromEntries(
+    ['delivery', 'fanout', 'many', 'pipeline', 'release', 'steps', 'wide'].map(id => [`github-actions/${id}`, actionsScopeJump]),
+  ),
+  ...Object.fromEntries(['aspire-ordering', 'long-identifiers'].map(id => [`graph/${id}`, graphScopeJump])),
+  'graph/large-workspace':
+    "Past the graph canvas's entity limit, switching scope draws some cards and relationships at their new places for a frame before the move draws them back where they were; not yet investigated.",
+  'database/laravel-helpdesk':
+    "Switching scope, the schema's natural height changes and the stage centres it again at once: a whole table and its rows shift about 30 px in one frame while the schema's own move (useFrameMorph) carries them within it.",
+}
+
+/**
+ * The scenarios whose switch between the Changes scope and All jumps in a single element (a key's marker, a constraint
+ * row, a link or a table drawn another way in the new layout), or the graph canvas's switch back to Changes, in the
+ * long frame the picture is laid out in: whether that frame
+ * is short enough for `scope-switch` to read the jump (`motionJumpMs`) depends on the machine and the engine, so it
+ * fails on some runs. Its failure is waived, but not required, until the schema's move carries those elements.
+ */
+const unsettledScopeJumps: Record<string, string> = {
+  ...Object.fromEntries(
+    ['enum-value', 'ecto-storefront', 'go-orm-forge', 'prisma-shop', 'sql-circulation'].map(id => [
+      `database/${id}`,
+      "Switching scope, the schema draws a key's marker, a constraint row, a link or a table at its new place at once, in the frame it lays out the new scope in; the check reads it only when that frame is short enough.",
+    ]),
+  ),
+  // Read in some runs only (WebKit in CI passed go-request-flows once; python-uv-workspace failed once, in Linux Chromium).
+  ...Object.fromEntries(['go-request-flows', 'go-request-flows-band', 'python-uv-workspace'].map(id => [`graph/${id}`, graphScopeJump])),
+  'graph/storage-module':
+    'Switching scope, the graph canvas draws a rewired relationship (its `:after` link) at its new place at once in the frame it lays out the new scope in, read on a slow machine only (macOS WebKit in CI).',
+  'graph/composer-monorepo-update':
+    "Switching from All to the Changes scope, the graph canvas draws a dependency at its new place at once in the frame it lays out the new scope in, read on a slow machine only (Chromium's phone view in CI).",
 }
 
 /** Whether a known issue applies on the platform the checks run on. */
@@ -71,6 +139,20 @@ function wrapsAtBefore(detail: string): boolean {
 const breaksBeforeInsertedComma = (detail: string) =>
   /^In the diff at [a-z ]+ width: pre\.api-signature\.pk-label breaks a line inside a word, at "[^"|]*\|, /u.test(detail)
 
+/** Why the database renderer's links fail `link-shape`: its own corners take the room each leg leaves, not the kit's turn. */
+const databaseCorners =
+  "The database renderer rounds its links' corners itself, as large as each leg allows, rather than with the kit's standard turns (orthogonalSpline)."
+
+/** Why two relationships drawn as one labelled arrow fail `link-shape`: the arrow averages their two routes. */
+const averagedArrow =
+  "Two relationships drawn as one labelled arrow follow the average of their two routes, so where those differ its turns aren't quarter turns."
+
+/**
+ * Advisory checks the built-in renderers are held to here: what they report fails as a failing check's would, so the
+ * routes listed in `knownIssues` are the only ones left to change.
+ */
+const heldAdvice: ReadonlySet<CheckId> = new Set(['link-shape'])
+
 /**
  * Known failures of the built-in checks, each with its cause, or scoped to the details it explains. A listed check
  * must still fail, so fixing the renderer means removing its entry here.
@@ -100,11 +182,9 @@ const knownIssues: Record<string, Partial<Record<CheckId, string | ScopedIssue>>
     'neutral-endpoints':
       "A card's service name is truncated to leave room for its lifetime pill as wide as either revision draws it: ArchiveTaskHandler's lifetime changes from Scoped to Transient, so at Before its IRequestHandler<ArchiveTaskCommand> is cut shorter than Before alone cuts it. (Its wrapped layer's arrows may also share runs, which the renderer's routing test lists.)",
   },
-  ...Object.fromEntries(databaseScenarios.map(key => [key, {'extraction-status': databaseStatusRoom}])),
   'database/prisma-licensing': {
     'neutral-endpoints':
       'Every stage shares one card width, from the ranks of all of them: the arriving Refund table adds a rank, so at Before the cards are narrower than Before alone draws them and User.currentLicenseId wraps.',
-    'extraction-status': databaseStatusRoom,
   },
   'api/laravel-helpdesk': {
     'text-breaks': {
@@ -121,8 +201,44 @@ const knownIssues: Record<string, Partial<Record<CheckId, string | ScopedIssue>>
         'Every stage shares one card width, from the ranks of all of them: the arriving categories and ticket_events tables add a rank, so at Before the cards are narrower than Before alone draws them and a column typed unsignedBigInteger wraps.',
       waives: wrapsAtBefore,
     },
-    'extraction-status': databaseStatusRoom,
   },
+  'database/sql-circulation': {
+    'neutral-endpoints': {
+      cause:
+        'Every stage shares one card width, from the ranks of all of them: the arriving circulation.renewals table adds a rank, so at Before the cards are narrower than Before alone draws them and the longest types (timestamp without time zone, circulation.checkout_state) wrap.',
+      waives: wrapsAtBefore,
+      // Linux's fonts still fit them on one line in the narrower cards; macOS's don't.
+      platforms: ['darwin'],
+    },
+  },
+}
+
+for (const [key, cause] of Object.entries(scopeJumps)) {
+  knownIssues[key] = {...knownIssues[key], 'scope-switch': {cause, waives: scopeJumpDetail}}
+}
+
+/** Today's routes that `link-shape` advises on, by scenario, apart from `knownIssues` since those scenarios list others. */
+const routeShapeIssues: Readonly<Partial<Record<string, string>>> = {
+  'database/cleanup': databaseCorners,
+  'database/django-library': databaseCorners,
+  'database/django-migrations': databaseCorners,
+  'database/drizzle-library': databaseCorners,
+  'database/ecto-storefront': databaseCorners,
+  'database/go-orm-forge': databaseCorners,
+  'database/invoicing': databaseCorners,
+  'database/laravel-helpdesk': databaseCorners,
+  'database/large-schema': databaseCorners,
+  'database/organizations': databaseCorners,
+  'database/payments': databaseCorners,
+  'database/prisma-licensing': databaseCorners,
+  'database/prisma-lists': databaseCorners,
+  'database/prisma-partners': databaseCorners,
+  'database/prisma-shop': databaseCorners,
+  'database/sql-billing': databaseCorners,
+  // Until database links take the kit's one route primitive (#821, part 2).
+  'database/sql-circulation': databaseCorners,
+  'graph/aspire-branches': averagedArrow,
+  'graph/aspire-ordering': averagedArrow,
 }
 
 /**
@@ -154,16 +270,23 @@ for (const [index, {key}] of everyScenario.entries()) {
       test.slow()
       const checks = checksOf(part, count)
       const known = Object.fromEntries(
-        Object.entries(knownIssues[key] ?? {}).filter(([id, issue]) => checks.some(check => check === id) && applies(issue)),
+        Object.entries({...knownIssues[key], ...(routeShapeIssues[key] ? {'link-shape': routeShapeIssues[key]} : {})}).filter(
+          ([id, issue]) => checks.some(check => check === id) && applies(issue),
+        ),
       )
       const results = await checkScenario(page, harnessInspector(), key, {checks})
-      const failures = results.filter(result => result.status === 'fail')
+      const failures = results.filter(result => result.status === 'fail' || (result.status === 'advice' && heldAdvice.has(result.id)))
+      // A jump the check reads only on some runs is waived when read (`unsettledScopeJumps`), never required: its jumps
+      // only, so a switch that never lands still fails.
+      const unsettled = (id: string, detail: string) => id === 'scope-switch' && key in unsettledScopeJumps && scopeJumpDetail(detail)
       /** Whether a known issue waives `detail` of its check: every detail, or only those it is scoped to. */
       const waived = (issue: string | ScopedIssue | undefined, detail: string) =>
         typeof issue === 'string' || (issue?.waives(detail) ?? false)
       expect(
         failures.flatMap(result =>
-          result.details.filter(detail => !waived(known[result.id], detail)).map(detail => `${result.title}: ${detail}`),
+          result.details
+            .filter(detail => !waived(known[result.id], detail) && !unsettled(result.id, detail))
+            .map(detail => `${result.title}: ${detail}`),
         ),
       ).toEqual([])
       expect(

@@ -1,6 +1,7 @@
 import {Info, ShieldCheck, TriangleAlert} from 'lucide-react'
 import type {Diagnostic} from '@githubnext/projections-schemas'
 import type {ProjectionController} from '../projection.js'
+import {comparatorKind, type ComparisonMade} from '../compare.js'
 import {Badge} from './components/badge.js'
 import {cn} from './lib/utils.js'
 import {rendererLabel} from '../view-model.js'
@@ -27,23 +28,45 @@ export function subjectLimitations(p: Pick<ProjectionController, 'subject'>): st
   ]
 }
 
-/** The sentence naming the comparator that produced a comparison. */
-export function ComparatorLine({comparator, className}: {comparator: {id: string; digest: string}; className?: string}) {
+/** The comparator's name in its sentence: the default one, a built-in one or a custom one (a comparator file's path). */
+function ComparatorName({id}: {id: string}) {
+  const kind = comparatorKind(id)
+  if (kind === 'default') return 'the default comparator'
+  return (
+    <>
+      the {kind} comparator <code className="pj:font-mono">{id}</code>
+    </>
+  )
+}
+
+/**
+ * The sentence naming the comparator that produced a comparison, and where it was made (`made`, see `ComparisonMade`):
+ * in this browser, or when the page was made, checked here against both extractions.
+ */
+export function ComparatorLine({
+  comparator,
+  made = 'here',
+  className,
+}: {
+  comparator: {id: string; digest: string}
+  made?: ComparisonMade | undefined
+  className?: string
+}) {
+  const digest = <code className="pj:break-all pj:font-mono">{comparator.digest.slice(0, 'sha256:'.length + shortDigestDigits)}…</code>
   return (
     <p className={cn('pj:flex pj:min-w-0 pj:items-start pj:gap-1.5 pj:break-words pj:text-xs pj:text-muted-foreground', className)}>
       <ShieldCheck aria-hidden="true" className="pj:mt-px pj:size-3.5 pj:shrink-0" />
-      <span>
-        Compared in this browser with{' '}
-        {comparator.id === 'default' ? (
-          'the default comparator'
-        ) : (
-          <>
-            the custom comparator <code className="pj:font-mono">{comparator.id}</code>
-          </>
-        )}{' '}
-        (<code className="pj:break-all pj:font-mono">{comparator.digest.slice(0, 'sha256:'.length + shortDigestDigits)}…</code>)
-        {comparator.id === 'default' ? '' : ', validated against both extractions'}.
-      </span>
+      {made === 'with-page' ? (
+        <span>
+          Compared when this page was made, with <ComparatorName id={comparator.id} /> ({digest}), and checked here against both
+          extractions.
+        </span>
+      ) : (
+        <span>
+          Compared in this browser with <ComparatorName id={comparator.id} /> ({digest})
+          {comparator.id === 'default' ? '' : ', validated against both extractions'}.
+        </span>
+      )}
     </p>
   )
 }
@@ -56,11 +79,14 @@ export function ComparatorLine({comparator, className}: {comparator: {id: string
 export function InfoButton({
   projection: p,
   comparator,
+  comparisonMade,
   diagnostics = none,
   notices = none,
 }: {
   projection: ProjectionController
   comparator?: {id: string; digest: string} | undefined
+  /** Where the comparison was made (`ComparisonMade`); `here` by default. */
+  comparisonMade?: ComparisonMade | undefined
   diagnostics?: readonly Diagnostic[] | undefined
   notices?: readonly ViewNotice[] | undefined
 }) {
@@ -87,7 +113,7 @@ export function InfoButton({
       <p className="ph-info-active pj:text-xs">
         <span className="pj:text-muted-foreground">Showing:</span> <strong className="pj:font-medium">{rendererLabel(p)}</strong>
       </p>
-      {comparator && <ComparatorLine comparator={comparator} />}
+      {comparator && <ComparatorLine comparator={comparator} made={comparisonMade} />}
       {(diagnostics.length > 0 || limitations.length > 0) && (
         <section
           className="ph-diagnostics pj:flex pj:min-w-0 pj:flex-col pj:gap-1.5 pj:border-t pj:pt-3"

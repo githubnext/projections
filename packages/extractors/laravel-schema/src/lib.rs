@@ -1,4 +1,4 @@
-//! The `laravel-schema` built-in: [`projections_extractor_laravel_database`]'s default composition of passes, which a
+//! The `laravel-schema` built-in: [`projections_extractor_laravel_database`]'s default pipeline of stages, which a
 //! team composes its own schema conventions on top of (see that library).
 
 use anyhow::Result;

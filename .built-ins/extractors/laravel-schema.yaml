@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/laravel-schema:
     library: [packages/extractors/laravel-database]
     entry: [packages/extractors/laravel-schema/src/lib.rs]

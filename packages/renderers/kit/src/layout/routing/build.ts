@@ -6,8 +6,17 @@ import {portInset} from '../../routes/ports.js'
 import {smoothRoute} from '../../routes/smooth.js'
 import {roundedSpline} from '../geometry.js'
 import type {Spline} from '../../splines.js'
-import {routeClearance, type DrawnRoute, type RoutingContext, type Segment} from './context.js'
+import {
+  routeClearance,
+  routing,
+  type DrawnRoute,
+  type RoutingContext,
+  type RoutingGeometry,
+  type RoutingState,
+  type Segment,
+} from './context.js'
 import {corridorRoute} from './corridor.js'
+import {keepDrawing} from './segment.js'
 import {tailSpanParts, pixelTolerance, layoutEpsilon, openGapLeast, positionTolerance} from '../../constants.js'
 
 /**
@@ -76,7 +85,7 @@ interface Corridor {
  */
 export function draw(ctx: RoutingContext, segment: Segment): Drawing {
   const {along, axis, clear, firstGap} = ctx
-  const start = segment.slides ? slide(ctx, segment) : segment.plan.start,
+  const start = segment.slides ? slide(ctx, segment) : segment.plannedStart,
     end = segment.end!
   // A card's only route out leaves across from its port: its drawn route leaves there, not at its plan's start.
   const drawnAt = (drawn: DrawnRoute): DrawnRoute => (segment.slides ? {...drawn, start} : drawn)
@@ -120,11 +129,27 @@ export function draw(ctx: RoutingContext, segment: Segment): Drawing {
   return {drawn: drawnAt({route: elkCourse(ctx, segment, start, own)}), corridor: found}
 }
 
+/** The build pass (see `passes`): every segment's route drawn from its plan, and kept. */
+export function buildAll(geometry: RoutingGeometry, state: RoutingState): RoutingState {
+  const ctx = routing(geometry, state)
+  for (const list of state.segments.values()) for (const segment of list) build(ctx, segment)
+  return state
+}
+
 /** Draws a segment's route from its plan (`draw`) and keeps it, with the corridor it looked for. */
 export function build(ctx: RoutingContext, segment: Segment): void {
   const {drawn, corridor: found} = draw(ctx, segment)
-  if (found) ctx.corridors.set(segment, found)
-  segment.drawn = drawn
+  if (found) ctx.state.corridors.set(segment, found)
+  keepDrawing(segment, drawn)
+}
+
+/**
+ * Puts back a drawing `build` kept before, with the corridor it looked for (a move undone; see `trial`): the route as it
+ * was drawn.
+ */
+export function restoreDrawing(ctx: RoutingContext, segment: Segment, drawn: DrawnRoute | undefined, found?: Corridor): void {
+  if (drawn) keepDrawing(segment, drawn)
+  if (found) ctx.state.corridors.set(segment, found)
 }
 
 /**
@@ -133,10 +158,10 @@ export function build(ctx: RoutingContext, segment: Segment): void {
  * or the pass may no longer polish (`RoutingContext.polishing`).
  */
 function corridor(ctx: RoutingContext, segment: Segment, start: Point, own: readonly string[]): Corridor | undefined {
-  if (!ctx.cards.has(segment.to) || !ctx.polishing()) return undefined
+  if (!ctx.cards.has(segment.to) || !ctx.state.polishing()) return undefined
   const end = segment.end!
   const memo = `${start.x},${start.y},${end.x},${end.y},${segment.late ?? ''}`
-  const known = ctx.corridors.get(segment)
+  const known = ctx.state.corridors.get(segment)
   return {memo, route: known?.memo === memo ? known.route : corridorRoute(ctx, segment, start, own)}
 }
 

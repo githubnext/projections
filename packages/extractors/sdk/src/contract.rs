@@ -24,3 +24,89 @@ pub const MAX_STDOUT: usize = 128 * 1024 * 1024;
 pub const MAX_STDERR: usize = 64 * 1024;
 /// The most of an extractor's error its entry point writes to stderr, well inside the runner's 64 KiB bound.
 pub const MAX_ERROR_BYTES: usize = 16 * 1024;
+
+/// The shared protocol messages, each with `{placeholder}`s the SDK fills.
+pub mod messages {
+    /// Said when stdin is a terminal, so no runner sent a request.
+    pub const NO_REQUEST: &str = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in";
+    /// Said when the request is not JSON.
+    pub const REQUEST_NOT_JSON: &str = "The extractor request on stdin is not JSON: {error}";
+    /// Said when the request is JSON but not an object.
+    pub const REQUEST_NOT_OBJECT: &str = "The extractor request on stdin is not a JSON object";
+    /// Said when the request speaks another protocol version.
+    pub const REQUEST_PROTOCOL_VERSION: &str = "The extractor request has protocolVersion {version}; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor";
+    /// Said when the request has no protocol version.
+    pub const REQUEST_NO_PROTOCOL_VERSION: &str = "The extractor request has no protocolVersion; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor";
+    /// Said when the request has no repository root to read files from.
+    pub const NO_ROOT: &str = "This request has no repository.root, so the extractor can't read the examined revision";
+    /// Said when the runner's listing of the revision's files is not a JSON array of strings.
+    pub const FILE_LIST_NOT_PATHS: &str = "The revision's file list {file} is not an array of paths";
+    /// Said when tokens were estimated with the definition's estimator, and the definition names none.
+    pub const TOKENS_NEED_ESTIMATOR: &str =
+        "{function} needs the definition to name a token estimator: add \"tokens\": {\"estimator\": \"1\"} to it";
+    /// Said when entities or relationships are neither a list nor a map keyed by ID.
+    pub const ITEMS_NOT_COLLECTION: &str = "{field} must be an array of objects, or an object of them keyed by ID, not {kind}";
+    /// Said when an item is not an object.
+    pub const ITEM_NOT_OBJECT: &str = "{field}[{key}] is {kind}, not an object";
+    /// Said when an item keyed by ID has another ID of its own.
+    pub const ITEM_KEY_MISMATCH: &str = "{field}[{key}] has the id {id}; give it its key's, or none";
+    /// Said when an item in a list has no ID.
+    pub const ITEM_NO_ID: &str = "{field}[{index}] has no id";
+    /// Said when an item's ID is not a nonempty string.
+    pub const ITEM_ID_NOT_STRING: &str = "{item}'s id must be a nonempty string, not {id}";
+    /// Said when an item lacks a field its kind of item needs, or has one that is not a string.
+    pub const ITEM_NEEDS_FIELD: &str = "The {item} {id} needs {field}, a string";
+    /// Said when two items share an ID.
+    pub const DUPLICATE_ID: &str = "Two items have the id {id}; entities and relationships share one set of IDs";
+    /// Said when the extraction names something other than a domain schema.
+    pub const SCHEMA_NOT_DOMAIN: &str = "schema must name a domain schema, such as {defaultSchema}, not {schema}";
+    /// Said when the extraction has a field the protocol does not define.
+    pub const EXTRACTION_UNKNOWN_FIELD: &str =
+        "An extraction has no field {field}; besides its entities and relationships it may have {fields}";
+    /// Said when the extraction was written a second time.
+    pub const RESULT_WRITTEN_TWICE: &str = "{function} already wrote this extractor's extraction; call it once, with everything";
+    /// Said when a subject anchor is empty or not a path.
+    pub const ANCHOR_INVALID: &str = "An anchor of the subject is a nonempty project-relative path or glob, not {anchor}";
+    /// Said when a subject anchor leaves the project.
+    pub const ANCHOR_OUTSIDE_PROJECT: &str = "The anchor {anchor} isn't within the project; name it relative to the project";
+    /// Said when a subject anchor is outside the definition's declared scope.
+    pub const ANCHOR_OUTSIDE_SCOPE: &str =
+        "The anchor {anchor} is outside the declared scope ({scope}); declare it in the definition's scope";
+    /// Said when no subject anchor exists, and the extraction has items.
+    pub const SUBJECT_ABSENT_WITH_ITEMS: &str = "None of the extractor's subject exists at the revision ({missing}), but its extraction has items; return none when its subject is absent";
+    /// Said when a warning or failure detail is neither a message nor an object with one.
+    pub const DIAGNOSTIC_NOT_OBJECT: &str = "{label} must be a string or an object with a message, not {kind}";
+    /// Said when a diagnostic's message is not a nonempty string.
+    pub const DIAGNOSTIC_NEEDS_MESSAGE: &str = "{label} needs a message, a nonempty string, not {message}";
+    /// Said when a diagnostic's path or code is not a string.
+    pub const DIAGNOSTIC_FIELD_NOT_STRING: &str = "{label}'s {field} must be a string, not {value}";
+    /// Said when a diagnostic's line or column is not a whole number from 1.
+    pub const DIAGNOSTIC_FIELD_NOT_POSITIVE: &str = "{label}'s {field} must be a whole number from 1, not {value}";
+    /// Said when a failure's summary is not a nonempty string.
+    pub const FAIL_NEEDS_SUMMARY: &str = "{function} needs a summary, a nonempty string, not {summary}";
+    /// Said when an extractor ends with an error that says nothing, which its failure report names.
+    pub const EXTRACTOR_FAILED: &str = "The extractor failed";
+    /// Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have.
+    pub const STAGE_MISSING: &str = "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}";
+    /// Said when a pipeline has two stages with one name.
+    pub const STAGE_DUPLICATE: &str = "the pipeline has two stages named `{name}`; its stages are {stages}";
+    /// Said when an extension's extraction lacks an item the built-in's has.
+    pub const EXTENSION_LOST_ITEM: &str = "The extension lost built-in item {id}";
+    /// Said when an extension's extraction has an item of the built-in's, changed.
+    pub const EXTENSION_CHANGED_ITEM: &str = "The extension changed built-in item {id}";
+    /// Said when an extension's extraction has another schema than the built-in's.
+    pub const EXTENSION_CHANGED_SCHEMA: &str = "The extension changed the built-in schema";
+    /// Said when an extension draws another extraction when run again on the same input.
+    pub const EXTENSION_NOT_DETERMINISTIC: &str = "The extension is not deterministic";
+    /// Said when an extraction the harness reads claims an ID it has as a previous ID, or entities and relationships claim one previous ID.
+    pub const EXTENSION_AMBIGUOUS_PREVIOUS_ID: &str = "Ambiguous previous ID {id}";
+    /// Said when a value to write as JSON holds a number JSON cannot hold.
+    pub const NUMBER_NOT_FINITE: &str = "JSON numbers are finite, not {value}";
+    /// Said when a basis has no parts, or too many.
+    pub const BASIS_PART_COUNT: &str = "A basis has 1 to {maxBasisParts} parts, not {count}";
+    /// Said when a basis part's name is not a letter, then up to 63 letters, digits, `_` or `-`.
+    pub const BASIS_PART_NAME: &str = "Basis part {name}: a letter, then up to 63 letters, digits, _ or -";
+    /// Said when a basis part kept verbatim is not a nonempty string of at most the limit.
+    pub const BASIS_VERBATIM_PART: &str =
+        "Basis part {name} is kept verbatim, so it must be a nonempty string of at most {maxBasisPartBytes} bytes";
+}

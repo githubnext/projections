@@ -15,6 +15,7 @@ import {
 import {explainMaxWidth, maxWidthArguments} from './max-width.mjs'
 import {extractionPresence, extractionSize} from './presence.mjs'
 import {proseSpans} from './prose.mjs'
+import {shortened} from './shortened.mjs'
 import {verificationMarkdown, withVerification} from './verification.mjs'
 
 export {artifactManifest, artifactPath, artifactProblems, projectionId, readProfile, writerProfile} from './artifact.mjs'
@@ -84,7 +85,7 @@ function diagnostics(values) {
     severity: value?.severity === 'warning' ? 'warning' : 'error',
     code: truncate(String(value?.code || 'RUNNER_ERROR'), 100),
     path: truncate(String(value?.path ?? ''), 1024),
-    message: truncate(String(value?.message || 'The projection failed'), 4096),
+    message: shortened(String(value?.message || 'The projection failed'), 4096),
   }))
   return list.length ? list : [{severity: 'error', code: 'RUNNER_ERROR', path: '', message: 'The projection failed'}]
 }
@@ -464,8 +465,19 @@ export function predatesAnimation(result) {
   return result.status === 2 && /unexpected argument '--apng'/u.test(String(result.stderr ?? ''))
 }
 
-/** Whether a CLI run refused an option a newer CLI takes, `--theme light,dark` or `--apng`, before doing anything. */
-export const refusedOption = result => predatesBothThemes(result) || predatesAnimation(result)
+/**
+ * Whether a CLI run refused `--no-pr-artifact-art`, as a CLI from before it does; that CLI's pull request artifacts
+ * have no mark to leave out (see the compare command's `exportPrArtifact`).
+ */
+export function predatesPlainPrArtifact(result) {
+  return result.status === 2 && /unexpected argument '--no-pr-artifact-art'/u.test(String(result.stderr ?? ''))
+}
+
+/**
+ * Whether a CLI run refused an option a newer CLI takes, `--theme light,dark`, `--apng` or `--no-pr-artifact-art`,
+ * before doing anything.
+ */
+export const refusedOption = result => predatesBothThemes(result) || predatesAnimation(result) || predatesPlainPrArtifact(result)
 
 /** Whether a CLI run refused `--theme light,dark`, as a CLI from before it does (see `drawThemes`). */
 export function predatesBothThemes(result) {

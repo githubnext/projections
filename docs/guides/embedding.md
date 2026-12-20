@@ -177,3 +177,86 @@ connects to. You can append your own UI to the bottom of that card with
 `renderDetails`, and point its source links wherever you like—such as a pull
 request diff—using `evidenceLink(location, side)`. If you'd rather draw the
 selection details yourself, pass `details="none"`.
+
+## Commenting on a framed artifact
+
+Everything above runs inside your own app. When you can't run our code in your
+page, for example a code-review page that shows a projection someone published
+in a sandboxed, cross-origin iframe, the page the CLI writes
+(`projections compare --html`) speaks a small `postMessage` protocol instead:
+the [embedding bridge](../contracts/embedding-bridge.md). Your page needs no
+Projections package. It frames the file with `sandbox="allow-scripts"` alone,
+says `hello`, and then:
+
+- draws your comment counts as markers on the projection's items
+  (`annotations`), and hears when someone activates one (`annotationActivate`);
+- follows the selection (`selection`): an opaque `anchor` to store with a new
+  comment, the item's plain-text `label`, and where it is drawn, to float your
+  comment box beside it;
+- shows a comment's item (`focus`), and tells you whether stored anchors are
+  still there and unchanged (`query`, answered with `anchorStatus` and digests);
+- takes your color mode and colors (`theme`).
+
+The artifact says nothing until your `hello`, answers only your page's origin,
+and takes only colors, counts and anchors from it: no code, HTML or CSS crosses.
+The contract's [security model](../contracts/embedding-bridge.md#security-model)
+spells out what crosses and why. This is a whole embedder:
+
+```html
+<iframe id="projection" sandbox="allow-scripts" src="change.html" style="width: 100%; height: 600px"></iframe>
+<p>Selected: <span id="selected">nothing</span> <button id="comment" disabled>Comment</button></p>
+<ul id="comments"></ul>
+<script>
+  const frame = document.getElementById('projection')
+  const comments = [] // {anchor, text}: store these wherever your comments live
+  const send = (type, fields = {}) =>
+    frame.contentWindow.postMessage({protocol: 'projections-embed', version: 1, type, ...fields}, '*')
+  const markers = () => {
+    const counts = new Map()
+    for (const {anchor} of comments) counts.set(anchor, (counts.get(anchor) ?? 0) + 1)
+    send('annotations', {items: [...counts].map(([anchor, count]) => ({anchor, count, state: 'open', label: `${count} comments`}))})
+  }
+  let selected = null
+  let ready = false
+  addEventListener('message', ({source, data}) => {
+    // Only the frame you made, and only this protocol's messages.
+    if (source !== frame.contentWindow || data?.protocol !== 'projections-embed' || data.version !== 1) return
+    if (data.type === 'ready') {
+      ready = true
+      send('theme', {colorMode: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'})
+      markers()
+    }
+    if (data.type === 'selection') {
+      selected = data.anchor
+      document.getElementById('selected').textContent = data.label ?? 'nothing' // text, never HTML
+      document.getElementById('comment').disabled = !selected
+    }
+    if (data.type === 'annotationActivate') console.log('show the thread for', data.anchor)
+  })
+  document.getElementById('comment').onclick = () => {
+    const text = prompt('Comment')
+    if (!text || !selected) return
+    comments.push({anchor: selected, text})
+    const item = document.createElement('li')
+    item.textContent = text
+    item.onclick = () => send('focus', {anchor: item.dataset.anchor})
+    item.dataset.anchor = selected
+    document.getElementById('comments').append(item)
+    markers()
+  }
+  // Say hello until the artifact is ready: a page that starts late (or a slow one) answers the next one.
+  const greet = () => {
+    if (ready) return
+    send('hello')
+    setTimeout(greet, 250)
+  }
+  frame.addEventListener('load', greet)
+</script>
+```
+
+The frame's origin is opaque (it is sandboxed without `allow-same-origin`), so
+your page posts to it with `'*'` and checks `event.source` to know a message is
+the frame's. That is safe here: the messages you send hold only anchors, counts
+and colors, never a comment's text. For a fuller page, with a comment sidebar,
+popovers beside the selection, outdated comments and a theme picker, open
+[`examples/embedding/embedder.html`](../../examples/embedding/README.md).

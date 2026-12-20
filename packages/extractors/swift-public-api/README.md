@@ -20,9 +20,9 @@ The user guide is
 | `symbolGraphPath` | A folder of `*.symbols.json`; nothing is run, and no trust is needed |
 
 The built-in is composable: it is the default composition of the public
-[`swift-api`](../swift-api/README.md) library's passes, and this crate only
+[`swift-api`](../swift-api/README.md) library's stages, and this crate only
 describes it. A team's own API conventions, such as leaving its underscored
-declarations out, are passes it adds in a small custom extractor; see
+declarations out, are stages it adds in a small custom extractor; see
 [Extending](#extending).
 
 ## Requirements
@@ -80,21 +80,21 @@ the extension that declares it, written as Swift writes them (`Value == Bool`,
 
 Declarations a package marks as its own by convention, though `public` (a
 leading underscore, as the standard library does, or a naming of your own), are
-API to the built-in. Leave them out with a pass of your own before
+API to the built-in. Leave them out with a stage of your own before
 `declarations`, which removes their symbols from the graphs. The extension is a
 custom extractor: a small Rust program that runs the library's `main` with the
-default composition and your pass. It draws every other declaration the built-in
-draws, under the same IDs:
+default composition and your stage. It draws every other declaration the
+built-in draws, under the same IDs:
 
 ```rust
-use projections_extractor_swift_api::{PASS_DECLARATIONS, Pass, declared_name, defaults, retain_symbols};
+use projections_extractor_swift_api::{STAGE_DECLARATIONS, Stage, declared_name, defaults, retain_symbols};
 
 fn main() -> std::process::ExitCode {
-    let underscored = Pass::new("underscored", |database| {
+    let underscored = Stage::new("underscored", |database| {
         retain_symbols(&mut database.graphs, |symbol| !declared_name(symbol).starts_with('_'));
         Ok(())
     });
-    projections_extractor_swift_api::main(defaults().before(PASS_DECLARATIONS, [underscored]))
+    projections_extractor_swift_api::main(defaults().before(STAGE_DECLARATIONS, [underscored]))
 }
 ```
 
@@ -111,7 +111,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`swift-api` README](../swift-api/README.md) describes the core (the symbol
-graphs, `api` and `retain_symbols`), the passes, and the example its extension
+graphs, `api` and `retain_symbols`), the stages, and the example its extension
 conformance test runs.
 
 ## Tests

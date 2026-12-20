@@ -1,10 +1,11 @@
 /*
  * `HttpMethod` and `HttpRoute`: a request's method in a pill, and a route as the method then its path in the code font
  * on one line, cut short with an ellipsis. The pill is as tall as the line it sits on (a whole pixel, centred in a route
- * a whole pixel tall), so a list of routes keeps its line height, and it never takes its item's change hue: an added
- * item leaves it as it is, and a removed one turns it muted and struck through like the text around it, so a change
- * color never sits on the pill's fill or the fill under change-colored text. A method that changed is drawn as two
- * change pills, old struck through, an arrow, then new (`Replacement`), in place of its own colors.
+ * a whole pixel tall), so a list of routes keeps its line height. Its method never takes its item's change hue: an
+ * added item leaves it as it is, and a removed one turns it muted and struck through like the text around it. Its fill
+ * and edge are a chip's (surface-chips.css): the hue of the surface it stands on at a low strength, and a hairline of
+ * the text color, so it is never a gray box on a change's fill. A method that changed is drawn as two change pills, old
+ * struck through, an arrow, then new (`Replacement`), in place of its own colors.
  */
 .pk .pk-http-route {
   display: inline-flex;
@@ -20,8 +21,9 @@
   vertical-align: top;
 }
 .pk .pk-http-verb {
-  /* The pill's colors: neutral, or a tint (`data-tint`). */
-  --pk-verb-fill: var(--band);
+  /* The pill's colors: a chip on the surface under it (surface-chips.css). */
+  --pk-verb-fill: color-mix(in srgb, var(--pk-chip-hue) var(--pk-chip-strength), transparent);
+  --pk-verb-edge: var(--pk-chip-edge);
   --pk-verb-ink: var(--text);
   flex: none;
   display: inline-grid;
@@ -29,7 +31,7 @@
   height: round(1lh, 1px);
   margin: 0;
   padding: 0 var(--projections-space-1);
-  border: var(--projections-border-width) solid var(--pk-verb-fill);
+  border: var(--projections-border-width) solid var(--pk-verb-edge);
   border-radius: var(--projections-radius-sm);
   background: var(--pk-verb-fill);
   color: var(--pk-verb-ink);
@@ -74,32 +76,19 @@
 }
 
 /*
- * Tinted (`tint`): a soft fill in the hue of what the request does and an ink of the same hue dark enough to read on
- * it. Writes are indigo and deletes pink: two of the categorical palette's hues that avoid the change hues and stay
- * apart from each other and from the neutral reads with deuteranopia. The method's name always says which it is.
- */
-.pk .pk-http-verb[data-tint] {
-  --pk-verb-hue: var(--chart-7);
-  --pk-verb-fill: color-mix(in srgb, var(--pk-verb-hue) 16%, var(--raised));
-  --pk-verb-ink: color-mix(in srgb, var(--pk-verb-hue) 62%, var(--text));
-}
-.pk .pk-http-verb[data-tint][data-method='DELETE'] {
-  --pk-verb-hue: var(--chart-3);
-}
-
-/*
  * In a removed item (its struck text, `pk-diff-text`, or a removed `ValueMark`) the pill follows the text around it,
- * fading with the change's emphasis: its method struck through and muted, and its fill, tinted or not, a faint neutral
- * veil (a tenth of the muted ink) over whatever it stands on. On a card that is about the header band's step, quieter;
- * on a removed card's fill it takes that fill rather than standing out of it as an opaque box would, in either theme.
- * The veil is neutral: the hue under it is the card's. The path is struck too, which the mark's own line can't reach in
- * the route, an atomic box. A held pane (`data-pane`) shows Before as it is, so nothing there is struck or dimmed.
+ * fading with the change's emphasis: its method struck through and muted, and its fill a struck chip's
+ * (lighter, `--pk-chip-struck`, so the muted method keeps 4.5:1) in the hue of the surface under it, with a chip's
+ * edge. The path is struck too, which the mark's own line can't reach in the route, an atomic box. A held pane (`data-pane`) shows Before as it is, so nothing there is struck or dimmed.
  */
 .pk:not([data-pane]) :is([data-change='removed'] .pk-diff-text, del.pk-value-mark) .pk-http-verb:not([data-change]) {
   --pk-verb-gone: calc(var(--emphasis, 1) * 100%);
-  /* Drawn once, under the border too, so the veil has no darker rim. */
-  border-color: color-mix(in srgb, transparent var(--pk-verb-gone), var(--pk-verb-fill));
-  background: color-mix(in srgb, color-mix(in srgb, var(--muted) 10%, transparent) var(--pk-verb-gone), var(--pk-verb-fill));
+  border-color: color-mix(in srgb, var(--pk-chip-edge) var(--pk-verb-gone), var(--pk-verb-edge));
+  background: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--pk-chip-hue) var(--pk-chip-struck), transparent) var(--pk-verb-gone),
+    var(--pk-verb-fill)
+  );
   color: color-mix(in srgb, var(--muted) var(--pk-verb-gone), var(--pk-verb-ink));
 }
 .pk:not([data-pane])
@@ -117,4 +106,59 @@
 }
 .pk del.pk-http-verb > .pk-http-verb-text {
   text-decoration: line-through;
+}
+
+/*
+ * `SvgHttpMethod`: the same pill in an SVG card (a route's title, a card band's **Runs in** row), its box the one above
+ * from the same tokens (`httpMethodPill`: a line of `font-size-xs` tall, `space-1` and a border each side, `radius-sm`),
+ * a chip's fill and hairline (surface-chips.css), with its method in code, semibold, in the text color: its method never
+ * takes its card's or row's change hue. Leading a removed card's struck title (`pk-diff-text`) or a removed band item,
+ * it follows the text it leads: muted and struck through, on a struck chip's lighter fill. A held pane (`data-pane`)
+ * shows Before as it is.
+ */
+.pk .pk-svg-http-verb > .pk-svg-chip-fill {
+  rx: var(--projections-radius-sm);
+}
+/* The hairline is inset half its width (`chipMetrics.edge`, one unit), so its corners follow the fill's. */
+.pk .pk-svg-http-verb > .pk-svg-chip-edge {
+  rx: max(0px, calc(var(--projections-radius-sm) - 0.5px));
+}
+.pk .pk-svg-http-verb > text {
+  fill: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--projections-font-size-xs);
+  font-weight: var(--projections-font-weight-semibold);
+}
+.pk:not([data-pane])
+  :is([data-change='removed'] .pk-svg-http-verb:has(+ .pk-diff-text), .pk-svg-http-verb[data-change='removed']:not([data-replaced])) {
+  /* Lighter with its change's emphasis, as its hue fades with it (surface-chips.css). */
+  --pk-chip-strength: calc(var(--pk-chip-neutral) + (var(--pk-chip-struck) - var(--pk-chip-neutral)) * var(--emphasis, 1));
+}
+.pk:not([data-pane])
+  :is([data-change='removed'] .pk-svg-http-verb:has(+ .pk-diff-text), .pk-svg-http-verb[data-change='removed']:not([data-replaced]))
+  > text {
+  fill: var(--muted);
+  text-decoration: line-through;
+}
+
+/*
+ * A changed method in SVG (`SvgHttpMethodChange`, or a relabeled route's old and new lines), as `HttpMethod` draws one:
+ * each a change pill in its hue (`data-change` on the pill sets it, changes.css), the old one's method struck through,
+ * with the kit's change arrow between them in the muted ink.
+ */
+.pk .pk-svg-http-verb[data-replaced] > .pk-svg-chip-fill {
+  fill: color-mix(in srgb, var(--pk-region-fill) calc(var(--emphasis, 1) * 100%), var(--raised));
+}
+.pk .pk-svg-http-verb[data-replaced] > .pk-svg-chip-edge {
+  stroke: color-mix(in srgb, var(--pk-region-edge) calc(var(--emphasis, 1) * 100%), var(--divider));
+}
+.pk .pk-svg-http-verb[data-replaced][data-change='removed'] > text {
+  text-decoration: line-through;
+}
+.pk .pk-svg-change-arrow {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: var(--projections-border-width);
+  stroke-linecap: butt;
+  stroke-linejoin: round;
 }

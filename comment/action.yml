@@ -34,6 +34,12 @@ inputs:
       The artifact command's artifacts output, for the comment to link each projection's pull request artifact in the
       Artifacts tab. Empty links none.
     default: ''
+  images-only:
+    description: >-
+      Only add images to the comment: show the comment this run's comparison wrote again, with images. It never
+      creates, deletes or replaces a comment, so a newer comparison's comment is left as it is. For the images step,
+      pull-request-images.yml, after the comment job.
+    default: 'false'
   token:
     description: >-
       Token that comments; it needs pull-requests write, and actions read unless the compared pull request run
@@ -65,4 +71,5 @@ runs:
         PROJECTIONS_ARTIFACT_URL: ${{ inputs.artifact-url }}
         PROJECTIONS_HTML_ARTIFACT_URL: ${{ inputs.html-artifact-url }}
         PROJECTIONS_PR_ARTIFACTS: ${{ inputs.pr-artifacts }}
+        PROJECTIONS_IMAGES_ONLY: ${{ inputs.images-only }}
       run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/pull-request/post.mjs"

@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/repository-map:
     library: [packages/extractors/repository-layout]
     entry: [packages/extractors/repository-map/src/lib.rs]

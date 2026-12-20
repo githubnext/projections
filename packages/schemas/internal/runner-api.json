@@ -873,6 +873,10 @@
               "scenarios": {
                 "type": "string",
                 "description": "Its renderer package's sample scenarios file, relative to the repository."
+              },
+              "rendererUnavailable": {
+                "type": "string",
+                "description": "Why its custom renderer can't draw at this revision here, so the built-in renderer for the extraction's schema draws instead: another revision's renderer that its package builds isn't built locally."
               }
             }
           }

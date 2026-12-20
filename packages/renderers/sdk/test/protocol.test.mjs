@@ -397,7 +397,14 @@ test('parseRendererManifest validates bundle manifests', () => {
   assert.notEqual(parseRendererManifest(manifest).handles, manifest.handles)
   // 200 characters, though 400 UTF-16 code units: the limit counts code points, as JSON Schema's maxLength does.
   assert.equal(parseRendererManifest({...manifest, title: '🧭'.repeat(200)}).title.length, 400)
+  // The built-in renderers it nests, by name or a name one handles.
+  assert.deepEqual(parseRendererManifest({...manifest, nests: ['graph', 'dag']}).nests, ['graph', 'dag'])
   for (const invalid of [
+    {...manifest, nests: []},
+    {...manifest, nests: ['graph', 'graph']},
+    {...manifest, nests: ['Graph']},
+    {...manifest, nests: ['a/b']},
+    {...manifest, nests: Array.from({length: 33}, (_, i) => `r${i}`)},
     {...manifest, title: '🧭'.repeat(201)},
     null,
     [],

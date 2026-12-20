@@ -13,12 +13,12 @@ this crate's default composition:
 projections_extractor_php_api::extract(cx, projections_extractor_php_api::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_php_api::main(defaults().after(PASS_PARSE, [stable_only()]))
+    projections_extractor_php_api::main(defaults().after(STAGE_PARSE, [stable_only()]))
 }
 ```
 
@@ -58,7 +58,7 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   `src/emit/classes.rs` a class and which of its members are API (`reachable`),
   `src/emit/members.rs` each member, and `src/emit/text.rs` signatures, contract
   facts and deprecation.
-- `src/lib.rs` holds the `Api` the passes build: the manifest and the sources it
+- `src/lib.rs` holds the `Api` the stages build: the manifest and the sources it
   autoloads, read through the Context (so the runner can serve them from Git
   objects, `access: files`), each source's parsed declarations (`Parsed`), the
   files it can't read, reported unresolved, then the entities. `Api::retain`
@@ -73,33 +73,34 @@ written as `#[Name(arguments)]`. A constructor's promoted parameter is also a
 `retain` keeps or leaves it out by its own attributes and tags while the
 constructor's signature still lists the parameter.
 
-## Passes
+## Stages
 
-`defaults()` runs these passes over an `Api`, in order:
+`defaults()` runs these stages over an `Api`, in order:
 
-| Pass                                 | What it does                                                                                                                                                                                                      |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `manifest` (`PASS_MANIFEST`)         | Reads `inputs.root`, `inputs.namespaces`, `composer.json` and the sources its `autoload` names. A revision without `composer.json` is absent, and later passes do nothing; a manifest without an `autoload` fails |
-| `parse` (`PASS_PARSE`)               | Reads each source's declarations (`Api::parsed`); a file it can't read is warned of and listed in `metadata.unresolved`                                                                                           |
-| `declarations` (`PASS_DECLARATIONS`) | Writes the public declarations of the namespaces read, and the protected members of classes that can be extended, leaving out `@internal` ones                                                                    |
+| Stage                                                | What it does                                                                                                                                                                                                      |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `php-public-api/manifest` (`STAGE_MANIFEST`)         | Reads `inputs.root`, `inputs.namespaces`, `composer.json` and the sources its `autoload` names. A revision without `composer.json` is absent, and later stages do nothing; a manifest without an `autoload` fails |
+| `php-public-api/parse` (`STAGE_PARSE`)               | Reads each source's declarations (`Api::parsed`); a file it can't read is warned of and listed in `metadata.unresolved`                                                                                           |
+| `php-public-api/declarations` (`STAGE_DECLARATIONS`) | Writes the public declarations of the namespaces read, and the protected members of classes that can be extended, leaving out `@internal` ones                                                                    |
 
-`Passes` puts a pass of a team's own `before` or `after` a named one, `replace`s
-one or runs `without` one; a composition naming a pass it lacks fails, listing
-the passes it has. `extract(cx, passes)` runs a composition and writes the
-extraction, `main(passes)` runs it as an extractor process.
+`Pipeline` puts a stage of a team's own `before` or `after` a named one,
+`replace`s one or runs `without` one; a composition naming a stage it lacks, or
+with two stages of one name, fails, listing the stages it has.
+`extract(cx, pipeline)` runs the pipeline and writes the extraction,
+`main(pipeline)` runs it as an extractor process.
 
 ## Extending
 
-A team's conventions are passes between `parse` and `declarations`. They read
+A team's conventions are stages between `parse` and `declarations`. They read
 each parsed declaration's `Declared` (its doc comment's tags and its attributes)
 and leave out, with `Api::retain`, what the team's markers say isn't API. This
 one hides what a team marks `#[Experimental]`, a class's members with it:
 
 ```rust
-use projections_extractor_php_api::{PASS_PARSE, Pass, defaults};
+use projections_extractor_php_api::{STAGE_PARSE, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
-    let stable_only = Pass::new("stable-only", |api| {
+    let stable_only = Stage::new("stable-only", |api| {
         api.retain(|declared| {
             !declared.attributes.iter().any(|attribute| {
                 attribute.trim_start_matches("#[").trim_start_matches('\\').starts_with("Experimental")
@@ -107,14 +108,14 @@ fn main() -> std::process::ExitCode {
         });
         Ok(())
     });
-    projections_extractor_php_api::main(defaults().after(PASS_PARSE, [stable_only]))
+    projections_extractor_php_api::main(defaults().after(STAGE_PARSE, [stable_only]))
 }
 ```
 
 Every other declaration is the built-in's, under the same ID, so a comparison
 with the built-in's extraction lines up. `tests/extend.rs` is this extension's
 conformance test: it checks what it hides and that the rest is unchanged, and
-that a composition naming a pass it lacks fails.
+that a composition naming a stage it lacks fails.
 
 ## Tests
 

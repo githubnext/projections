@@ -1,4 +1,4 @@
-// Reading Rust source and Cargo manifests for the decomposable built-ins check, from text, without a toolchain.
+// Reading Rust source and Cargo manifests for the built-ins check, from text, without a toolchain.
 import {normalize, parent} from './paths.mjs'
 
 /** The Rust crate that holds `file`: its directory and manifest text, or undefined. */

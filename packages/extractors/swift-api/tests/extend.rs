@@ -1,9 +1,9 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's API convention composed on top of
-//! the built-in's default composition, through the public library alone, without changing the built-in. Its pass is
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's API convention composed on top of
+//! the built-in's default composition, through the public library alone, without changing the built-in. Its stage is
 //! the example the README's "Extending" section shows.
 
 use projections_extractor_sdk::{repository_files, testing};
-use projections_extractor_swift_api::{PASS_DECLARATIONS, Pass, Passes, declared_name, defaults, extract, retain_symbols};
+use projections_extractor_swift_api::{Pipeline, STAGE_DECLARATIONS, Stage, declared_name, defaults, extract, retain_symbols};
 use serde_json::{Map, Value, json};
 use std::fs;
 use std::path::Path;
@@ -12,16 +12,16 @@ use std::path::Path;
 const UNDERSCORED: &str = "swift:Ledger.Ledger._debugDump()";
 
 /// The team's convention: a declaration whose name starts with an underscore is the package's own, though public.
-fn underscored() -> Pass {
-    Pass::new("underscored", |database| {
+fn underscored() -> Stage {
+    Stage::new("underscored", |database| {
         retain_symbols(&mut database.graphs, |symbol| !declared_name(symbol).starts_with('_'));
         Ok(())
     })
 }
 
 /// The convention on top of the built-in.
-fn compose() -> Passes {
-    defaults().before(PASS_DECLARATIONS, [underscored()])
+fn compose() -> Pipeline {
+    defaults().before(STAGE_DECLARATIONS, [underscored()])
 }
 
 /// The `Ledger` module's symbol graph from the compatibility fixture, with a public `Ledger._debugDump()` method beside
@@ -63,15 +63,15 @@ fn graph() -> Value {
     graph
 }
 
-/// The extraction `passes` make of the graphs.
-fn extraction(passes: Passes) -> Value {
+/// The extraction `pipeline` make of the graphs.
+fn extraction(pipeline: Pipeline) -> Value {
     let root = tempfile::tempdir().unwrap();
     let root = root.path().canonicalize().unwrap();
     fs::create_dir_all(root.join("graphs")).unwrap();
     fs::write(root.join("graphs/Ledger.symbols.json"), graph().to_string()).unwrap();
     let definition = json!({"id": "api", "extractor": "swift-public-api", "inputs": {"symbolGraphPath": "graphs"}});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
 }
 
 /// The items of `kind` by ID.
@@ -104,38 +104,41 @@ fn a_teams_api_convention_composes_on_the_default() {
 }
 
 #[test]
-fn a_composition_naming_a_pass_it_lacks_fails() {
+fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "api", "extractor": "swift-public-api", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("symbols", [underscored()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass after `symbols`") && error.contains("graphs, declarations"),
+        error.contains("a stage after `symbols`") && error.contains("swift-public-api/graphs, swift-public-api/declarations"),
         "{error}"
     );
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "api", "extractor": "swift-public-api", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(
         &cx,
         defaults()
-            .before("graphs", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before(
+                "swift-public-api/graphs",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("symbols", [underscored()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass after `symbols`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `symbols`, which it doesn't have"), "{error}");
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
@@ -145,13 +148,13 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }
 
-/// The extraction of `graphs` (file name and graph) with `passes`.
-fn extraction_of(graphs: &[(&str, Value)], passes: Passes) -> Value {
+/// The extraction of `graphs` (file name and graph) with `pipeline`.
+fn extraction_of(graphs: &[(&str, Value)], pipeline: Pipeline) -> Value {
     let root = tempfile::tempdir().unwrap();
     let root = root.path().canonicalize().unwrap();
     fs::create_dir_all(root.join("graphs")).unwrap();
@@ -160,7 +163,7 @@ fn extraction_of(graphs: &[(&str, Value)], passes: Passes) -> Value {
     }
     let definition = json!({"id": "api", "extractor": "swift-public-api", "inputs": {"symbolGraphPath": "graphs"}});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
 }
 
 /// A fixture's symbol graph, by its path under the swift-public-api fixtures.
@@ -202,13 +205,13 @@ fn leaving_a_requirement_out_leaves_out_its_default_implementation() {
             fixture("compatibility/after.symbols/LedgerCore.symbols.json"),
         ),
     ];
-    let requirement = Pass::new("requirement", |database| {
+    let requirement = Stage::new("requirement", |database| {
         retain_symbols(&mut database.graphs, |symbol| symbol["identifier"]["precise"] != REQUIREMENT);
         Ok(())
     });
     let built_in = items(&extraction_of(&graphs, defaults()), "entities");
     let extended = items(
-        &extraction_of(&graphs, defaults().before(PASS_DECLARATIONS, [requirement])),
+        &extraction_of(&graphs, defaults().before(STAGE_DECLARATIONS, [requirement])),
         "entities",
     );
     assert!(built_in.contains_key("swift:Ledger.Account.post(_:)"), "{:?}", built_in.keys());

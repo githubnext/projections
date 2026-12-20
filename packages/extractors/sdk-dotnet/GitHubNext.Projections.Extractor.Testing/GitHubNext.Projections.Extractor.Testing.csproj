@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Testing helpers for extractors and extensions: a request for a directory without a runner, golden files, and the
+       extension conformance harness. The base class library and the SDK alone. -->
+  <PropertyGroup>
+    <RootNamespace>GitHubNext.Projections.Extractor.Testing</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../GitHubNext.Projections.Extractor/GitHubNext.Projections.Extractor.csproj" />
+  </ItemGroup>
+</Project>

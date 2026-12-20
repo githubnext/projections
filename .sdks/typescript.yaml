@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=../packages/schemas/internal/sdks.json
+# The TypeScript extractor SDK (docs/contracts/extractors.md#conformance).
+language: typescript
+title: TypeScript
+root: packages/sdk
+packages: [packages/sdk/src/extractor.ts, packages/sdk/src/extractor]
+published: '@githubnext/projections-sdk'
+manifest: packages/sdk/package.json
+driver:
+  run: {argv: [node, packages/sdk/conformance/driver.mjs]}
+tiers: [core, generated-values, tokens, pipeline]
+# The built-ins check reads a library, an entry and a conformance test in this language with this.
+gate: tools/scripts/check-built-ins/languages/typescript.mjs

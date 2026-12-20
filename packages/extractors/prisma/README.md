@@ -13,12 +13,12 @@ is this crate's default composition:
 projections_extractor_prisma::extract(cx, projections_extractor_prisma::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_prisma::main(defaults().after(PASS_ENTITIES, [conventions()]))
+    projections_extractor_prisma::main(defaults().after(STAGE_ENTITIES, [conventions()]))
 }
 ```
 
@@ -57,40 +57,53 @@ what they document. The parser does too: each block, field and enum value has
 the `docs` on the lines just above it (without the `///` and one space), and the
 resolved `Model`, `ModelField` and `Enum` keep them. A run of comments a blank
 line separates from a declaration isn't its, and a `///` after code on its line
-belongs to that line. The built-in draws no docs; a pass reads them.
+belongs to that line. The built-in draws no docs; a stage reads them.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Database` passes share: the extractor's
+A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the schema files' `sources`, their parsed `files`, the resolved
-`schema`, and the `entities`, `relationships` and more `metadata`. `defaults()`
-is, in order:
+`schema`, the `entities`, `relationships` and more `metadata`, the `budget` its
+conventions' hooks share and the entities as `drawn` before them, which those
+hooks see. `defaults()` is, in order:
 
-| Pass       | What it does                                                                                       |
-| ---------- | -------------------------------------------------------------------------------------------------- |
-| `files`    | Finds the schema files (`inputs.schema`, `inputs.schemas` or every `.prisma` file) and reads them. |
-| `parse`    | Parses each file into its blocks, with their documentation comments.                               |
-| `resolve`  | Resolves the blocks into one validated data model.                                                 |
-| `entities` | Draws each table and view, its columns, keys and indexes, the relations, and the enums.            |
+| Stage                       | What it does                                                                                       |
+| --------------------------- | -------------------------------------------------------------------------------------------------- |
+| `prisma-schema/files`       | Finds the schema files (`inputs.schema`, `inputs.schemas` or every `.prisma` file) and reads them. |
+| `prisma-schema/parse`       | Parses each file into its blocks, with their documentation comments.                               |
+| `prisma-schema/resolve`     | Resolves the blocks into one validated data model.                                                 |
+| `prisma-schema/entities`    | Draws each table and view, its columns, keys and indexes, the relations, and the enums.            |
+| `prisma-schema/conventions` | Draws the definition's `inputs.conventions` on the entities; nothing without them.                 |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Change the blocks after `parse`, the data model after `resolve`, or annotate the
-entities after `entities`. With `inputs.snapshot`, the extraction is the
-pre-exported schema and no pass runs.
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Change the blocks after `parse`, the data model
+after `resolve`, or annotate the entities after `entities`. With
+`inputs.snapshot`, the extraction is the pre-exported schema and no stage runs.
+
+## Conventions
+
+The built-in's tier 1 and 2 conventions (`inputs.conventions`; see the
+[`prisma-schema` README](../prisma-schema/README.md#conventions)) are the
+`conventions` module: `conventions::read` checks a definition's, and each one
+builds a stage, `conventions::tag(key, on, tag)` for a documentation tag and
+`conventions::hook(key, on, source)` for a CEL hook, which a custom extractor
+composes as it would its own. The `conventions` stage runs a definition's. The
+extension conformance test checks each against the hand-written stage it stands
+for.
 
 ## Extending
 
-This pass reads a team's conventions from documentation comments: `/// @pii`
+This stage reads a team's conventions from documentation comments: `/// @pii`
 marks a field's column as personal data, and `/// @audited` a model's table as
 audited, in their entities' data:
 
 ```rust
-use projections_extractor_prisma::{PASS_ENTITIES, Pass, column_id, defaults, table_id};
+use projections_extractor_prisma::{STAGE_ENTITIES, Stage, column_id, defaults, table_id};
 use serde_json::json;
 
-fn conventions() -> Pass {
-    Pass::new("conventions", |database| {
+fn conventions() -> Stage {
+    Stage::new("house-conventions", |database| {
         let tagged = |docs: &[String], tag: &str| docs.iter().any(|line| line.trim() == tag);
         let mut marks: Vec<(String, &str)> = Vec::new();
         for model in &database.schema.models {
@@ -113,12 +126,12 @@ fn conventions() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_prisma::main(defaults().after(PASS_ENTITIES, [conventions()]))
+    projections_extractor_prisma::main(defaults().after(STAGE_ENTITIES, [conventions()]))
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes this pass on top of the default and checks that every entity
+test: it composes this stage on top of the default and checks that every entity
 the built-in draws is there, unchanged, beside the conventions' data.
 
 ## Tests

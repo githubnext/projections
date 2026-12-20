@@ -79,6 +79,24 @@ export const messages = {
   diagnosticFieldNotPositive: "{label}'s {field} must be a whole number from 1, not {value}",
   /** Said when a failure's summary is not a nonempty string. */
   failNeedsSummary: "{function} needs a summary, a nonempty string, not {summary}",
+  /** Said when an extractor ends with an error that says nothing, which its failure report names. */
+  extractorFailed: "The extractor failed",
+  /** Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have. */
+  stageMissing: "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}",
+  /** Said when a pipeline has two stages with one name. */
+  stageDuplicate: "the pipeline has two stages named `{name}`; its stages are {stages}",
+  /** Said when an extension's extraction lacks an item the built-in's has. */
+  extensionLostItem: "The extension lost built-in item {id}",
+  /** Said when an extension's extraction has an item of the built-in's, changed. */
+  extensionChangedItem: "The extension changed built-in item {id}",
+  /** Said when an extension's extraction has another schema than the built-in's. */
+  extensionChangedSchema: "The extension changed the built-in schema",
+  /** Said when an extension draws another extraction when run again on the same input. */
+  extensionNotDeterministic: "The extension is not deterministic",
+  /** Said when an extraction the harness reads claims an ID it has as a previous ID, or entities and relationships claim one previous ID. */
+  extensionAmbiguousPreviousId: "Ambiguous previous ID {id}",
+  /** Said when a value to write as JSON holds a number JSON cannot hold. */
+  numberNotFinite: "JSON numbers are finite, not {value}",
   /** Said when a basis has no parts, or too many. */
   basisPartCount: "A basis has 1 to {maxBasisParts} parts, not {count}",
   /** Said when a basis part's name is not a letter, then up to 63 letters, digits, `_` or `-`. */

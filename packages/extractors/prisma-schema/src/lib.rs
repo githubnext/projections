@@ -1,7 +1,7 @@
 //! Prisma schema: the tables, columns, keys, indexes, relations and enums a Prisma schema declares, parsed without
 //! Node, Prisma or a database.
 //!
-//! The built-in is composable (see docs/design/decomposable-built-ins.md): everything it extracts is the public
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public
 //! `projections-extractor-prisma` library, and its extraction is that library's default composition,
 //! `extract(cx, defaults())`, as a custom extractor that composes its own conventions on top runs it. This crate only
 //! describes it.
@@ -25,15 +25,21 @@ pub fn descriptor() -> Descriptor {
         trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
-        inputs: json!({"schema":"Prisma schema file or folder; otherwise discovers .prisma files","schemas":"Multiple schema files or folders","snapshot":"Pre-exported effective schema"}),
+        inputs: json!({"schema":"Prisma schema file or folder; otherwise discovers .prisma files","schemas":"Multiple schema files or folders","snapshot":"Pre-exported effective schema","conventions":"Data fields from documentation tags or CEL hooks (fields)"}),
         template_inputs: None,
         template_execution: None,
         detects: &["*.prisma", "**/*.prisma"],
     }
 }
 
+/// Conventions are data and CEL hooks, which read nothing but the schema: none needs trust.
 pub fn requires_trust(_inputs: &Value) -> bool {
     false
+}
+
+/// Checks `inputs` when the definition loads: its conventions ([`projections_extractor_prisma::conventions`]).
+pub fn check_inputs(inputs: &Value) -> Result<(), projections_extractor_prisma::conventions::Problems> {
+    projections_extractor_prisma::conventions::check(inputs)
 }
 
 /// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
@@ -44,7 +50,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     named_or(inputs, &["schema", "schemas", "snapshot"], under(".", &["**/*.prisma"]))
 }
 
-/// The default composition of the `prisma` library's passes.
+/// The default pipeline of the `prisma` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

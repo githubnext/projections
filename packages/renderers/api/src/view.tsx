@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, stripeAttribute, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import type {RendererControl, RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
+import type {RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
 import {
   changeMark,
   type ChangesScope,
@@ -34,6 +34,7 @@ import {comparisonNames, comparisonRows, compactRows, declarationLimit, declarat
 import {apiSection, declarationSections, rowSection, sectionOrder, type SectionId} from './sections.js'
 import {sectionCount} from './section-count.js'
 import {routeMethod, sharedRoutePrefix} from './routes.js'
+import {plainPill, routePill, showsPreviousLabel, type RoutePill} from './route-pill.js'
 import {rowNames, type Names} from './row-names.js'
 import {breakingFirst, compatibilityOf, reasonText, type Compatibility} from './compatibility.js'
 import type {Side} from './signature.js'
@@ -45,17 +46,11 @@ import type {accepts} from './accepts.js'
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import {useNameCuts} from './name-fit.js'
 import {DeclarationName} from './name-view.js'
+import {apiControls} from './controls.js'
+import {isMcpSurface} from './mcp.js'
+import {McpView} from './mcp-view.js'
 
-/** Offered when the comparison is classified: list only its breaking changes. */
-export const apiControls = [
-  {
-    id: 'breakingOnly',
-    label: 'Breaking only',
-    description: 'Show only declarations whose change breaks consumers',
-    type: 'toggle',
-    default: false,
-  },
-] as const satisfies RendererControl[]
+export {apiControls} from './controls.js'
 
 /** A section's title, with the path prefix its routes share when its compact rows leave it out: `Routes under /api`. */
 function sectionTitle(title: string, prefix: string | undefined): ReactNode {
@@ -96,6 +91,14 @@ function Identity({ids, labels}: {ids: string[]; labels: string[]}) {
   )
 }
 
+/** Inline style with CSS custom properties. */
+type Style = CSSProperties & Record<`--${string}`, number | string>
+
+/** A row's emphasis as `--emphasis`, which the kit's change pills in its header fade with. */
+function emphasisStyle(emphasis: number): Style {
+  return {'--emphasis': emphasis}
+}
+
 /**
  * One declaration row. In a comparison it ends in a change footer (kit
  * `ChangeFooter`) spanning the row: every row reserves it, and it states the
@@ -105,6 +108,7 @@ function Declaration({
   row,
   entity,
   previous,
+  pill = plainPill,
   emphasis,
   comparing,
   selected,
@@ -122,6 +126,8 @@ function Declaration({
   row: EntityChange<Entity>
   entity: Entity
   previous?: Entity | undefined
+  /** What its route's method pill shows in the diff (`routePill`). */
+  pill?: RoutePill
   emphasis: number
   comparing: boolean
   selected: boolean
@@ -149,7 +155,7 @@ function Declaration({
   // A declaration is one thing the list draws, a change when it changed.
   useDrawnItem(isChanged(row))
   const classified = compatibility?.changes.get(row.id)
-  const relabelled = previous && previous.label !== entity.label
+  const relabelled = showsPreviousLabel(previous, entity, pill)
   const shown = previous ? [previous, entity] : [entity]
   const {ids, qualified, short} = rowNames({entity, previous, side, names, compactNames, compact, routePrefix})
   return (
@@ -161,7 +167,7 @@ function Declaration({
       {...(diff ? changeMark(row) : {})}
     >
       <div className="api-declaration-name">
-        <span className="api-declaration-head">
+        <span className="api-declaration-head" style={emphasisStyle(emphasis)}>
           {relabelled && (
             <span className="api-previous-label">
               <span className="sr-only">Previously </span>
@@ -176,6 +182,8 @@ function Declaration({
             qualified={qualified}
             shown={short}
             method={routes ? routeMethod(short ?? qualified ?? entity.label) : undefined}
+            change={pill.change}
+            was={pill.was}
             select={selectControl(selected)}
             onClick={() => onSelect(row.id)}
           />
@@ -241,6 +249,11 @@ function useSectionFolds(
   return {entries, expand, collapse}
 }
 
+/** The API: an MCP server's surface as tables of what it lists (`McpView`), any other API as its declarations. */
+export function ApiView(props: RendererProps<typeof accepts>) {
+  return isMcpSurface(props.model) ? <McpView {...props} /> : <DeclarationsView {...props} />
+}
+
 /**
  * Exported declarations, one row each. In `diff` mode every declaration of
  * both revisions is listed once, in ID order (past the limit, drawing its
@@ -249,7 +262,7 @@ function useSectionFolds(
  * listed, and with highlighting each pane marks its side of the changes. In a
  * comparison every row reserves its status, so status never moves a row.
  */
-export function ApiView(props: RendererProps<typeof accepts>) {
+function DeclarationsView(props: RendererProps<typeof accepts>) {
   const {
     model,
     init,
@@ -321,7 +334,8 @@ export function ApiView(props: RendererProps<typeof accepts>) {
     )
   // One status cell width for every row, from the longest change status this comparison can show.
   const parts = Math.max(1, ...rows.map(row => statusParts(row).length))
-  const style = comparing ? ({'--pk-status-width': parts > 1 ? '21ch' : '11ch'} as CSSProperties) : undefined
+  const statusWidth: Style = {'--pk-status-width': parts > 1 ? '21ch' : '11ch'}
+  const style = comparing ? statusWidth : undefined
   const compact = entries.filter(entry => entry.type === 'item').length > compactRows
   const root = useRef<HTMLDivElement>(null)
   // A compact name wraps where its row has room, and is cut only where wrapping would make a one-line row taller:
@@ -382,19 +396,21 @@ export function ApiView(props: RendererProps<typeof accepts>) {
       compact,
     }
     if (diff) {
+      const pill = routePill(item, routes)
       return (
         <Declaration
           key={item.id}
           {...common}
           entity={(item.after ?? item.before)!}
           previous={item.after && item.before}
+          pill={pill}
           emphasis={emphasisOf(item)}
         >
           <div className="api-signature-line">
             <DiffSignature row={item} />
             <Attributes row={item} emphasized={emphasisOf(item) > 0} />
           </div>
-          <DataChanges row={item} emphasis={emphasisOf(item)} />
+          <DataChanges row={item} emphasis={emphasisOf(item)} methods={pill} />
         </Declaration>
       )
     }

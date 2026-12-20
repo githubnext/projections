@@ -124,7 +124,7 @@ function DefaultView({projection: p, props}: {projection: ProjectionController; 
       </p>
       {props.comparator && (
         <div className="ph-comparator pj:sr-only" data-comparator={props.comparator.id}>
-          <ComparatorLine comparator={props.comparator} />
+          <ComparatorLine comparator={props.comparator} made={props.comparisonMade} />
         </div>
       )}
       {/*

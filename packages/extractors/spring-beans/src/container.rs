@@ -1,4 +1,4 @@
-//! What passes share ([`Container`]), and how the default passes draw beans: each bean as the dependency-injection
+//! What stages share ([`Container`]), and how the default stages draw beans: each bean as the dependency-injection
 //! model's service, registration and implementation, and each dependency as a `dependsOn` relationship.
 
 use crate::SCHEMA;
@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// The prefix of a service's ID: `service:<bean name>`. Items a team's pass adds use prefixes of their own.
+/// The prefix of a service's ID: `service:<bean name>`. Items a team's stage adds use prefixes of their own.
 pub const SERVICE_PREFIX: &str = "service:";
 /// The prefix of an implementation's ID: `implementation:<bean name>`.
 pub const IMPLEMENTATION_PREFIX: &str = "implementation:";
@@ -197,20 +197,20 @@ pub fn depends_on(bean: &str, dependency: &Dependency, target: &str) -> Value {
     relationship
 }
 
-/// What passes share: the bean model and options they start from, which beans the extraction keeps, and the entities,
+/// What stages share: the bean model and options they start from, which beans the extraction keeps, and the entities,
 /// relationships, metadata and limitations they draw.
 pub struct Container {
     /// The application's beans, as the helper read them.
     pub model: Model,
     /// The definition's inputs.
     pub options: Options,
-    /// The beans the extraction keeps, by name: by [`crate::PASS_SELECT`].
+    /// The beans the extraction keeps, by name: by [`crate::STAGE_SELECT`].
     pub kept: BTreeSet<String>,
     /// The extraction's entities, by ID; one drawn again with the same ID replaces it.
     pub entities: BTreeMap<String, Value>,
     /// The extraction's relationships, by ID.
     pub relationships: BTreeMap<String, Value>,
-    /// The extraction's metadata, beside its limitations: by [`crate::PASS_METADATA`].
+    /// The extraction's metadata, beside its limitations: by [`crate::STAGE_METADATA`].
     pub metadata: Map<String, Value>,
     /// What the extraction leaves out, in `metadata.limitations`.
     pub limitations: Vec<String>,
@@ -219,7 +219,7 @@ pub struct Container {
 }
 
 impl Container {
-    /// What passes start from: `model`, read with `options`, and nothing kept or drawn yet.
+    /// What stages start from: `model`, read with `options`, and nothing kept or drawn yet.
     pub fn new(model: Model, options: Options) -> Self {
         let index = model.beans.iter().enumerate().map(|(at, bean)| (bean.name.clone(), at)).collect();
         Container {
@@ -234,7 +234,7 @@ impl Container {
         }
     }
 
-    /// The bean named `name`. A pass may change `model.beans`, so a bean that is no longer where the index built when
+    /// The bean named `name`. A stage may change `model.beans`, so a bean that is no longer where the index built when
     /// the container was made is looked up by name.
     pub fn bean(&self, name: &str) -> Option<&Bean> {
         let indexed = (self.index.get(name))
@@ -267,7 +267,7 @@ impl Container {
         self.relationships.insert(id, relationship);
     }
 
-    /// The select pass: every bean ([`Include::All`]) or the application's, plus the beans they inject.
+    /// The select stage: every bean ([`Include::All`]) or the application's, plus the beans they inject.
     pub fn select(&mut self) {
         let all = self.options.include == Include::All;
         let selected: Vec<String> = self
@@ -304,7 +304,7 @@ impl Container {
         }
     }
 
-    /// The registrations pass: each kept bean, drawn with [`Container::register`].
+    /// The registrations stage: each kept bean, drawn with [`Container::register`].
     pub fn registrations(&mut self) {
         let names: Vec<String> = (self.model.beans.iter())
             .filter(|bean| self.kept.contains(&bean.name))
@@ -315,7 +315,7 @@ impl Container {
         }
     }
 
-    /// The dependencies pass: each kept bean's dependency on each kept bean Spring chose for it.
+    /// The dependencies stage: each kept bean's dependency on each kept bean Spring chose for it.
     pub fn dependencies(&mut self) {
         let mut drawn = Vec::new();
         for name in &self.kept {
@@ -331,7 +331,7 @@ impl Container {
         }
     }
 
-    /// The metadata pass: Spring's versions, the main class, which beans are kept, the application's packages, and the
+    /// The metadata stage: Spring's versions, the main class, which beans are kept, the application's packages, and the
     /// limitations.
     pub fn describe(&mut self) {
         let model = &self.model;

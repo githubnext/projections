@@ -1,52 +1,7 @@
 import assert from 'node:assert/strict'
-import {mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync} from 'node:fs'
-import {tmpdir} from 'node:os'
-import path from 'node:path'
-import test, {type TestContext} from 'node:test'
-import {fileURLToPath} from 'node:url'
-import {
-  analyze,
-  defaults,
-  type Extraction,
-  type ExtractorContext,
-  type Json,
-  printed,
-  run,
-  TYPESCRIPT_PUBLIC_API,
-} from '@githubnext/projections-sdk/extractors/typescript-public-api'
-
-// The repository's root, where the workspace installs `typescript`, as a project's checkout would.
-const checkout = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)))
-const PACKAGE = '@fixture/widgets'
-const configuration = {
-  compilerOptions: {strict: true, module: 'nodenext', moduleResolution: 'nodenext', target: 'es2022', noEmit: true},
-  include: ['src'],
-}
-
-/** A package of `files` (beside its manifest and tsconfig), extracted with the `printed` stage after the built-in's. */
-async function extract(t: TestContext, files: Record<string, string>, withPrinted = true): Promise<Extraction> {
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'printed-')))
-  t.after(() => rmSync(root, {recursive: true, force: true}))
-  const all = {'package.json': JSON.stringify({name: PACKAGE, type: 'module'}), 'tsconfig.json': JSON.stringify(configuration), ...files}
-  for (const [file, text] of Object.entries(all)) {
-    mkdirSync(path.dirname(path.join(root, file)), {recursive: true})
-    writeFileSync(path.join(root, file), text)
-  }
-  const definition = {id: 'api', extractor: 'typescript-public-api', renderer: 'api', inputs: {entrypoints: {'.': 'src/index.ts'}}}
-  const context: ExtractorContext = {
-    extractor: 'typescript-public-api',
-    files: Object.keys(all),
-    toolchain: {checkout},
-    input: {
-      protocolVersion: 0,
-      projection: {id: 'api', definition},
-      repository: {root, mode: 'materialized', revision: {kind: 'commit', commit: 'fixture', ref: 'HEAD', dirty: false}},
-      capabilities: {trusted: false, network: false},
-    },
-  }
-  const pipeline = withPrinted ? defaults().after(TYPESCRIPT_PUBLIC_API.MEMBERS, printed()) : defaults()
-  return run(await analyze(context), pipeline)
-}
+import test from 'node:test'
+import type {Extraction, Json} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+import {extract, PACKAGE} from './typescript-public-api/package.ts'
 
 /** Each entity's `contract.printed`, by the part of its ID after the package and subpath. */
 function texts(extraction: Extraction): Map<string, Json | undefined> {
@@ -144,6 +99,6 @@ test('a class with private members keeps the module declaring it, so moving it s
 })
 
 test('the built-in leaves the stage out until readers know the fact', async t => {
-  const extraction = await extract(t, {'src/impl.ts': impl, 'src/index.ts': 'export { Widget } from "./impl.js";\n'}, false)
+  const extraction = await extract(t, {'src/impl.ts': impl, 'src/index.ts': 'export { Widget } from "./impl.js";\n'}, {printed: false})
   assert.ok([...texts(extraction).values()].every(text => text === undefined))
 })

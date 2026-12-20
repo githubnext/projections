@@ -49,9 +49,9 @@ links:
 
 Within one extractor, a team may compose any stages, utilities and primitives
 from any published extractors, however it likes. Projections doesn't prevent it
-and doesn't particularly encourage it. The rule that extractors don't depend on
-each other ([0028](0028-extractors-are-self-contained.md)) is about one
-extractor running another and feeding on its output, which this isn't.
+and doesn't particularly encourage it. Extractions combine only this way, within
+one extractor: no extractor runs downstream of another, receives another's
+extraction or reads another's output.
 
 ## Why
 
@@ -65,12 +65,12 @@ Whether a particular mix makes sense is the team's call.
 
 ## Implications
 
-- Composing parts never needs `extractor.upstream`. That covers only extractions
-  produced separately: the runner produces each upstream extraction, and a
-  downstream extractor that declares them owns the merge
-  ([0028](0028-extractors-are-self-contained.md)).
-- An extractor never runs another extractor itself, or reads another extractor's
-  output any other way.
+- A team that wants a built-in's items with its own conventions, or two
+  built-ins' items linked, composes their stages in one extractor of its own.
+- An extractor never runs another extractor, or reads another extractor's output
+  any other way. `extractor.upstream`, which fed built-ins' finished extractions
+  to a downstream extractor, is removed
+  ([extractor composition](../docs/design/extractor-composition.md)).
 - Each part is covered by its extractor's semantic version, and the team's
   lockfile pins every package a mix draws from
   ([0018](0018-integrations-as-extractors.md)).
@@ -82,6 +82,7 @@ Whether a particular mix makes sense is the team's call.
 - Composing stages from only one extractor: it couldn't be enforced, since the
   parts are ordinary library code, and it would block reusing a shared
   primitive.
-- Treating a mix of parts as combining extractions, through
-  `extractor.upstream`: a team would run whole extractors to reuse one stage,
-  and the merge would happen after extraction rather than inside the pipeline.
+- Combining finished extractions, with one extractor downstream of others: the
+  merge would happen after extraction, on output that has lost the facts the
+  stages had, and each extraction would depend on others it can't be cached or
+  compared without.

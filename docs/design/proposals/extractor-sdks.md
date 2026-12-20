@@ -52,10 +52,9 @@ in its ecosystem's language.
 **Extractors don't depend on each other**
 ([self-contained](#extractors-are-self-contained)). Within one extractor, a team
 may compose stages, utilities and primitives from any published extractors
-however it likes; we don't prevent it and don't particularly encourage it. What
-isn't allowed is one extractor running another and feeding on its output: only
-an explicit downstream extractor receives separately produced extractions,
-through `extractor.upstream`.
+however it likes; we don't prevent it and don't particularly encourage it.
+Extractions combine only that way, within one extractor. No extractor runs
+downstream of another, receives another's extraction or reads another's output.
 
 **No facts layer in core.** Core sees only extractions. How an extractor reads
 its source, and any helper it runs, are its own: the .NET extractors still run a
@@ -127,8 +126,8 @@ Bundled extractors keep their Rust libraries, which are their home
 ([built-ins that move out](#built-ins-that-move-out)).
 
 **Option B**, a transform over a built-in's finished extraction in any language,
-is **held**, to avoid too many ways to do the same thing. It is revisited only
-on a demonstrated gap ([option B](#option-b-post-processing-in-any-language)).
+is **withdrawn**: it ran downstream of the built-in, and no extractor runs
+downstream of another ([option B](#option-b-post-processing-in-any-language)).
 
 **Decided**: the model, recorded in [decided](#decided). Its details are
 [open questions](#open-questions): reading CI artifacts by default in local
@@ -521,24 +520,15 @@ pipeline with a stage of its own, which is how a team customizes a built-in
 parts drawn from several extractors at once. Projections doesn't prevent mixing
 parts, and doesn't particularly encourage it either; whether a mix makes sense
 is the team's call. However many packages its parts come from, the result is one
-extractor producing one extraction, so it isn't a dependency between extractors
+extractor producing one extraction
 ([0037](../../../.decisions/0037-compose-parts-of-any-extractors.md)).
 
-What extractors don't do is depend on each other: an extractor never runs
-another extractor and feeds that extractor's output into itself, downstream of
-it. `extractor.upstream` covers only extractions produced separately: the runner
-produces each upstream extraction under its own identity, and an explicit
-downstream extractor that declares them receives them and owns the merge,
-including any convention for matching IDs
-([upstream extractions](../extractor-composition.md): built-ins only, at most
-eight, with no upstreams of their own). Composing parts never needs it.
-
-That has one consequence here: a built-in that moves out to a packaged extractor
-must keep working as an `upstream` source, so packaged built-ins count as
-built-ins for `upstream`. The runner resolves and runs one from the examined
-revision's install, under the same trust, supervision and scope as any upstream,
-and the upstream's resolved version joins the downstream's cache key, since it's
-no longer covered by the Projections build.
+That is the only way extractions combine. No extractor runs downstream of
+another, receives another's extraction or reads another's output. A team that
+wants a built-in's items with conventions of its own, or two built-ins' items
+linked, composes their stages in one extractor of its own. The earlier
+`extractor.upstream`, which fed built-ins' finished extractions to a downstream
+extractor, is removed ([extractor composition](../extractor-composition.md)).
 
 ### Migration, with no big bang
 
@@ -805,9 +795,9 @@ Generated, from one source:
    typed constructors (`database.Column(id, label, ColumnData{…})`), the way
    TypeScript's `EntityOf<S, kind>` already types them.
 3. **Constants and limits**: `PROTOCOL_VERSION`, `DEFAULT_SCHEMA`,
-   `MAX_WARNINGS`, the basis limits, `MAX_REQUEST_BYTES`, `MAX_UPSTREAM_BYTES`,
-   `DEFAULT_STDOUT`, `MAX_STDOUT`, `MAX_STDERR`, the entry point's error bound,
-   and the diagnostics envelope's codes, each with its comment.
+   `MAX_WARNINGS`, the basis limits, `MAX_REQUEST_BYTES`, `DEFAULT_STDOUT`,
+   `MAX_STDOUT`, `MAX_STDERR`, the entry point's error bound, and the
+   diagnostics envelope's codes, each with its comment.
 4. **Token weight tables**, as `token-weights.mjs` does now, folded in.
 5. **Message templates** for the shared protocol messages
    (`A warning needs a message, a nonempty string, not %s`), so every SDK says
@@ -1424,8 +1414,7 @@ extraction. For configuration that's enough to relabel, group and add data the
 built-in already copied, but not to make a `Rollout` a workload: the built-in
 never looked inside it, so its references to ConfigMaps and Secrets were never
 added and aren't in the output. Options do that inside the extractor, without
-code, so option B matters less for configuration than for languages, which is
-part of why it is held.
+code, so option B mattered less for configuration than for languages.
 
 ## Every built-in by what it needs
 
@@ -1591,67 +1580,30 @@ What that means for the SDKs:
 
 ## Option B: post-processing in any language
 
-Status: **held.** The owner wants to avoid too many ways to do the same thing,
-so it isn't in any phase, and it's revisited only on a demonstrated gap: a
-convention options can't express, for a team whose language has no SDK. The
-design is kept here for that day.
+Status: **withdrawn** (2026-12-20). It was held, to avoid too many ways to do
+the same thing, and is now ruled out: no extractor runs downstream of another
+([extractors are self-contained](#extractors-are-self-contained)).
 
-An alternative, or a complement, to per-language libraries: a transform that
-runs over a built-in's finished extraction, in any language, typed by our
-schemas.
+It was an alternative, or a complement, to per-language libraries: a transform
+that ran over a built-in's finished extraction, in any language, typed by our
+schemas. A custom extractor would have named the built-in under
+`extractor.upstream`, which is removed
+([extractor composition](../extractor-composition.md)), received its extraction
+and returned it changed, with an SDK helper (`Transform(name, func)`) and a
+preservation check on top.
 
-### How it works
+Its limits stand as reasons too:
 
-Most of it exists. A custom extractor can already name built-ins under
-`extractor.upstream` and receives their extractions in the request
-([upstream extractions](../extractor-composition.md)). Option B adds:
-
-- **A transform helper in every SDK**: `Transform(upstream, func)` reads the
-  named upstream extraction as the generated domain type, calls the team's
-  function and writes the result. It needs only the SDK's core tier and the
-  generated types, so it could arrive in any SDK after phase 0.
-- **A preservation check for transforms**, the `preservation` family run against
-  the upstream extraction: every item keeps its ID; changes are limited to what
-  the transform declares (labels, data fields, added items in its own
-  namespace).
-- **Documentation**, in the extending guide, of when to use it.
-
-An invented example in Python: Larkspur's payments schema marks columns holding
-card data with a `pci_` prefix, and reviewers should see them:
-
-```python
-from projections import transform
-
-def mark_pci(schema):
-    for column in schema.entities_of_kind("column"):
-        if column.label.startswith("pci_"):
-            column.data["classification"] = "pci"
-    return schema
-
-transform("schema", mark_pci)
-```
-
-### Its limits
-
-- **It sees only the output.** Facts the built-in gathered and didn't build into
+- **It saw only the output.** Facts the built-in gathered and didn't build into
   items (an attribute's arguments, a `switch`'s constants, an unexported type)
-  are gone. A convention that needs them can't be written.
-- **It can't change what the built-in finds.** A new entry point that reach
+  were gone, so a convention that needed them couldn't be written.
+- **It couldn't change what the built-in found.** A new entry point that reach
   should follow, a custom kind whose references should be added, or a naming
   strategy that changes physical table names all happen inside the stages.
-- **Bounds.** At most eight upstream extractions, each held to the downstream
-  definition's `execution.maxOutputBytes` and `maxEntities` (64 MiB and 50,000
-  entities by default, up to 128 MiB and 250,000). The composition design's "8
-  MiB per extraction" predates those limits.
-- **Trust.** It is a custom extractor, so it needs `--trust`, which
-  [options](#conventions-options-then-code) don't.
 
-### If it is revisited
-
-It would be a complement for annotation-style conventions, costing a helper and
-a check on top of the generated types. Per-language libraries stay the way to
-change what a built-in finds, which is what building built-ins from public parts
-is for.
+A convention that needs code is a stage in a local extractor that composes the
+built-in's stages, in the built-in's language
+([conventions](#conventions-options-then-code)).
 
 ## Order of work
 
@@ -1937,8 +1889,9 @@ The owner's decisions:
    target it needs to load older applications.
 10. **Registry ownership and approval: deferred.** Packages ship through release
     assets and Git tags until then, and npm waits too.
-11. **Option B: held**, to avoid too many ways to do the same thing. It is out
-    of phase 0 and revisited only on a demonstrated gap.
+11. **Option B: withdrawn** (2026-12-20). It was held, to avoid too many ways to
+    do the same thing; it ran downstream of a built-in's extraction, which no
+    extractor does now ([option B](#option-b-post-processing-in-any-language)).
 12. **SwiftPM and Composer: mirror repositories**,
     `githubnext/projections-swift` and `githubnext/projections-php`, synced by
     the Release workflow, built only when each SDK starts.
@@ -1963,14 +1916,13 @@ The owner's decisions:
     repository's CI published. A fork's pull request needs nothing new: its
     extractors run in the job that runs its tests, and the commenting step only
     reads artifacts ([trust](#trust)).
-18. **Extractors are self-contained** (2026-12-18). An extractor never refers to
-    another extraction's items, and never runs another extractor to feed on its
-    output. Within one extractor, a team may compose any stages, utilities and
-    primitives from any published extractors however it likes; Projections
-    doesn't prevent it and doesn't particularly encourage it (2026-12-19).
-    Separately produced extractions are combined only in a downstream extractor
-    that declares `extractor.upstream` and owns the merge. Packaged built-ins
-    count as built-ins for `upstream`
+18. **Extractors are self-contained** (2026-12-18, revised 2026-12-20). An
+    extractor never refers to another extraction's items. Within one extractor,
+    a team may compose any stages, utilities and primitives from any published
+    extractors however it likes; Projections doesn't prevent it and doesn't
+    particularly encourage it. Extractions combine only that way: no extractor
+    runs downstream of another, receives another's extraction or reads another's
+    output, and `extractor.upstream` is removed
     ([extractors are self-contained](#extractors-are-self-contained)).
 19. **CEL isn't a central tier** (2026-12-18). Whether an extractor's options
     accept an expression language is that extractor's own design, with no

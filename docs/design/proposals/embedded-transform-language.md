@@ -88,8 +88,8 @@ core runs, rather than in Rust. Nothing changes for an extractor that doesn't.
 
 It's also not
 [option B](extractor-sdks.md#option-b-post-processing-in-any-language), which
-#1309 holds. Option B transforms a finished extraction. A script runs between
-the extractor's stages, on the state they share, so it can do what the
+#1309 withdrew. Option B transformed a finished extraction. A script runs
+between the extractor's stages, on the state they share, so it can do what the
 extractor's own stages can: read the parsed document, remove a declaration with
 its members, or add an item before a later stage relates it.
 
@@ -634,9 +634,9 @@ function(options, inputs)
 
 Group resources by their `app.kubernetes.io/part-of` label, and flag workloads
 whose containers have no resource limits. The grouping is an option in #1309's
-[example](extractor-sdks.md#an-example-per-tier) and would stay one; it's here
-to compare the languages on a second shape. The limits check is the part that
-needs a script: it walks each pod template, whose path differs by kind.
+[example](extractor-sdks.md#an-example-of-each) and would stay one; it's here to
+compare the languages on a second shape. The limits check is the part that needs
+a script: it walks each pod template, whose path differs by kind.
 
 **Starlark:**
 

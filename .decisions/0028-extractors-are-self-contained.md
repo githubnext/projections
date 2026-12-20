@@ -72,9 +72,6 @@ adopted and specifies how.
 - To combine or link extractions (joins, shared IDs, a union), write a
   downstream extractor with `extractor.upstream`. It chooses the ID convention
   and the rule for overlapping items.
-- Composing stages, utilities and primitives from several published extractors
-  within one extractor isn't a dependency between extractors, and is allowed
-  ([0037](0037-compose-parts-of-any-extractors.md)).
 - Every extractor follows the same rule, however it's packaged or named. "How do
   extractors reference each other?" isn't an open question; reopening it needs a
   record that supersedes this one.

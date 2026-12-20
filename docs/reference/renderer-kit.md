@@ -7581,7 +7581,8 @@ above the opened run, which folds it again. `as` sets its element (`div` by defa
 a `tr` puts the button in one cell spanning `columns`). Given an `id`, the fold is an item the host sees, and while
 closed it presents the items it folds (`presents`, in `data-entity-aliases`), so the host's selection, hover and
 filter of one find it. It is a kit band (`surfaceMark`), so the renderer checks see it as one of the kit's primitives,
-however it spans its list or grid.
+however it spans its list or grid. In a still image (`useMedium`) it says what it folds, as text where the button
+was, with no glyph and no "Hide": nothing can open it there.
 
 ### `FoldWords`
 

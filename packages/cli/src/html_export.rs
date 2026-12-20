@@ -397,11 +397,13 @@ pub fn export(request: &Request) -> Result<Exported> {
         data["details"] = json!("panel");
     }
     let data = script_json(&data)?;
-    let script = raw_text(&text_asset("export/page.js")?, "\\x3C");
-    let style = raw_text(&text_asset("mount.css")?, "\\3C ");
     let html = match artifact {
-        Some(artifact) => pr_artifact::html(&request.document, artifact, &data, &notices, &script, &style),
-        None => file_html(&request.document, &data, &notices, &script, &style),
+        Some(artifact) => pr_artifact::html(&request.document, artifact, &data, &notices)?,
+        None => {
+            let script = raw_text(&text_asset("export/page.js")?, "\\x3C");
+            let style = raw_text(&text_asset("mount.css")?, "\\3C ");
+            file_html(&request.document, &data, &notices, &script, &style)
+        }
     };
     Ok(Exported {
         html: html.into_bytes(),

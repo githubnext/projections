@@ -70,6 +70,7 @@ import {
   motionRead,
   motionFrames,
   motionStill,
+  stillControls,
 } from './measure.js'
 import type {EntityLabels, ProbeCall, ProbeLayoutAnswer, ProbeLayoutRequest, SharedLayouts} from './types.js'
 import {alertLength} from './constants.js'
@@ -104,6 +105,7 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   opening: args => opening(document.body, Array.isArray(args) ? (args as string[]) : []),
   focus: args => focusFailures(String(args)),
   selectControls: () => focusableSelectControls(),
+  stillControls: () => stillControls(),
   hoverPaint: () => hoverPaint(),
   ringNeutral: args => ringNeutral(String(args)),
   rings: args => ringFailures(args as {id: string; state: 'hover' | 'selected' | 'focus'; arrived?: boolean}),

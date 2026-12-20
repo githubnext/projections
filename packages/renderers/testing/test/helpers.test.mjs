@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 58)
+  assert.equal(allChecks.length, 59)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -125,6 +125,29 @@ const subject = {
     steps: [{changes: ['a']}],
   },
 }
+
+test('still-controls draws a comparison static under Changes and All, and reports the controls left', async () => {
+  const run = async controls => {
+    const {driver, loads} = fakeDriver(['animated', 'diff'])
+    const measure = driver.measure
+    driver.measure = async call =>
+      call === 'stillControls' ? (loads.at(-1).filter?.changesOnly ? controls : []) : measure.call(driver, call)
+    const [result] = await runChecks(driver, subject, {checks: ['still-controls']})
+    return {result, still: loads.filter(load => load.medium === 'static')}
+  }
+  const {result, still} = await run(['button.fold "Show 3 unchanged fields"'])
+  assert.deepEqual(
+    still.map(load => [load.progress, load.comparisonMode, load.filter ? 'changes' : 'all']),
+    [
+      [1, 'diff', 'changes'],
+      [1, 'diff', 'all'],
+    ],
+  )
+  assert.equal(result.status, 'advice')
+  assert.equal(result.details.length, 1)
+  assert.match(result.details[0], /^In the Changes scope, a still image draws the control button\.fold "Show 3 unchanged fields"/u)
+  assert.equal((await run([])).result.status, 'pass')
+})
 
 test('checks share a presentation they only read, and load it again once one acts on it', async () => {
   const diffLoads = loads => loads.filter(load => load.comparisonMode === 'diff' && !load.width)
@@ -1982,10 +2005,15 @@ test('neutral-endpoints lists a unit drawn in a form both revisions share as exe
 test("a built-in renderer's own craft isn't checked against a definition, unless the run names it", () => {
   // `projections check` of a definition that names a built-in renderer: code-font is the built-in harness's to run.
   assert.ok(!selectedChecks({builtInRenderer: true}).includes('code-font'))
-  assert.equal(selectedChecks({builtInRenderer: true}).length, allChecks.length - 1)
-  assert.deepEqual(selectedChecks({}), allChecks)
+  assert.equal(selectedChecks({builtInRenderer: true}).length, allChecks.length - 2)
+  assert.deepEqual(
+    selectedChecks({}),
+    allChecks.filter(id => id !== 'still-controls'),
+  )
   // The harness names it, and so does `projections check --only code-font`.
   assert.deepEqual(selectedChecks({builtInRenderer: true, checks: ['code-font']}), ['code-font'])
+  // Harness-only checks run when named, never by default (#1474).
+  assert.deepEqual(selectedChecks({checks: ['still-controls']}), ['still-controls'])
 })
 
 test('stage-frame names an edge around the stage, a nested scroller and a tall item revealed past its start', async () => {

@@ -251,6 +251,17 @@ no `flags.yaml`" from "`flags.yaml` declares no flags" (see
 files that make up the subject. A missing file whose absence leaves the subject
 in place belongs in `missingInputs` on its own.
 
+If the extractor raises instead, a pull request or CI artifact shows only the
+SDK's words (`The extractor failed with KeyError`) and where the whole error is,
+never the exception's message, which can hold a tool's output or a secret; the
+traceback goes to stderr, the run's log. **To share why, call `fail` with a
+reason in your own words** (`from projections import fail`), keeping tool output
+and secrets out of it:
+`fail("flags.yaml isn't a mapping: list the flags as keys")`.
+`set_summaries("messages")`, before reading the request, designates your
+exceptions' messages for output instead: keeping tool output and secrets out of
+them is then yours.
+
 Because the default comparator matches entities by `id`, pick IDs that stay
 stable when unrelated code changes. `flag:checkout-v2` is durable; `flag:3` (an
 array index) isn't. Keep mutable attributes like version numbers out of IDs and

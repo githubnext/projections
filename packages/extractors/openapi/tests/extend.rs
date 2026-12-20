@@ -2,7 +2,9 @@
 //! the built-in's default composition, through the public library alone, without changing the built-in. Its stages are
 //! the example the README's "Extending" section shows.
 
-use projections_extractor_openapi::{Options, Pipeline, STAGE_SECURITY, Stage, collect, defaults, extract_with, schema_id, type_of};
+use projections_extractor_openapi::{
+    Options, Pipeline, STAGE_EXTENSIONS, STAGE_SECURITY, Stage, collect, defaults, extensions, extract_with, schema_id, type_of,
+};
 use projections_extractor_sdk::testing;
 use serde_json::{Map, Value, json};
 use std::path::Path;
@@ -50,7 +52,7 @@ fn conventions() -> Stage {
 
 /// The conventions on top of the built-in.
 fn compose() -> Pipeline {
-    defaults(&[]).after(STAGE_SECURITY, [conventions()])
+    defaults(&Options::default()).after(STAGE_SECURITY, [conventions()])
 }
 
 /// The extraction `pipeline` make of the document: its entities by ID, and its relationships as `from -> to`.
@@ -79,7 +81,7 @@ fn extraction(pipeline: Pipeline) -> (Map<String, Value>, Vec<String>) {
 
 #[test]
 fn a_teams_api_conventions_compose_on_the_default() {
-    let (built_in, built_in_relationships) = extraction(defaults(&[]));
+    let (built_in, built_in_relationships) = extraction(defaults(&Options::default()));
     let (extended, relationships) = extraction(compose());
 
     // The internal operation and its members are gone, with the relationships to them.
@@ -131,7 +133,7 @@ fn an_attribute_goes_before_the_quiet_details() {
         }
         Ok(())
     });
-    let (extended, _) = extraction(defaults(&[]).after(STAGE_SECURITY, [audience]));
+    let (extended, _) = extraction(defaults(&Options::default()).after(STAGE_SECURITY, [audience]));
     assert_eq!(
         extended["schema:Pet name"]["data"]["attributes"],
         json!([{"name": "audience", "value": "public"}, {"name": "format", "value": "name", "quiet": true}])
@@ -140,9 +142,13 @@ fn an_attribute_goes_before_the_quiet_details() {
 
 #[test]
 fn a_composition_naming_a_stage_it_lacks_fails() {
-    let error = extract_with("openapi.json", &document(), defaults(&[]).before("paths", [conventions()]))
-        .unwrap_err()
-        .to_string();
+    let error = extract_with(
+        "openapi.json",
+        &document(),
+        defaults(&Options::default()).before("paths", [conventions()]),
+    )
+    .unwrap_err()
+    .to_string();
     assert!(
         error.contains("a stage before `paths`")
             && error.contains(
@@ -157,7 +163,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = extract_with(
         "openapi.json",
         &document(),
-        defaults(&[])
+        defaults(&Options::default())
             .before(
                 "openapi-spec/extensions",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
@@ -172,7 +178,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults(&[])
+        defaults(&Options::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
@@ -196,15 +202,18 @@ fn an_extension_writes_its_own_declarations_as_the_built_in_does() {
         ));
         Ok(())
     });
-    let (extended, _) = extraction(defaults(&[]).after(STAGE_SECURITY, [audiences]));
+    let (extended, _) = extraction(defaults(&Options::default()).after(STAGE_SECURITY, [audiences]));
     assert_eq!(extended["audience:public"]["data"]["signature"], "schema:Pet: { name?: string }");
 }
 
 #[test]
 fn a_missing_stage_fails_before_the_document_is_read_or_parsed() {
-    let missing = |options: &Options| defaults(&options.extensions).before("paths", [conventions()]);
+    let missing = |options: &Options| defaults(options).before("paths", [conventions()]);
     // The document isn't JSON, so parsing it fails, but the composition's failure comes first.
-    let parsed = format!("{:#}", extract_with("openapi.json", "{ not json", defaults(&[])).unwrap_err());
+    let parsed = format!(
+        "{:#}",
+        extract_with("openapi.json", "{ not json", defaults(&Options::default())).unwrap_err()
+    );
     assert!(!parsed.contains("which it doesn't have"), "{parsed}");
     let options = Options {
         document: "openapi.json".into(),
@@ -217,11 +226,21 @@ fn a_missing_stage_fails_before_the_document_is_read_or_parsed() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let definition = json!({"id": "api", "extractor": "openapi-spec", "inputs": {"document": "src"}});
     let cx = || testing::context(root, definition.clone());
-    let read = format!(
-        "{:#}",
-        testing::extract(&cx(), |cx| collect(cx, |options| defaults(&options.extensions))).unwrap_err()
-    );
+    let read = format!("{:#}", testing::extract(&cx(), |cx| collect(cx, defaults)).unwrap_err());
     assert!(!read.contains("which it doesn't have"), "{read}");
     let error = format!("{:#}", testing::extract(&cx(), |cx| collect(cx, missing)).unwrap_err());
     assert!(error.contains("a stage before `paths`, which it doesn't have"), "{error}");
+}
+
+#[test]
+fn a_stage_keeps_the_options_its_factory_was_given() {
+    // The built-in's options keep no extension; the team's own extensions stage, made with its own patterns, keeps one.
+    let kept = defaults(&Options::default()).replace(STAGE_EXTENSIONS, extensions(vec!["x-audience".into()]));
+    let (built_in, _) = extraction(defaults(&Options::default()));
+    let (extended, _) = extraction(kept);
+    assert!(built_in["schema:Pet"]["data"]["attributes"].is_null());
+    assert_eq!(
+        extended["schema:Pet"]["data"]["attributes"],
+        json!([{"name": "x-audience", "value": "public"}])
+    );
 }

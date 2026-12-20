@@ -7,6 +7,7 @@ import {fieldValueLength, phrasedLeadWidth, presenceTone} from './field-presence
 import type {CardLines} from './lines.js'
 import {diffCardMetrics, type DiffCardSpan} from './metrics.js'
 import {inlineChange} from './transition.js'
+import {summarySpans} from './summary.js'
 
 /** A field's key as a card draws it (see `fieldKeyLines`). */
 export interface FieldKeyLines {
@@ -68,12 +69,16 @@ function phrasedLines(card: CardLines, field: FieldLine & {phrase: string}): Fie
 }
 
 /**
- * A field's key lines on a card: a summary's words, a phrased field's lead (`phrasedLines`), or its name wrapped to
+ * A field's key lines on a card: a summary's words (after the field it names, in code), a phrased field's lead (`phrasedLines`), or its name wrapped to
  * the card, in words when it is prose and as an identifier otherwise, its change following.
  */
 export function fieldKeyLines(card: CardLines, field: FieldLine): FieldKeyLines {
   // A summary says in words what changed, on one line, with no values to follow; one naming the paths that changed in
   // a value (`details`) can run longer, so it wraps to the card.
+  if (field.summary && field.field !== undefined) {
+    // One naming its field draws it in code, as written, before its words (`summarySpans`: `payload` `changed`).
+    return {lines: [summarySpans(field)], identifier: false, withChange: true, gapAfter: 0}
+  }
   if (field.summary) {
     const text = summaryText(field)
     const parts = field.details ? wrapped(card, text, Math.floor(card.width / card.prose)) : [text]

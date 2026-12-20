@@ -10,8 +10,9 @@ import {nextLine, nextPillLine, wrapIn, writeDetail, writeFields, writeKindLine,
 import {fieldValueLength, phrasedLeadWidth} from './field-presence.js'
 import {diffCardMetrics, type DiffCardInput, type DiffCardText} from './metrics.js'
 import {lineMethod, pillLeast, pillRoom, routeLabels, type Label} from './method-change.js'
-import {summaryText, type FieldLine} from '../diff/lines.js'
+import type {FieldLine} from '../diff/lines.js'
 import {markOf, shownFields} from './of.js'
+import {summarySpans} from './summary.js'
 import {transitionText} from './transition.js'
 import {cardTextMetrics, cardWidthStep, statusFitMetrics, svgMethodMetrics} from '../constants.js'
 
@@ -35,6 +36,10 @@ function kindLine(input: DiffCardInput): KindLine {
     indent: input.icon ? cardIconRoom : 0,
   }
 }
+
+/** A summary line's width: the field it names in code, then its words in sans (see `summarySpans`); none for another line. */
+const summaryLength = (field: FieldLine, mono: number, prose: number): number | undefined =>
+  field.summary ? summarySpans(field).reduce((sum, span) => sum + span.text.length * (span.font === 'code' ? mono : prose), 0) : undefined
 
 /**
  * The width a card's text needs on one line, its inset included: the kind line (with its note and detail), the
@@ -73,7 +78,7 @@ function naturalWidth(
       .flatMap(field => [
         // A phrased field's lead, the card it comes from and the phrase, as its own line takes it (`writePhrased`).
         field.phrase === undefined
-          ? (field.summary ? summaryText(field).length : field.key.length) * (field.prose || field.summary ? prose : mono)
+          ? (summaryLength(field, mono, prose) ?? field.key.length * (field.prose ? prose : mono))
           : phrasedLeadWidth(field, mono, prose),
         field.members
           ? (2 + Math.max(0, ...[...field.members.added, ...field.members.removed].map(member => member.length))) * mono

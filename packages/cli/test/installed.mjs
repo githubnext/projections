@@ -282,6 +282,7 @@ try {
   // On Windows too: extractors get the machine's locations that dotnet and NuGet read (ProgramFiles, ProgramData and
   // the like) and empty APPDATA and LOCALAPPDATA stand-ins (.decisions/0032-extractors-get-the-machine.md).
   const dotnetRuns = dotnetPackaged
+  let programsShipped = false
   if (dotnetPackaged) {
     assert.deepEqual((await readdir(dotnetHelper)).toSorted(), helperFiles)
     let bytes = 0
@@ -290,7 +291,7 @@ try {
     // Beside it, the .NET built-ins' programs: the SDK, the libraries and each program, first-party code only.
     // A build without the SDK sdk-dotnet pins leaves them out, unless every helper is required.
     const programs = path.join(dotnetHelper, '..', 'dotnet-programs')
-    const programsShipped = await readdir(programs).then(
+    programsShipped = await readdir(programs).then(
       () => true,
       () => false,
     )
@@ -330,6 +331,46 @@ try {
     assert.match(signatures, /Installed\.Greeter\.Greet\(System\.String\? name = null\)/u)
     assert.doesNotMatch(signatures, /Hidden/u)
     assert.ok(!existsSync(path.join(repo, 'dotnet/obj')), 'application build outputs stay outside the checkout')
+    // A built-in drawn by its bundled C# program, which runs on the .NET 10 runtime or later, with the helper beside it:
+    // dotnet-di over a service collection from the ASP.NET Core shared framework, which downloads no package.
+    const runtimes = invoke('dotnet', ['--list-runtimes'], repo)
+    const programRuntime = [...runtimes.matchAll(/^Microsoft\.NETCore\.App (\d+)\./gmu)].some(([, major]) => Number(major) >= 10)
+    // Where every helper is required, the programs are too, and the runtime they run on: their extraction isn't skipped.
+    if (programsShipped && process.env.PROJECTIONS_REQUIRE_HELPERS === '1') {
+      assert.ok(programRuntime, `The .NET built-ins' programs ship, but dotnet has no .NET 10 runtime to run them on:\n${runtimes}`)
+    }
+    if (programsShipped && programRuntime) {
+      await mkdir(path.join(repo, 'dotnet-di'))
+      await writeFile(
+        path.join(repo, 'dotnet-di/App.csproj'),
+        `<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFramework>net${Number.parseInt(sdk, 10)}.0</TargetFramework></PropertyGroup></Project>\n`,
+      )
+      // A program, so its runtime configuration names the shared framework the helper loads it with.
+      await writeFile(path.join(repo, 'dotnet-di/Program.cs'), 'return;\n')
+      await writeFile(
+        path.join(repo, 'dotnet-di/Composition.cs'),
+        'using Microsoft.Extensions.DependencyInjection;\nnamespace Installed;\npublic interface IClock { }\npublic sealed class Clock : IClock { }\npublic sealed class Greeter(IClock clock) { public IClock Clock { get; } = clock; }\npublic static class Composition\n{\n    public static IServiceCollection Services() => new ServiceCollection().AddSingleton<IClock, Clock>().AddScoped<Greeter>();\n}\n',
+      )
+      await writeFile(
+        path.join(repo, 'dotnet-di/nuget.config'),
+        '<configuration><packageSources><clear /></packageSources><auditSources><clear /></auditSources></configuration>\n',
+      )
+      cli('init', 'native-dotnet-di', '--extractor', 'dotnet-di')
+      const diDefinition = path.join(repo, '.github/projections/native-dotnet-di/projection.json')
+      const diAuthored = JSON.parse(await readFile(diDefinition, 'utf8'))
+      const inputs = {project: 'dotnet-di/App.csproj', factoryType: 'Installed.Composition', factoryMethod: 'Services'}
+      await writeFile(diDefinition, JSON.stringify({...diAuthored, inputs, execution: {...diAuthored.execution, timeoutMs: 300000}}))
+      const registered = JSON.parse(cli('show', '-p', 'native-dotnet-di', '--trust', '--json')).extraction
+      assert.equal(registered.schema, 'architecture/v0')
+      const ids = registered.entities.map(entity => entity.id)
+      assert.ok(ids.includes('service:App:Installed.IClock:unkeyed'), ids.join('\n'))
+      assert.ok(
+        registered.relationships.some(
+          relationship => relationship.kind === 'dependsOn' && relationship.from === 'implementation:App:Installed.Greeter',
+        ),
+        JSON.stringify(registered.relationships),
+      )
+    }
   }
   // The packed executable's editor backend, without Node on PATH, runs a comparison job.
   const native = await startBackend(binary, ['-C', repo, '--trust'], {env: {PATH: noNode, ...isolated}})

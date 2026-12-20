@@ -200,6 +200,10 @@ test('sentenceTokens spells its passage and never ends a sentence inside inline 
   assert.equal(sentences.join(''), passage)
   // An unclosed backtick is literal, so a sentence may end after it.
   assert.deepEqual(sentenceTokens('Type ` here. Then go.'), ['Type ` here. ', 'Then go.'])
+  // Every line break ends a sentence, a lone carriage return as well as a line feed.
+  for (const lineBreak of ['\n', '\r\n', '\r']) {
+    assert.deepEqual(sentenceTokens(`First line${lineBreak}Second line`), [`First line${lineBreak}`, 'Second line'])
+  }
 })
 
 test("keptShare is the share of the longer side's words kept in order, punctuation aside", () => {

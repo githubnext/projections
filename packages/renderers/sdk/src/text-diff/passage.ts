@@ -8,10 +8,11 @@ import {wordTokens} from './tokens.js'
 
 /**
  * Where a sentence may end: after `.`, `!` or `?` (and any closing quotes or brackets) and the space after them, or
- * at a line break and the space after it. Only the last mark of a run is matched (the sentence keeps the rest), so a
- * long run of marks with no space after it never makes the search backtrack.
+ * at a line break (`\n`, `\r\n` or a lone `\r`, as `splitLines` reads them) and the space after it. Only the last
+ * mark of a run is matched (the sentence keeps the rest), so a long run of marks with no space after it never makes
+ * the search backtrack.
  */
-const sentenceEnd = /[.!?]["'”’)\]]*\s+|\n\s*/gu
+const sentenceEnd = /[.!?]["'”’)\]]*\s+|[\r\n]\s*/gu
 /** A word: a token with a letter or a digit, so spaces and punctuation don't count towards what a passage keeps. */
 const wordCharacter = /[\p{L}\p{N}]/u
 
